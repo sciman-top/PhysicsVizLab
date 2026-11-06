@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { evaluateJoule } from '../domain/joule';
 import { JouleCanvas } from '../render/JouleCanvas';
 import { useTeachingClock } from '../runtime/useTeachingClock';
+import { useKeyboardTransport } from '../ui/useKeyboardTransport';
 
 const DURATION_SECONDS = 12;
 const SPEEDS = [0.5, 1, 2] as const;
@@ -15,6 +16,8 @@ export function JouleLesson() {
   const [resistanceOhm, setResistanceOhm] = useState(2);
   const clock = useTeachingClock({ durationSeconds: DURATION_SECONDS, initialTimeSeconds: 3 });
   const state = evaluateJoule(clock.state.t, 42, DURATION_SECONDS, currentA, resistanceOhm);
+  // docs/04: Space = play/pause, arrows = single step.
+  useKeyboardTransport({ stepSeconds: 0.5, onTogglePlay: clock.toggle, onStep: clock.step });
 
   return (
     <article className="lesson-page">

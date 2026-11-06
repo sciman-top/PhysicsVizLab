@@ -251,3 +251,84 @@ test('projection and compact layouts keep core controls usable', async ({ page }
   await expect(page.locator(':focus')).toBeVisible();
   g.assertClean();
 });
+
+/**
+ * PRD F07 (P0): 全屏 must be a one-click classroom control. Asserted behaviourally
+ * — the button toggles document.fullscreenElement — not by only checking it exists.
+ */
+test('full screen control enters and leaves fullscreen', async ({ page }) => {
+  const g = await guard(page);
+  await page.goto('/');
+  const button = page.getByRole('button', { name: /全屏/ });
+  // Chromium only grants full screen to a trusted user gesture; a real click is
+  // trusted, page.evaluate is not. Skip with an explicit reason rather than
+  // silently passing.
+  const supported = await page.evaluate(() => Boolean(document.fullscreenEnabled));
+  test.skip(!supported, 'document.fullscreenEnabled is false in this browser profile');
+
+  await button.click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement)), { timeout: 5_000 }).toBe(true);
+  await expect(page.getByRole('button', { name: '退出全屏' })).toBeVisible();
+
+  await page.getByRole('button', { name: '退出全屏' }).click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement)), { timeout: 5_000 }).toBe(false);
+  g.assertClean();
+});
+
+/**
+ * docs/01「水印」: three author-written lines, shown by default, toggleable,
+ * shared across topics. The exact glyphs are asserted so no future edit can
+ * silently rewrite the author's content.
+ */
+test('watermark shows the three authored lines and can be toggled', async ({ page }) => {
+  const g = await guard(page);
+  await page.goto('/');
+  const watermark = page.getByTestId('watermark');
+  await expect(watermark).toBeVisible();
+  await expect(watermark).toContainText('广州番禺王耀强');
+  await expect(watermark).toContainText('公众号:sciman逸居');
+  await expect(watermark).toContainText('初中物理教研”Q群:323728546');
+
+  // Role-scoped: `getByLabel('水印')` also matches the <aside aria-label="课程水印">.
+  const toggle = page.getByRole('checkbox', { name: '水印', exact: true });
+  await toggle.uncheck();
+  await expect(watermark).toBeHidden();
+
+  // Preference is shared across topics and survives a reload.
+  await page.getByRole('button', { name: '焦耳热' }).click();
+  await expect(page.getByTestId('watermark')).toBeHidden();
+  await page.reload();
+  await expect(page.getByTestId('watermark')).toBeHidden();
+
+  await page.getByRole('checkbox', { name: '水印', exact: true }).check();
+  await expect(page.getByTestId('watermark')).toBeVisible();
+  g.assertClean();
+});
+
+/**
+ * docs/04 a11y: core operations must be keyboard reachable with conventional
+ * mappings (Space play/pause, arrows step). Uses the Joule scene because its
+ * clock readout is plain text, so the step size is directly observable.
+ */
+test('keyboard transport drives the teaching clock', async ({ page }) => {
+  const g = await guard(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '焦耳热' }).click();
+  await page.getByRole('slider', { name: '教学时间' }).fill('4');
+  const timeValue = page.locator('.state-facts div').filter({ hasText: '时间' }).locator('dd');
+  await expect(timeValue).toHaveText('4.0 s');
+
+  // Focus the page body so the handler is not suppressed by a form control.
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+
+  await page.keyboard.press('ArrowRight');
+  await expect(timeValue).toHaveText('4.5 s');
+  await page.keyboard.press('ArrowLeft');
+  await expect(timeValue).toHaveText('4.0 s');
+
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: '暂停' })).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: '播放' })).toBeVisible();
+  g.assertClean();
+});

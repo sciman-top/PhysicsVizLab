@@ -21,6 +21,7 @@ export type FullscreenApi = {
 
 type FullscreenDocument = Document & {
   webkitFullscreenElement?: Element | null;
+  webkitFullscreenEnabled?: boolean;
   webkitExitFullscreen?: () => Promise<void> | void;
 };
 

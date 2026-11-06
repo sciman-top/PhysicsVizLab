@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { MotorCanvas } from '../render/MotorCanvas';
 import type { MotorMode } from '../domain/dc-motor';
 import { useTeachingClock } from '../runtime/useTeachingClock';
+import { useKeyboardTransport } from '../ui/useKeyboardTransport';
 import { MOTOR_DURATION_SECONDS } from './manifest';
 
 const MODE_LABELS: Record<MotorMode, string> = {
@@ -23,6 +24,7 @@ export function MotorLesson() {
   const [showB, setShowB] = useState(true);
   const [showI, setShowI] = useState(true);
   const [showF, setShowF] = useState(true);
+  useKeyboardTransport({ stepSeconds: 0.25, onTogglePlay: clock.toggle, onStep: clock.step });
 
   const reset = () => {
     clock.reset();

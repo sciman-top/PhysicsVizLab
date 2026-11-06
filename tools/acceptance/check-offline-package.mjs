@@ -61,7 +61,14 @@ await page.getByLabel('同步滑片位置').fill('0.72');
 await page.screenshot({ path: resolve(output, 'offline-package.png'), fullPage: true });
 await page.getByRole('button', { name: '直流电动机' }).click();
 await page.getByTestId('motor-canvas').waitFor();
+await page.getByRole('button', { name: '运行' }).click();
+await page.getByRole('button', { name: '暂停' }).waitFor();
+await page.getByRole('button', { name: '暂停' }).click();
 await page.screenshot({ path: resolve(output, 'offline-package-motor.png'), fullPage: true });
+await page.getByRole('button', { name: '焦耳热' }).click();
+await page.getByRole('slider', { name: '电流' }).fill('2');
+await page.getByRole('slider', { name: '电阻' }).fill('5');
+await page.screenshot({ path: resolve(output, 'offline-package-joule.png'), fullPage: true });
 await browser.close();
 
 if (external.length || errors.length || result.backend !== 'webgl2'

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 — 2026-11-07
+
+- Added the P0 classroom controls that were still missing from the PRD: full screen (F07), the three-line author watermark (docs/01) and keyboard transport (docs/04: Space play/pause, arrows single-step).
+- Fixed the red path segment ending on the underside of the coil at p=0.25/0.75: the highlight and the slider carriage now snap to the top-of-coil turn the tongue can actually touch.
+- Made the e2e gate reproducible: its own server per run, no trace-file contention, port overridable via `E2E_PORT`.
+- Accepted the four-panel view as a 2D same-source diagram (ADR-017) and recorded the teaching clock, pixel evidence and A+B circuit decisions as ADR-015..018.
+
 ## 0.3.1 — 2026-11-07
 
 - Added a diagnosable React error boundary so unexpected scene failures do not become a black screen.

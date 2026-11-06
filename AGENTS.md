@@ -8,7 +8,7 @@
 ## 1. 当前落点与目标归宿
 - source of truth：`docs/00~11`、`tasks/T00~T08`、`schemas/scene.schema.json`、`examples/rheostat_golden_cases.json`、`scenes/electricity/rheostat/scene.json`、`assets/models/rheostat.source.json`。
 - entrypoint：`package.json` 的 `dev/build/typecheck/test/test:e2e/validate:model/package:offline/test:offline`；Windows 课堂包入口为发行目录中的 `启动课堂演示.cmd`。每项工作先读 `README_先读我.md`、`docs/00`、`docs/02`、`docs/05` 与当前任务书。
-- 当前落点：变阻器真 3D、焦耳热二维、电动机 2.5D、路径/四格/挑战与逐帧媒体链已建立，0.3.1 三场景离线课堂包通过解压验收；“已建”不等于目标课堂硬件、真实课堂与独立人工 QA 已验收。
+- 当前落点：变阻器真 3D、焦耳热二维、电动机 2.5D、路径/四格/挑战与逐帧媒体链已建立，0.3.2 三场景离线课堂包通过解压验收；“已建”不等于目标课堂硬件、真实课堂与独立人工 QA 已验收。
 - 目标归宿：初中物理教学仿真生产平台（Canvas/SVG 2D、2.5D、Blender+Three.js 真 3D、教学时间轴、离线课堂播放器、可复现媒体导出），按 `docs/06` 路线图逐阶段验收推进。
 - 边界：不自行发明 WebGL 引擎、物理计算引擎、完整 Blender 或通用视频编辑器；非目标清单见 `docs/00`。
 

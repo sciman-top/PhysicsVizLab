@@ -7,6 +7,7 @@ import {
 import { evaluateRheostatCircuit } from '../domain/rheostat-circuit';
 import { HelixCanvas } from '../render/HelixCanvas';
 import { useTeachingClock } from '../runtime/useTeachingClock';
+import { useKeyboardTransport } from '../ui/useKeyboardTransport';
 import { RHEOSTAT_INPUTS, rheostatManifest } from './manifest';
 import { WireDiagram } from './WireDiagram';
 
@@ -61,6 +62,9 @@ function ObserveStage({
   // `t / TRACE_DURATION_SECONDS`, i.e. a pure function of the teaching instant.
   const trace = useTeachingClock({ durationSeconds: TRACE_DURATION_SECONDS });
   const pathProgress = trace.progress;
+  // docs/04: the path-tracing transport is the scene's playback, so it gets the
+  // shared Space / arrow-key mapping too.
+  useKeyboardTransport({ stepSeconds: 0.5, onTogglePlay: trace.toggle, onStep: trace.step });
 
   const chooseConnection = (next: RheostatConnection) => {
     setConnection(next);

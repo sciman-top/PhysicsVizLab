@@ -1,17 +1,17 @@
 [
   {
     "scene": "rheostat",
-    "frameSetSha256": "054d42d7cd2543eca474b2b77b42b5b945c0805f8c1acefbf04b6a04ee9bb2ae",
+    "frameSetSha256": "2fab56169b83345091117a2c1405a78038b025feb47dd463b7fbeabcc0d04915",
     "repetitiveMidFrameIdentical": true
   },
   {
     "scene": "joule",
-    "frameSetSha256": "e2ee3af7ff87a604d5ebe8a7167951d7189709a60ebec5b3fdbdafbb3bc60058",
+    "frameSetSha256": "bd30d3b24d414c84feba1f9832fc501a0acd6d55136ee9f43981e3557b607a22",
     "repetitiveMidFrameIdentical": true
   },
   {
     "scene": "dc-motor",
-    "frameSetSha256": "f457295913bf4536342c96d494459f89c85d3d5696d73966d5f187a367e6e7df",
+    "frameSetSha256": "cc16e922c3fb4dc92280ddbe97d5417a43d03fc94fa1e85ac61cd8cb3473269c",
     "repetitiveMidFrameIdentical": true
   }
 ]

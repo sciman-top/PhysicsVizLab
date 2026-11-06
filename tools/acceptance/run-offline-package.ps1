@@ -69,6 +69,7 @@ $evidence = Join-Path $repo 'evidence\T08\offline-package-report.md'
     "- Render: real GLB loaded, WebGL2 backend, sampled non-empty pixels",
     "- Screenshot: evidence/T08/offline-package.png",
     "- Motor screenshot: evidence/T08/offline-package-motor.png",
+    "- Joule screenshot: evidence/T08/offline-package-joule.png",
     "- Started: $($startedAt.ToString('o'))",
     "- Status: VERIFIED (repository/package scope; target classroom hardware still separate)"
 ) | Set-Content -LiteralPath $evidence -Encoding utf8

@@ -109,16 +109,62 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
 
 .scene-tabs button.active { color: var(--text); background: #1d3d48; }
 
-.release-badge {
+/* Right-hand cluster of the top bar: full screen, watermark toggle, badge.
+   Kept as one flex group so the badge's `margin-left:auto` still pushes the
+   whole cluster to the right without fighting the projector controls. */
+.topbar-actions {
   margin-left: auto;
-  padding: 8px 12px;
-  border: 1px solid #315f57;
-  border-radius: 999px;
-  color: #83e7c6;
-  background: #0c2928;
-  font-size: 0.8rem;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
+
+.topbar-actions .release-badge { margin-left: 0; }
+
+.projector-action { min-height: 44px; padding: 0 16px; }
+
+.watermark-toggle {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0d1d31;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.fullscreen-error {
+  margin: -18px 0 20px;
+  padding: 10px 14px;
+  border: 1px solid #6b3b3b;
+  border-radius: 12px;
+  background: rgba(40, 18, 22, 0.9);
+  color: #ffd9dc;
+  font-size: 0.95rem;
+}
+
+/* PRD 水印：右下角三行、可显隐、属于配置而非图像素材。Fixed so it stays on
+   the projector corner while the lesson scrolls. */
+.watermark {
+  position: fixed;
+  right: 14px;
+  bottom: 12px;
+  z-index: 20;
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(5, 13, 24, 0.72);
+  color: #cfe0ee;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  text-align: right;
+  pointer-events: none;
+  user-select: none;
+}
+
 
 .lesson-page { animation: reveal 260ms ease-out; }
 .scene-loading {
