@@ -1,0 +1,44 @@
+{
+  "url": "http://127.0.0.1:4192/",
+  "capturedAt": "2026-11-06T18:34:46.190Z",
+  "externalRequests": [],
+  "consoleErrors": [],
+  "checks": [
+    {
+      "name": "全屏（PRD F07）",
+      "passed": true,
+      "detail": "entered=true, exited=true"
+    },
+    {
+      "name": "水印三行（docs/01）",
+      "passed": true,
+      "detail": "shows 3 lines, hides and restores"
+    },
+    {
+      "name": "键盘可达（docs/04）",
+      "passed": true,
+      "detail": "arrows step, space toggles play"
+    },
+    {
+      "name": "教学时钟状态重建（F05）",
+      "passed": true,
+      "detail": "12.0 J rebuilt identically"
+    },
+    {
+      "name": "焦耳热 I/R 参数化（F02）",
+      "passed": true,
+      "detail": "Q doubles with R at fixed t"
+    },
+    {
+      "name": "变阻器触点同步（G3）",
+      "passed": true,
+      "detail": "p=0.25 and p=0.75 stay drawn with non-zero coverage"
+    },
+    {
+      "name": "四格与迁移挑战",
+      "passed": true,
+      "detail": "4 panels + equivalence note + challenge"
+    }
+  ],
+  "verdict": "PASS"
+}

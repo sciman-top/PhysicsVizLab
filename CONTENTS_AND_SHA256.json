@@ -1,8 +1,8 @@
 {
   "version": "1.1",
-  "generatedAt": "2026-11-06T18:34:38.757Z",
+  "generatedAt": "2026-11-06T18:35:40.079Z",
   "note": "Project and evidence integrity manifest. Excludes generated dependencies, builds, portable tools and QA extraction copies.",
-  "numberFilesExcludingManifest": 357,
+  "numberFilesExcludingManifest": 358,
   "files": [
     {
       "file": ".gitattributes",
@@ -1080,14 +1080,19 @@
       "sha256": "c1667aaede430a99a4df62511be8591c9599cdda2074a00b4a28d97ef7993166"
     },
     {
+      "file": "evidence/T08/offline-controls.json",
+      "bytes": 1090,
+      "sha256": "8e98fe6e635411f6de06b2fe0413972889aafa0d8e23b1aa3ac1d1465e75e70f"
+    },
+    {
       "file": "evidence/T08/offline-controls.png",
       "bytes": 378903,
       "sha256": "a050a45f86eee1a348fd7899b00243fe03bdab60bc66583a1e5511d4a0507f92"
     },
     {
       "file": "evidence/T08/offline-fullscreen.png",
-      "bytes": 682108,
-      "sha256": "96600e9f91144e66f23def93c6655c92510b016a7cd554d451100da4b8d0cfe6"
+      "bytes": 682033,
+      "sha256": "a5f83d19f5d52500f61594f1ebd88c1ef8ff1249572c67713a5af70d1e1734b3"
     },
     {
       "file": "evidence/T08/offline-package-joule.png",
