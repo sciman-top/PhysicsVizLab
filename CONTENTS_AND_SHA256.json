@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "generatedAt": "2026-11-06T22:26:27.589Z",
+  "generatedAt": "2026-11-06T22:29:16.958Z",
   "note": "Project and evidence integrity manifest. Excludes generated dependencies, builds, portable tools and QA extraction copies.",
   "numberFilesExcludingManifest": 358,
   "files": [
@@ -11,8 +11,8 @@
     },
     {
       "file": ".gitignore",
-      "bytes": 597,
-      "sha256": "a1b64f5c9c888085880900106427958a00bb2b0cc924c29098035d47d79ac148"
+      "bytes": 886,
+      "sha256": "86102dad294117bf328459d42014df9fb76d50f0d3b8dd036c0ef10a5638de0d"
     },
     {
       "file": "AGENTS.md",
@@ -236,8 +236,8 @@
     },
     {
       "file": "docs/07_开源复用与许可证.md",
-      "bytes": 2755,
-      "sha256": "5f0d6520a738b600441b1f8c0c4801edde0099bbee534f0c812faceb687a8c29"
+      "bytes": 2761,
+      "sha256": "2cb5d6138d721e5cdfcb4f0d47ea00d87da7515c955635bfc0476b75a77bb5de"
     },
     {
       "file": "docs/08_AI协作与开发流程.md",
@@ -271,8 +271,8 @@
     },
     {
       "file": "evidence-template/RELEASE_EVIDENCE_TEMPLATE.md",
-      "bytes": 1580,
-      "sha256": "7b1ae8b1cc33678507697d6bb5ecf5f1bd2d1eb236de20e12e708d118ca5e75a"
+      "bytes": 1708,
+      "sha256": "2f7056cec215256c56887fb4052bd14fffc18a361291084c0a111d3cfab18f50"
     },
     {
       "file": "evidence-template/release_evidence.json",
@@ -1082,7 +1082,7 @@
     {
       "file": "evidence/T08/offline-controls.json",
       "bytes": 1090,
-      "sha256": "d0fbed5f4466e97037599ef1cddebdd08b6bdea1dcc00078ecbef88fde31ef07"
+      "sha256": "52b8c96ffba39f4577a6710f4a524d9e428c80bc9f0b8c447853c908a63c9077"
     },
     {
       "file": "evidence/T08/offline-controls.png",
@@ -1096,18 +1096,18 @@
     },
     {
       "file": "evidence/T08/offline-package-joule.png",
-      "bytes": 414053,
-      "sha256": "86d00c6007b4adff5dc819a4b0f0a76fa421efa65d86ebc98207a39e02bf1b49"
+      "bytes": 511471,
+      "sha256": "c204f680384bb298d51013f2b794de87e5ba6ea100fe9db3f48d65955697afee"
     },
     {
       "file": "evidence/T08/offline-package-motor.png",
-      "bytes": 659948,
-      "sha256": "c88ba8d45dbc1a25d433a2c2d606d1143137777b219726b22d4d5acd0508e527"
+      "bytes": 659313,
+      "sha256": "b3314434a75cb8eed02523e97a443b354238130494d961960199e8c998a44813"
     },
     {
       "file": "evidence/T08/offline-package-report.md",
-      "bytes": 1207,
-      "sha256": "6d21e822cb2a187da4f7307329e5f44b4727144df11aea346b1a695f9f7f7705"
+      "bytes": 1131,
+      "sha256": "61c2e1c3bd4d657f43860b5e9e9bce2e57f1df018a268a54d98a3227ffd6923f"
     },
     {
       "file": "evidence/T08/offline-package.png",
@@ -1721,8 +1721,8 @@
     },
     {
       "file": "tools/acceptance/run-offline-package.ps1",
-      "bytes": 4228,
-      "sha256": "729d06b5901ed0f73b14187fe17da09f7be0f5f74e8afc6ff406f2b14986bbaa"
+      "bytes": 4910,
+      "sha256": "ceed85e61f31bc6d3e4a6183d57b2e0124b5ea956cfde1bf49233991b46b6e99"
     },
     {
       "file": "tools/blender/build_rheostat.ps1",
