@@ -1,5 +1,7 @@
 # T08 extracted offline package acceptance
 
+> Optional preview-package evidence. Not a core animation gate and not a prerequisite for further animation work.
+
 - ZIP: D:\CODE\PhysicsVizLab\deliverables\releases\rheostat-0.3.2.zip
 - ZIP SHA256: 1dd18eae58bba984fb7d718a4617ac4b058a4aa1637fdd59705fb8a436c97d5e
 - Extracted: D:\CODE\PhysicsVizLab\deliverables\qa\rheostat-0.3.2-extracted

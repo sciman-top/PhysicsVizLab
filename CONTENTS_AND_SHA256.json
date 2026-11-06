@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "generatedAt": "2026-11-06T22:21:26.754Z",
+  "generatedAt": "2026-11-06T22:22:12.305Z",
   "note": "Project and evidence integrity manifest. Excludes generated dependencies, builds, portable tools and QA extraction copies.",
   "numberFilesExcludingManifest": 358,
   "files": [
@@ -316,8 +316,8 @@
     },
     {
       "file": "evidence/REVIEW-20261107-deep-product-architecture.md",
-      "bytes": 18345,
-      "sha256": "d979f9878917655aaef58bc6ed31980f585b2920c7e7e71169a5a47bb738558c"
+      "bytes": 18204,
+      "sha256": "0c5643d616dca01bf3844dc330528cff9c264e29810b8ab055df38ddf97fe08a"
     },
     {
       "file": "evidence/T00-baseline.png",
@@ -1071,13 +1071,13 @@
     },
     {
       "file": "evidence/T08/field-acceptance-0.3.2.md",
-      "bytes": 4758,
-      "sha256": "75c2c509fcef44e64ccb896efec22ab107de65c41dea4f23538a007a46a2ffef"
+      "bytes": 4925,
+      "sha256": "e4ba04278d55c24046126a90eb731286402d62908fb0dca1926aac3022e241a2"
     },
     {
       "file": "evidence/T08/g6-current-machine.md",
-      "bytes": 952,
-      "sha256": "c1667aaede430a99a4df62511be8591c9599cdda2074a00b4a28d97ef7993166"
+      "bytes": 1057,
+      "sha256": "c652955633649989166c354ac5388d50d68b63216e30c0858d4daa074c3c8eee"
     },
     {
       "file": "evidence/T08/offline-controls.json",
@@ -1106,8 +1106,8 @@
     },
     {
       "file": "evidence/T08/offline-package-report.md",
-      "bytes": 1090,
-      "sha256": "799bbef6a24a061fc7879b0c8824fd92a13cbe476085d897feef164988284121"
+      "bytes": 1207,
+      "sha256": "6d21e822cb2a187da4f7307329e5f44b4727144df11aea346b1a695f9f7f7705"
     },
     {
       "file": "evidence/T08/offline-package.png",
