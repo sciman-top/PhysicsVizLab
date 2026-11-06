@@ -48,13 +48,13 @@
 |---|---|
 | `corepack pnpm lint` | exit 0 |
 | `corepack pnpm typecheck` | exit 0 |
-| `corepack pnpm test` | exit 0，9 files / 105 tests |
+| `corepack pnpm test` | exit 0，10 files / 108 tests |
 | `corepack pnpm build` | exit 0（RheostatLesson chunk 675 kB，three.js，已知并接受） |
-| `corepack pnpm exec playwright test --workers=1 --trace=off --project=chromium --project=chrome --project=edge` | exit 0，24/24（8 tests × 3 browsers；本轮 fresh run） |
+| `corepack pnpm exec playwright test --workers=1 --trace=off --project=chromium --project=chrome --project=edge` | exit 0，33/33（11 tests × 3 browsers；本轮 fresh run） |
 | `corepack pnpm validate:model` | exit 0，Khronos 0/0/0 |
 | `corepack pnpm verify:integrity` | exit 0，326 条，stale 0 |
 
-历史 e2e 修复前基线（同一代码、改动前配置）：16 失败 → 9 失败 → 3 失败；本轮稳定配置下 fresh run 为 24/24。
+历史 e2e 修复前基线（同一代码、改动前配置）：16 失败 → 9 失败 → 3 失败；本轮稳定配置下 fresh run 为 33/33。
 
 ## 新增测试语义
 
@@ -70,6 +70,23 @@
 - G6 目标核显（UHD 630 级）实测、真实课堂机投影与触控、学习效果前测/后测：仍需真实硬件与真人，任何自动化不能替代。
 - 单文件发行（替代 launcher）仅列入 `docs/09` 待决策，未做 PoC。
 - CI 尚未建立；本轮门禁为本地实测。
+
+## 补充：P1-4 剩余三项与受控实战验收（0.3.2）
+
+审查 P1-4 列出的四项 PRD 缺失中，本轮补完剩余三项：
+
+| # | PRD 要求 | 实现 | 文件 |
+|---|---|---|---|
+| 4-1 | F07 全屏（P0） | `useFullscreen`（标准 API + WebKit 回退，失败显式提示） | `src/ui/useFullscreen.ts`、`App.tsx` |
+| 4-2 | docs/01 三行水印，默认显示、可切换、跨主题共享 | `useWatermark` + `Watermark`，原文逐字保留并加断言防改写 | `src/ui/Watermark.tsx`、`Watermark.test.tsx` |
+| 4-3 | docs/04 键盘可达（Space 播放暂停、方向键调值、F 全屏） | `useKeyboardTransport`，显式排除表单控件避免双触发 | `src/ui/useKeyboardTransport.ts`、三个 Lesson |
+| 4-4 | 白屏兜底 | 已于第 0 批完成 | `src/ui/ErrorBoundary.tsx` |
+
+**受控实战验收（0.3.2）**：`pnpm test:offline` 现在两轮串联——先验证包可运行，再验证课堂控件在**解压后的包内**真实可用。7/7 PASS，详见 `evidence/T08/field-acceptance-0.3.2.md`。
+
+首轮该验收 6/7，失败项 `变阻器触点同步: render evidence null` 经查为检查脚本竞态（切场景后 GLB 未加载完就读属性），已修正为显式等待并追加 coverage 断言，复跑 7/7。该记录保留，因其说明“断言写错”既能造成误判失败、也能造成误报通过。
+
+**新增门禁**：`check-offline-controls.mjs` 已接入 `tools/acceptance/run-offline-package.ps1`，随 `pnpm test:offline` 自动执行。
 
 ## 回滚
 

@@ -9,7 +9,7 @@
 //
 // Usage: node tools/acceptance/check-offline-controls.mjs http://127.0.0.1:PORT/
 // Exit:  0 all classroom controls usable | 1 any check failed
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 
@@ -161,5 +161,6 @@ const report = {
   checks,
   verdict: failed.length === 0 && external.length === 0 && errors.length === 0 ? 'PASS' : 'FAIL',
 };
+writeFileSync(resolve(output, 'offline-controls.json'), JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
 process.exit(report.verdict === 'PASS' ? 0 : 1);

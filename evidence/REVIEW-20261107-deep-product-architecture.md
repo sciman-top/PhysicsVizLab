@@ -240,6 +240,6 @@ PhysicsVizLab/
 | G2 只证明文字状态 | e2e 检查 WebGL2、GLB 节点、18 meshes、背景距离像素判别、旋转截图 | VERIFIED |
 | 无真实模型 | Blender 4.5.9 生成 `.blend`/GLB；官方 Validator 0/0/0 | VERIFIED |
 | 路线图无纵向切片 | 变阻器、焦耳热、电动机已统一播放器、媒体链和离线包 | VERIFIED |
-| lint/测试语义混淆 | ESLint 真门禁恢复；单测 105 个，58 作为物理黄金语义数单独记录 | VERIFIED |
-| 离线终态不明 | 0.3.1 便携本地 HTTP ZIP，全新解压、Edge、断网、三场景通过 | VERIFIED（仓库/包范围） |
+| lint/测试语义混淆 | ESLint 真门禁恢复；单测 108 个，58 作为物理黄金语义数单独记录 | VERIFIED |
+| 离线终态不明 | 0.3.2 便携本地 HTTP ZIP，全新解压、Edge、断网、三场景通过，并复核课堂控制 | VERIFIED（仓库/包范围） |
 | 目标设备与课堂有效性 | 仅开发机 GTX 1650 SUPER 数据；UHD 630 与实际课堂未测 | BLOCKED |

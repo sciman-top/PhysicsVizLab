@@ -1,8 +1,8 @@
 {
   "version": "1.1",
-  "generatedAt": "2026-11-06T18:32:55.333Z",
+  "generatedAt": "2026-11-06T18:33:37.281Z",
   "note": "Project and evidence integrity manifest. Excludes generated dependencies, builds, portable tools and QA extraction copies.",
-  "numberFilesExcludingManifest": 356,
+  "numberFilesExcludingManifest": 357,
   "files": [
     {
       "file": ".gitattributes",
@@ -226,8 +226,8 @@
     },
     {
       "file": "docs/05_验收发布标准.md",
-      "bytes": 5407,
-      "sha256": "a34329a97967e8eeb99b1c39129b197d372b0ac30beddaa794e08be5ae504bc8"
+      "bytes": 5440,
+      "sha256": "fac8016056fbcda215241fd08456d1a3bef574ae89fb1f82ceda928132a0f15c"
     },
     {
       "file": "docs/06_路线图与依赖.md",
@@ -246,8 +246,8 @@
     },
     {
       "file": "docs/09_决策记录.md",
-      "bytes": 9619,
-      "sha256": "0cb41ae309293501501272b790b44ada1597d9a151024cc5766c155786541f4d"
+      "bytes": 10171,
+      "sha256": "a224ed8fa7a67e9ec7ee4b939de1a9ab3097d069b6a33bae586bc557a458f937"
     },
     {
       "file": "docs/10_场景元数据与接口.md",
@@ -301,8 +301,8 @@
     },
     {
       "file": "evidence/AUDIT-20261107/report.md",
-      "bytes": 6752,
-      "sha256": "972bb6c73a588250cc136379ddc7b09179152a3e1fe63e23e6059e8de6ea5988"
+      "bytes": 8257,
+      "sha256": "dab53e4b29836f309c2b1a93d2371ae1d557af54d31bcac382526d26f560dd8e"
     },
     {
       "file": "evidence/G0-rheostat-science-audit.md",
@@ -316,8 +316,8 @@
     },
     {
       "file": "evidence/REVIEW-20261107-deep-product-architecture.md",
-      "bytes": 17995,
-      "sha256": "6c0b4924a0aacdeb597038401c31ba886a30b257066332ae65873d03eaa6f48a"
+      "bytes": 18019,
+      "sha256": "93e9abd44dcad2dbdcfdc5a5d85573b3d882f2c7561a237fe821533402a29254"
     },
     {
       "file": "evidence/T00-baseline.png",
@@ -721,8 +721,8 @@
     },
     {
       "file": "evidence/T03/report.md",
-      "bytes": 1091,
-      "sha256": "937773e77618eb25aa1b1996605f2c2310625c6e45dca5e17a206628e63e829a"
+      "bytes": 1097,
+      "sha256": "42511f18d344cb0de1a224057992bf3c1ccf334107f5679a2cd219d2ec49d3c0"
     },
     {
       "file": "evidence/T04/path-chrome-p0_25.png",
@@ -1068,6 +1068,11 @@
       "file": "evidence/T08/acceptance-2026-11-06T18-24-42-970Z/screenshot-full.png",
       "bytes": 672191,
       "sha256": "8d7633488259fe9ef73afe91837e09fe0119d6ef6bf83f90ea08ccfc5cdae027"
+    },
+    {
+      "file": "evidence/T08/field-acceptance-0.3.2.md",
+      "bytes": 4751,
+      "sha256": "02f58479c1f705fe633c47033f213779a32d88153febf4c1798bee5e17453918"
     },
     {
       "file": "evidence/T08/g6-current-machine.md",
@@ -1691,8 +1696,8 @@
     },
     {
       "file": "tools/acceptance/check-offline-controls.mjs",
-      "bytes": 8031,
-      "sha256": "bbad2d0aeb3da11c188c719b840d3a0b8a512bf9cc7ece74f5769127a16739e3"
+      "bytes": 8143,
+      "sha256": "605869da2c784501eff24eaba3c9f8881ea3cd0befe8726691fe7d1155f792b6"
     },
     {
       "file": "tools/acceptance/check-offline-package.mjs",
@@ -1711,8 +1716,8 @@
     },
     {
       "file": "tools/acceptance/run-offline-package.ps1",
-      "bytes": 3976,
-      "sha256": "b346f328a47090e6709b19619580e295a14e611c61966d45e838218f5e6d4bfa"
+      "bytes": 4228,
+      "sha256": "729d06b5901ed0f73b14187fe17da09f7be0f5f74e8afc6ff406f2b14986bbaa"
     },
     {
       "file": "tools/blender/build_rheostat.ps1",

@@ -50,6 +50,8 @@ try {
     try {
         node tools/acceptance/check-offline-package.mjs "http://127.0.0.1:$Port/"
         if ($LASTEXITCODE -ne 0) { throw "Offline package acceptance failed: $LASTEXITCODE" }
+        node tools/acceptance/check-offline-controls.mjs "http://127.0.0.1:$Port/"
+        if ($LASTEXITCODE -ne 0) { throw "Offline classroom controls acceptance failed: $LASTEXITCODE" }
 
         # Second pass: the classroom controls the PRD makes P0 (full screen,
         # watermark, keyboard transport) plus the deterministic-clock and
@@ -79,6 +81,7 @@ $evidence = Join-Path $repo 'evidence\T08\offline-package-report.md'
     "- Screenshot: evidence/T08/offline-package.png",
     "- Motor screenshot: evidence/T08/offline-package-motor.png",
     "- Joule screenshot: evidence/T08/offline-package-joule.png",
+    "- Classroom controls: evidence/T08/offline-controls.json",
     "- Controls screenshots: evidence/T08/offline-controls.png, evidence/T08/offline-fullscreen.png",
     "- Started: $($startedAt.ToString('o'))",
     "- Status: VERIFIED (repository/package scope; target classroom hardware still separate)"

@@ -4,9 +4,9 @@
 
 ## 浏览器矩阵
 
-- Playwright Chromium 156：8/8 通过。
-- Installed Chrome 156：8/8 通过。
-- Installed Edge 156：8/8 通过。
+- Playwright Chromium 156：11/11 通过。
+- Installed Chrome 156：11/11 通过。
+- Installed Edge 156：11/11 通过。
 - 三项同时验证真实 GLB 加载、`data-render-evidence=drawn`、非空像素、相机拖拽/复位、路径追踪、四格和迁移挑战。
 
 ## 有头真实 GPU
