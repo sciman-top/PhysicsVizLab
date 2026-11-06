@@ -6,8 +6,8 @@
 本文件适用于仓库根目录及其所有子目录；子目录局部规范只可收紧、不得放松安全与验收要求。
 
 ## 1. 当前落点与目标归宿
-- source of truth：`docs/00~11`、`tasks/T00~T08`、`schemas/scene.schema.json`、`examples/rheostat_golden_cases.json`、`scenes/electricity/rheostat/scene.json`、`assets/models/rheostat.source.json`。
-- entrypoint：`package.json` 的 `dev/build/typecheck/test/test:e2e/validate:model/export:media`；`package:offline/test:offline` 仅在需要分发预览包时使用。每项工作先读 `README_先读我.md`、`docs/00`、`docs/02`、`docs/05` 与当前任务书。
+- source of truth：`docs/00~11`、`tasks/T00~T08`、`schemas/scene.schema.json`、`examples/rheostat_golden_cases.json`、`scenes/electricity/{rheostat,dc-motor}/scene.json`、`storyboard/`（关键帧与镜头合同 + shots.json，成片门禁数据源）、`assets/models/rheostat.source.json`。
+- entrypoint：`package.json` 的 `dev/build/typecheck/test/test:e2e/validate:model/storyboard:render/check/list/export:media`；`package:offline/test:offline` 仅在需要分发预览包时使用。每项工作先读 `README_先读我.md`、`docs/00`、`docs/02`、`docs/05` 与当前任务书。
 - 当前落点：三场景动画、真 3D/2.5D/2D 表现、路径运动、确定性时钟和逐帧媒体链已建立；本版本主线是“动画设计→参数化制作→运动与镜头优化→逐帧渲染→媒体导出”。
 - 目标归宿：初中物理动画设计、制作、渲染与优化工具；交互播放器和离线包只作为预览/发布辅助。
 - 边界：不自行发明 WebGL 引擎、物理计算引擎、完整 Blender 或通用视频编辑器；非目标清单见 `docs/00`。
