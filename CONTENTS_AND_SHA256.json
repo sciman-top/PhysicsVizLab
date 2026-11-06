@@ -1,0 +1,196 @@
+{
+  "version": "1.0",
+  "numberFilesExcludingManifest": 38,
+  "files": [
+    {
+      "file": "AGENTS.md",
+      "bytes": 3523,
+      "sha256": "1764a10bee2a4b2295c3a594efbc4353742d4d875908a1ffdc603680e5d73b12"
+    },
+    {
+      "file": "README_先读我.md",
+      "bytes": 2264,
+      "sha256": "2dec134aa4d4eff426175be0b0dfacc6c44998cf12c76fddfeb1bd15313e07e9"
+    },
+    {
+      "file": "docs/00_项目章程.md",
+      "bytes": 2281,
+      "sha256": "eb54aa6daf643304b35347bbd91ddf67dbbb8c635e422bb2d3722be1c2427bef"
+    },
+    {
+      "file": "docs/01_PRD_产品需求.md",
+      "bytes": 2901,
+      "sha256": "8a0cd4e9e8b763b5fcc4c3b63c1d371ec04eda489deff396a3e3624738daa08d"
+    },
+    {
+      "file": "docs/02_工程架构.md",
+      "bytes": 4352,
+      "sha256": "72a5eaa32a9bb2375142e1a24b6ba8287d29392bd0f6c2132647158afe9b310a"
+    },
+    {
+      "file": "docs/03_物理教学科学性规范.md",
+      "bytes": 3807,
+      "sha256": "49655b57dbf102148432274c6c54741790da17a9d91143c98965670be104af44"
+    },
+    {
+      "file": "docs/04_资产与视觉交互规范.md",
+      "bytes": 2594,
+      "sha256": "4e0eec68d44ebfa90db8e7cdc258d070567730bcda9fe3fe3a0b6e092bc33171"
+    },
+    {
+      "file": "docs/05_验收发布标准.md",
+      "bytes": 2680,
+      "sha256": "f49fcac1bbe488c05a79301d838b0ae01391fdc1c4c126494eea203d174b647b"
+    },
+    {
+      "file": "docs/06_路线图与依赖.md",
+      "bytes": 1662,
+      "sha256": "6039e155771c2c3ecb94104a0489d1d0989a6cf2c997bb3bb4f0d8500fddd7df"
+    },
+    {
+      "file": "docs/07_开源复用与许可证.md",
+      "bytes": 1611,
+      "sha256": "e9e212df6916ebf9060d778cc22435e80b69cc50cb0094c8e624a4d74f289987"
+    },
+    {
+      "file": "docs/08_AI协作与开发流程.md",
+      "bytes": 1511,
+      "sha256": "19e972a87211c65d5bbf59d74b171190be64e605a6bf57772ff0004232000877"
+    },
+    {
+      "file": "docs/09_决策记录.md",
+      "bytes": 1175,
+      "sha256": "278b5869be44b5a4a21ce8060dc656c48fd6b219edd7a399c5ca6c4dd16ee102"
+    },
+    {
+      "file": "docs/10_场景元数据与接口.md",
+      "bytes": 1310,
+      "sha256": "36f44c2ae11b3bba292bf9c03cfef2c443e7a6c40c0c8911c6a75b8d8d1753cb"
+    },
+    {
+      "file": "docs/11_参考资料审查与继承.md",
+      "bytes": 1338,
+      "sha256": "baccff4e3a6e02dbb8cfee36a609e7e02b0467a75f1f037aa8ce5928b8aa61f8"
+    },
+    {
+      "file": "evidence-template/RELEASE_EVIDENCE_TEMPLATE.md",
+      "bytes": 699,
+      "sha256": "b30e5ab053f726832bdb9fc0fe00aed1ced68fd282e005defeca9ad8190e7e74"
+    },
+    {
+      "file": "examples/rheostat_golden_cases.json",
+      "bytes": 5897,
+      "sha256": "53f150909d750bdae56029de1d69936c8bf7e10fdb8c803b4f254b02d1624002"
+    },
+    {
+      "file": "prompts/00_总控启动提示词.md",
+      "bytes": 2171,
+      "sha256": "5b79a498e86d8ad030698c29fc7783738d4a1f8b56a14bcb7f523201fa999cef"
+    },
+    {
+      "file": "prompts/01_给3D建模Agent.md",
+      "bytes": 729,
+      "sha256": "239f323ab985c63497f1a6aa6a65394fc8e953bde5fcda6374f64a6633837ad8"
+    },
+    {
+      "file": "prompts/02_给二维动画Agent.md",
+      "bytes": 585,
+      "sha256": "c1c1a2121b3d42d84d1c97a249550573102d7745eb4b21fabc264c00096f4fab"
+    },
+    {
+      "file": "prompts/03_给独立QA审查Agent.md",
+      "bytes": 659,
+      "sha256": "461a431686c66db7532fea75f2f5eee2eb5b9d701f89d597163c894fcb2a0f40"
+    },
+    {
+      "file": "prompts/04_给集成与发布Agent.md",
+      "bytes": 517,
+      "sha256": "a0ab6c9765841023feee2442b3e89dd2c98cdeb5fc6c60640ba038c8ad9bf64d"
+    },
+    {
+      "file": "references/legacy/电流热效应原理模拟动画.html",
+      "bytes": 20045,
+      "sha256": "74bac0c28ac36ee36d1ac080c2892ae201e1821396318abced18f018769ac42e"
+    },
+    {
+      "file": "references/legacy/直流电动机原理演示 (gemini).html",
+      "bytes": 45403,
+      "sha256": "c69ecd5011aa84c731f93103ec31ce25874340492c2ecd8bd3d8a6c5067bac83"
+    },
+    {
+      "file": "references/rheostat/E01_实物接线定位.png",
+      "bytes": 1101079,
+      "sha256": "dd93af8911fb87c30ed5c77ff00b7226517b96269b81e79cc7899a38b5379903"
+    },
+    {
+      "file": "references/rheostat/E03_四格极简.png",
+      "bytes": 73653,
+      "sha256": "41539c5f1f669482c3f263905dc14b127c9ade220fcc6d9cdbfe257957b237ee"
+    },
+    {
+      "file": "references/rheostat/E04_半透明透视.png",
+      "bytes": 112816,
+      "sha256": "87751441f878ef26c38d23659c46e4134abbb4b0286e1cbe58abdd2ad1338ede"
+    },
+    {
+      "file": "references/rheostat/E05_单圈路径.png",
+      "bytes": 74904,
+      "sha256": "e7946665f974b7b512785f6d794225b1e404e71f35691535b4da90b167696f04"
+    },
+    {
+      "file": "references/rheostat/滑动变阻器_前期审查V2.0.pdf",
+      "bytes": 2994325,
+      "sha256": "a481612669965001106a2d3fbd11607e4d7337d7acf236af06e1f2bb6e5c3d13"
+    },
+    {
+      "file": "schemas/scene.schema.json",
+      "bytes": 2496,
+      "sha256": "bdb9d1caa9bbf8129299cf67a4b4782bfc195e9f86c36b8c67250afc11bf3abe"
+    },
+    {
+      "file": "tasks/T00_仓库初始化与健康基线.md",
+      "bytes": 1214,
+      "sha256": "2ee703c369b028514d2695aa4b04c7f6da745149a81c9deb31ddf68cf67010aa"
+    },
+    {
+      "file": "tasks/T01_焦耳定律二维迁移.md",
+      "bytes": 824,
+      "sha256": "bee1822371f2a841620f2081735c5baf960927bc713764e012126c7240ffefc6"
+    },
+    {
+      "file": "tasks/T02_变阻器Blender高仿真资产.md",
+      "bytes": 945,
+      "sha256": "9b13177e5c0e323a7794b909e19a8d1deff75d45ee6932f9deeca1e74b68d9c3"
+    },
+    {
+      "file": "tasks/T03_真实WebGL首帧验收.md",
+      "bytes": 766,
+      "sha256": "a1484672e043c00171f2bf1b007a86ffb175a6920e97912dd356f6eaca051734"
+    },
+    {
+      "file": "tasks/T04_螺旋路径透明与小人.md",
+      "bytes": 734,
+      "sha256": "9dcf114b6e95a99b480bbb8d36bea6a4912259209431f7b270ca4320448623b1"
+    },
+    {
+      "file": "tasks/T05_直流电动机迁移.md",
+      "bytes": 614,
+      "sha256": "1982ac8e23ee8d29961d087f8a0589a2d960f635334e31cbd2dcd883e18443e4"
+    },
+    {
+      "file": "tasks/T06_六接法与四格总结.md",
+      "bytes": 719,
+      "sha256": "4525f47d7d855175be8ccb26229ca8f2f7f9403095f57889d6399a3e97414578"
+    },
+    {
+      "file": "tasks/T07_输出可复现媒体.md",
+      "bytes": 643,
+      "sha256": "fb251cb138c140fbc311b2418cd0837444d69ed7de3c67aaba70e488b4d7b44a"
+    },
+    {
+      "file": "tasks/T08_真实课堂集成与发布.md",
+      "bytes": 668,
+      "sha256": "326cb467484dea2d545aa0993e9adee7d4410586f2411e6c8199d220874c559c"
+    }
+  ]
+}

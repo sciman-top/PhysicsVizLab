@@ -1,0 +1,24 @@
+# 任务验收证据模板
+- 任务 ID：
+- 目标/范围：
+- 工作分支/Commit：
+- 输入材料及版本：
+- 实际修改文件：
+- 实际运行命令（附退出码）：
+- 构建 / 类型 / 单元 / 浏览器 e2e：
+- 物理验证及 Golden 用例：
+- 真 3D 资产文件（仅 G1 适用）：
+- 实际 GPU / 浏览器型号和版本（仅 G2 适用）：
+- 浏览器截图 / 视频（实际渲染，不能 AI 生成）：
+- 离线运行核查：
+- 性能与资源：
+- G0：NOT STARTED
+- G1：NOT STARTED
+- G2：NOT STARTED
+- G3：NOT STARTED
+- G4：NOT STARTED
+- G5：NOT STARTED
+- G6：NOT STARTED
+- G7：NOT STARTED
+- 遗留问题 / 阻塞 / 风险：
+- 下一任务与前置条件：

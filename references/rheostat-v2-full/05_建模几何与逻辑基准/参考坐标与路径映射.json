@@ -1,0 +1,29 @@
+{
+  "status": "illustrative—not measured real device",
+  "coordinate": "normalized",
+  "wire": {
+    "axis": "x",
+    "x0": 0.0,
+    "x1": 1.0,
+    "radius": 0.16,
+    "turns_visual_demo": 29,
+    "phase": 0.5
+  },
+  "slider": {
+    "u": 0.6,
+    "contact_x_equals_wire_x": true
+  },
+  "upper_rod": {
+    "C_D_are_equivalent_in_ideal_model": true
+  },
+  "red_highlight_rule": {
+    "AC": "0..p",
+    "AD": "0..p",
+    "BC": "p..1",
+    "BD": "p..1",
+    "AB": "0..1",
+    "CD": "none"
+  },
+  "photometry": "concept_only",
+  "note": "3D artist must calibrate body proportions to attached real photograph; do not assume source 20ohm label is this specific device"
+}

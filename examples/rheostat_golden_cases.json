@@ -1,0 +1,246 @@
+{
+  "note": "理想均匀线圈与低阻滑片模型，Rmax=20Ω；共30条黄金用例",
+  "pConvention": "0=left A, 1=right B",
+  "cases": [
+    {
+      "connection": "A+C",
+      "sliderP": 0,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 0,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "connection": "A+C",
+      "sliderP": 0.25,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 5.0,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "connection": "A+C",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 10.0,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "connection": "A+C",
+      "sliderP": 0.75,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 15.0,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "connection": "A+C",
+      "sliderP": 1,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 20,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "connection": "A+D",
+      "sliderP": 0,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 0,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "connection": "A+D",
+      "sliderP": 0.25,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 5.0,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "connection": "A+D",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 10.0,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "connection": "A+D",
+      "sliderP": 0.75,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 15.0,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "connection": "A+D",
+      "sliderP": 1,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 20,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "connection": "B+C",
+      "sliderP": 0,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 20,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "connection": "B+C",
+      "sliderP": 0.25,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 15.0,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "connection": "B+C",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 10.0,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "connection": "B+C",
+      "sliderP": 0.75,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 5.0,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "connection": "B+C",
+      "sliderP": 1,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 0,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "connection": "B+D",
+      "sliderP": 0,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 20,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "connection": "B+D",
+      "sliderP": 0.25,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 15.0,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "connection": "B+D",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 10.0,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "connection": "B+D",
+      "sliderP": 0.75,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 5.0,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "connection": "B+D",
+      "sliderP": 1,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 0,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "connection": "A+B",
+      "sliderP": 0,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 20,
+      "expectedActiveSegment": "AB",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "connection": "A+B",
+      "sliderP": 0.25,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 20,
+      "expectedActiveSegment": "AB",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "connection": "A+B",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 20,
+      "expectedActiveSegment": "AB",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "connection": "A+B",
+      "sliderP": 0.75,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 20,
+      "expectedActiveSegment": "AB",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "connection": "A+B",
+      "sliderP": 1,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 20,
+      "expectedActiveSegment": "AB",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "connection": "C+D",
+      "sliderP": 0,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 0,
+      "expectedActiveSegment": "NONE",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "connection": "C+D",
+      "sliderP": 0.25,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 0,
+      "expectedActiveSegment": "NONE",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "connection": "C+D",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 0,
+      "expectedActiveSegment": "NONE",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "connection": "C+D",
+      "sliderP": 0.75,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 0,
+      "expectedActiveSegment": "NONE",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "connection": "C+D",
+      "sliderP": 1,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 0,
+      "expectedActiveSegment": "NONE",
+      "rightwardEffect": "unchanged"
+    }
+  ]
+}

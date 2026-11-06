@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>焦耳定律仿真：1080p 高清录制版 (Joule's Law: 1080p High Bitrate)</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #020202;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        canvas {
+            box-shadow: 0 0 80px rgba(0, 0, 0, 0.8);
+            border-radius: 4px;
+            /* 保持在屏幕内完整显示，尽管实际分辨率很高 */
+            max-width: 100vw;
+            max-height: 100vh;
+        }
+
+        #ui-container {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            z-index: 10;
+            background: rgba(10, 10, 10, 0.85);
+            padding: 15px 25px;
+            border-radius: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        button {
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e0e0e0;
+            padding: 10px 22px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            outline: none;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.05), rgba(255,255,255,0));
+        }
+
+        #restart-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.4);
+            color: white;
+            box-shadow: 0 0 15px rgba(255,255,255,0.1);
+        }
+
+        #record-btn {
+            background: linear-gradient(to bottom, rgba(220, 50, 50, 0.9), rgba(180, 40, 40, 0.9));
+            border-color: rgba(255, 100, 100, 0.3);
+            text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+        }
+        #record-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(255, 50, 50, 0.4);
+            filter: brightness(1.2);
+        }
+        #record-btn:disabled {
+            background: #333;
+            border-color: #444;
+            color: #777;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+            filter: none;
+        }
+
+        .status-text {
+            color: #aaa;
+            font-size: 13px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            pointer-events: none;
+            min-width: 180px;
+            text-align: right;
+            margin-left: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .recording-indicator {
+            width: 8px;
+            height: 8px;
+            background-color: #fff;
+            border-radius: 50%;
+            display: inline-block;
+            animation: blink 1s infinite;
+            display: none;
+            box-shadow: 0 0 5px white;
+        }
+
+        @keyframes blink {
+            0% { opacity: 1; }
+            50% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 5;
+            mix-blend-mode: overlay;
+        }
+        
+        .vignette {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(0,0,0,0) 60%, rgba(0,0,0,0.8) 100%);
+            pointer-events: none;
+            z-index: 6;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-container">
+        <button id="restart-btn">重播 / Replay</button>
+        <button id="record-btn">
+            <span class="recording-indicator" id="rec-dot"></span>
+            <span id="rec-text">录制 (Record)</span>
+        </button>
+        <span id="status-display" class="status-text">Ready</span>
+    </div>
+    
+    <div class="overlay"></div>
+    <div class="vignette"></div>
+    <canvas id="simulationCanvas"></canvas>
+
+<script>
+/**
+ * 焦耳定律仿真 (Joule's Law Animation - 1080p High Quality)
+ * * 升级说明:
+ * 1. 分辨率：提升至 1920x1080 (1080p)。
+ * 2. 码率：录制时设置 12 Mbps，保证视频清晰度。
+ * 3. 缩放：所有物理参数按 1.5 倍放大，以适应高分辨率并保持原有构图。
+ */
+
+const canvas = document.getElementById('simulationCanvas');
+const ctx = canvas.getContext('2d');
+const statusDisplay = document.getElementById('status-display');
+const restartBtn = document.getElementById('restart-btn');
+const recordBtn = document.getElementById('record-btn');
+const recDot = document.getElementById('rec-dot');
+const recText = document.getElementById('rec-text');
+
+let width, height;
+let animationId;
+let startTime = null;
+const ANIMATION_DURATION = 12000; 
+
+// 物理参数 (针对 1080p 进行了 1.5倍 放大)
+const GRID_SPACING = 120; // 原80 -> 120
+const ION_RADIUS = 42;    // 原28 -> 42
+const ELECTRON_RADIUS = 6; // 原4 -> 6
+const SPEED_MIN = 7.5;    // 原5 -> 7.5
+const SPEED_MAX = 27;     // 原18 -> 27
+const VIB_AMP_BASE = 1.5; // 原1.0 -> 1.5
+const VIB_AMP_MAX = 12.75;// 原8.5 -> 12.75
+
+// 状态变量
+let ions = [];
+let ionGrid = {};
+let electrons = [];
+let progress = 0; 
+let isRecording = false;
+let mediaRecorder;
+let recordedChunks = [];
+
+const getGridKey = (r, c) => `${r},${c}`;
+
+class Ion {
+    constructor(x, y, r, c) {
+        this.baseX = x;
+        this.baseY = y;
+        this.x = x;
+        this.y = y;
+        this.row = r;
+        this.col = c;
+        this.phase = Math.random() * Math.PI * 2;
+        this.collisionEnergy = 0;
+    }
+
+    update(time, currentIntensity) {
+        const powerFactor = Math.pow(currentIntensity, 2.0); 
+        const currentAmp = VIB_AMP_BASE + (VIB_AMP_MAX * powerFactor);
+        const freq = 0.008 + (0.02 * powerFactor); 
+        const collisionShake = this.collisionEnergy * 6.0; // 放大震动视觉
+        
+        this.x = this.baseX + (Math.sin(time * freq * 20 + this.phase) * currentAmp) + ((Math.random()-0.5) * collisionShake);
+        this.y = this.baseY + (Math.cos(time * freq * 15 + this.phase) * currentAmp) + ((Math.random()-0.5) * collisionShake);
+        
+        this.collisionEnergy *= 0.9; 
+        if(this.collisionEnergy < 0.01) this.collisionEnergy = 0;
+    }
+
+    draw(ctx, currentIntensity) {
+        const powerFactor = Math.pow(currentIntensity, 2.0); 
+        const flash = this.collisionEnergy;
+        
+        let r, g, b;
+        
+        if (powerFactor < 0.3) {
+            const t = powerFactor / 0.3;
+            r = 40 + (80 * t);
+            g = 60 + (10 * t);
+            b = 190 + (20 * t);
+        } else {
+            const t = (powerFactor - 0.3) / 0.7;
+            r = 120 + (135 * t); 
+            g = 70 - (40 * t);   
+            b = 210 - (190 * t); 
+        }
+        
+        r = Math.min(255, r + (180 * flash));
+        g = Math.min(255, g + (220 * flash));
+        b = Math.min(255, b + (180 * flash));
+
+        const glowOpacity = (powerFactor * 0.6) + (flash * 0.5);
+        if (glowOpacity > 0.1) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            // 放大光晕尺寸
+            const glowSize = 22 + (60 * powerFactor) + (30 * flash);
+            const glowGrad = ctx.createRadialGradient(this.x, this.y, ION_RADIUS*0.5, this.x, this.y, glowSize);
+            glowGrad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${glowOpacity * 0.8})`);
+            glowGrad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+            
+            ctx.fillStyle = glowGrad;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, glowSize, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        const cx = this.x;
+        const cy = this.y;
+        
+        const gradient = ctx.createRadialGradient(
+            cx - ION_RADIUS*0.4, cy - ION_RADIUS*0.4, ION_RADIUS * 0.0,
+            cx, cy, ION_RADIUS
+        );
+        
+        const hlR = 255;
+        const hlG = powerFactor > 0.6 ? 240 : 240; 
+        const hlB = powerFactor > 0.6 ? 220 : 255; 
+        
+        gradient.addColorStop(0, `rgba(${hlR}, ${hlG}, ${hlB}, 0.9)`);
+        gradient.addColorStop(0.2, `rgba(${r}, ${g}, ${b}, 1)`);
+        gradient.addColorStop(0.5, `rgba(${Math.floor(r*0.85)}, ${Math.floor(g*0.6)}, ${Math.floor(b*0.8)}, 1)`);
+        gradient.addColorStop(0.9, `rgba(${Math.floor(r*0.3)}, ${Math.floor(g*0.1)}, ${Math.floor(b*0.2)}, 1)`);
+        gradient.addColorStop(1.0, `rgba(0,0,0,0.8)`);
+
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, ION_RADIUS, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, ION_RADIUS * 0.9, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.3)`;
+        ctx.lineWidth = 3; // 放大线宽
+        ctx.stroke();
+        ctx.restore();
+    }
+    
+    hit() {
+        this.collisionEnergy = 1.0; 
+    }
+}
+
+class Electron {
+    constructor() {
+        this.reset();
+        this.x = Math.random() * width;
+    }
+
+    reset() {
+        this.x = -Math.random() * 100; 
+        this.y = (Math.random() * (height - 120)) + 60; // 调整生成边界
+        this.speedOffset = (Math.random() * 0.5) + 0.5; 
+    }
+
+    update(currentIntensity) {
+        const targetSpeed = SPEED_MIN + (SPEED_MAX - SPEED_MIN) * currentIntensity;
+        const currentSpeed = targetSpeed * this.speedOffset;
+        
+        this.x += currentSpeed;
+        
+        const powerFactor = Math.pow(currentIntensity, 2.0);
+        const jitter = 0.75 + (6.0 * powerFactor); // 放大抖动
+        
+        this.y += (Math.random() - 0.5) * jitter;
+        
+        const c = Math.round((this.x + GRID_SPACING/2) / GRID_SPACING) - 1; 
+        const r = Math.round(this.y / GRID_SPACING);
+        
+        const key = getGridKey(r, c);
+        const ion = ionGrid[key];
+        
+        if (ion) {
+            const dx = this.x - ion.x;
+            const dy = this.y - ion.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            
+            if (dist < (ION_RADIUS * 0.9)) { 
+                if (Math.random() > 0.4) ion.hit();
+                this.y += (dy > 0 ? 4.5 : -4.5); // 放大反弹距离
+            }
+        }
+        
+        if (this.x > width + 20) this.reset();
+    }
+
+    draw(ctx, currentIntensity) {
+        // 放大拖尾长度
+        const tailLength = 12 + (52 * currentIntensity);
+        const tailGrad = ctx.createLinearGradient(this.x, this.y, this.x - tailLength, this.y);
+        
+        tailGrad.addColorStop(0, `rgba(100, 255, 255, ${0.8})`);
+        tailGrad.addColorStop(1, 'rgba(0, 200, 255, 0)');
+        
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y);
+        ctx.lineTo(this.x - tailLength, this.y);
+        ctx.strokeStyle = tailGrad;
+        ctx.lineWidth = 3 + (1.5 * currentIntensity); // 放大线宽
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter'; 
+        
+        // 放大光晕
+        ctx.shadowBlur = 12 + (7.5 * currentIntensity);
+        ctx.shadowColor = '#00FFFF';
+        
+        ctx.fillStyle = '#FFFFFF'; 
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, ELECTRON_RADIUS, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.fillStyle = 'rgba(0, 255, 255, 0.5)';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, ELECTRON_RADIUS * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.restore();
+    }
+}
+
+function init() {
+    resize();
+    createParticles();
+    startAnimationLoop();
+}
+
+function resize() {
+    // 升级为 1080p
+    width = 1920; 
+    height = 1080;
+    
+    // 保持 CSS 响应式缩放
+    const aspect = width / height;
+    let windowW = window.innerWidth;
+    let windowH = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+    if (windowW / windowH > aspect) {
+        canvas.style.height = '100vh';
+        canvas.style.width = (100 * aspect) + 'vh';
+    } else {
+        canvas.style.width = '100vw';
+        canvas.style.height = (100 / aspect) + 'vw';
+    }
+    createParticles();
+}
+
+function createParticles() {
+    ions = [];
+    ionGrid = {};
+    electrons = [];
+    
+    const cols = Math.ceil(width / GRID_SPACING) + 1;
+    const rows = Math.ceil(height / GRID_SPACING);
+    
+    const paddingY = height * 0.15;
+    
+    for (let r = 1; r < rows - 1; r++) {
+        const y = r * GRID_SPACING;
+        if (y < paddingY || y > height - paddingY) continue;
+        
+        for (let c = 0; c < cols; c++) {
+            const xOffset = (r % 2 === 0) ? 0 : GRID_SPACING / 2;
+            const x = (c * GRID_SPACING) + xOffset - (GRID_SPACING/2);
+            
+            const ion = new Ion(x, y, r, c);
+            ions.push(ion);
+            ionGrid[getGridKey(r, c)] = ion;
+        }
+    }
+    
+    const electronCount = ions.length * 1.5;
+    for (let i = 0; i < electronCount; i++) {
+        electrons.push(new Electron());
+    }
+}
+
+function startAnimationLoop() {
+    startTime = Date.now();
+    animate();
+}
+
+function animate() {
+    const now = Date.now();
+    const elapsed = now - startTime;
+    
+    const rampUpTime = 10000; 
+    let currentIntensity = 0;
+    
+    if (elapsed < rampUpTime) {
+        currentIntensity = elapsed / rampUpTime;
+    } else {
+        currentIntensity = 1.0; 
+    }
+
+    if (isRecording) {
+        if (elapsed >= ANIMATION_DURATION) {
+            updateAndDraw(1.0, elapsed); 
+            stopRecording();
+            return; 
+        }
+    } else {
+        if (elapsed > ANIMATION_DURATION + 1000) { 
+            startTime = Date.now();
+            currentIntensity = 0;
+        }
+    }
+
+    updateAndDraw(currentIntensity, elapsed);
+    updateStatusDisplay(currentIntensity, elapsed);
+    animationId = requestAnimationFrame(animate);
+}
+
+function updateAndDraw(prog, elapsed) {
+    progress = prog;
+
+    ctx.fillStyle = '#050505'; 
+    ctx.fillRect(0, 0, width, height);
+    
+    const wallHeight = height * 0.15;
+    
+    const topGrad = ctx.createLinearGradient(0, 0, 0, wallHeight);
+    topGrad.addColorStop(0, '#2a2a2a');    
+    topGrad.addColorStop(0.3, '#555');      
+    topGrad.addColorStop(0.5, '#888');     
+    topGrad.addColorStop(0.6, '#444');      
+    topGrad.addColorStop(0.9, '#111');      
+    topGrad.addColorStop(1, '#000');       
+    
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(0, 0, width, wallHeight);
+    
+    const bottomGrad = ctx.createLinearGradient(0, height - wallHeight, 0, height);
+    bottomGrad.addColorStop(0, '#000');
+    bottomGrad.addColorStop(0.1, '#111');
+    bottomGrad.addColorStop(0.4, '#444');
+    bottomGrad.addColorStop(0.5, '#888');
+    bottomGrad.addColorStop(0.7, '#555');
+    bottomGrad.addColorStop(1, '#2a2a2a');
+    
+    ctx.fillStyle = bottomGrad;
+    ctx.fillRect(0, height - wallHeight, width, wallHeight);
+    
+    const innerGrad = ctx.createLinearGradient(0, wallHeight, 0, height - wallHeight);
+    innerGrad.addColorStop(0, 'rgba(0,0,0,0.9)');
+    innerGrad.addColorStop(0.15, 'rgba(0,10,20,0.3)'); 
+    innerGrad.addColorStop(0.85, 'rgba(0,10,20,0.3)');
+    innerGrad.addColorStop(1, 'rgba(0,0,0,0.9)');
+    
+    ctx.fillStyle = innerGrad;
+    ctx.fillRect(0, wallHeight, width, height - 2 * wallHeight);
+    
+    ctx.strokeStyle = '#556677';
+    ctx.lineWidth = 1.5; // 稍微加粗
+    ctx.beginPath();
+    ctx.moveTo(0, wallHeight);
+    ctx.lineTo(width, wallHeight);
+    ctx.moveTo(0, height - wallHeight);
+    ctx.lineTo(width, height - wallHeight);
+    ctx.stroke();
+
+    ions.forEach(ion => {
+        ion.update(Date.now(), progress); 
+        ion.draw(ctx, progress);
+    });
+    
+    electrons.forEach(e => {
+        e.update(progress);
+        e.draw(ctx, progress);
+    });
+}
+
+function updateStatusDisplay(prog, elapsed) {
+    const timeSec = (Math.min(elapsed, ANIMATION_DURATION) / 1000).toFixed(1);
+    
+    if (!isRecording) {
+        let status = "HEATING";
+        if (prog >= 1.0) status = "MAX TEMPERATURE (SUSTAIN)";
+        
+        statusDisplay.textContent = `TIME: ${timeSec}s | ${status}`;
+        
+        if (prog > 0.7) {
+            statusDisplay.style.color = `rgb(255, ${200 * (1-prog)}, 100)`;
+            statusDisplay.style.textShadow = '0 0 10px rgba(255, 50, 0, 0.8)';
+        } else {
+            statusDisplay.style.color = '#eee';
+            statusDisplay.style.textShadow = 'none';
+        }
+    } else {
+        statusDisplay.textContent = `RECORDING (1080p): ${timeSec} / 12.0s`;
+        statusDisplay.style.color = '#ff3333';
+        statusDisplay.style.textShadow = '0 0 5px red';
+    }
+}
+
+// --- Recording ---
+function startRecording() {
+    if (isRecording) return;
+    const stream = canvas.captureStream(60); 
+    
+    // 关键优化：设置高码率 (12 Mbps)
+    const options = { 
+        mimeType: 'video/webm;codecs=vp9',
+        videoBitsPerSecond: 12000000 // 12 Mbps for High Quality
+    };
+    
+    if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+        // Fallback options
+        delete options.mimeType;
+    }
+
+    try {
+        mediaRecorder = new MediaRecorder(stream, options);
+    } catch (e) {
+        alert('Browser not supported.');
+        return;
+    }
+    recordedChunks = [];
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
+    mediaRecorder.onstop = downloadVideo;
+    isRecording = true;
+    recDot.style.display = 'inline-block';
+    recText.textContent = '录制中...';
+    recordBtn.disabled = true;
+    restartBtn.disabled = true;
+    startTime = Date.now(); 
+    mediaRecorder.start();
+    cancelAnimationFrame(animationId);
+    animate();
+}
+
+function stopRecording() {
+    if (!isRecording) return;
+    mediaRecorder.stop();
+    isRecording = false;
+    recDot.style.display = 'none';
+    recText.textContent = '录制 (Record)';
+    recordBtn.disabled = false;
+    restartBtn.disabled = false;
+}
+
+function downloadVideo() {
+    const blob = new Blob(recordedChunks, { type: 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.style.display = 'none';
+    a.href = url;
+    a.download = 'joule_law_1080p_high_quality.webm';
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+}
+
+window.addEventListener('resize', resize);
+restartBtn.addEventListener('click', () => { startTime = Date.now(); });
+recordBtn.addEventListener('click', startRecording);
+
+init();
+
+</script>
+</body>
+</html>
