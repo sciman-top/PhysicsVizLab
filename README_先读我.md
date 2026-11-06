@@ -11,6 +11,14 @@
 - 直流电动机：2.5D 解释动画、手动换接、B/I/F 图层。
 - 三个场景均可生成 60 帧、1920×1080、30 FPS 的 MP4 与 GIF。
 
+## 核心制作顺序
+
+每个镜头必须先形成一组真实渲染的关键帧，再进入运动制作：
+
+`设计意图/分镜 → 关键帧渲染 → 人工审查与批准 → 低帧率 animatic → 运动/镜头优化 → 正式逐帧媒体`
+
+关键帧必须由同一渲染器、同一资产和同一场景状态生成，不能用 AI 概念图或手绘图代替。未批准或批准已失效的关键帧不得作为正式动画参考；关键帧审查构图、结构、标注、遮挡和信息密度，animatic 再审查节奏、漂移、抽搐和镜头连续性。
+
 ## 核心质量
 
 - 镜头是否清楚、克制、能解释当前物理问题。
@@ -31,6 +39,9 @@ corepack pnpm build
 corepack pnpm test:e2e
 corepack pnpm validate:model
 corepack pnpm export:media
+corepack pnpm storyboard:render
+corepack pnpm storyboard:list
+corepack pnpm storyboard:check
 ```
 
 仅当需要分发预览包时：
@@ -48,6 +59,10 @@ corepack pnpm test:offline
 - `scenes/`：场景合同与动画流程。
 - `assets/models/`：Blender 源、GLB、导出参数与稳定节点名。
 - `tools/media/`：逐帧 MP4/GIF 制作链。
+- `storyboard/`：镜头合同、关键帧声明、批准记录和 animatic。
+- `tools/storyboard/`：关键帧/animatic 渲染与批准门禁。
 - `tools/acceptance/`：浏览器与资源诊断，不是产品核心。
 - `deliverables/electricity/`：三场景媒体成品。
 - `references/`：用户原始资料，只读。
+
+主线只关注动画设计、关键帧、资产、运动、镜头和媒体质量。课堂触控、投影、指定主机、真实课堂学习效果和离线发行包属于按需反馈，不作为日常制作阻断项。
