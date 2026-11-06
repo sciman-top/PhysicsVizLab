@@ -6,6 +6,7 @@
 
 - 使用 Three.js `WebGLRenderer` 在构建产物中创建真实 WebGL canvas。
 - 使用同一 `helixPoint(u)` 参数化中心线生成完整螺旋和有效红色区间。
+- 支持指针拖拽旋转和“复位视角”；相机操作只改变视图状态，不触碰物理状态。
 - 滑片位置和六接法物理状态继续由 `calculateRheostat` 产生；AB、CD、AP、BP 的高亮区间随状态更新。
 - 场景销毁时释放几何、材质、renderer 与动画帧；渲染初始化失败会显示 `WebGL2 ERROR`。
 - 生产预览通过 Playwright，包含页面可见性、滑片交互、console/pageerror、外网请求阻断和离线重载检查。
@@ -29,7 +30,7 @@
 ## 验收状态
 
 - T03：**PARTIAL**。浏览器 canvas、可见空间螺旋、状态诊断和真实主机 GPU 信息已具备；尚未在 Chrome 与 Edge 两个目标浏览器完成多机位人工截图，也没有通过 WebGL debug 扩展确认硬件加速路径。
-- T04：**PARTIAL**。当前已验证同源参数化路径和有效段切换；小人、光点、触点吸附、透视显影、弧长跟随和相机手动旋转尚未完成。
+- T04：**PARTIAL**。当前已验证同源参数化路径、有效段切换和相机手动旋转/复位；小人、光点、触点吸附、透视显影和弧长跟随尚未完成。
 - G1：**BLOCKED**。本机未发现 Blender，仓库仍没有可检查的 `.blend`/`.glb`；程序化线条样机不能替代 Blender 资产门禁。
 - G2：**PARTIAL**。真实 WebGL renderer 和可见模型像素已在 Playwright Chromium 中通过；目标浏览器双通道和人工 GPU 证据仍缺失。
 - G3：**PARTIAL**。红色有效段与螺旋中心线共享参数；人物/光点和背面透视专项未完成。

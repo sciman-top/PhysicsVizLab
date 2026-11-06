@@ -28,6 +28,10 @@ test('baseline scene is visible and interactive on the built artifact', async ({
   await expect(page.getByTestId('render-status')).toContainText('WebGL2');
   await page.getByRole('slider', { name: '滑片位置' }).fill('0.75');
   await expect(page.getByText('15.00 Ω')).toBeVisible();
+  const canvas = page.getByTestId('webgl-panel');
+  await canvas.dragTo(canvas, { targetPosition: { x: 460, y: 120 } });
+  await page.getByRole('button', { name: '复位视角' }).click();
+  await expect(page.getByText('15.00 Ω')).toBeVisible();
   g.assertClean();
   await page.screenshot({ path: 'evidence/T00-baseline.png', fullPage: true });
 });
