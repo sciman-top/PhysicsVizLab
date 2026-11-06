@@ -82,9 +82,9 @@ async function selectScene(page, scene) {
 }
 
 async function setProgress(page, scene, value) {
-  if (scene === 'rheostat') await page.getByLabel('路径追踪进度').fill(value.toFixed(3));
-  else if (scene === 'joule') await page.getByLabel('教学时间').fill(String((value * 12).toFixed(2)));
-  else await page.getByLabel('电动机教学时间').fill(String((value * 12).toFixed(2)));
+  if (scene === 'rheostat') await page.getByLabel('路径追踪进度').fill(String(Number(value.toFixed(3))));
+  else if (scene === 'joule') await page.getByRole('slider', { name: '教学时间' }).fill(String(Number((value * 12).toFixed(1))));
+  else await page.getByRole('slider', { name: '电动机教学时间' }).fill(String(Number((value * 12).toFixed(2))));
 }
 
 async function exportScene(browser, baseUrl, scene) {
@@ -96,23 +96,21 @@ async function exportScene(browser, baseUrl, scene) {
   const output = join(OUT_ROOT, scene);
   mkdirSync(frames, { recursive: true });
   mkdirSync(output, { recursive: true });
-  const capture = page.locator('.visual-card');
-
   for (let index = 0; index < FRAME_COUNT; index += 1) {
     await setProgress(page, scene, index / (FRAME_COUNT - 1));
     await waitForStableFrame(page);
-    await capture.screenshot({ path: join(frames, `frame_${String(index).padStart(4, '0')}.png`) });
+    await page.screenshot({ path: join(frames, `frame_${String(index).padStart(4, '0')}.png`) });
   }
 
   const repeatA = join(sceneRoot, 'repeat-frame-a.png');
   const repeatB = join(sceneRoot, 'repeat-frame-b.png');
   await setProgress(page, scene, 0.5);
   await waitForStableFrame(page);
-  await capture.screenshot({ path: repeatA });
+  await page.screenshot({ path: repeatA });
   await setProgress(page, scene, 0.9);
   await setProgress(page, scene, 0.5);
   await waitForStableFrame(page);
-  await capture.screenshot({ path: repeatB });
+  await page.screenshot({ path: repeatB });
   await page.close();
 
   const video = join(output, `${scene}-timeline.mp4`);

@@ -8,7 +8,7 @@
 ## 1. 当前落点与目标归宿
 - source of truth：`docs/00~11`、`tasks/T00~T08`、`schemas/scene.schema.json`、`examples/rheostat_golden_cases.json`、`scenes/electricity/rheostat/scene.json`、`assets/models/rheostat.source.json`。
 - entrypoint：`package.json` 的 `dev/build/typecheck/test/test:e2e/validate:model/package:offline/test:offline`；Windows 课堂包入口为发行目录中的 `启动课堂演示.cmd`。每项工作先读 `README_先读我.md`、`docs/00`、`docs/02`、`docs/05` 与当前任务书。
-- 当前落点：T00/T01 基线、真实参数化 Blender→GLB 变阻器、WebGL2 加载、光点/小人路径追踪、四格比较、迁移挑战和 0.2.4 离线课堂包已建立；“已建”不等于目标课堂硬件、真实课堂与独立人工 QA 已验收。
+- 当前落点：变阻器真 3D、焦耳热二维、电动机 2.5D、路径/四格/挑战与逐帧媒体链已建立，0.2.7 离线课堂包通过解压验收；“已建”不等于目标课堂硬件、真实课堂与独立人工 QA 已验收。
 - 目标归宿：初中物理教学仿真生产平台（Canvas/SVG 2D、2.5D、Blender+Three.js 真 3D、教学时间轴、离线课堂播放器、可复现媒体导出），按 `docs/06` 路线图逐阶段验收推进。
 - 边界：不自行发明 WebGL 引擎、物理计算引擎、完整 Blender 或通用视频编辑器；非目标清单见 `docs/00`。
 
@@ -34,7 +34,7 @@
 
 ## C. 门禁、证据与回滚
 - minimum gates：按变更面取最低充分层级；以仓库当前真实脚本为准，未建立的门禁不得假报已执行。
-- 工程基线（T00 之后）：`pnpm lint`、`pnpm typecheck`、`pnpm test`；涉构建或发布加 `pnpm build`、`pnpm test:e2e`、`pnpm validate:model`；课堂包发布再加 `pnpm package:offline` 与解压目录验收。
+- 工程基线（T00 之后）：`pnpm lint`、`pnpm typecheck`、`pnpm test`；涉构建或发布加 `pnpm build`、`pnpm test:e2e`、`pnpm validate:model`；涉及成片加 `pnpm export:media`；课堂包发布再加 `pnpm package:offline` 与解压目录验收。
 - 验收关卡 G0~G7 以 `docs/05` 为准。G1 真 3D 需可检查 `.blend`/`.glb` 与多角度证据；G2 需 WebGL2 真实 Chrome/Edge 截图、设备信息与可见模型像素——成功创建 WebGL 上下文不等于模型已渲染；无可用硬件标 G2 BLOCKED，不得声称通过。
 - 物理正确性按 `examples/rheostat_golden_cases.json` 自动测试 58 条语义用例（静态 42 + 非法输入 12 + 切换序列 4），另有通电回路、资产、场景合同和路径测试；测试总数不等于 58 条黄金用例数。
 - 反误报：软件渲染/2D 备用图、AI 生成图、压缩包校验通过均不能替代真实运行证据；截图必须实测。

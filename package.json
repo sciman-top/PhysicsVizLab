@@ -1,7 +1,7 @@
 {
   "name": "physicsvizlab",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.7",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "validate:model": "node tools/models/validate-rheostat.mjs",
+    "verify:integrity": "node tools/rebuild-integrity-manifest.mjs",
     "export:media": "pnpm build && node tools/media/export-all.mjs",
     "package:offline": "pwsh -NoProfile -File tools/package-offline.ps1",
     "test:offline": "pwsh -NoProfile -File tools/acceptance/run-offline-package.ps1",

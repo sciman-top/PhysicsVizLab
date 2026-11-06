@@ -10,25 +10,22 @@ corepack pnpm export:media
 
 ## 输出
 
-- `deliverables/electricity/rheostat/rheostat-path.mp4`
-- `deliverables/electricity/rheostat/rheostat-path.gif`
-- `.tools/media/rheostat/frames/frame_0000.png` … `frame_0059.png`（60 帧，中间产物不纳入 Git）
+- `deliverables/electricity/rheostat/rheostat-timeline.{mp4,gif}`
+- `deliverables/electricity/joule/joule-timeline.{mp4,gif}`
+- `deliverables/electricity/dc-motor/dc-motor-timeline.{mp4,gif}`
+- `.tools/media/<scene>/frames/frame_0000.png` … `frame_0059.png`（每场景 60 帧，中间产物不纳入 Git）
 - `evidence/T07/media-export.json`
 - `evidence/T07/frame-hashes.json`
 
 ## 验证
 
-| 项 | 结果 |
-|---|---|
-| 分辨率 | 1920×1080 |
-| 帧率 | 30 FPS |
-| 帧数 | 60 |
-| 时长 | 2.0 s |
-| 编码 | H.264 / yuv420p |
-| 同状态重拍 | 像素文件 SHA256 一致 |
-| MP4 SHA256 | 见 `media-export.json` |
-| GIF SHA256 | 见 `media-export.json` |
-| 60 帧集合 SHA256 | 见 `media-export.json` |
+| 场景 | 分辨率 | 帧率 | 帧数 | 时长 | 编码 | 重拍一致 |
+|---|---|---:|---:|---:|---|---|
+| rheostat | 1920×1080 | 30 FPS | 60 | 2.0 s | H.264 / yuv420p | true |
+| joule | 1920×1080 | 30 FPS | 60 | 2.0 s | H.264 / yuv420p | true |
+| dc-motor | 1920×1080 | 30 FPS | 60 | 2.0 s | H.264 / yuv420p | true |
+
+每场景的 MP4、GIF 与 60 帧集合 SHA256 见 [media-export.json](media-export.json)。ffprobe 结果由导出脚本直接记录。
 
 ## 边界
 

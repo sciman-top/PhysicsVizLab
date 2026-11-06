@@ -1,18 +1,101 @@
 {
-  "source": "scenes/electricity/rheostat/scene.json",
+  "generatedAt": "2026-11-06T17:52:45.788Z",
   "mode": "deterministic-frame-export",
-  "resolution": "1920x1080",
-  "fps": 30,
-  "requestedFrames": 60,
-  "capturedFrames": 60,
-  "frameSetSha256": "9fc2921d4e6c520d322c3625a1713948e010118e98b255f878c567e47bc20821",
-  "durationSeconds": 2,
-  "repetitiveMidFrameIdentical": true,
-  "video": "deliverables/electricity/rheostat/rheostat-path.mp4",
-  "videoBytes": 249483,
-  "videoSha256": "50aa6359c4d0c7d146f413f305300c51489212b8f21f26d0432fb2f585bb8fe3",
-  "gif": "deliverables/electricity/rheostat/rheostat-path.gif",
-  "gifBytes": 5839693,
-  "gifSha256": "fd3b984a7b912f29875d6ab293ff9244b1739ee142f4de2fe6197d4208ce8400",
-  "encoder": "ffmpeg/libx264"
+  "scenes": [
+    {
+      "scene": "rheostat",
+      "resolution": "1920x1080 capture viewport",
+      "fps": 30,
+      "requestedFrames": 60,
+      "capturedFrames": 60,
+      "durationSeconds": 2,
+      "repetitiveMidFrameIdentical": true,
+      "video": "deliverables/electricity/rheostat/rheostat-timeline.mp4",
+      "videoBytes": 179787,
+      "videoSha256": "ba21544c2feeb418bc2535067c22609a7b192ad4e287fa038c7fc03cf40c46b3",
+      "gif": "deliverables/electricity/rheostat/rheostat-timeline.gif",
+      "gifBytes": 5792140,
+      "gifSha256": "6f9347c02e64978163cc10edf86499b5f2cdb3e2afb3cf1a37a7860c1edfe632",
+      "frameSetSha256": "054d42d7cd2543eca474b2b77b42b5b945c0805f8c1acefbf04b6a04ee9bb2ae",
+      "ffprobe": {
+        "programs": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1080,
+            "pix_fmt": "yuv420p",
+            "r_frame_rate": "30/1"
+          }
+        ],
+        "format": {
+          "duration": "2.000000"
+        }
+      }
+    },
+    {
+      "scene": "joule",
+      "resolution": "1920x1080 capture viewport",
+      "fps": 30,
+      "requestedFrames": 60,
+      "capturedFrames": 60,
+      "durationSeconds": 2,
+      "repetitiveMidFrameIdentical": true,
+      "video": "deliverables/electricity/joule/joule-timeline.mp4",
+      "videoBytes": 311222,
+      "videoSha256": "ebc5b39b84860f5dd814f9b8590ea50d4435b6e3be5c5d52a40d4f779f855199",
+      "gif": "deliverables/electricity/joule/joule-timeline.gif",
+      "gifBytes": 5861079,
+      "gifSha256": "a9f0c050da5036d11b62497f2e123c1e34fb001a7b3b2ee96ea0fa60499557fb",
+      "frameSetSha256": "e2ee3af7ff87a604d5ebe8a7167951d7189709a60ebec5b3fdbdafbb3bc60058",
+      "ffprobe": {
+        "programs": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1080,
+            "pix_fmt": "yuv420p",
+            "r_frame_rate": "30/1"
+          }
+        ],
+        "format": {
+          "duration": "2.000000"
+        }
+      }
+    },
+    {
+      "scene": "dc-motor",
+      "resolution": "1920x1080 capture viewport",
+      "fps": 30,
+      "requestedFrames": 60,
+      "capturedFrames": 60,
+      "durationSeconds": 2,
+      "repetitiveMidFrameIdentical": true,
+      "video": "deliverables/electricity/dc-motor/dc-motor-timeline.mp4",
+      "videoBytes": 338402,
+      "videoSha256": "880da5e7693e707cc0ceda84743dc0e5f186d597f415ccc1468b51670007b35f",
+      "gif": "deliverables/electricity/dc-motor/dc-motor-timeline.gif",
+      "gifBytes": 6250349,
+      "gifSha256": "9bbcfd9ff4fe4b4437481f59aa14302f5f9f7477abe1a19ea604a021ad45f439",
+      "frameSetSha256": "f457295913bf4536342c96d494459f89c85d3d5696d73966d5f187a367e6e7df",
+      "ffprobe": {
+        "programs": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 1920,
+            "height": 1080,
+            "pix_fmt": "yuv420p",
+            "r_frame_rate": "30/1"
+          }
+        ],
+        "format": {
+          "duration": "2.000000"
+        }
+      }
+    }
+  ],
+  "encoder": "ffmpeg/libx264; GIF palette-free baseline",
+  "runtimeBoundary": "FFmpeg is a制作链 tool and is not bundled in the classroom player."
 }

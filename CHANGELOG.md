@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.8 — 2026-11-07
+
+- 发布元数据改为三场景离线课堂包，包含滑动变阻器、焦耳热和直流电动机。
+- 更新启动说明和 release manifest 的场景清单。
+
 ## 0.2.7 — 2026-11-07
 
 - Finalized the offline package verification with all three teaching scenes.

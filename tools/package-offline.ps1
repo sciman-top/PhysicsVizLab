@@ -31,14 +31,15 @@ Copy-Item -LiteralPath (Join-Path $repo 'THIRD_PARTY_NOTICES.md') -Destination $
 Copy-Item -LiteralPath (Join-Path $repo 'CHANGELOG.md') -Destination $releaseDir
 
 $readme = @(
-    '# PhysicsVizLab 滑动变阻器课堂包',
+    '# PhysicsVizLab 物理可视化课堂包',
     '',
     '1. 双击“启动课堂演示.cmd”。',
     '2. 默认浏览器会打开本机离线播放器。',
     '3. 课堂演示期间保持启动窗口开启；关闭窗口即停止服务。',
     '4. 本包不依赖 CDN、Node.js 或互联网。',
     '',
-    '说明：模型为教学参数化装置，不是特定摄影实物的计量级复刻。'
+    '场景：滑动变阻器、焦耳热、直流电动机。',
+    '说明：变阻器模型为教学参数化装置，不是特定摄影实物的计量级复刻。'
 )
 Set-Content -LiteralPath (Join-Path $releaseDir '使用说明.txt') -Value $readme -Encoding utf8
 
@@ -54,7 +55,7 @@ $entries = foreach ($file in $files) {
 }
 $manifest = [pscustomobject]@{
     product = 'PhysicsVizLab'
-    scene = 'electricity.rheostat'
+    scenes = @('electricity.rheostat', 'electricity.joule-heating', 'electricity.dc-motor')
     version = $Version
     createdAt = (Get-Date).ToUniversalTime().ToString('o')
     entrypoint = '启动课堂演示.cmd'

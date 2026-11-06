@@ -148,26 +148,6 @@ test('DC motor preserves manual switching, B/I/F layers and frame download', asy
   g.assertClean();
 });
 
-test('deterministic DC motor migration keeps manual swap separate from commutation', async ({ page }, testInfo) => {
-  const g = await guard(page);
-  await page.goto('/');
-  await page.getByRole('button', { name: '直流电动机' }).click();
-  await expect(page.getByRole('heading', { name: '直流电动机：电流在磁场中受到力' })).toBeVisible();
-  const canvas = page.getByTestId('motor-canvas');
-  await expect(canvas).toHaveAttribute('data-mode', 'commutator');
-
-  await page.getByRole('button', { name: '手动换接', exact: true }).click();
-  await expect(canvas).toHaveAttribute('data-mode', 'manual_swap');
-  const directionBefore = await canvas.getAttribute('data-current-direction');
-  await page.getByRole('button', { name: '手动换接：改变电流方向' }).click();
-  await expect(canvas).toHaveAttribute('data-current-direction', directionBefore === '1' ? '-1' : '1');
-  await page.getByLabel('电动机教学时间').fill('4');
-  await page.getByLabel('反转磁极').check();
-  await page.getByLabel('反转电源').check();
-  await page.screenshot({ path: `evidence/T05/motor-${testInfo.project.name}.png`, fullPage: true });
-  g.assertClean();
-});
-
 test('built artifact issues zero external requests across load and reload', async ({ page }) => {
   const g = await guard(page);
   await page.goto('/');

@@ -8,7 +8,8 @@ export default defineConfig({
   timeout: 60_000,
   use: { baseURL: 'http://127.0.0.1:4173', trace: 'retain-on-failure' },
   webServer: {
-    command: 'pnpm build && pnpm preview',
+    // npm run 保证任何 Node 环境（pnpm/npm/corepack）都可执行；scripts 与 pnpm 完全同源
+    command: 'npm run build && npm run preview',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
