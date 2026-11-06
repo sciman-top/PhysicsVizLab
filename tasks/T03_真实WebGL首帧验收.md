@@ -14,4 +14,4 @@ G2：**实际硬件 WebGL2 渲染成功**。测试环境无 GPU 时返回 BLOCKE
 - STATUS: VERIFIED
 - 证据: `evidence/T03/e2e-{chromium,chrome,edge}-{initial,rotated}.png`；`evidence/T03/acceptance-2026-11-06T18-23-28-787Z/` 的 Edge 有头真实 GPU、非背景像素判别、多机位截图；官方 glTF Validator 0/0/0。
 - 阻塞: 无仓库内阻塞。
-- 下一步: 目标最低配核显与真实课堂机复测，不由开发机替代。
+- 下一步: 继续按动画镜头需要优化模型、材质和构图；不要求特定教室 GPU 复测。

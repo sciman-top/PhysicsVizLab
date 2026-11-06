@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "generatedAt": "2026-11-06T18:43:41.785Z",
+  "generatedAt": "2026-11-06T22:21:26.754Z",
   "note": "Project and evidence integrity manifest. Excludes generated dependencies, builds, portable tools and QA extraction copies.",
   "numberFilesExcludingManifest": 358,
   "files": [
@@ -16,8 +16,8 @@
     },
     {
       "file": "AGENTS.md",
-      "bytes": 6245,
-      "sha256": "5fabe0e6abdc8bf0940288b2da61b5851edc4536bca5e33a864ce4f24a32ce88"
+      "bytes": 6544,
+      "sha256": "880597ad0a18338ac7ccbf7135cd10c4b2283f24921a449c04e84b2fd1d72f42"
     },
     {
       "file": "assets/models/rheostat.blend",
@@ -201,43 +201,43 @@
     },
     {
       "file": "docs/00_项目章程.md",
-      "bytes": 3180,
-      "sha256": "c440fab88e7c606be125f4de8ce3a8d7adeb3fa8e1d3b72dd1820966aeb9b2c5"
+      "bytes": 3107,
+      "sha256": "531b680f98ffc1273257537634f16a7c458f12aae824b0f7bc9f890f56219124"
     },
     {
       "file": "docs/01_PRD_产品需求.md",
-      "bytes": 3883,
-      "sha256": "950d005807c6993a12094c3adba658d67d1180838af60d3826eb28dc91205222"
+      "bytes": 3120,
+      "sha256": "1b4f2de7f8aaab514ad1785899aa7990ead96ced766bd0b96e6f837574fd8865"
     },
     {
       "file": "docs/02_工程架构.md",
-      "bytes": 5184,
-      "sha256": "20af83c5ba899992a4c461299ff27207f153e46268381909e27ab9b5eb4ca09e"
+      "bytes": 5245,
+      "sha256": "26d39f26272c3adc8ced9412844adabe174c3f5aee8c6ecf18b558dc94f62b7a"
     },
     {
       "file": "docs/03_物理教学科学性规范.md",
-      "bytes": 6348,
-      "sha256": "05947ec722d479c7fefac3f4470427d5a5932a350fd8cafb328348709c75304a"
+      "bytes": 6289,
+      "sha256": "af1dbf9b26d601b00bf9246415452a11356453e51b04663d2e5cb8ed5f1fe3e0"
     },
     {
       "file": "docs/04_资产与视觉交互规范.md",
-      "bytes": 4169,
-      "sha256": "458b9e04b21e4b1c040cd29243fa2350a31d6386f98df5e8a54d14715caff9e9"
+      "bytes": 4047,
+      "sha256": "63972a6fb1b289df1a4d15fd9eb3f1a00530fdf1506e10b8b809ae6aeec0110c"
     },
     {
       "file": "docs/05_验收发布标准.md",
-      "bytes": 5440,
-      "sha256": "fac8016056fbcda215241fd08456d1a3bef574ae89fb1f82ceda928132a0f15c"
+      "bytes": 3961,
+      "sha256": "0a979dc265ca7b4c8feddbbe56f3a23b362076cc3033befd6d547ed65ddd4a72"
     },
     {
       "file": "docs/06_路线图与依赖.md",
-      "bytes": 3168,
-      "sha256": "e0f04aad18e2884c24ef57bf2db96d53b7abdc13f31622cb5b22524e1321a45b"
+      "bytes": 3410,
+      "sha256": "f3ce4da2f3f000d5ea82ef0fd82c3d1c23459ac78e0d76e3428093d975e3b6d6"
     },
     {
       "file": "docs/07_开源复用与许可证.md",
-      "bytes": 2749,
-      "sha256": "423f0882693d08758c10b79549c2764ab64ad4f0c8391d8279f90152ce1714ec"
+      "bytes": 2755,
+      "sha256": "5f0d6520a738b600441b1f8c0c4801edde0099bbee534f0c812faceb687a8c29"
     },
     {
       "file": "docs/08_AI协作与开发流程.md",
@@ -246,8 +246,8 @@
     },
     {
       "file": "docs/09_决策记录.md",
-      "bytes": 10171,
-      "sha256": "a224ed8fa7a67e9ec7ee4b939de1a9ab3097d069b6a33bae586bc557a458f937"
+      "bytes": 11502,
+      "sha256": "44e9d1691d10dc835c968f9de3ae0a611afbe1afcc3c0f84cf2ae36188622616"
     },
     {
       "file": "docs/10_场景元数据与接口.md",
@@ -265,14 +265,14 @@
       "sha256": "9c85f4eef5ad80b1b8544bae7b0a5772b566e9ab82eb72f2cc3b1c597a3f2ca4"
     },
     {
-      "file": "evidence-template/REAL_WORLD_ACCEPTANCE_CHECKLIST.md",
-      "bytes": 3230,
-      "sha256": "2104ac014dbe8831ba0ade068273e299ed7ee593d5c52de6fbf935ebf4a988cf"
+      "file": "evidence-template/ANIMATION_RELEASE_CHECKLIST.md",
+      "bytes": 1592,
+      "sha256": "ca1b006efcd60114d549ae28ac472b7c9895cbfeb9d31fcdc10b117549a7086f"
     },
     {
       "file": "evidence-template/RELEASE_EVIDENCE_TEMPLATE.md",
-      "bytes": 1367,
-      "sha256": "b6fc19ab1809e7a41f71056bb3022ff486a3de0c4187538fa9d0d0e1f37e9e66"
+      "bytes": 1580,
+      "sha256": "7b1ae8b1cc33678507697d6bb5ecf5f1bd2d1eb236de20e12e708d118ca5e75a"
     },
     {
       "file": "evidence-template/release_evidence.json",
@@ -301,8 +301,8 @@
     },
     {
       "file": "evidence/AUDIT-20261107/report.md",
-      "bytes": 8257,
-      "sha256": "dab53e4b29836f309c2b1a93d2371ae1d557af54d31bcac382526d26f560dd8e"
+      "bytes": 8533,
+      "sha256": "6a2fa89a41627cee0df769ee0cc83faf223bc1f655beb9541a47d4e876db41c5"
     },
     {
       "file": "evidence/G0-rheostat-science-audit.md",
@@ -316,8 +316,8 @@
     },
     {
       "file": "evidence/REVIEW-20261107-deep-product-architecture.md",
-      "bytes": 18019,
-      "sha256": "93e9abd44dcad2dbdcfdc5a5d85573b3d882f2c7561a237fe821533402a29254"
+      "bytes": 18345,
+      "sha256": "d979f9878917655aaef58bc6ed31980f585b2920c7e7e71169a5a47bb738558c"
     },
     {
       "file": "evidence/T00-baseline.png",
@@ -1071,8 +1071,8 @@
     },
     {
       "file": "evidence/T08/field-acceptance-0.3.2.md",
-      "bytes": 4751,
-      "sha256": "02f58479c1f705fe633c47033f213779a32d88153febf4c1798bee5e17453918"
+      "bytes": 4758,
+      "sha256": "75c2c509fcef44e64ccb896efec22ab107de65c41dea4f23538a007a46a2ffef"
     },
     {
       "file": "evidence/T08/g6-current-machine.md",
@@ -1176,8 +1176,8 @@
     },
     {
       "file": "README_先读我.md",
-      "bytes": 2423,
-      "sha256": "9ba2ac3515236224c825e77eadeb684c7bf893b4a2a64e951ef916661258fd10"
+      "bytes": 2054,
+      "sha256": "1500c867b6d0a344c8fe4a5bc5a4f80471b6197e0b540197f416a5894a7161df"
     },
     {
       "file": "references/legacy/电流热效应原理模拟动画.html",
@@ -1661,13 +1661,13 @@
     },
     {
       "file": "tasks/T03_真实WebGL首帧验收.md",
-      "bytes": 1678,
-      "sha256": "d53d239d671cafe620f5e750996172d29a9b58f9bf8432a50d8bb1fe09867d64"
+      "bytes": 1701,
+      "sha256": "ae1782e2a8d63899bb3c553575fda99eea043e1c62b55477932a464d241a8e0e"
     },
     {
       "file": "tasks/T04_螺旋路径透明与小人.md",
-      "bytes": 1359,
-      "sha256": "407594652292282948f050b1cab7a225c66600b7d840dc39cf0b7e7b54b357f8"
+      "bytes": 1347,
+      "sha256": "a8fb9b27427aeb773d222f4a8dc585f3ee78d84660363855aa933915286a81bf"
     },
     {
       "file": "tasks/T05_直流电动机迁移.md",
@@ -1676,8 +1676,8 @@
     },
     {
       "file": "tasks/T06_六接法与四格总结.md",
-      "bytes": 1434,
-      "sha256": "384f5454f905983c0289b644b6b4a5e416147ba74fd73df2f5d0eae506f328e5"
+      "bytes": 1366,
+      "sha256": "5e4a7d38fbc684ad183e3341ff847d28b40cd5f3b575f4505507143b2dafc8cf"
     },
     {
       "file": "tasks/T07_输出可复现媒体.md",
@@ -1685,9 +1685,9 @@
       "sha256": "d452542762d81f69e9b9e70eb910ca41ac0f8179c1a0cf1b820a271107325105"
     },
     {
-      "file": "tasks/T08_真实课堂集成与发布.md",
-      "bytes": 1861,
-      "sha256": "d35b570363c9de8842ec6d90ebcba810ec747fdb8a66bb59f12686557a917c35"
+      "file": "tasks/T08_动画成品与预览包发布.md",
+      "bytes": 1203,
+      "sha256": "a60121b9fa8d7d7f09839002c6d924a00d03191bdae026cb5cf6982519491779"
     },
     {
       "file": "tests/e2e/baseline.spec.ts",
@@ -1711,8 +1711,8 @@
     },
     {
       "file": "tools/acceptance/README.md",
-      "bytes": 1737,
-      "sha256": "d9564aba3b04cca9101f824c1447724e87f50b2e74bd2e97786c43878e27400e"
+      "bytes": 1812,
+      "sha256": "5852624b12a5c98f5a13e97451beb7b3a5ecd45def37105309db2af14f41b853"
     },
     {
       "file": "tools/acceptance/run-g2-acceptance.mjs",

@@ -1,61 +1,55 @@
-# PhysicsVizLab · 物理可视化实验室
+# PhysicsVizLab · 物理动画设计制作实验室
 
 当前版本：`0.3.2`（2026-11-07）
 
-这是面向初中物理课堂的离线教学场景播放器原型。当前包含：滑动变阻器真 3D、焦耳热确定性二维场景、直流电动机 2.5D 场景；变阻器具备连续电阻丝、有效路径高亮、光点/小人追踪、六接法、四格比较和最大阻值挑战。
+**核心定位**：面向教师和物理内容创作者的初中物理动画设计、制作、渲染与优化工具。交互播放器和离线包是预览/发布辅助，不是项目的主要目标。
 
-## 当前已验证
+## 当前动画资产
 
-- Blender 4.5.9 LTS 可从 `tools/blender/build_rheostat.py` 重建 `.blend` 与 `.glb`。
-- 官方 Khronos glTF Validator：0 error、0 warning、0 info。
-- Chromium、Chrome、Edge 三种浏览器项目通过真实 WebGL2、GLB 加载、非空像素、路径追踪与课堂交互 e2e。
-- 解压后的离线包在 Edge 中阻断外网后运行，无外部请求、无 console/page error；入口为 `启动课堂演示.cmd`。
+- 滑动变阻器：Blender/GLB 真 3D、连续螺旋、有效段、光点/小人路径、透视、四格比较。
+- 焦耳热：确定性二维动画，可调 I、R 与教学时间。
+- 直流电动机：2.5D 解释动画、手动换接、B/I/F 图层。
+- 三个场景均可生成 60 帧、1920×1080、30 FPS 的 MP4 与 GIF。
 
-详细证据见 `evidence/T01`、`T02`、`T03`、`T06`、`T08`。目标最低配课堂 GPU、真实课堂学习效果和独立 QA 签署仍需外部验收。
+## 核心质量
 
-## 启动开发
+- 镜头是否清楚、克制、能解释当前物理问题。
+- 构图、图层、颜色、标注和注释是否避免歧义。
+- 路径、滑片、小人和光点是否来自同一几何与教学时钟。
+- 物理模型是否通过黄金用例与边界测试。
+- 相同 seed、参数和时间点能否重建相同画面与媒体。
+
+真实课堂、教师触控、投影距离、最低配教室 GPU、学习前测后测不再是核心门禁；需要时可以另行收集反馈，但不阻塞动画制作。
+
+## 工程命令
 
 ```powershell
 corepack pnpm install --frozen-lockfile
 corepack pnpm dev
-```
-
-工程门禁：
-
-```powershell
 corepack pnpm lint
 corepack pnpm typecheck
 corepack pnpm test
 corepack pnpm build
 corepack pnpm test:e2e
 corepack pnpm validate:model
+corepack pnpm export:media
 ```
 
-重新生成变阻器资产：
+仅当需要分发预览包时：
 
 ```powershell
-pwsh -NoProfile -File tools\blender\build_rheostat.ps1
-corepack pnpm validate:model
-```
-
-构建并验收离线课堂包：
-
-```powershell
-pwsh -NoProfile -File tools\package-offline.ps1
-pwsh -NoProfile -File tools\acceptance\run-offline-package.ps1
+corepack pnpm package:offline
+corepack pnpm test:offline
 ```
 
 ## 目录
 
 - `src/domain/`：纯函数物理与教学状态。
-- `scenes/`：场景合同与实际课堂流程。
-- `assets/models/`：Blender 源、GLB、导出参数与稳定节点名称。
-- `tools/blender/`：资产构建与环境预检。
-- `tools/acceptance/`：真实 GPU、多浏览器与解压包验收。
-- `deliverables/releases/`：版本化离线课堂 ZIP、SHA256、回滚对象。
-- `docs/` 与 `tasks/`：产品、科学、工程和验收真源。
+- `src/render/`：2D/2.5D/3D 动画表现。
+- `src/runtime/`：教学时钟与场景生命周期。
+- `scenes/`：场景合同与动画流程。
+- `assets/models/`：Blender 源、GLB、导出参数与稳定节点名。
+- `tools/media/`：逐帧 MP4/GIF 制作链。
+- `tools/acceptance/`：浏览器与资源诊断，不是产品核心。
+- `deliverables/electricity/`：三场景媒体成品。
 - `references/`：用户原始资料，只读。
-
-## 科学边界
-
-模型是教学参数化装置，不是特定摄影实物的计量级复刻。当前六种端子对按理想均匀线圈、单一串联回路和低阻金属杆近似；红色表示被选择的有效路径，不代表发热；小人与光点不代表电子漂移速度；C+D 直通不得当作可安全接电源的正常调阻方式。

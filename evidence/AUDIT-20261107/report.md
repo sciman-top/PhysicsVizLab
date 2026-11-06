@@ -93,3 +93,5 @@
 - 本切片可按文件级撤销：删除新增文件（`renderEvidence.*`、`ErrorBoundary.*`、`teachingClock.*`、`useTeachingClock.ts`、`manifest.ts`）并将被改文件回退到 `6184f4d`。
 - 第 0-4 的 `git rm --cached` 只解除跟踪，磁盘文件仍在；恢复用 `git add -f deliverables/releases/<version>/ assets/models/rheostat.blend1`。
 - 无数据库、无外部服务、无 `references/` 变更，无需数据回滚。
+
+> **后续范围修订（ADR-020）**：上文“仍待外部条件”中的真实课堂、目标核显、触控投影和学习效果不再是核心门禁。项目主线已收缩为动画设计、制作、渲染优化和媒体成品；本文作为历史审计记录保留。

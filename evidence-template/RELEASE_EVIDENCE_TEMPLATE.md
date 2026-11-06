@@ -14,15 +14,16 @@
 - 真 3D 资产文件（仅 G1 适用）：
 - 实际 GPU / 浏览器型号和版本（仅 G2/G6 适用）：
 - 浏览器截图 / 视频（实际渲染，不能 AI 生成；每张须同帧携带设备信息/GPU 字符串/时间戳，或附 console 日志与文件 SHA256 供 QA 核验）：
-- 离线运行核查：
-- 性能与资源（G6：帧率/内存/显存/context loss，标注硬件与场景复杂度）：
+- 媒体输出（PNG/MP4/GIF：帧数/分辨率/帧率/时长/SHA256）：
+- 可选离线预览包核查（仅分发时适用）：
+- 预览性能诊断（G6：帧率/内存/context loss；不要求特定 GPU）：
 - G0：NOT STARTED
 - G1：NOT STARTED
 - G2：NOT STARTED
 - G3：NOT STARTED
 - G4：NOT STARTED
-- G5：NOT STARTED
-- G6：NOT STARTED
-- G7：NOT STARTED
+- G5：NOT STARTED（动画构图与节奏）
+- G6：NOT STARTED（开发环境性能诊断，可选）
+- G7：NOT STARTED（媒体可复现；离线包仅在分发时适用）
 - 遗留问题 / 阻塞 / 风险：
 - 下一任务与前置条件：

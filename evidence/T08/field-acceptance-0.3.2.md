@@ -3,7 +3,7 @@
 - 日期：2026-11-07（Asia/Shanghai）
 - 对象：`deliverables/releases/rheostat-0.3.2.zip`
 - 性质：**受控自动化实战验收**（真实构建产物 → 真实 ZIP → 全新解压目录 → 本地 launcher → 断网路由阻断 → 真实 Edge 浏览器驱动）
-- 边界：这**不是**真实课堂机的物理验收。目标核显（UHD 630 级）、真实投影/触屏、学习效果仍按 `evidence-template/REAL_WORLD_ACCEPTANCE_CHECKLIST.md` 留待现场执行。
+- 边界：这**不是**真实课堂机的物理验收。目标核显（UHD 630 级）、真实投影/触屏、学习效果已按 ADR-020 移出当前动画核心门禁；本文件只记录受控预览包回归。
 
 ## 与“模拟”的区别
 

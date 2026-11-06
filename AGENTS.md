@@ -7,9 +7,9 @@
 
 ## 1. 当前落点与目标归宿
 - source of truth：`docs/00~11`、`tasks/T00~T08`、`schemas/scene.schema.json`、`examples/rheostat_golden_cases.json`、`scenes/electricity/rheostat/scene.json`、`assets/models/rheostat.source.json`。
-- entrypoint：`package.json` 的 `dev/build/typecheck/test/test:e2e/validate:model/package:offline/test:offline`；Windows 课堂包入口为发行目录中的 `启动课堂演示.cmd`。每项工作先读 `README_先读我.md`、`docs/00`、`docs/02`、`docs/05` 与当前任务书。
-- 当前落点：变阻器真 3D、焦耳热二维、电动机 2.5D、路径/四格/挑战与逐帧媒体链已建立，0.3.2 三场景离线课堂包通过解压验收；“已建”不等于目标课堂硬件、真实课堂与独立人工 QA 已验收。
-- 目标归宿：初中物理教学仿真生产平台（Canvas/SVG 2D、2.5D、Blender+Three.js 真 3D、教学时间轴、离线课堂播放器、可复现媒体导出），按 `docs/06` 路线图逐阶段验收推进。
+- entrypoint：`package.json` 的 `dev/build/typecheck/test/test:e2e/validate:model/export:media`；`package:offline/test:offline` 仅在需要分发预览包时使用。每项工作先读 `README_先读我.md`、`docs/00`、`docs/02`、`docs/05` 与当前任务书。
+- 当前落点：三场景动画、真 3D/2.5D/2D 表现、路径运动、确定性时钟和逐帧媒体链已建立；本版本主线是“动画设计→参数化制作→运动与镜头优化→逐帧渲染→媒体导出”。
+- 目标归宿：初中物理动画设计、制作、渲染与优化工具；交互播放器和离线包只作为预览/发布辅助。
 - 边界：不自行发明 WebGL 引擎、物理计算引擎、完整 Blender 或通用视频编辑器；非目标清单见 `docs/00`。
 
 ## A. 仓库事实与模块边界
@@ -21,11 +21,11 @@
 - 电阻丝是三维连续螺旋，网格、动态红色段、小人、光点、滑片触点由同一参数化轨迹与接法规则驱动；弧长按数值采样或解析几何求得，不得把轴向长度当作导线长度。
 - 红色高亮表示教学路径/有效电阻，不是物理发热发红；小人只是路径追踪隐喻，不等同电子速度。
 - 模型与渲染/交互/教学时间轴分离；单位与近似条件明确；确定性回放必须可测试；模型参数与场景 Schema 版本化。
-- 离线课堂包不调用 CDN；开发期可安装依赖，交付包包含必要本地资源。
-- 四格总结显示同一滑片位置下的四个代表接法（A+C / B+C / A+B / C+D）与红色有效电阻丝，共用一个同步控制；A+D、B+D 与对应代表接法物理等效，页面必须声明该等效性。四格的实现形态是**二维同源示意**（`src/scenes/WireDiagram.tsx`，与三维共用同一 `calculateRheostat` 状态），不是四台三维实物——单机四个 WebGL 上下文超出目标核显预算；改变该取舍须先有 G6 实测数据。人物、流动光点、灯泡和公式均不常驻。
+- 可选离线预览包不调用 CDN；开发期可安装依赖，交付包包含必要本地资源。
+- 四格总结显示同一滑片位置下的四个代表接法（A+C / B+C / A+B / C+D）与红色有效电阻丝，共用一个同步控制；A+D、B+D 与对应代表接法物理等效，页面必须声明该等效性。四格采用**二维同源示意**（`src/scenes/WireDiagram.tsx`，与三维共用同一 `calculateRheostat` 状态），以比较清晰和排版稳定为先；人物、流动光点、灯泡和公式不常驻。
 
 ## B. 执行与风险边界
-- 先 G0→G1→G2 再开发完整控制台；可独立启动 2D 原型迁移，但 2D 应急画面必须明确标记，不得冒充 3D 验收。
+- 以动画镜头为单位推进：科学意图 → 资产/几何 → 实际画面 → 运动/路径 → 逐帧媒体。交互播放器服务于动画检查，不得反客为主。
 - 未经必要性论证不新增 npm 库、编译器、框架、微服务或复杂 monorepo；新增依赖注明版本、许可证与替代方案；复杂新依赖先做小规模 proof-of-concept。
 - TypeScript strict、可读命名、核心物理逻辑纯函数、明确场景合同、GPU 资源可靠释放与复用、合理错误状态。
 - 任务不受阻时推进到当前任务书完成点；不得擅自把后续阶段视为已完成；无关功能不顺带开发。
@@ -34,12 +34,14 @@
 
 ## C. 门禁、证据与回滚
 - minimum gates：按变更面取最低充分层级；以仓库当前真实脚本为准，未建立的门禁不得假报已执行。
-- 工程基线（T00 之后）：`pnpm lint`、`pnpm typecheck`、`pnpm test`；涉构建或发布加 `pnpm build`、`pnpm test:e2e`、`pnpm validate:model`；涉及成片加 `pnpm export:media`；课堂包发布再加 `pnpm package:offline` 与解压目录验收。
-- 验收关卡 G0~G7 以 `docs/05` 为准。G1 真 3D 需可检查 `.blend`/`.glb` 与多角度证据；G2 需 WebGL2 真实 Chrome/Edge 截图、设备信息与可见模型像素——成功创建 WebGL 上下文不等于模型已渲染；无可用硬件标 G2 BLOCKED，不得声称通过。
+- 工程基线（T00 之后）：`pnpm lint`、`pnpm typecheck`、`pnpm test`；涉场景构建或模型改动加 `pnpm build`、`pnpm test:e2e`、`pnpm validate:model`；涉及成片加 `pnpm export:media`；仅在明确要发布离线包时再加 `pnpm package:offline` 与解压目录验收。
+- 核心验收以 `docs/05` 为准：G0 科学意图/分镜、G1 资产、G2 实际渲染、G3 运动/镜头、G4 物理、G5 动画构图与节奏、G7 媒体可复现。G6 仅作开发环境性能诊断，不强制教室 GPU；真实课堂、触控、投影和学习效果为可选外部反馈。
+- 默认汇报聚焦动画设计、制作、运动和媒体质量；不重复展示已通过的浏览器细节或离线包验收，除非本次变更触及该边界或用户明确询问。
+- 离线预览包冻结为可选副产物。未明确要求打包/分发时，不扩展启动器、设备矩阵、课堂部署或真实环境验收。
 - 物理正确性按 `examples/rheostat_golden_cases.json` 自动测试 58 条语义用例（静态 42 + 非法输入 12 + 切换序列 4），另有通电回路、资产、场景合同和路径测试；测试总数不等于 58 条黄金用例数。
-- 反误报：软件渲染/2D 备用图、AI 生成图、压缩包校验通过均不能替代真实运行证据；截图必须实测。
+- 反误报：软件渲染/2D 备用图、AI 生成图、压缩包校验通过均不能替代实际动画运行证据；截图与成片必须实测。
 - 证据按 `evidence-template/RELEASE_EVIDENCE_TEMPLATE.md` 输出：变更文件、命令与退出码、测试报告、截图路径、自动化结果、手工设备检查、未解决问题、下一任务。
-- 状态只用 VERIFIED / PARTIAL / BLOCKED / NOT STARTED；证据不足不得填 VERIFIED；只有当前阶段验收通过才进入路线图下一阶段。
+- 状态只用 VERIFIED / PARTIAL / BLOCKED / NOT STARTED；证据不足不得填 VERIFIED。当前路线以动画、资产、渲染、时间轴和媒体门禁为主线；课堂现场证据不足时只影响可选集成任务，不阻断动画制作阶段。
 
 ## D. Git 与回滚
 - rollback：本节即回滚入口。T00 建仓后 baseline=`main`；回滚只撤销本任务切片。`references/`、`rheostat/` 等用户原始资料不在任何回滚或清理范围内。
