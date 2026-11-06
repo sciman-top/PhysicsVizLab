@@ -1,6 +1,6 @@
 # PhysicsVizLab · 物理可视化实验室
 
-当前版本：`0.2.7`（2026-11-07）
+当前版本：`0.3.1`（2026-11-07）
 
 这是面向初中物理课堂的离线教学场景播放器原型。当前包含：滑动变阻器真 3D、焦耳热确定性二维场景、直流电动机 2.5D 场景；变阻器具备连续电阻丝、有效路径高亮、光点/小人追踪、六接法、四格比较和最大阻值挑战。
 
@@ -41,7 +41,7 @@ corepack pnpm validate:model
 构建并验收离线课堂包：
 
 ```powershell
-pwsh -NoProfile -File tools\package-offline.ps1 -Version 0.2.8
+pwsh -NoProfile -File tools\package-offline.ps1
 pwsh -NoProfile -File tools\acceptance\run-offline-package.ps1
 ```
 

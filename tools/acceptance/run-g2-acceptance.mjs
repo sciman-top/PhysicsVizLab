@@ -156,6 +156,8 @@ const renderEvidence = await renderHost.evaluate((element) => ({
   modelName: element.dataset.modelName ?? null,
   meshCount: element.dataset.meshCount ? Number(element.dataset.meshCount) : null,
   drawnSampleCount: element.dataset.drawnSampleCount ? Number(element.dataset.drawnSampleCount) : null,
+  sampleCountTotal: element.dataset.evidenceSampleTotal ? Number(element.dataset.evidenceSampleTotal) : null,
+  coverage: element.dataset.evidenceCoverage ?? null,
   pixelEvidence: element.dataset.renderEvidence ?? null,
 })).catch(() => null);
 const assetReady = renderEvidence?.modelLoaded === 'true'
@@ -185,7 +187,7 @@ writeFileSync(join(outDir, 'report.md'), [
   `- 判定: **${verdict}**${verdict === 'SOFTWARE_RENDERER' ? '（BLOCKED——软件渲染不得作为 G2 证据，docs/05）' : ''}`,
   `- 浏览器: ${launchLabel}；GPU: \`${gpu.vendor ?? '?'} / \`${gpu.renderer ?? '?'}\`；WebGL2=${gpu.webgl2}`,
   `- 帧率: ${fpsLine}；内存: ${memLine}；显存: Web 无法读取，G6 时用 GPU 任务管理器人工补记`,
-  `- UI 标题可见: ${uiOk}；GLB=${renderEvidence?.modelName ?? 'n/a'}；meshes=${renderEvidence?.meshCount ?? 'n/a'}；像素=${renderEvidence?.pixelEvidence ?? 'n/a'} (${renderEvidence?.drawnSampleCount ?? 'n/a'}/16)；contextLost: ${pvl.contextLost}；console/page 错误: ${consoleErrors.length + pvl.errors.length} 条（见 gpu-info.json）`,
+  `- UI 标题可见: ${uiOk}；GLB=${renderEvidence?.modelName ?? 'n/a'}；meshes=${renderEvidence?.meshCount ?? 'n/a'}；像素=${renderEvidence?.pixelEvidence ?? 'n/a'} (${renderEvidence?.drawnSampleCount ?? 'n/a'}/${renderEvidence?.sampleCountTotal ?? 'n/a'}, coverage=${renderEvidence?.coverage ?? 'n/a'})；contextLost: ${pvl.contextLost}；console/page 错误: ${consoleErrors.length + pvl.errors.length} 条（见 gpu-info.json）`,
   `- 截图: ${shotFull}${shotCanvas ? `；${shotCanvas}` : ''}${shotRotated ? `；${shotRotated}` : ''}`,
   `- 时间: ${info.capturedAt}`,
   '',

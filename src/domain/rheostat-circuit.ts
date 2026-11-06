@@ -68,7 +68,14 @@ export function evaluateRheostatCircuit(
   const isCd = terminalConnection === 'C+D';
   const activeWireSegment = isAc ? 'AP' : isBc ? 'BP' : isAb ? 'AB' : 'NONE';
   const wireResistanceOhm = isAc ? ap : isBc ? pb : isAb ? rMaxOhm : 0;
-  const totalResistanceOhm = wireResistanceOhm + (isCd || activeWireSegment !== 'NONE' ? rodResistanceOhm : 0);
+  // The rod is in the circuit only when the selected terminal pair forces
+  // current through it: the four slider-dependent pairs route P -> C/D through
+  // the rod, and C+D is the rod alone. A+B is a pure wire loop (A -> wire -> B)
+  // and must not pick up rod resistance; the earlier
+  // `isCd || activeWireSegment !== 'NONE'` test wrongly matched A+B (AB segment)
+  // and reported 20.025 ohm instead of Rmax.
+  const rodInCircuit = isAc || isBc || isCd;
+  const totalResistanceOhm = wireResistanceOhm + (rodInCircuit ? rodResistanceOhm : 0);
   const shortCircuit = isCd;
   const currentA = shortCircuit || totalResistanceOhm === 0 ? null : supplyVoltageV / totalResistanceOhm;
   const overCurrent = shortCircuit || (currentA !== null && currentA > nominalCurrentA);

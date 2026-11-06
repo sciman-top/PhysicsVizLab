@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.1 — 2026-11-07
+
+- Added a diagnosable React error boundary so unexpected scene failures do not become a black screen.
+- Strengthened G2 pixel evidence by measuring distance from the known WebGL clear colour instead of accepting the background as rendered content.
+- Added regression tests for the false-positive pixel check and the UI fallback contract.
+- Fixed an intermittent negative requestAnimationFrame delta in the shared teaching clock that could trigger the new error boundary in throttled Chrome/Edge tabs.
+- Unified scene playback around a deterministic teaching clock with pause, seek, step, speed and reset semantics.
+- Parameterized the Joule model controls and read rheostat and motor defaults from versioned scene manifests.
+- Corrected the A+B ideal circuit resistance regression and added coverage for the C+D rod-only path.
+
+## 0.3.0 — 2026-11-07
+
+- Strengthened pixel evidence so a cleared background cannot pass as a rendered model.
+- Added three-browser P=0/0.25/0.5/0.75/1 path captures and repeated scene-switch verification.
+- Rebuilt the final offline classroom package from the frozen three-scene runtime.
+
+## 0.2.9 — 2026-11-07
+
+- Optimized the Three.js rendering path to update tracker positions without recreating meshes each frame.
+- Verified repeated scene switching and the final three-scene offline package.
+
 ## 0.2.8 — 2026-11-07
 
 - 发布元数据改为三场景离线课堂包，包含滑动变阻器、焦耳热和直流电动机。

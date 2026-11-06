@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   calculateRheostat,
   type RheostatConnection,
@@ -6,18 +6,24 @@ import {
 } from '../domain/rheostat';
 import { evaluateRheostatCircuit } from '../domain/rheostat-circuit';
 import { HelixCanvas } from '../render/HelixCanvas';
+import { useTeachingClock } from '../runtime/useTeachingClock';
+import { RHEOSTAT_INPUTS, rheostatManifest } from './manifest';
 import { WireDiagram } from './WireDiagram';
 
 type LessonStage = 'observe' | 'compare' | 'challenge';
 type Prediction = RheostatState['rightwardEffect'];
 
-const CONNECTIONS: RheostatConnection[] = ['A+C', 'A+D', 'B+C', 'B+D', 'A+B', 'C+D'];
+const CONNECTIONS = RHEOSTAT_INPUTS.connection.options as RheostatConnection[];
 const COMPARE_CONNECTIONS: RheostatConnection[] = ['A+C', 'B+C', 'A+B', 'C+D'];
 const EFFECT_LABELS: Record<Prediction, string> = {
   increase: '变大',
   decrease: '变小',
   unchanged: '不变',
 };
+/** Teaching example values come from the scene manifest, not literals. */
+const R_MAX = RHEOSTAT_INPUTS.nominalResistance.default;
+/** Path-tracing transport length in teaching seconds (0 → 1 progress). */
+const TRACE_DURATION_SECONDS = 5;
 
 function StateFacts({ state }: { state: RheostatState }) {
   return (
@@ -40,45 +46,33 @@ function ObserveStage({
   setConnection: (connection: RheostatConnection) => void;
   setSliderP: (value: number) => void;
 }) {
-  const state = calculateRheostat(connection, sliderP, 20);
-  const circuit = evaluateRheostatCircuit(connection, sliderP, 20);
+  const state = calculateRheostat(connection, sliderP, R_MAX);
+  const circuit = evaluateRheostatCircuit(connection, sliderP, R_MAX);
   const [prediction, setPrediction] = useState<Prediction | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [powered, setPowered] = useState(false);
   const [renderStatus, setRenderStatus] = useState('WebGL2 检测中');
-  const [pathProgress, setPathProgress] = useState(0);
   const [trackerMode, setTrackerMode] = useState<'point' | 'person'>('point');
-  const [playing, setPlaying] = useState(false);
   const [xray, setXray] = useState(false);
   const onRenderStatus = useCallback((status: string) => setRenderStatus(status), []);
-
-  useEffect(() => {
-    if (!playing) return;
-    let frame = 0;
-    let previous = performance.now();
-    const tick = (now: number) => {
-      const delta = Math.min(0.05, (now - previous) / 1000);
-      previous = now;
-      setPathProgress((current) => Math.min(1, current + delta * 0.22));
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing]);
+  // The tracing animation used to be a wall-clock rAF loop with `+delta*0.22`,
+  // so the same 50 % position took different amounts of time per machine and
+  // could not be replayed. It is now a teaching clock: progress is
+  // `t / TRACE_DURATION_SECONDS`, i.e. a pure function of the teaching instant.
+  const trace = useTeachingClock({ durationSeconds: TRACE_DURATION_SECONDS });
+  const pathProgress = trace.progress;
 
   const chooseConnection = (next: RheostatConnection) => {
     setConnection(next);
     setPrediction(null);
     setRevealed(false);
-    setPathProgress(0);
-    setPlaying(false);
+    trace.reset();
   };
   const moveSlider = (value: number) => {
     setSliderP(value);
     setPrediction(null);
     setRevealed(false);
-    setPathProgress(0);
-    setPlaying(false);
+    trace.reset();
   };
 
   return (
@@ -112,16 +106,9 @@ function ObserveStage({
             type="button"
             className="secondary-action"
             disabled={state.activeSegment === 'NONE'}
-            onClick={() => {
-              if (pathProgress >= 1) {
-                setPathProgress(0);
-                setPlaying(true);
-                return;
-              }
-              setPlaying((value) => !value);
-            }}
+            onClick={trace.toggle}
           >
-            {playing ? '暂停路径' : pathProgress >= 1 ? '重新追踪' : '播放路径'}
+            {trace.state.playing ? '暂停路径' : trace.state.atEnd ? '重新追踪' : '播放路径'}
           </button>
           <label className="field compact-field">
             <span>追踪进度 <output>{Math.round(pathProgress * 100)}%</output></span>
@@ -133,10 +120,7 @@ function ObserveStage({
               step="0.001"
               value={pathProgress}
               disabled={state.activeSegment === 'NONE'}
-              onChange={(event) => {
-                setPlaying(false);
-                setPathProgress(Number(event.target.value));
-              }}
+              onChange={(event) => trace.seek(Number(event.target.value) * TRACE_DURATION_SECONDS)}
             />
           </label>
           <label className="field compact-field">
@@ -234,7 +218,7 @@ function ObserveStage({
               </strong>
               <span>路径：{circuit.path.join(' → ')}</span>
               <small>
-                示例 U=6 V，Rmax=20 Ω，额定电流按 {circuit.nominalCurrentA} A 教学示例，金属杆按 {circuit.rodResistanceOhm} Ω 近似；不保证真实器材额定安全。
+                示例 U={circuit.supplyVoltageV} V，Rmax={R_MAX} Ω，额定电流按 {circuit.nominalCurrentA} A 教学示例，金属杆按 {circuit.rodResistanceOhm} Ω 近似；不保证真实器材额定安全。
               </small>
             </div>
           )}
@@ -243,6 +227,8 @@ function ObserveStage({
         <details className="assumption-note">
           <summary>这个模型的边界</summary>
           <p>线圈均匀密绕，忽略接触电阻和温度变化；P 连续变化只是教学简化。红色高亮不等于发热，也不代表电子速度。</p>
+          <p>三维画面中红色段的终点按“滑片能真正接触到的顶部匝位”吸附，最大偏差半匝，不影响阻值公式。</p>
+          <p>六种接法只描述“仅把所选两个端子接入电源”的单一串联回路；额外外部跳线会改变拓扑，不在本课范围内。</p>
         </details>
       </aside>
     </div>
@@ -251,7 +237,7 @@ function ObserveStage({
 
 function CompareStage({ sliderP, setSliderP }: { sliderP: number; setSliderP: (value: number) => void }) {
   const [showVerdict, setShowVerdict] = useState(false);
-  const states = COMPARE_CONNECTIONS.map((connection) => calculateRheostat(connection, sliderP, 20));
+  const states = COMPARE_CONNECTIONS.map((connection) => calculateRheostat(connection, sliderP, R_MAX));
 
   return (
     <section className="lesson-section" aria-labelledby="compare-title">
@@ -293,6 +279,12 @@ function CompareStage({ sliderP, setSliderP }: { sliderP: number; setSliderP: (v
         <span>同步移动四格滑片 P <output>{sliderP.toFixed(2)}</output></span>
         <input aria-label="同步滑片位置" type="range" min="0" max="1" step="0.01" value={sliderP} onChange={(event) => setSliderP(Number(event.target.value))} />
       </label>
+      {/* docs/03 requires the four-panel summary to state the equivalence, so a
+          student cannot read "only four of six" as "two接法不成立". */}
+      <p className="section-footnote">
+        四格取代表接法：A+D 与 A+C 物理等效（同为 AP 段），B+D 与 B+C 物理等效（同为 BP 段）；
+        六种接法的完整覆盖由“观察与追踪”的接法切换承载。
+      </p>
     </section>
   );
 }
@@ -300,7 +292,7 @@ function CompareStage({ sliderP, setSliderP }: { sliderP: number; setSliderP: (v
 function ChallengeStage({ connection, sliderP }: { connection: RheostatConnection; sliderP: number }) {
   const [answer, setAnswer] = useState<'left' | 'right' | null>(null);
   const [checked, setChecked] = useState(false);
-  const state = calculateRheostat(connection, sliderP, 20);
+  const state = calculateRheostat(connection, sliderP, R_MAX);
   const expected = connection === 'A+B' || connection === 'C+D' ? null : connection.startsWith('A') ? 'right' : 'left';
   const correct = answer === expected;
 
@@ -335,16 +327,16 @@ function ChallengeStage({ connection, sliderP }: { connection: RheostatConnectio
 
 export function RheostatLesson() {
   const [stage, setStage] = useState<LessonStage>('observe');
-  const [connection, setConnection] = useState<RheostatConnection>('A+C');
-  const [sliderP, setSliderP] = useState(0);
-  const state = useMemo(() => calculateRheostat(connection, sliderP, 20), [connection, sliderP]);
+  const [connection, setConnection] = useState<RheostatConnection>(RHEOSTAT_INPUTS.connection.default as RheostatConnection);
+  const [sliderP, setSliderP] = useState(RHEOSTAT_INPUTS.sliderPosition.default);
+  const state = useMemo(() => calculateRheostat(connection, sliderP, R_MAX), [connection, sliderP]);
 
   return (
     <article className="lesson-page">
       <header className="lesson-hero">
         <div>
           <p className="eyebrow">初中物理 · 电学</p>
-          <h1>滑动变阻器：看见电流可走的路径</h1>
+          <h1>{rheostatManifest.title}</h1>
           <p>从一个真实问题出发，追踪有效电阻丝，再比较六种接法。</p>
         </div>
         <div className="hero-question">
@@ -373,7 +365,7 @@ export function RheostatLesson() {
 
       <footer className="lesson-footer">
         当前状态：{connection} · P={sliderP.toFixed(2)} · {state.effectiveResistanceOhm.toFixed(2)} Ω
-        <span>教学示例 Rmax=20 Ω；真实器材参数以铭牌和测量为准。</span>
+        <span>教学示例 Rmax={R_MAX} Ω（取自场景合同）；真实器材参数以铭牌和测量为准。</span>
       </footer>
     </article>
   );

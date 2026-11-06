@@ -18,6 +18,22 @@ describe('ideal rheostat terminal-pair circuit', () => {
     expect(atStart.path).toEqual(['A', 'B']);
   });
 
+  it('does not add rod resistance to the A+B wire-only loop', () => {
+    // A+B closes the loop across the resistor wire alone; the low-resistance
+    // rod (C-D) is not in that circuit. Regression guard for the shipped bug
+    // that reported Rmax + rodResistanceOhm = 20.025 ohm.
+    const state = evaluateRheostatCircuit('A+B', 0.4, 20);
+    expect(state.totalResistanceOhm).toBeCloseTo(20);
+    expect(state.totalResistanceOhm).not.toBeCloseTo(20 + DEFAULT_ROD_OHM);
+    expect(state.currentA).toBeCloseTo(6 / 20);
+  });
+
+  it('keeps C+D as the rod alone and never as wire plus rod', () => {
+    const state = evaluateRheostatCircuit('C+D', 0.4, 20);
+    expect(state.totalResistanceOhm).toBeCloseTo(DEFAULT_ROD_OHM);
+    expect(state.wireResistanceOhm).toBe(0);
+  });
+
   it('adds ideal rod loss and a finite current to the active wire path', () => {
     const state = evaluateRheostatCircuit('A+D', 0.5, 20);
     expect(state.totalResistanceOhm).toBeCloseTo(10 + DEFAULT_ROD_OHM);

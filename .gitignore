@@ -15,3 +15,11 @@ playwright.config.d.ts
 evidence/*.webm
 evidence/*.mp4
 evidence/*.zip
+
+# Blender writes a .blend1 backup next to every save; the .blend is the source.
+*.blend1
+
+# Release artifacts: the ZIP + its SHA256 are the deliverable. The extracted
+# tree is reproducible from the ZIP and used to be committed once per version
+# (~40 MB of duplicated bundles), so only the archives are tracked.
+deliverables/releases/*/

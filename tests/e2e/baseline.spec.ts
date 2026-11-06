@@ -53,6 +53,12 @@ test('real GLB renders in WebGL2 and the teaching flow stays deterministic', asy
   await expect(host).toHaveAttribute('data-tracker-mode', 'person');
   await page.getByLabel('透视显影').check();
   await expect(host).toHaveAttribute('data-xray', 'true');
+  mkdirSync('evidence/T04', { recursive: true });
+  for (const position of [0, 0.25, 0.5, 0.75, 1]) {
+    await page.getByLabel('路径追踪进度').fill(String(position));
+    await expect(host).toHaveAttribute('data-path-progress', position.toFixed(3));
+    await page.screenshot({ path: `evidence/T04/path-${testInfo.project.name}-p${String(position).replace('.', '_')}.png`, fullPage: true });
+  }
   await page.getByLabel('接线端子').selectOption('B+C');
   await page.getByRole('slider', { name: '滑片位置' }).fill('0.9');
   await page.getByLabel('显示“接通教学电源”后的电流').check();
@@ -114,6 +120,62 @@ test('deterministic Joule scene is reachable from the same offline player', asyn
   g.assertClean();
 });
 
+/**
+ * docs/01 F05: pause / resume / seek must rebuild the same state at the same
+ * teaching instant. This asserts it in the real built artifact, not just in the
+ * unit tests, because the previous per-scene rAF/interval loops satisfied the
+ * unit tests while drifting in the browser.
+ */
+test('teaching clock rebuilds the same state after pause, resume and seek', async ({ page }) => {
+  const g = await guard(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '焦耳热' }).click();
+  await expect(page.getByRole('heading', { name: '电流热效应：时间如何影响热量？' })).toBeVisible();
+
+  const timeSlider = page.getByRole('slider', { name: '教学时间' });
+  const energy = page.locator('.state-facts div').filter({ hasText: '焦耳热' }).locator('dd');
+  const timeValue = page.locator('.state-facts div').filter({ hasText: '时间' }).locator('dd');
+
+  await timeSlider.fill('6');
+  await expect(timeValue).toHaveText('6.0 s');
+  const atSix = await energy.innerText();
+
+  // play, pause, step, jump away, come back
+  await page.getByRole('button', { name: '播放' }).click();
+  await expect(page.getByRole('button', { name: '暂停' })).toBeVisible();
+  await page.waitForTimeout(200);
+  await page.getByRole('button', { name: '暂停' }).click();
+  await page.getByRole('button', { name: '单步 +0.5 s' }).click();
+  await timeSlider.fill('11');
+  await timeSlider.fill('6');
+
+  await expect(timeValue).toHaveText('6.0 s');
+  await expect(energy).toHaveText(atSix);
+  g.assertClean();
+});
+
+/**
+ * F02: the physical model must be parameterised in the UI, not only in the pure
+ * function. Before this test the lesson hard-coded I = 1 A / R = 2 ohm, so the
+ * "same time, more resistance" control students need did not exist.
+ */
+test('Joule scene exposes current and resistance as real physics inputs', async ({ page }) => {
+  const g = await guard(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '焦耳热' }).click();
+  await page.getByRole('slider', { name: '教学时间' }).fill('10');
+  await expect(page.locator('.state-facts div').filter({ hasText: '焦耳热' }).locator('dd')).toHaveText('20.0 J');
+
+  // Q = I²Rt doubles with R at fixed t: 2 -> 4 ohm must double 20 J to 40 J.
+  await page.getByRole('slider', { name: '电阻' }).fill('4');
+  await expect(page.locator('.state-facts div').filter({ hasText: '焦耳热' }).locator('dd')).toHaveText('40.0 J');
+
+  // Tripling I multiplies Q by 9: 1 -> 3 A at R = 4 ohm, t = 10 s gives 360 J.
+  await page.getByRole('slider', { name: '电流' }).fill('3');
+  await expect(page.locator('.state-facts div').filter({ hasText: '焦耳热' }).locator('dd')).toHaveText('360.0 J');
+  g.assertClean();
+});
+
 test('DC motor preserves manual switching, B/I/F layers and frame download', async ({ page }, testInfo) => {
   const g = await guard(page);
   await page.goto('/');
@@ -154,6 +216,13 @@ test('built artifact issues zero external requests across load and reload', asyn
   await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
   await page.reload();
   await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
+  for (let cycle = 0; cycle < 3; cycle += 1) {
+    await page.getByRole('button', { name: '焦耳热' }).click();
+    await expect(page.getByRole('heading', { name: '电流热效应：时间如何影响热量？' })).toBeVisible();
+    await page.getByRole('button', { name: '滑动变阻器' }).click();
+    await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
+    await expect(page.locator('canvas[aria-label="可旋转的滑动变阻器三维模型"]')).toHaveCount(1);
+  }
   g.assertClean();
 });
 

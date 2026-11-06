@@ -1,8 +1,12 @@
 {
   "name": "physicsvizlab",
   "private": true,
-  "version": "0.2.7",
+  "version": "0.3.1",
   "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -15,7 +19,7 @@
     "export:media": "pnpm build && node tools/media/export-all.mjs",
     "package:offline": "pwsh -NoProfile -File tools/package-offline.ps1",
     "test:offline": "pwsh -NoProfile -File tools/acceptance/run-offline-package.ps1",
-    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "preview": "vite preview --host 127.0.0.1 --strictPort",
     "lint": "eslint ."
   },
   "dependencies": {

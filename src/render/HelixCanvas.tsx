@@ -1,9 +1,26 @@
 import { useEffect, useRef } from 'react';
-import * as THREE from 'three';
+import {
+  ACESFilmicToneMapping,
+  CapsuleGeometry,
+  CircleGeometry,
+  DirectionalLight,
+  FogExp2,
+  Group,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  Scene,
+  SphereGeometry,
+  SRGBColorSpace,
+  WebGLRenderer,
+  type Object3D,
+} from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import modelUrl from '../../assets/models/rheostat.glb?url';
-import { createActiveHelixMesh, disposeObject, helixPoint, type HelixConfig } from './helix';
+import { contactU, createActiveHelixMesh, disposeObject, helixPoint, type HelixConfig } from './helix';
+import { evaluatePixelEvidence, type RenderEvidence } from './renderEvidence';
 
 type Props = {
   sliderP: number;
@@ -15,15 +32,15 @@ type Props = {
 };
 
 type Runtime = {
-  scene: THREE.Scene;
-  renderer: THREE.WebGLRenderer;
-  camera: THREE.PerspectiveCamera;
+  scene: Scene;
+  renderer: WebGLRenderer;
+  camera: PerspectiveCamera;
   controls: OrbitControls;
-  active: THREE.Mesh | null;
-  tracker: THREE.Object3D | null;
+  active: Mesh | null;
+  tracker: Object3D | null;
   trackerMode: Props['trackerMode'] | null;
-  slider: THREE.Object3D | null;
-  model: THREE.Object3D | null;
+  slider: Object3D | null;
+  model: Object3D | null;
   raf: number;
 };
 
@@ -31,14 +48,21 @@ const config: HelixConfig = { length: 6, radius: 1.255, turns: 26, samples: 1500
 const MODEL_LENGTH = 6;
 
 function activeRange(activeSegment: Props['activeSegment'], sliderP: number): [number, number] | null {
-  if (activeSegment === 'AP') return [0, sliderP];
-  if (activeSegment === 'BP') return [sliderP, 1];
+  // The highlight ends where the slider tongue actually touches the winding —
+  // the nearest top-of-coil crossing — not at the raw continuous position.
+  // Without the snap, p = 0.25 / 0.75 ended the red tube at the bottom of the
+  // cylinder, which no slider can reach (docs/05 G3).
+  const contact = contactU(sliderP, config.turns);
+  if (activeSegment === 'AP') return [0, contact];
+  if (activeSegment === 'BP') return [contact, 1];
   if (activeSegment === 'AB') return [0, 1];
   return null;
 }
 
 function setSlider(runtime: Runtime, sliderP: number) {
-  if (runtime.slider) runtime.slider.position.x = (sliderP - 0.5) * MODEL_LENGTH;
+  // Same snap as the highlight end: the tongue sits on one turn, so the
+  // carriage must not drift ahead of the red segment it is touching.
+  if (runtime.slider) runtime.slider.position.x = (contactU(sliderP, config.turns) - 0.5) * MODEL_LENGTH;
 }
 
 function setActiveSegment(runtime: Runtime, sliderP: number, activeSegment: Props['activeSegment']) {
@@ -56,26 +80,26 @@ function setActiveSegment(runtime: Runtime, sliderP: number, activeSegment: Prop
   runtime.active = mesh;
 }
 
-function createTracker(mode: Props['trackerMode']): THREE.Object3D {
+function createTracker(mode: Props['trackerMode']): Object3D {
   if (mode === 'point') {
-    const marker = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 20, 16),
-      new THREE.MeshStandardMaterial({ color: 0xffd06b, emissive: 0xff9d2f, emissiveIntensity: 2.1, roughness: 0.22 }),
+    const marker = new Mesh(
+      new SphereGeometry(0.11, 20, 16),
+      new MeshStandardMaterial({ color: 0xffd06b, emissive: 0xff9d2f, emissiveIntensity: 2.1, roughness: 0.22 }),
     );
     marker.name = 'PathTracker_Point';
     return marker;
   }
 
-  const person = new THREE.Group();
+  const person = new Group();
   person.name = 'PathTracker_Person';
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.09, 0.2, 5, 10),
-    new THREE.MeshStandardMaterial({ color: 0x65bfff, emissive: 0x143f6d, emissiveIntensity: 0.6, roughness: 0.5 }),
+  const body = new Mesh(
+    new CapsuleGeometry(0.09, 0.2, 5, 10),
+    new MeshStandardMaterial({ color: 0x65bfff, emissive: 0x143f6d, emissiveIntensity: 0.6, roughness: 0.5 }),
   );
   body.position.y = 0.16;
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.1, 16, 12),
-    new THREE.MeshStandardMaterial({ color: 0xffcb72, roughness: 0.55 }),
+  const head = new Mesh(
+    new SphereGeometry(0.1, 16, 12),
+    new MeshStandardMaterial({ color: 0xffcb72, roughness: 0.55 }),
   );
   head.position.y = 0.36;
   person.add(body, head);
@@ -116,10 +140,10 @@ function setTracker(
 
 function setXray(runtime: Runtime, enabled: boolean) {
   runtime.model?.traverse((child) => {
-    if (!(child instanceof THREE.Mesh)) return;
+    if (!(child instanceof Mesh)) return;
     const materials = Array.isArray(child.material) ? child.material : [child.material];
     for (const material of materials) {
-      if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+      if (!(material instanceof MeshStandardMaterial)) continue;
       material.transparent = enabled;
       material.opacity = enabled ? 0.38 : 1;
       material.depthWrite = !enabled;
@@ -128,27 +152,29 @@ function setXray(runtime: Runtime, enabled: boolean) {
   });
 }
 
-function sampleDrawnEvidence(renderer: THREE.WebGLRenderer): number {
+function sampleDrawnEvidence(renderer: WebGLRenderer): RenderEvidence {
   const gl = renderer.getContext();
   const width = gl.drawingBufferWidth;
   const height = gl.drawingBufferHeight;
+  const pixels = new Uint8Array(4 * 36);
   const pixel = new Uint8Array(4);
-  let nonBackground = 0;
-  for (let row = 1; row <= 4; row += 1) {
-    for (let column = 1; column <= 4; column += 1) {
+  let offset = 0;
+  for (let row = 1; row <= 6; row += 1) {
+    for (let column = 1; column <= 6; column += 1) {
       gl.readPixels(
-        Math.floor((width * column) / 5),
-        Math.floor((height * row) / 5),
+        Math.floor((width * column) / 7),
+        Math.floor((height * row) / 7),
         1,
         1,
         gl.RGBA,
         gl.UNSIGNED_BYTE,
         pixel,
       );
-      if (pixel[0] + pixel[1] + pixel[2] > 24) nonBackground += 1;
+      pixels.set(pixel, offset);
+      offset += 4;
     }
   }
-  return nonBackground;
+  return evaluatePixelEvidence(pixels);
 }
 
 export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode, xray, onStatus }: Props) {
@@ -179,9 +205,9 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
       return;
     }
 
-    let renderer: THREE.WebGLRenderer;
+    let renderer: WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, preserveDrawingBuffer: true });
+      renderer = new WebGLRenderer({ canvas, context, antialias: true, preserveDrawingBuffer: true });
     } catch (error) {
       onStatus(`WebGL2 ERROR: ${error instanceof Error ? error.message : String(error)}`);
       host.dataset.rendererBackend = 'error';
@@ -190,15 +216,15 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(0x07111f, 1);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.outputColorSpace = SRGBColorSpace;
+    renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
     host.appendChild(canvas);
 
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x07111f, 0.028);
-    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    const scene = new Scene();
+    scene.fog = new FogExp2(0x07111f, 0.028);
+    const camera = new PerspectiveCamera(36, 1, 0.1, 100);
     camera.position.set(8.2, 5.4, 10.8);
     camera.lookAt(0, 0.15, 0);
 
@@ -213,17 +239,17 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
     controls.target.set(0, 0.15, 0);
     controls.update();
 
-    scene.add(new THREE.HemisphereLight(0xbcd9ff, 0x11151d, 2.1));
-    const key = new THREE.DirectionalLight(0xffe6d5, 3.4);
+    scene.add(new HemisphereLight(0xbcd9ff, 0x11151d, 2.1));
+    const key = new DirectionalLight(0xffe6d5, 3.4);
     key.position.set(5, 8, 7);
     key.castShadow = true;
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0x6bc9ff, 2.0);
+    const rim = new DirectionalLight(0x6bc9ff, 2.0);
     rim.position.set(-7, 3, -5);
     scene.add(rim);
-    const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(13, 64),
-      new THREE.MeshStandardMaterial({ color: 0x0a1422, roughness: 0.95, metalness: 0 }),
+    const floor = new Mesh(
+      new CircleGeometry(13, 64),
+      new MeshStandardMaterial({ color: 0x0a1422, roughness: 0.95, metalness: 0 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -2.05;
@@ -288,7 +314,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
         }
         let meshes = 0;
         gltf.scene.traverse((child) => {
-          if (child instanceof THREE.Mesh) {
+          if (child instanceof Mesh) {
             meshes += 1;
             child.castShadow = true;
             child.receiveShadow = true;
@@ -313,8 +339,10 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
         requestAnimationFrame(() => {
           if (cancelled) return;
           const evidence = sampleDrawnEvidence(renderer);
-          host.dataset.drawnSampleCount = String(evidence);
-          host.dataset.renderEvidence = evidence > 0 ? 'drawn' : 'blank';
+          host.dataset.drawnSampleCount = String(evidence.drawnSamples);
+          host.dataset.evidenceSampleTotal = String(evidence.sampleCount);
+          host.dataset.evidenceCoverage = evidence.coverage.toFixed(3);
+          host.dataset.renderEvidence = evidence.verdict;
         });
       },
       undefined,

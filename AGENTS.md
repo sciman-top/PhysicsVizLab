@@ -8,7 +8,7 @@
 ## 1. 当前落点与目标归宿
 - source of truth：`docs/00~11`、`tasks/T00~T08`、`schemas/scene.schema.json`、`examples/rheostat_golden_cases.json`、`scenes/electricity/rheostat/scene.json`、`assets/models/rheostat.source.json`。
 - entrypoint：`package.json` 的 `dev/build/typecheck/test/test:e2e/validate:model/package:offline/test:offline`；Windows 课堂包入口为发行目录中的 `启动课堂演示.cmd`。每项工作先读 `README_先读我.md`、`docs/00`、`docs/02`、`docs/05` 与当前任务书。
-- 当前落点：变阻器真 3D、焦耳热二维、电动机 2.5D、路径/四格/挑战与逐帧媒体链已建立，0.2.7 离线课堂包通过解压验收；“已建”不等于目标课堂硬件、真实课堂与独立人工 QA 已验收。
+- 当前落点：变阻器真 3D、焦耳热二维、电动机 2.5D、路径/四格/挑战与逐帧媒体链已建立，0.3.1 三场景离线课堂包通过解压验收；“已建”不等于目标课堂硬件、真实课堂与独立人工 QA 已验收。
 - 目标归宿：初中物理教学仿真生产平台（Canvas/SVG 2D、2.5D、Blender+Three.js 真 3D、教学时间轴、离线课堂播放器、可复现媒体导出），按 `docs/06` 路线图逐阶段验收推进。
 - 边界：不自行发明 WebGL 引擎、物理计算引擎、完整 Blender 或通用视频编辑器；非目标清单见 `docs/00`。
 
@@ -22,7 +22,7 @@
 - 红色高亮表示教学路径/有效电阻，不是物理发热发红；小人只是路径追踪隐喻，不等同电子速度。
 - 模型与渲染/交互/教学时间轴分离；单位与近似条件明确；确定性回放必须可测试；模型参数与场景 Schema 版本化。
 - 离线课堂包不调用 CDN；开发期可安装依赖，交付包包含必要本地资源。
-- 四格总结默认仅四台实物、各接法、红色有效电阻丝与一个同步控制；人物、流动光点、灯泡和公式均不常驻。
+- 四格总结显示同一滑片位置下的四个代表接法（A+C / B+C / A+B / C+D）与红色有效电阻丝，共用一个同步控制；A+D、B+D 与对应代表接法物理等效，页面必须声明该等效性。四格的实现形态是**二维同源示意**（`src/scenes/WireDiagram.tsx`，与三维共用同一 `calculateRheostat` 状态），不是四台三维实物——单机四个 WebGL 上下文超出目标核显预算；改变该取舍须先有 G6 实测数据。人物、流动光点、灯泡和公式均不常驻。
 
 ## B. 执行与风险边界
 - 先 G0→G1→G2 再开发完整控制台；可独立启动 2D 原型迁移，但 2D 应急画面必须明确标记，不得冒充 3D 验收。

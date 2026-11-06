@@ -1,0 +1,78 @@
+import rheostatScene from '../../scenes/electricity/rheostat/scene.json';
+import motorScene from '../../scenes/electricity/dc-motor/scene.json';
+
+/**
+ * Scene manifests were previously a contract that only the tests read: the UI
+ * hard-coded `Rmax = 20` in five places, so changing the manifest silently
+ * diverged from what the classroom displayed. This module is the single place
+ * where the shipped manifests are turned into runtime values.
+ *
+ * The schema (`schemas/scene.schema.json`) stays the source of truth for the
+ * shape; `src/contracts/scene-manifest.test.ts` validates it.
+ */
+export type ManifestInput = {
+  id: string;
+  label: string;
+  unit: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  default: string | number;
+  enum?: Array<string | number>;
+};
+
+export type SceneManifest = {
+  schemaVersion: string;
+  id: string;
+  title: string;
+  scienceLevel: string;
+  inputs: ManifestInput[];
+  assumptions: string[];
+  nonInferences: string[];
+  clockMapping: { teachingClock: string; physicsClock: string; mapping?: string };
+  randomSeed?: number;
+  version?: string;
+};
+
+export const rheostatManifest = rheostatScene as SceneManifest;
+export const motorManifest = motorScene as unknown as SceneManifest;
+
+function inputOf(manifest: SceneManifest, id: string): ManifestInput {
+  const found = manifest.inputs.find((entry) => entry.id === id);
+  if (!found) throw new Error(`Scene ${manifest.id} declares no input "${id}"`);
+  return found;
+}
+
+function numberInput(manifest: SceneManifest, id: string) {
+  const input = inputOf(manifest, id);
+  if (typeof input.default !== 'number') {
+    throw new Error(`Input "${manifest.id}.${id}" must have a numeric default`);
+  }
+  return {
+    id: input.id,
+    label: input.label,
+    min: input.min ?? 0,
+    max: input.max ?? input.default,
+    step: input.step ?? 1,
+    default: input.default,
+  };
+}
+
+/** Rheostat inputs as the UI needs them, read from `scene.json`. */
+export const RHEOSTAT_INPUTS = {
+  sliderPosition: numberInput(rheostatManifest, 'sliderPosition'),
+  nominalResistance: numberInput(rheostatManifest, 'nominalResistance'),
+  connection: (() => {
+    const input = inputOf(rheostatManifest, 'connection');
+    if (!input.enum) throw new Error('rheostat connection input must declare an enum');
+    return {
+      id: input.id,
+      label: input.label,
+      options: input.enum.map(String),
+      default: String(input.default),
+    };
+  })(),
+} as const;
+
+/** Motor timeline length, read from the scene manifest rather than a literal. */
+export const MOTOR_DURATION_SECONDS = numberInput(motorManifest, 'timeSeconds').max;

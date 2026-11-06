@@ -1,18 +1,34 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // e2e 跑的是构建产物（build → preview），不是 dev server：离线与相对路径验收必须针对 dist（docs/05 G7、T00 验收）。
+//
+// 稳定性（2026-11-07 实测修正）：同一份代码曾出现 16 失败 / 9 失败 / 3 失败三种结果，
+// 根因都不是产品缺陷，而是门禁自身不可复现：
+//   1. `reuseExistingServer: !CI` 会复用一个正在收尾的 preview 进程 →
+//      page.goto: ERR_CONNECTION_REFUSED 127.0.0.1:4173（3 个 worker 同时撞上）；
+//   2. 固定端口 4173 与同机其它会话（手工 pnpm preview、离线包验收）抢端口；
+//   3. Windows 上 `trace: 'retain-on-failure'` + 3 workers 并发写
+//      test-results/.playwright-artifacts-* 会互相清理 → ENOENT *.trace。
+// 处置：每次运行都自建服务器；端口可用 E2E_PORT 覆盖，避免与同机其它服务冲突；
+// 关闭 trace，失败证据改用各用例自己落盘的截图与 error-context.md。
+const port = Number(process.env.E2E_PORT ?? 4173);
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
   workers: 3,
   timeout: 60_000,
-  use: { baseURL: 'http://127.0.0.1:4173', trace: 'retain-on-failure' },
+  expect: { timeout: 15_000 },
+  use: { baseURL: `http://127.0.0.1:${port}`, trace: 'off', screenshot: 'only-on-failure' },
   webServer: {
-    // npm run 保证任何 Node 环境（pnpm/npm/corepack）都可执行；scripts 与 pnpm 完全同源
-    command: 'npm run build && npm run preview',
-    url: 'http://127.0.0.1:4173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
+    // npm run 保证任何 Node 环境（pnpm/npm/corepack）都可执行；scripts 与 pnpm 完全同源。
+    // 端口显式传入，防止与其它会话的 preview / 离线包验收（4190）抢端口。
+    command: `npm run build && npm run preview -- --port ${port}`,
+    url: `http://127.0.0.1:${port}`,
+    reuseExistingServer: false,
+    timeout: 240_000,
+    stdout: 'pipe',
+    stderr: 'pipe',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },

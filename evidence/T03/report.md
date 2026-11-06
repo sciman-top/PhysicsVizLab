@@ -4,20 +4,20 @@
 
 ## 浏览器矩阵
 
-- Playwright Chromium 156：6/6 通过。
-- Installed Chrome 156：6/6 通过。
-- Installed Edge 156：6/6 通过。
+- Playwright Chromium 156：8/8 通过。
+- Installed Chrome 156：8/8 通过。
+- Installed Edge 156：8/8 通过。
 - 三项同时验证真实 GLB 加载、`data-render-evidence=drawn`、非空像素、相机拖拽/复位、路径追踪、四格和迁移挑战。
 
 ## 有头真实 GPU
 
-证据目录：`evidence/T03/acceptance-2026-11-06T17-55-47-071Z/`
+证据目录：`evidence/T03/acceptance-2026-11-06T18-23-28-787Z/`
 
 - Browser: Edge headed
 - GPU: ANGLE / NVIDIA GeForce GTX 1650 SUPER, D3D11
 - WebGL2: true
 - GLB: `Rheostat_GLB`, 18 meshes
-- Pixel samples: 16/16 non-background
+- Pixel samples: 7/36 model-distinct background checks, coverage 0.194
 - Console/page errors: 0
 - Context loss: false
 - FPS: ≈170.1 over 6 s

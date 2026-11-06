@@ -27,6 +27,11 @@ function walk(directory) {
     const localPath = relative(ROOT, fullPath).replaceAll('\\', '/');
     if (entry.isDirectory()) {
       if (EXCLUDED_DIRECTORIES.has(localPath) || EXCLUDED_DIRECTORIES.has(entry.name)) continue;
+      // Release ZIPs are deliverables; their extracted trees are generated
+      // copies and are ignored by Git. Keep the ZIP/checksum files in the
+      // integrity manifest, but do not make the manifest depend on whichever
+      // temporary extracted versions happen to be on disk.
+      if (/^deliverables\/releases\/[^/]+$/.test(localPath)) continue;
       walk(fullPath);
       continue;
     }

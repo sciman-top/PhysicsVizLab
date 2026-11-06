@@ -1,9 +1,21 @@
 param(
-    [string]$Version = '0.2.0'
+    # Empty means "read the version from package.json". The old hard-coded
+    # default of 0.2.0 silently mismatched the app version and hit the
+    # "release directory already exists" guard on the first re-run.
+    [string]$Version = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $packageJsonPath = Join-Path $repo 'package.json'
+    $Version = (Get-Content -LiteralPath $packageJsonPath -Raw | ConvertFrom-Json).version
+    if ([string]::IsNullOrWhiteSpace($Version)) {
+        throw "Could not read version from $packageJsonPath"
+    }
+}
+
 $releaseRoot = Join-Path $repo 'deliverables\releases'
 $releaseDir = Join-Path $releaseRoot ("rheostat-$Version")
 $zipPath = "$releaseDir.zip"

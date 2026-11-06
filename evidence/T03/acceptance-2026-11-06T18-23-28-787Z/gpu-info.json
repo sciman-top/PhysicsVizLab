@@ -1,0 +1,46 @@
+{
+  "mode": "g2",
+  "seconds": 6,
+  "launchLabel": "msedge-headed",
+  "baseUrl": "http://127.0.0.1:1381/",
+  "gpu": {
+    "webgl2": true,
+    "vendor": "Google Inc. (NVIDIA)",
+    "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1650 SUPER (0x00002187) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "maxTextureSize": 16384,
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36 Edg/156.0.0.0",
+    "hardwareConcurrency": 16,
+    "deviceMemoryGB": 32
+  },
+  "isSoftwareRenderer": false,
+  "fps": {
+    "avg": 170.1,
+    "frames": 1021,
+    "elapsedSec": 6
+  },
+  "memory": {
+    "usedJSHeapMB": 8.9,
+    "limitJSHeapMB": 4192
+  },
+  "uiHeadingFound": true,
+  "renderEvidence": {
+    "backend": "webgl2",
+    "modelLoaded": "true",
+    "modelName": "Rheostat_GLB",
+    "meshCount": 18,
+    "drawnSampleCount": 7,
+    "sampleCountTotal": 36,
+    "coverage": "0.194",
+    "pixelEvidence": "drawn"
+  },
+  "contextLost": false,
+  "consoleErrors": [],
+  "pageErrors": [],
+  "screenshots": {
+    "full": "D:\\CODE\\PhysicsVizLab\\evidence\\T03\\acceptance-2026-11-06T18-23-28-787Z\\screenshot-full.png",
+    "canvas": "D:\\CODE\\PhysicsVizLab\\evidence\\T03\\acceptance-2026-11-06T18-23-28-787Z\\screenshot-canvas.png",
+    "rotated": "D:\\CODE\\PhysicsVizLab\\evidence\\T03\\acceptance-2026-11-06T18-23-28-787Z\\screenshot-canvas-rotated.png"
+  },
+  "capturedAt": "2026-11-06T18:23:36.686Z",
+  "note": "环境与真实 GLB 渲染证据；仍需独立 QA、人工多机位和目标设备审查（docs/05）"
+}

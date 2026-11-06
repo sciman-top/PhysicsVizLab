@@ -131,6 +131,43 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
   background: rgba(10, 23, 39, 0.82);
 }
 
+/* Fallback rendered by ui/ErrorBoundary when a scene throws. Must be
+   diagnosable on a projector: large type, explicit cause, two recovery paths. */
+.scene-error {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+  padding: 28px;
+  border: 1px solid #6b3b3b;
+  border-radius: 22px;
+  background: rgba(40, 18, 22, 0.94);
+}
+
+.scene-error h2 { font-size: 1.6rem; }
+
+.scene-error p {
+  margin: 0;
+  color: #f2d7d9;
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+.scene-error-detail {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.38);
+  color: #ffd9dc;
+  font-size: 0.95rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.scene-error-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.scene-error-hint { color: #e6c6c8; font-size: 0.95rem; }
+.scene-error-hint code { color: #ffe6a8; }
+
 .lesson-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.7fr);
@@ -345,6 +382,17 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
 
 .lesson-section { padding: clamp(20px, 3vw, 30px); }
 .section-intro { max-width: 760px; color: var(--muted); line-height: 1.65; }
+/* Equivalence note required by docs/03: the four-grid uses representative
+   pairs, so the note must stay readable on a projector but visually secondary. */
+.section-footnote {
+  max-width: 900px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
 .compare-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 22px; }
 .compare-card { min-width: 0; padding: 13px; border: 1px solid #244361; border-radius: 14px; background: #091727; }
 .compare-card header { display: flex; justify-content: space-between; gap: 10px; color: #e8f1fa; font-size: 0.84rem; }
