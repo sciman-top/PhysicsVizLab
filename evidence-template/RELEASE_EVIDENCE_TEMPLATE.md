@@ -1,17 +1,21 @@
 # 任务验收证据模板
+填写规则：**不适用字段必须填 `N/A + 原因`，不得留空**；机器可读版本见 `evidence-template/release_evidence.json`（结构相同；CI 消费后升级为 JSON Schema）。
 - 任务 ID：
 - 目标/范围：
 - 工作分支/Commit：
 - 输入材料及版本：
 - 实际修改文件：
 - 实际运行命令（附退出码）：
-- 构建 / 类型 / 单元 / 浏览器 e2e：
-- 物理验证及 Golden 用例：
+- 构建（`pnpm build`）：PASS/FAIL + 退出码 + 日志路径
+- 类型（`pnpm typecheck`）：PASS/FAIL + 退出码 + 日志路径
+- 单元（`pnpm test`）：PASS/FAIL + 通过/总数 + 日志路径
+- 浏览器 e2e（`pnpm test:e2e`）：PASS/FAIL + 通过/总数 + 报告路径
+- 物理验证及 Golden 用例（静态/非法/序列分别计数）：
 - 真 3D 资产文件（仅 G1 适用）：
-- 实际 GPU / 浏览器型号和版本（仅 G2 适用）：
-- 浏览器截图 / 视频（实际渲染，不能 AI 生成）：
+- 实际 GPU / 浏览器型号和版本（仅 G2/G6 适用）：
+- 浏览器截图 / 视频（实际渲染，不能 AI 生成；每张须同帧携带设备信息/GPU 字符串/时间戳，或附 console 日志与文件 SHA256 供 QA 核验）：
 - 离线运行核查：
-- 性能与资源：
+- 性能与资源（G6：帧率/内存/显存/context loss，标注硬件与场景复杂度）：
 - G0：NOT STARTED
 - G1：NOT STARTED
 - G2：NOT STARTED

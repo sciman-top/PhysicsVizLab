@@ -1,0 +1,40 @@
+{
+  "$comment": "PhysicsVizLab 任务验收证据（机器可读模板）。填写规则：不适用字段填 {\"value\":\"N/A\",\"reason\":\"...\"}，不得留空；结构与 RELEASE_EVIDENCE_TEMPLATE.md 一致。CI 消费后升级为 JSON Schema。",
+  "taskId": "T00",
+  "goalAndScope": "",
+  "branchOrCommit": "",
+  "inputMaterials": "",
+  "changedFiles": [],
+  "commands": [
+    { "cmd": "pnpm typecheck", "exitCode": null, "logPath": "" },
+    { "cmd": "pnpm lint", "exitCode": null, "logPath": "" },
+    { "cmd": "pnpm test", "exitCode": null, "passed": null, "total": null, "logPath": "" },
+    { "cmd": "pnpm build", "exitCode": null, "logPath": "" },
+    { "cmd": "pnpm test:e2e", "exitCode": null, "passed": null, "total": null, "reportPath": "" }
+  ],
+  "physicalVerification": {
+    "goldenStatic": null,
+    "goldenInvalid": null,
+    "goldenSequences": null,
+    "notes": ""
+  },
+  "asset3d": { "applicable": false, "blendPath": "", "glbPath": "", "validatorReport": "" },
+  "gpuAndBrowser": { "applicable": false, "gpu": "", "browser": "", "webgl2": null },
+  "screenshots": [
+    { "path": "", "sha256": "", "deviceInfo": "", "capturedAt": "", "isRealRender": true }
+  ],
+  "offlineCheck": { "verified": null, "notes": "" },
+  "performance": { "applicable": false, "fps1080p": null, "memoryMB": null, "vramMB": null, "contextLossHandled": null, "hardware": "" },
+  "gates": {
+    "G0": "NOT STARTED",
+    "G1": "NOT STARTED",
+    "G2": "NOT STARTED",
+    "G3": "NOT STARTED",
+    "G4": "NOT STARTED",
+    "G5": "NOT STARTED",
+    "G6": "NOT STARTED",
+    "G7": "NOT STARTED"
+  },
+  "openIssues": [],
+  "nextTaskPrerequisites": ""
+}

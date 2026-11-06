@@ -1,16 +1,28 @@
 {
-  "version": "1.0",
-  "numberFilesExcludingManifest": 38,
+  "version": "1.1",
+  "note": "全仓完整性清单（含 references/ 与脚手架）。规则：references/ 包内清单仍只读不补登，其未覆盖文件由此清单承载（见 docs/11 已知完整性缺口）。本清单自身不纳入哈希。",
+  "numberFilesExcludingManifest": 111,
+  "generatedAt": "2026-11-06",
   "files": [
     {
+      "file": ".gitignore",
+      "bytes": 233,
+      "sha256": "677f8913bc22d1bcef162be17d06d2f6c5553941e06dfbea6403b1fdf19c9257"
+    },
+    {
       "file": "AGENTS.md",
-      "bytes": 3523,
-      "sha256": "1764a10bee2a4b2295c3a594efbc4353742d4d875908a1ffdc603680e5d73b12"
+      "bytes": 5552,
+      "sha256": "eaef477dc19234e84aab16a080695257af7a54877e7d4416f07cdca9715cb589"
+    },
+    {
+      "file": "CLAUDE.md",
+      "bytes": 11,
+      "sha256": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"
     },
     {
       "file": "README_先读我.md",
-      "bytes": 2264,
-      "sha256": "2dec134aa4d4eff426175be0b0dfacc6c44998cf12c76fddfeb1bd15313e07e9"
+      "bytes": 2710,
+      "sha256": "f62b2e7cd680b42b94fb0ac98f1d35d4df63406d4c5cd8d3a1527b236e8dfab0"
     },
     {
       "file": "docs/00_项目章程.md",
@@ -19,68 +31,108 @@
     },
     {
       "file": "docs/01_PRD_产品需求.md",
-      "bytes": 2901,
-      "sha256": "8a0cd4e9e8b763b5fcc4c3b63c1d371ec04eda489deff396a3e3624738daa08d"
+      "bytes": 3883,
+      "sha256": "950d005807c6993a12094c3adba658d67d1180838af60d3826eb28dc91205222"
     },
     {
       "file": "docs/02_工程架构.md",
-      "bytes": 4352,
-      "sha256": "72a5eaa32a9bb2375142e1a24b6ba8287d29392bd0f6c2132647158afe9b310a"
+      "bytes": 4979,
+      "sha256": "a689c2d3b1f31e032f1e2229ac8e5ce4bd1a23faee58777a9073f5120e1e90e1"
     },
     {
       "file": "docs/03_物理教学科学性规范.md",
-      "bytes": 3807,
-      "sha256": "49655b57dbf102148432274c6c54741790da17a9d91143c98965670be104af44"
+      "bytes": 5333,
+      "sha256": "2d0835a628e701d74c719f98d6429830c7024e244fd14d87824e03606fb9e599"
     },
     {
       "file": "docs/04_资产与视觉交互规范.md",
-      "bytes": 2594,
-      "sha256": "4e0eec68d44ebfa90db8e7cdc258d070567730bcda9fe3fe3a0b6e092bc33171"
+      "bytes": 3830,
+      "sha256": "fc8ccce7fd02d4d9e9b50ebb0e75efdb249625c08dd2013a9aa5ec3f99c29708"
     },
     {
       "file": "docs/05_验收发布标准.md",
-      "bytes": 2680,
-      "sha256": "f49fcac1bbe488c05a79301d838b0ae01391fdc1c4c126494eea203d174b647b"
+      "bytes": 3562,
+      "sha256": "9bd97ea35f2b20f710cc7490afd7acdf27cb1ff2b39d1598ade7dec4b244a4f8"
     },
     {
       "file": "docs/06_路线图与依赖.md",
-      "bytes": 1662,
-      "sha256": "6039e155771c2c3ecb94104a0489d1d0989a6cf2c997bb3bb4f0d8500fddd7df"
+      "bytes": 2075,
+      "sha256": "1343d4602dba39eff752bfb463c1da027ca3ca4485f85dba3864f9e9b7e592d1"
     },
     {
       "file": "docs/07_开源复用与许可证.md",
-      "bytes": 1611,
-      "sha256": "e9e212df6916ebf9060d778cc22435e80b69cc50cb0094c8e624a4d74f289987"
+      "bytes": 2062,
+      "sha256": "5fab1cfb2b0ef3f370c90b6b61679eccf3ae6f564965c243ff0b1c22a2553f15"
     },
     {
       "file": "docs/08_AI协作与开发流程.md",
-      "bytes": 1511,
-      "sha256": "19e972a87211c65d5bbf59d74b171190be64e605a6bf57772ff0004232000877"
+      "bytes": 2677,
+      "sha256": "bc958b34dc3aec4459ff0aad26d40da8848ddb5a5d0d31299dd0cfe585db7a44"
     },
     {
       "file": "docs/09_决策记录.md",
-      "bytes": 1175,
-      "sha256": "278b5869be44b5a4a21ce8060dc656c48fd6b219edd7a399c5ca6c4dd16ee102"
+      "bytes": 3922,
+      "sha256": "a173fbcd7a0020af56ce7945a512dfe5ac90c592c9d9319c374a17b23f6eb289"
     },
     {
       "file": "docs/10_场景元数据与接口.md",
-      "bytes": 1310,
-      "sha256": "36f44c2ae11b3bba292bf9c03cfef2c443e7a6c40c0c8911c6a75b8d8d1753cb"
+      "bytes": 3934,
+      "sha256": "ebb57b8e2eeca79dcbf7ef99c474d9950c43f9f0629c15cd7f9ef88d6cdfaa0f"
     },
     {
       "file": "docs/11_参考资料审查与继承.md",
-      "bytes": 1338,
-      "sha256": "baccff4e3a6e02dbb8cfee36a609e7e02b0467a75f1f037aa8ce5928b8aa61f8"
+      "bytes": 2084,
+      "sha256": "9b118c05bd5b592f96c20dc33072dc9f13144181d3f9e6aeeb64c3e3bdf0f08a"
+    },
+    {
+      "file": "eslint.config.js",
+      "bytes": 610,
+      "sha256": "ab2b03aee4048a72fa783981e1b73d6266d0a5c56cb7b43b20b3d104389e5885"
     },
     {
       "file": "evidence-template/RELEASE_EVIDENCE_TEMPLATE.md",
-      "bytes": 699,
-      "sha256": "b30e5ab053f726832bdb9fc0fe00aed1ced68fd282e005defeca9ad8190e7e74"
+      "bytes": 1367,
+      "sha256": "b6fc19ab1809e7a41f71056bb3022ff486a3de0c4187538fa9d0d0e1f37e9e66"
+    },
+    {
+      "file": "evidence-template/release_evidence.json",
+      "bytes": 1649,
+      "sha256": "8abead84dde3448ae434559325136745b54a5799fe137767bf81671c8fd1aafd"
+    },
+    {
+      "file": "evidence/T00-baseline.png",
+      "bytes": 127347,
+      "sha256": "e20bf322989f857860e33dc21d06117a3c13906f2a38f86fafbace0c9356a9ce"
+    },
+    {
+      "file": "evidence/T00/report.md",
+      "bytes": 2359,
+      "sha256": "b64af3830e9f7b87e5d59691541dc8f4feab5d443b6fa3c2bfb7d05914171b8d"
     },
     {
       "file": "examples/rheostat_golden_cases.json",
-      "bytes": 5897,
-      "sha256": "53f150909d750bdae56029de1d69936c8bf7e10fdb8c803b4f254b02d1624002"
+      "bytes": 15737,
+      "sha256": "6cfc89733dc5bd92d2b7d23d43570e80a32189c47a8d65f647073780d8be0f4c"
+    },
+    {
+      "file": "index.html",
+      "bytes": 353,
+      "sha256": "f1efa9893e72c873a484a50ecf813e23e4814499fea95a180ac2fcd7767b0891"
+    },
+    {
+      "file": "package.json",
+      "bytes": 951,
+      "sha256": "b533ddf442bf433572e67e474f62be6415213798a16d10db083d2909d839ed80"
+    },
+    {
+      "file": "playwright.config.ts",
+      "bytes": 654,
+      "sha256": "d81e020872bac54739d404d1a5c3dee8a25540f7434c84615ae262f6262f0294"
+    },
+    {
+      "file": "pnpm-lock.yaml",
+      "bytes": 79092,
+      "sha256": "e984d01ce7f82d818fc6027a10825a04107748ca8abaa99c04aebe1fc9e8add2"
     },
     {
       "file": "prompts/00_总控启动提示词.md",
@@ -99,13 +151,13 @@
     },
     {
       "file": "prompts/03_给独立QA审查Agent.md",
-      "bytes": 659,
-      "sha256": "461a431686c66db7532fea75f2f5eee2eb5b9d701f89d597163c894fcb2a0f40"
+      "bytes": 998,
+      "sha256": "0f35c10d5af03a7121ef9833995d2f6df16779db58ba26cc52b4cd9aa3c19b62"
     },
     {
       "file": "prompts/04_给集成与发布Agent.md",
-      "bytes": 517,
-      "sha256": "a0ab6c9765841023feee2442b3e89dd2c98cdeb5fc6c60640ba038c8ad9bf64d"
+      "bytes": 657,
+      "sha256": "3a9081d5d6026ab0bb74913e60a5739c2ee8d15c2ea02e3423128dc1365a1f55"
     },
     {
       "file": "references/legacy/电流热效应原理模拟动画.html",
@@ -116,6 +168,246 @@
       "file": "references/legacy/直流电动机原理演示 (gemini).html",
       "bytes": 45403,
       "sha256": "c69ecd5011aa84c731f93103ec31ce25874340492c2ecd8bd3d8a6c5067bac83"
+    },
+    {
+      "file": "references/rheostat-v2-full/01_设计文档/01_V1审查发现与V2变更记录.md",
+      "bytes": 6259,
+      "sha256": "8a5459172bf10221968d5b32dfe59cb83a9b0ea1e52a37b201b2d3bce7391a1f"
+    },
+    {
+      "file": "references/rheostat-v2-full/01_设计文档/02_总体设计PRD与分场景分镜.md",
+      "bytes": 7744,
+      "sha256": "569067152050d463abb8b521745677cad35fd2c9fab3a0d7a23c83cf986e5f99"
+    },
+    {
+      "file": "references/rheostat-v2-full/01_设计文档/03_物理正确性_几何与接线唯一规范.md",
+      "bytes": 5511,
+      "sha256": "202f95e4cf0496540e2e8d2addcac1cd750141aed207c45dc5a5d206016fc3bc"
+    },
+    {
+      "file": "references/rheostat-v2-full/01_设计文档/04_参考图集使用规则_视觉系统与素材清单.md",
+      "bytes": 6262,
+      "sha256": "68aab7a8028429698cc9f62d3c56c87ee584bdd4447a94c36c0b5053cf1ee669"
+    },
+    {
+      "file": "references/rheostat-v2-full/01_设计文档/05_技术架构_失败归因与真实3D开发验收.md",
+      "bytes": 6685,
+      "sha256": "d2b5159018d8d441feb3ee6b05c6802cf9c4bff6209f5c41f8f4fc34594d63c3"
+    },
+    {
+      "file": "references/rheostat-v2-full/01_设计文档/06_验收矩阵_资产盘点_教学实施.md",
+      "bytes": 4918,
+      "sha256": "bb111ad0e9ef56ae97fd4ae58e8624b7da58e30734dd14b061b809bf29ba0fcc"
+    },
+    {
+      "file": "references/rheostat-v2-full/01_设计文档/07_来源依据_决策日志与待核验项目.md",
+      "bytes": 3594,
+      "sha256": "cae228c230af16fb89e743272abbf5ed9481b0074afdd19c2c96ba8b657a47a6"
+    },
+    {
+      "file": "references/rheostat-v2-full/01_设计文档/滑动变阻器_3D动画_全套设计审查报告_V2.0.docx",
+      "bytes": 8810827,
+      "sha256": "098ab408c30b39fca44f0a9846454824481315495bae8e351542b520ac4db0b4"
+    },
+    {
+      "file": "references/rheostat-v2-full/01_设计文档/滑动变阻器_3D动画_全套设计审查报告_V2.0.pdf",
+      "bytes": 2969188,
+      "sha256": "64a4cb48895c2753f5067c58318d39f855f2d7f9e9250b36237412bb78dd84a1"
+    },
+    {
+      "file": "references/rheostat-v2-full/02_工程基准参考图/E01_真实照片及A_B_C_D_P定位.png",
+      "bytes": 1101079,
+      "sha256": "dd93af8911fb87c30ed5c77ff00b7226517b96269b81e79cc7899a38b5379903"
+    },
+    {
+      "file": "references/rheostat-v2-full/02_工程基准参考图/E02_六接法有效电阻_逻辑对照.png",
+      "bytes": 87300,
+      "sha256": "5702b0940b99cf2418d657603b0fc17af00602d7013cbbbed60dad66e5a35f52"
+    },
+    {
+      "file": "references/rheostat-v2-full/02_工程基准参考图/E03_四格极简同步_屏幕布局.png",
+      "bytes": 73653,
+      "sha256": "41539c5f1f669482c3f263905dc14b127c9ade220fcc6d9cdbfe257957b237ee"
+    },
+    {
+      "file": "references/rheostat-v2-full/02_工程基准参考图/E04_半透明透视_前后深度规则.png",
+      "bytes": 112816,
+      "sha256": "87751441f878ef26c38d23659c46e4134abbb4b0286e1cbe58abdd2ad1338ede"
+    },
+    {
+      "file": "references/rheostat-v2-full/02_工程基准参考图/E05_单圈放大_螺旋前后连续性.png",
+      "bytes": 74904,
+      "sha256": "e7946665f974b7b512785f6d794225b1e404e71f35691535b4da90b167696f04"
+    },
+    {
+      "file": "references/rheostat-v2-full/02_工程基准参考图/E06_电阻丝结构展开_长度认知.png",
+      "bytes": 99556,
+      "sha256": "2a2fe47dc7eccb92b156f21d14f9e061a4675c7862c9d53d58764f52829bbcaf"
+    },
+    {
+      "file": "references/rheostat-v2-full/02_工程基准参考图/E07_单体主界面_极简触控布局.png",
+      "bytes": 105078,
+      "sha256": "bb8b4fb279242a50e1ce8232e046e5be5736b05cd94fe58e2c0f07a657171662"
+    },
+    {
+      "file": "references/rheostat-v2-full/02_工程基准参考图/E08_四格总结_极简交互布局.png",
+      "bytes": 70206,
+      "sha256": "a4ff9ca6e631adfd7ffb348f17f3c677ef9b1f21cdd447ae66fef6ce796521d6"
+    },
+    {
+      "file": "references/rheostat-v2-full/02_工程基准参考图/E09_开发验证关卡_交付验收.png",
+      "bytes": 140833,
+      "sha256": "b9e6b6a05b4888969627aee2b53190ffee7683773481aee2dcebe346f54dc59f"
+    },
+    {
+      "file": "references/rheostat-v2-full/02_工程基准参考图/E10_材质颜色与可隐藏水印.png",
+      "bytes": 112885,
+      "sha256": "f8b43b2b42f50fb1599c15d5e044e7169b53028eca74a102f8cab9b311156c53"
+    },
+    {
+      "file": "references/rheostat-v2-full/03_视觉概念参考图/C01_旧版_高仿真小人意向.png",
+      "bytes": 2978386,
+      "sha256": "071954fc3a53c2905bd4ceeee5dbac168abcb7892aebc5f5307e0aab8374e2ab"
+    },
+    {
+      "file": "references/rheostat-v2-full/03_视觉概念参考图/C02_旧版_结构标注意向.png",
+      "bytes": 2290764,
+      "sha256": "09b4b060f519732f6fc3b6285b594a07d30e8746d97aaa77fcd41975a461d0b6"
+    },
+    {
+      "file": "references/rheostat-v2-full/03_视觉概念参考图/C03_旧版_透视电阻线圈意向.png",
+      "bytes": 2206217,
+      "sha256": "ffab4fd24d44f88fb58ff5020ec71a6dde64a97f1424147e370a608930acb9ec"
+    },
+    {
+      "file": "references/rheostat-v2-full/03_视觉概念参考图/C04_旧版_金属杆对比意向.png",
+      "bytes": 2046954,
+      "sha256": "d37bb72a6570492779763c33d4eabfdba22e0dee1ee16cb6398093570717dc6d"
+    },
+    {
+      "file": "references/rheostat-v2-full/03_视觉概念参考图/C05_旧版_接触点特写意向.png",
+      "bytes": 2604358,
+      "sha256": "a7b955e20d2c9c65ab3cd0568fb98188c595bbc0ccb52468320effd45ea547d6"
+    },
+    {
+      "file": "references/rheostat-v2-full/03_视觉概念参考图/C06_旧版_电阻丝展开意向.png",
+      "bytes": 1963163,
+      "sha256": "16bb68227a08afcbeef0f9098fedd25bf15af779524f9f02c3cf917361cfae3f"
+    },
+    {
+      "file": "references/rheostat-v2-full/03_视觉概念参考图/C07_旧版_四格对比意向.png",
+      "bytes": 1990933,
+      "sha256": "dae8c887e7595e3043a0b2e460e022b4e8a8fbb138c48101024209f2cb036c7b"
+    },
+    {
+      "file": "references/rheostat-v2-full/03_视觉概念参考图/C08_旧版_界面氛围意向.png",
+      "bytes": 2114348,
+      "sha256": "bc73eebbd94db6f85149d8969c0448f5bfa3f449feb5293a4e2315461d61467b"
+    },
+    {
+      "file": "references/rheostat-v2-full/03_视觉概念参考图/C09_V2_器材材质渲染意向.png",
+      "bytes": 2156435,
+      "sha256": "c6791a85db32e4546301bf94ea43610857f26a405b25017f949d2dd01764dc80"
+    },
+    {
+      "file": "references/rheostat-v2-full/03_视觉概念参考图/C10_V2_综合概念海报1.png",
+      "bytes": 2450527,
+      "sha256": "ffc47e1be189837f50aed4260ac02e2cb2f391bdd72394223fb7ceb63c500556"
+    },
+    {
+      "file": "references/rheostat-v2-full/03_视觉概念参考图/C11_V2_综合概念海报2.png",
+      "bytes": 2357953,
+      "sha256": "65acbc10db94e3fa3ccdc7558c8c8fd6bb932f6efed229fd85dba5424e9d20b0"
+    },
+    {
+      "file": "references/rheostat-v2-full/03_视觉概念参考图/概念图重要说明.txt",
+      "bytes": 293,
+      "sha256": "389d3b8a61bbcb36961ca476dddc18f7c0a9b710095816c0fc159bcbe0f41441"
+    },
+    {
+      "file": "references/rheostat-v2-full/04_用户实物与视频参考/原始实物照片.png",
+      "bytes": 2444353,
+      "sha256": "b06742140dc02dc3e2b9146083574f2ae3420cfff16857bc9f9e1f1e457c0f50"
+    },
+    {
+      "file": "references/rheostat-v2-full/04_用户实物与视频参考/视频1_六帧分镜板.png",
+      "bytes": 420288,
+      "sha256": "256417becf4d871501df606bbe0c0676bf142b2a7d5409f29fbda68f326b38c8"
+    },
+    {
+      "file": "references/rheostat-v2-full/04_用户实物与视频参考/视频2_六帧分镜板.png",
+      "bytes": 398035,
+      "sha256": "b5536f897f263656da76fb277348c89ca5ca4d556a850e0127300d9c3dfff849"
+    },
+    {
+      "file": "references/rheostat-v2-full/04_用户实物与视频参考/视频3_六帧分镜板.png",
+      "bytes": 337789,
+      "sha256": "6c0756e7e8d05a44c7eb2620f1d973233efa80956a1deeebf82d07ef80764bf4"
+    },
+    {
+      "file": "references/rheostat-v2-full/05_建模几何与逻辑基准/六接法_典型滑片位置_测试基准.csv",
+      "bytes": 1017,
+      "sha256": "8ddc1fb8c087389e06a250dd422832a41f4f74baaf2a2a94a904ca65bcdf3e3f"
+    },
+    {
+      "file": "references/rheostat-v2-full/05_建模几何与逻辑基准/参考坐标与路径映射.json",
+      "bytes": 665,
+      "sha256": "c7c30dedfc4d4e03fe50906a02e40a13efa86e7993694b431193aa5d879f7cd1"
+    },
+    {
+      "file": "references/rheostat-v2-full/06_测试与验收/V2_可执行验收清单.csv",
+      "bytes": 1277,
+      "sha256": "84882b09bde39ed6be011be38d8b2e646cd7d8d663072bdc478de8f7526d0665"
+    },
+    {
+      "file": "references/rheostat-v2-full/06_测试与验收/test_preproduction_assets.py",
+      "bytes": 1491,
+      "sha256": "b1b1d09d91dbcafee39efdf5e7747e5b130fc76eb2188d61988cea6a3b2a2ded"
+    },
+    {
+      "file": "references/rheostat-v2-full/07_原始附件/16.4变阻器（王耀强）.pdf",
+      "bytes": 8786067,
+      "sha256": "7c4880d08c9e95ec878c7e5d23bef1b3eaa084d8ea1f375def4ed5af6538719f"
+    },
+    {
+      "file": "references/rheostat-v2-full/07_原始附件/媒体1.mp4",
+      "bytes": 4354868,
+      "sha256": "37feb06bc3d9270f83e92c8adaa364f25fbeddb056b0fc60d853f1eb8613c153"
+    },
+    {
+      "file": "references/rheostat-v2-full/07_原始附件/媒体2.mp4",
+      "bytes": 1918741,
+      "sha256": "30a9c69e84d530d71eebda6345cdc95b6799ebcabbc742b5333cc28b00096b3c"
+    },
+    {
+      "file": "references/rheostat-v2-full/07_原始附件/媒体3.mp4",
+      "bytes": 1980134,
+      "sha256": "a64e2270db93574cbcb08759203aaa6f066ce2c4d2a63befeb3c076a366cab7e"
+    },
+    {
+      "file": "references/rheostat-v2-full/README_请先阅读.md",
+      "bytes": 1317,
+      "sha256": "11351160d088e67685ad1d40d7aeb5e91a2d2b8bb2dbb61009b7017da8c71bcd"
+    },
+    {
+      "file": "references/rheostat-v2-full/SHA256_manifest.csv",
+      "bytes": 5722,
+      "sha256": "1f2abef3fabbacbd290394dd215f2a54c7225d23f3006cba7410d259ad630123"
+    },
+    {
+      "file": "references/rheostat-v2-full/参考图册_离线浏览.html",
+      "bytes": 15111,
+      "sha256": "3c4038e6c4bbb48d2c514b022ded1e8584d1e12530435d25ef11dfea42815d44"
+    },
+    {
+      "file": "references/rheostat-v2-full/参考图片目录与权威性分级.csv",
+      "bytes": 3412,
+      "sha256": "b3bc10b1b7a9b96bfba45585787f119f2e8d1546de103417edc8106f5bba27c3"
+    },
+    {
+      "file": "references/rheostat-v2-full/工程参考图_快速预览.png",
+      "bytes": 427430,
+      "sha256": "4ab832151c0f9017a122da15e2014287986f32ae67331583eed7ca83981f3571"
     },
     {
       "file": "references/rheostat/E01_实物接线定位.png",
@@ -144,53 +436,128 @@
     },
     {
       "file": "schemas/scene.schema.json",
-      "bytes": 2496,
-      "sha256": "bdb9d1caa9bbf8129299cf67a4b4782bfc195e9f86c36b8c67250afc11bf3abe"
+      "bytes": 6119,
+      "sha256": "13bb083f94458080c15f74b4a38426001dc0e6c9e3df358d911ed6a997d42c8a"
+    },
+    {
+      "file": "src/App.tsx",
+      "bytes": 2473,
+      "sha256": "e948bd74b15c8f424577e7f1f043d3f51cdfe8b5adf0f620801d6e63ddd5be4f"
+    },
+    {
+      "file": "src/domain/rheostat.test.ts",
+      "bytes": 3083,
+      "sha256": "2af0e5b6775622c960faa0d7103b7504a70a756a5d08e27f447b31bd6e1aaff4"
+    },
+    {
+      "file": "src/domain/rheostat.ts",
+      "bytes": 1385,
+      "sha256": "1b19e2cf13ff095b18e721404fb71bae5dba7dcd1877f5e887bb4d534286955a"
+    },
+    {
+      "file": "src/main.tsx",
+      "bytes": 200,
+      "sha256": "1be15fbd38aed18a5c3b7d32a056c50969cec394e95e140727251507fc73a769"
+    },
+    {
+      "file": "src/render/HelixCanvas.tsx",
+      "bytes": 3297,
+      "sha256": "8bb6bee62873789c3bdac34291d8cb83d360b9cca408d06c47d99289f868a192"
+    },
+    {
+      "file": "src/render/helix.ts",
+      "bytes": 1138,
+      "sha256": "0819b6837dc4c698ee49de1d974f92accfde89008c06b7613619b0f4effcf75a"
+    },
+    {
+      "file": "src/runtime/scene.ts",
+      "bytes": 972,
+      "sha256": "54758144351ed4aff653f18ae88c43a44cb0294cb637366cdc112933e8cb3178"
+    },
+    {
+      "file": "src/styles.css",
+      "bytes": 2902,
+      "sha256": "33fcfe1d292596622efb58aaaac2eecb0a777f08c09a39ef2e87ce535af4ff30"
+    },
+    {
+      "file": "src/vite-env.d.ts",
+      "bytes": 38,
+      "sha256": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5"
     },
     {
       "file": "tasks/T00_仓库初始化与健康基线.md",
-      "bytes": 1214,
-      "sha256": "2ee703c369b028514d2695aa4b04c7f6da745149a81c9deb31ddf68cf67010aa"
+      "bytes": 1987,
+      "sha256": "69579ff2b0dcee3955bb3c8af692eaded5da9a8a539b8fbcf4006bc3787232dd"
     },
     {
       "file": "tasks/T01_焦耳定律二维迁移.md",
-      "bytes": 824,
-      "sha256": "bee1822371f2a841620f2081735c5baf960927bc713764e012126c7240ffefc6"
+      "bytes": 1027,
+      "sha256": "da6633a5b42df18a897881d5f49b60489d8bf7b66e83254c18ed640f8277090c"
     },
     {
       "file": "tasks/T02_变阻器Blender高仿真资产.md",
-      "bytes": 945,
-      "sha256": "9b13177e5c0e323a7794b909e19a8d1deff75d45ee6932f9deeca1e74b68d9c3"
+      "bytes": 1635,
+      "sha256": "d1d9f5058f9ef00be20964dce44f95830aea910219eac340f13eee039f326e2b"
     },
     {
       "file": "tasks/T03_真实WebGL首帧验收.md",
-      "bytes": 766,
-      "sha256": "a1484672e043c00171f2bf1b007a86ffb175a6920e97912dd356f6eaca051734"
+      "bytes": 1050,
+      "sha256": "36d99fc4dca77314db57598a37d0a6b731833ae51951ffb51726cf18d392bea8"
     },
     {
       "file": "tasks/T04_螺旋路径透明与小人.md",
-      "bytes": 734,
-      "sha256": "9dcf114b6e95a99b480bbb8d36bea6a4912259209431f7b270ca4320448623b1"
+      "bytes": 882,
+      "sha256": "c51591ee69cd460f83fd4cbf6fbc4e63cbf14a37de8c0bdeaac4820385149f1a"
     },
     {
       "file": "tasks/T05_直流电动机迁移.md",
-      "bytes": 614,
-      "sha256": "1982ac8e23ee8d29961d087f8a0589a2d960f635334e31cbd2dcd883e18443e4"
+      "bytes": 824,
+      "sha256": "6ec36b7de4c871aa80ffb662d95d5051ce9039ccab2482a9a3de5737ced8c2c1"
     },
     {
       "file": "tasks/T06_六接法与四格总结.md",
-      "bytes": 719,
-      "sha256": "4525f47d7d855175be8ccb26229ca8f2f7f9403095f57889d6399a3e97414578"
+      "bytes": 1102,
+      "sha256": "10bf2c600ccac2b5ec37a0a19e73f1d149e41b4f23e43e749bc0fc3e60cda7cb"
     },
     {
       "file": "tasks/T07_输出可复现媒体.md",
-      "bytes": 643,
-      "sha256": "fb251cb138c140fbc311b2418cd0837444d69ed7de3c67aaba70e488b4d7b44a"
+      "bytes": 897,
+      "sha256": "789e9ce17798ef2db512605909339a3d6c738778d1861dd84152afafdb804ab0"
     },
     {
       "file": "tasks/T08_真实课堂集成与发布.md",
-      "bytes": 668,
-      "sha256": "326cb467484dea2d545aa0993e9adee7d4410586f2411e6c8199d220874c559c"
+      "bytes": 1444,
+      "sha256": "d238b65f57897d9a38d6a29cfc4184fb41338678fe293ddb623f242f1ae8211c"
+    },
+    {
+      "file": "tests/e2e/baseline.spec.ts",
+      "bytes": 1945,
+      "sha256": "099be79e27b81f983ab3ff604227da083fd65be47cb92a5b577f318cf4a607a4"
+    },
+    {
+      "file": "tsconfig.app.json",
+      "bytes": 545,
+      "sha256": "a4539af50e6c4b4e5bde0a3320c801dfda46d18ab490cd15c4e332a8cba7523b"
+    },
+    {
+      "file": "tsconfig.json",
+      "bytes": 107,
+      "sha256": "e8d6f7b50828db3953e21c7e92584f9206b3cd2551b4012507372afbb7fe9ce3"
+    },
+    {
+      "file": "tsconfig.node.json",
+      "bytes": 277,
+      "sha256": "f09c71d804c8db2f4ffc463e97a15c92f52dfe7808964cb8f76b3c6ecc332adc"
+    },
+    {
+      "file": "vite.config.ts",
+      "bytes": 248,
+      "sha256": "7552ba77c033912044aa33d6d7e8a274936ae091901f4b42b9c064d71e604701"
+    },
+    {
+      "file": "vitest.config.ts",
+      "bytes": 145,
+      "sha256": "ff4c6dc3c7b91e5c152cba9e5daad9a2d76e6e8c00d6d090183f253e70eefdb2"
     }
   ]
 }

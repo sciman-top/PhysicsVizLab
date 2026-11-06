@@ -11,5 +11,10 @@ export class SceneLifecycle {
     try { await loader(); this._status = 'ready'; }
     catch (error) { this._status = 'error'; this._error = error instanceof Error ? error.message : String(error); throw error; }
   }
+  update(step: () => void): void {
+    if (this._status === 'disposed') throw new Error('Scene has been disposed');
+    if (this._status !== 'ready') throw new Error(`Scene is not ready: ${this._status}`);
+    step();
+  }
   dispose(): void { this._status = 'disposed'; this._error = null; }
 }

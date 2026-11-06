@@ -1,9 +1,15 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// e2e 跑的是构建产物（build → preview），不是 dev server：离线与相对路径验收必须针对 dist（docs/05 G7、T00 验收）。
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
   use: { baseURL: 'http://127.0.0.1:4173', trace: 'retain-on-failure' },
-  webServer: { command: 'pnpm dev --host 127.0.0.1 --port 4173', url: 'http://127.0.0.1:4173', reuseExistingServer: true },
+  webServer: {
+    command: 'pnpm build && pnpm preview',
+    url: 'http://127.0.0.1:4173',
+    reuseExistingServer: !process.env.CI,
+    timeout: 180_000,
+  },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 });

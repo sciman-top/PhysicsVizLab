@@ -1,8 +1,10 @@
 {
-  "note": "理想均匀线圈与低阻滑片模型，Rmax=20Ω；共30条黄金用例",
+  "note": "理想均匀线圈与低阻滑片模型，Rmax=20Ω；静态真值表 42 条（6 接法 × 7 滑片位置）+ 非法输入 12 条 + 切换序列 4 组。expectedResistanceOhm 由 docs/03 六接法公式独立推导生成，与 src 实现互为对照。",
   "pConvention": "0=left A, 1=right B",
+  "toleranceOhm": 1e-9,
   "cases": [
     {
+      "caseId": "S-A+C-p0",
       "connection": "A+C",
       "sliderP": 0,
       "rMaxOhm": 20,
@@ -11,30 +13,52 @@
       "rightwardEffect": "increase"
     },
     {
+      "caseId": "S-A+C-p0.125",
+      "connection": "A+C",
+      "sliderP": 0.125,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 2.5,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "caseId": "S-A+C-p0.25",
       "connection": "A+C",
       "sliderP": 0.25,
       "rMaxOhm": 20,
-      "expectedResistanceOhm": 5.0,
+      "expectedResistanceOhm": 5,
       "expectedActiveSegment": "AP",
       "rightwardEffect": "increase"
     },
     {
+      "caseId": "S-A+C-p0.5",
       "connection": "A+C",
       "sliderP": 0.5,
       "rMaxOhm": 20,
-      "expectedResistanceOhm": 10.0,
+      "expectedResistanceOhm": 10,
       "expectedActiveSegment": "AP",
       "rightwardEffect": "increase"
     },
     {
+      "caseId": "S-A+C-p0.75",
       "connection": "A+C",
       "sliderP": 0.75,
       "rMaxOhm": 20,
-      "expectedResistanceOhm": 15.0,
+      "expectedResistanceOhm": 15,
       "expectedActiveSegment": "AP",
       "rightwardEffect": "increase"
     },
     {
+      "caseId": "S-A+C-p0.875",
+      "connection": "A+C",
+      "sliderP": 0.875,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 17.5,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "caseId": "S-A+C-p1",
       "connection": "A+C",
       "sliderP": 1,
       "rMaxOhm": 20,
@@ -43,6 +67,7 @@
       "rightwardEffect": "increase"
     },
     {
+      "caseId": "S-A+D-p0",
       "connection": "A+D",
       "sliderP": 0,
       "rMaxOhm": 20,
@@ -51,30 +76,52 @@
       "rightwardEffect": "increase"
     },
     {
+      "caseId": "S-A+D-p0.125",
+      "connection": "A+D",
+      "sliderP": 0.125,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 2.5,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "caseId": "S-A+D-p0.25",
       "connection": "A+D",
       "sliderP": 0.25,
       "rMaxOhm": 20,
-      "expectedResistanceOhm": 5.0,
+      "expectedResistanceOhm": 5,
       "expectedActiveSegment": "AP",
       "rightwardEffect": "increase"
     },
     {
+      "caseId": "S-A+D-p0.5",
       "connection": "A+D",
       "sliderP": 0.5,
       "rMaxOhm": 20,
-      "expectedResistanceOhm": 10.0,
+      "expectedResistanceOhm": 10,
       "expectedActiveSegment": "AP",
       "rightwardEffect": "increase"
     },
     {
+      "caseId": "S-A+D-p0.75",
       "connection": "A+D",
       "sliderP": 0.75,
       "rMaxOhm": 20,
-      "expectedResistanceOhm": 15.0,
+      "expectedResistanceOhm": 15,
       "expectedActiveSegment": "AP",
       "rightwardEffect": "increase"
     },
     {
+      "caseId": "S-A+D-p0.875",
+      "connection": "A+D",
+      "sliderP": 0.875,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 17.5,
+      "expectedActiveSegment": "AP",
+      "rightwardEffect": "increase"
+    },
+    {
+      "caseId": "S-A+D-p1",
       "connection": "A+D",
       "sliderP": 1,
       "rMaxOhm": 20,
@@ -83,6 +130,7 @@
       "rightwardEffect": "increase"
     },
     {
+      "caseId": "S-B+C-p0",
       "connection": "B+C",
       "sliderP": 0,
       "rMaxOhm": 20,
@@ -91,30 +139,52 @@
       "rightwardEffect": "decrease"
     },
     {
+      "caseId": "S-B+C-p0.125",
+      "connection": "B+C",
+      "sliderP": 0.125,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 17.5,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "caseId": "S-B+C-p0.25",
       "connection": "B+C",
       "sliderP": 0.25,
       "rMaxOhm": 20,
-      "expectedResistanceOhm": 15.0,
+      "expectedResistanceOhm": 15,
       "expectedActiveSegment": "BP",
       "rightwardEffect": "decrease"
     },
     {
+      "caseId": "S-B+C-p0.5",
       "connection": "B+C",
       "sliderP": 0.5,
       "rMaxOhm": 20,
-      "expectedResistanceOhm": 10.0,
+      "expectedResistanceOhm": 10,
       "expectedActiveSegment": "BP",
       "rightwardEffect": "decrease"
     },
     {
+      "caseId": "S-B+C-p0.75",
       "connection": "B+C",
       "sliderP": 0.75,
       "rMaxOhm": 20,
-      "expectedResistanceOhm": 5.0,
+      "expectedResistanceOhm": 5,
       "expectedActiveSegment": "BP",
       "rightwardEffect": "decrease"
     },
     {
+      "caseId": "S-B+C-p0.875",
+      "connection": "B+C",
+      "sliderP": 0.875,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 2.5,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "caseId": "S-B+C-p1",
       "connection": "B+C",
       "sliderP": 1,
       "rMaxOhm": 20,
@@ -123,6 +193,7 @@
       "rightwardEffect": "decrease"
     },
     {
+      "caseId": "S-B+D-p0",
       "connection": "B+D",
       "sliderP": 0,
       "rMaxOhm": 20,
@@ -131,30 +202,52 @@
       "rightwardEffect": "decrease"
     },
     {
+      "caseId": "S-B+D-p0.125",
+      "connection": "B+D",
+      "sliderP": 0.125,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 17.5,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "caseId": "S-B+D-p0.25",
       "connection": "B+D",
       "sliderP": 0.25,
       "rMaxOhm": 20,
-      "expectedResistanceOhm": 15.0,
+      "expectedResistanceOhm": 15,
       "expectedActiveSegment": "BP",
       "rightwardEffect": "decrease"
     },
     {
+      "caseId": "S-B+D-p0.5",
       "connection": "B+D",
       "sliderP": 0.5,
       "rMaxOhm": 20,
-      "expectedResistanceOhm": 10.0,
+      "expectedResistanceOhm": 10,
       "expectedActiveSegment": "BP",
       "rightwardEffect": "decrease"
     },
     {
+      "caseId": "S-B+D-p0.75",
       "connection": "B+D",
       "sliderP": 0.75,
       "rMaxOhm": 20,
-      "expectedResistanceOhm": 5.0,
+      "expectedResistanceOhm": 5,
       "expectedActiveSegment": "BP",
       "rightwardEffect": "decrease"
     },
     {
+      "caseId": "S-B+D-p0.875",
+      "connection": "B+D",
+      "sliderP": 0.875,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 2.5,
+      "expectedActiveSegment": "BP",
+      "rightwardEffect": "decrease"
+    },
+    {
+      "caseId": "S-B+D-p1",
       "connection": "B+D",
       "sliderP": 1,
       "rMaxOhm": 20,
@@ -163,6 +256,7 @@
       "rightwardEffect": "decrease"
     },
     {
+      "caseId": "S-A+B-p0",
       "connection": "A+B",
       "sliderP": 0,
       "rMaxOhm": 20,
@@ -171,6 +265,16 @@
       "rightwardEffect": "unchanged"
     },
     {
+      "caseId": "S-A+B-p0.125",
+      "connection": "A+B",
+      "sliderP": 0.125,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 20,
+      "expectedActiveSegment": "AB",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "caseId": "S-A+B-p0.25",
       "connection": "A+B",
       "sliderP": 0.25,
       "rMaxOhm": 20,
@@ -179,6 +283,7 @@
       "rightwardEffect": "unchanged"
     },
     {
+      "caseId": "S-A+B-p0.5",
       "connection": "A+B",
       "sliderP": 0.5,
       "rMaxOhm": 20,
@@ -187,6 +292,7 @@
       "rightwardEffect": "unchanged"
     },
     {
+      "caseId": "S-A+B-p0.75",
       "connection": "A+B",
       "sliderP": 0.75,
       "rMaxOhm": 20,
@@ -195,6 +301,16 @@
       "rightwardEffect": "unchanged"
     },
     {
+      "caseId": "S-A+B-p0.875",
+      "connection": "A+B",
+      "sliderP": 0.875,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 20,
+      "expectedActiveSegment": "AB",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "caseId": "S-A+B-p1",
       "connection": "A+B",
       "sliderP": 1,
       "rMaxOhm": 20,
@@ -203,6 +319,7 @@
       "rightwardEffect": "unchanged"
     },
     {
+      "caseId": "S-C+D-p0",
       "connection": "C+D",
       "sliderP": 0,
       "rMaxOhm": 20,
@@ -211,6 +328,16 @@
       "rightwardEffect": "unchanged"
     },
     {
+      "caseId": "S-C+D-p0.125",
+      "connection": "C+D",
+      "sliderP": 0.125,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 0,
+      "expectedActiveSegment": "NONE",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "caseId": "S-C+D-p0.25",
       "connection": "C+D",
       "sliderP": 0.25,
       "rMaxOhm": 20,
@@ -219,6 +346,7 @@
       "rightwardEffect": "unchanged"
     },
     {
+      "caseId": "S-C+D-p0.5",
       "connection": "C+D",
       "sliderP": 0.5,
       "rMaxOhm": 20,
@@ -227,6 +355,7 @@
       "rightwardEffect": "unchanged"
     },
     {
+      "caseId": "S-C+D-p0.75",
       "connection": "C+D",
       "sliderP": 0.75,
       "rMaxOhm": 20,
@@ -235,12 +364,250 @@
       "rightwardEffect": "unchanged"
     },
     {
+      "caseId": "S-C+D-p0.875",
+      "connection": "C+D",
+      "sliderP": 0.875,
+      "rMaxOhm": 20,
+      "expectedResistanceOhm": 0,
+      "expectedActiveSegment": "NONE",
+      "rightwardEffect": "unchanged"
+    },
+    {
+      "caseId": "S-C+D-p1",
       "connection": "C+D",
       "sliderP": 1,
       "rMaxOhm": 20,
       "expectedResistanceOhm": 0,
       "expectedActiveSegment": "NONE",
       "rightwardEffect": "unchanged"
+    }
+  ],
+  "invalidCases": [
+    {
+      "caseId": "I-01-repeat-terminal-A",
+      "connection": "A+A",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedError": "Error",
+      "reason": "同一端子重复，不构成接法"
+    },
+    {
+      "caseId": "I-02-repeat-terminal-B",
+      "connection": "B+B",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedError": "Error",
+      "reason": "同一端子重复，不构成接法"
+    },
+    {
+      "caseId": "I-03-three-terminals",
+      "connection": "A+C+D",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedError": "Error",
+      "reason": "三端接法超出六接法枚举"
+    },
+    {
+      "caseId": "I-04-unknown-terminals",
+      "connection": "X+Y",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedError": "Error",
+      "reason": "未知端子"
+    },
+    {
+      "caseId": "I-05-lowercase",
+      "connection": "a+c",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedError": "Error",
+      "reason": "端子大小写敏感"
+    },
+    {
+      "caseId": "I-06-empty",
+      "connection": "",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedError": "Error",
+      "reason": "空接法串"
+    },
+    {
+      "caseId": "I-07-missing-plus",
+      "connection": "AC",
+      "sliderP": 0.5,
+      "rMaxOhm": 20,
+      "expectedError": "Error",
+      "reason": "缺少 + 分隔符"
+    },
+    {
+      "caseId": "I-08-slider-negative",
+      "connection": "A+C",
+      "sliderP": -0.1,
+      "rMaxOhm": 20,
+      "expectedError": "RangeError",
+      "reason": "sliderP 越界下限"
+    },
+    {
+      "caseId": "I-09-slider-over-one",
+      "connection": "A+C",
+      "sliderP": 1.1,
+      "rMaxOhm": 20,
+      "expectedError": "RangeError",
+      "reason": "sliderP 越界上限"
+    },
+    {
+      "caseId": "I-10-slider-null",
+      "connection": "A+C",
+      "sliderP": null,
+      "rMaxOhm": 20,
+      "expectedError": "RangeError",
+      "reason": "sliderP 非有限数值"
+    },
+    {
+      "caseId": "I-11-rmax-negative",
+      "connection": "A+C",
+      "sliderP": 0.5,
+      "rMaxOhm": -1,
+      "expectedError": "RangeError",
+      "reason": "rMaxOhm 必须非负"
+    },
+    {
+      "caseId": "I-12-rmax-null",
+      "connection": "A+C",
+      "sliderP": 0.5,
+      "rMaxOhm": null,
+      "expectedError": "RangeError",
+      "reason": "rMaxOhm 非有限数值"
+    }
+  ],
+  "sequences": [
+    {
+      "caseId": "Q-01-AC-BC-roundtrip",
+      "description": "A+C→B+C→A+C 往返：重复切换后回到同一状态，不允许漂移",
+      "steps": [
+        {
+          "connection": "A+C",
+          "sliderP": 0.5,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 10,
+          "expectedActiveSegment": "AP",
+          "rightwardEffect": "increase"
+        },
+        {
+          "connection": "B+C",
+          "sliderP": 0.5,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 10,
+          "expectedActiveSegment": "BP",
+          "rightwardEffect": "decrease"
+        },
+        {
+          "connection": "A+C",
+          "sliderP": 0.5,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 10,
+          "expectedActiveSegment": "AP",
+          "rightwardEffect": "increase"
+        }
+      ]
+    },
+    {
+      "caseId": "Q-02-repeat-same-switch",
+      "description": "同接法同位置重复操作 3 次：结果必须逐次一致（确定性）",
+      "steps": [
+        {
+          "connection": "A+C",
+          "sliderP": 0.75,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 15,
+          "expectedActiveSegment": "AP",
+          "rightwardEffect": "increase"
+        },
+        {
+          "connection": "A+C",
+          "sliderP": 0.75,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 15,
+          "expectedActiveSegment": "AP",
+          "rightwardEffect": "increase"
+        },
+        {
+          "connection": "A+C",
+          "sliderP": 0.75,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 15,
+          "expectedActiveSegment": "AP",
+          "rightwardEffect": "increase"
+        }
+      ]
+    },
+    {
+      "caseId": "Q-03-AB-CD-extremes",
+      "description": "A+B(Rmax)→C+D(0)→A+B(Rmax)：两极端接法往返无残留状态",
+      "steps": [
+        {
+          "connection": "A+B",
+          "sliderP": 0.5,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 20,
+          "expectedActiveSegment": "AB",
+          "rightwardEffect": "unchanged"
+        },
+        {
+          "connection": "C+D",
+          "sliderP": 0.5,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 0,
+          "expectedActiveSegment": "NONE",
+          "rightwardEffect": "unchanged"
+        },
+        {
+          "connection": "A+B",
+          "sliderP": 0.5,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 20,
+          "expectedActiveSegment": "AB",
+          "rightwardEffect": "unchanged"
+        }
+      ]
+    },
+    {
+      "caseId": "Q-04-direction-handover",
+      "description": "A+C 右移到 1 后切换 B+C 从 0 起左移：交界处 R 连续（20Ω→20Ω），方向切换无断裂",
+      "steps": [
+        {
+          "connection": "A+C",
+          "sliderP": 0.75,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 15,
+          "expectedActiveSegment": "AP",
+          "rightwardEffect": "increase"
+        },
+        {
+          "connection": "A+C",
+          "sliderP": 1,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 20,
+          "expectedActiveSegment": "AP",
+          "rightwardEffect": "increase"
+        },
+        {
+          "connection": "B+C",
+          "sliderP": 0,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 20,
+          "expectedActiveSegment": "BP",
+          "rightwardEffect": "decrease"
+        },
+        {
+          "connection": "B+C",
+          "sliderP": 0.25,
+          "rMaxOhm": 20,
+          "expectedResistanceOhm": 15,
+          "expectedActiveSegment": "BP",
+          "rightwardEffect": "decrease"
+        }
+      ]
     }
   ]
 }
