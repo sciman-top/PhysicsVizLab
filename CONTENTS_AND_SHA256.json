@@ -1,8 +1,6 @@
 {
   "version": "1.1",
-  "note": "全仓完整性清单（含 references/ 与脚手架）。规则：references/ 包内清单仍只读不补登，其未覆盖文件由此清单承载（见 docs/11 已知完整性缺口）。本清单自身不纳入哈希。",
-  "numberFilesExcludingManifest": 127,
-  "generatedAt": "2026-11-06",
+  "numberFilesExcludingManifest": 130,
   "files": [
     {
       "file": ".gitignore",
@@ -118,6 +116,11 @@
       "file": "evidence/T01/report.md",
       "bytes": 1406,
       "sha256": "6a1085e2faabc593c837c9f01ed6130538c1ad202b518d3567c5c3a5bc6e1afe"
+    },
+    {
+      "file": "evidence/T02/blender-precheck.md",
+      "bytes": 242,
+      "sha256": "6fae76868cc859c20498b7ed778896b45a81ed58d8c7874f1768bace2a0ccd80"
     },
     {
       "file": "evidence/T03-T04/report.md",
@@ -620,6 +623,11 @@
       "sha256": "a4539af50e6c4b4e5bde0a3320c801dfda46d18ab490cd15c4e332a8cba7523b"
     },
     {
+      "file": "tsconfig.app.tsbuildinfo",
+      "bytes": 31963,
+      "sha256": "1d9c7ed873c27010ee31c5ec99584714451bd7405cda1432519dcb51707bfc28"
+    },
+    {
       "file": "tsconfig.json",
       "bytes": 107,
       "sha256": "e8d6f7b50828db3953e21c7e92584f9206b3cd2551b4012507372afbb7fe9ce3"
@@ -628,6 +636,11 @@
       "file": "tsconfig.node.json",
       "bytes": 277,
       "sha256": "f09c71d804c8db2f4ffc463e97a15c92f52dfe7808964cb8f76b3c6ecc332adc"
+    },
+    {
+      "file": "tsconfig.node.tsbuildinfo",
+      "bytes": 150958,
+      "sha256": "1f3cc02535081ec4f210d8313cc3bdeb47a617a3e921fd09f1cf4505cde8ace8"
     },
     {
       "file": "vite.config.ts",
