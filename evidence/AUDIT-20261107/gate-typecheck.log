@@ -1,0 +1,4 @@
+$ tsc -b --pretty false
+src/domain/dc-motor.ts(52,67): error TS2322: Type 'number' is not assignable to type '0 | 1 | -1'.
+[ELIFECYCLE] Command failed with exit code 1.
+

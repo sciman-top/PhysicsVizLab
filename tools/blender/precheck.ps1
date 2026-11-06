@@ -8,9 +8,12 @@ New-Item -ItemType Directory -Force -Path $evidenceDir | Out-Null
 $glb = Join-Path $env:TEMP 'pvz-precheck-output.glb'
 $report = Join-Path $evidenceDir 'blender-precheck.md'
 
-# 定位 blender.exe：PATH → 常见安装目录
+# 定位 blender.exe：仓内便携版 → PATH → 常见安装目录
 $blender = Get-Command blender -ErrorAction SilentlyContinue
-if (-not $blender) {
+$portable = Join-Path $repo '.tools\blender\4.5.9\blender-4.5.9-windows-x64\blender.exe'
+if (Test-Path -LiteralPath $portable) {
+    $blenderPath = $portable
+} elseif (-not $blender) {
     $candidates = @(
         "$env:ProgramFiles\Blender Foundation\*\blender.exe",
         "${env:ProgramFiles(x86)}\Blender Foundation\*\blender.exe",
@@ -43,7 +46,7 @@ $status = if ($exitCode -eq 0) { 'PASS' } else { 'BLOCKED' }
 - Blender: $blenderPath
 - 退出码: $exitCode
 - 详情:
-$(($output | ForEach-Object { "  > $_" }) -join "`n")
+$(($output | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { "  > $_" }) -join "`n")
 "@ | Out-File -FilePath $report -Encoding utf8
 Write-Host "报告: $report"
 exit $exitCode

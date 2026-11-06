@@ -1,12 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
 
-/** 收集页面致命错误与 console error；断言外网零请求（离线不变量，docs/05 G7）。 */
+/** Collect page faults and fail on any external request (offline invariant). */
 async function guard(page: Page) {
   const errors: string[] = [];
   const external: string[] = [];
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console.error: ${message.text()}`);
   });
   await page.route('**/*', (route) => {
     const { hostname } = new URL(route.request().url());
@@ -16,43 +17,188 @@ async function guard(page: Page) {
     }
     return route.continue();
   });
-  return { errors, external, assertClean: () => { expect(external).toEqual([]); expect(errors).toEqual([]); } };
+  return {
+    errors,
+    external,
+    assertClean: () => {
+      expect(external).toEqual([]);
+      expect(errors).toEqual([]);
+    },
+  };
 }
 
-test('baseline scene is visible and interactive on the built artifact', async ({ page }) => {
+test('real GLB renders in WebGL2 and the teaching flow stays deterministic', async ({ page }, testInfo) => {
   const g = await guard(page);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '物理可视化实验室' })).toBeVisible();
-  await expect(page.getByTestId('runtime-status')).toHaveText('2D baseline · READY');
-  await expect(page.getByTestId('webgl-panel')).toBeVisible();
-  await expect(page.getByTestId('render-status')).toContainText('WebGL2');
+  await expect(page.getByRole('heading', { name: '滑动变阻器：看见电流可走的路径' })).toBeVisible();
+
+  const host = page.getByTestId('webgl-panel');
+  await expect(host).toHaveAttribute('data-renderer-backend', 'webgl2');
+  await expect(host).toHaveAttribute('data-model-loaded', 'true');
+  await expect(host).toHaveAttribute('data-model-name', 'Rheostat_GLB');
+  await expect(host).toHaveAttribute('data-render-evidence', 'drawn');
+  const sampleCount = Number(await host.getAttribute('data-drawn-sample-count'));
+  expect(sampleCount).toBeGreaterThan(0);
+  const meshCount = Number(await host.getAttribute('data-mesh-count'));
+  expect(meshCount).toBeGreaterThan(10);
+
   await page.getByRole('slider', { name: '滑片位置' }).fill('0.75');
-  await expect(page.getByText('15.00 Ω')).toBeVisible();
-  const canvas = page.getByTestId('webgl-panel');
-  await canvas.dragTo(canvas, { targetPosition: { x: 460, y: 120 } });
+  await expect(page.getByText('15.00 Ω', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '变大' }).click();
+  await page.getByRole('button', { name: '验证我的预测' }).click();
+  await expect(page.getByText('预测正确')).toBeVisible();
+  await page.getByLabel('路径追踪进度').fill('0.5');
+  await expect(host).toHaveAttribute('data-path-progress', '0.500');
+  await page.getByLabel('追踪标记').selectOption('person');
+  await expect(host).toHaveAttribute('data-tracker-mode', 'person');
+  await page.getByLabel('透视显影').check();
+  await expect(host).toHaveAttribute('data-xray', 'true');
+  await page.getByLabel('接线端子').selectOption('B+C');
+  await page.getByRole('slider', { name: '滑片位置' }).fill('0.9');
+  await page.getByLabel('显示“接通教学电源”后的电流').check();
+  await expect(page.getByText(/电流过大警示/)).toBeVisible();
+
+  const canvas = host.locator('canvas');
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('WebGL canvas has no layout box');
+  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.64, box.y + box.height * 0.38, { steps: 8 });
+  await page.mouse.up();
   await page.getByRole('button', { name: '复位视角' }).click();
-  await expect(page.getByText('15.00 Ω')).toBeVisible();
-  g.assertClean();
-  await page.screenshot({ path: 'evidence/T00-baseline.png', fullPage: true });
-});
 
-test('deterministic Joule scene is reachable from the same player', async ({ page }) => {
-  const g = await guard(page);
-  await page.goto('/');
-  await page.getByLabel('场景').selectOption('joule');
-  await expect(page.getByRole('heading', { name: '焦耳热确定性二维预览' })).toBeVisible();
-  await page.getByRole('slider', { name: '教学时间' }).fill('6');
-  await expect(page.getByText('6.0 s')).toHaveCount(2);
+  mkdirSync('evidence/T03', { recursive: true });
+  await page.screenshot({ path: `evidence/T03/e2e-${testInfo.project.name}-initial.png`, fullPage: true });
+  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.35, { steps: 10 });
+  await page.mouse.up();
+  await page.screenshot({ path: `evidence/T03/e2e-${testInfo.project.name}-rotated.png`, fullPage: true });
   g.assertClean();
 });
 
-test('built artifact issues zero external requests across load and reload (offline CDN invariant)', async ({ page }) => {
-  // 口径说明：外网全阻断 + 本地服务可用（课堂部署形态）；setOffline 会连 127.0.0.1 一起切断，不可用。
+test('four-panel comparison and maximum-resistance challenge are reachable', async ({ page }, testInfo) => {
   const g = await guard(page);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '物理可视化实验室' })).toBeVisible();
-  await expect(page.getByTestId('runtime-status')).toHaveText('2D baseline · READY');
+  await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
+  await page.getByRole('button', { name: /四格比较/ }).click();
+  await expect(page.locator('.compare-card')).toHaveCount(4);
+  await expect(page.getByText('滑片不起作用：没有电阻丝经过')).toBeVisible();
+  await expect(page.getByText('滑片不起作用：全段始终接入')).toBeVisible();
+  await page.getByLabel('同步滑片位置').fill('0.8');
+  await expect(page.getByText('四格共用 P=0.80', { exact: false })).toBeVisible();
+  mkdirSync('evidence/T06', { recursive: true });
+  for (const position of [0, 0.25, 0.5, 0.75, 1]) {
+    await page.getByLabel('同步滑片位置').fill(String(position));
+    await page.screenshot({ path: `evidence/T06/compare-${testInfo.project.name}-p${position}.png`, fullPage: true });
+  }
+
+  await page.getByRole('button', { name: /迁移挑战/ }).click();
+  await page.getByRole('button', { name: '移到 B 端' }).click();
+  await page.getByRole('button', { name: '检查答案' }).click();
+  await expect(page.getByText('判断正确')).toBeVisible();
+  g.assertClean();
+});
+
+test('deterministic Joule scene is reachable from the same offline player', async ({ page }, testInfo) => {
+  const g = await guard(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '焦耳热' }).click();
+  await expect(page.getByRole('heading', { name: '电流热效应：时间如何影响热量？' })).toBeVisible();
+  mkdirSync('evidence/T01', { recursive: true });
+  for (const time of [0, 3, 6, 9, 12]) {
+    await page.getByRole('slider', { name: '教学时间' }).fill(String(time));
+    await page.screenshot({ path: `evidence/T01/joule-${testInfo.project.name}-t${time}.png`, fullPage: true });
+  }
+  await expect(page.getByText('24.0 J', { exact: true })).toBeVisible();
+  g.assertClean();
+});
+
+test('DC motor preserves manual switching, B/I/F layers and frame download', async ({ page }, testInfo) => {
+  const g = await guard(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '直流电动机' }).click();
+  await expect(page.getByRole('heading', { name: '直流电动机：电流在磁场中受到力' })).toBeVisible();
+  const motor = page.getByTestId('motor-canvas');
+  await expect(motor).toBeVisible();
+  await expect(motor).toHaveAttribute('data-mode', 'commutator');
+
+  await page.getByRole('button', { name: '运行' }).click();
+  await expect(page.getByRole('button', { name: '暂停' })).toBeVisible();
+  await page.getByRole('button', { name: '暂停' }).click();
+  await page.getByRole('button', { name: '手动换接', exact: true }).click();
+  await expect(motor).toHaveAttribute('data-mode', 'manual_swap');
+  const beforeSwap = Number(await motor.getAttribute('data-current-direction'));
+  await page.getByRole('button', { name: '手动换接：改变电流方向' }).click();
+  const afterSwap = Number(await motor.getAttribute('data-current-direction'));
+  expect(afterSwap).toBe(-beforeSwap);
+
+  await page.getByLabel('显示 B').uncheck();
+  await page.getByLabel('显示 I').uncheck();
+  await page.getByLabel('显示 F').uncheck();
+  await page.getByLabel('反转磁极').check();
+  await page.getByLabel('反转电源').check();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: '下载当前图' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^dc-motor-t.*\.png$/);
+
+  mkdirSync('evidence/T05', { recursive: true });
+  await page.screenshot({ path: `evidence/T05/motor-${testInfo.project.name}.png`, fullPage: true });
+  g.assertClean();
+});
+
+test('deterministic DC motor migration keeps manual swap separate from commutation', async ({ page }, testInfo) => {
+  const g = await guard(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: '直流电动机' }).click();
+  await expect(page.getByRole('heading', { name: '直流电动机：电流在磁场中受到力' })).toBeVisible();
+  const canvas = page.getByTestId('motor-canvas');
+  await expect(canvas).toHaveAttribute('data-mode', 'commutator');
+
+  await page.getByRole('button', { name: '手动换接', exact: true }).click();
+  await expect(canvas).toHaveAttribute('data-mode', 'manual_swap');
+  const directionBefore = await canvas.getAttribute('data-current-direction');
+  await page.getByRole('button', { name: '手动换接：改变电流方向' }).click();
+  await expect(canvas).toHaveAttribute('data-current-direction', directionBefore === '1' ? '-1' : '1');
+  await page.getByLabel('电动机教学时间').fill('4');
+  await page.getByLabel('反转磁极').check();
+  await page.getByLabel('反转电源').check();
+  await page.screenshot({ path: `evidence/T05/motor-${testInfo.project.name}.png`, fullPage: true });
+  g.assertClean();
+});
+
+test('built artifact issues zero external requests across load and reload', async ({ page }) => {
+  const g = await guard(page);
+  await page.goto('/');
+  await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
   await page.reload();
-  await expect(page.getByRole('heading', { name: '物理可视化实验室' })).toBeVisible();
+  await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
+  g.assertClean();
+});
+
+test('projection and compact layouts keep core controls usable', async ({ page }) => {
+  const g = await guard(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/');
+  await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
+  const projectionOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(projectionOverflow).toBeLessThanOrEqual(1);
+
+  const controlSizes = await page.locator('button:visible, select:visible, input[type="range"]:visible').evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect();
+      return { tag: element.tagName, width: box.width, height: box.height };
+    }),
+  );
+  for (const control of controlSizes) {
+    expect(control.height, `${control.tag} height`).toBeGreaterThanOrEqual(44);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const compactOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(compactOverflow).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Tab');
+  await expect(page.locator(':focus')).toBeVisible();
   g.assertClean();
 });

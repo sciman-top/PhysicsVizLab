@@ -11,3 +11,9 @@
 `assets/models/`、`tools/blender/`、`evidence/T02/`、本任务书状态块；GLB 集成代码改动需集成代理批准（docs/06 共享层归属）。
 ## G1 验收
 真正可编辑、可旋转的网格存在；从背面看到连续绕线；滑片接触合理；接点 A/B/C/D 与照片对应；没有“正面一排竖线假装 3D”。AI 静态效果图不能交付替代。
+
+## 状态
+- STATUS: VERIFIED（参数化教学装置范围）
+- 证据: `assets/models/rheostat.blend`、`rheostat.glb`、`rheostat.source.json`；`evidence/T02/gltf-validation.json` 为 0 error/0 warning/0 info；`evidence/T03` 多浏览器多机位截图。
+- 阻塞: 无结构阻塞。
+- 风险: 接触舌、绝缘工艺与实物尺寸仍非计量级复刻；独立人工视觉/科学 QA 与真实测量待补。

@@ -22,3 +22,10 @@
 ## 未完成
 
 旧原型中的 `Math.random()`、`Date.now()` 和实时 WebM 逻辑仍只存在于 `references/legacy/` 只读资料中，未被直接包装为交付代码。后续应先建立截图基线，再决定是否保留实时录制，并把逐帧导出放入 T07。
+
+## 2026-11-07 更新
+
+- STATUS: VERIFIED（T01 范围）
+- `evaluateJoule` 已改为定量 `Q=I²Rt`；当前教学示例固定 I=1 A、R=2 Ω，12 s 时为 24 J。
+- 已生成 Chromium/Chrome/Edge 三套 0/3/6/9/12 秒截图，共 15 张，位于本目录。
+- T01 不包含逐帧 MP4；MediaRecorder 与 FFmpeg 制作链仍按 ADR-010 归 T07。

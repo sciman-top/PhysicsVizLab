@@ -9,3 +9,9 @@
 G2：**实际硬件 WebGL2 渲染成功**。测试环境无 GPU 时返回 BLOCKED，且**“用户本机验收脚本/一键命令 + 预期输出清单”是此时的默认交付物**（不是可选附件），不得通过 2D 画布降级冒充验收通过。
 ## 写入范围
 `src/render-3d/`（或当前 render-3d 落点）、`tests/e2e/` 新增用例、`tools/acceptance/`、`evidence/T03/`、本任务书状态块；Scene 契约接口改动需集成代理批准。
+
+## 状态
+- STATUS: VERIFIED
+- 证据: `evidence/T03/e2e-{chromium,chrome,edge}-{initial,rotated}.png`；`evidence/T03/acceptance-2026-11-06T17-33-00-459Z/` 的 Edge 有头真实 GPU、16/16 非空采样、多机位截图；官方 glTF Validator 0/0/0。
+- 阻塞: 无仓库内阻塞。
+- 下一步: 目标最低配核显与真实课堂机复测，不由开发机替代。

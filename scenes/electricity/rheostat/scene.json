@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "1.1",
+  "id": "electricity.rheostat",
+  "title": "滑动变阻器：看见电流可走的路径",
+  "grade": "初中",
+  "representation": [
+    "REALISTIC",
+    "EXPLANATORY",
+    "COMPARATIVE"
+  ],
+  "scienceLevel": "S3",
+  "inputs": [
+    {
+      "id": "sliderPosition",
+      "label": "滑片位置",
+      "unit": "ratio",
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0
+    },
+    {
+      "id": "nominalResistance",
+      "label": "最大阻值",
+      "unit": "ohm",
+      "min": 0,
+      "max": 1000,
+      "default": 20
+    },
+    {
+      "id": "connection",
+      "label": "接线方式",
+      "unit": "enum",
+      "enum": ["A+C", "A+D", "B+C", "B+D", "A+B", "C+D"],
+      "default": "A+C"
+    }
+  ],
+  "assumptions": [
+    "电阻丝沿轴向均匀密绕且线电阻率均匀",
+    "忽略接触电阻、温度变化与金属杆电阻的主要影响",
+    "六种端子对按单一串联回路处理；额外外部跳线造成的并联拓扑不在首发六接法内",
+    "滑片位置连续变化是初中教学简化"
+  ],
+  "nonInferences": [
+    "不能从红色高亮推断电阻丝发热",
+    "不能把小人或光点速度当作电子漂移速度",
+    "C+D 直通金属杆不得推断为可安全接电源",
+    "不能把滑片无效接法 A+B 与 C+D 当成同一种正常调阻方式"
+  ],
+  "clockMapping": {
+    "teachingClock": "教学步骤与路径揭示节奏，可暂停、复位和单步",
+    "physicsClock": "准静态端子对模型，当前物理量只由接法与滑片位置决定",
+    "mapping": "教学时间不改变物理状态；同一接法与 P 始终重建同一有效段、阻值与路径"
+  },
+  "randomSeed": 42,
+  "assets": [
+    {
+      "id": "rheostatModel",
+      "uri": "assets/models/rheostat.glb",
+      "type": "model/gltf-binary",
+      "sha256": "f00eef99e7f6a6cafd117aea5f23bd007d13139f6aa06cc456c781008d2ec2ea",
+      "sizeBytes": 482752
+    }
+  ],
+  "pedagogicalQuestions": [
+    "电阻丝为什么不是一排正面竖线？",
+    "滑片向右移动时，为什么不同接法的阻值变化不同？",
+    "闭合开关前怎样把接入阻值调到最大？"
+  ],
+  "references": [
+    "references/rheostat-v2-full/01_设计文档/03_物理正确性_几何与接线唯一规范.md",
+    "references/rheostat-v2-full/04_用户实物与视频参考/原始实物照片.png"
+  ],
+  "license": "Project-authored source; reference photos are not redistributable without separate review",
+  "version": "0.2.0"
+}

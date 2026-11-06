@@ -1,0 +1,18 @@
+{
+  "source": "scenes/electricity/rheostat/scene.json",
+  "mode": "deterministic-frame-export",
+  "resolution": "1920x1080",
+  "fps": 30,
+  "requestedFrames": 60,
+  "capturedFrames": 60,
+  "frameSetSha256": "9fc2921d4e6c520d322c3625a1713948e010118e98b255f878c567e47bc20821",
+  "durationSeconds": 2,
+  "repetitiveMidFrameIdentical": true,
+  "video": "deliverables/electricity/rheostat/rheostat-path.mp4",
+  "videoBytes": 249483,
+  "videoSha256": "50aa6359c4d0c7d146f413f305300c51489212b8f21f26d0432fb2f585bb8fe3",
+  "gif": "deliverables/electricity/rheostat/rheostat-path.gif",
+  "gifBytes": 5839693,
+  "gifSha256": "fd3b984a7b912f29875d6ab293ff9244b1739ee142f4de2fe6197d4208ce8400",
+  "encoder": "ffmpeg/libx264"
+}

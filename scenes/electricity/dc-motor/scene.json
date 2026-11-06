@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "1.1",
+  "id": "electricity.dc-motor",
+  "title": "直流电动机：电流在磁场中受到力",
+  "grade": "初中",
+  "representation": ["EXPLANATORY", "SCHEMATIC"],
+  "scienceLevel": "S2",
+  "inputs": [
+    {"id": "timeSeconds", "label": "教学时间", "unit": "s", "min": 0, "max": 12, "step": 0.01, "default": 0},
+    {"id": "mode", "label": "换向模式", "unit": "enum", "enum": ["basic", "manual_swap", "commutator"], "default": "commutator"},
+    {"id": "reverseMagnetic", "label": "反转磁极", "unit": "boolean", "enum": ["false", "true"], "default": "false"},
+    {"id": "reversePower", "label": "反转电源", "unit": "boolean", "enum": ["false", "true"], "default": "false"},
+    {"id": "manualSwap", "label": "手动换接", "unit": "boolean", "enum": ["false", "true"], "default": "false"}
+  ],
+  "assumptions": [
+    "线圈视为单匝等效线圈，磁场方向在教学范围内保持均匀",
+    "运动使用确定性转动近似，包含简化的反电动势、粘滞摩擦和库仑摩擦",
+    "2.5D 投影用于解释 B、I、F 方向，不表示真实机械尺寸",
+    "无换向器和手动换接用于比较电流方向对转动的影响"
+  ],
+  "nonInferences": [
+    "箭头长度不能推断真实力的大小",
+    "线圈角速度不能推断真实电动机额定转速",
+    "自动换向示意不能推断实际换向器结构细节"
+  ],
+  "clockMapping": {
+    "teachingClock": "播放、暂停、单步和时间滑块控制的讲解时间",
+    "physicsClock": "固定步长积分重建的近似转动时间",
+    "mapping": "同一输入、同一教学时间和同一模式重建同一角度、角速度和方向"
+  },
+  "randomSeed": 0,
+  "assets": [],
+  "pedagogicalQuestions": [
+    "磁场方向和电流方向同时改变时，安培力方向怎样变化？",
+    "为什么无换向器线圈不能持续单向转动？",
+    "手动换接与自动换向在教学操作上有什么区别？"
+  ],
+  "references": ["references/legacy/直流电动机原理演示 (gemini).html"],
+  "license": "Project-authored migration; legacy HTML is a read-only user reference",
+  "version": "0.1.0"
+}

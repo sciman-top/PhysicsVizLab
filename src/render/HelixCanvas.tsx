@@ -1,35 +1,384 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { createHelixLine, disposeObject, type HelixConfig } from './helix';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import modelUrl from '../../assets/models/rheostat.glb?url';
+import { createActiveHelixMesh, disposeObject, helixPoint, type HelixConfig } from './helix';
 
-type Props = { sliderP: number; activeSegment: 'AP' | 'BP' | 'AB' | 'NONE'; onStatus: (status: string) => void };
-const config: HelixConfig = { length: 7, radius: 1.25, turns: 14, samples: 700 };
+type Props = {
+  sliderP: number;
+  activeSegment: 'AP' | 'BP' | 'AB' | 'NONE';
+  pathProgress: number;
+  trackerMode: 'point' | 'person';
+  xray: boolean;
+  onStatus: (status: string) => void;
+};
 
-export function HelixCanvas({ sliderP, activeSegment, onStatus }: Props) {
+type Runtime = {
+  scene: THREE.Scene;
+  renderer: THREE.WebGLRenderer;
+  camera: THREE.PerspectiveCamera;
+  controls: OrbitControls;
+  active: THREE.Mesh | null;
+  tracker: THREE.Object3D | null;
+  trackerMode: Props['trackerMode'] | null;
+  slider: THREE.Object3D | null;
+  model: THREE.Object3D | null;
+  raf: number;
+};
+
+const config: HelixConfig = { length: 6, radius: 1.255, turns: 26, samples: 1500 };
+const MODEL_LENGTH = 6;
+
+function activeRange(activeSegment: Props['activeSegment'], sliderP: number): [number, number] | null {
+  if (activeSegment === 'AP') return [0, sliderP];
+  if (activeSegment === 'BP') return [sliderP, 1];
+  if (activeSegment === 'AB') return [0, 1];
+  return null;
+}
+
+function setSlider(runtime: Runtime, sliderP: number) {
+  if (runtime.slider) runtime.slider.position.x = (sliderP - 0.5) * MODEL_LENGTH;
+}
+
+function setActiveSegment(runtime: Runtime, sliderP: number, activeSegment: Props['activeSegment']) {
+  if (runtime.active) {
+    runtime.active.parent?.remove(runtime.active);
+    disposeObject(runtime.active);
+  }
+  const range = activeRange(activeSegment, sliderP);
+  if (!range || Math.abs(range[1] - range[0]) < 1e-6) {
+    runtime.active = null;
+    return;
+  }
+  const mesh = createActiveHelixMesh(config, range[0], range[1]);
+  runtime.scene.add(mesh);
+  runtime.active = mesh;
+}
+
+function createTracker(mode: Props['trackerMode']): THREE.Object3D {
+  if (mode === 'point') {
+    const marker = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 20, 16),
+      new THREE.MeshStandardMaterial({ color: 0xffd06b, emissive: 0xff9d2f, emissiveIntensity: 2.1, roughness: 0.22 }),
+    );
+    marker.name = 'PathTracker_Point';
+    return marker;
+  }
+
+  const person = new THREE.Group();
+  person.name = 'PathTracker_Person';
+  const body = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.09, 0.2, 5, 10),
+    new THREE.MeshStandardMaterial({ color: 0x65bfff, emissive: 0x143f6d, emissiveIntensity: 0.6, roughness: 0.5 }),
+  );
+  body.position.y = 0.16;
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.1, 16, 12),
+    new THREE.MeshStandardMaterial({ color: 0xffcb72, roughness: 0.55 }),
+  );
+  head.position.y = 0.36;
+  person.add(body, head);
+  return person;
+}
+
+function setTracker(
+  runtime: Runtime,
+  sliderP: number,
+  activeSegment: Props['activeSegment'],
+  pathProgress: number,
+  mode: Props['trackerMode'],
+) {
+  const range = activeRange(activeSegment, sliderP);
+  if (!range) {
+    if (runtime.tracker) {
+      runtime.tracker.parent?.remove(runtime.tracker);
+      disposeObject(runtime.tracker);
+    }
+    runtime.tracker = null;
+    runtime.trackerMode = null;
+    return;
+  }
+  if (runtime.tracker && runtime.trackerMode !== mode) {
+    runtime.tracker.parent?.remove(runtime.tracker);
+    disposeObject(runtime.tracker);
+    runtime.tracker = null;
+  }
+  if (!runtime.tracker) {
+    runtime.tracker = createTracker(mode);
+    runtime.scene.add(runtime.tracker);
+    runtime.trackerMode = mode;
+  }
+  const u = range[0] + (range[1] - range[0]) * pathProgress;
+  runtime.tracker.position.copy(helixPoint(u, config));
+  if (mode === 'person') runtime.tracker.position.y += 0.06;
+}
+
+function setXray(runtime: Runtime, enabled: boolean) {
+  runtime.model?.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const materials = Array.isArray(child.material) ? child.material : [child.material];
+    for (const material of materials) {
+      if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+      material.transparent = enabled;
+      material.opacity = enabled ? 0.38 : 1;
+      material.depthWrite = !enabled;
+      material.needsUpdate = true;
+    }
+  });
+}
+
+function sampleDrawnEvidence(renderer: THREE.WebGLRenderer): number {
+  const gl = renderer.getContext();
+  const width = gl.drawingBufferWidth;
+  const height = gl.drawingBufferHeight;
+  const pixel = new Uint8Array(4);
+  let nonBackground = 0;
+  for (let row = 1; row <= 4; row += 1) {
+    for (let column = 1; column <= 4; column += 1) {
+      gl.readPixels(
+        Math.floor((width * column) / 5),
+        Math.floor((height * row) / 5),
+        1,
+        1,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        pixel,
+      );
+      if (pixel[0] + pixel[1] + pixel[2] > 24) nonBackground += 1;
+    }
+  }
+  return nonBackground;
+}
+
+export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode, xray, onStatus }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const stateRef = useRef<{ scene: THREE.Scene; renderer: THREE.WebGLRenderer; active: THREE.Line; root: THREE.Group; camera: THREE.PerspectiveCamera; raf: number } | null>(null);
+  const stateRef = useRef<Runtime | null>(null);
+  const latestRef = useRef({ sliderP, activeSegment, pathProgress, trackerMode, xray });
+
   useEffect(() => {
-    const host = hostRef.current; if (!host) return;
+    latestRef.current = { sliderP, activeSegment, pathProgress, trackerMode, xray };
+  }, [activeSegment, pathProgress, sliderP, trackerMode, xray]);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let cancelled = false;
+
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-label', '可旋转的滑动变阻器三维模型');
+    const context = canvas.getContext('webgl2', {
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
+    });
+    if (!context) {
+      onStatus('WebGL2 ERROR: context unavailable');
+      host.dataset.rendererBackend = 'error';
+      return;
+    }
+
     let renderer: THREE.WebGLRenderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
-    catch (error) { onStatus(`WebGL2 ERROR: ${error instanceof Error ? error.message : String(error)}`); return; }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); renderer.setClearColor(0x08111f, 1); host.appendChild(renderer.domElement);
-    const scene = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100); camera.position.set(0, 4.5, 9.5); camera.lookAt(0, 0, 0);
-    scene.add(new THREE.AmbientLight(0xffffff, 1.8)); const root = new THREE.Group(); scene.add(root);
-    root.add(createHelixLine(config));
-    const active = createHelixLine(config, 0, 0.01); (active.material as THREE.LineBasicMaterial).color.set(0xf06473); root.add(active);
-    const support = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 7.5, 48, 1, true), new THREE.MeshStandardMaterial({ color: 0x46566f, transparent: true, opacity: 0.13, side: THREE.DoubleSide })); support.rotation.z = Math.PI / 2; root.add(support);
-    const resize = () => { const width = host.clientWidth || 640; const height = host.clientHeight || 300; camera.aspect = width / height; camera.updateProjectionMatrix(); renderer.setSize(width, height, false); };
-    const animate = () => { if (!stateRef.current) return; renderer.render(scene, camera); stateRef.current.raf = requestAnimationFrame(animate); };
-    resize(); window.addEventListener('resize', resize); stateRef.current = { scene, renderer, active, root, camera, raf: 0 }; onStatus(`WebGL2 READY · ${renderer.capabilities.maxTextures} textures`); animate();
-    return () => { window.removeEventListener('resize', resize); if (stateRef.current?.raf) cancelAnimationFrame(stateRef.current.raf); disposeObject(root); renderer.dispose(); renderer.domElement.remove(); stateRef.current = null; };
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, preserveDrawingBuffer: true });
+    } catch (error) {
+      onStatus(`WebGL2 ERROR: ${error instanceof Error ? error.message : String(error)}`);
+      host.dataset.rendererBackend = 'error';
+      return;
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(0x07111f, 1);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    host.appendChild(canvas);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x07111f, 0.028);
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    camera.position.set(8.2, 5.4, 10.8);
+    camera.lookAt(0, 0.15, 0);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.enablePan = false;
+    controls.minDistance = 6;
+    controls.maxDistance = 22;
+    controls.minPolarAngle = Math.PI * 0.16;
+    controls.maxPolarAngle = Math.PI * 0.79;
+    controls.target.set(0, 0.15, 0);
+    controls.update();
+
+    scene.add(new THREE.HemisphereLight(0xbcd9ff, 0x11151d, 2.1));
+    const key = new THREE.DirectionalLight(0xffe6d5, 3.4);
+    key.position.set(5, 8, 7);
+    key.castShadow = true;
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x6bc9ff, 2.0);
+    rim.position.set(-7, 3, -5);
+    scene.add(rim);
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(13, 64),
+      new THREE.MeshStandardMaterial({ color: 0x0a1422, roughness: 0.95, metalness: 0 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -2.05;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const runtime: Runtime = {
+      scene,
+      renderer,
+      camera,
+      controls,
+      active: null,
+      tracker: null,
+      trackerMode: null,
+      slider: null,
+      model: null,
+      raf: 0,
+    };
+    stateRef.current = runtime;
+    setActiveSegment(runtime, latestRef.current.sliderP, latestRef.current.activeSegment);
+
+    const resize = () => {
+      const width = host.clientWidth || 720;
+      const height = host.clientHeight || 420;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    };
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      host.dataset.contextLost = 'true';
+      onStatus('WebGL2 ERROR: context lost');
+    };
+    const onContextRestored = () => {
+      host.dataset.contextLost = 'false';
+      onStatus('WebGL2 READY · context restored');
+    };
+
+    const animate = () => {
+      if (!stateRef.current) return;
+      runtime.controls.update();
+      renderer.render(scene, camera);
+      runtime.raf = requestAnimationFrame(animate);
+    };
+
+    resize();
+    window.addEventListener('resize', resize);
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
+    animate();
+    host.dataset.rendererBackend = 'webgl2';
+    host.dataset.contextLost = 'false';
+    onStatus('WebGL2 READY · GLB loading');
+
+    const loader = new GLTFLoader();
+    loader.load(
+      modelUrl,
+      (gltf) => {
+        if (cancelled) {
+          disposeObject(gltf.scene);
+          return;
+        }
+        let meshes = 0;
+        gltf.scene.traverse((child) => {
+          if (child instanceof THREE.Mesh) {
+            meshes += 1;
+            child.castShadow = true;
+            child.receiveShadow = true;
+          }
+        });
+        gltf.scene.name = 'Rheostat_GLB';
+        scene.add(gltf.scene);
+        runtime.model = gltf.scene;
+        runtime.slider = gltf.scene.getObjectByName('Slider_Assembly') ?? null;
+        setSlider(runtime, latestRef.current.sliderP);
+        setActiveSegment(runtime, latestRef.current.sliderP, latestRef.current.activeSegment);
+        setTracker(runtime, latestRef.current.sliderP, latestRef.current.activeSegment, latestRef.current.pathProgress, latestRef.current.trackerMode);
+        setXray(runtime, latestRef.current.xray);
+        host.dataset.pathProgress = latestRef.current.pathProgress.toFixed(3);
+        host.dataset.trackerMode = latestRef.current.trackerMode;
+        host.dataset.xray = String(latestRef.current.xray);
+        host.dataset.modelLoaded = 'true';
+        host.dataset.modelName = gltf.scene.name;
+        host.dataset.meshCount = String(meshes);
+        onStatus(`WebGL2 READY · GLB ${meshes} meshes`);
+
+        requestAnimationFrame(() => {
+          if (cancelled) return;
+          const evidence = sampleDrawnEvidence(renderer);
+          host.dataset.drawnSampleCount = String(evidence);
+          host.dataset.renderEvidence = evidence > 0 ? 'drawn' : 'blank';
+        });
+      },
+      undefined,
+      (error) => {
+        host.dataset.modelLoaded = 'false';
+        host.dataset.renderEvidence = 'blank';
+        onStatus(`GLB ERROR: ${error instanceof Error ? error.message : String(error)}`);
+      },
+    );
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('resize', resize);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      controls.dispose();
+      if (runtime.raf) cancelAnimationFrame(runtime.raf);
+      disposeObject(scene);
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+      stateRef.current = null;
+      host.dataset.disposed = 'true';
+    };
   }, [onStatus]);
+
   useEffect(() => {
-    const state = stateRef.current; if (!state) return;
-    const start = activeSegment === 'BP' ? sliderP : 0; const end = activeSegment === 'NONE' ? start : activeSegment === 'AB' ? 1 : activeSegment === 'AP' ? sliderP : 1;
-    const replacement = createHelixLine(config, Math.min(start, end), Math.max(start, end)); (replacement.material as THREE.LineBasicMaterial).color.set(0xf06473);
-    const old = state.active; old.parent?.remove(old); disposeObject(old); state.scene.children.find((child) => child.type === 'Group')?.add(replacement); state.active = replacement;
-  }, [sliderP, activeSegment]);
-  const resetCamera = () => { const state = stateRef.current; if (!state) return; state.root.rotation.set(0, 0, 0); state.camera.position.set(0, 4.5, 9.5); state.camera.lookAt(0, 0, 0); };
-  return <div className="webgl-wrap"><div ref={hostRef} className="webgl-panel" data-testid="webgl-panel" aria-label="程序化三维螺旋样机" onPointerDown={(event) => { const state = stateRef.current; if (!state) return; const startX = event.clientX; const startY = event.clientY; const startRotY = state.root.rotation.y; const startRotZ = state.root.rotation.z; const move = (next: PointerEvent) => { state.root.rotation.y = startRotY + (next.clientX - startX) * 0.01; state.root.rotation.z = startRotZ + (next.clientY - startY) * 0.006; }; const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); }; window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); }} /><button type="button" className="camera-reset" onClick={resetCamera}>复位视角</button></div>;
+    const runtime = stateRef.current;
+    if (!runtime) return;
+    setSlider(runtime, sliderP);
+    setActiveSegment(runtime, sliderP, activeSegment);
+  }, [activeSegment, sliderP]);
+
+  useEffect(() => {
+    const runtime = stateRef.current;
+    if (!runtime) return;
+    setTracker(runtime, sliderP, activeSegment, pathProgress, trackerMode);
+    const host = hostRef.current;
+    if (host) {
+      host.dataset.pathProgress = pathProgress.toFixed(3);
+      host.dataset.trackerMode = trackerMode;
+    }
+  }, [activeSegment, pathProgress, sliderP, trackerMode]);
+
+  useEffect(() => {
+    const runtime = stateRef.current;
+    if (!runtime) return;
+    setXray(runtime, xray);
+    const host = hostRef.current;
+    if (host) host.dataset.xray = String(xray);
+  }, [xray]);
+
+  const resetCamera = () => {
+    const runtime = stateRef.current;
+    if (!runtime) return;
+    runtime.camera.position.set(8.2, 5.4, 10.8);
+    runtime.controls.target.set(0, 0.15, 0);
+    runtime.controls.update();
+  };
+
+  return (
+    <div className="webgl-wrap">
+      <div ref={hostRef} className="webgl-panel" data-testid="webgl-panel" />
+      <button type="button" className="camera-reset" onClick={resetCamera}>复位视角</button>
+    </div>
+  );
 }

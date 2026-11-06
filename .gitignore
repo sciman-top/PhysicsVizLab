@@ -1,5 +1,7 @@
 node_modules/
+.tools/
 dist/
+deliverables/qa/
 playwright-report/
 test-results/
 *.tsbuildinfo

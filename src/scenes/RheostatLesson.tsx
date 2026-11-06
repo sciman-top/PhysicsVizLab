@@ -1,0 +1,380 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  calculateRheostat,
+  type RheostatConnection,
+  type RheostatState,
+} from '../domain/rheostat';
+import { evaluateRheostatCircuit } from '../domain/rheostat-circuit';
+import { HelixCanvas } from '../render/HelixCanvas';
+import { WireDiagram } from './WireDiagram';
+
+type LessonStage = 'observe' | 'compare' | 'challenge';
+type Prediction = RheostatState['rightwardEffect'];
+
+const CONNECTIONS: RheostatConnection[] = ['A+C', 'A+D', 'B+C', 'B+D', 'A+B', 'C+D'];
+const COMPARE_CONNECTIONS: RheostatConnection[] = ['A+C', 'B+C', 'A+B', 'C+D'];
+const EFFECT_LABELS: Record<Prediction, string> = {
+  increase: '变大',
+  decrease: '变小',
+  unchanged: '不变',
+};
+
+function StateFacts({ state }: { state: RheostatState }) {
+  return (
+    <dl className="state-facts" aria-live="polite">
+      <div><dt>有效段</dt><dd>{state.activeSegment}</dd></div>
+      <div><dt>理想阻值</dt><dd>{state.effectiveResistanceOhm.toFixed(2)} Ω</dd></div>
+      <div><dt>向右移动</dt><dd>{EFFECT_LABELS[state.rightwardEffect]}</dd></div>
+    </dl>
+  );
+}
+
+function ObserveStage({
+  connection,
+  sliderP,
+  setConnection,
+  setSliderP,
+}: {
+  connection: RheostatConnection;
+  sliderP: number;
+  setConnection: (connection: RheostatConnection) => void;
+  setSliderP: (value: number) => void;
+}) {
+  const state = calculateRheostat(connection, sliderP, 20);
+  const circuit = evaluateRheostatCircuit(connection, sliderP, 20);
+  const [prediction, setPrediction] = useState<Prediction | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [powered, setPowered] = useState(false);
+  const [renderStatus, setRenderStatus] = useState('WebGL2 检测中');
+  const [pathProgress, setPathProgress] = useState(0);
+  const [trackerMode, setTrackerMode] = useState<'point' | 'person'>('point');
+  const [playing, setPlaying] = useState(false);
+  const [xray, setXray] = useState(false);
+  const onRenderStatus = useCallback((status: string) => setRenderStatus(status), []);
+
+  useEffect(() => {
+    if (!playing) return;
+    let frame = 0;
+    let previous = performance.now();
+    const tick = (now: number) => {
+      const delta = Math.min(0.05, (now - previous) / 1000);
+      previous = now;
+      setPathProgress((current) => Math.min(1, current + delta * 0.22));
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
+
+  const chooseConnection = (next: RheostatConnection) => {
+    setConnection(next);
+    setPrediction(null);
+    setRevealed(false);
+    setPathProgress(0);
+    setPlaying(false);
+  };
+  const moveSlider = (value: number) => {
+    setSliderP(value);
+    setPrediction(null);
+    setRevealed(false);
+    setPathProgress(0);
+    setPlaying(false);
+  };
+
+  return (
+    <div className="lesson-grid">
+      <section className="visual-card" aria-labelledby="model-title">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">观察与追踪</p>
+            <h2 id="model-title">有效电阻丝究竟在哪？</h2>
+          </div>
+          <span className={renderStatus.includes('READY') ? 'status-chip ready' : 'status-chip'} data-testid="render-status">
+            {renderStatus}
+          </span>
+        </div>
+        <div className="model-stage">
+          <HelixCanvas
+            sliderP={sliderP}
+            activeSegment={state.activeSegment}
+            pathProgress={pathProgress}
+            trackerMode={trackerMode}
+            xray={xray}
+            onStatus={onRenderStatus}
+          />
+          <div className="model-caption">
+            <span>程序化连续螺旋 · 教学样机</span>
+            <span>红色 = 被选择的有效段，不代表发热</span>
+          </div>
+        </div>
+        <div className="path-controls">
+          <button
+            type="button"
+            className="secondary-action"
+            disabled={state.activeSegment === 'NONE'}
+            onClick={() => {
+              if (pathProgress >= 1) {
+                setPathProgress(0);
+                setPlaying(true);
+                return;
+              }
+              setPlaying((value) => !value);
+            }}
+          >
+            {playing ? '暂停路径' : pathProgress >= 1 ? '重新追踪' : '播放路径'}
+          </button>
+          <label className="field compact-field">
+            <span>追踪进度 <output>{Math.round(pathProgress * 100)}%</output></span>
+            <input
+              aria-label="路径追踪进度"
+              type="range"
+              min="0"
+              max="1"
+              step="0.001"
+              value={pathProgress}
+              disabled={state.activeSegment === 'NONE'}
+              onChange={(event) => {
+                setPlaying(false);
+                setPathProgress(Number(event.target.value));
+              }}
+            />
+          </label>
+          <label className="field compact-field">
+            <span>追踪标记</span>
+            <select aria-label="追踪标记" value={trackerMode} onChange={(event) => setTrackerMode(event.target.value as 'point' | 'person')}>
+              <option value="point">光点</option>
+              <option value="person">小人</option>
+            </select>
+          </label>
+          <label className="switch-row xray-toggle">
+            <input type="checkbox" checked={xray} onChange={(event) => setXray(event.target.checked)} />
+            <span>透视显影</span>
+          </label>
+        </div>
+        <WireDiagram activeSegment={state.activeSegment} sliderP={sliderP} label={connection} />
+      </section>
+
+      <aside className="control-card" aria-labelledby="experiment-title">
+        <p className="eyebrow">实验控制</p>
+        <h2 id="experiment-title">先预测，再验证</h2>
+
+        <label className="field">
+          <span>接线端子</span>
+          <select value={connection} onChange={(event) => chooseConnection(event.target.value as RheostatConnection)}>
+            {CONNECTIONS.map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+
+        <label className="field range-field">
+          <span>滑片位置 P <output>{sliderP.toFixed(2)}</output></span>
+          <input
+            aria-label="滑片位置"
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value={sliderP}
+            onChange={(event) => moveSlider(Number(event.target.value))}
+          />
+          <span className="range-hints"><span>A 端</span><span>B 端</span></span>
+        </label>
+
+        <fieldset className="prediction-box">
+          <legend>若把滑片向右移动，理想阻值会怎样？</legend>
+          <div className="choice-row">
+            {(Object.keys(EFFECT_LABELS) as Prediction[]).map((value) => (
+              <button
+                key={value}
+                type="button"
+                className={prediction === value ? 'choice selected' : 'choice'}
+                aria-pressed={prediction === value}
+                onClick={() => {
+                  setPrediction(value);
+                  setRevealed(false);
+                }}
+              >
+                {EFFECT_LABELS[value]}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="primary-action"
+            disabled={prediction === null}
+            onClick={() => setRevealed(true)}
+          >
+            验证我的预测
+          </button>
+          {revealed && (
+            <div className={prediction === state.rightwardEffect ? 'feedback correct' : 'feedback revise'} role="status">
+              <strong>{prediction === state.rightwardEffect ? '预测正确' : '再追踪一遍路径'}</strong>
+              <span>
+                {connection} 的有效段是 {state.activeSegment}；滑片向右时，理想阻值
+                {EFFECT_LABELS[state.rightwardEffect]}。
+              </span>
+            </div>
+          )}
+        </fieldset>
+
+        <StateFacts state={state} />
+
+        <div className="power-panel">
+          <label className="switch-row">
+            <input type="checkbox" checked={powered} onChange={(event) => setPowered(event.target.checked)} />
+            <span>显示“接通教学电源”后的电流</span>
+          </label>
+          {powered && (
+            <div className={circuit.shortCircuit || circuit.overCurrent ? 'power-readout danger' : 'power-readout'} aria-live="polite">
+              <strong>
+                {circuit.shortCircuit
+                  ? 'C+D：直通金属杆'
+                  : circuit.overCurrent
+                    ? `电流过大警示：I ≈ ${circuit.currentA?.toFixed(3)} A`
+                    : `I ≈ ${circuit.currentA?.toFixed(3)} A`}
+              </strong>
+              <span>路径：{circuit.path.join(' → ')}</span>
+              <small>
+                示例 U=6 V，Rmax=20 Ω，额定电流按 {circuit.nominalCurrentA} A 教学示例，金属杆按 {circuit.rodResistanceOhm} Ω 近似；不保证真实器材额定安全。
+              </small>
+            </div>
+          )}
+        </div>
+
+        <details className="assumption-note">
+          <summary>这个模型的边界</summary>
+          <p>线圈均匀密绕，忽略接触电阻和温度变化；P 连续变化只是教学简化。红色高亮不等于发热，也不代表电子速度。</p>
+        </details>
+      </aside>
+    </div>
+  );
+}
+
+function CompareStage({ sliderP, setSliderP }: { sliderP: number; setSliderP: (value: number) => void }) {
+  const [showVerdict, setShowVerdict] = useState(false);
+  const states = COMPARE_CONNECTIONS.map((connection) => calculateRheostat(connection, sliderP, 20));
+
+  return (
+    <section className="lesson-section" aria-labelledby="compare-title">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">同一滑片位置</p>
+          <h2 id="compare-title">为什么向右移动，结果不同？</h2>
+        </div>
+        <button type="button" className="secondary-action" onClick={() => setShowVerdict((value) => !value)}>
+          {showVerdict ? '隐藏判断' : '显示判断'}
+        </button>
+      </div>
+      <p className="section-intro">四格共用 P={sliderP.toFixed(2)}。先看红色段，再判断它是在变长、变短，还是不经过线圈。</p>
+      <div className="compare-grid">
+        {states.map((state) => (
+          <article key={state.connection} className="compare-card">
+            <header><strong>{state.connection}</strong><span>{state.effectiveResistanceOhm.toFixed(2)} Ω</span></header>
+            <WireDiagram activeSegment={state.activeSegment} sliderP={sliderP} label={state.connection} compact />
+            <p className={state.rightwardEffect === 'unchanged' ? 'verdict neutral' : 'verdict'}>
+              {state.activeSegment === 'NONE'
+                ? '滑片不起作用：没有电阻丝经过'
+                : state.connection === 'A+B'
+                  ? '滑片不起作用：全段始终接入'
+                  : `向右：${EFFECT_LABELS[state.rightwardEffect]}`}
+            </p>
+            {showVerdict && (
+              <p className="verdict-note">
+                {state.connection === 'C+D'
+                  ? '仅表示端子 C、D 之间金属杆直通；接电源时是短接警示，不是正常调阻。'
+                  : state.connection === 'A+B'
+                    ? '两格用于说明“滑片无效”的对照。'
+                    : '先看接的电阻丝端，再看 P 到该端的区间。'}
+              </p>
+            )}
+          </article>
+        ))}
+      </div>
+      <label className="field compare-slider">
+        <span>同步移动四格滑片 P <output>{sliderP.toFixed(2)}</output></span>
+        <input aria-label="同步滑片位置" type="range" min="0" max="1" step="0.01" value={sliderP} onChange={(event) => setSliderP(Number(event.target.value))} />
+      </label>
+    </section>
+  );
+}
+
+function ChallengeStage({ connection, sliderP }: { connection: RheostatConnection; sliderP: number }) {
+  const [answer, setAnswer] = useState<'left' | 'right' | null>(null);
+  const [checked, setChecked] = useState(false);
+  const state = calculateRheostat(connection, sliderP, 20);
+  const expected = connection === 'A+B' || connection === 'C+D' ? null : connection.startsWith('A') ? 'right' : 'left';
+  const correct = answer === expected;
+
+  return (
+    <section className="lesson-section challenge" aria-labelledby="challenge-title">
+      <div>
+        <p className="eyebrow">迁移挑战</p>
+        <h2 id="challenge-title">闭合开关前，怎样把接入阻值调到最大？</h2>
+        <p>当前接法是 <strong>{connection}</strong>。将滑片移到哪一端，接入电阻丝路径最长？</p>
+      </div>
+      {expected === null ? (
+        <div className="feedback revise">
+          <strong>这条接法不提供可调电阻。</strong>
+          <span>请回到“观察与追踪”选择 A+C 或 B+C 后再挑战。</span>
+        </div>
+      ) : (
+        <div className="challenge-actions">
+          <button type="button" className={answer === 'left' ? 'choice selected' : 'choice'} onClick={() => { setAnswer('left'); setChecked(false); }}>移到 A 端</button>
+          <button type="button" className={answer === 'right' ? 'choice selected' : 'choice'} onClick={() => { setAnswer('right'); setChecked(false); }}>移到 B 端</button>
+          <button type="button" className="primary-action" disabled={!answer} onClick={() => setChecked(true)}>检查答案</button>
+        </div>
+      )}
+      {checked && expected !== null && (
+        <div className={correct ? 'feedback correct' : 'feedback revise'} role="status">
+          <strong>{correct ? '判断正确' : '再想一次有效段'}</strong>
+          <span>{connection} 的有效段是 {state.activeSegment}。P 到 {connection[0]} 的电阻丝越长，示意阻值越接近最大。</span>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function RheostatLesson() {
+  const [stage, setStage] = useState<LessonStage>('observe');
+  const [connection, setConnection] = useState<RheostatConnection>('A+C');
+  const [sliderP, setSliderP] = useState(0);
+  const state = useMemo(() => calculateRheostat(connection, sliderP, 20), [connection, sliderP]);
+
+  return (
+    <article className="lesson-page">
+      <header className="lesson-hero">
+        <div>
+          <p className="eyebrow">初中物理 · 电学</p>
+          <h1>滑动变阻器：看见电流可走的路径</h1>
+          <p>从一个真实问题出发，追踪有效电阻丝，再比较六种接法。</p>
+        </div>
+        <div className="hero-question">
+          <span>本课核心问题</span>
+          <strong>为什么同一个方向移动滑片，阻值可能变大、变小或不变？</strong>
+        </div>
+      </header>
+
+      <nav className="lesson-steps" aria-label="教学步骤">
+        <button type="button" className={stage === 'observe' ? 'active' : ''} aria-current={stage === 'observe' ? 'step' : undefined} onClick={() => setStage('observe')}>
+          <span>01</span> 观察与追踪
+        </button>
+        <button type="button" className={stage === 'compare' ? 'active' : ''} aria-current={stage === 'compare' ? 'step' : undefined} onClick={() => setStage('compare')}>
+          <span>02</span> 四格比较
+        </button>
+        <button type="button" className={stage === 'challenge' ? 'active' : ''} aria-current={stage === 'challenge' ? 'step' : undefined} onClick={() => setStage('challenge')}>
+          <span>03</span> 迁移挑战
+        </button>
+      </nav>
+
+      {stage === 'observe' && (
+        <ObserveStage connection={connection} sliderP={sliderP} setConnection={setConnection} setSliderP={setSliderP} />
+      )}
+      {stage === 'compare' && <CompareStage sliderP={sliderP} setSliderP={setSliderP} />}
+      {stage === 'challenge' && <ChallengeStage connection={connection} sliderP={sliderP} />}
+
+      <footer className="lesson-footer">
+        当前状态：{connection} · P={sliderP.toFixed(2)} · {state.effectiveResistanceOhm.toFixed(2)} Ω
+        <span>教学示例 Rmax=20 Ω；真实器材参数以铭牌和测量为准。</span>
+      </footer>
+    </article>
+  );
+}

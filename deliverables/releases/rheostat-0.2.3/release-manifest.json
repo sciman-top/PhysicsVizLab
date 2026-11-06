@@ -1,0 +1,54 @@
+{
+  "product": "PhysicsVizLab",
+  "scene": "electricity.rheostat",
+  "version": "0.2.3",
+  "createdAt": "2026-11-06T17:28:44.5127699Z",
+  "entrypoint": "启动课堂演示.cmd",
+  "files": [
+    {
+      "file": "启动课堂演示.cmd",
+      "bytes": 227,
+      "sha256": "9485a69feca6321ff260e5343cde19852cf6b85e2343c1b2e1edb62493191562"
+    },
+    {
+      "file": "使用说明.txt",
+      "bytes": 360,
+      "sha256": "a0c4fbe53138a49417cf925640ddbe454501f1880b62118104c695bb4424e3ef"
+    },
+    {
+      "file": "assets/index-Cs4e3bVw.css",
+      "bytes": 11018,
+      "sha256": "896fe7d8308c6da25f72543eed0fcf7a96ae17f840d4bb46865794755322941e"
+    },
+    {
+      "file": "assets/index-WgkYdhcN.js",
+      "bytes": 222471,
+      "sha256": "3d00d025c353845e99d9cc17f34a1ef68fd94a8c89e623b777dcd575bc52f633"
+    },
+    {
+      "file": "assets/JouleLesson-BA86V1dF.js",
+      "bytes": 3991,
+      "sha256": "1fb5ea2d63e0d99abb54c9d705070b8313d5cabcef320b06168a5a7ae366c56e"
+    },
+    {
+      "file": "assets/rheostat-C1AJtIQv.glb",
+      "bytes": 482752,
+      "sha256": "f00eef99e7f6a6cafd117aea5f23bd007d13139f6aa06cc456c781008d2ec2ea"
+    },
+    {
+      "file": "assets/RheostatLesson-DoMOC1D8.js",
+      "bytes": 674569,
+      "sha256": "0c6a87bbe8ba76cb96b36029e0471c0f5bedd07bc9e8e60ad876386fb36375a7"
+    },
+    {
+      "file": "index.html",
+      "bytes": 453,
+      "sha256": "3cf5c006ce510908f7a80b31deafa0c99b01a756d8df2c5ea397f4f193582997"
+    },
+    {
+      "file": "launcher.ps1",
+      "bytes": 2916,
+      "sha256": "5abe45fb700b5cd2a33dbc7f8a4c26e6ab565cbd36a3469765b2dbc55c8ae1d0"
+    }
+  ]
+}
