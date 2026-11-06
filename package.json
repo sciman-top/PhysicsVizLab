@@ -11,7 +11,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
-    "lint": "tsc -b --pretty false"
+    "lint": "eslint ."
   },
   "dependencies": {
     "react": "19.3.1",
@@ -28,8 +28,9 @@
     "@vitejs/plugin-react": "6.2.1",
     "eslint": "10.14.0",
     "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "16.5.0",
     "jsdom": "31.0.0",
-    "typescript": "7.0.2",
+    "typescript": "6.0.3",
     "typescript-eslint": "8.72.1",
     "vite": "8.3.6",
     "vitest": "5.1.0"

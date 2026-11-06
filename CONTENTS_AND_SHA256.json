@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "numberFilesExcludingManifest": 130,
+  "numberFilesExcludingManifest": 135,
   "files": [
     {
       "file": ".gitignore",
@@ -84,8 +84,8 @@
     },
     {
       "file": "eslint.config.js",
-      "bytes": 610,
-      "sha256": "ab2b03aee4048a72fa783981e1b73d6266d0a5c56cb7b43b20b3d104389e5885"
+      "bytes": 745,
+      "sha256": "87b5ba26dcfa8dadbafa892f1a17ba57528024143c4f0ad44f783006d0f892f4"
     },
     {
       "file": "evidence-template/RELEASE_EVIDENCE_TEMPLATE.md",
@@ -101,6 +101,11 @@
       "file": "evidence/REPAIR-20261107/report.md",
       "bytes": 3261,
       "sha256": "ccbca6c8ba80178e1672b42c32bec53eda5581a2afa36662a5a7f779dab73b17"
+    },
+    {
+      "file": "evidence/REVIEW-20261107-deep-product-architecture.md",
+      "bytes": 16790,
+      "sha256": "6bb291ed1959bbe754a7d59e0cfb5660d8aa1349ab940bed79f84958ddfd3e71"
     },
     {
       "file": "evidence/T00-baseline.png",
@@ -148,6 +153,26 @@
       "sha256": "0fcacaed10424d10dbdd1f25e4035381a1ec6453622700ed1c57c1158f300a5e"
     },
     {
+      "file": "evidence/T03/acceptance-2026-11-06T16-40-42-916Z/gpu-info.json",
+      "bytes": 1194,
+      "sha256": "1a16b5e568e3086cf9a8df462b6cbad971b3c04e7ed45a794aaa0e4a02a4b9b0"
+    },
+    {
+      "file": "evidence/T03/acceptance-2026-11-06T16-40-42-916Z/report.md",
+      "bytes": 848,
+      "sha256": "7aadd368812e35ecc1b124b22338095c9c1898fded79fe15b63b356df79ee656"
+    },
+    {
+      "file": "evidence/T03/acceptance-2026-11-06T16-40-42-916Z/screenshot-canvas.png",
+      "bytes": 16611,
+      "sha256": "cf1c911d9a2c06f40102155810f387f431ff86e241cbdfa753873eb01085c17a"
+    },
+    {
+      "file": "evidence/T03/acceptance-2026-11-06T16-40-42-916Z/screenshot-full.png",
+      "bytes": 150362,
+      "sha256": "a9b07e72fabf1420214249f8465ad284d7bf0bd5987022196224135443a3a3d4"
+    },
+    {
       "file": "examples/rheostat_golden_cases.json",
       "bytes": 15737,
       "sha256": "6cfc89733dc5bd92d2b7d23d43570e80a32189c47a8d65f647073780d8be0f4c"
@@ -159,8 +184,8 @@
     },
     {
       "file": "package.json",
-      "bytes": 951,
-      "sha256": "b533ddf442bf433572e67e474f62be6415213798a16d10db083d2909d839ed80"
+      "bytes": 963,
+      "sha256": "7825fb28393caca59e4b22452bb250cc56d574f9146ec599bf288a68e5b19b10"
     },
     {
       "file": "playwright.config.ts",
@@ -169,8 +194,8 @@
     },
     {
       "file": "pnpm-lock.yaml",
-      "bytes": 79092,
-      "sha256": "e984d01ce7f82d818fc6027a10825a04107748ca8abaa99c04aebe1fc9e8add2"
+      "bytes": 72242,
+      "sha256": "d65afb996c57d315cd2050b9ae39c47be63aea5bbddc23780433a61c9a9c2285"
     },
     {
       "file": "prompts/00_总控启动提示词.md",
@@ -624,8 +649,8 @@
     },
     {
       "file": "tsconfig.app.tsbuildinfo",
-      "bytes": 31963,
-      "sha256": "1d9c7ed873c27010ee31c5ec99584714451bd7405cda1432519dcb51707bfc28"
+      "bytes": 335,
+      "sha256": "d04d75180c29d39f8a75fc479066743e4f030994b9d55550bac1fe3ea7eebaaa"
     },
     {
       "file": "tsconfig.json",
@@ -639,8 +664,8 @@
     },
     {
       "file": "tsconfig.node.tsbuildinfo",
-      "bytes": 150958,
-      "sha256": "1f3cc02535081ec4f210d8313cc3bdeb47a617a3e921fd09f1cf4505cde8ace8"
+      "bytes": 92359,
+      "sha256": "8c3218f623e58c7c700047754631926dac34f76dd93a196cd39e10144d3b9347"
     },
     {
       "file": "vite.config.ts",
