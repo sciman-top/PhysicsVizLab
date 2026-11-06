@@ -36,6 +36,16 @@ test('baseline scene is visible and interactive on the built artifact', async ({
   await page.screenshot({ path: 'evidence/T00-baseline.png', fullPage: true });
 });
 
+test('deterministic Joule scene is reachable from the same player', async ({ page }) => {
+  const g = await guard(page);
+  await page.goto('/');
+  await page.getByLabel('场景').selectOption('joule');
+  await expect(page.getByRole('heading', { name: '焦耳热确定性二维预览' })).toBeVisible();
+  await page.getByRole('slider', { name: '教学时间' }).fill('6');
+  await expect(page.getByText('6.0 s')).toHaveCount(2);
+  g.assertClean();
+});
+
 test('built artifact issues zero external requests across load and reload (offline CDN invariant)', async ({ page }) => {
   // 口径说明：外网全阻断 + 本地服务可用（课堂部署形态）；setOffline 会连 127.0.0.1 一起切断，不可用。
   const g = await guard(page);

@@ -1,6 +1,6 @@
 # T02 — 滑动变阻器真 3D 资产（最重要的 G1）
 **前置**：G0 几何/端口图通过（证据 `evidence/<task>/G0-科学审核表.md`，docs/05 G0 执行细则）；可与 T01 并行。
-**环境预检（第一步，未通过直接 BLOCKED）**：确认 Blender 可用并记录版本号、Python/几何节点可用性；不可用则不进入建模，产出 BLOCKED 报告与所需环境清单。
+**环境预检（第一步，未通过直接 BLOCKED）**：运行 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\blender\precheck.ps1`（版本报告→glTF 插件→参数化螺旋→导出 GLB→最小校验，报告自动写入 `evidence/T02/`）；不可用则不进入建模，产出 BLOCKED 报告与所需环境清单。推荐 Blender 4.5 LTS（tools/blender/README.md）。
 ## 任务
 - 基于真实照片和经审核的工程基准，建模黑色支架、瓷筒、两端导体环、金属杆、滑片、四端口、连续螺旋绕线；记录未实测尺寸。
 - 采用 Blender Python/几何节点协助产生高匝数电阻丝；每一段绕线拥有连续中心线，模型可前后旋转、局部放大。
