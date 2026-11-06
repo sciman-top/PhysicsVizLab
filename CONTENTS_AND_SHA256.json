@@ -1,7 +1,7 @@
 {
   "version": "1.1",
   "note": "全仓完整性清单（含 references/ 与脚手架）。规则：references/ 包内清单仍只读不补登，其未覆盖文件由此清单承载（见 docs/11 已知完整性缺口）。本清单自身不纳入哈希。",
-  "numberFilesExcludingManifest": 111,
+  "numberFilesExcludingManifest": 127,
   "generatedAt": "2026-11-06",
   "files": [
     {
@@ -51,8 +51,8 @@
     },
     {
       "file": "docs/05_验收发布标准.md",
-      "bytes": 3562,
-      "sha256": "9bd97ea35f2b20f710cc7490afd7acdf27cb1ff2b39d1598ade7dec4b244a4f8"
+      "bytes": 3653,
+      "sha256": "7119b9182ded64599d6108ef4938ee58bd0de93c873d9768efe908f2c0664d74"
     },
     {
       "file": "docs/06_路线图与依赖.md",
@@ -71,8 +71,8 @@
     },
     {
       "file": "docs/09_决策记录.md",
-      "bytes": 3922,
-      "sha256": "a173fbcd7a0020af56ce7945a512dfe5ac90c592c9d9319c374a17b23f6eb289"
+      "bytes": 4832,
+      "sha256": "b6b620d77f7632ac74a61824e71135c313d2ec65885e403d16b214eb1393d112"
     },
     {
       "file": "docs/10_场景元数据与接口.md",
@@ -100,14 +100,49 @@
       "sha256": "8abead84dde3448ae434559325136745b54a5799fe137767bf81671c8fd1aafd"
     },
     {
+      "file": "evidence/REPAIR-20261107/report.md",
+      "bytes": 3261,
+      "sha256": "ccbca6c8ba80178e1672b42c32bec53eda5581a2afa36662a5a7f779dab73b17"
+    },
+    {
       "file": "evidence/T00-baseline.png",
-      "bytes": 127347,
-      "sha256": "e20bf322989f857860e33dc21d06117a3c13906f2a38f86fafbace0c9356a9ce"
+      "bytes": 154416,
+      "sha256": "56fd75fe280ab4d6daa21392b1f65c6a8d9edc8d901b3d385793b36d915b7664"
     },
     {
       "file": "evidence/T00/report.md",
       "bytes": 2359,
       "sha256": "b64af3830e9f7b87e5d59691541dc8f4feab5d443b6fa3c2bfb7d05914171b8d"
+    },
+    {
+      "file": "evidence/T01/report.md",
+      "bytes": 1406,
+      "sha256": "6a1085e2faabc593c837c9f01ed6130538c1ad202b518d3567c5c3a5bc6e1afe"
+    },
+    {
+      "file": "evidence/T03-T04/report.md",
+      "bytes": 2671,
+      "sha256": "2ad0a3662ecfc1c073fb9ad90c3afd1ef941feba4b8372b2bed9796a963ec1b5"
+    },
+    {
+      "file": "evidence/T03/acceptance-2026-11-06T16-38-01-607Z/gpu-info.json",
+      "bytes": 1195,
+      "sha256": "f1f328307ebe632580878a9fb474a9ed424c8ad6e5c3524332381485780957a7"
+    },
+    {
+      "file": "evidence/T03/acceptance-2026-11-06T16-38-01-607Z/report.md",
+      "bytes": 848,
+      "sha256": "3c7e461701a0799f25c72a6e3fa5803ba02df7a7c340c0ff0f830db3c1be1f07"
+    },
+    {
+      "file": "evidence/T03/acceptance-2026-11-06T16-38-01-607Z/screenshot-canvas.png",
+      "bytes": 16617,
+      "sha256": "c7b0ebff1a1044c2c59effeaa7e1bf3db699152754d2a7ec83e7f5823fc86163"
+    },
+    {
+      "file": "evidence/T03/acceptance-2026-11-06T16-38-01-607Z/screenshot-full.png",
+      "bytes": 150384,
+      "sha256": "0fcacaed10424d10dbdd1f25e4035381a1ec6453622700ed1c57c1158f300a5e"
     },
     {
       "file": "examples/rheostat_golden_cases.json",
@@ -126,8 +161,8 @@
     },
     {
       "file": "playwright.config.ts",
-      "bytes": 654,
-      "sha256": "d81e020872bac54739d404d1a5c3dee8a25540f7434c84615ae262f6262f0294"
+      "bytes": 602,
+      "sha256": "623120fa6b9fbcfa85e73b82c6dc58e9c77e3293dccba1247708dea041609b02"
     },
     {
       "file": "pnpm-lock.yaml",
@@ -441,8 +476,18 @@
     },
     {
       "file": "src/App.tsx",
-      "bytes": 2473,
-      "sha256": "e948bd74b15c8f424577e7f1f043d3f51cdfe8b5adf0f620801d6e63ddd5be4f"
+      "bytes": 3572,
+      "sha256": "07fa4761ffd7e44c77a93734384e13139a1a4a2e9a534aa175641e15cead30f4"
+    },
+    {
+      "file": "src/domain/joule.test.ts",
+      "bytes": 601,
+      "sha256": "7650001710e526660346a84c078cb9b2f80e56ecf45acb361576c8d58dac7d08"
+    },
+    {
+      "file": "src/domain/joule.ts",
+      "bytes": 912,
+      "sha256": "cd25f8ca3b62b7591d0902827e08fcbb9ec2d3d0e75a8b76aefb0877c4777dcb"
     },
     {
       "file": "src/domain/rheostat.test.ts",
@@ -461,8 +506,18 @@
     },
     {
       "file": "src/render/HelixCanvas.tsx",
-      "bytes": 3297,
-      "sha256": "8bb6bee62873789c3bdac34291d8cb83d360b9cca408d06c47d99289f868a192"
+      "bytes": 4284,
+      "sha256": "b6768d4067a98c5e4be711849822270759354a35aad5846b9a401de07255143c"
+    },
+    {
+      "file": "src/render/JouleCanvas.tsx",
+      "bytes": 1832,
+      "sha256": "bbe2d326bbb79c8435b19672b117979dba78c64887a6fb01357f52444490dad2"
+    },
+    {
+      "file": "src/render/helix.test.ts",
+      "bytes": 759,
+      "sha256": "715d8be0476bf792d504e47bc7e7f9225b2a4e6863cf59793cafd4528a4aba7e"
     },
     {
       "file": "src/render/helix.ts",
@@ -476,8 +531,8 @@
     },
     {
       "file": "src/styles.css",
-      "bytes": 2902,
-      "sha256": "33fcfe1d292596622efb58aaaac2eecb0a777f08c09a39ef2e87ce535af4ff30"
+      "bytes": 3230,
+      "sha256": "7f829c765c0663448601381ef35489232725f83c84ac53a2eb6ca7964fa741d9"
     },
     {
       "file": "src/vite-env.d.ts",
@@ -496,13 +551,13 @@
     },
     {
       "file": "tasks/T02_变阻器Blender高仿真资产.md",
-      "bytes": 1635,
-      "sha256": "d1d9f5058f9ef00be20964dce44f95830aea910219eac340f13eee039f326e2b"
+      "bytes": 1821,
+      "sha256": "37573fa20ef20e50bbcd71f53dcf1064c86b790e84317d5463da4c6542161b5c"
     },
     {
       "file": "tasks/T03_真实WebGL首帧验收.md",
-      "bytes": 1050,
-      "sha256": "36d99fc4dca77314db57598a37d0a6b731833ae51951ffb51726cf18d392bea8"
+      "bytes": 1301,
+      "sha256": "963dd360288e6f9cecc10fb67ecbd405ec5ca2cecd9d4f38e46d197a9c073616"
     },
     {
       "file": "tasks/T04_螺旋路径透明与小人.md",
@@ -526,13 +581,38 @@
     },
     {
       "file": "tasks/T08_真实课堂集成与发布.md",
-      "bytes": 1444,
-      "sha256": "d238b65f57897d9a38d6a29cfc4184fb41338678fe293ddb623f242f1ae8211c"
+      "bytes": 1465,
+      "sha256": "4e5c05c2d550d851f87767b6ce73f2c166c73debf80940ecebc13033ac698093"
     },
     {
       "file": "tests/e2e/baseline.spec.ts",
-      "bytes": 1945,
-      "sha256": "099be79e27b81f983ab3ff604227da083fd65be47cb92a5b577f318cf4a607a4"
+      "bytes": 2897,
+      "sha256": "404df570f75a865800246b082af321fbb9ffea810eca6a56b34f1bf1eb879b7c"
+    },
+    {
+      "file": "tools/acceptance/README.md",
+      "bytes": 1609,
+      "sha256": "b63cfebe6079accf5ea9078ad4a16191d25d06d742141c48672fa28e93144ced"
+    },
+    {
+      "file": "tools/acceptance/run-g2-acceptance.mjs",
+      "bytes": 8460,
+      "sha256": "1e8dbe86f292b05c58c5566780aede9ec0121ac1821f749d491b6d557fef108d"
+    },
+    {
+      "file": "tools/blender/README.md",
+      "bytes": 986,
+      "sha256": "5adb0166a252bdafe64b459a41094c2bade0197b9e22a419f3d5960c190a9e4f"
+    },
+    {
+      "file": "tools/blender/precheck.ps1",
+      "bytes": 2189,
+      "sha256": "bcd8984cd8f962234e47513b5dbe6cf30c42366a20e97ac9bd3a27bc0ad6eb4b"
+    },
+    {
+      "file": "tools/blender/precheck.py",
+      "bytes": 3900,
+      "sha256": "f20d84fe9644162082ca5faef6396c0f1d3674769a674161c253da6682b24030"
     },
     {
       "file": "tsconfig.app.json",
