@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "generatedAt": "2026-11-06T18:35:40.079Z",
+  "generatedAt": "2026-11-06T18:43:41.785Z",
   "note": "Project and evidence integrity manifest. Excludes generated dependencies, builds, portable tools and QA extraction copies.",
   "numberFilesExcludingManifest": 358,
   "files": [
@@ -1082,7 +1082,7 @@
     {
       "file": "evidence/T08/offline-controls.json",
       "bytes": 1090,
-      "sha256": "8e98fe6e635411f6de06b2fe0413972889aafa0d8e23b1aa3ac1d1465e75e70f"
+      "sha256": "d0fbed5f4466e97037599ef1cddebdd08b6bdea1dcc00078ecbef88fde31ef07"
     },
     {
       "file": "evidence/T08/offline-controls.png",
@@ -1096,8 +1096,8 @@
     },
     {
       "file": "evidence/T08/offline-package-joule.png",
-      "bytes": 400594,
-      "sha256": "c820370b29d0f5e16d0ed87bb69a0a7e85c78151bb1dd746dfec7c869544c8df"
+      "bytes": 414053,
+      "sha256": "86d00c6007b4adff5dc819a4b0f0a76fa421efa65d86ebc98207a39e02bf1b49"
     },
     {
       "file": "evidence/T08/offline-package-motor.png",
@@ -1106,8 +1106,8 @@
     },
     {
       "file": "evidence/T08/offline-package-report.md",
-      "bytes": 1032,
-      "sha256": "4c75b32afacf059a4561e571528c53f6208576ae91389a2fe49fef6b5a2d65cf"
+      "bytes": 1090,
+      "sha256": "799bbef6a24a061fc7879b0c8824fd92a13cbe476085d897feef164988284121"
     },
     {
       "file": "evidence/T08/offline-package.png",

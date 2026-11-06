@@ -10,6 +10,7 @@
 - Screenshot: evidence/T08/offline-package.png
 - Motor screenshot: evidence/T08/offline-package-motor.png
 - Joule screenshot: evidence/T08/offline-package-joule.png
+- Classroom controls: evidence/T08/offline-controls.json
 - Controls screenshots: evidence/T08/offline-controls.png, evidence/T08/offline-fullscreen.png
-- Started: 2026-11-07T02:32:30.6837613+08:00
+- Started: 2026-11-07T02:41:58.9744940+08:00
 - Status: VERIFIED (repository/package scope; target classroom hardware still separate)
