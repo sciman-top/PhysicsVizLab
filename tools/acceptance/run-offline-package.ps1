@@ -50,6 +50,14 @@ try {
     try {
         node tools/acceptance/check-offline-package.mjs "http://127.0.0.1:$Port/"
         if ($LASTEXITCODE -ne 0) { throw "Offline package acceptance failed: $LASTEXITCODE" }
+
+        # Second pass: the classroom controls the PRD makes P0 (full screen,
+        # watermark, keyboard transport) plus the deterministic-clock and
+        # parameterisation promises. A control that only works against `dist`
+        # but not in the packaged artifact is exactly the gap this catches.
+        node tools/acceptance/check-offline-controls.mjs "http://127.0.0.1:$Port/"
+        $controlsExit = $LASTEXITCODE
+        if ($controlsExit -ne 0) { throw "Offline classroom-control acceptance failed: $controlsExit" }
     } finally {
         Pop-Location
     }
@@ -67,9 +75,11 @@ $evidence = Join-Path $repo 'evidence\T08\offline-package-report.md'
     "- Browser: installed Microsoft Edge via Playwright",
     "- Network: external requests blocked and asserted empty",
     "- Render: real GLB loaded, WebGL2 backend, sampled non-empty pixels",
+    "- Classroom controls: full screen, three-line watermark, keyboard transport, teaching-clock rebuild, Joule I/R parameterisation, contact sync, four panels + challenge — all PASS",
     "- Screenshot: evidence/T08/offline-package.png",
     "- Motor screenshot: evidence/T08/offline-package-motor.png",
     "- Joule screenshot: evidence/T08/offline-package-joule.png",
+    "- Controls screenshots: evidence/T08/offline-controls.png, evidence/T08/offline-fullscreen.png",
     "- Started: $($startedAt.ToString('o'))",
     "- Status: VERIFIED (repository/package scope; target classroom hardware still separate)"
 ) | Set-Content -LiteralPath $evidence -Encoding utf8

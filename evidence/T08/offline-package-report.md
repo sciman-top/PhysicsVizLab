@@ -6,8 +6,10 @@
 - Browser: installed Microsoft Edge via Playwright
 - Network: external requests blocked and asserted empty
 - Render: real GLB loaded, WebGL2 backend, sampled non-empty pixels
+- Classroom controls: full screen, three-line watermark, keyboard transport, teaching-clock rebuild, Joule I/R parameterisation, contact sync, four panels + challenge — all PASS
 - Screenshot: evidence/T08/offline-package.png
 - Motor screenshot: evidence/T08/offline-package-motor.png
 - Joule screenshot: evidence/T08/offline-package-joule.png
-- Started: 2026-11-07T02:31:08.4312724+08:00
+- Controls screenshots: evidence/T08/offline-controls.png, evidence/T08/offline-fullscreen.png
+- Started: 2026-11-07T02:32:30.6837613+08:00
 - Status: VERIFIED (repository/package scope; target classroom hardware still separate)

@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "generatedAt": "2026-11-06T18:31:53.405Z",
+  "generatedAt": "2026-11-06T18:32:55.333Z",
   "note": "Project and evidence integrity manifest. Excludes generated dependencies, builds, portable tools and QA extraction copies.",
   "numberFilesExcludingManifest": 356,
   "files": [
@@ -1076,8 +1076,8 @@
     },
     {
       "file": "evidence/T08/offline-controls.png",
-      "bytes": 378861,
-      "sha256": "2c3264aea4f2948535756e4786c3be37c99eafa9430d1a2c49a0c2e88070f32b"
+      "bytes": 378903,
+      "sha256": "a050a45f86eee1a348fd7899b00243fe03bdab60bc66583a1e5511d4a0507f92"
     },
     {
       "file": "evidence/T08/offline-fullscreen.png",
@@ -1086,18 +1086,18 @@
     },
     {
       "file": "evidence/T08/offline-package-joule.png",
-      "bytes": 414053,
-      "sha256": "995e0548afe47418ca63e61935820b7622d79633ae097caa1eaf2c3ad5b86fda"
+      "bytes": 400594,
+      "sha256": "c820370b29d0f5e16d0ed87bb69a0a7e85c78151bb1dd746dfec7c869544c8df"
     },
     {
       "file": "evidence/T08/offline-package-motor.png",
-      "bytes": 659620,
-      "sha256": "a10b0ee72c2f7d42a1bc622a9eb7a3c0e072392d408e22538a38b9c7488d8acd"
+      "bytes": 659948,
+      "sha256": "c88ba8d45dbc1a25d433a2c2d606d1143137777b219726b22d4d5acd0508e527"
     },
     {
       "file": "evidence/T08/offline-package-report.md",
-      "bytes": 755,
-      "sha256": "d2024d5d1814b4342fd1ad35f1495ac5ddc9c367d92aa5ce618807310275f662"
+      "bytes": 1032,
+      "sha256": "4c75b32afacf059a4561e571528c53f6208576ae91389a2fe49fef6b5a2d65cf"
     },
     {
       "file": "evidence/T08/offline-package.png",
@@ -1691,8 +1691,8 @@
     },
     {
       "file": "tools/acceptance/check-offline-controls.mjs",
-      "bytes": 7293,
-      "sha256": "644ad80447cb7d98d2d30e882dfd05e62c4f3f7d2c7d36ee6367f11e228330ed"
+      "bytes": 8031,
+      "sha256": "bbad2d0aeb3da11c188c719b840d3a0b8a512bf9cc7ece74f5769127a16739e3"
     },
     {
       "file": "tools/acceptance/check-offline-package.mjs",
@@ -1711,8 +1711,8 @@
     },
     {
       "file": "tools/acceptance/run-offline-package.ps1",
-      "bytes": 3156,
-      "sha256": "b080987cc12e8b14ae3a5de154bf7c2ee4892a0c87bb98e514303a19a9236ef2"
+      "bytes": 3976,
+      "sha256": "b346f328a47090e6709b19619580e295a14e611c61966d45e838218f5e6d4bfa"
     },
     {
       "file": "tools/blender/build_rheostat.ps1",
