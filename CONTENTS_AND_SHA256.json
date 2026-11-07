@@ -3,17 +3,22 @@
   "scope": [
     "references"
   ],
-  "generatedAt": "2026-11-07T08:32:04.054Z",
+  "generatedAt": "2026-11-07T12:11:57.168Z",
   "note": "Read-only user reference material only. Project sources and generated media are protected by Git, not by this manifest; see docs/07.",
   "numberFilesExcludingManifest": 56,
   "files": [
+    {
+      "file": "references/legacy/变阻器.html",
+      "bytes": 104680,
+      "sha256": "73ae4c0f67f67c63c9fb9d3a4c6c71ddf1c495e88fc6c6b4385a03ce04bf1a20"
+    },
     {
       "file": "references/legacy/电流热效应原理模拟动画.html",
       "bytes": 20045,
       "sha256": "74bac0c28ac36ee36d1ac080c2892ae201e1821396318abced18f018769ac42e"
     },
     {
-      "file": "references/legacy/直流电动机原理演示 (gemini).html",
+      "file": "references/legacy/直流电动机原理演示.html",
       "bytes": 45403,
       "sha256": "c69ecd5011aa84c731f93103ec31ce25874340492c2ecd8bd3d8a6c5067bac83"
     },
@@ -241,11 +246,6 @@
       "file": "references/rheostat-v2-full/SHA256_manifest.csv",
       "bytes": 5722,
       "sha256": "1f2abef3fabbacbd290394dd215f2a54c7225d23f3006cba7410d259ad630123"
-    },
-    {
-      "file": "references/rheostat-v2-full/sliding_rheostat.html",
-      "bytes": 49465,
-      "sha256": "6baa355751666267bcb2d60a6345def2bc7a757cdb3b0a2bea40916a1fa23d9e"
     },
     {
       "file": "references/rheostat-v2-full/参考图册_离线浏览.html",

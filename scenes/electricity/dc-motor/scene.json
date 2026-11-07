@@ -35,7 +35,7 @@
     "为什么无换向器线圈不能持续单向转动？",
     "手动换接与自动换向在教学操作上有什么区别？"
   ],
-  "references": ["references/legacy/直流电动机原理演示 (gemini).html"],
+  "references": ["references/legacy/直流电动机原理演示.html"],
   "license": "Project-authored migration; legacy HTML is a read-only user reference",
   "version": "0.1.0"
 }
