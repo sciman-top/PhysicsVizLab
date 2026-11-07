@@ -109,9 +109,7 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
 
 .scene-tabs button.active { color: var(--text); background: #1d3d48; }
 
-/* Right-hand cluster of the top bar: full screen, watermark toggle, badge.
-   Kept as one flex group so the badge's `margin-left:auto` still pushes the
-   whole cluster to the right without fighting the projector controls. */
+/* Right-hand cluster of the top bar: watermark toggle and release badge. */
 .topbar-actions {
   margin-left: auto;
   display: flex;
@@ -123,8 +121,6 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
 
 .topbar-actions .release-badge { margin-left: 0; }
 
-.projector-action { min-height: 44px; padding: 0 16px; }
-
 .watermark-toggle {
   min-height: 44px;
   padding: 0 12px;
@@ -134,37 +130,6 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
   color: var(--muted);
   font-size: 0.9rem;
 }
-
-.fullscreen-error {
-  margin: -18px 0 20px;
-  padding: 10px 14px;
-  border: 1px solid #6b3b3b;
-  border-radius: 12px;
-  background: rgba(40, 18, 22, 0.9);
-  color: #ffd9dc;
-  font-size: 0.95rem;
-}
-
-/* PRD 水印：右下角三行、可显隐、属于配置而非图像素材。Fixed so it stays on
-   the projector corner while the lesson scrolls. */
-.watermark {
-  position: fixed;
-  right: 14px;
-  bottom: 12px;
-  z-index: 20;
-  display: grid;
-  gap: 2px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: rgba(5, 13, 24, 0.72);
-  color: #cfe0ee;
-  font-size: 0.78rem;
-  line-height: 1.35;
-  text-align: right;
-  pointer-events: none;
-  user-select: none;
-}
-
 
 .lesson-page { animation: reveal 260ms ease-out; }
 .scene-loading {
@@ -178,7 +143,7 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
 }
 
 /* Fallback rendered by ui/ErrorBoundary when a scene throws. Must be
-   diagnosable on a projector: large type, explicit cause, two recovery paths. */
+   diagnosable in the workbench: large type, explicit cause, two recovery paths. */
 .scene-error {
   display: grid;
   gap: 14px;
@@ -283,11 +248,216 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
 .lesson-steps button.active span { color: var(--accent); }
 
 .lesson-grid,
-.joule-layout {
+.joule-layout,
+.motor-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(340px, 0.9fr);
   gap: 18px;
   align-items: start;
+}
+
+/* ── 16:9 film stage ───────────────────────────────────────────────────────
+   Everything inside .stage-frame is what the delivered animation shows.
+   Everything outside is studio control and must never appear in the output.
+   The stage owns the aspect ratio; content never drives its height.
+   Measured before this existed: rheostat keyframes came out 857×1085 portrait,
+   i.e. composition was being judged in a frame the audience never sees. */
+.stage-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid #1e3b56;
+  background: #07111e;
+}
+
+.stage-content {
+  position: absolute;
+  inset: 0;
+  /* Content must be positioned against the stage box, not against page flow. */
+  display: grid;
+}
+
+/* The watermark is burned into the film: it lives inside the stage, not as a
+   fixed overlay, so a capture includes it exactly as the audience sees it. */
+.watermark {
+  position: absolute;
+  right: 1.4%;
+  bottom: 2%;
+  z-index: 20;
+  display: grid;
+  gap: 2px;
+  padding: 0.7em 1em;
+  border-radius: 10px;
+  background: rgba(5, 13, 24, 0.72);
+  color: #cfe0ee;
+  font-size: clamp(11px, 1.05cqw, 18px);
+  line-height: 1.35;
+  text-align: right;
+  pointer-events: none;
+  user-select: none;
+}
+
+.stage-frame { container-type: size; }
+
+/* ── Stage content ────────────────────────────────────────────────────────
+   Children of .stage-content fill the 16:9 box exactly. No scrolling, no page
+   flow: if content does not fit it is a design problem, not a layout problem. */
+.joule-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 0;
+  padding: 0;
+}
+
+.stage-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 2.2cqh 2.4cqw 0;
+  color: var(--text);
+  font-size: clamp(13px, 2.1cqh, 26px);
+  font-weight: 700;
+}
+
+.stage-eq {
+  color: var(--muted);
+  font-size: clamp(11px, 1.6cqh, 18px);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.joule-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Rheostat / motor stage content: the canvas fills the 16:9 box; the caption
+   sits inside it because the caption is part of what the audience reads. */
+.rheostat-stage,
+.motor-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+}
+
+.rheostat-frame {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  /* The caption was being clipped at 1080p: the 1fr row kept its intrinsic
+     height and pushed the caption half outside the stage. Explicit minmax(0,1fr)
+     lets the canvas row shrink so the caption always fits. */
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  height: 100%;
+}
+
+.rheostat-frame .webgl-wrap,
+.motor-stage .webgl-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.motor-stage { grid-template-rows: 1fr; }
+
+.motor-stage .motor-canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.stage-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  /* Right padding reserves the watermark's corner: the caption used to run under
+     it, so the second half ("红色 = 被选择的有效段，不代表发热") was partially
+     covered by the watermark block in the delivered frame. */
+  padding: 1.4cqh 26cqw 1.4cqh 2.2cqw;
+  color: var(--muted);
+  font-size: clamp(10px, 1.7cqh, 18px);
+  background: rgba(6, 15, 26, 0.86);
+}
+.stage-warning {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-weight: 800;
+}
+
+/* ── Render-only page ─────────────────────────────────────────────────────
+   `?render=1&scene=...` removes the workbench from the capture boundary and
+   gives the stage exact output pixels. Controls remain mounted off-screen so
+   the deterministic frame tools can drive the same React state users preview. */
+.render-root {
+  width: var(--stage-width);
+  min-height: calc(var(--stage-height) + 1600px);
+  overflow: visible;
+  position: relative;
+  background: #07111e;
+}
+
+.render-root .lesson-page,
+.render-root .lesson-grid,
+.render-root .joule-layout,
+.render-root .motor-layout,
+.render-root .visual-card {
+  width: 100%;
+  min-height: 0;
+}
+
+.render-root .lesson-page { animation: none; }
+.render-root .lesson-grid,
+.render-root .joule-layout,
+.render-root .motor-layout { display: block; }
+
+.render-root .lesson-hero,
+.render-root .lesson-steps,
+.render-root .lesson-footer,
+.render-root .lesson-section {
+  display: none;
+}
+
+.render-root .visual-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.render-root .stage-frame {
+  width: var(--stage-width);
+  height: var(--stage-height);
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.render-root .stage-tools,
+.render-root .control-card {
+  position: absolute;
+  left: 0;
+  width: 720px;
+}
+
+.render-root .stage-tools { top: calc(var(--stage-height) + 32px); }
+.render-root .control-card { top: calc(var(--stage-height) + 760px); }
+
+.render-root .scene-loading {
+  width: var(--stage-width);
+  height: var(--stage-height);
+  border: 0;
+  border-radius: 0;
 }
 
 .visual-card,
@@ -322,31 +492,9 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
 
 .status-chip.ready { border-color: #397460; color: #82e3c2; background: #0e2b28; }
 
-.model-stage { overflow: hidden; border: 1px solid #1e3b56; border-radius: 16px; background: #07111e; }
-.webgl-wrap { width: 100%; height: clamp(320px, 44vw, 560px); position: relative; }
 .webgl-panel,
 .webgl-panel canvas { width: 100%; height: 100%; display: block; }
 .webgl-panel { touch-action: none; }
-
-.camera-reset {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  width: auto;
-  min-height: 44px;
-  padding: 0 14px;
-  background: rgba(16, 37, 58, 0.88);
-}
-
-.model-caption {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 11px 14px;
-  border-top: 1px solid #1e3b56;
-  color: var(--muted);
-  font-size: 0.78rem;
-}
 .path-controls {
   display: grid;
   grid-template-columns: auto minmax(180px, 1fr) minmax(120px, 0.45fr) auto;
@@ -429,7 +577,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
 .lesson-section { padding: clamp(20px, 3vw, 30px); }
 .section-intro { max-width: 760px; color: var(--muted); line-height: 1.65; }
 /* Equivalence note required by docs/03: the four-grid uses representative
-   pairs, so the note must stay readable on a projector but visually secondary. */
+   pairs, so the note stays readable while remaining visually secondary. */
 .section-footnote {
   max-width: 900px;
   margin-top: 18px;
@@ -455,12 +603,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
 .challenge-actions .primary-action { grid-column: 1 / -1; margin-top: 0; }
 
 .joule-layout { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 0.8fr); }
-.joule-canvas { display: block; width: 100%; height: auto; border-radius: 14px; background: #07101c; }
 .motor-layout { grid-template-columns: minmax(0, 1.7fr) minmax(320px, 0.8fr); }
-.motor-canvas-wrap { position: relative; overflow: hidden; border: 1px solid #1e3b56; border-radius: 16px; background: #07111e; }
 .motor-canvas { display: block; width: 100%; height: auto; }
-.motor-download { top: 14px; right: 14px; }
-.motor-caption { display: flex; justify-content: space-between; gap: 16px; padding: 11px 14px; border-top: 1px solid #1e3b56; color: var(--muted); font-size: 0.78rem; }
 .motor-actions { display: grid; grid-template-columns: 1.2fr 1fr 0.7fr; gap: 8px; margin-top: 18px; }
 .motor-actions .primary-action { margin-top: 0; }
 .motor-fieldset { margin: 22px 0 0; padding: 0; border: 0; }
@@ -519,7 +663,6 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
   .control-card,
   .lesson-section { padding: 15px; border-radius: 17px; }
   .section-heading { flex-direction: column; }
-  .model-caption { flex-direction: column; gap: 4px; }
   .path-controls { grid-template-columns: 1fr; }
   .xray-toggle { margin-top: 0; }
   .state-facts { grid-template-columns: 1fr; }

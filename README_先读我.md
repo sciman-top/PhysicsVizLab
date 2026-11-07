@@ -1,15 +1,15 @@
 # PhysicsVizLab · 物理动画设计制作实验室
 
-当前版本：`0.3.2`（2026-11-07）
+当前版本：`0.4.0`（2026-11-07）
 
-**核心定位**：面向教师和物理内容创作者的初中物理动画设计、制作、渲染与优化工具。交互播放器和离线包是预览/发布辅助，不是项目的主要目标。
+**核心定位**：面向物理内容作者与技术型动画制作者的代码/合同驱动初中物理动画设计、制作、渲染与优化管线；教师和学科专家参与科学与视觉评审。交互播放器只用于制作预览；离线发行业务已移出当前工程入口。
 
 ## 当前动画资产
 
 - 滑动变阻器：Blender/GLB 真 3D、连续螺旋、有效段、光点/小人路径、透视、四格比较。
 - 焦耳热：确定性二维动画，可调 I、R 与教学时间。
 - 直流电动机：2.5D 解释动画、手动换接、B/I/F 图层。
-- 三个场景均可生成 60 帧、1920×1080、30 FPS 的 MP4 与 GIF。
+- 三个场景从同一个 canonical 16:9 Stage 生成关键帧、Animatic 与最终媒体；默认时长为 5/12/12 秒。
 
 ## 核心制作顺序
 
@@ -19,13 +19,16 @@
 
 关键帧必须由同一渲染器、同一资产和同一场景状态生成，不能用 AI 概念图或手绘图代替。未批准或批准已失效的关键帧不得作为正式动画参考；关键帧审查构图、结构、标注、遮挡和信息密度，animatic 再审查节奏、漂移、抽搐和镜头连续性。
 
+当前三段 Animatic 是单轨基线镜头；其他接法、参数极值和模式切换关键帧属于静态风险参考，除非在 `shots.json` 中声明独立 shot/anchor，不会自动进入成片时间轴。
+
 ## 核心质量
 
 - 镜头是否清楚、克制、能解释当前物理问题。
 - 构图、图层、颜色、标注和注释是否避免歧义。
 - 路径、滑片、小人和光点是否来自同一几何与教学时钟。
 - 物理模型是否通过黄金用例与边界测试。
-- 相同 seed、参数和时间点能否重建相同画面与媒体。
+- 在锁定的 Playwright/Chromium、字体、Node 与 FFmpeg 环境中，相同 seed、参数和时间点能否重建相同画面与媒体；跨操作系统/GPU 的像素一致性不作无证据承诺。
+- 关键帧与 Animatic 的批准是否仍对应当前构建；过期批准必须阻断发布。
 
 ## 工程命令
 
@@ -38,18 +41,24 @@ corepack pnpm test
 corepack pnpm build
 corepack pnpm test:e2e
 corepack pnpm validate:model
-corepack pnpm export:media
 corepack pnpm storyboard:render
 corepack pnpm storyboard:list
+corepack pnpm storyboard:approve approve <scene> <frame-id> --by "作者"
 corepack pnpm storyboard:check
+corepack pnpm storyboard:animatic
+corepack pnpm storyboard:animatic:list
+corepack pnpm storyboard:animatic:approve <scene> --by "作者"
+corepack pnpm storyboard:animatic:check
+corepack pnpm export:media
 ```
 
-仅当需要分发预览包时：
+审查产物：
 
-```powershell
-corepack pnpm package:offline
-corepack pnpm test:offline
-```
+- 关键帧：`storyboard/renders/<scene>/*.png`
+- Contact Sheet：`storyboard/contact-sheets/<scene>.svg`
+- Animatic：`storyboard/animatics/<scene>-animatic.mp4`
+
+`export:media` 会先重建当前关键帧和 Animatic。任一待审、驳回或过期都会阻断；历史批准不能为当前源码或资产背书。
 
 ## 目录
 
@@ -61,8 +70,8 @@ corepack pnpm test:offline
 - `tools/media/`：逐帧 MP4/GIF 制作链。
 - `storyboard/`：镜头合同、关键帧声明、批准记录和 animatic。
 - `tools/storyboard/`：关键帧/animatic 渲染与批准门禁。
-- `tools/acceptance/`：浏览器与资源诊断，不是产品核心。
-- `deliverables/electricity/`：三场景媒体成品。
+- `evidence/`：关键帧、Animatic、媒体和工程门禁证据；主机/课堂验收不在当前入口。
+- `deliverables/electricity/`：候选媒体；只有关键帧、Animatic 两级批准后通过 `export:media` 生成并有 `release.json`=`RELEASED` 标记的文件才可称为定版媒体。
 - `references/`：用户原始资料，只读。
 
-主线只关注动画设计、关键帧、资产、运动、镜头和媒体质量。课堂触控、投影、指定主机、真实课堂学习效果和离线发行包属于按需反馈，不作为日常制作阻断项。
+主线只关注动画设计、关键帧、资产、运动、镜头和媒体质量。课堂触控、投影、指定主机、真实课堂学习效果和离线发行包已移出当前工程入口，不作为日常制作阻断项；历史证据只作背景，不代表当前版本的完成状态。人工批准必须由真实作者完成，自动化只能校验哈希和门禁，不能代签。

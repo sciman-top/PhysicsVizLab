@@ -1,5 +1,7 @@
 import rheostatScene from '../../scenes/electricity/rheostat/scene.json';
 import motorScene from '../../scenes/electricity/dc-motor/scene.json';
+import jouleScene from '../../scenes/electricity/joule/scene.json';
+import shotPlanData from '../../storyboard/shots.json';
 
 /**
  * Scene manifests were previously a contract that only the tests read: the UI
@@ -25,17 +27,57 @@ export type SceneManifest = {
   schemaVersion: string;
   id: string;
   title: string;
+  grade: string;
+  representation: Array<'REALISTIC' | 'EXPLANATORY' | 'SCHEMATIC' | 'COMPARATIVE'>;
   scienceLevel: string;
   inputs: ManifestInput[];
   assumptions: string[];
   nonInferences: string[];
   clockMapping: { teachingClock: string; physicsClock: string; mapping?: string };
+  assets: Array<{
+    id: string;
+    uri: string;
+    type: string;
+    sha256?: string;
+    sizeBytes?: number;
+  }>;
+  pedagogicalQuestions?: string[];
+  references?: string[];
+  license?: string;
   randomSeed?: number;
   version?: string;
 };
 
 export const rheostatManifest = rheostatScene as SceneManifest;
-export const motorManifest = motorScene as unknown as SceneManifest;
+export const motorManifest = motorScene as SceneManifest;
+export const jouleManifest = jouleScene as SceneManifest;
+
+export const SCENE_IDS = ['rheostat', 'joule', 'dc-motor'] as const;
+export type SceneId = (typeof SCENE_IDS)[number];
+
+export type ShotSpec = {
+  label: string;
+  title: string;
+  manifestId: string;
+  storyboard: string;
+  durationSeconds: number;
+  rationale: string;
+  camera: string;
+  motion: { expected: boolean; minUniqueFrames: number };
+  setup: Record<string, unknown>;
+  shots: Array<{
+    id: string;
+    label: string;
+    durationSeconds: number;
+    easing: 'linear' | 'easeInQuad' | 'easeOutQuad' | 'easeInOutQuad' | 'easeOutCubic' | 'easeInOutCubic';
+  }>;
+};
+
+export const STAGE_SPEC = shotPlanData.stage;
+export const SHOT_SPECS = shotPlanData.scenes as Record<SceneId, ShotSpec>;
+export const SCENE_LABELS = Object.fromEntries(
+  SCENE_IDS.map((sceneId) => [sceneId, SHOT_SPECS[sceneId].label]),
+) as Record<SceneId, string>;
 
 function inputOf(manifest: SceneManifest, id: string): ManifestInput {
   const found = manifest.inputs.find((entry) => entry.id === id);
@@ -74,5 +116,12 @@ export const RHEOSTAT_INPUTS = {
   })(),
 } as const;
 
+export const JOULE_INPUTS = {
+  timeSeconds: numberInput(jouleManifest, 'timeSeconds'),
+  currentA: numberInput(jouleManifest, 'currentA'),
+  resistanceOhm: numberInput(jouleManifest, 'resistanceOhm'),
+} as const;
+
 /** Motor timeline length, read from the scene manifest rather than a literal. */
-export const MOTOR_DURATION_SECONDS = numberInput(motorManifest, 'timeSeconds').max;
+export const MOTOR_DURATION_SECONDS = SHOT_SPECS['dc-motor'].durationSeconds;
+export const RHEOSTAT_DURATION_SECONDS = SHOT_SPECS.rheostat.durationSeconds;

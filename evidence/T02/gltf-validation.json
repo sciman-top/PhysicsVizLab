@@ -33,5 +33,19 @@
     "maxUVs": 0,
     "maxInfluences": 0,
     "maxAttributes": 2
+  },
+  "semanticContract": {
+    "requiredStableNodeNames": [
+      "ResistanceWire_Continuous",
+      "Slider_Assembly",
+      "Ceramic_Core",
+      "Upper_Rod",
+      "Terminal_A",
+      "Terminal_B",
+      "Terminal_C",
+      "Terminal_D"
+    ],
+    "missingStableNodeNames": [],
+    "glbNodeCount": 19
   }
 }

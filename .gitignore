@@ -18,13 +18,12 @@ evidence/*.zip
 # Blender writes a .blend1 backup next to every save; the .blend is the source.
 *.blend1
 
-# Preview packages are an optional by-product of animation work, not a product
-# line. Only the current ZIP + its SHA256 are kept (ADR-014); everything else is
-# reproducible with `pnpm package:offline`.
+# Historical preview packages are an optional by-product of animation work, not
+# a current product line. Existing ZIPs remain background evidence; no current
+# package/test command is provided.
 #
-# Extracted trees are scratch: `pnpm test:offline` re-extracts and deletes them.
-# 24 stale trees (~32 MB) had accumulated because the acceptance script used to
-# refuse to run when the directory already existed. Both causes are fixed, and
-# the ignores below stop any editor or agent from re-adding them.
+# Extracted trees are scratch and are never part of the current integrity or
+# release contract; the ignores below stop an editor or agent from re-adding
+# them.
 deliverables/qa/
 deliverables/releases/*/

@@ -1,8 +1,8 @@
 {
   "version": "1.1",
-  "generatedAt": "2026-11-06T22:29:16.958Z",
+  "generatedAt": "2026-11-07T02:01:31.597Z",
   "note": "Project and evidence integrity manifest. Excludes generated dependencies, builds, portable tools and QA extraction copies.",
-  "numberFilesExcludingManifest": 358,
+  "numberFilesExcludingManifest": 390,
   "files": [
     {
       "file": ".gitattributes",
@@ -11,23 +11,18 @@
     },
     {
       "file": ".gitignore",
-      "bytes": 886,
-      "sha256": "86102dad294117bf328459d42014df9fb76d50f0d3b8dd036c0ef10a5638de0d"
+      "bytes": 733,
+      "sha256": "922dcd3f645fbec04cc930cdbd13b07857581a3a3b64ee436534f7299d0ddd1b"
     },
     {
       "file": "AGENTS.md",
-      "bytes": 6544,
-      "sha256": "880597ad0a18338ac7ccbf7135cd10c4b2283f24921a449c04e84b2fd1d72f42"
+      "bytes": 7555,
+      "sha256": "421d86daeda11bc339601ecbbe5019b48381142930a9fc0e8e7e6912fef0f0fc"
     },
     {
       "file": "assets/models/rheostat.blend",
       "bytes": 1418393,
       "sha256": "b03d7c0617a17f206f951635b5f5926ebac2366effbebb8e538f6117cb5010fd"
-    },
-    {
-      "file": "assets/models/rheostat.blend1",
-      "bytes": 1418393,
-      "sha256": "fa7852cb803a7de6b1bc10f26028dc5125944ff9b30c95f1eb055a41e363c1f1"
     },
     {
       "file": "assets/models/rheostat.glb",
@@ -41,8 +36,8 @@
     },
     {
       "file": "CHANGELOG.md",
-      "bytes": 3523,
-      "sha256": "6d7c51f47547b1d68c8970ab5de26b03510d4994ce7dc5d53695d811924cdf96"
+      "bytes": 6259,
+      "sha256": "a0b95e49bc929309e4c768afedb290d264b8c9965d73e22ca290e2e5941ba3b5"
     },
     {
       "file": "CLAUDE.md",
@@ -51,143 +46,38 @@
     },
     {
       "file": "deliverables/electricity/dc-motor/dc-motor-timeline.gif",
-      "bytes": 6262186,
-      "sha256": "9dd27550c2904d65c628cc3f9f0db642024b798b4acf534e6e9534d03db1c5f0"
+      "bytes": 2928468,
+      "sha256": "9a4a68405b0a6bfacb6226a308613806d8e9e00ef5f4903aa492f31781e9d13e"
     },
     {
       "file": "deliverables/electricity/dc-motor/dc-motor-timeline.mp4",
-      "bytes": 343556,
-      "sha256": "0fd1dd9e7bdf0cb9671efaf4b7a774300597eef35a4bb63da09977b119e81b99"
+      "bytes": 1432619,
+      "sha256": "135df5aca6794fc52db96199350263fb903e66141292cbe31a4270cbd686b6ff"
     },
     {
       "file": "deliverables/electricity/joule/joule-timeline.gif",
-      "bytes": 5958356,
-      "sha256": "54d957d7e5ab5c14122adb59b62c98e324a721aba175feea74bd42351a75d804"
+      "bytes": 3581944,
+      "sha256": "cf2b8e5e7b2304aaba6816bae530c5a0b3a4493306ceb89b56b5dfe94824a251"
     },
     {
       "file": "deliverables/electricity/joule/joule-timeline.mp4",
-      "bytes": 399044,
-      "sha256": "95b167486ab7436ee8117b76ddddabe63e966144c93b8bd2a575b0508274bb59"
+      "bytes": 2136575,
+      "sha256": "1da8258aee5c40ba86f74999d9f8c5fa6748684358f8676502df8012b6339bec"
+    },
+    {
+      "file": "deliverables/electricity/release.json",
+      "bytes": 229,
+      "sha256": "7ee38602dd30d652bbbb64dd51b8c1942c6b0d556bbfd8c6e277bc999236a060"
     },
     {
       "file": "deliverables/electricity/rheostat/rheostat-timeline.gif",
-      "bytes": 5823837,
-      "sha256": "1ccabf444363d8282cfc8e5b7b23fef2efd3d466d90fea0f6ff10cd6480cad86"
+      "bytes": 102329,
+      "sha256": "3c96968f9d171f96f0b8d9a3caee19dc3914e592862dd688c0d2cb1e09b6479b"
     },
     {
       "file": "deliverables/electricity/rheostat/rheostat-timeline.mp4",
-      "bytes": 268732,
-      "sha256": "9f08f36c5bea4fc75e8f248b70cdd28dc95defdaf1f0e4077a3a523eec82ae3e"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.1.zip",
-      "bytes": 459018,
-      "sha256": "c272a31ca9505c982ee0075290c7590bdee6838296e68bceeea01c9a467b8deb"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.1.zip.sha256",
-      "bytes": 86,
-      "sha256": "f072f5a7db20756e6c15aaae0cf076b2372df1b8b01396727cdc7b081c7a52ae"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.2.zip",
-      "bytes": 459169,
-      "sha256": "a416a69788dfbdddc947f9ba28237b17477519f005bd67dee16d441bad78dde9"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.2.zip.sha256",
-      "bytes": 86,
-      "sha256": "466cf7030a704095c9df35f500d74bc2c473822c51487db2dbe385a747b50c21"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.3.zip",
-      "bytes": 460757,
-      "sha256": "55f59edfa5a1e78a4625ad19efa9edbb5f3b589ac6d45e2c4ec64f7f00d40705"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.3.zip.sha256",
-      "bytes": 86,
-      "sha256": "682a5eb25adf61aceb1b427a209da1c1361fb6aa434f61d35a3d4fc6e14831ef"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.4.zip",
-      "bytes": 462937,
-      "sha256": "8f8fb6d4aaf8aecbc33db916ed53b133638e036a7a421558f3a2893a1c5a969b"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.4.zip.sha256",
-      "bytes": 86,
-      "sha256": "4f6f0e647acc44a88a4a1189d8fe987d1f7e1cac7308b58d87f81f5e4cf864aa"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.5.zip",
-      "bytes": 467377,
-      "sha256": "a65e094fccce2fced6ecdd3a21c33c9f0bec161403d471a6c4dc8bbfb19a9674"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.5.zip.sha256",
-      "bytes": 86,
-      "sha256": "6faebcbbb32440ddbceef5c07902ea909e1ff456c88f7a982af3a20b12f08532"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.6.zip",
-      "bytes": 467377,
-      "sha256": "561fedafd06af0219516a5078f7f77676ea519db3376fdf9a7595ec2a765182a"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.6.zip.sha256",
-      "bytes": 86,
-      "sha256": "86619803a0ce688476519e6067e53f7d6652929845029366e533009732dd33c8"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.7.zip",
-      "bytes": 467503,
-      "sha256": "e7bf94d5275bb444dc8eed31d0fa61a8908288ad7a900f43a3928809368be531"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.7.zip.sha256",
-      "bytes": 86,
-      "sha256": "17dd0f2be586ad2c9b8207788af14301ad48e0edd848cb4c8e00b570afd9f055"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.8.zip",
-      "bytes": 467772,
-      "sha256": "3084340f326a280023b97efd14425cef9329040140e9550681981feae63307e1"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.8.zip.sha256",
-      "bytes": 86,
-      "sha256": "eae5c539ac577269eb7a257e13379f6b8ae71c6902b61f07cd2e88709314cf08"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.9.zip",
-      "bytes": 467851,
-      "sha256": "4dac5a4fd4653ce8212cbab416d2cdc6866ffd8947cd8e7d618469fb57692af5"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.2.9.zip.sha256",
-      "bytes": 86,
-      "sha256": "f4395ffc7a1d4cb2b930a3ad4497b23652188cd1e4bba70e3f60571d2009663a"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.3.0.zip",
-      "bytes": 469071,
-      "sha256": "340b9dc9029967df035e8f677253e4c40b5ceb74bd94638edd582e6b9b5e5f61"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.3.0.zip.sha256",
-      "bytes": 86,
-      "sha256": "c521aa6bf8755b0b92cfc23c3d8e815b780b486dd995f822c944de9e8f71cade"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.3.1.zip",
-      "bytes": 474380,
-      "sha256": "387572a58260e6320a93319c624877a00030977ee9ec7db7c0d0534430879c5f"
-    },
-    {
-      "file": "deliverables/releases/rheostat-0.3.1.zip.sha256",
-      "bytes": 86,
-      "sha256": "e93f6279c9f1d377d487d9fdb9be22396d9590730d5fe57df7c08031c328ae3b"
+      "bytes": 166523,
+      "sha256": "143d9401665aca6dbea22bcb41738817a5a6e40077c162fce6617e4ae0bd49d5"
     },
     {
       "file": "deliverables/releases/rheostat-0.3.2.zip",
@@ -201,58 +91,58 @@
     },
     {
       "file": "docs/00_项目章程.md",
-      "bytes": 3107,
-      "sha256": "531b680f98ffc1273257537634f16a7c458f12aae824b0f7bc9f890f56219124"
+      "bytes": 4398,
+      "sha256": "0b5a6bcc0833b7692b9007362abde18387495083aa32f9f2ef5d9a93693dfba6"
     },
     {
       "file": "docs/01_PRD_产品需求.md",
-      "bytes": 3120,
-      "sha256": "1b4f2de7f8aaab514ad1785899aa7990ead96ced766bd0b96e6f837574fd8865"
+      "bytes": 5688,
+      "sha256": "a301c4436cad0b3f14e5909d298017a864fdebe4f7f44895aae134f51c71bf13"
     },
     {
       "file": "docs/02_工程架构.md",
-      "bytes": 5245,
-      "sha256": "26d39f26272c3adc8ced9412844adabe174c3f5aee8c6ecf18b558dc94f62b7a"
+      "bytes": 7850,
+      "sha256": "f1e4c2ba927cca9acdfc3175e5a71b669d268dad7cd501af5702d8e500c055f8"
     },
     {
       "file": "docs/03_物理教学科学性规范.md",
-      "bytes": 6289,
-      "sha256": "af1dbf9b26d601b00bf9246415452a11356453e51b04663d2e5cb8ed5f1fe3e0"
+      "bytes": 6299,
+      "sha256": "1a60117c9e1db0023b45a04b0339a63e7d10b74441ed5319e95778e0a088ade8"
     },
     {
       "file": "docs/04_资产与视觉交互规范.md",
-      "bytes": 4047,
-      "sha256": "63972a6fb1b289df1a4d15fd9eb3f1a00530fdf1506e10b8b809ae6aeec0110c"
+      "bytes": 4069,
+      "sha256": "7c7fe3dd0c3330c06f634044541059a439b85c3d16e615e4be82225f1a704c1b"
     },
     {
       "file": "docs/05_验收发布标准.md",
-      "bytes": 3961,
-      "sha256": "0a979dc265ca7b4c8feddbbe56f3a23b362076cc3033befd6d547ed65ddd4a72"
+      "bytes": 7043,
+      "sha256": "0049e2b5dcea061c42c751ec44cb87ea01acc13c296771f29096d497de847417"
     },
     {
       "file": "docs/06_路线图与依赖.md",
-      "bytes": 3410,
-      "sha256": "f3ce4da2f3f000d5ea82ef0fd82c3d1c23459ac78e0d76e3428093d975e3b6d6"
+      "bytes": 6583,
+      "sha256": "361c3c0485450a31f59d93c7e84ee8b68cc585fe3a95ff02d2e1bd2faaf483d9"
     },
     {
       "file": "docs/07_开源复用与许可证.md",
-      "bytes": 2761,
-      "sha256": "2cb5d6138d721e5cdfcb4f0d47ea00d87da7515c955635bfc0476b75a77bb5de"
+      "bytes": 2714,
+      "sha256": "b60d20653230f8495ddfd4e67bf6cd7ebe05c109112e31b30edf76bae09d7059"
     },
     {
       "file": "docs/08_AI协作与开发流程.md",
-      "bytes": 2677,
-      "sha256": "bc958b34dc3aec4459ff0aad26d40da8848ddb5a5d0d31299dd0cfe585db7a44"
+      "bytes": 2742,
+      "sha256": "ea794d88dbf67993bcec1f333a868a7876efd0305b73039fdf556f81b8e783b5"
     },
     {
       "file": "docs/09_决策记录.md",
-      "bytes": 11502,
-      "sha256": "44e9d1691d10dc835c968f9de3ae0a611afbe1afcc3c0f84cf2ae36188622616"
+      "bytes": 18610,
+      "sha256": "7e6c34e6eb641d96c912fcefb4733b0d91aacde457e3c4545f775e53471e69e7"
     },
     {
       "file": "docs/10_场景元数据与接口.md",
-      "bytes": 4227,
-      "sha256": "e0a343c2f2d96b7619572da2b86960d919fbb691ebee562659ce3489212ec196"
+      "bytes": 5067,
+      "sha256": "ab99243fadc3056cc498739f6874d554108055ec5361927257111a0b3ffe4109"
     },
     {
       "file": "docs/11_参考资料审查与继承.md",
@@ -271,13 +161,13 @@
     },
     {
       "file": "evidence-template/RELEASE_EVIDENCE_TEMPLATE.md",
-      "bytes": 1708,
-      "sha256": "2f7056cec215256c56887fb4052bd14fffc18a361291084c0a111d3cfab18f50"
+      "bytes": 1834,
+      "sha256": "067e21f113f3968be5689da70f441dbccde9c9817496c4c16b5d275ef90924e3"
     },
     {
       "file": "evidence-template/release_evidence.json",
-      "bytes": 1649,
-      "sha256": "8abead84dde3448ae434559325136745b54a5799fe137767bf81671c8fd1aafd"
+      "bytes": 1727,
+      "sha256": "619995e07bab2021ce9ad69038b867a77bdfd49f39845ace9f2d37a035e11be7"
     },
     {
       "file": "evidence/AUDIT-20261107/gate-build.log",
@@ -300,6 +190,11 @@
       "sha256": "59ea8f5f0a70cbf69575638d07c6287b4b6d8c590fa157548d4c201cfea1a6bd"
     },
     {
+      "file": "evidence/AUDIT-20261107/report-core-narrowing.md",
+      "bytes": 7718,
+      "sha256": "641d7458064ca148d9e0ee71c9f9d12adf15ae2805579ee40328dc733ffe179c"
+    },
+    {
       "file": "evidence/AUDIT-20261107/report.md",
       "bytes": 8533,
       "sha256": "6a2fa89a41627cee0df769ee0cc83faf223bc1f655beb9541a47d4e876db41c5"
@@ -320,6 +215,81 @@
       "sha256": "0c5643d616dca01bf3844dc330528cff9c264e29810b8ab055df38ddf97fe08a"
     },
     {
+      "file": "evidence/REVIEW-20261107-keyframe-first.md",
+      "bytes": 1788,
+      "sha256": "474783049342aa5d802ec6ac6eb7b21ad6d4ce339608d58046b1a68f6db9a343"
+    },
+    {
+      "file": "evidence/storyboard/animatic-gate.json",
+      "bytes": 1311,
+      "sha256": "751c849841ba6807a3c52e7248b365b4c30049826745218af5c80aa868a9a470"
+    },
+    {
+      "file": "evidence/storyboard/animatic-render.json",
+      "bytes": 7277,
+      "sha256": "9c0223399d31a6fa73102c79b71fe08d7a1cd463bbbbfd163c4653554b647edf"
+    },
+    {
+      "file": "evidence/storyboard/animatic-samples/dc-motor-0.png",
+      "bytes": 91435,
+      "sha256": "1b278601e09ae1d65c9e87c58f02b6f9d518f546c4cfb089b1e12b619fe97178"
+    },
+    {
+      "file": "evidence/storyboard/animatic-samples/dc-motor-143.png",
+      "bytes": 116187,
+      "sha256": "6fe9b3ca34bebf0127eb73a3ca627a523c47e256a6c9a8efaab7ea3c7acc3489"
+    },
+    {
+      "file": "evidence/storyboard/animatic-samples/dc-motor-72.png",
+      "bytes": 110667,
+      "sha256": "f06df42e84bb2c6d843b58598262e1453b535ab85bfbb507a1441f4131939d87"
+    },
+    {
+      "file": "evidence/storyboard/animatic-samples/joule-0.png",
+      "bytes": 109572,
+      "sha256": "4d42cfe7fcf4c56b4978b56b819846dcb9cd16d9d99212a6d798e74680aad7f9"
+    },
+    {
+      "file": "evidence/storyboard/animatic-samples/joule-143.png",
+      "bytes": 161141,
+      "sha256": "aa4bca2a17d0c0210066259ac41d4e9b103b9f38d0a5e3a4cde4606f769fe226"
+    },
+    {
+      "file": "evidence/storyboard/animatic-samples/joule-72.png",
+      "bytes": 141840,
+      "sha256": "c212599e9f4eaefa6087805c4e5f96fe055cd6a284945935a9d4eb7d4cbf474a"
+    },
+    {
+      "file": "evidence/storyboard/animatic-samples/rheostat-0.png",
+      "bytes": 94126,
+      "sha256": "b1cb9854b1873b6776276f009e1940034b97a18c6a34518af2f1940fcc673355"
+    },
+    {
+      "file": "evidence/storyboard/animatic-samples/rheostat-30.png",
+      "bytes": 94662,
+      "sha256": "ef1b0123519e17eedfeae929a9ba2bdb67aa0ca0deb400dcdbc8fb63e4e21acd"
+    },
+    {
+      "file": "evidence/storyboard/animatic-samples/rheostat-59.png",
+      "bytes": 95089,
+      "sha256": "f01097d6c13403ae5e6a787316a858805ec28bea2da3806b5c4e302948b7a428"
+    },
+    {
+      "file": "evidence/storyboard/keyframe-gate.json",
+      "bytes": 23409,
+      "sha256": "d32a0488e37aad11b407b91184630b7c7ac32cd085824362658f679f19177d40"
+    },
+    {
+      "file": "evidence/storyboard/keyframe-render.json",
+      "bytes": 23403,
+      "sha256": "2354a925dfd7fe6a507dd78a1358837465fe3ed4e3c3d90ff16f8ab0936dcb90"
+    },
+    {
+      "file": "evidence/storyboard/report.md",
+      "bytes": 2414,
+      "sha256": "149e71f68920dfd0870710e381b5e438838f5bd54063e4b1c42de2d4610a2ffa"
+    },
+    {
       "file": "evidence/T00-baseline.png",
       "bytes": 154416,
       "sha256": "56fd75fe280ab4d6daa21392b1f65c6a8d9edc8d901b3d385793b36d915b7664"
@@ -331,78 +301,78 @@
     },
     {
       "file": "evidence/T01/joule-chrome-t0.png",
-      "bytes": 423203,
-      "sha256": "f51aaa77db13d7b789f5b730754411346370cefce86b25c9a72e47515786bd45"
+      "bytes": 356611,
+      "sha256": "3ef274b477a4801cc199a1bb47547e2d75c7ae13d5eb43223d72bbd4af6fa083"
     },
     {
       "file": "evidence/T01/joule-chrome-t12.png",
-      "bytes": 417143,
-      "sha256": "db3fcd36b4fbd9616fc508cd76bad8a8d01f3f137d747864019843cfc871769e"
+      "bytes": 325741,
+      "sha256": "058b949d7bd1322bf0b859e835a4e3d1eed4f4b9931fea9e974d01a353a1228f"
     },
     {
       "file": "evidence/T01/joule-chrome-t3.png",
-      "bytes": 409079,
-      "sha256": "78575b37dd53ffa44e264941078bc2c9f1da63aa38a654e1863580021e8c492c"
+      "bytes": 324023,
+      "sha256": "3ce59a80c4577f98198e63e673a6e618b113e8159df7ceec981d6c9d47eb37ce"
     },
     {
       "file": "evidence/T01/joule-chrome-t6.png",
-      "bytes": 412851,
-      "sha256": "754e7795129198f4430dabdaf160d4915df1753a123c895b74933391e5b0d3f9"
+      "bytes": 325810,
+      "sha256": "7eb7ff8515a05ef0e604f3c7fe5c3b9d983bb164746c4b62b3f3bc440ce2355e"
     },
     {
       "file": "evidence/T01/joule-chrome-t9.png",
-      "bytes": 415753,
-      "sha256": "ad6fba621577bb53e155aae4c6c05e8182430a17cf4ab308698ecd8df8f61084"
+      "bytes": 326165,
+      "sha256": "5211e5102b93aee68e4f36f60ce5ea6b2b8dceed931c970e5f909c022910a696"
     },
     {
       "file": "evidence/T01/joule-chromium-t0.png",
-      "bytes": 427282,
-      "sha256": "bbfe90bb54f12df817959e15b27aa0a92f60b940b3a99e31c3936917f6ec3a0e"
+      "bytes": 378179,
+      "sha256": "19e7e80dcadc41af6a9e42d0cffff868afb059ce0628e958829c89b5e9590ca3"
     },
     {
       "file": "evidence/T01/joule-chromium-t12.png",
-      "bytes": 459278,
-      "sha256": "1cc36e2a9132ccbf424b230e68e92b03cf137d8791f64c5c0af549150e5eeea9"
+      "bytes": 369145,
+      "sha256": "1b94978146f89336c6e404f65bed855b63419c0cdda809529156408a804c9f91"
     },
     {
       "file": "evidence/T01/joule-chromium-t3.png",
-      "bytes": 451302,
-      "sha256": "2a398d88bdd4766c8fc4745bbf1a0def809d3aba82af632e19c4ef5aa52914fd"
+      "bytes": 365635,
+      "sha256": "b81fbc07e3be0e6b890d14c5c820056b8a220702f70bb10e53e0572775a8e973"
     },
     {
       "file": "evidence/T01/joule-chromium-t6.png",
-      "bytes": 454635,
-      "sha256": "38eb221a5dc6b68ded95a95cc98ee3421bf76fd97e25845aa81090ddfd0c90dd"
+      "bytes": 368076,
+      "sha256": "8b228094c3453815955eef402b58e203a9dfb99adce7590b54c5a707e4875889"
     },
     {
       "file": "evidence/T01/joule-chromium-t9.png",
-      "bytes": 458117,
-      "sha256": "cfdede47684758995c7d096bdbc44d257babdfa9dff2768199549b42ce7bb1f2"
+      "bytes": 368575,
+      "sha256": "5859fa637e67eef4b54af58287eca1c3bf30a9a6e4d915e24cc505ba7c92eb78"
     },
     {
       "file": "evidence/T01/joule-edge-t0.png",
-      "bytes": 397093,
-      "sha256": "79c0e2f1d0e97bd26e678bcba12396fac88d7de82e1d78dcb9485ee123c4cf46"
+      "bytes": 318752,
+      "sha256": "1709e07c4fb57a7511de66729e4d5961a18fd68a93f58adf98615cc4d9aa93af"
     },
     {
       "file": "evidence/T01/joule-edge-t12.png",
-      "bytes": 417143,
-      "sha256": "db3fcd36b4fbd9616fc508cd76bad8a8d01f3f137d747864019843cfc871769e"
+      "bytes": 325741,
+      "sha256": "058b949d7bd1322bf0b859e835a4e3d1eed4f4b9931fea9e974d01a353a1228f"
     },
     {
       "file": "evidence/T01/joule-edge-t3.png",
-      "bytes": 409079,
-      "sha256": "78575b37dd53ffa44e264941078bc2c9f1da63aa38a654e1863580021e8c492c"
+      "bytes": 324023,
+      "sha256": "3ce59a80c4577f98198e63e673a6e618b113e8159df7ceec981d6c9d47eb37ce"
     },
     {
       "file": "evidence/T01/joule-edge-t6.png",
-      "bytes": 412851,
-      "sha256": "754e7795129198f4430dabdaf160d4915df1753a123c895b74933391e5b0d3f9"
+      "bytes": 325810,
+      "sha256": "7eb7ff8515a05ef0e604f3c7fe5c3b9d983bb164746c4b62b3f3bc440ce2355e"
     },
     {
       "file": "evidence/T01/joule-edge-t9.png",
-      "bytes": 415753,
-      "sha256": "ad6fba621577bb53e155aae4c6c05e8182430a17cf4ab308698ecd8df8f61084"
+      "bytes": 326165,
+      "sha256": "5211e5102b93aee68e4f36f60ce5ea6b2b8dceed931c970e5f909c022910a696"
     },
     {
       "file": "evidence/T01/report.md",
@@ -416,8 +386,8 @@
     },
     {
       "file": "evidence/T02/gltf-validation.json",
-      "bytes": 867,
-      "sha256": "cdb47d07ef0bf42aedff9c4307dd30cc351d13261379478e5f63f08dbf6d3bd9"
+      "bytes": 1173,
+      "sha256": "8a6e18f5c48b36c34f0be11d6b77200f238ecabc0c1f76479b41a779a9159466"
     },
     {
       "file": "evidence/T02/report.md",
@@ -691,33 +661,33 @@
     },
     {
       "file": "evidence/T03/e2e-chrome-initial.png",
-      "bytes": 566870,
-      "sha256": "ee0a875392f167ccffd4d34b4c4310e3635bb843a86c6434e5a339c4ed698a1f"
+      "bytes": 473493,
+      "sha256": "1d091648e0a8a8e8c6696211ef040758ad0c84fd5fb78fea9450d186dab22e0d"
     },
     {
       "file": "evidence/T03/e2e-chrome-rotated.png",
-      "bytes": 566610,
-      "sha256": "9c7accc5b7e68a7e5952024adb00bbfffd33b99309f812ffbb45cab1e6c3a5a4"
+      "bytes": 483479,
+      "sha256": "e649e268948eebabae37fbca2ba440ec48ecdafeab92eeeae6648eac5305a724"
     },
     {
       "file": "evidence/T03/e2e-chromium-initial.png",
-      "bytes": 596200,
-      "sha256": "232ae6ab9d40cfa51bbacfa5c72fff58069ca1b09e87960621798a4b42116e72"
+      "bytes": 505475,
+      "sha256": "ef151d939dd5e110ce38b5a899b772a13288808fea77f5cd53f051a0b173162c"
     },
     {
       "file": "evidence/T03/e2e-chromium-rotated.png",
-      "bytes": 556256,
-      "sha256": "390bcb76972d237ff26a0b95bacad9b48099adc539ea3e5f8d58bd57e6cb7145"
+      "bytes": 524194,
+      "sha256": "e14f9f8767d24646d391aba9312354f5bcb1927250dfa8b018b49aec1125ed07"
     },
     {
       "file": "evidence/T03/e2e-edge-initial.png",
-      "bytes": 565516,
-      "sha256": "0cea4ce2f988146e93b5a7fb42b867434077c1c752d2b9bdf6edd85098cf8bf9"
+      "bytes": 459482,
+      "sha256": "81ed6aa5ada3c66824fd12bd6f7576567aba93f25c17ffd5e17a9467b51f9e97"
     },
     {
       "file": "evidence/T03/e2e-edge-rotated.png",
-      "bytes": 515901,
-      "sha256": "e3a03e05bc186bca5ee6e67957f8b0cb6eca34101ae761762bd1bcf9f30fee38"
+      "bytes": 482869,
+      "sha256": "6ddba63747f8d168993e5f37cc1f0ae97fdcd0799fc0c11207c871131e7b9a76"
     },
     {
       "file": "evidence/T03/report.md",
@@ -726,78 +696,78 @@
     },
     {
       "file": "evidence/T04/path-chrome-p0_25.png",
-      "bytes": 587635,
-      "sha256": "f1fb37f51775aab8ad762326b13dc64f1307ad8e93381db390be338c8d32caad"
+      "bytes": 515452,
+      "sha256": "f67768527b30ea6bcf530a0f3809cc4f180c11d79d6b4994c1d3cbb269260451"
     },
     {
       "file": "evidence/T04/path-chrome-p0_5.png",
-      "bytes": 587600,
-      "sha256": "5b972eb7ecfdedd064ac47bc0909f2ce2c6c361d9a09063e0df5b1a4997a2abd"
+      "bytes": 515559,
+      "sha256": "be3a4a6c569246251e48c0d92836b7eccf966746dc753d65a7b5959150565f29"
     },
     {
       "file": "evidence/T04/path-chrome-p0_75.png",
-      "bytes": 587499,
-      "sha256": "ebdfc1dc7e91e4b0eac1a14f982e0d7f04ee73471f25b6fd429cebb2b0f4e2b4"
+      "bytes": 515397,
+      "sha256": "3e12de40ef9b7cee580be9930fa54af113463b4b0da74feabb624be18d1a4b31"
     },
     {
       "file": "evidence/T04/path-chrome-p0.png",
-      "bytes": 587366,
-      "sha256": "f8bc8c1a98756ee8ad805f728e7c20b88ead5dcfe8b1bfdbb7d3b769ced2568e"
+      "bytes": 515286,
+      "sha256": "c06e09ac024b19aea4a1bada863e83289b25aecaa20399a46c1318ebff1c869a"
     },
     {
       "file": "evidence/T04/path-chrome-p1.png",
-      "bytes": 587277,
-      "sha256": "0a14183234fad2ffd2837ab1437b51effaba6722bcf8615b0a0942608e90c9aa"
+      "bytes": 510532,
+      "sha256": "9bcea6611aff3a0084c501daa477ef51037e50249d019e86ef3216796b27e621"
     },
     {
       "file": "evidence/T04/path-chromium-p0_25.png",
-      "bytes": 616713,
-      "sha256": "a9d449e5de5ad102d823691e3647eae95f3414fff24b3cf16a706d781551e20b"
+      "bytes": 548820,
+      "sha256": "6d1b78c67bb9b3c2e172ff2b152b87f38e928b3a79949cab4ad629f046d05551"
     },
     {
       "file": "evidence/T04/path-chromium-p0_5.png",
-      "bytes": 616835,
-      "sha256": "6d74add51afd0fb1621434437f4baba72a3563b09ceaafae3fab1738501026a8"
+      "bytes": 548893,
+      "sha256": "b8f2e6c9423f30665b36acc22d70aefbcd9a5097a7d81a0ef4c9fa8de6aefecd"
     },
     {
       "file": "evidence/T04/path-chromium-p0_75.png",
-      "bytes": 616675,
-      "sha256": "252f9877483a3710bb048dbb50aa78f272ba50c104b992a0e6d1af8c399189f8"
+      "bytes": 548764,
+      "sha256": "cedfda3d3f7c6b797807e7c46c0f84d2625aeb65d2a52b8d3d4c757d7bf91a5a"
     },
     {
       "file": "evidence/T04/path-chromium-p0.png",
-      "bytes": 616605,
-      "sha256": "2578389e121361a74bbd4c556bcb70280b2640271f93d19ecc7c6b712e8a127f"
+      "bytes": 548674,
+      "sha256": "9f0c674a9a4310e03974c138432fe03e88a80bfa048b491423f45409bcdef79e"
     },
     {
       "file": "evidence/T04/path-chromium-p1.png",
-      "bytes": 616555,
-      "sha256": "ce26f5a17ded665f91b5c030bb98b1eb37485eb40c47c41ce68997fe894729e3"
+      "bytes": 543757,
+      "sha256": "9da7d599c1a45987061aa674c492876b6971ca0865d5ffe66f00664dc1c14032"
     },
     {
       "file": "evidence/T04/path-edge-p0_25.png",
-      "bytes": 586352,
-      "sha256": "d094bfdd2e3519f9f2371c5cb14034993bb018f6efae90eb7fca5f30b89d8034"
+      "bytes": 515467,
+      "sha256": "2e6ae99e21da478a128f5e80aeaa03dcaaf73a6b07a2ab461519ab90ed1f873f"
     },
     {
       "file": "evidence/T04/path-edge-p0_5.png",
-      "bytes": 586387,
-      "sha256": "84b5fb24b0fda86089a710c6f85154a3e350ca634eb3cc5b8772511dcb79ab97"
+      "bytes": 515512,
+      "sha256": "038dbf5a72593d51924028f6cf4e351bd91bd4e0fa36405ece3129721148c899"
     },
     {
       "file": "evidence/T04/path-edge-p0_75.png",
-      "bytes": 586291,
-      "sha256": "bcaf3d3ef3f70d81df0c185aa7a26f39e2001aebd1b536829d14f6fd3dee4d78"
+      "bytes": 515415,
+      "sha256": "9df9da2c21b050d6640bc9172e58d2522ea93f062080ec9e870a525fab0a6c39"
     },
     {
       "file": "evidence/T04/path-edge-p0.png",
-      "bytes": 586113,
-      "sha256": "13df0e66024f63513b8554e82eb7357c36e6a612edd14c695e90c884ba7f4279"
+      "bytes": 515285,
+      "sha256": "ca67691feecdde17ce8a17951b6f8b7f4cf5a288c613fcafa4d97b742a8a4693"
     },
     {
       "file": "evidence/T04/path-edge-p1.png",
-      "bytes": 586056,
-      "sha256": "3d3f990b1ef739a1661e11ef8d197cf09dfc1efadc9a85f63c5f1a9b51716b75"
+      "bytes": 510541,
+      "sha256": "0258238a0aea75f8a6853bd4c3abd1ee126e65ac8aa606837667e75c0a4e6f75"
     },
     {
       "file": "evidence/T04/report.md",
@@ -806,18 +776,18 @@
     },
     {
       "file": "evidence/T05/motor-chrome.png",
-      "bytes": 515233,
-      "sha256": "1c4ae2f2d8f060f0ab4d49397c543c880a76a72ce9264fee24b575013ad09f18"
+      "bytes": 487549,
+      "sha256": "88665e494594f24e72ceb9385aaa4c7d3a4fd7c9da0291d339d3b37cc140101b"
     },
     {
       "file": "evidence/T05/motor-chromium.png",
-      "bytes": 496121,
-      "sha256": "ca4801a4038b66a79f120ed9f36fd80008f249d4353cc2eada45676f6f10b70b"
+      "bytes": 468256,
+      "sha256": "f4c936752e3462c38b2fbad9c424dcf82ef0d652ba96e9682abe7bb7200f4fe2"
     },
     {
       "file": "evidence/T05/motor-edge.png",
-      "bytes": 515978,
-      "sha256": "eb7b30f50afc8a590adb84427cb299b4debb3820d6e93930d19938077c86e782"
+      "bytes": 487549,
+      "sha256": "88665e494594f24e72ceb9385aaa4c7d3a4fd7c9da0291d339d3b37cc140101b"
     },
     {
       "file": "evidence/T05/report.md",
@@ -826,78 +796,78 @@
     },
     {
       "file": "evidence/T06/compare-chrome-p0.25.png",
-      "bytes": 388283,
-      "sha256": "a1e958b81c15003c712eab8fdadd5cd19d32af781d9e490aa0224410fb6e35fd"
+      "bytes": 381105,
+      "sha256": "1ba4ccd7800ae6e7814c21c43a5eed4afb5ff2af0a2b0754b312c2c28aa58c5a"
     },
     {
       "file": "evidence/T06/compare-chrome-p0.5.png",
-      "bytes": 388454,
-      "sha256": "2b52dcc76e1d655dec095ec49d6ffce37c8b32aa66b6a8eb7b3e9996af99f67b"
+      "bytes": 381272,
+      "sha256": "0836346a9d22a5cd59e2799ba114ac923d964f9b58ea8b0e077df7abe350f67f"
     },
     {
       "file": "evidence/T06/compare-chrome-p0.75.png",
-      "bytes": 388417,
-      "sha256": "aa86e47de4cd8e7e9b715ce863c10a587dd93d8a01e8e17d71f3e33491735647"
+      "bytes": 381229,
+      "sha256": "7f9849683bd5aca3e18f72c719b23fb342e146233802659bf3611f9222980068"
     },
     {
       "file": "evidence/T06/compare-chrome-p0.png",
-      "bytes": 387568,
-      "sha256": "82c86a747f24c089da9c9f9ea6792fb1e21e239ea5ed1abe7fc5d22f409fc95f"
+      "bytes": 380401,
+      "sha256": "cfafcc0340d03b29aa3bc89207d831d8af141a1db9f7daccfc2313a6bccb8b03"
     },
     {
       "file": "evidence/T06/compare-chrome-p1.png",
-      "bytes": 387464,
-      "sha256": "3d2f263d81bfd51f6e6463fec4ceadd2548ef3feb7b391608279dca50af4fe65"
+      "bytes": 380314,
+      "sha256": "bb1d06cba57cb02333778d35f2f7868fbb8aa70b9b120da5dc51f9cd9e78c3f1"
     },
     {
       "file": "evidence/T06/compare-chromium-p0.25.png",
-      "bytes": 455001,
-      "sha256": "d94de141f1491eae4eb6035ae6d3fbfc01da41889b7662d924cbd66015a63deb"
+      "bytes": 448397,
+      "sha256": "9054645089a9ed8f462490e5d99eb2e8e2bf8c52ca0455583019d9e0a03c2039"
     },
     {
       "file": "evidence/T06/compare-chromium-p0.5.png",
-      "bytes": 454522,
-      "sha256": "88493feaf71bfe4d50a3cee06b6556c957d910dd2acb6cc6c22c273b0ac84565"
+      "bytes": 447903,
+      "sha256": "886ad655e612c3993fc72cb99ff852b48735b1dedbdeba3ac00c2b7562c2e224"
     },
     {
       "file": "evidence/T06/compare-chromium-p0.75.png",
-      "bytes": 454397,
-      "sha256": "2f494a9fa1b745cec0f39115bcc2f0589672b2aaa0a1f038074f937048341240"
+      "bytes": 447754,
+      "sha256": "a71b74b8314f6eff08e8daf60359cb19da88ebb20680d9f7491a2135cf5d486e"
     },
     {
       "file": "evidence/T06/compare-chromium-p0.png",
-      "bytes": 456194,
-      "sha256": "c5e0fe4c17e8be3847403cc5b0d1de0dbb32a3955826f6f4e5d1c13d8447009b"
+      "bytes": 447572,
+      "sha256": "ee67f9c5698710219ce22ec8f618fa671bfdbaefbc15f5aaf3d53ad955f43f08"
     },
     {
       "file": "evidence/T06/compare-chromium-p1.png",
-      "bytes": 453477,
-      "sha256": "95bfcacd4e558951bafec1e07d9129fb5711042c52e2e714307351a3d980eddd"
+      "bytes": 446810,
+      "sha256": "55b5bc96f1fabbd9484e56314f8c1bc33286606844ffb292c713c9c3f40dca15"
     },
     {
       "file": "evidence/T06/compare-edge-p0.25.png",
-      "bytes": 388283,
-      "sha256": "a1e958b81c15003c712eab8fdadd5cd19d32af781d9e490aa0224410fb6e35fd"
+      "bytes": 381105,
+      "sha256": "1ba4ccd7800ae6e7814c21c43a5eed4afb5ff2af0a2b0754b312c2c28aa58c5a"
     },
     {
       "file": "evidence/T06/compare-edge-p0.5.png",
-      "bytes": 388454,
-      "sha256": "2b52dcc76e1d655dec095ec49d6ffce37c8b32aa66b6a8eb7b3e9996af99f67b"
+      "bytes": 381272,
+      "sha256": "0836346a9d22a5cd59e2799ba114ac923d964f9b58ea8b0e077df7abe350f67f"
     },
     {
       "file": "evidence/T06/compare-edge-p0.75.png",
-      "bytes": 388417,
-      "sha256": "aa86e47de4cd8e7e9b715ce863c10a587dd93d8a01e8e17d71f3e33491735647"
+      "bytes": 381229,
+      "sha256": "7f9849683bd5aca3e18f72c719b23fb342e146233802659bf3611f9222980068"
     },
     {
       "file": "evidence/T06/compare-edge-p0.png",
-      "bytes": 389049,
-      "sha256": "6bedaa5c569added1b1f52f4b1a1a3334f623285494c2336d65ef107fd7a0e72"
+      "bytes": 380401,
+      "sha256": "cfafcc0340d03b29aa3bc89207d831d8af141a1db9f7daccfc2313a6bccb8b03"
     },
     {
       "file": "evidence/T06/compare-edge-p1.png",
-      "bytes": 387464,
-      "sha256": "3d2f263d81bfd51f6e6463fec4ceadd2548ef3feb7b391608279dca50af4fe65"
+      "bytes": 380314,
+      "sha256": "bb1d06cba57cb02333778d35f2f7868fbb8aa70b9b120da5dc51f9cd9e78c3f1"
     },
     {
       "file": "evidence/T06/report.md",
@@ -906,18 +876,18 @@
     },
     {
       "file": "evidence/T07/frame-hashes.json",
-      "bytes": 492,
-      "sha256": "15ef8ba70c6046dad6cb54c4bba50af1e1426823b285de8e10e964f465350f92"
+      "bytes": 691,
+      "sha256": "60763a43b05f562b77fd8bf6c6b704c4aa976c847471685c81a61e7b46a12e59"
     },
     {
       "file": "evidence/T07/media-export.json",
-      "bytes": 3339,
-      "sha256": "8b66eb1ba43fa4ee8d73f78538034d0cbaab891db9f5f82074670801105192bb"
+      "bytes": 391,
+      "sha256": "884bbd14c78a3b696e043af3f8e2ccbc2189a63a0b46728c73a039c183ab0345"
     },
     {
       "file": "evidence/T07/report.md",
-      "bytes": 1242,
-      "sha256": "f106ea7dd3a99d0549a58273fc0bede4b3b89c15db1eb563f5e0b8ce07f43f6e"
+      "bytes": 1658,
+      "sha256": "b2070e70126f67f5a4a0f5d7740aa2be63b077bc58376849f8509970db300277"
     },
     {
       "file": "evidence/T08/acceptance-2026-11-06T17-27-48-107Z/gpu-info.json",
@@ -1126,23 +1096,13 @@
     },
     {
       "file": "package.json",
-      "bytes": 1501,
-      "sha256": "cdaaaec66cbf46f497187453e75e2df6256f571b52afbcbeadd8c1dafcc26935"
-    },
-    {
-      "file": "packaging/launcher.ps1",
-      "bytes": 2916,
-      "sha256": "5abe45fb700b5cd2a33dbc7f8a4c26e6ab565cbd36a3469765b2dbc55c8ae1d0"
-    },
-    {
-      "file": "packaging/启动课堂演示.cmd",
-      "bytes": 227,
-      "sha256": "9485a69feca6321ff260e5343cde19852cf6b85e2343c1b2e1edb62493191562"
+      "bytes": 2252,
+      "sha256": "57d922f9abb0a71f8b61ac4432e7488593d98890dc1a9564f3ddc85b95996dd1"
     },
     {
       "file": "playwright.config.ts",
-      "bytes": 1998,
-      "sha256": "979ceb88f91a75ae3cb53f888fb349c33b645de8594f26781e2a5139536cb858"
+      "bytes": 1948,
+      "sha256": "305063c177276aabc9adeb0a3ceea38cf4c6b2a22b6e626b868ccfac941b8017"
     },
     {
       "file": "pnpm-lock.yaml",
@@ -1151,8 +1111,8 @@
     },
     {
       "file": "prompts/00_总控启动提示词.md",
-      "bytes": 2171,
-      "sha256": "5b79a498e86d8ad030698c29fc7783738d4a1f8b56a14bcb7f523201fa999cef"
+      "bytes": 2248,
+      "sha256": "61461fbe73150b77fd7490d83bd1848e1b4d58ced0e524bd554f37a7fc66066d"
     },
     {
       "file": "prompts/01_给3D建模Agent.md",
@@ -1161,8 +1121,8 @@
     },
     {
       "file": "prompts/02_给二维动画Agent.md",
-      "bytes": 585,
-      "sha256": "c1c1a2121b3d42d84d1c97a249550573102d7745eb4b21fabc264c00096f4fab"
+      "bytes": 692,
+      "sha256": "1f0fdd924a12178e78547fe51dfe6d24f691c7ac2a965719557314b7af6e6841"
     },
     {
       "file": "prompts/03_给独立QA审查Agent.md",
@@ -1171,13 +1131,13 @@
     },
     {
       "file": "prompts/04_给集成与发布Agent.md",
-      "bytes": 657,
-      "sha256": "3a9081d5d6026ab0bb74913e60a5739c2ee8d15c2ea02e3423128dc1365a1f55"
+      "bytes": 954,
+      "sha256": "99e77d2ba4567534d6ae12083f98cb0b3cb00a91c4b0734192cb5ea81d15038c"
     },
     {
       "file": "README_先读我.md",
-      "bytes": 1880,
-      "sha256": "a3f88b0c1ba2bdaec5e8a828958774cf4f7bdf8137860aadda72c6539e6015a6"
+      "bytes": 4319,
+      "sha256": "71d71a062c12ac319f69f1b7e4aa9f0c7ee2b0a91c7dd09565a4e65e5c677680"
     },
     {
       "file": "references/legacy/电流热效应原理模拟动画.html",
@@ -1456,8 +1416,13 @@
     },
     {
       "file": "scenes/electricity/dc-motor/scene.json",
-      "bytes": 2160,
-      "sha256": "0d672b1c63b2208d9b989da234dc407269207a15de9bfd1c493e856bb3cbe87c"
+      "bytes": 2184,
+      "sha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e"
+    },
+    {
+      "file": "scenes/electricity/joule/scene.json",
+      "bytes": 1790,
+      "sha256": "f74d246329b28622ca4d7e4d188937c6fc3cb35e6f04666e8cfcea38c8360b38"
     },
     {
       "file": "scenes/electricity/rheostat/scene.json",
@@ -1471,8 +1436,8 @@
     },
     {
       "file": "src/App.tsx",
-      "bytes": 3730,
-      "sha256": "7cdd99cd98567a02cab3a58db455a730f34530dfcb78a870a42e1cd25f78bfa2"
+      "bytes": 4620,
+      "sha256": "63c19aa39ec6208647ac029d970214c9c06b691448ee5311a1575efa48f53eca"
     },
     {
       "file": "src/contracts/scene-manifest.test.ts",
@@ -1480,14 +1445,29 @@
       "sha256": "3de30043299634d40c65f44c26806d1bbdd367a1431d3805a4248423a967942e"
     },
     {
+      "file": "src/contracts/shot-plan.test.ts",
+      "bytes": 4450,
+      "sha256": "c1c5546884824a1fb5a2eed655f88018305c9a9eb7351297b2ae664cb38e74eb"
+    },
+    {
       "file": "src/domain/dc-motor.test.ts",
-      "bytes": 1568,
-      "sha256": "49109f175176def3f6440ab06c7c3aee11e707b50f3aee8806bd6d8b0ad854c1"
+      "bytes": 1854,
+      "sha256": "5f331c5bfff1c82df156403a87921dbea6bf20096a7621d8722a61df5e74bef6"
     },
     {
       "file": "src/domain/dc-motor.ts",
-      "bytes": 4515,
-      "sha256": "8c9d97b01d9a63aa22afccf773512ad86e657ffd059f9a150623b86b3c8f3b8c"
+      "bytes": 4683,
+      "sha256": "310e5b22fd0934976d64d3badeaa4f2e77a0db792cc5a812f2ea8491cbcbe494"
+    },
+    {
+      "file": "src/domain/easing.test.ts",
+      "bytes": 1215,
+      "sha256": "a0ad959dfdb36a430e1fe58f2701fb7848c936b3684a8b027f68bc023248d023"
+    },
+    {
+      "file": "src/domain/easing.ts",
+      "bytes": 1025,
+      "sha256": "91b925a3e729d829bff7fa7201b795803bcfad276dda309411b48ac8c93f1791"
     },
     {
       "file": "src/domain/joule.test.ts",
@@ -1536,18 +1516,18 @@
     },
     {
       "file": "src/render/HelixCanvas.tsx",
-      "bytes": 13702,
-      "sha256": "5a34a176695245d27c79067e574a2217b6ee391a5d6117b2a306428d0f6570a4"
+      "bytes": 14183,
+      "sha256": "214aa7beaa26d8e0656a6d89e50e274671705f6a993f87e27f943dd44e9df836"
     },
     {
       "file": "src/render/JouleCanvas.tsx",
-      "bytes": 2439,
-      "sha256": "0b1ba005fef4de6552a4e798e8349f0859d407f4e257286f27ea4a78cb6c5b89"
+      "bytes": 4846,
+      "sha256": "52602ae609f1f70be2706fe2837f39c94d4c8fd27c103a2dd9299b414672a412"
     },
     {
       "file": "src/render/MotorCanvas.tsx",
-      "bytes": 6330,
-      "sha256": "6bc5da913db74e311c5d7b76aa7dc1f3a2bcf43047dfc6cd6e4870e4ec61dac2"
+      "bytes": 7408,
+      "sha256": "bafe56a45a30ec53e618a2c0adc83eb470f42c9c0ad7f6617873271f7183c1bd"
     },
     {
       "file": "src/render/renderEvidence.test.ts",
@@ -1558,11 +1538,6 @@
       "file": "src/render/renderEvidence.ts",
       "bytes": 2936,
       "sha256": "5735b0229f2abab2cbea499c6aea2072ac4509469b5047f8a53a5780cacbf875"
-    },
-    {
-      "file": "src/runtime/scene.ts",
-      "bytes": 972,
-      "sha256": "54758144351ed4aff653f18ae88c43a44cb0294cb637366cdc112933e8cb3178"
     },
     {
       "file": "src/runtime/teachingClock.test.ts",
@@ -1581,23 +1556,23 @@
     },
     {
       "file": "src/scenes/JouleLesson.tsx",
-      "bytes": 5137,
-      "sha256": "99b0c877f185076e507d2f69f508dbe53bf32f1055fb0730e349179dad57dec1"
+      "bytes": 5897,
+      "sha256": "c53d6a3bdca23d629f45a8a2509cfba00f8742072a70ae8589fb64fec38e923f"
     },
     {
       "file": "src/scenes/manifest.ts",
-      "bytes": 2624,
-      "sha256": "1560b760932738c99abae596344b4ceeac49d80619341a5836cce3209e13a3fc"
+      "bytes": 3940,
+      "sha256": "ae8fb35b332e605d692ded6705d937761c628108c62a93651c42a9922fcc8f3c"
     },
     {
       "file": "src/scenes/MotorLesson.tsx",
-      "bytes": 6684,
-      "sha256": "f948ad6d6f1ecd67695fa5c50422431ea37b1a892b482d8e745a9015543acb11"
+      "bytes": 6833,
+      "sha256": "e72246abf3e289e13c881e2fe454b1aefae4aa47277decb425783d6c7157068e"
     },
     {
       "file": "src/scenes/RheostatLesson.tsx",
-      "bytes": 17518,
-      "sha256": "b85bc09d021207915404190dbdfb90f0d835e30789a385016c6dfe9025e28fa2"
+      "bytes": 18549,
+      "sha256": "730a7d9920de2ac83697f7a8aedad8082504e814e5eee4ed5fa9cd66f97ab2f2"
     },
     {
       "file": "src/scenes/WireDiagram.tsx",
@@ -1606,8 +1581,8 @@
     },
     {
       "file": "src/styles.css",
-      "bytes": 17221,
-      "sha256": "cbe12b53024b0c755516cddfd6c603c70fada6d96b606200791431fa91d26302"
+      "bytes": 20789,
+      "sha256": "2bbbcd8f733d806663d991c8dfa7a98fc94d33b9fe81e3b2ca56b706d46025cc"
     },
     {
       "file": "src/ui/ErrorBoundary.test.tsx",
@@ -1616,18 +1591,13 @@
     },
     {
       "file": "src/ui/ErrorBoundary.tsx",
-      "bytes": 2195,
-      "sha256": "966be21f4d14f10195ea3238f33a06b28dec19871727d01534cb010648fdf862"
+      "bytes": 2127,
+      "sha256": "001135c8f5e65e9c0efaa959cacfe11e5d4360fc84792d884b447d9eba835756"
     },
     {
-      "file": "src/ui/useFullscreen.ts",
-      "bytes": 2824,
-      "sha256": "2b00ba5e716f5e9097446f8640900c03978d39e6298c4adfbfa75af7bcfcf4df"
-    },
-    {
-      "file": "src/ui/useKeyboardTransport.ts",
-      "bytes": 2282,
-      "sha256": "d44c7d761faac9a58fff565364a2f02a700bc1dac2c89122a25a3209909df91f"
+      "file": "src/ui/StageFrame.tsx",
+      "bytes": 1428,
+      "sha256": "7eec56b96beb03ac4947e5fe7da7beede80f692a756f760556e4d79fad0a4bf2"
     },
     {
       "file": "src/ui/Watermark.test.tsx",
@@ -1636,8 +1606,13 @@
     },
     {
       "file": "src/ui/Watermark.tsx",
-      "bytes": 1954,
-      "sha256": "707bf5a6234e9cf1aecf7b46ab783d539ea843a2f7c7d61cc826ce56b6e25f21"
+      "bytes": 1449,
+      "sha256": "dbb2d9bea590c28fdfa714e11f56290c12c071bd16b3cce943469c5ba16c12e0"
+    },
+    {
+      "file": "src/ui/watermarkStore.ts",
+      "bytes": 1825,
+      "sha256": "72ab3ffddaf8fcbb7db9b583bbcdb3daf694802f3f75da6e3ffa37ab300f9896"
     },
     {
       "file": "src/vite-env.d.ts",
@@ -1645,84 +1620,249 @@
       "sha256": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5"
     },
     {
+      "file": "storyboard/animatics.json",
+      "bytes": 174,
+      "sha256": "92d97ccd5989a4f4acb2917445b1e397658b1acba8d4f1b609cc8484b3a373f1"
+    },
+    {
+      "file": "storyboard/animatics.schema.json",
+      "bytes": 1919,
+      "sha256": "3b463fde2999090dd6cb54fc413ca254dc67a423adbc25425ead214f1162b112"
+    },
+    {
+      "file": "storyboard/animatics/dc-motor-animatic.mp4",
+      "bytes": 174080,
+      "sha256": "f8ad279b94e383425c27d606fa901d1d6092ce5ac1cb913c2ebefa12d2725761"
+    },
+    {
+      "file": "storyboard/animatics/joule-animatic.mp4",
+      "bytes": 304560,
+      "sha256": "dd8f8f9ae29e6dca525d0038df51dba19c179d50dcd148b056716135d041b2c2"
+    },
+    {
+      "file": "storyboard/animatics/rheostat-animatic.mp4",
+      "bytes": 31414,
+      "sha256": "4230d8e76a3979dac5467bd751c05459952f90d3e258d07c353baba9f8863a66"
+    },
+    {
+      "file": "storyboard/contact-sheets/dc-motor.svg",
+      "bytes": 4601,
+      "sha256": "8263f2bf1aedd162fc0589416d9d176e49d6a24dce83f92672f54175bf5d2746"
+    },
+    {
+      "file": "storyboard/contact-sheets/joule.svg",
+      "bytes": 3851,
+      "sha256": "a767c1d56b321dfbf0b18125f0d9c8d666ab2f5ad506079d4460e8e724d54246"
+    },
+    {
+      "file": "storyboard/contact-sheets/rheostat.svg",
+      "bytes": 5897,
+      "sha256": "f6c4076ba17942bd21a08d001043f900dd69b27ec3e6d3d41febfb65b41ce8d7"
+    },
+    {
+      "file": "storyboard/dc-motor.keyframes.json",
+      "bytes": 3215,
+      "sha256": "a4ce3fcb84b99ab078b4da7caba83f4bec7304162a069110c8d7c0b11510ebe1"
+    },
+    {
+      "file": "storyboard/joule.keyframes.json",
+      "bytes": 2418,
+      "sha256": "29c3c328195bc562cf869976fbb6d4e55dad1d05b14c87d65fc98dd3f54bd539"
+    },
+    {
+      "file": "storyboard/README.md",
+      "bytes": 5199,
+      "sha256": "cea4b4f51820d8f619c2759297fb61751091b02bbdfcc0d7d56cf66504acfacc"
+    },
+    {
+      "file": "storyboard/renders/dc-motor/motor-01-start.png",
+      "bytes": 575871,
+      "sha256": "521d87471e6d51e45e4c861893eefad3cad28c78b1da46587d0259fab8aea097"
+    },
+    {
+      "file": "storyboard/renders/dc-motor/motor-02-commutator-gap.png",
+      "bytes": 578574,
+      "sha256": "61581317f5d10380231fce7eb350ae290f7b7762ef3b600b36069a82ffce2e16"
+    },
+    {
+      "file": "storyboard/renders/dc-motor/motor-03-no-commutator-balance.png",
+      "bytes": 603530,
+      "sha256": "11745a127f98685cb9d4a49ca0fc418fc84548f4f6e833146e6da85cada4eacb"
+    },
+    {
+      "file": "storyboard/renders/dc-motor/motor-04-manual-swap.png",
+      "bytes": 578745,
+      "sha256": "07e01ac248729b7da9b572e2e8d9ce9e1ada2952978c86be8bc3e81af1d837a3"
+    },
+    {
+      "file": "storyboard/renders/dc-motor/motor-05-reverse-both.png",
+      "bytes": 600786,
+      "sha256": "21d9f1cf2a1067a2a683dcdba6ba152f2a12c11657c5452dfccfe5dda3325e95"
+    },
+    {
+      "file": "storyboard/renders/dc-motor/motor-06-end.png",
+      "bytes": 639744,
+      "sha256": "a2fd1f0fc0277ad3dc9bfabb3a448613b8841e75e31af8e1af9f1351a2816a3e"
+    },
+    {
+      "file": "storyboard/renders/joule/joule-01-start.png",
+      "bytes": 130943,
+      "sha256": "4fc8d3f450fa9e6b202e4bc87f2147a2489ac38943d685f5bd19dd462629d0f4"
+    },
+    {
+      "file": "storyboard/renders/joule/joule-02-mid-baseline.png",
+      "bytes": 154080,
+      "sha256": "214df6dee1491c22ac5f8b472c0604916f3d1bbb80fcd84790d98d447e53ff37"
+    },
+    {
+      "file": "storyboard/renders/joule/joule-03-param-current.png",
+      "bytes": 156814,
+      "sha256": "c01d3d4d2316f4ab59aa1d8135871f2ad495255af74d140fe08644a2ab742c8f"
+    },
+    {
+      "file": "storyboard/renders/joule/joule-04-param-resistance.png",
+      "bytes": 154319,
+      "sha256": "2d56ba2b702f4482811f7cc344d6fe190fafbeb50a034d9f52871ce87574a81e"
+    },
+    {
+      "file": "storyboard/renders/joule/joule-05-end.png",
+      "bytes": 155200,
+      "sha256": "ef0c50a1083396971385d6f9ebcc7d48cd7b21540d46621e3793edd3d031cfbf"
+    },
+    {
+      "file": "storyboard/renders/rheostat/rheo-01-start.png",
+      "bytes": 506369,
+      "sha256": "4fd1568f6065b2d9338c3af2113e7da0b1ceb6b1118705ee8096657bda8e6653"
+    },
+    {
+      "file": "storyboard/renders/rheostat/rheo-02-contact-quarter.png",
+      "bytes": 513611,
+      "sha256": "99a7776cdc50b1b84b571b511ca055b59b5fcea6e9f99fb8bef8f479664d5d90"
+    },
+    {
+      "file": "storyboard/renders/rheostat/rheo-03-occlusion-back.png",
+      "bytes": 517620,
+      "sha256": "f67fd705676ca94cbd8bfc0199ea29e42bb2c7bcc666df01adcf6a9af0de9721"
+    },
+    {
+      "file": "storyboard/renders/rheostat/rheo-04-contact-three-quarter.png",
+      "bytes": 521850,
+      "sha256": "3fb8c358e0ec95016537c6ba238ce866bd4f5a58c192e65db6471c851c4dbf73"
+    },
+    {
+      "file": "storyboard/renders/rheostat/rheo-05-reversal-bc.png",
+      "bytes": 520603,
+      "sha256": "864f428ba6aa6ac21424e34690c58c1b57b420bf5a5859752c9eee3e600f0f94"
+    },
+    {
+      "file": "storyboard/renders/rheostat/rheo-06-phase-ab.png",
+      "bytes": 524947,
+      "sha256": "7d6cada63abda4a16675b78b51bba90a8b63fec5e9b2ebfede34ba02e6481898"
+    },
+    {
+      "file": "storyboard/renders/rheostat/rheo-07-explanation-short.png",
+      "bytes": 496874,
+      "sha256": "9cefbdf05238162e95f7502edaefd312163d1c013bf8fb9bf7221b61856fa17b"
+    },
+    {
+      "file": "storyboard/renders/rheostat/rheo-08-end.png",
+      "bytes": 524368,
+      "sha256": "5bad5bb57af890e271c4bdea1a3cfab7094c9365dee46f42a55e17abafe8e50f"
+    },
+    {
+      "file": "storyboard/REVIEW.md",
+      "bytes": 1130,
+      "sha256": "db602630b604f60eacf520b1df9ed849b71e285ca6a5e368df265fa21553035a"
+    },
+    {
+      "file": "storyboard/rheostat.keyframes.json",
+      "bytes": 4740,
+      "sha256": "8fd1a64297c20f6ffe8207d4bd8130f35eb00ab7e467e9a2b3a849118fdafeb4"
+    },
+    {
+      "file": "storyboard/shots.json",
+      "bytes": 3579,
+      "sha256": "a4a4508bcf9c8d9c86fc19018750420964d499fe136e8a0e7bc9b87c133e7b34"
+    },
+    {
+      "file": "storyboard/shots.schema.json",
+      "bytes": 6714,
+      "sha256": "2b7ea6cd13be927613f437e17bd6de0cfdb71b7549b2df9baf533e5aff8603f7"
+    },
+    {
+      "file": "storyboard/storyboard.schema.json",
+      "bytes": 5977,
+      "sha256": "58ead1f0359441a763baea911d7589a0b1897bdce4e3582494a7e4fe5ff2eeae"
+    },
+    {
       "file": "tasks/T00_仓库初始化与健康基线.md",
-      "bytes": 2122,
-      "sha256": "a227e1bf627fb57a9ec4876afb7ffedf19f79a9ee06812ea2f93d9de227a246f"
+      "bytes": 2170,
+      "sha256": "8f1d80f7142fea87a7e14bfcc7c26be3fae323dd643539a18388119bb06a5422"
     },
     {
       "file": "tasks/T01_焦耳定律二维迁移.md",
-      "bytes": 1320,
-      "sha256": "e637a3405885cb424029bad2cf91821e7af7f007a11341056c7211d72ab007cf"
+      "bytes": 1552,
+      "sha256": "c3acdc8185ac6631e14c23c4a8eb8301ea173a376752ebac0364eed94a680f43"
     },
     {
       "file": "tasks/T02_变阻器Blender高仿真资产.md",
-      "bytes": 2238,
-      "sha256": "4fd7e6a1e5711f6488961e4f796821107e453ff059547c25b6c741afc22fb5c3"
+      "bytes": 2469,
+      "sha256": "08e3718dd7fb60bdff001d2f00d7fb7f775846a5a99fa712334a9db39c5ec99f"
     },
     {
       "file": "tasks/T03_真实WebGL首帧验收.md",
-      "bytes": 1701,
-      "sha256": "ae1782e2a8d63899bb3c553575fda99eea043e1c62b55477932a464d241a8e0e"
+      "bytes": 1672,
+      "sha256": "fed18fc5ae539c0208861ad8569810b695abc7f7979c1b1ac2777d8a50ef8e28"
     },
     {
       "file": "tasks/T04_螺旋路径透明与小人.md",
-      "bytes": 1347,
-      "sha256": "a8fb9b27427aeb773d222f4a8dc585f3ee78d84660363855aa933915286a81bf"
+      "bytes": 1463,
+      "sha256": "edccf309268733436fdab3b9aab8993a3e5f7d5af1531b2b1e5316917fb0b2cd"
     },
     {
       "file": "tasks/T05_直流电动机迁移.md",
-      "bytes": 1114,
-      "sha256": "90146c3b54596ff2b20cad3b47a6afccaac1dad9bf0e58da9fca2482a484a5a7"
+      "bytes": 1308,
+      "sha256": "5f6949c322ddc579415bebf0ee00649cea62183333a0a7b59f0104abefdc8478"
     },
     {
       "file": "tasks/T06_六接法与四格总结.md",
-      "bytes": 1366,
-      "sha256": "5e4a7d38fbc684ad183e3341ff847d28b40cd5f3b575f4505507143b2dafc8cf"
+      "bytes": 1526,
+      "sha256": "a8c57906d16afccee78e2dd0f3cef48dfc185833d16ab992531850d024e54c52"
     },
     {
       "file": "tasks/T07_输出可复现媒体.md",
-      "bytes": 1244,
-      "sha256": "d452542762d81f69e9b9e70eb910ca41ac0f8179c1a0cf1b820a271107325105"
+      "bytes": 1507,
+      "sha256": "016d5a5b375011d4dbd3fc17bc08c47b31daa22818e7d08e5bc94f15f9d8bd46"
     },
     {
       "file": "tasks/T08_动画成品与预览包发布.md",
-      "bytes": 1203,
-      "sha256": "a60121b9fa8d7d7f09839002c6d924a00d03191bdae026cb5cf6982519491779"
+      "bytes": 873,
+      "sha256": "2802f3bfba5e5b24a0b67f20b1ba97a24fe3b6e8f143a78839a2474cdf5eb1dc"
+    },
+    {
+      "file": "tasks/T09_动画舞台与镜头合同.md",
+      "bytes": 822,
+      "sha256": "779a1d8af6d68b8d1376cd85de7a80fe433fb9d325947281f418eaba0ecdaaa0"
+    },
+    {
+      "file": "tasks/T10_关键帧与Animatic门禁.md",
+      "bytes": 828,
+      "sha256": "83c895b474ce90288abcfe4e2532edf321ceb4dd2c73e1209bedf6852b52e784"
+    },
+    {
+      "file": "tasks/T11_三场景复拍与定版.md",
+      "bytes": 1491,
+      "sha256": "d79d52594b393bdf567f65f3a1e48be1dc03eb07d3b250937cb17971cd707c88"
     },
     {
       "file": "tests/e2e/baseline.spec.ts",
-      "bytes": 16522,
-      "sha256": "8e09cf8a2ecf274c72eb4b8ca7e3d32f9f3584f0d1e6d40d75739cfdb76bd9c0"
+      "bytes": 13512,
+      "sha256": "ae99023953c5276000102e5d9c3bd3a978b88e57dceb5154981b350c0cee4c0f"
     },
     {
       "file": "THIRD_PARTY_NOTICES.md",
       "bytes": 1846,
       "sha256": "e9c8b5730f6e61292ce3f9426d4fc5c87adaf3bbb78d423ee5bb648b18ef838b"
-    },
-    {
-      "file": "tools/acceptance/check-offline-controls.mjs",
-      "bytes": 8143,
-      "sha256": "605869da2c784501eff24eaba3c9f8881ea3cd0befe8726691fe7d1155f792b6"
-    },
-    {
-      "file": "tools/acceptance/check-offline-package.mjs",
-      "bytes": 3493,
-      "sha256": "7a5daf8e32a5947bcf72b5ba7202c8168b9618d8d4ecf32673cb62102e847b5f"
-    },
-    {
-      "file": "tools/acceptance/README.md",
-      "bytes": 1812,
-      "sha256": "5852624b12a5c98f5a13e97451beb7b3a5ecd45def37105309db2af14f41b853"
-    },
-    {
-      "file": "tools/acceptance/run-g2-acceptance.mjs",
-      "bytes": 10466,
-      "sha256": "88fbf993aa95bebf887fc24fb03a77051ea9b1371aee65931eb8c7ce969b1efa"
-    },
-    {
-      "file": "tools/acceptance/run-offline-package.ps1",
-      "bytes": 4910,
-      "sha256": "ceed85e61f31bc6d3e4a6183d57b2e0124b5ea956cfde1bf49233991b46b6e99"
     },
     {
       "file": "tools/blender/build_rheostat.ps1",
@@ -1751,23 +1891,43 @@
     },
     {
       "file": "tools/media/export-all.mjs",
-      "bytes": 7702,
-      "sha256": "67a23d278a5ed8c1e4114deca21554fe11c755ffee9922ce3692850ef3736681"
+      "bytes": 17546,
+      "sha256": "784410ee7de1aace06bf0afe4382b73d1084da7d6fac529ea7918c8b3773fdc9"
     },
     {
       "file": "tools/models/validate-rheostat.mjs",
-      "bytes": 1399,
-      "sha256": "8193bef0be739eb2b85b890fb3ac8c2c4388a639c52a293674aa353db3130855"
-    },
-    {
-      "file": "tools/package-offline.ps1",
-      "bytes": 3644,
-      "sha256": "f13bb6946bda995bdd9c0a07cc9db4700780fa9169b5471893b48e844a664c56"
+      "bytes": 2908,
+      "sha256": "83c2f9ae07dd575f788d4f7a03b62d8bdd949f9a36374eec531ee883cc35b42e"
     },
     {
       "file": "tools/rebuild-integrity-manifest.mjs",
-      "bytes": 2200,
-      "sha256": "120601fbd7eb0f8eeb71c6d0bb494eb937590c8b6d5e9966966580881eb70c27"
+      "bytes": 3056,
+      "sha256": "765742832b3b832b46d5319e5dd53645e1a65710f8d237fee4a0418975fccc62"
+    },
+    {
+      "file": "tools/storyboard/animatic.mjs",
+      "bytes": 9472,
+      "sha256": "deb96364f8ac9b9eac079a5726c6374576ca79afd015c041e7db775a5a7e2439"
+    },
+    {
+      "file": "tools/storyboard/approve-animatic.mjs",
+      "bytes": 4531,
+      "sha256": "5f7c0d4c59abf791aa9dd0ceafb839d842a5f5284905654665beca947203f475"
+    },
+    {
+      "file": "tools/storyboard/approve.mjs",
+      "bytes": 6484,
+      "sha256": "9b769cd710f6cf6e2b056a78e47e452dd23121409a9d0d476d5e46481b5073b0"
+    },
+    {
+      "file": "tools/storyboard/render-keyframes.mjs",
+      "bytes": 11931,
+      "sha256": "8324b030e05dd689aaa3ec7ba990787963a56f6f201486bc7d4e073f4ed911f5"
+    },
+    {
+      "file": "tools/storyboard/runtime.mjs",
+      "bytes": 22432,
+      "sha256": "001a0307ab4e681e0fe56b1c556d33b6d5e0a7349cca26f2313c1e02ee720f18"
     },
     {
       "file": "tsconfig.app.json",
@@ -1786,8 +1946,8 @@
     },
     {
       "file": "vite.config.ts",
-      "bytes": 248,
-      "sha256": "7552ba77c033912044aa33d6d7e8a274936ae091901f4b42b9c064d71e604701"
+      "bytes": 301,
+      "sha256": "63e1baab944d3693248681a5ec263a9ed55e6730d029900a9b0dc6ca25f2d5df"
     },
     {
       "file": "vitest.config.ts",

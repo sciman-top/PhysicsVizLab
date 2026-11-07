@@ -29,4 +29,11 @@ describe('evaluateMotor', () => {
   it('rejects negative time', () => {
     expect(() => evaluateMotor({ timeSeconds: -1 })).toThrow(RangeError);
   });
+
+  it('does not integrate past a sub-step timeline instant', () => {
+    const tiny = evaluateMotor({ timeSeconds: 0.0001 });
+    const fullStep = evaluateMotor({ timeSeconds: 1 / 240 });
+    expect(tiny.theta).not.toBe(fullStep.theta);
+    expect(tiny.timeSeconds).toBe(0.0001);
+  });
 });

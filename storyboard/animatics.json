@@ -1,0 +1,5 @@
+{
+  "schemaVersion": "1.0",
+  "note": "Animatic 审批记录。批准绑定当前低帧率预览文件的 SHA256；重新渲染或改源后必须重审。",
+  "scenes": {}
+}

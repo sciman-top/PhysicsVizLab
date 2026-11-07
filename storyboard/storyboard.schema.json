@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PhysicsVizLab Storyboard Keyframe Contract v1",
+  "description": "关键帧审查合同：动画制作前先声明并渲染关键帧，人工批准后才允许进入正式媒体渲染。帧由同一渲染器、同一资产、同一确定性时钟产出，不得用概念图或手绘代替。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scene", "title", "designIntent", "frames"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "scene": {
+      "enum": ["rheostat", "joule", "dc-motor"],
+      "description": "对应 src/scenes 与 tools/media/export-all.mjs 的场景 id"
+    },
+    "title": { "type": "string", "minLength": 1 },
+    "designIntent": {
+      "type": "string",
+      "minLength": 20,
+      "description": "这个镜头要让观众看懂什么；一句话说不清就不该开始做动画"
+    },
+    "note": { "type": "string" },
+    "frames": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "reason", "params", "expect"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+-[0-9]{2}-[a-z0-9-]+$",
+            "description": "稳定 id，用于审查记录与批准状态追踪；改名等于新帧"
+          },
+          "kind": {
+            "enum": [
+              "start",
+              "end",
+              "contact-snap",
+              "occlusion",
+              "reversal",
+              "phase-change",
+              "param-change",
+              "explanation"
+            ],
+            "description": "为什么这一帧值得单独审：等间隔采样抓不到这些位置的缺陷"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 10,
+            "description": "该帧要暴露的具体风险"
+          },
+          "params": {
+            "type": "object",
+            "description": "确定性渲染参数：同一 params 必须渲染出同一帧",
+            "minProperties": 1,
+            "additionalProperties": false,
+            "properties": {
+              "connection": { "enum": ["A+C", "A+D", "B+C", "B+D", "A+B", "C+D"] },
+              "sliderP": { "type": "number", "minimum": 0, "maximum": 1 },
+              "pathProgress": { "type": "number", "minimum": 0, "maximum": 1 },
+              "powered": { "type": "boolean" },
+              "t": { "type": "number", "minimum": 0 },
+              "currentA": { "type": "number", "minimum": 0 },
+              "resistanceOhm": { "type": "number", "minimum": 0 },
+              "timeSeconds": { "type": "number", "minimum": 0 },
+              "mode": { "enum": ["basic", "manual_swap", "commutator"] },
+              "reverseMagnetic": { "type": "boolean" },
+              "reversePower": { "type": "boolean" },
+              "manualSwap": { "type": "boolean" },
+              "showB": { "type": "boolean" },
+              "showI": { "type": "boolean" },
+              "showF": { "type": "boolean" }
+            }
+          },
+          "expect": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 4 },
+            "description": "审查时可逐条判定的期望，而不是笼统的“看起来对”"
+          },
+          "anchor": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["shotId", "progress"],
+            "properties": {
+              "shotId": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+              "progress": { "type": "number", "minimum": 0, "maximum": 1 }
+            },
+            "description": "可选的时间轴锚点；没有该字段的风险帧只承担静态设计审查"
+          },
+          "approved": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["by", "at", "shotPlanSha256", "contractSha256"],
+            "properties": {
+              "by": { "type": "string", "minLength": 1, "description": "审查人标识" },
+              "at": { "type": "string", "format": "date-time" },
+              "revision": { "type": "integer", "minimum": 1 },
+              "note": { "type": "string" },
+              "shotPlanSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "contractSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            },
+            "description": "人工批准记录；缺失即视为未批准"
+          },
+          "rejected": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["by", "at", "reason"],
+            "properties": {
+              "by": { "type": "string", "minLength": 1 },
+              "at": { "type": "string", "format": "date-time" },
+              "reason": { "type": "string", "minLength": 4 }
+            },
+            "description": "驳回记录；存在时该帧不得进入正式渲染"
+          },
+          "approvedSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "批准时渲染图的哈希。画面变化后哈希不匹配即自动失效，防止改完资产继续沿用旧批准"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+      {
+        "properties": {
+          "frames": {
+            "contains": { "properties": { "kind": { "const": "start" } } }
+          }
+        }
+      },
+      {
+        "properties": {
+          "frames": {
+            "contains": { "properties": { "kind": { "const": "end" } } }
+          }
+        }
+      },
+      {
+        "properties": {
+          "frames": {
+            "contains": {
+              "properties": {
+                "kind": { "enum": ["contact-snap", "occlusion", "reversal", "phase-change", "param-change", "explanation"] }
+              }
+            }
+          }
+        }
+      }
+    ]
+}

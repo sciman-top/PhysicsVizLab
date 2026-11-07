@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { MotorCanvas } from '../render/MotorCanvas';
 import type { MotorMode } from '../domain/dc-motor';
 import { useTeachingClock } from '../runtime/useTeachingClock';
-import { useKeyboardTransport } from '../ui/useKeyboardTransport';
-import { MOTOR_DURATION_SECONDS } from './manifest';
+import { StageFrame } from '../ui/StageFrame';
+import { useWatermark } from '../ui/Watermark';
+import { MOTOR_DURATION_SECONDS, SHOT_SPECS } from './manifest';
 
 const MODE_LABELS: Record<MotorMode, string> = {
   basic: '无换向器',
@@ -15,16 +16,20 @@ export function MotorLesson() {
   // Transport now comes from the shared teaching clock. The previous local
   // `setInterval(50ms)` + `+0.05 * speed` loop made the reached teaching
   // instant depend on timer drift, so the same wall-clock second produced
-  // different `t` (and therefore different θ/ω) on a loaded projector machine.
-  const clock = useTeachingClock({ durationSeconds: MOTOR_DURATION_SECONDS });
-  const [mode, setMode] = useState<MotorMode>('commutator');
-  const [reverseMagnetic, setReverseMagnetic] = useState(false);
-  const [reversePower, setReversePower] = useState(false);
-  const [manualSwap, setManualSwap] = useState(false);
-  const [showB, setShowB] = useState(true);
-  const [showI, setShowI] = useState(true);
-  const [showF, setShowF] = useState(true);
-  useKeyboardTransport({ stepSeconds: 0.25, onTogglePlay: clock.toggle, onStep: clock.step });
+  // different `t` (and therefore different θ/ω) on a loaded machine.
+  const setup = SHOT_SPECS['dc-motor'].setup;
+  const clock = useTeachingClock({
+    durationSeconds: MOTOR_DURATION_SECONDS,
+    initialTimeSeconds: typeof setup.timeSeconds === 'number' ? setup.timeSeconds : 0,
+  });
+  const [mode, setMode] = useState<MotorMode>((setup.mode as MotorMode | undefined) ?? 'commutator');
+  const [reverseMagnetic, setReverseMagnetic] = useState(setup.reverseMagnetic === true);
+  const [reversePower, setReversePower] = useState(setup.reversePower === true);
+  const [manualSwap, setManualSwap] = useState(setup.manualSwap === true);
+  const [showB, setShowB] = useState(setup.showB !== false);
+  const [showI, setShowI] = useState(setup.showI !== false);
+  const [showF, setShowF] = useState(setup.showF !== false);
+  const watermark = useWatermark();
 
   const reset = () => {
     clock.reset();
@@ -52,25 +57,23 @@ export function MotorLesson() {
       </header>
 
       <section className="lesson-grid motor-layout">
-        <div className="visual-card">
-          <MotorCanvas
-            timeSeconds={clock.state.t}
-            mode={mode}
-            reverseMagnetic={reverseMagnetic}
-            reversePower={reversePower}
-            manualSwap={manualSwap}
-            showB={showB}
-            showI={showI}
-            showF={showF}
-          />
-          <div className="motor-caption">
-            <span>2.5D 解释图 · 方向箭头是教学示意</span>
-            <span>t = {clock.state.t.toFixed(2)} s</span>
+        <StageFrame watermark={watermark.visible}>
+          <div className="motor-stage">
+            <MotorCanvas
+              timeSeconds={clock.state.t}
+              mode={mode}
+              reverseMagnetic={reverseMagnetic}
+              reversePower={reversePower}
+              manualSwap={manualSwap}
+              showB={showB}
+              showI={showI}
+              showF={showF}
+            />
           </div>
-        </div>
+        </StageFrame>
 
         <aside className="control-card" aria-labelledby="motor-controls-title">
-          <p className="eyebrow">实验控制</p>
+          <p className="eyebrow">工作台</p>
           <h2 id="motor-controls-title">拆开观察 B / I / F</h2>
           <div className="motor-actions">
             <button type="button" className="primary-action" onClick={clock.toggle}>{clock.state.playing ? '暂停' : '运行'}</button>
@@ -103,7 +106,7 @@ export function MotorLesson() {
             <legend>换向模式</legend>
             <div className="choice-row">
               {(Object.keys(MODE_LABELS) as MotorMode[]).map((value) => (
-                <button key={value} type="button" className={mode === value ? 'choice selected' : 'choice'} aria-pressed={mode === value} onClick={() => changeSetup(() => setMode(value))}>
+                <button key={value} type="button" className={mode === value ? 'choice selected' : 'choice'} aria-pressed={mode === value} onClick={() => changeSetup(() => { setMode(value); setManualSwap(false); })}>
                   {MODE_LABELS[value]}
                 </button>
               ))}
@@ -135,7 +138,7 @@ export function MotorLesson() {
 
       <footer className="lesson-footer">
         当前模式：{MODE_LABELS[mode]} · {reverseMagnetic ? '磁场反向' : '磁场正常'} · {reversePower ? '电源反向' : '电源正常'}
-        <span>截图按钮只导出当前 2D 画面；媒体逐帧导出由 T07 制作链负责。</span>
+        <span>关键帧与媒体统一由 storyboard 制作链生成。</span>
       </footer>
     </article>
   );

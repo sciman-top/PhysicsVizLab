@@ -25,7 +25,7 @@
   ],
   "clockMapping": {
     "teachingClock": "播放、暂停、单步和时间滑块控制的讲解时间",
-    "physicsClock": "固定步长积分重建的近似转动时间",
+    "physicsClock": "固定步长积分并对末段余量精确采样的近似转动时间",
     "mapping": "同一输入、同一教学时间和同一模式重建同一角度、角速度和方向"
   },
   "randomSeed": 0,

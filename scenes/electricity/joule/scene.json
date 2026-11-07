@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "1.1",
+  "id": "electricity.joule",
+  "title": "电流热效应：时间如何影响热量？",
+  "grade": "初中",
+  "representation": ["EXPLANATORY", "SCHEMATIC"],
+  "scienceLevel": "S3",
+  "inputs": [
+    {
+      "id": "timeSeconds",
+      "label": "教学时间",
+      "unit": "s",
+      "min": 0,
+      "max": 12,
+      "step": 0.01,
+      "default": 3
+    },
+    {
+      "id": "currentA",
+      "label": "电流",
+      "unit": "A",
+      "min": 0.5,
+      "max": 3,
+      "step": 0.1,
+      "default": 1
+    },
+    {
+      "id": "resistanceOhm",
+      "label": "电阻",
+      "unit": "ohm",
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "default": 2
+    }
+  ],
+  "assumptions": [
+    "电流和电阻在教学时间范围内保持恒定",
+    "导体产生的热量按焦耳定律 Q=I²Rt 计算",
+    "粒子闪烁与颜色是微观过程的视觉隐喻，不表示真实电子轨迹"
+  ],
+  "nonInferences": [
+    "不能从粒子数量或闪烁强度推断真实电子数目",
+    "不能把画面中的相对亮度当作温度测量值",
+    "当前准静态模型不能推断瞬态热传导或散热过程"
+  ],
+  "clockMapping": {
+    "teachingClock": "播放、暂停、单步和时间滑块控制的讲解时间",
+    "physicsClock": "准静态模型中的加热持续时间",
+    "mapping": "1 教学秒对应 1 物理秒；同一参数与时间必须重建同一热量状态"
+  },
+  "randomSeed": 42,
+  "assets": [],
+  "pedagogicalQuestions": [
+    "电流和电阻相同时，为什么加热时间越长产生的热量越多？",
+    "为什么电流变为原来的 3 倍，热量变为原来的 9 倍？",
+    "为什么电阻加倍时热量只线性加倍？"
+  ],
+  "license": "Project-authored scene contract",
+  "version": "0.1.0"
+}

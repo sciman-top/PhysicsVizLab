@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PhysicsVizLab Animatic Approval Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "note", "scenes"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "note": { "type": "string" },
+    "scenes": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["approved", "approvedSha256", "shotPlanSha256", "storyboardSha256"],
+            "properties": {
+              "approved": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["by", "at"],
+                "properties": {
+                  "by": { "type": "string", "minLength": 1 },
+                  "at": { "type": "string", "format": "date-time" },
+                  "note": { "type": "string" }
+                }
+              },
+              "approvedSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "shotPlanSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+              "storyboardSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rejected"],
+            "properties": {
+              "rejected": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["by", "at", "reason"],
+                "properties": {
+                  "by": { "type": "string", "minLength": 1 },
+                  "at": { "type": "string", "format": "date-time" },
+                  "reason": { "type": "string", "minLength": 1 }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

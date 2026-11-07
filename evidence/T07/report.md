@@ -2,6 +2,8 @@
 
 日期：2026-11-07（Asia/Shanghai）
 
+> **HISTORICAL / SUPERSEDED**：本文件记录旧的 60 帧网页录制链，不是当前媒体证据。当前 Stage-first 结果、profile、渲染器指纹和门禁状态以 `evidence/AUDIT-20261107/report-core-narrowing.md`、`evidence/storyboard/` 与 `evidence/T07/media-export.json` 为准。当前 19 个关键帧和 3 个 Animatic 尚未获得作者批准，现有 `deliverables/` 只能作候选样片。
+
 ## 生成命令
 
 ```powershell

@@ -41,7 +41,7 @@ export class ErrorBoundary extends Component<Props, State> {
       <section className="scene-error" role="alert" data-testid="scene-error">
         <h2>场景加载失败</h2>
         <p>
-          {this.props.label ?? '当前场景'}未能启动。课堂演示可以继续使用其它场景，或按下方信息排查。
+          {this.props.label ?? '当前场景'}未能启动。可以重试当前场景，或根据下方信息定位渲染问题。
         </p>
         <pre className="scene-error-detail">{error.message}</pre>
         <div className="scene-error-actions">
@@ -49,8 +49,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <button type="button" className="secondary-action" onClick={() => window.location.reload()}>重新加载页面</button>
         </div>
         <p className="scene-error-hint">
-          常见原因：浏览器未启用 WebGL2、显卡驱动被列入黑名单，或离线包文件缺失。可先按 F5 重试，再用 Chrome/Edge 打开
-          <code> chrome://gpu </code>查看 WebGL2 状态。
+          常见原因：WebGL2 不可用、GLB 资源加载失败或场景数据不完整。制作链会保留失败截图和日志，便于继续修复。
         </p>
       </section>
     );

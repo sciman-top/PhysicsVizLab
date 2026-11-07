@@ -1,0 +1,242 @@
+{
+  "generatedAt": "2026-11-07T05:13:58.461Z",
+  "mode": "current-render",
+  "keyframeGate": "not-run",
+  "shotPlanSha256": "a4a4508bcf9c8d9c86fc19018750420964d499fe136e8a0e7bc9b87c133e7b34",
+  "renderer": {
+    "engine": "chromium",
+    "browserVersion": "156.0.8078.4",
+    "executable": "chrome.exe",
+    "headless": true,
+    "deviceScaleFactor": 1,
+    "os": "win32",
+    "nodeVersion": "v24.12.0",
+    "locale": "zh-CN",
+    "timezone": "Asia/Shanghai"
+  },
+  "profile": {
+    "width": 640,
+    "height": 360,
+    "fps": 12,
+    "codec": "libx264",
+    "pixelFormat": "yuv420p",
+    "crf": 24,
+    "faststart": true
+  },
+  "results": [
+    {
+      "scene": "rheostat",
+      "output": "storyboard/animatics/rheostat-animatic.mp4",
+      "width": 640,
+      "height": 360,
+      "fps": 12,
+      "frameCount": 60,
+      "uniqueFrameCount": 60,
+      "uniqueFrameRatio": 1,
+      "maxConsecutiveDuplicateFrames": 1,
+      "durationSeconds": 5,
+      "sampling": {
+        "endpointPolicy": "closed-interval-end-hold",
+        "formula": "index / (frameCount - 1)"
+      },
+      "keyframeReferences": [
+        {
+          "id": "rheo-01-start",
+          "kind": "start",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "rheo-02-contact-quarter",
+          "kind": "contact-snap",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "rheo-03-occlusion-back",
+          "kind": "occlusion",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "rheo-04-contact-three-quarter",
+          "kind": "contact-snap",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "rheo-05-reversal-bc",
+          "kind": "reversal",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "rheo-06-phase-ab",
+          "kind": "phase-change",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "rheo-07-explanation-short",
+          "kind": "explanation",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "rheo-08-end",
+          "kind": "end",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        }
+      ],
+      "shotPlanSha256": "a4a4508bcf9c8d9c86fc19018750420964d499fe136e8a0e7bc9b87c133e7b34",
+      "storyboardSha256": "8fd1a64297c20f6ffe8207d4bd8130f35eb00ab7e467e9a2b3a849118fdafeb4",
+      "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
+      "sha256": "4230d8e76a3979dac5467bd751c05459952f90d3e258d07c353baba9f8863a66",
+      "approvedSha256": null,
+      "status": "pending",
+      "approvedBy": null,
+      "approvedAt": null,
+      "rejectedReason": null
+    },
+    {
+      "scene": "joule",
+      "output": "storyboard/animatics/joule-animatic.mp4",
+      "width": 640,
+      "height": 360,
+      "fps": 12,
+      "frameCount": 144,
+      "uniqueFrameCount": 144,
+      "uniqueFrameRatio": 1,
+      "maxConsecutiveDuplicateFrames": 1,
+      "durationSeconds": 12,
+      "sampling": {
+        "endpointPolicy": "closed-interval-end-hold",
+        "formula": "index / (frameCount - 1)"
+      },
+      "keyframeReferences": [
+        {
+          "id": "joule-01-start",
+          "kind": "start",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "joule-02-mid-baseline",
+          "kind": "explanation",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "joule-03-param-current",
+          "kind": "param-change",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "joule-04-param-resistance",
+          "kind": "param-change",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "joule-05-end",
+          "kind": "end",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        }
+      ],
+      "shotPlanSha256": "a4a4508bcf9c8d9c86fc19018750420964d499fe136e8a0e7bc9b87c133e7b34",
+      "storyboardSha256": "29c3c328195bc562cf869976fbb6d4e55dad1d05b14c87d65fc98dd3f54bd539",
+      "sceneManifestSha256": "f74d246329b28622ca4d7e4d188937c6fc3cb35e6f04666e8cfcea38c8360b38",
+      "sha256": "dd8f8f9ae29e6dca525d0038df51dba19c179d50dcd148b056716135d041b2c2",
+      "approvedSha256": null,
+      "status": "pending",
+      "approvedBy": null,
+      "approvedAt": null,
+      "rejectedReason": null
+    },
+    {
+      "scene": "dc-motor",
+      "output": "storyboard/animatics/dc-motor-animatic.mp4",
+      "width": 640,
+      "height": 360,
+      "fps": 12,
+      "frameCount": 144,
+      "uniqueFrameCount": 144,
+      "uniqueFrameRatio": 1,
+      "maxConsecutiveDuplicateFrames": 1,
+      "durationSeconds": 12,
+      "sampling": {
+        "endpointPolicy": "closed-interval-end-hold",
+        "formula": "index / (frameCount - 1)"
+      },
+      "keyframeReferences": [
+        {
+          "id": "motor-01-start",
+          "kind": "start",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "motor-02-commutator-gap",
+          "kind": "explanation",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "motor-03-no-commutator-balance",
+          "kind": "explanation",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "motor-04-manual-swap",
+          "kind": "param-change",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "motor-05-reverse-both",
+          "kind": "explanation",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        },
+        {
+          "id": "motor-06-end",
+          "kind": "end",
+          "role": "static-risk-reference",
+          "anchor": null,
+          "approvedSha256": null
+        }
+      ],
+      "shotPlanSha256": "a4a4508bcf9c8d9c86fc19018750420964d499fe136e8a0e7bc9b87c133e7b34",
+      "storyboardSha256": "a4ce3fcb84b99ab078b4da7caba83f4bec7304162a069110c8d7c0b11510ebe1",
+      "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
+      "sha256": "5756f362ab30d0423a77c5a8728ec805af9d1d93be52c627b31c365ee550cf11",
+      "approvedSha256": null,
+      "status": "pending",
+      "approvedBy": null,
+      "approvedAt": null,
+      "rejectedReason": null
+    }
+  ]
+}

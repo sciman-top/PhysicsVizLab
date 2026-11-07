@@ -7,8 +7,9 @@ import {
 import { evaluateRheostatCircuit } from '../domain/rheostat-circuit';
 import { HelixCanvas } from '../render/HelixCanvas';
 import { useTeachingClock } from '../runtime/useTeachingClock';
-import { useKeyboardTransport } from '../ui/useKeyboardTransport';
-import { RHEOSTAT_INPUTS, rheostatManifest } from './manifest';
+import { StageFrame } from '../ui/StageFrame';
+import { useWatermark } from '../ui/Watermark';
+import { RHEOSTAT_DURATION_SECONDS, RHEOSTAT_INPUTS, SHOT_SPECS, rheostatManifest } from './manifest';
 import { WireDiagram } from './WireDiagram';
 
 type LessonStage = 'observe' | 'compare' | 'challenge';
@@ -23,8 +24,8 @@ const EFFECT_LABELS: Record<Prediction, string> = {
 };
 /** Teaching example values come from the scene manifest, not literals. */
 const R_MAX = RHEOSTAT_INPUTS.nominalResistance.default;
-/** Path-tracing transport length in teaching seconds (0 → 1 progress). */
-const TRACE_DURATION_SECONDS = 5;
+/** Path-tracing transport length is owned by the shot plan. */
+const TRACE_DURATION_SECONDS = RHEOSTAT_DURATION_SECONDS;
 
 function StateFacts({ state }: { state: RheostatState }) {
   return (
@@ -51,9 +52,9 @@ function ObserveStage({
   const circuit = evaluateRheostatCircuit(connection, sliderP, R_MAX);
   const [prediction, setPrediction] = useState<Prediction | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const [powered, setPowered] = useState(false);
+  const [powered, setPowered] = useState(Boolean(SHOT_SPECS.rheostat.setup.powered));
   const [renderStatus, setRenderStatus] = useState('WebGL2 检测中');
-  const [trackerMode, setTrackerMode] = useState<'point' | 'person'>('point');
+  const [trackerMode, setTrackerMode] = useState<'point' | 'person'>('person');
   const [xray, setXray] = useState(false);
   const onRenderStatus = useCallback((status: string) => setRenderStatus(status), []);
   // The tracing animation used to be a wall-clock rAF loop with `+delta*0.22`,
@@ -61,10 +62,8 @@ function ObserveStage({
   // could not be replayed. It is now a teaching clock: progress is
   // `t / TRACE_DURATION_SECONDS`, i.e. a pure function of the teaching instant.
   const trace = useTeachingClock({ durationSeconds: TRACE_DURATION_SECONDS });
+  const watermark = useWatermark();
   const pathProgress = trace.progress;
-  // docs/04: the path-tracing transport is the scene's playback, so it gets the
-  // shared Space / arrow-key mapping too.
-  useKeyboardTransport({ stepSeconds: 0.5, onTogglePlay: trace.toggle, onStep: trace.step });
 
   const chooseConnection = (next: RheostatConnection) => {
     setConnection(next);
@@ -82,30 +81,45 @@ function ObserveStage({
   return (
     <div className="lesson-grid">
       <section className="visual-card" aria-labelledby="model-title">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">观察与追踪</p>
-            <h2 id="model-title">有效电阻丝究竟在哪？</h2>
+        <StageFrame watermark={watermark.visible}>
+          <div className="rheostat-stage">
+            <div className="rheostat-frame">
+              <HelixCanvas
+                sliderP={sliderP}
+                activeSegment={state.activeSegment}
+                pathProgress={pathProgress}
+                trackerMode={trackerMode}
+                xray={xray}
+                onStatus={onRenderStatus}
+              />
+              <p className="stage-caption">
+                <span>连续螺旋 · {connection} · P={sliderP.toFixed(2)} · 路径 {Math.round(pathProgress * 100)}% · {state.effectiveResistanceOhm.toFixed(2)} Ω</span>
+                <span>红色 = 被选择的有效段，不代表发热</span>
+                <span>
+                  {connection === 'C+D'
+                    ? 'C+D：直通金属杆'
+                    : connection === 'A+B'
+                      ? '滑片不起作用：全段始终接入'
+                      : `有效段 ${state.activeSegment} · 向右：${EFFECT_LABELS[state.rightwardEffect]}`}
+                </span>
+                {powered && circuit.shortCircuit && (
+                  <span className="stage-warning">C+D：直通金属杆 · 短接警示：不是正常调阻状态</span>
+                )}
+              </p>
+            </div>
           </div>
-          <span className={renderStatus.includes('READY') ? 'status-chip ready' : 'status-chip'} data-testid="render-status">
-            {renderStatus}
-          </span>
-        </div>
-        <div className="model-stage">
-          <HelixCanvas
-            sliderP={sliderP}
-            activeSegment={state.activeSegment}
-            pathProgress={pathProgress}
-            trackerMode={trackerMode}
-            xray={xray}
-            onStatus={onRenderStatus}
-          />
-          <div className="model-caption">
-            <span>程序化连续螺旋 · 教学样机</span>
-            <span>红色 = 被选择的有效段，不代表发热</span>
+        </StageFrame>
+        <div className="stage-tools">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">观察与追踪</p>
+              <h2 id="model-title">有效电阻丝究竟在哪？</h2>
+            </div>
+            <span className={renderStatus.includes('READY') ? 'status-chip ready' : 'status-chip'} data-testid="render-status">
+              {renderStatus}
+            </span>
           </div>
-        </div>
-        <div className="path-controls">
+          <div className="path-controls">
           <button
             type="button"
             className="secondary-action"
@@ -138,8 +152,9 @@ function ObserveStage({
             <input type="checkbox" checked={xray} onChange={(event) => setXray(event.target.checked)} />
             <span>透视显影</span>
           </label>
+          </div>
+          <WireDiagram activeSegment={state.activeSegment} sliderP={sliderP} label={connection} />
         </div>
-        <WireDiagram activeSegment={state.activeSegment} sliderP={sliderP} label={connection} />
       </section>
 
       <aside className="control-card" aria-labelledby="experiment-title">
@@ -331,8 +346,14 @@ function ChallengeStage({ connection, sliderP }: { connection: RheostatConnectio
 
 export function RheostatLesson() {
   const [stage, setStage] = useState<LessonStage>('observe');
-  const [connection, setConnection] = useState<RheostatConnection>(RHEOSTAT_INPUTS.connection.default as RheostatConnection);
-  const [sliderP, setSliderP] = useState(RHEOSTAT_INPUTS.sliderPosition.default);
+  const setup = SHOT_SPECS.rheostat.setup;
+  const [connection, setConnection] = useState<RheostatConnection>(
+    (setup.connection as RheostatConnection | undefined)
+      ?? RHEOSTAT_INPUTS.connection.default as RheostatConnection,
+  );
+  const [sliderP, setSliderP] = useState(
+    typeof setup.sliderP === 'number' ? setup.sliderP : RHEOSTAT_INPUTS.sliderPosition.default,
+  );
   const state = useMemo(() => calculateRheostat(connection, sliderP, R_MAX), [connection, sliderP]);
 
   return (

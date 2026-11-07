@@ -1,0 +1,48 @@
+{
+  "generatedAt": "2026-11-06T23:41:58.768Z",
+  "mode": "current-render-check",
+  "results": [
+    {
+      "scene": "rheostat",
+      "output": "storyboard/animatics/rheostat-animatic.mp4",
+      "width": 640,
+      "height": 360,
+      "fps": 12,
+      "frameCount": 60,
+      "durationSeconds": 5,
+      "sha256": "6400189a60693df295264fe0b86ed3ae1c13031616a64da0ec1cf1a46986e0b6",
+      "status": "pending",
+      "approvedBy": null,
+      "approvedAt": null,
+      "rejectedReason": null
+    },
+    {
+      "scene": "joule",
+      "output": "storyboard/animatics/joule-animatic.mp4",
+      "width": 640,
+      "height": 360,
+      "fps": 12,
+      "frameCount": 144,
+      "durationSeconds": 12,
+      "sha256": "525ff9e0db6c4ce0d9ed783e04e8bd1ff65f3d88e1b126cc5d5eaeea81707c9d",
+      "status": "pending",
+      "approvedBy": null,
+      "approvedAt": null,
+      "rejectedReason": null
+    },
+    {
+      "scene": "dc-motor",
+      "output": "storyboard/animatics/dc-motor-animatic.mp4",
+      "width": 640,
+      "height": 360,
+      "fps": 12,
+      "frameCount": 144,
+      "durationSeconds": 12,
+      "sha256": "7f267d8f91b7e63ce2d39f15ba3043cb9e1784175e6f87ccfc0a832caac5ca32",
+      "status": "pending",
+      "approvedBy": null,
+      "approvedAt": null,
+      "rejectedReason": null
+    }
+  ]
+}

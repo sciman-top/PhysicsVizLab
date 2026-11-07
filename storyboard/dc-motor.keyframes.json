@@ -1,0 +1,72 @@
+{
+  "$schema": "./storyboard.schema.json",
+  "scene": "dc-motor",
+  "title": "直流电动机：B / I / F 与换向",
+  "designIntent": "让观众看懂：线圈受力方向由磁场与电流共同决定；没有换向器就无法持续单向转动；手动换接只响应人的操作。",
+  "note": "运动类场景取极值帧与状态切换帧，不取等间隔时间。",
+  "frames": [
+    {
+      "id": "motor-01-start",
+      "kind": "start",
+      "reason": "起点帧：θ=-π/2、ω=0，线圈静止，B/I/F 三组箭头同时可见，用于建立符号约定。",
+      "params": { "timeSeconds": 0, "mode": "commutator", "showB": true, "showI": true, "showF": true },
+      "expect": [
+        "B 箭头方向与 N/S 磁极标注一致",
+        "I 与 F 箭头方向相互垂直且可解释",
+        "明确标注 2.5D 教学示意"
+      ]
+    },
+    {
+      "id": "motor-02-commutator-gap",
+      "kind": "explanation",
+      "reason": "换向风险参考：当前 12 s 基线模型在 t=3 尚未进入中性区，画面应诚实显示 I/F 仍存在；若要解释换向断流，必须先扩展时间轴或动力学合同，不能把此帧当作断流证据。",
+      "params": { "timeSeconds": 3, "mode": "commutator", "showI": true },
+      "expect": [
+        "t=3 的当前模型状态与 I/F 读数一致，不伪称为断流",
+        "记录该风险未被当前基线覆盖，正式成片前需另立换向 shot"
+      ]
+    },
+    {
+      "id": "motor-03-no-commutator-balance",
+      "kind": "explanation",
+      "reason": "无换向器风险参考：当前 t=6 仍处于动力学过渡并持续运动，不伪称为停摆；若要解释平衡姿态，必须先扩展动力学/时间轴合同。",
+      "params": { "timeSeconds": 6, "mode": "basic" },
+      "expect": [
+        "t=6 的当前模型状态仍显示运动，不能写成停摆证据",
+        "记录该风险未被当前基线覆盖，正式成片前需另立停摆/平衡 shot"
+      ]
+    },
+    {
+      "id": "motor-04-manual-swap",
+      "kind": "param-change",
+      "reason": "手动换接帧：电流方向反转只由用户操作触发，不能自动发生。",
+      "params": { "timeSeconds": 1, "mode": "manual_swap", "manualSwap": true },
+      "expect": [
+        "I 箭头方向与未换接时相反",
+        "F 方向随之反转",
+        "Stage 内明确标注手动换接且显示已换接状态"
+      ]
+    },
+    {
+      "id": "motor-05-reverse-both",
+      "kind": "explanation",
+      "reason": "双反转帧：磁场与电源同时反向，转向不变。这是常见的考试辨析点。",
+      "params": { "timeSeconds": 4, "mode": "commutator", "reverseMagnetic": true, "reversePower": true },
+      "expect": [
+        "Stage 内明确标注磁场反向与电源反向，B 与 I 同时反向",
+        "F 方向保持不变",
+        "转向与未反转时一致"
+      ]
+    },
+    {
+      "id": "motor-06-end",
+      "kind": "end",
+      "reason": "终点帧：教学时间耗尽，作为运动收束画面。",
+      "params": { "timeSeconds": 12, "mode": "commutator" },
+      "expect": [
+        "不因时间截断出现空帧",
+        "θ/ω 读数与末帧一致"
+      ]
+    }
+  ]
+}

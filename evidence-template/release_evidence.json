@@ -23,7 +23,7 @@
   "screenshots": [
     { "path": "", "sha256": "", "deviceInfo": "", "capturedAt": "", "isRealRender": true }
   ],
-  "offlineCheck": { "verified": null, "notes": "" },
+  "offlineCheck": { "verified": null, "notes": "N/A: current animation core excludes host/classroom/offline-package acceptance" },
   "performance": { "applicable": false, "fps1080p": null, "memoryMB": null, "vramMB": null, "contextLossHandled": null, "hardware": "" },
   "gates": {
     "G0": "NOT STARTED",

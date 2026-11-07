@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1588" height="1299" viewBox="0 0 1588 1299">
+  <rect width="100%" height="100%" fill="#07111f"/>
+  <text x="22" y="42" fill="#eef4fb" font-size="28" font-weight="800">滑动变阻器：有效路径与六接法 · 关键帧联系表</text>
+  <text x="22" y="72" fill="#adc0d5" font-size="15">让观众看懂：红色段是当前接入回路的有效电阻丝；同一方向移动滑片，不同接法的阻值变化方向不同。</text>
+  <text x="22" y="96" fill="#7ee8c5" font-size="14">0/8 approved · 8 pending · 0 rejected · 0 stale · safe area 8% (manual review)</text>
+  
+      <g>
+        <rect x="22" y="138" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="40" y="161" fill="#eef4fb" font-size="17" font-weight="700">rheo-01-start</text>
+        <text x="40" y="182" fill="#7ee8c5" font-size="13">start · pending · 1920×1080</text>
+        <image x="40" y="192" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/rheostat/rheo-01-start.png"/>
+        <text x="40" y="481" fill="#adc0d5" font-size="13">运动起点边界：p=0 时 AP 有效段长度为零，必须明确这是零长度起点而不是渲染丢失；滑片触点与 A 端应重合。</text>
+      </g>
+      <g>
+        <rect x="544" y="138" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="562" y="161" fill="#eef4fb" font-size="17" font-weight="700">rheo-02-contact-quarter</text>
+        <text x="562" y="182" fill="#7ee8c5" font-size="13">contact-snap · pending · 1920×1080</text>
+        <image x="562" y="192" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/rheostat/rheo-02-contact-quarter.png"/>
+        <text x="562" y="481" fill="#adc0d5" font-size="13">回归帧：p=0.25 的红色段终点历史上落在圆柱底部 (y,z)=(-1.255,0)，滑片物理上接触不到。只有接近 1/4、3/4 匝位的位置能暴露该缺陷。</text>
+      </g>
+      <g>
+        <rect x="1066" y="138" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="1084" y="161" fill="#eef4fb" font-size="17" font-weight="700">rheo-03-occlusion-back</text>
+        <text x="1084" y="182" fill="#7ee8c5" font-size="13">occlusion · pending · 1920×1080</text>
+        <image x="1084" y="192" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/rheostat/rheo-03-occlusion-back.png"/>
+        <text x="1084" y="481" fill="#adc0d5" font-size="13">遮挡帧：路径绕到线圈背面时必须仍可追踪且不跳线。正面视角最容易在这里产生视觉断裂。</text>
+      </g>
+      <g>
+        <rect x="22" y="525" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="40" y="548" fill="#eef4fb" font-size="17" font-weight="700">rheo-04-contact-three-quarter</text>
+        <text x="40" y="569" fill="#7ee8c5" font-size="13">contact-snap · pending · 1920×1080</text>
+        <image x="40" y="579" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/rheostat/rheo-04-contact-three-quarter.png"/>
+        <text x="40" y="868" fill="#adc0d5" font-size="13">回归帧：p=0.75 与 p=0.25 对称，是同一缺陷的另一侧。</text>
+      </g>
+      <g>
+        <rect x="544" y="525" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="562" y="548" fill="#eef4fb" font-size="17" font-weight="700">rheo-05-reversal-bc</text>
+        <text x="562" y="569" fill="#7ee8c5" font-size="13">reversal · pending · 1920×1080</text>
+        <image x="562" y="579" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/rheostat/rheo-05-reversal-bc.png"/>
+        <text x="562" y="868" fill="#adc0d5" font-size="13">方向反转帧：B+C 接法的有效段是 BP，右移阻值减小——与 A+C 相反。这是本课的核心对比点。</text>
+      </g>
+      <g>
+        <rect x="1066" y="525" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="1084" y="548" fill="#eef4fb" font-size="17" font-weight="700">rheo-06-phase-ab</text>
+        <text x="1084" y="569" fill="#7ee8c5" font-size="13">phase-change · pending · 1920×1080</text>
+        <image x="1084" y="579" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/rheostat/rheo-06-phase-ab.png"/>
+        <text x="1084" y="868" fill="#adc0d5" font-size="13">接法切换帧：A+B 时滑片完全不起作用，全段接入。这是容易让观众误解的相位变化。</text>
+      </g>
+      <g>
+        <rect x="22" y="912" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="40" y="935" fill="#eef4fb" font-size="17" font-weight="700">rheo-07-explanation-short</text>
+        <text x="40" y="956" fill="#7ee8c5" font-size="13">explanation · pending · 1920×1080</text>
+        <image x="40" y="966" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/rheostat/rheo-07-explanation-short.png"/>
+        <text x="40" y="1255" fill="#adc0d5" font-size="13">教学解释帧：C+D 直通金属杆并显示短接警示。这是安全相关表述，必须逐字审查。</text>
+      </g>
+      <g>
+        <rect x="544" y="912" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="562" y="935" fill="#eef4fb" font-size="17" font-weight="700">rheo-08-end</text>
+        <text x="562" y="956" fill="#7ee8c5" font-size="13">end · pending · 1920×1080</text>
+        <image x="562" y="966" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/rheostat/rheo-08-end.png"/>
+        <text x="562" y="1255" fill="#adc0d5" font-size="13">运动终点：路径追踪完成，帧应与第 1 帧构图一致但状态推进到终态。</text>
+      </g>
+</svg>

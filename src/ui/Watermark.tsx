@@ -1,57 +1,37 @@
-import { useCallback, useEffect, useState } from 'react';
-
-/**
- * Classroom watermark (docs/01「水印」).
- *
- * The three lines below are user-authored content. docs/01 is explicit: the
- * third line keeps the author's original quote glyphs and **no agent may
- * rewrite these lines**. Treat `WATERMARK_LINES` as an opaque literal.
- *
- * Requirements encoded here:
- *   - shown by default, bottom-right, toggleable;
- *   - a configuration item, never baked into image/GLB assets;
- *   - the preference is shared across topics and survives reloads.
- */
-export const WATERMARK_LINES = [
-  '广州番禺王耀强',
-  '公众号:sciman逸居',
-  '初中物理教研”Q群:323728546',
-] as const;
-
-const STORAGE_KEY = 'physicsvizlab.watermark.visible';
-
-function readStoredVisibility(): boolean {
-  if (typeof localStorage === 'undefined') return true;
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    // Default is visible: only an explicit "false" hides it.
-    return stored === null ? true : stored !== 'false';
-  } catch {
-    // Private-mode / blocked storage must not break the lesson.
-    return true;
-  }
-}
+import { useSyncExternalStore } from 'react';
+import {
+  getWatermarkVisible,
+  setWatermarkVisible,
+  subscribeWatermark,
+  toggleWatermark,
+  WATERMARK_LINES,
+} from './watermarkStore';
 
 export type WatermarkApi = {
   visible: boolean;
   toggle: () => void;
 };
 
+/** Shared watermark preference (docs/01): default visible, toggleable, one value per app. */
 export function useWatermark(): WatermarkApi {
-  const [visible, setVisible] = useState<boolean>(readStoredVisibility);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, String(visible));
-    } catch {
-      // Ignore storage failures; the in-memory preference still works.
-    }
-  }, [visible]);
-
-  const toggle = useCallback(() => setVisible((current) => !current), []);
-  return { visible, toggle };
+  const renderOnly = typeof window !== 'undefined'
+    && new URLSearchParams(window.location.search).get('render') === '1';
+  const storedVisible = useSyncExternalStore(subscribeWatermark, getWatermarkVisible, getWatermarkVisible);
+  return {
+    // Production capture must not inherit a hidden localStorage preference;
+    // the render-only URL is the canonical film boundary and always includes
+    // the authored watermark.
+    visible: renderOnly || storedVisible,
+    toggle: toggleWatermark,
+  };
 }
 
+export { setWatermarkVisible, WATERMARK_LINES };
+
+/**
+ * The three-line watermark. Rendered **inside** the stage frame so it is part of
+ * the delivered picture rather than an overlay that disappears on capture.
+ */
 export function Watermark({ visible, lines = WATERMARK_LINES }: { visible: boolean; lines?: readonly string[] }) {
   if (!visible) return null;
   return (

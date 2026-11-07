@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
-/** Collect page faults and fail on any external request (offline invariant). */
+/** Collect page faults and fail on any external request (local-asset invariant). */
 async function guard(page: Page) {
   const errors: string[] = [];
   const external: string[] = [];
@@ -71,7 +71,6 @@ test('real GLB renders in WebGL2 and the teaching flow stays deterministic', asy
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.64, box.y + box.height * 0.38, { steps: 8 });
   await page.mouse.up();
-  await page.getByRole('button', { name: '复位视角' }).click();
 
   mkdirSync('evidence/T03', { recursive: true });
   await page.screenshot({ path: `evidence/T03/e2e-${testInfo.project.name}-initial.png`, fullPage: true });
@@ -106,7 +105,7 @@ test('four-panel comparison and maximum-resistance challenge are reachable', asy
   g.assertClean();
 });
 
-test('deterministic Joule scene is reachable from the same offline player', async ({ page }, testInfo) => {
+test('deterministic Joule scene is reachable from the animation workbench', async ({ page }, testInfo) => {
   const g = await guard(page);
   await page.goto('/');
   await page.getByRole('button', { name: '焦耳热' }).click();
@@ -176,7 +175,7 @@ test('Joule scene exposes current and resistance as real physics inputs', async 
   g.assertClean();
 });
 
-test('DC motor preserves manual switching, B/I/F layers and frame download', async ({ page }, testInfo) => {
+test('DC motor preserves manual switching and B/I/F layers', async ({ page }, testInfo) => {
   const g = await guard(page);
   await page.goto('/');
   await page.getByRole('button', { name: '直流电动机' }).click();
@@ -195,16 +194,17 @@ test('DC motor preserves manual switching, B/I/F layers and frame download', asy
   const afterSwap = Number(await motor.getAttribute('data-current-direction'));
   expect(afterSwap).toBe(-beforeSwap);
 
+  // Leaving manual-swap mode must clear its latched state before the next
+  // storyboard frame or interactive comparison is rendered.
+  await page.getByRole('button', { name: '有换向器', exact: true }).click();
+  await expect(motor).toHaveAttribute('data-mode', 'commutator');
+  await expect(motor).toHaveAttribute('data-manual-swap', 'false');
+
   await page.getByLabel('显示 B').uncheck();
   await page.getByLabel('显示 I').uncheck();
   await page.getByLabel('显示 F').uncheck();
   await page.getByLabel('反转磁极').check();
   await page.getByLabel('反转电源').check();
-  const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: '下载当前图' }).click();
-  const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/^dc-motor-t.*\.png$/);
-
   mkdirSync('evidence/T05', { recursive: true });
   await page.screenshot({ path: `evidence/T05/motor-${testInfo.project.name}.png`, fullPage: true });
   g.assertClean();
@@ -226,52 +226,23 @@ test('built artifact issues zero external requests across load and reload', asyn
   g.assertClean();
 });
 
-test('projection and compact layouts keep core controls usable', async ({ page }) => {
+test('canonical render stage is exact 16:9 and contains no workbench controls', async ({ page }) => {
   const g = await guard(page);
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto('/');
-  await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
-  const projectionOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(projectionOverflow).toBeLessThanOrEqual(1);
-
-  const controlSizes = await page.locator('button:visible, select:visible, input[type="range"]:visible').evaluateAll((elements) =>
-    elements.map((element) => {
-      const box = element.getBoundingClientRect();
-      return { tag: element.tagName, width: box.width, height: box.height };
-    }),
-  );
-  for (const control of controlSizes) {
-    expect(control.height, `${control.tag} height`).toBeGreaterThanOrEqual(44);
+  for (const scene of ['rheostat', 'joule', 'dc-motor']) {
+    await page.goto(`/?render=1&scene=${scene}&captureWidth=1280&captureHeight=720`);
+    const stage = page.getByTestId('stage-frame');
+    await expect(stage).toBeVisible();
+    await expect(stage).toHaveAttribute('data-stage-contract', '16:9');
+    await expect(page.locator('.topbar')).toHaveCount(0);
+    await expect(stage.locator('button')).toHaveCount(0);
+    const box = await stage.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box?.width).toBeCloseTo(1280, 0);
+    expect(box?.height).toBeCloseTo(720, 0);
   }
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  const compactOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(compactOverflow).toBeLessThanOrEqual(1);
-  await page.keyboard.press('Tab');
-  await expect(page.locator(':focus')).toBeVisible();
-  g.assertClean();
-});
-
-/**
- * PRD F07 (P0): 全屏 must be a one-click classroom control. Asserted behaviourally
- * — the button toggles document.fullscreenElement — not by only checking it exists.
- */
-test('full screen control enters and leaves fullscreen', async ({ page }) => {
-  const g = await guard(page);
-  await page.goto('/');
-  const button = page.getByRole('button', { name: /全屏/ });
-  // Chromium only grants full screen to a trusted user gesture; a real click is
-  // trusted, page.evaluate is not. Skip with an explicit reason rather than
-  // silently passing.
-  const supported = await page.evaluate(() => Boolean(document.fullscreenEnabled));
-  test.skip(!supported, 'document.fullscreenEnabled is false in this browser profile');
-
-  await button.click();
-  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement)), { timeout: 5_000 }).toBe(true);
-  await expect(page.getByRole('button', { name: '退出全屏' })).toBeVisible();
-
-  await page.getByRole('button', { name: '退出全屏' }).click();
-  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement)), { timeout: 5_000 }).toBe(false);
+  await page.goto('/?render=1&scene=motor');
+  await expect(page.getByRole('alert')).toContainText('Unknown scene');
+  await expect(page.getByTestId('stage-frame')).toHaveCount(0);
   g.assertClean();
 });
 
@@ -302,33 +273,5 @@ test('watermark shows the three authored lines and can be toggled', async ({ pag
 
   await page.getByRole('checkbox', { name: '水印', exact: true }).check();
   await expect(page.getByTestId('watermark')).toBeVisible();
-  g.assertClean();
-});
-
-/**
- * docs/04 a11y: core operations must be keyboard reachable with conventional
- * mappings (Space play/pause, arrows step). Uses the Joule scene because its
- * clock readout is plain text, so the step size is directly observable.
- */
-test('keyboard transport drives the teaching clock', async ({ page }) => {
-  const g = await guard(page);
-  await page.goto('/');
-  await page.getByRole('button', { name: '焦耳热' }).click();
-  await page.getByRole('slider', { name: '教学时间' }).fill('4');
-  const timeValue = page.locator('.state-facts div').filter({ hasText: '时间' }).locator('dd');
-  await expect(timeValue).toHaveText('4.0 s');
-
-  // Focus the page body so the handler is not suppressed by a form control.
-  await page.locator('body').click({ position: { x: 5, y: 5 } });
-
-  await page.keyboard.press('ArrowRight');
-  await expect(timeValue).toHaveText('4.5 s');
-  await page.keyboard.press('ArrowLeft');
-  await expect(timeValue).toHaveText('4.0 s');
-
-  await page.keyboard.press('Space');
-  await expect(page.getByRole('button', { name: '暂停' })).toBeVisible();
-  await page.keyboard.press('Space');
-  await expect(page.getByRole('button', { name: '播放' })).toBeVisible();
   g.assertClean();
 });

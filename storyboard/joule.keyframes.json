@@ -1,0 +1,61 @@
+{
+  "$schema": "./storyboard.schema.json",
+  "scene": "joule",
+  "title": "焦耳热：Q = I²Rt",
+  "designIntent": "让观众看懂：热量随时间的累积，以及同一时间下电流和电阻如何改变公式读数；粒子只承担随时间变化的 S1/S2 视觉隐喻，不作为 I/R 的定量强度计。",
+  "note": "关键帧取参数极值与解释点，不取等间隔时间。",
+  "frames": [
+    {
+      "id": "joule-01-start",
+      "kind": "start",
+      "reason": "起点帧：t=0 时热量为零，粒子应处于平静状态，读数与公式同时为 0。",
+      "params": { "t": 0, "currentA": 1, "resistanceOhm": 2 },
+      "expect": [
+        "读数 0.0 J，公式替入后同样为 0",
+        "粒子无高强度闪烁",
+        "S1/S2 隐喻声明可见"
+      ]
+    },
+    {
+      "id": "joule-02-mid-baseline",
+      "kind": "explanation",
+      "reason": "基准解释帧：默认参数 t=6 s 的中间态，是观众最常见的一帧。",
+      "params": { "t": 6, "currentA": 1, "resistanceOhm": 2 },
+      "expect": [
+        "读数 12.0 J 与公式一致",
+        "在固定 I/R 下粒子隐喻与时间 heatFactor 单调对应"
+      ]
+    },
+    {
+      "id": "joule-03-param-current",
+      "kind": "param-change",
+      "reason": "参数变化帧：I 由 1 A 提高到 3 A，Q 应变为 9 倍；I² 关系由读数和公式证明，粒子强度不被伪装成电流测量。",
+      "params": { "t": 6, "currentA": 3, "resistanceOhm": 2 },
+      "expect": [
+        "读数 108.0 J",
+        "公式显示 (3 A)² × 2 Ω × 6 s",
+        "粒子仍明确标为 S1/S2 隐喻，不用亮度差证明 I²"
+      ]
+    },
+    {
+      "id": "joule-04-param-resistance",
+      "kind": "param-change",
+      "reason": "参数变化帧：R 加倍，Q 线性加倍；R 关系由读数和公式与 I² 对照，粒子强度仍只随时间变化。",
+      "params": { "t": 6, "currentA": 1, "resistanceOhm": 4 },
+      "expect": [
+        "读数 24.0 J",
+        "与电流帧对照可知 R 是一次方关系，且不把粒子亮度当作 R 的测量"
+      ]
+    },
+    {
+      "id": "joule-05-end",
+      "kind": "end",
+      "reason": "终点帧：教学时间耗尽，读数达到该参数下最大值。",
+      "params": { "t": 12, "currentA": 1, "resistanceOhm": 2 },
+      "expect": [
+        "读数 24.0 J",
+        "帧不因时间截断而空转"
+      ]
+    }
+  ]
+}

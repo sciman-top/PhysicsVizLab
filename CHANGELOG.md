@@ -1,11 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-11-07
 
+- Made the canonical 16:9 Stage the only capture target for keyframes, Animatics and delivered media; removed full-page screenshots and the fixed 60-frame/2-second recipe.
+- Added `storyboard/shots.json`, render-only mode, a Joule scene manifest and one `rheostat / joule / dc-motor` registry.
+- Added Contact Sheets, 12 FPS Animatics, SHA256-bound approvals and a fail-closed media gate that re-renders current keyframes and Animatics before encoding.
+- Removed classroom full screen and global keyboard transport from the core workflow; browser tests now protect the actual render/Stage boundary.
 - Trimmed `deliverables/releases/` to the latest `0.3.2` archive; older zips remain retrievable from git history.
 - Removed the unused `SceneLifecycle` state machine; scene lifecycle is React-native (lazy = load, ErrorBoundary = error, unmount cleanup = dispose) and docs/02 now records that as fact.
 - Added `src/domain/easing.ts` (pure, unit-tested) so shot easing is an explicit choice (docs/05 G3); default stays `linear` until the storyboard declares otherwise.
 - docs alignment: PRD output rules match the 0.4 exporter (16:9 stage capture, 1:1 teaching duration from shots.json, opt-in palette GIF); docs/02 directory section reflects the real single-package layout and React-native lifecycle; M5 no longer lists performance as a gate; task write-scopes point at `src/render/`; AGENTS source-of-truth now includes dc-motor scene.json and the storyboard contract.
+- Locked `profiles.animatic`/`profiles.media` to explicit video encoder fields and `profiles.gif` to explicit palette fields in `storyboard/shots.schema.json`; the exporter now derives its report and ffprobe expectations from those profiles instead of stale hard-coded text.
+- Clarified that persistent keyframe PNGs live under `storyboard/renders/`; full media PNG sequences are temporary `.tools/` cache files unless a separate delivery contract requests them. Added receipt/profile/state-isolation notes to the animation production record.
+- Decoupled the Joule teaching timeline from the coarse 0.1 s UI step (`0.01 s` scene precision) so 12 FPS Animatics do not repeat quantized states; the workbench now starts from the shot plan's declared `setup.t`.
+- Keyframe and Animatic approvals now bind the shot plan and storyboard contract digests in addition to image/video hashes; invalid motor `manualSwap=true` declarations fail before rendering instead of being silently ignored.
+- Formal media export now refuses scene subsets before writing the global release marker; scene durations/setup are read from the shot plan, render-only watermark visibility is deterministic, and missing static assets return 404 instead of an HTML fallback.
 
 ## 0.3.2 — 2026-11-07
 

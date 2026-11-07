@@ -1,24 +1,28 @@
 import { useEffect, useRef } from 'react';
 import {
   ACESFilmicToneMapping,
-  CapsuleGeometry,
+  BoxGeometry,
   CircleGeometry,
+  CylinderGeometry,
   DirectionalLight,
   FogExp2,
   Group,
   HemisphereLight,
+  Matrix4,
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
   SphereGeometry,
   SRGBColorSpace,
+  Vector3,
   WebGLRenderer,
   type Object3D,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import modelUrl from '../../assets/models/rheostat.glb?url';
+import sourceSpec from '../../assets/models/rheostat.source.json';
 import { contactU, createActiveHelixMesh, disposeObject, helixPoint, type HelixConfig } from './helix';
 import { evaluatePixelEvidence, type RenderEvidence } from './renderEvidence';
 
@@ -44,8 +48,13 @@ type Runtime = {
   raf: number;
 };
 
-const config: HelixConfig = { length: 6, radius: 1.255, turns: 26, samples: 1500 };
-const MODEL_LENGTH = 6;
+const config: HelixConfig = {
+  length: sourceSpec.length,
+  radius: sourceSpec.wireRadius,
+  turns: sourceSpec.turns,
+  samples: 1500,
+};
+const MODEL_LENGTH = sourceSpec.length;
 
 function activeRange(activeSegment: Props['activeSegment'], sliderP: number): [number, number] | null {
   // The highlight ends where the slider tongue actually touches the winding —
@@ -80,6 +89,126 @@ function setActiveSegment(runtime: Runtime, sliderP: number, activeSegment: Prop
   runtime.active = mesh;
 }
 
+type ExplorerCharacter = Group & {
+  leftLeg?: Group;
+  rightLeg?: Group;
+  leftArm?: Group;
+  rightArm?: Group;
+  torso?: Group;
+  head?: Group;
+};
+
+function createExplorerPerson(): ExplorerCharacter {
+  const root = new Group() as ExplorerCharacter;
+  root.name = 'PathTracker_Person';
+
+  const charRoot = new Group();
+  charRoot.name = 'CharRoot';
+  root.add(charRoot);
+
+  // Materials
+  const skinMat = new MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.55 });
+  const hatMat = new MeshStandardMaterial({ color: 0xfacc15, roughness: 0.22, metalness: 0.1 });
+  const lampMat = new MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfff7d0, emissiveIntensity: 2.8, roughness: 0.2 });
+  const lampHousingMat = new MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.7 });
+  const jacketMat = new MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45 });
+  const pantsMat = new MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5 });
+  const bootMat = new MeshStandardMaterial({ color: 0x5c2b0e, roughness: 0.65 });
+  const packMat = new MeshStandardMaterial({ color: 0x78350f, roughness: 0.6 });
+  const eyeMat = new MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3 });
+
+  // Torso
+  const torsoGroup = new Group();
+  torsoGroup.position.y = 0.22;
+  const bodyMesh = new Mesh(new CylinderGeometry(0.085, 0.07, 0.18, 12), jacketMat);
+  torsoGroup.add(bodyMesh);
+
+  // Backpack
+  const packMesh = new Mesh(new BoxGeometry(0.09, 0.14, 0.08), packMat);
+  packMesh.position.set(0, 0.01, -0.09);
+  torsoGroup.add(packMesh);
+
+  // Head & Helmet
+  const headGroup = new Group();
+  headGroup.position.y = 0.14;
+  const faceMesh = new Mesh(new SphereGeometry(0.095, 16, 12), skinMat);
+  headGroup.add(faceMesh);
+
+  // Eyes
+  const leftEye = new Mesh(new SphereGeometry(0.013, 8, 8), eyeMat);
+  leftEye.position.set(-0.032, 0.015, 0.085);
+  const rightEye = new Mesh(new SphereGeometry(0.013, 8, 8), eyeMat);
+  rightEye.position.set(0.032, 0.015, 0.085);
+  headGroup.add(leftEye, rightEye);
+
+  // Yellow Safety Helmet
+  const hatDome = new Mesh(new SphereGeometry(0.115, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), hatMat);
+  hatDome.position.y = 0.03;
+  const hatBrim = new Mesh(new CylinderGeometry(0.135, 0.135, 0.012, 16), hatMat);
+  hatBrim.position.y = 0.025;
+  headGroup.add(hatDome, hatBrim);
+
+  // Miner's headlamp
+  const lampHousing = new Mesh(new CylinderGeometry(0.03, 0.04, 0.05, 10), lampHousingMat);
+  lampHousing.rotation.x = Math.PI / 2;
+  lampHousing.position.set(0, 0.05, 0.11);
+  const lampLens = new Mesh(new CylinderGeometry(0.026, 0.026, 0.01, 10), lampMat);
+  lampLens.rotation.x = Math.PI / 2;
+  lampLens.position.set(0, 0.05, 0.136);
+  headGroup.add(lampHousing, lampLens);
+
+  torsoGroup.add(headGroup);
+  charRoot.add(torsoGroup);
+
+  // Arms
+  const leftArm = new Group();
+  leftArm.position.set(-0.11, 0.28, 0);
+  const leftArmMesh = new Mesh(new CylinderGeometry(0.026, 0.026, 0.13, 8), jacketMat);
+  leftArmMesh.position.y = -0.065;
+  const leftHand = new Mesh(new SphereGeometry(0.025, 8, 8), skinMat);
+  leftHand.position.y = -0.13;
+  leftArm.add(leftArmMesh, leftHand);
+
+  const rightArm = new Group();
+  rightArm.position.set(0.11, 0.28, 0);
+  const rightArmMesh = new Mesh(new CylinderGeometry(0.026, 0.026, 0.13, 8), jacketMat);
+  rightArmMesh.position.y = -0.065;
+  const rightHand = new Mesh(new SphereGeometry(0.025, 8, 8), skinMat);
+  rightHand.position.y = -0.13;
+  rightArm.add(rightArmMesh, rightHand);
+
+  charRoot.add(leftArm, rightArm);
+
+  // Legs with boots
+  const leftLeg = new Group();
+  leftLeg.position.set(-0.045, 0.14, 0);
+  const leftLegMesh = new Mesh(new CylinderGeometry(0.03, 0.028, 0.12, 8), pantsMat);
+  leftLegMesh.position.y = -0.06;
+  const leftBoot = new Mesh(new BoxGeometry(0.04, 0.04, 0.07), bootMat);
+  leftBoot.position.set(0, -0.12, 0.015);
+  leftLeg.add(leftLegMesh, leftBoot);
+
+  const rightLeg = new Group();
+  rightLeg.position.set(0.045, 0.14, 0);
+  const rightLegMesh = new Mesh(new CylinderGeometry(0.03, 0.028, 0.12, 8), pantsMat);
+  rightLegMesh.position.y = -0.06;
+  const rightBoot = new Mesh(new BoxGeometry(0.04, 0.04, 0.07), bootMat);
+  rightBoot.position.set(0, -0.12, 0.015);
+  rightLeg.add(rightLegMesh, rightBoot);
+
+  charRoot.add(leftLeg, rightLeg);
+
+  root.leftLeg = leftLeg;
+  root.rightLeg = rightLeg;
+  root.leftArm = leftArm;
+  root.rightArm = rightArm;
+  root.torso = torsoGroup;
+  root.head = headGroup;
+  root.scale.set(1.42, 1.42, 1.42);
+
+  return root;
+}
+
 function createTracker(mode: Props['trackerMode']): Object3D {
   if (mode === 'point') {
     const marker = new Mesh(
@@ -89,21 +218,7 @@ function createTracker(mode: Props['trackerMode']): Object3D {
     marker.name = 'PathTracker_Point';
     return marker;
   }
-
-  const person = new Group();
-  person.name = 'PathTracker_Person';
-  const body = new Mesh(
-    new CapsuleGeometry(0.09, 0.2, 5, 10),
-    new MeshStandardMaterial({ color: 0x65bfff, emissive: 0x143f6d, emissiveIntensity: 0.6, roughness: 0.5 }),
-  );
-  body.position.y = 0.16;
-  const head = new Mesh(
-    new SphereGeometry(0.1, 16, 12),
-    new MeshStandardMaterial({ color: 0xffcb72, roughness: 0.55 }),
-  );
-  head.position.y = 0.36;
-  person.add(body, head);
-  return person;
+  return createExplorerPerson();
 }
 
 function setTracker(
@@ -134,10 +249,39 @@ function setTracker(
     runtime.trackerMode = mode;
   }
   const u = range[0] + (range[1] - range[0]) * pathProgress;
-  runtime.tracker.position.copy(helixPoint(u, config));
-  if (mode === 'person') runtime.tracker.position.y += 0.06;
-}
+  const pos = helixPoint(u, config);
+  runtime.tracker.position.copy(pos);
 
+  if (mode === 'person') {
+    const explorer = runtime.tracker as ExplorerCharacter;
+    // Tangent calculation along helix:
+    const angle = 2 * Math.PI * config.turns * u;
+    const dx = config.length / (config.turns * 2 * Math.PI);
+    const dy = -config.radius * Math.sin(angle);
+    const dz = config.radius * Math.cos(angle);
+    const tangent = new Vector3(dx, dy, dz).normalize();
+    const normal = new Vector3(0, Math.cos(angle), Math.sin(angle)).normalize();
+    const binormal = new Vector3().crossVectors(tangent, normal).normalize();
+
+    // Orient explorer: Up is normal, Forward is tangent
+    const rotMatrix = new Matrix4().makeBasis(binormal.negate(), normal, tangent);
+    explorer.quaternion.setFromRotationMatrix(rotMatrix);
+    explorer.position.addScaledVector(normal, 0.05);
+
+    // Dynamic running gait animation
+    const strideFreq = config.turns * 2 * Math.PI * 2.6;
+    const phi = u * strideFreq;
+    const stride = Math.sin(phi);
+    if (explorer.leftLeg && explorer.rightLeg && explorer.leftArm && explorer.rightArm && explorer.torso) {
+      explorer.leftLeg.rotation.x = stride * 0.72;
+      explorer.rightLeg.rotation.x = -stride * 0.72;
+      explorer.leftArm.rotation.x = -stride * 0.65;
+      explorer.rightArm.rotation.x = stride * 0.65;
+      explorer.torso.position.y = 0.22 + Math.abs(stride) * 0.015;
+      explorer.torso.rotation.x = 0.12;
+    }
+  }
+}
 function setXray(runtime: Runtime, enabled: boolean) {
   runtime.model?.traverse((child) => {
     if (!(child instanceof Mesh)) return;
@@ -239,17 +383,25 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
     controls.target.set(0, 0.15, 0);
     controls.update();
 
-    scene.add(new HemisphereLight(0xbcd9ff, 0x11151d, 2.1));
-    const key = new DirectionalLight(0xffe6d5, 3.4);
-    key.position.set(5, 8, 7);
+    scene.add(new HemisphereLight(0xf1f5f9, 0x1e293b, 1.6));
+    const key = new DirectionalLight(0xfffdf5, 3.6);
+    key.position.set(6, 9, 8);
     key.castShadow = true;
+    key.shadow.mapSize.width = 2048;
+    key.shadow.mapSize.height = 2048;
     scene.add(key);
-    const rim = new DirectionalLight(0x6bc9ff, 2.0);
-    rim.position.set(-7, 3, -5);
+
+    const rim = new DirectionalLight(0x38bdf8, 2.0);
+    rim.position.set(-8, 4, -6);
     scene.add(rim);
+
+    const fill = new DirectionalLight(0xffeedd, 1.2);
+    fill.position.set(0, -4, 6);
+    scene.add(fill);
+
     const floor = new Mesh(
-      new CircleGeometry(13, 64),
-      new MeshStandardMaterial({ color: 0x0a1422, roughness: 0.95, metalness: 0 }),
+      new CircleGeometry(14, 64),
+      new MeshStandardMaterial({ color: 0x09111e, roughness: 0.9, metalness: 0.1 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -2.05;
@@ -312,18 +464,111 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
           disposeObject(gltf.scene);
           return;
         }
+        const requiredNodes = [
+          sourceSpec.stableNodeNames.wire,
+          sourceSpec.stableNodeNames.slider,
+          sourceSpec.stableNodeNames.ceramic,
+          sourceSpec.stableNodeNames.rod,
+          ...sourceSpec.stableNodeNames.terminals,
+        ];
+        const missingNodes = requiredNodes.filter((name) => !gltf.scene.getObjectByName(name));
+        if (missingNodes.length > 0) {
+          host.dataset.modelLoaded = 'false';
+          host.dataset.renderEvidence = 'error';
+          disposeObject(gltf.scene);
+          onStatus(`GLB ERROR: missing stable node(s) ${missingNodes.join(', ')}`);
+          return;
+        }
         let meshes = 0;
         gltf.scene.traverse((child) => {
           if (child instanceof Mesh) {
             meshes += 1;
             child.castShadow = true;
             child.receiveShadow = true;
+
+            // Enhance materials with studio grade PBR
+            if (child.name.includes('Ceramic') || child.name === sourceSpec.stableNodeNames.ceramic) {
+              child.material = new MeshStandardMaterial({
+                color: 0xf5f7fb,
+                roughness: 0.15,
+                metalness: 0.04,
+              });
+            } else if (child.name.includes('Rod') || child.name === sourceSpec.stableNodeNames.rod) {
+              child.material = new MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.1,
+                metalness: 0.96,
+              });
+            } else if (child.name.includes('Wire') || child.name === sourceSpec.stableNodeNames.wire) {
+              child.material = new MeshStandardMaterial({
+                color: 0x1e242d,
+                roughness: 0.35,
+                metalness: 0.65,
+              });
+            } else if (child.name.includes('Terminal') || child.name.includes('Knob')) {
+              child.material = new MeshStandardMaterial({
+                color: 0xd4af37,
+                roughness: 0.28,
+                metalness: 0.85,
+              });
+            } else if (child.name.includes('Slider') || child.name === sourceSpec.stableNodeNames.slider) {
+              child.material = new MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.42,
+                metalness: 0.25,
+              });
+            }
           }
         });
         gltf.scene.name = 'Rheostat_GLB';
         scene.add(gltf.scene);
         runtime.model = gltf.scene;
-        runtime.slider = gltf.scene.getObjectByName('Slider_Assembly') ?? null;
+        runtime.slider = gltf.scene.getObjectByName(sourceSpec.stableNodeNames.slider) ?? null;
+
+        // 增加滑片接触片与黄铜触点细节
+        if (runtime.slider && !runtime.slider.getObjectByName('Slider_ContactArm')) {
+          const chromeMat = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.12, metalness: 0.95 });
+          const brassMat = new MeshStandardMaterial({ color: 0xd4af37, roughness: 0.22, metalness: 0.88 });
+          const arm = new Mesh(new BoxGeometry(0.18, 0.44, 0.04), chromeMat);
+          arm.name = 'Slider_ContactArm';
+          arm.position.set(0, -0.24, 0.06);
+          const shoe = new Mesh(new CylinderGeometry(0.045, 0.045, 0.16, 12), brassMat);
+          shoe.name = 'Slider_ContactShoe';
+          shoe.rotation.z = Math.PI / 2;
+          shoe.position.set(0, -0.46, 0.06);
+          runtime.slider.add(arm, shoe);
+        }
+
+        // 增加瓷筒两端的金属紧固钢圈与接线端子细节
+        if (!gltf.scene.getObjectByName('Procedural_Apparatus_Details')) {
+          const detailsGroup = new Group();
+          detailsGroup.name = 'Procedural_Apparatus_Details';
+          const chromeMat = new MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.12, metalness: 0.94 });
+          const knobMat = new MeshStandardMaterial({ color: 0x181e28, roughness: 0.5, metalness: 0.2 });
+          const brassMat = new MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.85 });
+
+          // 两端紧固卡箍 (x = -2.76 与 +2.76)
+          [-2.76, 2.76].forEach((xPos) => {
+            const collar = new Mesh(new CylinderGeometry(1.23, 1.23, 0.26, 36, 1, true), chromeMat);
+            collar.rotation.z = Math.PI / 2;
+            collar.position.x = xPos;
+            detailsGroup.add(collar);
+          });
+
+          // 金属杆两端端子 C 与 D (x = ±3.14, y = 1.72)
+          [-3.14, 3.14].forEach((xPos) => {
+            const knob = new Mesh(new CylinderGeometry(0.13, 0.13, 0.20, 16), knobMat);
+            knob.rotation.z = Math.PI / 2;
+            knob.position.set(xPos, 1.72, 0);
+            const core = new Mesh(new CylinderGeometry(0.065, 0.065, 0.26, 12), brassMat);
+            core.rotation.z = Math.PI / 2;
+            core.position.set(xPos, 1.72, 0);
+            detailsGroup.add(knob, core);
+          });
+
+          gltf.scene.add(detailsGroup);
+        }
+
         setSlider(runtime, latestRef.current.sliderP);
         setActiveSegment(runtime, latestRef.current.sliderP, latestRef.current.activeSegment);
         setTracker(runtime, latestRef.current.sliderP, latestRef.current.activeSegment, latestRef.current.pathProgress, latestRef.current.trackerMode);
@@ -395,18 +640,9 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
     if (host) host.dataset.xray = String(xray);
   }, [xray]);
 
-  const resetCamera = () => {
-    const runtime = stateRef.current;
-    if (!runtime) return;
-    runtime.camera.position.set(8.2, 5.4, 10.8);
-    runtime.controls.target.set(0, 0.15, 0);
-    runtime.controls.update();
-  };
-
   return (
     <div className="webgl-wrap">
       <div ref={hostRef} className="webgl-panel" data-testid="webgl-panel" />
-      <button type="button" className="camera-reset" onClick={resetCamera}>复位视角</button>
     </div>
   );
 }

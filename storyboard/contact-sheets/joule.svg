@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1588" height="912" viewBox="0 0 1588 912">
+  <rect width="100%" height="100%" fill="#07111f"/>
+  <text x="22" y="42" fill="#eef4fb" font-size="28" font-weight="800">焦耳热：Q = I²Rt · 关键帧联系表</text>
+  <text x="22" y="72" fill="#adc0d5" font-size="15">让观众看懂：热量随时间的累积，以及同一时间下电流和电阻如何改变公式读数；粒子只承担随时间变化的 S1/S2 视觉隐喻，不作为 I/R 的定量强度计。</text>
+  <text x="22" y="96" fill="#7ee8c5" font-size="14">0/5 approved · 5 pending · 0 rejected · 0 stale · safe area 8% (manual review)</text>
+  
+      <g>
+        <rect x="22" y="138" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="40" y="161" fill="#eef4fb" font-size="17" font-weight="700">joule-01-start</text>
+        <text x="40" y="182" fill="#7ee8c5" font-size="13">start · pending · 1920×1080</text>
+        <image x="40" y="192" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/joule/joule-01-start.png"/>
+        <text x="40" y="481" fill="#adc0d5" font-size="13">起点帧：t=0 时热量为零，粒子应处于平静状态，读数与公式同时为 0。</text>
+      </g>
+      <g>
+        <rect x="544" y="138" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="562" y="161" fill="#eef4fb" font-size="17" font-weight="700">joule-02-mid-baseline</text>
+        <text x="562" y="182" fill="#7ee8c5" font-size="13">explanation · pending · 1920×1080</text>
+        <image x="562" y="192" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/joule/joule-02-mid-baseline.png"/>
+        <text x="562" y="481" fill="#adc0d5" font-size="13">基准解释帧：默认参数 t=6 s 的中间态，是观众最常见的一帧。</text>
+      </g>
+      <g>
+        <rect x="1066" y="138" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="1084" y="161" fill="#eef4fb" font-size="17" font-weight="700">joule-03-param-current</text>
+        <text x="1084" y="182" fill="#7ee8c5" font-size="13">param-change · pending · 1920×1080</text>
+        <image x="1084" y="192" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/joule/joule-03-param-current.png"/>
+        <text x="1084" y="481" fill="#adc0d5" font-size="13">参数变化帧：I 由 1 A 提高到 3 A，Q 应变为 9 倍；I² 关系由读数和公式证明，粒子强度不被伪装成电流测量。</text>
+      </g>
+      <g>
+        <rect x="22" y="525" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="40" y="548" fill="#eef4fb" font-size="17" font-weight="700">joule-04-param-resistance</text>
+        <text x="40" y="569" fill="#7ee8c5" font-size="13">param-change · pending · 1920×1080</text>
+        <image x="40" y="579" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/joule/joule-04-param-resistance.png"/>
+        <text x="40" y="868" fill="#adc0d5" font-size="13">参数变化帧：R 加倍，Q 线性加倍；R 关系由读数和公式与 I² 对照，粒子强度仍只随时间变化。</text>
+      </g>
+      <g>
+        <rect x="544" y="525" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="562" y="548" fill="#eef4fb" font-size="17" font-weight="700">joule-05-end</text>
+        <text x="562" y="569" fill="#7ee8c5" font-size="13">end · pending · 1920×1080</text>
+        <image x="562" y="579" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/joule/joule-05-end.png"/>
+        <text x="562" y="868" fill="#adc0d5" font-size="13">终点帧：教学时间耗尽，读数达到该参数下最大值。</text>
+      </g>
+</svg>

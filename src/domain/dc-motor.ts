@@ -53,7 +53,7 @@ function currentDirection(theta: number, options: Required<MotorOptions>): -1 | 
   return powerDirection;
 }
 
-function step(state: { theta: number; omega: number }, options: Required<MotorOptions>): void {
+function step(state: { theta: number; omega: number }, options: Required<MotorOptions>, deltaSeconds = STEP_SECONDS): void {
   const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
   const current = currentDirection(state.theta, options);
   const driveTorque = K_DRIVE * Math.sin(state.theta) * magneticDirection * current;
@@ -68,10 +68,10 @@ function step(state: { theta: number; omega: number }, options: Required<MotorOp
     torque -= Math.sign(state.omega) * COULOMB_FRICTION;
   }
 
-  const nextOmega = state.omega + torque * STEP_SECONDS;
+  const nextOmega = state.omega + torque * deltaSeconds;
   const stopped = state.omega !== 0 && Math.sign(nextOmega) !== Math.sign(state.omega) && Math.abs(driveTorque) <= COULOMB_FRICTION;
   state.omega = stopped ? 0 : nextOmega;
-  if (state.omega !== 0 || torque !== 0) state.theta = normalizeAngle(state.theta + state.omega * STEP_SECONDS);
+  if (state.omega !== 0 || torque !== 0) state.theta = normalizeAngle(state.theta + state.omega * deltaSeconds);
 
 }
 
@@ -105,8 +105,10 @@ export function evaluateMotor({
   if (!Number.isFinite(timeSeconds) || timeSeconds < 0) throw new RangeError('timeSeconds must be non-negative');
   const options: Required<MotorOptions> = { timeSeconds, mode, reverseMagnetic, reversePower, manualSwap };
   const state = { theta: -Math.PI / 2, omega: 0 };
-  const steps = Math.ceil(timeSeconds / STEP_SECONDS);
-  for (let index = 0; index < steps; index += 1) step(state, options);
+  const wholeSteps = Math.floor(timeSeconds / STEP_SECONDS);
+  for (let index = 0; index < wholeSteps; index += 1) step(state, options);
+  const remainder = timeSeconds - wholeSteps * STEP_SECONDS;
+  if (remainder > Number.EPSILON) step(state, options, remainder);
   const result = snapshot(state, options);
   result.timeSeconds = timeSeconds;
   return result;

@@ -70,11 +70,11 @@ export function createActiveHelixMesh(config: HelixConfig, startU: number, endU:
   const tubeSegments = Math.max(8, Math.ceil((clampedEnd - clampedStart) * config.samples * 0.34));
   const geometry = new TubeGeometry(curve, tubeSegments, 0.031, 6, false);
   const material = new MeshStandardMaterial({
-    color: 0xff657b,
-    emissive: 0x661019,
-    emissiveIntensity: 0.85,
-    roughness: 0.38,
-    metalness: 0.25,
+    color: 0xff2244,
+    emissive: 0xe11d48,
+    emissiveIntensity: 1.6,
+    roughness: 0.26,
+    metalness: 0.2,
   });
   const mesh = new Mesh(geometry, material);
   mesh.name = 'ActiveWireSegment';
