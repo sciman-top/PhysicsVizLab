@@ -41,3 +41,6 @@ storyboard/animatics/*.mp4
 # them.
 deliverables/qa/
 deliverables/releases/*/
+
+# One-shot sandbox permission repair report; not project material.
+.dsh-acl-recovery/
