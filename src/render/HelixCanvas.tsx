@@ -325,10 +325,18 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
   const hostRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef<Runtime | null>(null);
   const latestRef = useRef({ sliderP, activeSegment, pathProgress, trackerMode, xray });
+  // Status callbacks live behind a ref so an unstable caller callback can never
+  // tear down and rebuild the whole WebGL runtime (the effect below must run
+  // exactly once per mount).
+  const statusRef = useRef(onStatus);
 
   useEffect(() => {
     latestRef.current = { sliderP, activeSegment, pathProgress, trackerMode, xray };
   }, [activeSegment, pathProgress, sliderP, trackerMode, xray]);
+
+  useEffect(() => {
+    statusRef.current = onStatus;
+  }, [onStatus]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -344,7 +352,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
       preserveDrawingBuffer: true,
     });
     if (!context) {
-      onStatus('WebGL2 ERROR: context unavailable');
+      statusRef.current('WebGL2 ERROR: context unavailable');
       host.dataset.rendererBackend = 'error';
       return;
     }
@@ -353,7 +361,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
     try {
       renderer = new WebGLRenderer({ canvas, context, antialias: true, preserveDrawingBuffer: true });
     } catch (error) {
-      onStatus(`WebGL2 ERROR: ${error instanceof Error ? error.message : String(error)}`);
+      statusRef.current(`WebGL2 ERROR: ${error instanceof Error ? error.message : String(error)}`);
       host.dataset.rendererBackend = 'error';
       return;
     }
@@ -433,11 +441,11 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
     const onContextLost = (event: Event) => {
       event.preventDefault();
       host.dataset.contextLost = 'true';
-      onStatus('WebGL2 ERROR: context lost');
+      statusRef.current('WebGL2 ERROR: context lost');
     };
     const onContextRestored = () => {
       host.dataset.contextLost = 'false';
-      onStatus('WebGL2 READY · context restored');
+      statusRef.current('WebGL2 READY · context restored');
     };
 
     const animate = () => {
@@ -448,13 +456,17 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
     };
 
     resize();
+    // Layout-driven size changes (not only window resizes) must resize the
+    // drawing buffer too, matching the Canvas-2D scenes' ResizeObserver.
+    const hostResizeObserver = new ResizeObserver(() => resize());
+    hostResizeObserver.observe(host);
     window.addEventListener('resize', resize);
     canvas.addEventListener('webglcontextlost', onContextLost);
     canvas.addEventListener('webglcontextrestored', onContextRestored);
     animate();
     host.dataset.rendererBackend = 'webgl2';
     host.dataset.contextLost = 'false';
-    onStatus('WebGL2 READY · GLB loading');
+    statusRef.current('WebGL2 READY · GLB loading');
 
     const loader = new GLTFLoader();
     loader.load(
@@ -476,7 +488,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
           host.dataset.modelLoaded = 'false';
           host.dataset.renderEvidence = 'error';
           disposeObject(gltf.scene);
-          onStatus(`GLB ERROR: missing stable node(s) ${missingNodes.join(', ')}`);
+          statusRef.current(`GLB ERROR: missing stable node(s) ${missingNodes.join(', ')}`);
           return;
         }
         let meshes = 0;
@@ -486,37 +498,45 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
             child.castShadow = true;
             child.receiveShadow = true;
 
-            // Enhance materials with studio grade PBR
+            // Enhance materials with studio grade PBR. The GLB's own material is
+            // disposed here: keeping it alive after the swap orphans its GPU
+            // program/uniforms until context loss (a leak on every scene exit).
+            const replaceMaterial = (next: MeshStandardMaterial) => {
+              const previous = child.material;
+              child.material = next;
+              if (Array.isArray(previous)) previous.forEach((item) => item.dispose());
+              else previous?.dispose();
+            };
             if (child.name.includes('Ceramic') || child.name === sourceSpec.stableNodeNames.ceramic) {
-              child.material = new MeshStandardMaterial({
+              replaceMaterial(new MeshStandardMaterial({
                 color: 0xf5f7fb,
                 roughness: 0.15,
                 metalness: 0.04,
-              });
+              }));
             } else if (child.name.includes('Rod') || child.name === sourceSpec.stableNodeNames.rod) {
-              child.material = new MeshStandardMaterial({
+              replaceMaterial(new MeshStandardMaterial({
                 color: 0xffffff,
                 roughness: 0.1,
                 metalness: 0.96,
-              });
+              }));
             } else if (child.name.includes('Wire') || child.name === sourceSpec.stableNodeNames.wire) {
-              child.material = new MeshStandardMaterial({
+              replaceMaterial(new MeshStandardMaterial({
                 color: 0x1e242d,
                 roughness: 0.35,
                 metalness: 0.65,
-              });
+              }));
             } else if (child.name.includes('Terminal') || child.name.includes('Knob')) {
-              child.material = new MeshStandardMaterial({
+              replaceMaterial(new MeshStandardMaterial({
                 color: 0xd4af37,
                 roughness: 0.28,
                 metalness: 0.85,
-              });
+              }));
             } else if (child.name.includes('Slider') || child.name === sourceSpec.stableNodeNames.slider) {
-              child.material = new MeshStandardMaterial({
+              replaceMaterial(new MeshStandardMaterial({
                 color: 0x1e293b,
                 roughness: 0.42,
                 metalness: 0.25,
-              });
+              }));
             }
           }
         });
@@ -558,7 +578,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
         host.dataset.modelLoaded = 'true';
         host.dataset.modelName = gltf.scene.name;
         host.dataset.meshCount = String(meshes);
-        onStatus(`WebGL2 READY · GLB ${meshes} meshes`);
+        statusRef.current(`WebGL2 READY · GLB ${meshes} meshes`);
 
         requestAnimationFrame(() => {
           if (cancelled) return;
@@ -573,7 +593,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
       (error) => {
         host.dataset.modelLoaded = 'false';
         host.dataset.renderEvidence = 'blank';
-        onStatus(`GLB ERROR: ${error instanceof Error ? error.message : String(error)}`);
+        statusRef.current(`GLB ERROR: ${error instanceof Error ? error.message : String(error)}`);
       },
     );
 
@@ -582,6 +602,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      hostResizeObserver.disconnect();
       controls.dispose();
       if (runtime.raf) cancelAnimationFrame(runtime.raf);
       disposeObject(scene);
@@ -591,7 +612,9 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
       stateRef.current = null;
       host.dataset.disposed = 'true';
     };
-  }, [onStatus]);
+    // Runs once per mount: scene props flow in through `latestRef`, status
+    // flows out through `statusRef`. See the refs above.
+  }, []);
 
   useEffect(() => {
     const runtime = stateRef.current;

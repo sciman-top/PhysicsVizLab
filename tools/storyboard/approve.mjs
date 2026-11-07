@@ -23,16 +23,15 @@ import {
   sha256,
   storyboardFrameContractSha256,
 } from './runtime.mjs';
+import { approvalStatus } from './lib/approval-state.mjs';
+import { parseArgv } from './lib/cli.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const STORYBOARD_DIR = join(ROOT, 'storyboard');
 const RENDER_REPORT = join(ROOT, 'evidence', 'storyboard', 'keyframe-render.json');
 
 const [action, scene, frameId, ...rest] = process.argv.slice(2);
-const flag = (name) => {
-  const index = rest.indexOf(name);
-  return index >= 0 && rest[index + 1] ? rest[index + 1] : null;
-};
+const { flagValue: flag } = parseArgv(rest);
 
 function usage(message) {
   if (message) console.error(`error: ${message}`);
@@ -92,21 +91,21 @@ if (action === 'list') {
     console.log(`\n${sceneId} — ${board.title}`);
     for (const frame of board.frames) {
       const imagePath = renderedPath(sceneId, frame.id);
-      const rendered = existsSync(imagePath) ? 'rendered' : 'not-rendered';
-      const status = frame.rejected
-        ? 'rejected'
-        : !frame.approved
-          ? 'pending'
-          : !frame.approvedSha256 || !frame.approved.shotPlanSha256 || !frame.approved.contractSha256
-            ? 'approved-without-binding'
-            : rendered !== 'rendered'
-              ? 'missing-render'
-              : sha256(imagePath) !== frame.approvedSha256
-                || frame.approved.shotPlanSha256 !== sha256(SHOTS_FILE)
-                || frame.approved.contractSha256 !== storyboardFrameContractSha256(shotPlan, sceneId, frame, board)
-                ? 'stale-approval'
-                : 'approved';
-      console.log(`  ${frame.id.padEnd(28)} ${frame.kind.padEnd(14)} ${status.padEnd(9)} ${rendered}`);
+      const rendered = existsSync(imagePath);
+      const status = approvalStatus({
+        record: frame,
+        renderedExists: rendered,
+        actualSha256: rendered ? sha256(imagePath) : null,
+        recordedBindings: {
+          shotPlanSha256: frame.approved?.shotPlanSha256,
+          contractSha256: frame.approved?.contractSha256,
+        },
+        currentBindings: {
+          shotPlanSha256: sha256(SHOTS_FILE),
+          contractSha256: storyboardFrameContractSha256(shotPlan, sceneId, frame, board),
+        },
+      });
+      console.log(`  ${frame.id.padEnd(28)} ${frame.kind.padEnd(14)} ${status.padEnd(25)} ${rendered ? 'rendered' : 'not-rendered'}`);
     }
   }
   process.exit(0);

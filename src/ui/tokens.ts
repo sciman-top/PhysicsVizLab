@@ -10,8 +10,10 @@
  *
  * Rules:
  *   - Canvas renderers import from here; they must not write raw hex.
- *   - `src/styles.css` mirrors these as CSS custom properties, and
- *     `tokens.test.ts` fails if the two drift apart.
+ *   - `src/styles.css` mirrors the stage background as `--bg` (so the DOM shell
+ *     and the WebGL clear colour are one colour); `tokens.test.ts` fails if the
+ *     two drift apart. Workbench-only DOM colours in `styles.css` are
+ *     intentionally independent of the canvas palette.
  *   - Changing a token changes the film, so it invalidates keyframe approvals
  *     like any other source change.
  */
@@ -27,13 +29,6 @@
  * typography, not a valid delivery.
  */
 export const FONT_STACK = `"Inter Variable", "Noto Sans SC Variable", "Microsoft YaHei", sans-serif`;
-/**
- * Numeric readouts (`θ / ω / τ`, `Q / I / R / t`) need tabular alignment.
- * Inter ships `tabular-nums`; `MONO_STACK` is retained for captions that must
- * read as code. No JetBrains Mono: it was never installed, so it always fell
- * back and made two scenes disagree.
- */
-export const MONO_STACK = `"Inter Variable", ui-monospace, "Cascadia Mono", monospace`;
 
 /** `ctx.font` shorthand builder — the only legal way to set a canvas font. */
 export function canvasFont(size: number, weight = 400, style: 'normal' | 'italic' = 'normal'): string {
@@ -123,14 +118,3 @@ export function rgba(color: ColorName | string, alpha: number): string {
   const { r, g, b } = rgb(color);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
-
-/**
- * Type scale in stage-relative units. The stage is 1920×1080; a caption set at
- * 0.028 of the stage height is ~30 px, which stays readable when projected.
- */
-export const TYPE_SCALE = {
-  title: 0.072,
-  subtitle: 0.032,
-  caption: 0.028,
-  readout: 0.022,
-} as const;

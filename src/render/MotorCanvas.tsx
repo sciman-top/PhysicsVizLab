@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { evaluateMotor, type MotorOptions, type MotorState } from '../domain/dc-motor';
 import { COLORS as TOKENS, canvasFont, rgb } from '../ui/tokens';
 
@@ -177,6 +177,7 @@ const drawArrow = (
   ctx.fill();
 
   if (label) {
+    ctx.save();
     ctx.font = canvasFont(18, 700);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -200,8 +201,7 @@ const drawArrow = (
     ctx.strokeText(label, lx, ly);
     ctx.fillStyle = color;
     ctx.fillText(label, lx, ly);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
+    ctx.restore();
   }
 };
 
@@ -702,7 +702,7 @@ function drawMotor25D(
   ctx.restore();
 }
 
-export const MotorCanvas = forwardRef<HTMLCanvasElement, MotorCanvasProps>(function MotorCanvas({
+export function MotorCanvas({
   timeSeconds,
   mode = 'commutator',
   reverseMagnetic = false,
@@ -711,13 +711,11 @@ export const MotorCanvas = forwardRef<HTMLCanvasElement, MotorCanvasProps>(funct
   showB = true,
   showI = true,
   showF = true,
-}, forwardedRef) {
+}: MotorCanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useImperativeHandle(forwardedRef, () => ref.current as HTMLCanvasElement, []);
   const state = evaluateMotor({ timeSeconds, mode, reverseMagnetic, reversePower, manualSwap });
-  const drawRef = useRef<() => void>(() => {});
 
-  drawRef.current = () => {
+  const draw = useCallback(() => {
     const canvas = ref.current;
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
@@ -725,8 +723,14 @@ export const MotorCanvas = forwardRef<HTMLCanvasElement, MotorCanvasProps>(funct
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const displayWidth = Math.max(1, rect.width);
     const displayHeight = Math.max(1, rect.height);
-    canvas.width = Math.round(displayWidth * dpr);
-    canvas.height = Math.round(displayHeight * dpr);
+    // Reassigning canvas.width/height resets and reallocates the backing store;
+    // drawMotor25D always paints the full logical area, so only resizes need it.
+    const backingWidth = Math.round(displayWidth * dpr);
+    const backingHeight = Math.round(displayHeight * dpr);
+    if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
+      canvas.width = backingWidth;
+      canvas.height = backingHeight;
+    }
     context.setTransform(
       (displayWidth / WIDTH) * dpr,
       0,
@@ -736,20 +740,23 @@ export const MotorCanvas = forwardRef<HTMLCanvasElement, MotorCanvasProps>(funct
       0,
     );
     drawMotor25D(context, state, showB, showI, showF);
-  };
+  }, [state, showB, showI, showF]);
+
+  // Assignment happens in an effect, not during render: writing a ref while
+  // rendering breaks React's purity contract under concurrent rendering.
+  const drawRef = useRef(draw);
+  useLayoutEffect(() => {
+    drawRef.current = draw;
+    drawRef.current();
+  }, [draw]);
 
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    drawRef.current();
     const observer = new ResizeObserver(() => drawRef.current());
     observer.observe(canvas);
     return () => observer.disconnect();
   }, []);
-
-  useEffect(() => {
-    drawRef.current();
-  }, [state, showB, showI, showF]);
 
   return (
     <canvas
@@ -767,4 +774,4 @@ export const MotorCanvas = forwardRef<HTMLCanvasElement, MotorCanvasProps>(funct
       data-time-seconds={state.timeSeconds.toFixed(2)}
     />
   );
-});
+}

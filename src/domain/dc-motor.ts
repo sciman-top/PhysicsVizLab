@@ -41,7 +41,8 @@ const STEP_SECONDS = 1 / 240;
  * visibly steady speed, which puts several commutations on screen:
  *
  *   terminal speed  ω = K_DRIVE/K_EMF = 0.30/0.02 = 15 rad/s ≈ 2.4 rev/s
- *   per shot        4 rev × 12/ (2.4×?) → see dc-motor.test.ts for the assertion
+ *   per shot        4 revolutions over 12 s at that terminal speed — see
+ *                     dc-motor.test.ts for the assertion that it actually happens
  *
  * Still a *teaching* model, not a calibrated machine: docs/03 requires the
  * approximation to be declared, and the on-screen caption already says
@@ -77,32 +78,50 @@ function currentDirection(theta: number, options: Required<MotorOptions>): -1 | 
   return powerDirection;
 }
 
+/**
+ * Torque actually applied at `(theta, omega)` for the given current direction:
+ * drive + back-EMF + viscous, then Coulomb friction exactly as `step` applies
+ * it. `snapshot` reports this same value, so the on-screen τ readout is the
+ * torque that drives the rotor — not a different formula (docs/05 G8: a readout
+ * that disagrees with its own model is a blocking defect).
+ */
+function appliedTorque(
+  theta: number,
+  omega: number,
+  current: -1 | 0 | 1,
+  options: Required<MotorOptions>,
+): number {
+  const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
+  const driveTorque = K_DRIVE * Math.sin(theta) * magneticDirection * current;
+  const emfTorque = current === 0 ? 0 : -K_EMF * omega * Math.sin(theta) ** 2;
+  const viscousTorque = -VISCOUS_DAMPING * omega;
+  let torque = driveTorque + emfTorque + viscousTorque;
+
+  if (Math.abs(omega) < 0.0001) {
+    if (Math.abs(torque) <= COULOMB_FRICTION) torque = 0;
+    else torque -= Math.sign(torque) * COULOMB_FRICTION;
+  } else {
+    torque -= Math.sign(omega) * COULOMB_FRICTION;
+  }
+  return torque;
+}
+
 function step(state: { theta: number; omega: number }, options: Required<MotorOptions>, deltaSeconds = STEP_SECONDS): void {
   const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
   const current = currentDirection(state.theta, options);
   const driveTorque = K_DRIVE * Math.sin(state.theta) * magneticDirection * current;
-  const emfTorque = current === 0 ? 0 : -K_EMF * state.omega * Math.sin(state.theta) ** 2;
-  const viscousTorque = -VISCOUS_DAMPING * state.omega;
-  let torque = driveTorque + emfTorque + viscousTorque;
-
-  if (Math.abs(state.omega) < 0.0001) {
-    if (Math.abs(torque) <= COULOMB_FRICTION) torque = 0;
-    else torque -= Math.sign(torque) * COULOMB_FRICTION;
-  } else {
-    torque -= Math.sign(state.omega) * COULOMB_FRICTION;
-  }
+  const torque = appliedTorque(state.theta, state.omega, current, options);
 
   const nextOmega = state.omega + torque * deltaSeconds;
   const stopped = state.omega !== 0 && Math.sign(nextOmega) !== Math.sign(state.omega) && Math.abs(driveTorque) <= COULOMB_FRICTION;
   state.omega = stopped ? 0 : nextOmega;
-  if (state.omega !== 0 || torque !== 0) state.theta = normalizeAngle(state.theta + state.omega * deltaSeconds);
-
+  // omega === 0 contributes a zero increment; integrating it would be a no-op.
+  if (state.omega !== 0) state.theta = normalizeAngle(state.theta + state.omega * deltaSeconds);
 }
 
 function snapshot(state: { theta: number; omega: number }, options: Required<MotorOptions>): MotorState {
   const current = currentDirection(state.theta, options);
   const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
-  const driveTorque = K_DRIVE * Math.sin(state.theta) * magneticDirection * current;
   return {
     timeSeconds: 0,
     mode: options.mode,
@@ -111,7 +130,7 @@ function snapshot(state: { theta: number; omega: number }, options: Required<Mot
     currentDirection: current,
     magneticDirection,
     forceDirection: direction(-(magneticDirection * current)),
-    torque: driveTorque - K_EMF * state.omega * Math.sin(state.theta) ** 2 - VISCOUS_DAMPING * state.omega,
+    torque: appliedTorque(state.theta, state.omega, current, options),
     currentActive: current !== 0,
     reverseMagnetic: options.reverseMagnetic,
     reversePower: options.reversePower,

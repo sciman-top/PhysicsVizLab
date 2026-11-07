@@ -6,7 +6,9 @@
 //   -> every animatic approved -> encoded media.
 //
 // A previous approval is never accepted without rebuilding the current frames.
-import { spawn } from 'node:child_process';
+// Every failure after the gates — encode, probe, promote — also writes the
+// BLOCKED release marker: a crashed export must never leave a stale
+// "RELEASED" marker or an unexplained silence behind.
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
@@ -20,7 +22,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from '@playwright/test';
 import {
   ROOT,
   SAMPLE_ENDPOINT_POLICY,
@@ -30,23 +31,16 @@ import {
   captureStage,
   loadShotPlan,
   openRenderScene,
-  rendererFingerprint,
   sampleNormalizedProgress,
   setNormalizedProgress,
   sha256,
-  startStaticServer,
 } from '../storyboard/runtime.mjs';
+import { parseArgv } from '../storyboard/lib/cli.mjs';
+import { assertMotionExpectations, frameStats } from '../storyboard/lib/frame-stats.mjs';
+import { probeVideo, run } from '../storyboard/lib/subprocess.mjs';
+import { withCaptureBrowser } from '../storyboard/lib/capture.mjs';
 
-const argv = process.argv.slice(2);
-const flagValue = (name, fallback) => {
-  const index = argv.indexOf(name);
-  return index >= 0 && argv[index + 1] ? argv[index + 1] : fallback;
-};
-const FLAGS_WITH_VALUE = new Set(['--fps', '--width', '--height']);
-const positional = argv.filter((value, index) => {
-  if (value.startsWith('--')) return false;
-  return !FLAGS_WITH_VALUE.has(argv[index - 1]);
-});
+const { positional, flagValue } = parseArgv(process.argv.slice(2), { flagsWithValue: ['--fps', '--width', '--height'] });
 
 const plan = loadShotPlan();
 const mediaProfile = plan.profiles.media;
@@ -77,23 +71,8 @@ for (const scene of scenes) {
   if (!plan.scenes[scene]) throw new Error(`Unknown scene "${scene}"`);
 }
 
-function run(command, args, options = {}) {
-  return new Promise((resolveRun, reject) => {
-    const child = spawn(command, args, { stdio: options.stdio ?? ['ignore', 'pipe', 'pipe'] });
-    let stdout = '';
-    let stderr = '';
-    child.stdout?.on('data', (chunk) => { stdout += chunk; });
-    child.stderr?.on('data', (chunk) => { stderr += chunk; });
-    child.on('error', reject);
-    child.on('exit', (code) => {
-      if (code === 0) resolveRun({ stdout, stderr });
-      else reject(new Error(`${command} exited ${code}: ${stderr || stdout}`));
-    });
-  });
-}
-
 async function toolVersion(command) {
-  const result = await run(command, ['-version']);
+  const result = await run(command, ['-version'], { timeoutMs: 60_000 });
   return result.stdout.split(/\r?\n/)[0].trim();
 }
 
@@ -117,9 +96,7 @@ function ffprobeCodecName(codec) {
   return name;
 }
 
-function assertMediaProbe(label, probe, expected) {
-  const stream = probe.streams?.find((entry) => entry.codec_type === 'video') ?? probe.streams?.[0];
-  if (!stream) throw new Error(`${label}: ffprobe found no video stream`);
+function assertMediaProbe(label, { stream, format }, expected) {
   const checks = [
     [stream.width, expected.width, 'width'],
     [stream.height, expected.height, 'height'],
@@ -135,7 +112,7 @@ function assertMediaProbe(label, probe, expected) {
   if (!Number.isFinite(frameCount) || frameCount !== expected.frames) {
     throw new Error(`${label}: frames=${frameCount}, expected ${expected.frames}`);
   }
-  const duration = Number(probe.format?.duration);
+  const duration = Number(format?.duration);
   if (!Number.isFinite(duration) || Math.abs(duration - expected.durationSeconds) > (1 / expected.fps) + 0.01) {
     throw new Error(`${label}: duration=${duration}, expected ${expected.durationSeconds}`);
   }
@@ -156,17 +133,36 @@ function promoteFile(stagedPath, targetPath) {
 }
 
 async function runGate(label, script, targetScenes) {
-  const child = spawn(process.execPath, [join(ROOT, 'tools', 'storyboard', script), ...targetScenes, '--check'], {
-    cwd: ROOT,
-    stdio: 'inherit',
-  });
-  const exitCode = await new Promise((resolveExit, reject) => {
-    child.on('error', reject);
-    child.on('exit', resolveExit);
-  });
-  if (exitCode !== 0) {
-    throw new Error(`${label} gate failed with exit ${exitCode}; media was not exported`);
+  // stdio: 'inherit' streams the sub-gate's live report; its exit code is the verdict.
+  try {
+    await run(process.execPath, [join(ROOT, 'tools', 'storyboard', script), ...targetScenes, '--check'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+      timeoutMs: 30 * 60_000,
+    });
+  } catch (error) {
+    throw new Error(`${label} gate failed: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
+}
+
+function writeBlockedReport(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  mkdirSync(evidenceRoot, { recursive: true });
+  writeFileSync(join(evidenceRoot, 'media-export.json'), `${JSON.stringify({
+    generatedAt: new Date().toISOString(),
+    releaseStatus: 'BLOCKED',
+    capture: 'canonical stage-frame (16:9), never whole page',
+    error: message,
+    gates: ['current keyframes approved', 'current animatics approved'],
+    note: 'Media encoding did not complete. Existing deliverable files are not a new release.',
+  }, null, 2)}\n`);
+  mkdirSync(outputRoot, { recursive: true });
+  writeFileSync(releaseMarker, `${JSON.stringify({
+    status: 'BLOCKED',
+    generatedAt: new Date().toISOString(),
+    reason: message,
+    note: 'Existing media files are candidates only and are not a current release.',
+  }, null, 2)}\n`);
 }
 
 async function exportScene(browser, baseUrl, scene) {
@@ -220,7 +216,7 @@ async function exportScene(browser, baseUrl, scene) {
     '-crf', String(mediaProfile.crf),
     ...(mediaProfile.faststart ? ['-movflags', '+faststart'] : []),
     video,
-  ]);
+  ], { timeoutMs: 10 * 60_000 });
   await run(process.env.FFMPEG_PATH || 'ffmpeg', [
     '-hide_banner', '-loglevel', 'error', '-y',
     '-framerate', String(fps),
@@ -228,26 +224,19 @@ async function exportScene(browser, baseUrl, scene) {
     '-vf', `fps=${gifProfile.fps},scale=${gifProfile.width}:${gifProfile.height}:flags=lanczos,split[a][b];[a]palettegen=max_colors=${gifProfile.maxColors}[p];[b][p]paletteuse=dither=${gifProfile.dither}:bayer_scale=${gifProfile.bayerScale}`,
     '-loop', '0',
     gif,
-  ]);
-  const probe = await run(process.env.FFPROBE_PATH || 'ffprobe', [
-    '-v', 'error',
-    '-count_frames',
-    '-select_streams', 'v:0',
-    '-show_entries', 'format=duration:stream=codec_type,width,height,r_frame_rate,avg_frame_rate,codec_name,pix_fmt,nb_frames,nb_read_frames',
-    '-of', 'json',
-    video,
-  ]);
-  const gifProbe = await run(process.env.FFPROBE_PATH || 'ffprobe', [
-    '-v', 'error',
-    '-count_frames',
-    '-select_streams', 'v:0',
-    '-show_entries', 'format=duration:stream=codec_type,width,height,r_frame_rate,avg_frame_rate,codec_name,pix_fmt,nb_frames,nb_read_frames',
-    '-of', 'json',
-    gif,
-  ]);
-  const ffprobe = JSON.parse(probe.stdout);
-  const gifFfprobe = JSON.parse(gifProbe.stdout);
-  assertMediaProbe(`${scene} MP4`, ffprobe, {
+  ], { timeoutMs: 10 * 60_000 });
+
+  const mp4Probe = await probeVideo(video, {
+    entries: 'format=duration:stream=codec_type,width,height,r_frame_rate,avg_frame_rate,codec_name,pix_fmt,nb_frames,nb_read_frames',
+    countFrames: true,
+    timeoutMs: 2 * 60_000,
+  });
+  const gifProbeData = await probeVideo(gif, {
+    entries: 'format=duration:stream=codec_type,width,height,r_frame_rate,avg_frame_rate,codec_name,pix_fmt,nb_frames,nb_read_frames',
+    countFrames: true,
+    timeoutMs: 2 * 60_000,
+  });
+  assertMediaProbe(`${scene} MP4`, mp4Probe, {
     width,
     height,
     fps,
@@ -256,7 +245,7 @@ async function exportScene(browser, baseUrl, scene) {
     codec: ffprobeCodecName(mediaProfile.codec),
     pixFmt: mediaProfile.pixelFormat,
   });
-  assertMediaProbe(`${scene} GIF`, gifFfprobe, {
+  assertMediaProbe(`${scene} GIF`, gifProbeData, {
     width: gifProfile.width,
     height: gifProfile.height,
     fps: gifProfile.fps,
@@ -265,26 +254,9 @@ async function exportScene(browser, baseUrl, scene) {
     codec: 'gif',
   });
   const frameHashes = rendered.map((name) => sha256(join(frameDir, name)));
-  const uniqueFrameCount = new Set(frameHashes).size;
-  let maxConsecutiveDuplicateFrames = 1;
-  let consecutive = 1;
-  for (let index = 1; index < frameHashes.length; index += 1) {
-    if (frameHashes[index] === frameHashes[index - 1]) consecutive += 1;
-    else consecutive = 1;
-    maxConsecutiveDuplicateFrames = Math.max(maxConsecutiveDuplicateFrames, consecutive);
-  }
-  const uniqueFrameRatio = uniqueFrameCount / frameHashes.length;
-  if (sceneSpec.motion.expected && uniqueFrameCount < sceneSpec.motion.minUniqueFrames) {
-    throw new Error(
-      `${scene}: expected at least ${sceneSpec.motion.minUniqueFrames} unique media frames, found ${uniqueFrameCount}`,
-    );
-  }
-  if (sceneSpec.motion.expected && uniqueFrameRatio < sceneSpec.motion.minUniqueFrameRatio) {
-    throw new Error(`${scene}: unique frame ratio ${uniqueFrameRatio.toFixed(3)} is below ${sceneSpec.motion.minUniqueFrameRatio}`);
-  }
-  if (sceneSpec.motion.expected && maxConsecutiveDuplicateFrames > sceneSpec.motion.maxConsecutiveDuplicateFrames) {
-    throw new Error(`${scene}: max consecutive duplicate frames ${maxConsecutiveDuplicateFrames} exceeds ${sceneSpec.motion.maxConsecutiveDuplicateFrames}`);
-  }
+  const stats = frameStats(frameHashes);
+  assertMotionExpectations(`${scene} media`, sceneSpec, stats);
+  const { uniqueFrameCount, uniqueFrameRatio, maxConsecutiveDuplicateFrames } = stats;
 
   return {
     scene,
@@ -315,8 +287,8 @@ async function exportScene(browser, baseUrl, scene) {
     frameSetSha256: createHash('sha256')
       .update(rendered.map((name, index) => `${name}:${frameHashes[index]}`).join('\n'))
       .digest('hex'),
-    ffprobe,
-    gifFfprobe,
+    ffprobe: mp4Probe.format ? { streams: [mp4Probe.stream], format: mp4Probe.format } : { streams: [mp4Probe.stream] },
+    gifFfprobe: { streams: [gifProbeData.stream], ...(gifProbeData.format ? { format: gifProbeData.format } : {}) },
     gifProfile,
   };
 }
@@ -327,104 +299,90 @@ try {
   await runGate('keyframes', 'render-keyframes.mjs', scenes);
   await runGate('animatics', 'animatic.mjs', scenes);
 } catch (error) {
-  mkdirSync(evidenceRoot, { recursive: true });
-  writeFileSync(join(evidenceRoot, 'media-export.json'), `${JSON.stringify({
-    generatedAt: new Date().toISOString(),
-    releaseStatus: 'BLOCKED',
-    capture: 'canonical stage-frame (16:9), never whole page',
-    error: error instanceof Error ? error.message : String(error),
-    gates: ['current keyframes approved', 'current animatics approved'],
-    note: 'Media encoding did not start. Existing deliverable files are not a new release.',
-  }, null, 2)}\n`);
-  mkdirSync(outputRoot, { recursive: true });
-  writeFileSync(releaseMarker, `${JSON.stringify({
-    status: 'BLOCKED',
-    generatedAt: new Date().toISOString(),
-    reason: error instanceof Error ? error.message : String(error),
-    note: 'Existing media files are candidates only and are not a current release.',
-  }, null, 2)}\n`);
+  writeBlockedReport(error);
   throw error;
 }
 
-rmSync(stagingRoot, { recursive: true, force: true });
-mkdirSync(stagingRoot, { recursive: true });
-const ffmpegVersion = await toolVersion(process.env.FFMPEG_PATH || 'ffmpeg');
-const ffprobeVersion = await toolVersion(process.env.FFPROBE_PATH || 'ffprobe');
-const server = await startStaticServer();
-const browser = await chromium.launch({ headless: true });
-const renderer = rendererFingerprint(browser);
-const results = [];
 try {
-  const baseUrl = `http://127.0.0.1:${server.address().port}/`;
-  for (const scene of scenes) results.push(await exportScene(browser, baseUrl, scene));
-} finally {
-  await browser.close();
-  server.close();
-}
+  rmSync(stagingRoot, { recursive: true, force: true });
+  mkdirSync(stagingRoot, { recursive: true });
+  const ffmpegVersion = await toolVersion(process.env.FFMPEG_PATH || 'ffmpeg');
+  const ffprobeVersion = await toolVersion(process.env.FFPROBE_PATH || 'ffprobe');
+  const { results, renderer } = await withCaptureBrowser(async ({ browser, baseUrl, renderer }) => {
+    const out = [];
+    for (const scene of scenes) out.push(await exportScene(browser, baseUrl, scene));
+    return { results: out, renderer };
+  });
 
-for (const item of results) {
-  promoteFile(item.stagedVideo, join(outputRoot, item.scene, `${item.scene}-timeline.mp4`));
-  promoteFile(item.stagedGif, join(outputRoot, item.scene, `${item.scene}-timeline.gif`));
-  delete item.stagedVideo;
-  delete item.stagedGif;
-}
-rmSync(stagingRoot, { recursive: true, force: true });
+  for (const item of results) {
+    promoteFile(item.stagedVideo, join(outputRoot, item.scene, `${item.scene}-timeline.mp4`));
+    promoteFile(item.stagedGif, join(outputRoot, item.scene, `${item.scene}-timeline.gif`));
+    delete item.stagedVideo;
+    delete item.stagedGif;
+  }
+  rmSync(stagingRoot, { recursive: true, force: true });
 
-mkdirSync(evidenceRoot, { recursive: true });
-const report = {
-  generatedAt: new Date().toISOString(),
-  capture: 'canonical stage-frame (16:9), never whole page',
-  releaseStatus: 'gated',
-  gates: ['current keyframes approved', 'current animatics approved'],
-  profiles: { stage: plan.stage, media: mediaProfile, gif: gifProfile },
-  shotPlanSha256: sha256(SHOTS_FILE),
-  renderer,
-  tools: { ffmpeg: ffmpegVersion, ffprobe: ffprobeVersion },
-  gateReceipts: {
-    keyframes: {
-      path: 'evidence/storyboard/keyframe-gate.json',
-      sha256: sha256(join(ROOT, 'evidence', 'storyboard', 'keyframe-gate.json')),
+  mkdirSync(evidenceRoot, { recursive: true });
+  const report = {
+    generatedAt: new Date().toISOString(),
+    capture: 'canonical stage-frame (16:9), never whole page',
+    releaseStatus: 'gated',
+    gates: ['current keyframes approved', 'current animatics approved'],
+    profiles: { stage: plan.stage, media: mediaProfile, gif: gifProfile },
+    shotPlanSha256: sha256(SHOTS_FILE),
+    renderer,
+    tools: { ffmpeg: ffmpegVersion, ffprobe: ffprobeVersion },
+    gateReceipts: {
+      keyframes: {
+        path: 'evidence/storyboard/keyframe-gate.json',
+        sha256: sha256(join(ROOT, 'evidence', 'storyboard', 'keyframe-gate.json')),
+      },
+      animatics: {
+        path: 'evidence/storyboard/animatic-gate.json',
+        sha256: sha256(join(ROOT, 'evidence', 'storyboard', 'animatic-gate.json')),
+      },
     },
-    animatics: {
-      path: 'evidence/storyboard/animatic-gate.json',
-      sha256: sha256(join(ROOT, 'evidence', 'storyboard', 'animatic-gate.json')),
+    fps,
+    resolution: `${width}x${height}`,
+    scenes: results,
+    encoder: {
+      media: {
+        codec: mediaProfile.codec,
+        pixelFormat: mediaProfile.pixelFormat,
+        crf: mediaProfile.crf,
+        faststart: mediaProfile.faststart,
+      },
+      gif: {
+        fps: gifProfile.fps,
+        maxColors: gifProfile.maxColors,
+        dither: gifProfile.dither,
+        bayerScale: gifProfile.bayerScale,
+      },
     },
-  },
-  fps,
-  resolution: `${width}x${height}`,
-  scenes: results,
-  encoder: {
-    media: {
-      codec: mediaProfile.codec,
-      pixelFormat: mediaProfile.pixelFormat,
-      crf: mediaProfile.crf,
-      faststart: mediaProfile.faststart,
-    },
-    gif: {
-      fps: gifProfile.fps,
-      maxColors: gifProfile.maxColors,
-      dither: gifProfile.dither,
-      bayerScale: gifProfile.bayerScale,
-    },
-  },
-  runtimeBoundary: 'FFmpeg belongs to the production chain and is not bundled in runtime.',
-};
-writeFileSync(join(evidenceRoot, 'media-export.json'), `${JSON.stringify(report, null, 2)}\n`);
-writeFileSync(releaseMarker, `${JSON.stringify({
-  status: 'RELEASED',
-  generatedAt: report.generatedAt,
-  shotPlanSha256: report.shotPlanSha256,
-  gateReceipts: report.gateReceipts,
-  scenes: results.map((item) => ({
-    scene: item.scene,
-    mp4: item.video,
-    mp4Sha256: item.videoSha256,
-    gif: item.gif,
-    gifSha256: item.gifSha256,
-  })),
-}, null, 2)}\n`);
-for (const item of results) {
-  console.log(`[EXPORT] ${item.scene}: ${item.capturedFrames} frames @ ${item.fps}fps = ${item.durationOnFilmSeconds}s (${item.resolution})`);
-  console.log(`[EXPORT] ${item.video} · ${item.videoSha256}`);
+    runtimeBoundary: 'FFmpeg belongs to the production chain and is not bundled in runtime.',
+  };
+  writeFileSync(join(evidenceRoot, 'media-export.json'), `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(releaseMarker, `${JSON.stringify({
+    status: 'RELEASED',
+    generatedAt: report.generatedAt,
+    shotPlanSha256: report.shotPlanSha256,
+    gateReceipts: report.gateReceipts,
+    scenes: results.map((item) => ({
+      scene: item.scene,
+      mp4: item.video,
+      mp4Sha256: item.videoSha256,
+      gif: item.gif,
+      gifSha256: item.gifSha256,
+    })),
+  }, null, 2)}\n`);
+  for (const item of results) {
+    console.log(`[EXPORT] ${item.scene}: ${item.capturedFrames} frames @ ${item.fps}fps = ${item.durationOnFilmSeconds}s (${item.resolution})`);
+    console.log(`[EXPORT] ${item.video} · ${item.videoSha256}`);
+  }
+  console.log('[EXPORT] report: evidence/T07/media-export.json');
+} catch (error) {
+  // A crash after the gates must not leave a stale RELEASED marker or an
+  // unexplained silence: record the BLOCKED verdict, then rethrow.
+  writeBlockedReport(error);
+  throw error;
 }
-console.log('[EXPORT] report: evidence/T07/media-export.json');

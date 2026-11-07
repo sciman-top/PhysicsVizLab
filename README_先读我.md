@@ -1,6 +1,6 @@
 # PhysicsVizLab · 物理动画设计制作实验室
 
-当前版本：`0.4.0`（2026-11-07）
+当前版本：`0.4.1`（2026-11-07）
 
 **核心定位**：面向物理内容作者与技术型动画制作者的代码/合同驱动初中物理动画设计、制作、渲染与优化管线；教师和学科专家参与科学与视觉评审。交互播放器只用于制作预览；离线发行业务已移出当前工程入口。
 
@@ -51,8 +51,11 @@ corepack pnpm storyboard:animatic
 corepack pnpm storyboard:animatic:list
 corepack pnpm storyboard:animatic:approve <scene> --by "作者"
 corepack pnpm storyboard:animatic:check
+corepack pnpm storyboard:filmstrip   # 从 Animatic 抽 18 格概览（审查辅助，非证据）
 corepack pnpm export:media
 ```
+
+环境要求：Node ≥ 22.18（制作脚本经 Node 原生类型剥离直接导入 `src/domain/*.ts`，见 `engines`）；FFmpeg/ffprobe 在 PATH 或经 `FFMPEG_PATH`/`FFPROBE_PATH` 指定。
 
 审查产物：
 
@@ -67,14 +70,16 @@ corepack pnpm export:media
 - `src/domain/`：纯函数物理与教学状态。
 - `src/render/`：2D/2.5D/3D 动画表现。
 - `src/runtime/`：教学时钟与场景生命周期。
+- `src/contracts/`：scene.json ↔ scene.schema 校验（Ajv）与镜头合同校验。
+- `src/scenes/`：场景组件与 manifest 桥（scene.json → 运行时常量）。
 - `src/ui/fonts/`：自托管字体子集（`tools/fonts/build-subset.py` 生成，勿手改）。
-- `scenes/`：场景合同与动画流程。
+- `scenes/`：版本化场景合同（scene.json）。
 - `assets/models/`：Blender 源、GLB、导出参数与稳定节点名。
 - `tools/media/`：逐帧 MP4/GIF 制作链。
 - `tools/fonts/`：字体子集化构建脚本。
-- `storyboard/`：镜头合同、关键帧声明、批准记录和 animatic。
-- `tools/storyboard/`：关键帧/animatic 渲染与批准门禁。
-- `evidence/`：关键帧、Animatic、媒体和工程门禁证据；主机/课堂验收不在当前入口。
+- `storyboard/`：镜头合同、关键帧声明、批准记录和 animatic 数据。
+- `tools/storyboard/`：关键帧/animatic 渲染与批准门禁 CLI（`lib/` 为共享的子进程、CLI 解析、批准状态机与捕获宿主模块）。
+- `evidence/`：关键帧、Animatic、媒体和工程门禁证据；主机/课堂验收不在当前入口。e2e 的调试截图落在被忽略的 `test-results/`，不会写入本目录。
 - `deliverables/electricity/`：候选媒体；只有关键帧、Animatic 两级批准后通过 `export:media` 生成并有 `release.json`=`RELEASED` 标记的文件才可称为定版媒体。
 - `references/`：用户原始资料，只读。
 

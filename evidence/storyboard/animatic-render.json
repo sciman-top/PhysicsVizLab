@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-11-07T08:51:58.347Z",
+  "generatedAt": "2026-11-07T11:14:04.797Z",
   "mode": "current-render",
   "keyframeGate": "not-run",
   "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
   "renderer": {
     "engine": "chromium",
-    "browserVersion": "156.0.8078.4",
+    "browserVersion": "158.0.8127.18",
     "executable": "chrome.exe",
     "headless": true,
     "deviceScaleFactor": 1,
@@ -231,7 +231,7 @@
       "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
       "storyboardSha256": "fc8e992971ac250ace0e78e86a15518132f06b7a4b86e1322a6a2c25a3f10fb4",
       "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
-      "sha256": "a51470a6a84cfb9bf037713408d9f39113db9d78f0c94c891627413b9bc337c6",
+      "sha256": "0815bf7b19c790eb06c03e47588f141b418a3ff9522e0eb92b869104d7e9356d",
       "approvedSha256": null,
       "status": "pending",
       "approvedBy": null,

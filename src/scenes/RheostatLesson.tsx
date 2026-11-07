@@ -153,7 +153,7 @@ function ObserveStage({
             <span>透视显影</span>
           </label>
           </div>
-          <WireDiagram activeSegment={state.activeSegment} sliderP={sliderP} label={connection} />
+          <WireDiagram connection={connection} sliderP={sliderP} rMaxOhm={R_MAX} />
         </div>
       </section>
 
@@ -274,7 +274,7 @@ function CompareStage({ sliderP, setSliderP }: { sliderP: number; setSliderP: (v
         {states.map((state) => (
           <article key={state.connection} className="compare-card">
             <header><strong>{state.connection}</strong><span>{state.effectiveResistanceOhm.toFixed(2)} Ω</span></header>
-            <WireDiagram activeSegment={state.activeSegment} sliderP={sliderP} label={state.connection} compact />
+            <WireDiagram connection={state.connection} sliderP={sliderP} rMaxOhm={R_MAX} compact />
             <p className={state.rightwardEffect === 'unchanged' ? 'verdict neutral' : 'verdict'}>
               {state.activeSegment === 'NONE'
                 ? '滑片不起作用：没有电阻丝经过'

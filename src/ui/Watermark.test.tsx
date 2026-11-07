@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
-import { WATERMARK_LINES, Watermark } from './Watermark';
+import { Watermark } from './Watermark';
+import { WATERMARK_LINES } from './watermarkStore';
 
 describe('Watermark', () => {
   it('keeps the three user-authored lines byte-for-byte', () => {

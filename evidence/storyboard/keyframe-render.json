@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T09:00:14.728Z",
+  "generatedAt": "2026-11-07T11:11:25.545Z",
   "mode": "current-render",
   "stage": {
     "width": 1920,
@@ -11,7 +11,7 @@
   "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
   "renderer": {
     "engine": "chromium",
-    "browserVersion": "156.0.8078.4",
+    "browserVersion": "158.0.8127.18",
     "executable": "chrome.exe",
     "headless": true,
     "deviceScaleFactor": 1,
@@ -203,7 +203,7 @@
             "不出现红色发热暗示"
           ],
           "image": "storyboard/renders/rheostat/rheo-07-explanation-short.png",
-          "sha256": "dee820479d6227738ac89aefd07e18100cb599398d40fed4c88d169c7d11c6bd",
+          "sha256": "17df0a965ba74ee45f6c26c267eb22f7cc0e6dd2c53f56a939cc65f5d80dc11a",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "2272b5d42d56819324084385c53dcf6990ef93bc67443b4e0cb71b9726e86a22",
           "width": 1920,
@@ -419,7 +419,7 @@
             "明确标注 2.5D 教学示意"
           ],
           "image": "storyboard/renders/dc-motor/motor-01-start.png",
-          "sha256": "881bf238e1d75985e559f64960c248d1359e261d87ddfe187f02e3462096c744",
+          "sha256": "02a3f95efbafe535c0e3ea1f353ec881f7dd5d3cd6d4023b6fdc31b7ba5ebd37",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "480b6cb6f495f13807df11fb85fffa7265be2ee9a52084b3b7562f4559aa123b",
           "width": 1920,
@@ -445,7 +445,7 @@
             "画面能看出电刷正跨过换向片间隙"
           ],
           "image": "storyboard/renders/dc-motor/motor-02-commutator-gap.png",
-          "sha256": "9a674685f6cef321bfaa6da8be66ef34087c09774300799c2977b353b497b462",
+          "sha256": "685bd65b726e4ca2abcb1c155acd210f883d891837322db28c2f46def1d1b5eb",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "2268c72a751ae7631f51a00229c455ae49b1093f8916457620cd416b4891b3ba",
           "width": 1920,
@@ -472,7 +472,7 @@
             "B/I/F 三组箭头仍完整可见"
           ],
           "image": "storyboard/renders/dc-motor/motor-03-no-commutator-balance.png",
-          "sha256": "41c81d0b513fa31b9b48d9d19b48a354bd7a079eb585e0693659103de743fad0",
+          "sha256": "a83c2a68deb245b479a89b61de0f04d9b8fc6c31b8113f5bb867306aec4aaa49",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "dbc93c3f357c1e47652f1ef8af1ede8690b9b4aaa3f3f8e58c2754f71571f604",
           "width": 1920,
@@ -498,7 +498,7 @@
             "Stage 内明确标注手动换接且显示已换接状态"
           ],
           "image": "storyboard/renders/dc-motor/motor-04-manual-swap.png",
-          "sha256": "8771aa2b1fbd26eef039a77259f1480af4ecfa16adbeb601ae0485b915fb8fc1",
+          "sha256": "a525d08ff1bf40906775f33a23da7bb0f49023485ac504f3cab020130a8650d7",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "5aa04b3bcb22a14aaa736d706e3aba5d2c8c8ae2a9084178e43374e29b405924",
           "width": 1920,
@@ -525,7 +525,7 @@
             "转向与未反转时一致"
           ],
           "image": "storyboard/renders/dc-motor/motor-05-reverse-both.png",
-          "sha256": "ae1e3fee4939c15ea72a83efcc4daab902b61ace1c18d2270658d36128d5b281",
+          "sha256": "ed0b1b54f89f844f95bbf3ba7956c2fdea4a1d10e89aa5c21a3683952ecb0dd1",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "104c8b9d24603c1da8ecd0025f9daccd3048645c13443486acef248f576264cb",
           "width": 1920,
@@ -550,7 +550,7 @@
             "首末帧构图一致，无跳动"
           ],
           "image": "storyboard/renders/dc-motor/motor-06-end.png",
-          "sha256": "6d6dbd8a76f8b8a2b66eaa6969c72071f235c9d2e76223858a6bfb42a694fde1",
+          "sha256": "ff22b79a95839830ae3dab3d872f0be161878af4528b7f3fe5bd0b85de554e53",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "b3ddb927f99cad9d50c2e70f51461f0565f0683af31afa09d1a73d44a2f4be82",
           "width": 1920,

@@ -2,6 +2,7 @@ import rheostatScene from '../../scenes/electricity/rheostat/scene.json';
 import motorScene from '../../scenes/electricity/dc-motor/scene.json';
 import jouleScene from '../../scenes/electricity/joule/scene.json';
 import shotPlanData from '../../storyboard/shots.json';
+import type { EasingName } from '../domain/easing';
 
 /**
  * Scene manifests were previously a contract that only the tests read: the UI
@@ -69,7 +70,8 @@ export type ShotSpec = {
     id: string;
     label: string;
     durationSeconds: number;
-    easing: 'linear' | 'easeInQuad' | 'easeOutQuad' | 'easeInOutQuad' | 'easeOutCubic' | 'easeInOutCubic';
+    /** Shot-plan easing names are the domain's named easing set (docs/05 G3). */
+    easing: EasingName;
   }>;
 };
 

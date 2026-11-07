@@ -6,7 +6,6 @@
 // labels or assets changed after the approval.
 import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from '@playwright/test';
 import {
   ROOT,
   SHOTS_FILE,
@@ -19,11 +18,11 @@ import {
   loadShotPlan,
   loadStoryboard,
   openRenderScene,
-  rendererFingerprint,
   sha256,
   storyboardFrameContractSha256,
-  startStaticServer,
 } from './runtime.mjs';
+import { approvalStatus } from './lib/approval-state.mjs';
+import { withCaptureBrowser } from './lib/capture.mjs';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check');
@@ -39,13 +38,6 @@ const OUT_ROOT = join(STORYBOARD_DIR, 'renders');
 const CONTACT_ROOT = join(STORYBOARD_DIR, 'contact-sheets');
 const EVIDENCE = join(ROOT, 'evidence', 'storyboard');
 acquireProductionLock('storyboard-keyframes');
-
-function frameStatus(frame) {
-  if (frame.rejected) return 'rejected';
-  if (!frame.approved) return 'pending';
-  if (!frame.approvedSha256 || !frame.approved.shotPlanSha256 || !frame.approved.contractSha256) return 'approved-without-binding';
-  return 'approved';
-}
 
 async function assertAppliedParams(page, scene, params) {
   const assertNear = (actualText, expected, tolerance, label) => {
@@ -221,13 +213,18 @@ async function renderScene(browser, baseUrl, scene) {
       }
       const hash = sha256(imagePath);
       const contractHash = storyboardFrameContractSha256(shotPlan, scene, frame, board);
-      const declaredStatus = frameStatus(frame);
-      const status = declaredStatus === 'approved'
-        && (frame.approvedSha256 !== hash
-          || frame.approved.shotPlanSha256 !== sha256(SHOTS_FILE)
-          || frame.approved.contractSha256 !== contractHash)
-        ? 'stale-approval'
-        : declaredStatus;
+      // The frame was just re-rendered from the current build, so the only
+      // non-approved outcomes left are the record's own: rejected, pending,
+      // an approval missing its pins, or approval of an older bytes/contract.
+      const status = approvalStatus({
+        record: frame,
+        actualSha256: hash,
+        recordedBindings: {
+          shotPlanSha256: frame.approved?.shotPlanSha256,
+          contractSha256: frame.approved?.contractSha256,
+        },
+        currentBindings: { shotPlanSha256: sha256(SHOTS_FILE), contractSha256: contractHash },
+      });
       results.push({
         id: frame.id,
         kind: frame.kind,
@@ -269,20 +266,11 @@ async function renderScene(browser, baseUrl, scene) {
   return report;
 }
 
-const server = await startStaticServer();
-const baseUrl = `http://127.0.0.1:${server.address().port}/`;
-// Production review must not depend on a particular host-installed browser.
-// Playwright's managed Chromium is the reproducible renderer; multi-browser
-// checks remain a separate regression surface in `pnpm test:e2e`.
-const browser = await chromium.launch({ headless: true });
-const renderer = rendererFingerprint(browser);
-const reports = [];
-try {
-  for (const scene of SCENES) reports.push(await renderScene(browser, baseUrl, scene));
-} finally {
-  await browser.close();
-  server.close();
-}
+const { reports, renderer } = await withCaptureBrowser(async ({ browser, baseUrl, renderer }) => {
+  const out = [];
+  for (const scene of SCENES) out.push(await renderScene(browser, baseUrl, scene));
+  return { reports: out, renderer };
+});
 
 mkdirSync(EVIDENCE, { recursive: true });
 const reportPath = join(EVIDENCE, checkOnly ? 'keyframe-gate.json' : 'keyframe-render.json');

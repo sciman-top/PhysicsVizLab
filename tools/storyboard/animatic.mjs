@@ -4,10 +4,8 @@
 // Keyframes catch composition defects. Animatics catch timing, jitter, drift,
 // camera instability and transitions. `--check` always rebuilds the animatic
 // from the current dist so an obsolete approval cannot pass.
-import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from '@playwright/test';
 import {
   ROOT,
   SHOTS_FILE,
@@ -18,24 +16,17 @@ import {
   loadShotPlan,
   loadStoryboard,
   openRenderScene,
-  rendererFingerprint,
   sampleNormalizedProgress,
   setNormalizedProgress,
   sha256,
-  startStaticServer,
 } from './runtime.mjs';
+import { parseArgv } from './lib/cli.mjs';
+import { approvalStatus } from './lib/approval-state.mjs';
+import { assertMotionExpectations, frameStats } from './lib/frame-stats.mjs';
+import { run } from './lib/subprocess.mjs';
+import { withCaptureBrowser } from './lib/capture.mjs';
 
-const argv = process.argv.slice(2);
-const flagValue = (name, fallback) => {
-  const index = argv.indexOf(name);
-  return index >= 0 && argv[index + 1] ? argv[index + 1] : fallback;
-};
-const hasFlag = (name) => argv.includes(name);
-const FLAGS_WITH_VALUE = new Set(['--fps', '--width', '--height']);
-const positional = argv.filter((value, index) => {
-  if (value.startsWith('--')) return false;
-  return !FLAGS_WITH_VALUE.has(argv[index - 1]);
-});
+const { positional, hasFlag, flagValue } = parseArgv(process.argv.slice(2), { flagsWithValue: ['--fps', '--width', '--height'] });
 
 const plan = loadShotPlan();
 const checkOnly = hasFlag('--check');
@@ -63,28 +54,14 @@ for (const scene of scenes) {
 
 let keyframeGate = 'not-run';
 if (checkOnly) {
-  const gate = await run(process.execPath, [
+  // stdio: 'inherit' streams the sub-gate's live report; its own exit code is
+  // the verdict.
+  await run(process.execPath, [
     join(ROOT, 'tools', 'storyboard', 'render-keyframes.mjs'),
     ...scenes,
     '--check',
-  ]);
+  ], { stdio: 'inherit' });
   keyframeGate = 'passed';
-  if (gate.stderr) process.stderr.write(gate.stderr);
-}
-
-function run(command, args) {
-  return new Promise((resolveRun, reject) => {
-    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (chunk) => { stdout += chunk; });
-    child.stderr.on('data', (chunk) => { stderr += chunk; });
-    child.on('error', reject);
-    child.on('exit', (code) => {
-      if (code === 0) resolveRun({ stdout, stderr });
-      else reject(new Error(`${command} exited ${code}: ${stderr || stdout}`));
-    });
-  });
 }
 
 function readApprovals() {
@@ -120,27 +97,12 @@ async function renderAnimatic(browser, baseUrl, scene) {
     .filter((name) => name.endsWith('.png'))
     .sort()
     .map((name) => join(frameDir, name));
-  const uniqueFrameCount = new Set(frameFiles.map((file) => sha256(file))).size;
-  const frameHashes = frameFiles.map((file) => sha256(file));
-  let maxConsecutiveDuplicateFrames = 1;
-  let consecutive = 1;
-  for (let index = 1; index < frameHashes.length; index += 1) {
-    if (frameHashes[index] === frameHashes[index - 1]) consecutive += 1;
-    else consecutive = 1;
-    maxConsecutiveDuplicateFrames = Math.max(maxConsecutiveDuplicateFrames, consecutive);
+  if (frameFiles.length !== frameCount) {
+    throw new Error(`${scene}: expected ${frameCount} animatic frames, found ${frameFiles.length}`);
   }
-  const uniqueFrameRatio = uniqueFrameCount / frameFiles.length;
-  if (sceneSpec.motion.expected && uniqueFrameCount < sceneSpec.motion.minUniqueFrames) {
-    throw new Error(
-      `${scene}: expected at least ${sceneSpec.motion.minUniqueFrames} unique animatic frames, found ${uniqueFrameCount}`,
-    );
-  }
-  if (sceneSpec.motion.expected && uniqueFrameRatio < sceneSpec.motion.minUniqueFrameRatio) {
-    throw new Error(`${scene}: unique frame ratio ${uniqueFrameRatio.toFixed(3)} is below ${sceneSpec.motion.minUniqueFrameRatio}`);
-  }
-  if (sceneSpec.motion.expected && maxConsecutiveDuplicateFrames > sceneSpec.motion.maxConsecutiveDuplicateFrames) {
-    throw new Error(`${scene}: max consecutive duplicate frames ${maxConsecutiveDuplicateFrames} exceeds ${sceneSpec.motion.maxConsecutiveDuplicateFrames}`);
-  }
+  const stats = frameStats(frameFiles.map((file) => sha256(file)));
+  assertMotionExpectations(`${scene} animatic`, sceneSpec, stats);
+  const { uniqueFrameCount, uniqueFrameRatio, maxConsecutiveDuplicateFrames } = stats;
 
   mkdirSync(outputRoot, { recursive: true });
   const output = join(outputRoot, `${scene}-animatic.mp4`);
@@ -161,19 +123,19 @@ async function renderAnimatic(browser, baseUrl, scene) {
     String(animaticProfile.crf),
     ...(animaticProfile.faststart ? ['-movflags', '+faststart'] : []),
     output,
-  ]);
+  ], { timeoutMs: 10 * 60_000 });
 
-  const approvals = readApprovals();
-  const record = approvals.scenes[scene];
+  const record = readApprovals().scenes[scene];
   const currentHash = sha256(output);
-  const status = record?.rejected
-    ? 'rejected'
-    : record?.approved
-      ? record.approvedSha256 === currentHash
-        && record.shotPlanSha256 === shotPlanSha256
-        && record.storyboardSha256 === storyboardSha256
-        ? 'approved' : 'stale-approval'
-      : 'pending';
+  const status = approvalStatus({
+    record,
+    actualSha256: currentHash,
+    recordedBindings: {
+      shotPlanSha256: record?.shotPlanSha256,
+      storyboardSha256: record?.storyboardSha256,
+    },
+    currentBindings: { shotPlanSha256, storyboardSha256 },
+  });
   return {
     scene,
     output: output.slice(ROOT.length + 1).replaceAll('\\', '/'),
@@ -210,17 +172,11 @@ async function renderAnimatic(browser, baseUrl, scene) {
   };
 }
 
-const server = await startStaticServer();
-const browser = await chromium.launch({ headless: true });
-const renderer = rendererFingerprint(browser);
-const results = [];
-try {
-  const baseUrl = `http://127.0.0.1:${server.address().port}/`;
-  for (const scene of scenes) results.push(await renderAnimatic(browser, baseUrl, scene));
-} finally {
-  await browser.close();
-  server.close();
-}
+const { results, renderer } = await withCaptureBrowser(async ({ browser, baseUrl, renderer }) => {
+  const out = [];
+  for (const scene of scenes) out.push(await renderAnimatic(browser, baseUrl, scene));
+  return { results: out, renderer };
+});
 
 mkdirSync(evidenceRoot, { recursive: true });
 const reportPath = join(evidenceRoot, checkOnly ? 'animatic-gate.json' : 'animatic-render.json');

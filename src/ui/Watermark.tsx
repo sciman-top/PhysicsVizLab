@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import {
   getWatermarkVisible,
-  setWatermarkVisible,
   subscribeWatermark,
   toggleWatermark,
   WATERMARK_LINES,
@@ -25,8 +24,6 @@ export function useWatermark(): WatermarkApi {
     toggle: toggleWatermark,
   };
 }
-
-export { setWatermarkVisible, WATERMARK_LINES };
 
 /**
  * The three-line watermark. Rendered **inside** the stage frame so it is part of

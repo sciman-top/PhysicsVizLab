@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 // Record human approval of a current animatic, bound to its SHA256.
-import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, SHOTS_FILE, assertJsonSchema, loadShotPlan, loadStoryboard, sha256 } from './runtime.mjs';
+import { approvalStatus } from './lib/approval-state.mjs';
+import { parseArgv } from './lib/cli.mjs';
+import { run } from './lib/subprocess.mjs';
 
 const [action, scene, ...rest] = process.argv.slice(2);
-const flag = (name) => {
-  const index = rest.indexOf(name);
-  return index >= 0 && rest[index + 1] ? rest[index + 1] : null;
-};
+const { flagValue: flag } = parseArgv(rest);
 const plan = loadShotPlan();
 const approvalsFile = join(ROOT, 'storyboard', 'animatics.json');
 const approvalsSchemaFile = join(ROOT, 'storyboard', 'animatics.schema.json');
@@ -33,19 +32,20 @@ if (action === 'list') {
   for (const sceneId of Object.keys(plan.scenes)) {
     const record = approvals.scenes[sceneId];
     const output = join(ROOT, 'storyboard', 'animatics', `${sceneId}-animatic.mp4`);
-    const status = record?.rejected
-      ? 'rejected'
-      : !record?.approved
-        ? 'pending'
-        : !record.approvedSha256 || !record.shotPlanSha256 || !record.storyboardSha256
-          ? 'approved-without-binding'
-          : !existsSync(output)
-            ? 'missing-render'
-            : sha256(output) !== record.approvedSha256
-              || record.shotPlanSha256 !== sha256(SHOTS_FILE)
-              || record.storyboardSha256 !== sha256(loadStoryboard(plan, sceneId).file)
-              ? 'stale-approval'
-              : 'approved';
+    const rendered = existsSync(output);
+    const status = approvalStatus({
+      record,
+      renderedExists: rendered,
+      actualSha256: rendered ? sha256(output) : null,
+      recordedBindings: {
+        shotPlanSha256: record?.shotPlanSha256,
+        storyboardSha256: record?.storyboardSha256,
+      },
+      currentBindings: {
+        shotPlanSha256: sha256(SHOTS_FILE),
+        storyboardSha256: sha256(loadStoryboard(plan, sceneId).file),
+      },
+    });
     console.log(`${sceneId.padEnd(12)} ${status}`);
   }
   process.exit(0);
@@ -58,20 +58,17 @@ if (action === 'approve') {
   const by = flag('--by');
   if (!by) usage('--by is required');
   if (!existsSync(output)) usage(`render storyboard/animatics/${scene}-animatic.mp4 first`);
-  const keyframeGate = spawn(
-    process.execPath,
-    [join(ROOT, 'tools', 'storyboard', 'render-keyframes.mjs'), scene, '--check'],
-    { cwd: ROOT, stdio: 'inherit' },
-  );
-  const gateExit = await new Promise((resolveExit, reject) => {
-    keyframeGate.on('error', reject);
-    keyframeGate.on('exit', resolveExit);
-  });
-  if (gateExit !== 0) {
+  // stdio: 'inherit' streams the sub-gate's live report; its exit code is the verdict.
+  try {
+    await run(process.execPath, [join(ROOT, 'tools', 'storyboard', 'render-keyframes.mjs'), scene, '--check'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+      timeoutMs: 30 * 60_000,
+    });
+  } catch {
     console.error('[ANIMATIC] approval refused: current keyframes for this scene are not approved.');
     process.exit(1);
-  }
-  if (!existsSync(renderReportFile)) usage('no current animatic render receipt; run pnpm storyboard:animatic before approving');
+  }  if (!existsSync(renderReportFile)) usage('no current animatic render receipt; run pnpm storyboard:animatic before approving');
   const renderReport = JSON.parse(readFileSync(renderReportFile, 'utf8'));
   const rendered = renderReport.results?.find((entry) => entry.scene === scene);
   const storyboard = loadStoryboard(plan, scene);

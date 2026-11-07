@@ -28,21 +28,14 @@
 //   node tools/storyboard/filmstrip.mjs            # all scenes
 //   node tools/storyboard/filmstrip.mjs joule      # one scene
 //   node tools/storyboard/filmstrip.mjs --cells 24 # denser grid
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseArgv } from './lib/cli.mjs';
+import { probeVideo, run } from './lib/subprocess.mjs';
 import { ROOT, loadShotPlan, sha256 } from './runtime.mjs';
 
 const args = process.argv.slice(2);
-const FLAGS_WITH_VALUE = new Set(['--cells', '--columns']);
-const positional = args.filter((value, index) => {
-  if (value.startsWith('--')) return false;
-  return !FLAGS_WITH_VALUE.has(args[index - 1]);
-});
-const flagValue = (name, fallback) => {
-  const index = args.indexOf(name);
-  return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
-};
+const { positional, flagValue } = parseArgv(args, { flagsWithValue: ['--cells', '--columns'] });
 
 const CELLS = Number(flagValue('--cells', '18'));
 const COLUMNS = Number(flagValue('--columns', '6'));
@@ -63,39 +56,6 @@ const ANIMATIC_ROOT = join(ROOT, 'storyboard', 'animatics');
 const OUT_ROOT = join(ROOT, 'storyboard', 'filmstrips');
 const EVIDENCE = join(ROOT, 'evidence', 'storyboard');
 
-function run(command, argv) {
-  return new Promise((resolveRun, reject) => {
-    const child = spawn(command, argv, { stdio: ['ignore', 'pipe', 'pipe'] });
-    let stderr = '';
-    child.stderr.on('data', (chunk) => { stderr += chunk; });
-    child.on('error', reject);
-    child.on('exit', (code) => {
-      if (code === 0) resolveRun();
-      else reject(new Error(`${command} exited ${code}: ${stderr.slice(-800)}`));
-    });
-  });
-}
-
-/** Probe the animatic so sampling is derived from the real file, not assumed. */
-async function probe(file) {
-  return new Promise((resolveProbe, reject) => {
-    const child = spawn(process.env.FFPROBE_PATH || 'ffprobe', [
-      '-v', 'error',
-      '-select_streams', 'v:0',
-      '-show_entries', 'stream=width,height,nb_frames,avg_frame_rate',
-      '-of', 'json',
-      file,
-    ]);
-    let stdout = '';
-    child.stdout.on('data', (chunk) => { stdout += chunk; });
-    child.on('error', reject);
-    child.on('exit', (code) => {
-      if (code !== 0) reject(new Error(`ffprobe failed on ${file}`));
-      else resolveProbe(JSON.parse(stdout).streams[0]);
-    });
-  });
-}
-
 mkdirSync(OUT_ROOT, { recursive: true });
 const results = [];
 
@@ -108,7 +68,7 @@ for (const scene of scenes) {
     );
   }
 
-  const stream = await probe(animatic);
+  const { stream } = await probeVideo(animatic);
   const frameCount = Number(stream.nb_frames);
   const sourceWidth = Number(stream.width);
   const sourceHeight = Number(stream.height);
@@ -120,22 +80,26 @@ for (const scene of scenes) {
   // Pick indices spread across the *closed* interval so the first and last frames
   // are always included. A filmstrip that omits the end state cannot answer
   // "does the shot finish where it should", which is half the review question.
-  const indices = Array.from({ length: cells }, (_, cell) =>
-    Math.round((cell * (frameCount - 1)) / (cells - 1)));
-  const uniqueIndices = [...new Set(indices)];
-  const step = Math.max(1, Math.round(frameCount / uniqueIndices.length));
+  // With `cells <= frameCount` the round-to-nearest picks are strictly
+  // increasing, so the list below is exactly what the receipt reports.
+  const indices = [...new Set(Array.from({ length: cells }, (_, cell) =>
+    Math.round((cell * (frameCount - 1)) / (cells - 1))))];
 
-  const rows = Math.ceil(uniqueIndices.length / COLUMNS);
+  const rows = Math.ceil(indices.length / COLUMNS);
   const cellW = 320;
   const cellH = Math.round((cellW * sourceHeight) / sourceWidth / 2) * 2;
   const output = join(OUT_ROOT, `${scene}-filmstrip.png`);
 
-  // `select` keeps the sampled frames; `tile` lays them out. `drawtext` would add
+  // `select` keeps exactly the frames listed above, `tile` lays them out. The
+  // filter list and the receipt indices are derived from the same array, so a
+  // receipt can never describe frames the image does not show. (A `mod(n,step)`
+  // select used to disagree with this list: the receipt claimed the last frame
+  // was sampled when the filter never selected it.) `drawtext` would add
   // per-cell timecodes but drags in a font dependency that this repo pins
-  // deliberately (docs/07), so the frame indices are reported in the receipt
-  // instead of burned into the image.
+  // deliberately (docs/07), so the frame indices stay in the receipt.
+  const select = indices.map((index) => `eq(n\\,${index})`).join('+');
   const filter = [
-    `select='not(mod(n\\,${step}))'`,
+    `select='${select}'`,
     `scale=${cellW}:${cellH}:flags=lanczos`,
     `tile=${COLUMNS}x${rows}`,
   ].join(',');
@@ -145,17 +109,19 @@ for (const scene of scenes) {
     '-vf', filter,
     '-frames:v', '1',
     output,
-  ]);
+  ], { timeoutMs: 5 * 60_000 });
 
   if (!existsSync(output)) throw new Error(`${scene}: ffmpeg produced no filmstrip`);
 
   results.push({
     scene,
     filmstrip: output.slice(ROOT.length + 1).replaceAll('\\', '/'),
-    cells: uniqueIndices.length,
+    cells: indices.length,
     columns: COLUMNS,
+    grid: `${COLUMNS}x${rows}`,
+    gridPaddingCells: COLUMNS * rows - indices.length,
     cellSize: `${cellW}x${cellH}`,
-    sampledFrameIndices: uniqueIndices,
+    sampledFrameIndices: indices,
     source: {
       animatic: animatic.slice(ROOT.length + 1).replaceAll('\\', '/'),
       frameCount,
@@ -167,7 +133,7 @@ for (const scene of scenes) {
     role: 'review-aid-only',
     notEvidence: 'Sampled from the lossy animatic; never approve or release from a filmstrip (docs/05).',
   });
-  console.log(`[FILMSTRIP] ${scene}: ${uniqueIndices.length} 格 · ${COLUMNS}×${rows} · ${output.slice(ROOT.length + 1)}`);
+  console.log(`[FILMSTRIP] ${scene}: ${indices.length} 格 · ${COLUMNS}×${rows} · ${output.slice(ROOT.length + 1)}`);
 }
 
 mkdirSync(EVIDENCE, { recursive: true });

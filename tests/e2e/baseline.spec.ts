@@ -1,6 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
+/**
+ * Debug captures from e2e runs are pipeline by-products, not evidence: they are
+ * written to the ignored `test-results/` area so a test run can never leave
+ * unreviewed PNGs inside the tracked `evidence/` tree. Intentional evidence is
+ * produced by the storyboard pipeline and reviewed through its own gates.
+ */
+const CAPTURE_ROOT = 'test-results/e2e-artifacts';
+
 /** Collect page faults and fail on any external request (local-asset invariant). */
 async function guard(page: Page) {
   const errors: string[] = [];
@@ -53,11 +61,11 @@ test('real GLB renders in WebGL2 and the teaching flow stays deterministic', asy
   await expect(host).toHaveAttribute('data-tracker-mode', 'person');
   await page.getByLabel('透视显影').check();
   await expect(host).toHaveAttribute('data-xray', 'true');
-  mkdirSync('evidence/T04', { recursive: true });
+  mkdirSync(`${CAPTURE_ROOT}/T04`, { recursive: true });
   for (const position of [0, 0.25, 0.5, 0.75, 1]) {
     await page.getByLabel('路径追踪进度').fill(String(position));
     await expect(host).toHaveAttribute('data-path-progress', position.toFixed(3));
-    await page.screenshot({ path: `evidence/T04/path-${testInfo.project.name}-p${String(position).replace('.', '_')}.png`, fullPage: true });
+    await page.screenshot({ path: `${CAPTURE_ROOT}/T04/path-${testInfo.project.name}-p${String(position).replace('.', '_')}.png`, fullPage: true });
   }
   await page.getByLabel('接线端子').selectOption('B+C');
   await page.getByRole('slider', { name: '滑片位置' }).fill('0.9');
@@ -72,13 +80,13 @@ test('real GLB renders in WebGL2 and the teaching flow stays deterministic', asy
   await page.mouse.move(box.x + box.width * 0.64, box.y + box.height * 0.38, { steps: 8 });
   await page.mouse.up();
 
-  mkdirSync('evidence/T03', { recursive: true });
-  await page.screenshot({ path: `evidence/T03/e2e-${testInfo.project.name}-initial.png`, fullPage: true });
+  mkdirSync(`${CAPTURE_ROOT}/T03`, { recursive: true });
+  await page.screenshot({ path: `${CAPTURE_ROOT}/T03/e2e-${testInfo.project.name}-initial.png`, fullPage: true });
   await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.35, { steps: 10 });
   await page.mouse.up();
-  await page.screenshot({ path: `evidence/T03/e2e-${testInfo.project.name}-rotated.png`, fullPage: true });
+  await page.screenshot({ path: `${CAPTURE_ROOT}/T03/e2e-${testInfo.project.name}-rotated.png`, fullPage: true });
   g.assertClean();
 });
 
@@ -90,13 +98,36 @@ test('four-panel comparison and maximum-resistance challenge are reachable', asy
   await expect(page.locator('.compare-card')).toHaveCount(4);
   await expect(page.getByText('滑片不起作用：没有电阻丝经过')).toBeVisible();
   await expect(page.getByText('滑片不起作用：全段始终接入')).toBeVisible();
+
+  // The four-panel diagrams are the compact two-dimensional same-source views:
+  // per the project contract they carry no bulb and no formula line, and the
+  // terminal routing must come from the connection itself (an `includes()`
+  // sniffing bug once drew the default A+C as a C+D short circuit).
+  const compactDiagrams = page.locator('.compare-card [data-wire-mode="compact"]');
+  await expect(compactDiagrams).toHaveCount(4);
+  for (const connection of ['A+C', 'B+C', 'A+B', 'C+D']) {
+    await expect(page.locator(`.compare-card [data-testid="wire-${connection}"]`)).toHaveCount(1);
+    await expect(page.locator(`.compare-card [data-testid="active-wire-${connection}"]`)).toHaveCount(1);
+  }
+  await expect(page.locator('.compare-card [data-part="bulb"]')).toHaveCount(0);
+  await expect(page.locator('.compare-card [data-part="circuit"]')).toHaveCount(0);
+
   await page.getByLabel('同步滑片位置').fill('0.8');
   await expect(page.getByText('四格共用 P=0.80', { exact: false })).toBeVisible();
-  mkdirSync('evidence/T06', { recursive: true });
+  mkdirSync(`${CAPTURE_ROOT}/T06`, { recursive: true });
   for (const position of [0, 0.25, 0.5, 0.75, 1]) {
     await page.getByLabel('同步滑片位置').fill(String(position));
-    await page.screenshot({ path: `evidence/T06/compare-${testInfo.project.name}-p${position}.png`, fullPage: true });
+    await page.screenshot({ path: `${CAPTURE_ROOT}/T06/compare-${testInfo.project.name}-p${position}.png`, fullPage: true });
   }
+
+  // The observe-stage diagram keeps the full teaching circuit (bulb, battery,
+  // switch) and must show the default A+C wiring with its effective segment.
+  await page.getByRole('button', { name: /观察与追踪/ }).click();
+  const observeDiagram = page.locator('[data-testid="wire-A+C"][data-wire-mode="full"]');
+  await expect(observeDiagram).toHaveCount(1);
+  await expect(observeDiagram.locator('[data-part="bulb"]')).toHaveCount(1);
+  await expect(observeDiagram.locator('[data-part="circuit"]')).toHaveCount(1);
+  await expect(page.getByText(/接法 A\+C · 有效段 AP · R ≈ /)).toBeVisible();
 
   await page.getByRole('button', { name: /迁移挑战/ }).click();
   await page.getByRole('button', { name: '移到 B 端' }).click();
@@ -110,10 +141,10 @@ test('deterministic Joule scene is reachable from the animation workbench', asyn
   await page.goto('/');
   await page.getByRole('button', { name: '焦耳热' }).click();
   await expect(page.getByRole('heading', { name: '电流热效应：热量由什么决定？' })).toBeVisible();
-  mkdirSync('evidence/T01', { recursive: true });
+  mkdirSync(`${CAPTURE_ROOT}/T01`, { recursive: true });
   for (const time of [0, 3, 6, 9, 12]) {
     await page.getByRole('slider', { name: '教学时间' }).fill(String(time));
-    await page.screenshot({ path: `evidence/T01/joule-${testInfo.project.name}-t${time}.png`, fullPage: true });
+    await page.screenshot({ path: `${CAPTURE_ROOT}/T01/joule-${testInfo.project.name}-t${time}.png`, fullPage: true });
   }
   // t = 12 s is the end of the three-phase programme: 1 A·2 Ω for 4 s,
   // 2 A·2 Ω for 4 s, 2 A·4 Ω for 4 s = 8 + 32 + 64 = 104 J.
@@ -226,8 +257,8 @@ test('DC motor preserves manual switching and B/I/F layers', async ({ page }, te
   await page.getByLabel('显示 F').uncheck();
   await page.getByLabel('反转磁极').check();
   await page.getByLabel('反转电源').check();
-  mkdirSync('evidence/T05', { recursive: true });
-  await page.screenshot({ path: `evidence/T05/motor-${testInfo.project.name}.png`, fullPage: true });
+  mkdirSync(`${CAPTURE_ROOT}/T05`, { recursive: true });
+  await page.screenshot({ path: `${CAPTURE_ROOT}/T05/motor-${testInfo.project.name}.png`, fullPage: true });
   g.assertClean();
 });
 
@@ -249,17 +280,21 @@ test('built artifact issues zero external requests across load and reload', asyn
 
 test('canonical render stage is exact 16:9 and contains no workbench controls', async ({ page }) => {
   const g = await guard(page);
-  for (const scene of ['rheostat', 'joule', 'dc-motor']) {
-    await page.goto(`/?render=1&scene=${scene}&captureWidth=1280&captureHeight=720`);
-    const stage = page.getByTestId('stage-frame');
-    await expect(stage).toBeVisible();
-    await expect(stage).toHaveAttribute('data-stage-contract', '16:9');
-    await expect(page.locator('.topbar')).toHaveCount(0);
-    await expect(stage.locator('button')).toHaveCount(0);
-    const box = await stage.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box?.width).toBeCloseTo(1280, 0);
-    expect(box?.height).toBeCloseTo(720, 0);
+  // 1280×720 is the review size; 1920×1080 is the production capture size the
+  // keyframe and media gates use, so both must be pixel-exact.
+  for (const [captureWidth, captureHeight] of [[1280, 720], [1920, 1080]] as const) {
+    for (const scene of ['rheostat', 'joule', 'dc-motor']) {
+      await page.goto(`/?render=1&scene=${scene}&captureWidth=${captureWidth}&captureHeight=${captureHeight}`);
+      const stage = page.getByTestId('stage-frame');
+      await expect(stage).toBeVisible();
+      await expect(stage).toHaveAttribute('data-stage-contract', '16:9');
+      await expect(page.locator('.topbar')).toHaveCount(0);
+      await expect(stage.locator('button')).toHaveCount(0);
+      const box = await stage.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box?.width).toBeCloseTo(captureWidth, 0);
+      expect(box?.height).toBeCloseTo(captureHeight, 0);
+    }
   }
   await page.goto('/?render=1&scene=motor');
   await expect(page.getByRole('alert')).toContainText('Unknown scene');

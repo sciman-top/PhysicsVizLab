@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1 — 2026-11-07
+
+- Fixed the four-panel/observe wire diagram drawing the default A+C connection as a C+D short circuit and B+D as A+D: terminal routing is now a strict per-terminal lookup (`terminalAnchors`), and the diagram's resistance/effective segment come from `calculateRheostat` instead of a re-implemented formula (ADR-032).
+- Aligned the compact four-panel diagrams with the project contract: no bulb, battery, switch or formula line — the full teaching circuit stays in the observe stage only.
+- Consolidated the storyboard pipeline: new `tools/storyboard/lib/` holds the single approval-state machine (6 states), a timeout-guarded subprocess runner, shared CLI parsing, frame statistics and the capture browser host; `export:media` now writes the BLOCKED marker on any post-gate crash.
+- Made the filmstrip receipt truthful: the FFmpeg `select` filter and the reported indices derive from the same array, so first/last frames are actually sampled.
+- Motor τ readout now uses the same `appliedTorque` as the integrator (includes Coulomb friction), so the displayed torque is the torque that drives the rotor (docs/05 G8).
+- e2e: added four-panel terminal/bulb assertions, a 1920×1080 canonical-stage check, and moved debug screenshots to the ignored `test-results/` so runs stop polluting the tracked `evidence/` tree.
+- Removed the unused `jsdom` devDependency; bumped `@playwright/test` to 1.65.0; corrected `engines` to `node >=22.18` (the pipeline imports `src/domain/*.ts` directly, which needs Node type stripping).
+- Added missing `tokens.test.ts` (stage background mirror + canvas font contract) and dropped the dead `TYPE_SCALE`/`MONO_STACK` tokens and watermark re-export.
+
 ## 0.4.0 — 2026-11-07
 
 - Made the canonical 16:9 Stage the only capture target for keyframes, Animatics and delivered media; removed full-page screenshots and the fixed 60-frame/2-second recipe.

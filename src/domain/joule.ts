@@ -212,7 +212,9 @@ export function evaluateJoule(
     : [{ startSeconds: 0, endSeconds: durationSeconds, currentA: constantCurrentA, resistanceOhm: constantResistanceOhm, label: `I = ${constantCurrentA} A, R = ${constantResistanceOhm} Ω` }];
 
   const states = phaseStates(phases, time);
-  const energyJ = states.reduce((total, phase) => total + phase.energyJ, 0);
+  // Q and ∫I dt each have one implementation (above); `evaluateJoule` must not
+  // inline a second copy of the same sum.
+  const energyJ = jouleEnergy(phases, time);
   const maxEnergyJ = jouleTotalEnergy(phases);
   const phaseIndex = phaseAt(phases, time);
   const active = states[phaseIndex];
@@ -233,7 +235,7 @@ export function evaluateJoule(
     seed,
     particlePhase: hash(seed) + time * (0.35 + hash(seed + 1) * 0.2),
     driftRate: active.currentA,
-    driftDistance: states.reduce((total, phase) => total + phase.currentA * phase.elapsedSeconds, 0),
+    driftDistance: jouleDriftDistance(phases, time),
     powerW: active.powerW,
     phaseIndex,
     phases: states,

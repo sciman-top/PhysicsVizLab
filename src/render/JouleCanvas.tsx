@@ -7,6 +7,7 @@ type Props = {
   timeSeconds: number;
   /** Constant-current override; omit to use the three-phase programme of the film. */
   constantCurrentA?: number;
+  /** Resistance paired with `constantCurrentA`; omit to use the domain default. */
   constantResistanceOhm?: number;
   durationSeconds?: number;
   randomSeed: number;
@@ -44,7 +45,7 @@ type Props = {
 export function JouleCanvas({
   timeSeconds,
   constantCurrentA,
-  constantResistanceOhm = 2,
+  constantResistanceOhm,
   durationSeconds = 12,
   randomSeed,
 }: Props) {
@@ -54,7 +55,7 @@ export function JouleCanvas({
   const options: JouleOptions = { seed: randomSeed, durationSeconds };
   if (constantCurrentA !== undefined) {
     options.constantCurrentA = constantCurrentA;
-    options.constantResistanceOhm = constantResistanceOhm;
+    if (constantResistanceOhm !== undefined) options.constantResistanceOhm = constantResistanceOhm;
   }
   const state = evaluateJoule(timeSeconds, options);
 
@@ -62,16 +63,29 @@ export function JouleCanvas({
     const canvas = ref.current;
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
-    let cancelled = false;
+    let disposed = false;
+    // Reassigning canvas.width/height resets and reallocates the backing store.
+    // The paint below always covers the full frame, so the reassignment is only
+    // needed when the size (or DPR) actually changed.
+    let lastWidth = 0;
+    let lastHeight = 0;
+    let lastDpr = 0;
 
     const draw = () => {
-      if (cancelled) return;
+      if (disposed) return;
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.round(rect.width));
       const height = Math.max(1, Math.round(rect.height));
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+      const backingWidth = Math.round(width * dpr);
+      const backingHeight = Math.round(height * dpr);
+      if (backingWidth !== lastWidth || backingHeight !== lastHeight || dpr !== lastDpr) {
+        canvas.width = backingWidth;
+        canvas.height = backingHeight;
+        lastWidth = backingWidth;
+        lastHeight = backingHeight;
+        lastDpr = dpr;
+      }
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       context.fillStyle = COLORS.joulePlotBg;
@@ -177,56 +191,65 @@ export function JouleCanvas({
       const bVal = coolB + (hotB - coolB) * mix;
 
       const glowOpacity = Math.min(0.85, 0.15 + powerFactor * 0.7);
-      context.save();
-      context.globalCompositeOperation = 'lighter';
+      // One geometry pass, then two draw passes: every glow must still sit under
+      // every sphere, so the 'lighter' composite passes must not interleave.
+      const ionCount = rows * cols;
+      const ionX = new Float64Array(ionCount);
+      const ionY = new Float64Array(ionCount);
       for (let row = 0; row < rows; row += 1) {
         const offsetX = row % 2 === 0 ? 0 : spacingX * 0.5;
         for (let col = 0; col < cols; col += 1) {
           const ionPhase = row * 3.7 + col * 5.1 + randomSeed * 0.1;
-          const ix = padX + col * spacingX + offsetX + Math.sin(state.particlePhase * 14 + ionPhase) * vibAmp;
-          const iy = innerTop + (row + 0.6) * spacingY + Math.cos(state.particlePhase * 11 + ionPhase * 1.3) * vibAmp;
-          const glowSize = ionRadius * (1.2 + powerFactor * 2.2);
-          const glowGrad = context.createRadialGradient(ix, iy, ionRadius * 0.4, ix, iy, glowSize);
-          glowGrad.addColorStop(0, `rgba(${Math.round(rVal)}, ${Math.round(gVal)}, ${Math.round(bVal)}, ${glowOpacity * 0.75})`);
-          glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          context.fillStyle = glowGrad;
-          context.beginPath();
-          context.arc(ix, iy, glowSize, 0, Math.PI * 2);
-          context.fill();
+          const index = row * cols + col;
+          ionX[index] = padX + col * spacingX + offsetX + Math.sin(state.particlePhase * 14 + ionPhase) * vibAmp;
+          ionY[index] = innerTop + (row + 0.6) * spacingY + Math.cos(state.particlePhase * 11 + ionPhase * 1.3) * vibAmp;
         }
+      }
+
+      context.save();
+      context.globalCompositeOperation = 'lighter';
+      for (let index = 0; index < ionCount; index += 1) {
+        // Every index was filled by the geometry pass above, so the indexed
+        // reads are total under `noUncheckedIndexedAccess`.
+        const ix = ionX[index] as number;
+        const iy = ionY[index] as number;
+        const glowSize = ionRadius * (1.2 + powerFactor * 2.2);
+        const glowGrad = context.createRadialGradient(ix, iy, ionRadius * 0.4, ix, iy, glowSize);
+        glowGrad.addColorStop(0, `rgba(${Math.round(rVal)}, ${Math.round(gVal)}, ${Math.round(bVal)}, ${glowOpacity * 0.75})`);
+        glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        context.fillStyle = glowGrad;
+        context.beginPath();
+        context.arc(ix, iy, glowSize, 0, Math.PI * 2);
+        context.fill();
       }
       context.restore();
 
-      for (let row = 0; row < rows; row += 1) {
-        const offsetX = row % 2 === 0 ? 0 : spacingX * 0.5;
-        for (let col = 0; col < cols; col += 1) {
-          const ionPhase = row * 3.7 + col * 5.1 + randomSeed * 0.1;
-          const ix = padX + col * spacingX + offsetX + Math.sin(state.particlePhase * 14 + ionPhase) * vibAmp;
-          const iy = innerTop + (row + 0.6) * spacingY + Math.cos(state.particlePhase * 11 + ionPhase * 1.3) * vibAmp;
+      for (let index = 0; index < ionCount; index += 1) {
+        const ix = ionX[index] as number;
+        const iy = ionY[index] as number;
 
-          const sphereGrad = context.createRadialGradient(
-            ix - ionRadius * 0.35,
-            iy - ionRadius * 0.35,
-            ionRadius * 0.05,
-            ix,
-            iy,
-            ionRadius,
-          );
-          const hlBright = powerFactor > 0.6 ? 255 : 230;
-          sphereGrad.addColorStop(0, `rgb(${hlBright}, ${hlBright}, 255)`);
-          sphereGrad.addColorStop(0.25, `rgb(${Math.round(rVal)}, ${Math.round(gVal)}, ${Math.round(bVal)})`);
-          sphereGrad.addColorStop(0.75, `rgb(${Math.round(rVal * 0.5)}, ${Math.round(gVal * 0.4)}, ${Math.round(bVal * 0.5)})`);
-          sphereGrad.addColorStop(1, '#020617');
+        const sphereGrad = context.createRadialGradient(
+          ix - ionRadius * 0.35,
+          iy - ionRadius * 0.35,
+          ionRadius * 0.05,
+          ix,
+          iy,
+          ionRadius,
+        );
+        const hlBright = powerFactor > 0.6 ? 255 : 230;
+        sphereGrad.addColorStop(0, `rgb(${hlBright}, ${hlBright}, 255)`);
+        sphereGrad.addColorStop(0.25, `rgb(${Math.round(rVal)}, ${Math.round(gVal)}, ${Math.round(bVal)})`);
+        sphereGrad.addColorStop(0.75, `rgb(${Math.round(rVal * 0.5)}, ${Math.round(gVal * 0.4)}, ${Math.round(bVal * 0.5)})`);
+        sphereGrad.addColorStop(1, '#020617');
 
-          context.fillStyle = sphereGrad;
-          context.beginPath();
-          context.arc(ix, iy, ionRadius, 0, Math.PI * 2);
-          context.fill();
+        context.fillStyle = sphereGrad;
+        context.beginPath();
+        context.arc(ix, iy, ionRadius, 0, Math.PI * 2);
+        context.fill();
 
-          context.strokeStyle = `rgba(${Math.round(rVal)}, ${Math.round(gVal)}, ${Math.round(bVal)}, 0.4)`;
-          context.lineWidth = 1.5;
-          context.stroke();
-        }
+        context.strokeStyle = `rgba(${Math.round(rVal)}, ${Math.round(gVal)}, ${Math.round(bVal)}, 0.4)`;
+        context.lineWidth = 1.5;
+        context.stroke();
       }
 
       // --- electrons ---
@@ -312,13 +335,14 @@ export function JouleCanvas({
       context.setLineDash([]);
 
       // Polyline through each phase's start and end state.
-      // `phases` already carries exact partial energy, so the elbow of the final
-      // segment lands on the current sample without a second integration here.
+      // `phases` already carries the exact full-phase energy (`fullEnergyJ`),
+      // so the elbow of each segment lands on the phase boundary without any
+      // arithmetic here — the renderer never re-derives the model (docs/02).
       context.beginPath();
       context.moveTo(trace.left, trace.bottom);
       for (const phase of state.phases) {
         const xEnd = trace.left + (phase.endSeconds / durationSeconds) * traceW;
-        const yEnd = trace.bottom - ((phase.energyJ + phase.powerW * (phase.endSeconds - phase.startSeconds - phase.elapsedSeconds)) / totalEnergy) * traceH;
+        const yEnd = trace.bottom - (phase.fullEnergyJ / totalEnergy) * traceH;
         context.lineTo(xEnd, yEnd);
       }
       context.strokeStyle = COLORS.activePath;
@@ -347,7 +371,6 @@ export function JouleCanvas({
       );
     };
 
-    let disposed = false;
     const run = async () => {
       await ensureFontsReady();
       if (disposed) return;
@@ -359,7 +382,6 @@ export function JouleCanvas({
     observer.observe(canvas);
     return () => {
       disposed = true;
-      cancelled = true;
       observer.disconnect();
     };
     // `state` is derived from exactly these props through the pure model, so

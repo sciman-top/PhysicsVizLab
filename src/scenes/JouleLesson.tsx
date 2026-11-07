@@ -64,7 +64,7 @@ export function JouleLesson() {
             </p>
             <JouleCanvas
               timeSeconds={clock.state.t}
-              {...(currentOverride !== null ? { constantCurrentA: currentOverride, constantResistanceOhm: resistanceOverride ?? 2 } : {})}
+              {...(currentOverride !== null ? { constantCurrentA: currentOverride, constantResistanceOhm: resistanceOverride ?? JOULE_INPUTS.resistanceOhm.default } : {})}
               durationSeconds={durationSeconds}
               randomSeed={jouleManifest.randomSeed ?? 0}
             />

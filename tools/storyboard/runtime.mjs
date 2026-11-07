@@ -549,8 +549,10 @@ export async function readStageMetrics(page) {
         const key = attribute.slice(5).replaceAll('-', '_');
         const value = node.getAttribute(attribute);
         if (value === null) continue;
-        out[key] = value;
-        if (out[key] === undefined && /^-?\d+(\.\d+)?$/.test(value)) out[key] = Number(value);
+        // Numeric-looking metrics are stored as numbers up front (the previous
+        // `if (out[key] === undefined …)` guard could never fire, so the
+        // conversion only happened implicitly inside evaluateFrameAssertions).
+        out[key] = /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value;
       }
     }
     return out;
@@ -653,7 +655,10 @@ async function fillRangeByStep(locator, value) {
   await locator.fill(String(Number(aligned.toFixed(decimals))));
 }
 
-export async function setNormalizedProgress(page, scene, value, durationSeconds = 12, shots = []) {
+export async function setNormalizedProgress(page, scene, value, durationSeconds, shots = []) {
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+    throw new Error(`setNormalizedProgress needs the scene's durationSeconds, got ${durationSeconds}`);
+  }
   const clamped = Math.min(1, Math.max(0, value));
   const eased = easedShotProgress(clamped, durationSeconds, shots);
   if (scene === 'rheostat') {

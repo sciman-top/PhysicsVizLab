@@ -81,12 +81,35 @@ export function createActiveHelixMesh(config: HelixConfig, startU: number, endU:
   return mesh;
 }
 
+/** Texture slots a MeshStandardMaterial can own; all must be released. */
+const TEXTURE_SLOTS = [
+  'map',
+  'normalMap',
+  'roughnessMap',
+  'metalnessMap',
+  'emissiveMap',
+  'aoMap',
+  'alphaMap',
+  'envMap',
+] as const;
+
+function disposeMaterial(material: unknown): void {
+  const mat = material as { dispose?: () => void } & Record<string, unknown>;
+  mat.dispose?.();
+  // The current GLB ships no textures, but a future Blender export can: a
+  // material-only dispose orphans every texture it references.
+  for (const slot of TEXTURE_SLOTS) {
+    const texture = mat[slot] as { dispose?: () => void } | undefined;
+    texture?.dispose?.();
+  }
+}
+
 export function disposeObject(object: Object3D): void {
   object.traverse((child) => {
     const mesh = child as Mesh;
     if (mesh.geometry) mesh.geometry.dispose();
     const material = mesh.material;
-    if (Array.isArray(material)) material.forEach((item) => item.dispose());
-    else if (material) material.dispose();
+    if (Array.isArray(material)) material.forEach((item) => disposeMaterial(item));
+    else if (material) disposeMaterial(material);
   });
 }
