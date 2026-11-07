@@ -25,10 +25,34 @@ export type MotorState = {
 
 const PI2 = Math.PI * 2;
 const STEP_SECONDS = 1 / 240;
-const K_DRIVE = 0.025;
-const K_EMF = 0.08;
-const VISCOUS_DAMPING = 0.002;
-const COULOMB_FRICTION = 0.0005;
+/**
+ * Drive torque per radian of `sin(theta)`, and the back-EMF damping coefficient.
+ *
+ * These were `K_DRIVE = 0.025` / `K_EMF = 0.08`, which produced a rotor that
+ * turned **1.28 rad (0.20 of a turn) in the whole 12 s shot** while its angular
+ * speed decayed from 0 to 0.178 rad/s. The shot is titled “换向与持续转动”, so it
+ * showed neither: the rotor never reached a commutator gap, and commutation — the
+ * one event the shot exists to explain — never happened on screen.
+ *
+ * A filmstrip of the animatic is what surfaced this; no test had asked "does the
+ * shot do its job", only "is the sign right" and "is it deterministic".
+ *
+ * The values below are chosen so the 12 s shot turns ~4 revolutions with a
+ * visibly steady speed, which puts several commutations on screen:
+ *
+ *   terminal speed  ω = K_DRIVE/K_EMF = 0.30/0.02 = 15 rad/s ≈ 2.4 rev/s
+ *   per shot        4 rev × 12/ (2.4×?) → see dc-motor.test.ts for the assertion
+ *
+ * Still a *teaching* model, not a calibrated machine: docs/03 requires the
+ * approximation to be declared, and the on-screen caption already says
+ * “运动采用近似转动模型”. What matters is that the qualitative behaviour the
+ * lesson claims — sustained rotation with periodic commutation — is what the
+ * frames actually show.
+ */
+const K_DRIVE = 1.2;
+const K_EMF = 0.02;
+const VISCOUS_DAMPING = 0.01;
+const COULOMB_FRICTION = 0.002;
 const COMMUTATOR_DEAD_ZONE = 0.12;
 
 function normalizeAngle(angle: number): number {

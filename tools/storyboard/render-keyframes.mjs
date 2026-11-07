@@ -13,6 +13,9 @@ import {
   acquireProductionLock,
   applySceneParams,
   captureStage,
+  evaluateFrameAssertions,
+  readStageMetrics,
+  resolveMetric,
   loadShotPlan,
   loadStoryboard,
   openRenderScene,
@@ -196,6 +199,26 @@ async function renderScene(browser, baseUrl, scene) {
       await assertAppliedParams(page, scene, { ...sceneSpec.setup, ...frame.params });
       const imagePath = join(sceneOut, `${frame.id}.png`);
       await captureStage(page, imagePath, width, height);
+
+      // Machine-checkable expectations, when the frame declares them. `expect`
+      // stays prose for the reviewer; `assert` is what the gate can actually
+      // fail on, so a frame that quietly stopped showing what it promises is
+      // caught here instead of at human review.
+      let assertions = { evaluated: [], failures: [] };
+      if (frame.assert?.length) {
+        const metrics = await readStageMetrics(page);
+        assertions = evaluateFrameAssertions(frame, (metric) => resolveMetric(metrics, metric));
+        for (const item of assertions.evaluated) {
+          const mark = item.ok ? 'ok  ' : 'FAIL';
+          console.log(`    [${mark}] ${item.metric} ${item.op} ${item.value} (actual ${String(item.actual)})`);
+        }
+        if (assertions.failures.length > 0) {
+          throw new Error(
+            `${scene}/${frame.id}: ${assertions.failures.length} declared assertion(s) failed:\n  ` +
+            assertions.failures.join('\n  '),
+          );
+        }
+      }
       const hash = sha256(imagePath);
       const contractHash = storyboardFrameContractSha256(shotPlan, scene, frame, board);
       const declaredStatus = frameStatus(frame);

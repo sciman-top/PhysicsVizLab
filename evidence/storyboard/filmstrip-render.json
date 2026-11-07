@@ -1,0 +1,120 @@
+{
+  "generatedAt": "2026-11-07T08:51:59.160Z",
+  "mode": "review-aid",
+  "note": "Overview of each shot sampled from its animatic. Lossy and smaller than delivery; not an approval artifact.",
+  "cellsRequested": 18,
+  "columns": 6,
+  "results": [
+    {
+      "scene": "rheostat",
+      "filmstrip": "storyboard/filmstrips/rheostat-filmstrip.png",
+      "cells": 18,
+      "columns": 6,
+      "cellSize": "320x180",
+      "sampledFrameIndices": [
+        0,
+        3,
+        7,
+        10,
+        14,
+        17,
+        21,
+        24,
+        28,
+        31,
+        35,
+        38,
+        42,
+        45,
+        49,
+        52,
+        56,
+        59
+      ],
+      "source": {
+        "animatic": "storyboard/animatics/rheostat-animatic.mp4",
+        "frameCount": 60,
+        "width": 640,
+        "height": 360,
+        "sha256": "20599fb31754bc76644f11d67340e29cad5b049f44f9ea43d1b70f820ad77913"
+      },
+      "sha256": "1f1906a58e7c1c13cb7308b7557d84131b5accf50ae58220997ec4a2e98904b9",
+      "role": "review-aid-only",
+      "notEvidence": "Sampled from the lossy animatic; never approve or release from a filmstrip (docs/05)."
+    },
+    {
+      "scene": "joule",
+      "filmstrip": "storyboard/filmstrips/joule-filmstrip.png",
+      "cells": 18,
+      "columns": 6,
+      "cellSize": "320x180",
+      "sampledFrameIndices": [
+        0,
+        8,
+        17,
+        25,
+        34,
+        42,
+        50,
+        59,
+        67,
+        76,
+        84,
+        93,
+        101,
+        109,
+        118,
+        126,
+        135,
+        143
+      ],
+      "source": {
+        "animatic": "storyboard/animatics/joule-animatic.mp4",
+        "frameCount": 144,
+        "width": 640,
+        "height": 360,
+        "sha256": "f2628865375edda5a6c7357987b2fb9ae3e4cb7568e43e381dbeeeef6ae8151e"
+      },
+      "sha256": "bf374743e3c7af2312e7fa4f14b75e199c30d39e800e8e4f590d8f02f5b5bf6d",
+      "role": "review-aid-only",
+      "notEvidence": "Sampled from the lossy animatic; never approve or release from a filmstrip (docs/05)."
+    },
+    {
+      "scene": "dc-motor",
+      "filmstrip": "storyboard/filmstrips/dc-motor-filmstrip.png",
+      "cells": 18,
+      "columns": 6,
+      "cellSize": "320x180",
+      "sampledFrameIndices": [
+        0,
+        8,
+        17,
+        25,
+        34,
+        42,
+        50,
+        59,
+        67,
+        76,
+        84,
+        93,
+        101,
+        109,
+        118,
+        126,
+        135,
+        143
+      ],
+      "source": {
+        "animatic": "storyboard/animatics/dc-motor-animatic.mp4",
+        "frameCount": 144,
+        "width": 640,
+        "height": 360,
+        "sha256": "a51470a6a84cfb9bf037713408d9f39113db9d78f0c94c891627413b9bc337c6"
+      },
+      "sha256": "e1d1f7f4f3530523cc348f094a28f6a888c5a498f69a1d2464f357cdb5909a59",
+      "role": "review-aid-only",
+      "notEvidence": "Sampled from the lossy animatic; never approve or release from a filmstrip (docs/05)."
+    }
+  ]
+}

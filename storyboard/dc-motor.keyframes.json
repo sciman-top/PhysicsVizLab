@@ -9,7 +9,13 @@
       "id": "motor-01-start",
       "kind": "start",
       "reason": "起点帧：θ=-π/2、ω=0，线圈静止，B/I/F 三组箭头同时可见，用于建立符号约定。",
-      "params": { "timeSeconds": 0, "mode": "commutator", "showB": true, "showI": true, "showF": true },
+      "params": {
+        "timeSeconds": 0,
+        "mode": "commutator",
+        "showB": true,
+        "showI": true,
+        "showF": true
+      },
       "expect": [
         "B 箭头方向与 N/S 磁极标注一致",
         "I 与 F 箭头方向相互垂直且可解释",
@@ -18,29 +24,79 @@
     },
     {
       "id": "motor-02-commutator-gap",
-      "kind": "explanation",
-      "reason": "换向风险参考：当前 12 s 基线模型在 t=3 尚未进入中性区，画面应诚实显示 I/F 仍存在；若要解释换向断流，必须先扩展时间轴或动力学合同，不能把此帧当作断流证据。",
-      "params": { "timeSeconds": 3, "mode": "commutator", "showI": true },
+      "kind": "reversal",
+      "reason": "换向证据帧：新动力学在 t≈1.63 s 首次进入换向中性区（COMMUTATOR_DEAD_ZONE），电流方向翻转。这是本镜头存在的理由——此前基线模型 12 秒只转 0.2 圈，从未进入中性区，本帧只能记录『未覆盖』；现在它必须真的显示 I 翻转。",
+      "params": {
+        "timeSeconds": 1.63,
+        "mode": "commutator",
+        "showI": true
+      },
       "expect": [
-        "t=3 的当前模型状态与 I/F 读数一致，不伪称为断流",
-        "记录该风险未被当前基线覆盖，正式成片前需另立换向 shot"
+        "读数显示 I 方向为 0（处于中性区），F 箭头随之消失",
+        "theta 与 omega 与模型一致，不伪称停转",
+        "画面能看出电刷正跨过换向片间隙"
+      ],
+      "assert": [
+        {
+          "metric": "current_direction",
+          "op": "eq",
+          "value": 0,
+          "note": "中性区内电流应为 0"
+        },
+        {
+          "metric": "theta",
+          "op": "close",
+          "value": -0.1144,
+          "tolerance": 0.01,
+          "note": "t=1.63 的转子相位（死区为 |sin θ| < 0.12）"
+        },
+        {
+          "metric": "omega",
+          "op": "gt",
+          "value": 0.5,
+          "note": "已起动，不是静止"
+        }
       ]
     },
     {
       "id": "motor-03-no-commutator-balance",
       "kind": "explanation",
-      "reason": "无换向器风险参考：当前 t=6 仍处于动力学过渡并持续运动，不伪称为停摆；若要解释平衡姿态，必须先扩展动力学/时间轴合同。",
-      "params": { "timeSeconds": 6, "mode": "basic" },
+      "reason": "无换向器对照帧：同一 t 下与 motor-02 对照，说明没有换向器时电流方向不再翻转。风险：本模型在 basic 模式下仍会持续同向驱动，不会自然停摆，因此本帧只证明『电流不翻转』，不证明『停转』——停摆需要另立动力学合同。",
+      "params": {
+        "timeSeconds": 1.63,
+        "mode": "basic",
+        "showI": true,
+        "showF": true
+      },
       "expect": [
-        "t=6 的当前模型状态仍显示运动，不能写成停摆证据",
-        "记录该风险未被当前基线覆盖，正式成片前需另立停摆/平衡 shot"
+        "同一 t 下 I 方向与 motor-02 相反（basic 模式不翻转）",
+        "明确本帧不解释停转，只解释电流方向",
+        "B/I/F 三组箭头仍完整可见"
+      ],
+      "assert": [
+        {
+          "metric": "mode",
+          "op": "eq",
+          "value": "basic",
+          "note": "确实切到了无换向器模式"
+        },
+        {
+          "metric": "omega",
+          "op": "gt",
+          "value": 0.5,
+          "note": "仍在运动，不伪称停转"
+        }
       ]
     },
     {
       "id": "motor-04-manual-swap",
       "kind": "param-change",
       "reason": "手动换接帧：电流方向反转只由用户操作触发，不能自动发生。",
-      "params": { "timeSeconds": 1, "mode": "manual_swap", "manualSwap": true },
+      "params": {
+        "timeSeconds": 1,
+        "mode": "manual_swap",
+        "manualSwap": true
+      },
       "expect": [
         "I 箭头方向与未换接时相反",
         "F 方向随之反转",
@@ -51,7 +107,12 @@
       "id": "motor-05-reverse-both",
       "kind": "explanation",
       "reason": "双反转帧：磁场与电源同时反向，转向不变。这是常见的考试辨析点。",
-      "params": { "timeSeconds": 4, "mode": "commutator", "reverseMagnetic": true, "reversePower": true },
+      "params": {
+        "timeSeconds": 4,
+        "mode": "commutator",
+        "reverseMagnetic": true,
+        "reversePower": true
+      },
       "expect": [
         "Stage 内明确标注磁场反向与电源反向，B 与 I 同时反向",
         "F 方向保持不变",
@@ -62,10 +123,22 @@
       "id": "motor-06-end",
       "kind": "end",
       "reason": "终点帧：教学时间耗尽，作为运动收束画面。",
-      "params": { "timeSeconds": 12, "mode": "commutator" },
+      "params": {
+        "timeSeconds": 12,
+        "mode": "commutator"
+      },
       "expect": [
-        "不因时间截断出现空帧",
-        "θ/ω 读数与末帧一致"
+        "末帧仍在转动，ω 明显非零",
+        "累积转角足够说明『持续转动』，不是原地抖动",
+        "首末帧构图一致，无跳动"
+      ],
+      "assert": [
+        {
+          "metric": "omega",
+          "op": "gt",
+          "value": 1,
+          "note": "末帧仍在转"
+        }
       ]
     }
   ]

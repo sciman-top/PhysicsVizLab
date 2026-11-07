@@ -2,6 +2,18 @@
 
 当前：关键帧 `0/19 approved`，Animatic `0/3 approved`。正式媒体发布保持阻断。
 
+## 0. 先看胶片带（整段一眼看完）
+
+先看下面的胶片带：每场景 18 格覆盖整条时间轴，约 0.2 秒生成。
+它只回答一个问题——**这一段里有没有"该发生却没发生"的事**。
+
+- [滑动变阻器胶片带](./filmstrips/rheostat-filmstrip.png)
+- [焦耳热胶片带](./filmstrips/joule-filmstrip.png)
+- [直流电动机胶片带](./filmstrips/dc-motor-filmstrip.png)
+
+胶片带是审查辅助，不是证据：它抽样自 Animatic，有损且尺寸小。
+批准仍以下面的 Contact Sheet（全分辨率 Stage PNG）为准。
+
 ## 1. 关键帧
 
 - [滑动变阻器 Contact Sheet](./contact-sheets/rheostat.svg)

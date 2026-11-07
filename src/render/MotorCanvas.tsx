@@ -762,6 +762,8 @@ export const MotorCanvas = forwardRef<HTMLCanvasElement, MotorCanvasProps>(funct
       data-force-direction={state.forceDirection}
       data-manual-swap={String(state.manualSwap)}
       data-theta={state.theta.toFixed(6)}
+      data-omega={state.omega.toFixed(6)}
+      data-torque={state.torque.toFixed(6)}
       data-time-seconds={state.timeSeconds.toFixed(2)}
     />
   );

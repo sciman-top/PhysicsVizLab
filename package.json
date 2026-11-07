@@ -24,6 +24,7 @@
     "storyboard:approve": "node tools/storyboard/approve.mjs",
     "storyboard:animatic": "npm run build && node tools/storyboard/animatic.mjs",
     "storyboard:animatic:check": "npm run build && node tools/storyboard/animatic.mjs --check",
+    "storyboard:filmstrip": "node tools/storyboard/filmstrip.mjs",
     "storyboard:animatic:approve": "node tools/storyboard/approve-animatic.mjs approve",
     "storyboard:animatic:reject": "node tools/storyboard/approve-animatic.mjs reject",
     "storyboard:animatic:revoke": "node tools/storyboard/approve-animatic.mjs revoke",

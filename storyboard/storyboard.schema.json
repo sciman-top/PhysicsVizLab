@@ -79,6 +79,27 @@
             "items": { "type": "string", "minLength": 4 },
             "description": "审查时可逐条判定的期望，而不是笼统的“看起来对”"
           },
+          "assert": {
+            "description": "可选：机器可校验的期望。`expect` 是给人读的审查清单，本字段是给门禁跑的断言。只允许对模型状态断言，不做像素比对（像素比对会随抗锯齿与驱动漂移）。",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["metric", "op", "value"],
+              "properties": {
+                "metric": {
+                  "description": "模型/契约中的状态量。nested 路径用点号，如 phases.1.energyJ。",
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)*$"
+                },
+                "op": { "enum": ["eq", "lt", "lte", "gt", "gte", "close"] },
+                "value": { "type": ["number", "string", "boolean"] },
+                "tolerance": { "type": "number", "minimum": 0 },
+                "note": { "type": "string", "minLength": 2 }
+              }
+            }
+          },
           "anchor": {
             "type": "object",
             "additionalProperties": false,

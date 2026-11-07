@@ -476,6 +476,99 @@ export async function applySceneParams(page, scene, params) {
   await normalizeCaptureState(page);
 }
 
+/**
+ * Evaluate a frame's optional machine-checkable `assert` list against the live
+ * stage state.
+ *
+ * Why this exists: `expect` is prose for the human reviewer, and it was the only
+ * description of what a keyframe must show. Nothing failed when a frame did not
+ * match it, so the whole "risk coverage" contract rested on someone reading
+ * carefully. `assert` makes the subset of expectations that are *about model
+ * state* actually enforced.
+ *
+ * Deliberately narrow: assertions read the state a scene publishes in
+ * `data-*` attributes (numbers only), never pixels. Pixel comparison across
+ * machines is exactly what docs/05 says not to promise, and the filmstrip
+ * already covers "does it look right" for a human.
+ *
+ * @param {object} frame - storyboard frame; `assert` is optional.
+ * @param {(metric: string) => number|string|boolean|undefined} readMetric
+ */
+export function evaluateFrameAssertions(frame, readMetric) {
+  const list = frame.assert ?? [];
+  const evaluated = [];
+  const failures = [];
+  for (const rule of list) {
+    const actual = readMetric(rule.metric);
+    const label = `${frame.id}.${rule.metric} ${rule.op} ${rule.value}`;
+    if (actual === undefined) {
+      failures.push(`${label}: metric "${rule.metric}" is not published by the stage`);
+      evaluated.push({ ...rule, actual: null, ok: false });
+      continue;
+    }
+    let ok;
+    switch (rule.op) {
+      case 'eq': {
+        // `data-*` attributes arrive as strings, so `0 === "0"` is false and an
+        // equality assertion on any numeric state could never pass. Compare
+        // numerically when both sides look numeric, otherwise compare as text.
+        const numeric = Number(actual);
+        const wanted = Number(rule.value);
+        ok = Number.isFinite(numeric) && Number.isFinite(wanted) && typeof rule.value !== 'boolean' && typeof actual !== 'boolean'
+          ? numeric === wanted
+          : String(actual) === String(rule.value);
+        break;
+      }
+      case 'lt': ok = Number(actual) < Number(rule.value); break;
+      case 'lte': ok = Number(actual) <= Number(rule.value); break;
+      case 'gt': ok = Number(actual) > Number(rule.value); break;
+      case 'gte': ok = Number(actual) >= Number(rule.value); break;
+      case 'close': {
+        const tolerance = rule.tolerance ?? 1e-6;
+        ok = Math.abs(Number(actual) - Number(rule.value)) <= tolerance;
+        break;
+      }
+      default: ok = false;
+    }
+    evaluated.push({ ...rule, actual, ok });
+    if (!ok) failures.push(`${label}, actual ${String(actual)}`);
+  }
+  return { evaluated, failures };
+}
+
+/** Read `data-*` metrics from the canonical stage; numeric values are coerced. */
+export async function readStageMetrics(page) {
+  const raw = await page.evaluate(() => {
+    const stage = document.querySelector('[data-testid="stage-frame"]');
+    const out = {};
+    if (!stage) return out;
+    const nodes = [stage, ...stage.querySelectorAll('[data-testid]')];
+    for (const node of nodes) {
+      for (const attribute of node.getAttributeNames()) {
+        if (!attribute.startsWith('data-') || attribute === 'data-testid') continue;
+        const key = attribute.slice(5).replaceAll('-', '_');
+        const value = node.getAttribute(attribute);
+        if (value === null) continue;
+        out[key] = value;
+        if (out[key] === undefined && /^-?\d+(\.\d+)?$/.test(value)) out[key] = Number(value);
+      }
+    }
+    return out;
+  });
+  return raw;
+}
+
+/** Resolve `a.b.1.c` against a nested object, returning undefined when absent. */
+export function resolveMetric(metrics, metric) {
+  const parts = metric.split('.');
+  let cursor = metrics;
+  for (const part of parts) {
+    if (cursor === null || cursor === undefined || typeof cursor !== 'object') return undefined;
+    cursor = cursor[part];
+  }
+  return cursor;
+}
+
 export function renderUrl(baseUrl, scene, width, height) {
   const params = new URLSearchParams({
     render: '1',

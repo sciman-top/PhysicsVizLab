@@ -14,16 +14,16 @@
       <g>
         <rect x="544" y="138" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
         <text x="562" y="161" fill="#eef4fb" font-size="17" font-weight="700">motor-02-commutator-gap</text>
-        <text x="562" y="182" fill="#7ee8c5" font-size="13">explanation · pending · 1920×1080</text>
+        <text x="562" y="182" fill="#7ee8c5" font-size="13">reversal · pending · 1920×1080</text>
         <image x="562" y="192" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-02-commutator-gap.png"/>
-        <text x="562" y="481" fill="#adc0d5" font-size="13">换向风险参考：当前 12 s 基线模型在 t=3 尚未进入中性区，画面应诚实显示 I/F 仍存在；若要解释换向断流，必须先扩展时间轴或动力学合同，不能把此帧当…</text>
+        <text x="562" y="481" fill="#adc0d5" font-size="13">换向证据帧：新动力学在 t≈1.63 s 首次进入换向中性区（COMMUTATOR_DEAD_ZONE），电流方向翻转。这是本镜头存在的理由——此前基线模型 …</text>
       </g>
       <g>
         <rect x="1066" y="138" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
         <text x="1084" y="161" fill="#eef4fb" font-size="17" font-weight="700">motor-03-no-commutator-balance</text>
         <text x="1084" y="182" fill="#7ee8c5" font-size="13">explanation · pending · 1920×1080</text>
         <image x="1084" y="192" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-03-no-commutator-balance.png"/>
-        <text x="1084" y="481" fill="#adc0d5" font-size="13">无换向器风险参考：当前 t=6 仍处于动力学过渡并持续运动，不伪称为停摆；若要解释平衡姿态，必须先扩展动力学/时间轴合同。</text>
+        <text x="1084" y="481" fill="#adc0d5" font-size="13">无换向器对照帧：同一 t 下与 motor-02 对照，说明没有换向器时电流方向不再翻转。风险：本模型在 basic 模式下仍会持续同向驱动，不会自然停摆，因…</text>
       </g>
       <g>
         <rect x="22" y="525" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>

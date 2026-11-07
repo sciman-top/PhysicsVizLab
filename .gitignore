@@ -44,3 +44,6 @@ deliverables/releases/*/
 
 # One-shot sandbox permission repair report; not project material.
 .dsh-acl-recovery/
+
+# Filmstrips are review aids rebuilt from the animatic in ~0.2 s.
+storyboard/filmstrips/

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T08:19:53.232Z",
+  "generatedAt": "2026-11-07T09:00:14.728Z",
   "mode": "current-render",
   "stage": {
     "width": 1920,
@@ -419,7 +419,7 @@
             "明确标注 2.5D 教学示意"
           ],
           "image": "storyboard/renders/dc-motor/motor-01-start.png",
-          "sha256": "071d1fe84107add60bdf2f9c66c9a6d4fd75f6d56207d4f274e8fa58bccdf978",
+          "sha256": "881bf238e1d75985e559f64960c248d1359e261d87ddfe187f02e3462096c744",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "480b6cb6f495f13807df11fb85fffa7265be2ee9a52084b3b7562f4559aa123b",
           "width": 1920,
@@ -432,21 +432,22 @@
         },
         {
           "id": "motor-02-commutator-gap",
-          "kind": "explanation",
-          "reason": "换向风险参考：当前 12 s 基线模型在 t=3 尚未进入中性区，画面应诚实显示 I/F 仍存在；若要解释换向断流，必须先扩展时间轴或动力学合同，不能把此帧当作断流证据。",
+          "kind": "reversal",
+          "reason": "换向证据帧：新动力学在 t≈1.63 s 首次进入换向中性区（COMMUTATOR_DEAD_ZONE），电流方向翻转。这是本镜头存在的理由——此前基线模型 12 秒只转 0.2 圈，从未进入中性区，本帧只能记录『未覆盖』；现在它必须真的显示 I 翻转。",
           "params": {
-            "timeSeconds": 3,
+            "timeSeconds": 1.63,
             "mode": "commutator",
             "showI": true
           },
           "expect": [
-            "t=3 的当前模型状态与 I/F 读数一致，不伪称为断流",
-            "记录该风险未被当前基线覆盖，正式成片前需另立换向 shot"
+            "读数显示 I 方向为 0（处于中性区），F 箭头随之消失",
+            "theta 与 omega 与模型一致，不伪称停转",
+            "画面能看出电刷正跨过换向片间隙"
           ],
           "image": "storyboard/renders/dc-motor/motor-02-commutator-gap.png",
-          "sha256": "51993b394608f23c44b708992004502eb151624a5f9a77e130eeff029a06b33a",
+          "sha256": "9a674685f6cef321bfaa6da8be66ef34087c09774300799c2977b353b497b462",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
-          "contractSha256": "dedf889eb7a366d5e9794604624544a21c7e71406edd2822dcddf6f06b89c1fb",
+          "contractSha256": "2268c72a751ae7631f51a00229c455ae49b1093f8916457620cd416b4891b3ba",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -458,19 +459,22 @@
         {
           "id": "motor-03-no-commutator-balance",
           "kind": "explanation",
-          "reason": "无换向器风险参考：当前 t=6 仍处于动力学过渡并持续运动，不伪称为停摆；若要解释平衡姿态，必须先扩展动力学/时间轴合同。",
+          "reason": "无换向器对照帧：同一 t 下与 motor-02 对照，说明没有换向器时电流方向不再翻转。风险：本模型在 basic 模式下仍会持续同向驱动，不会自然停摆，因此本帧只证明『电流不翻转』，不证明『停转』——停摆需要另立动力学合同。",
           "params": {
-            "timeSeconds": 6,
-            "mode": "basic"
+            "timeSeconds": 1.63,
+            "mode": "basic",
+            "showI": true,
+            "showF": true
           },
           "expect": [
-            "t=6 的当前模型状态仍显示运动，不能写成停摆证据",
-            "记录该风险未被当前基线覆盖，正式成片前需另立停摆/平衡 shot"
+            "同一 t 下 I 方向与 motor-02 相反（basic 模式不翻转）",
+            "明确本帧不解释停转，只解释电流方向",
+            "B/I/F 三组箭头仍完整可见"
           ],
           "image": "storyboard/renders/dc-motor/motor-03-no-commutator-balance.png",
-          "sha256": "3521aa5fb44cdbb1e87194d81ff0d15b4f7963ab81f96b9783be6915754a25e4",
+          "sha256": "41c81d0b513fa31b9b48d9d19b48a354bd7a079eb585e0693659103de743fad0",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
-          "contractSha256": "feab2b492c0ae1ee249c5b0621fb2198988ec2f577a459971256af929daaf69b",
+          "contractSha256": "dbc93c3f357c1e47652f1ef8af1ede8690b9b4aaa3f3f8e58c2754f71571f604",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -494,7 +498,7 @@
             "Stage 内明确标注手动换接且显示已换接状态"
           ],
           "image": "storyboard/renders/dc-motor/motor-04-manual-swap.png",
-          "sha256": "af53f7420de24ac9c4e2f3a3013c14daa5aee2a5fa4bd7ab3d3551e44c9aa5ab",
+          "sha256": "8771aa2b1fbd26eef039a77259f1480af4ecfa16adbeb601ae0485b915fb8fc1",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "5aa04b3bcb22a14aaa736d706e3aba5d2c8c8ae2a9084178e43374e29b405924",
           "width": 1920,
@@ -521,7 +525,7 @@
             "转向与未反转时一致"
           ],
           "image": "storyboard/renders/dc-motor/motor-05-reverse-both.png",
-          "sha256": "24cc9e4195db193c821095e01f079e6a5c7db1a50c1d2754ecef38e91cbaa81e",
+          "sha256": "ae1e3fee4939c15ea72a83efcc4daab902b61ace1c18d2270658d36128d5b281",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "104c8b9d24603c1da8ecd0025f9daccd3048645c13443486acef248f576264cb",
           "width": 1920,
@@ -541,13 +545,14 @@
             "mode": "commutator"
           },
           "expect": [
-            "不因时间截断出现空帧",
-            "θ/ω 读数与末帧一致"
+            "末帧仍在转动，ω 明显非零",
+            "累积转角足够说明『持续转动』，不是原地抖动",
+            "首末帧构图一致，无跳动"
           ],
           "image": "storyboard/renders/dc-motor/motor-06-end.png",
-          "sha256": "1c625a342184e84839054675b559c32a6a77ef76ede64f55f8118a61ff75bdf5",
+          "sha256": "6d6dbd8a76f8b8a2b66eaa6969c72071f235c9d2e76223858a6bfb42a694fde1",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
-          "contractSha256": "739b11a6c9ac46d5455a61068eb4400b166d0c632af41649281a649f27a8e36c",
+          "contractSha256": "b3ddb927f99cad9d50c2e70f51461f0565f0683af31afa09d1a73d44a2f4be82",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
