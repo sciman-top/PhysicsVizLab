@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T11:34:37.792Z",
+  "generatedAt": "2026-11-07T11:54:57.530Z",
   "mode": "current-render",
   "stage": {
     "width": 1920,
@@ -272,7 +272,7 @@
             "当前参数行显示 I = 1 A、R = 2 Ω、P = 2 W"
           ],
           "image": "storyboard/renders/joule/joule-01-start.png",
-          "sha256": "52eec74067c0412ec4fb31a9a858b5832bc42c7b2ad908afff9f16867100a3d4",
+          "sha256": "e6633482e33d516f7a17a36ec7aaea7f132ee6b7a3adcef050128859a04a3fc6",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
           "contractSha256": "83da0dad84066fff2eb202e7e3fb5984a6e148abd0d296c484199d534999158a",
           "width": 1920,
@@ -299,7 +299,7 @@
             "Q–t 曲线在 t=4 s 处出现斜率折点"
           ],
           "image": "storyboard/renders/joule/joule-02-phase1-to-phase2.png",
-          "sha256": "d40bfd06b4212d8b061205081fa6e4045e96dd7b755fa37db7876de5de54f5a0",
+          "sha256": "942e30989dc6e3978677fbb519acf063d2bb3906ef10e90fe8ce4b5529110df1",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
           "contractSha256": "04ba27234e0b455788c5f408bef649b7d0f1a5971bde937656c2f2c23bcaefe1",
           "width": 1920,
@@ -325,7 +325,7 @@
             "粒子仍明确标为视觉隐喻，不用亮度差证明 I²"
           ],
           "image": "storyboard/renders/joule/joule-03-param-current.png",
-          "sha256": "0dd468731a6e070c4c1e497f0c393dfcc2ddc1e9738fce3567d748f521cf52fd",
+          "sha256": "b40792c6f0020f16aa4386cac267525cdb402bed59a65c6154546e4a9530e54c",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
           "contractSha256": "91863e3f41b13ea59aee86443fa5a1578e981acfce5746f43f849a614ead3af9",
           "width": 1920,
@@ -351,7 +351,7 @@
             "与 joule-03 对照可知斜率比是 9:2 而非 9:1"
           ],
           "image": "storyboard/renders/joule/joule-04-param-resistance.png",
-          "sha256": "9876621a7874d6984de31b3614f362dfb0cd94661b98334c7f1c603536fa7ed7",
+          "sha256": "0451558465cdcf4512ffe69d3a18a9f0c7e20c500baf1d800fbbafd8d53d95c6",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
           "contractSha256": "f0d3ceacb6161c07213b2d8a568786da867ccaf9eeb599e9bcab8f5560328e4b",
           "width": 1920,
@@ -375,7 +375,7 @@
             "Q–t 曲线到达三个折点后的终点，斜率最陡的一段是 R 加倍段"
           ],
           "image": "storyboard/renders/joule/joule-05-end.png",
-          "sha256": "e36d54f1b14bf7d4b08ab0df271d833deaa4af66f775eabef15b21550eb1fd31",
+          "sha256": "8ed3c7e4314c74853ccf386cc24adef3a35f4864bb18e923ecf4a116bed4ebdf",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
           "contractSha256": "c83cbb367157245a8dce0be3cc947c5dde9b7edbd4df9505b98a72cd935cdbfc",
           "width": 1920,

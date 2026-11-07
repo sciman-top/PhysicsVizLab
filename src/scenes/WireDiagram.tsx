@@ -50,6 +50,13 @@ export function terminalAnchors(
 const COIL_X0 = 175;
 const COIL_X1 = 395;
 const COIL_WIDTH = COIL_X1 - COIL_X0;
+/**
+ * 二维示意图画 18 匝，三维资产是 26 匝（`rheostat.source.json`）：示意图的
+ * 职责是让"有效段长短"一眼可读，密集到 26 匝会在 500px 卡片里糊成色块。
+ * 这是声明的绘制简化——接线端子、有效段映射与阻值全部同源于
+ * `calculateRheostat`，匝数不是物理量载体（docs/05 G3 的同一轨迹约束
+ * 针对三维画面的参数化轨迹，不约束这张卡片图）。
+ */
 const TURNS = 18;
 
 /**

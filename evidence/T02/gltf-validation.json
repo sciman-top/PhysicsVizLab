@@ -34,6 +34,15 @@
     "maxInfluences": 0,
     "maxAttributes": 2
   },
+  "assetStats": {
+    "scenes": 1,
+    "meshes": 18,
+    "primitives": 18,
+    "glPrimitives": 16716,
+    "vertices": 16146,
+    "materials": 5,
+    "textures": 0
+  },
   "semanticContract": {
     "requiredStableNodeNames": [
       "ResistanceWire_Continuous",

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { canvasFont, COLORS, FONT_STACK, rgb, rgba } from './tokens';
+import { canvasFont, COLORS, FONT_STACK, heatIonRgb, rgb, rgba } from './tokens';
 
 /**
  * tokens.ts claims to be the single source for colours and type in the film.
@@ -44,5 +44,43 @@ describe('design tokens', () => {
     expect(rgb('stageBg')).toEqual({ r: 0x07, g: 0x11, b: 0x1f });
     expect(rgba('electron', 0.5)).toBe(`rgba(${rgb('electron').r}, ${rgb('electron').g}, ${rgb('electron').b}, 0.5)`);
     expect(() => rgb('nope'.repeat(3))).toThrow(/Not a 6-digit hex colour/);
+  });
+});
+
+describe('heatIonRgb (OKLab heat ramp)', () => {
+  // Independent perceptual-lightness proxy: W3C relative luminance. The ramp
+  // interpolates in OKLab where lightness is linear, so this proxy must be
+  // non-decreasing — that IS the G8 "hotter means brighter" contract.
+  const linear = (channel: number) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  const relativeLuminance = ({ r, g, b }: { r: number; g: number; b: number }) =>
+    0.2126 * linear(r / 255) + 0.7152 * linear(g / 255) + 0.0722 * linear(b / 255);
+
+  it('reproduces the declared ionCold/ionHot endpoints exactly', () => {
+    expect(heatIonRgb(0)).toEqual(rgb(COLORS.ionCold));
+    expect(heatIonRgb(1)).toEqual(rgb(COLORS.ionHot));
+  });
+
+  it('clamps out-of-range levels and rejects non-finite ones', () => {
+    expect(heatIonRgb(-5)).toEqual(heatIonRgb(0));
+    expect(heatIonRgb(7)).toEqual(heatIonRgb(1));
+    expect(() => heatIonRgb(Number.NaN)).toThrow(RangeError);
+    expect(() => heatIonRgb(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+  });
+
+  it('is monotonic in relative luminance across the whole ramp', () => {
+    let previous = relativeLuminance(heatIonRgb(0));
+    for (let step = 1; step <= 40; step += 1) {
+      const current = relativeLuminance(heatIonRgb(step / 40));
+      expect(current, `step ${step}/40`).toBeGreaterThanOrEqual(previous - 1e-9);
+      previous = current;
+    }
+  });
+
+  it('never dips below the cold endpoint between blue and orange', () => {
+    for (let step = 0; step <= 20; step += 1) {
+      expect(relativeLuminance(heatIonRgb(step / 20))).toBeGreaterThanOrEqual(
+        relativeLuminance(heatIonRgb(0)) - 1e-9,
+      );
+    }
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { evaluateJoule, type JouleOptions } from '../domain/joule';
-import { canvasFont, COLORS, rgba } from '../ui/tokens';
+import { canvasFont, COLORS, heatIonRgb, rgba } from '../ui/tokens';
 import { ensureFontsReady } from '../ui/fonts';
 
 type Props = {
@@ -179,17 +179,14 @@ export function JouleCanvas({
       const powerFactor = state.heatLevel;
       const vibAmp = ionRadius * (0.12 + powerFactor * 0.65);
 
-      const coolR = 40;
-      const coolG = 65;
-      const coolB = 195;
-      const hotR = 245;
-      const hotG = 90;
-      const hotB = 40;
-      const mix = Math.min(1, Math.max(0, powerFactor));
-      const rVal = coolR + (hotR - coolR) * mix;
-      const gVal = coolG + (hotG - coolG) * mix;
-      const bVal = coolB + (hotB - coolB) * mix;
-
+      // Ion colour comes from the token ramp (OKLab, monotonic in lightness —
+      // see heatIonRgb in tokens.ts): the old hand-rolled sRGB lerp between
+      // two literals was a second copy of the palette AND sagged in perceived
+      // lightness mid-ramp.
+      const ionColor = heatIonRgb(powerFactor);
+      const rVal = ionColor.r;
+      const gVal = ionColor.g;
+      const bVal = ionColor.b;
       const glowOpacity = Math.min(0.85, 0.15 + powerFactor * 0.7);
       // One geometry pass, then two draw passes: every glow must still sit under
       // every sphere, so the 'lighter' composite passes must not interleave.

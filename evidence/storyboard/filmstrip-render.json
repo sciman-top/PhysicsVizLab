@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T11:37:47.833Z",
+  "generatedAt": "2026-11-07T11:57:48.592Z",
   "mode": "review-aid",
   "note": "Overview of each shot sampled from its animatic. Lossy and smaller than delivery; not an approval artifact.",
   "cellsRequested": 18,
@@ -77,9 +77,9 @@
         "frameCount": 144,
         "width": 640,
         "height": 360,
-        "sha256": "16a76693c5be6799feb5883ced303b9ddcdd0096395d06db27cb476075252e5c"
+        "sha256": "bbeb4a5c82997a6e590941dbd00f17cd18116123f98acd4e3d46f2ad23c7c040"
       },
-      "sha256": "9d9d4143a5e8ff9ba1bc5aa9b5366a7aa68ef658321ab0d03c56ecfb02f94d54",
+      "sha256": "5ffed5b12cc1d8e22dda2a56e5c7c1e2592924710e8530d83bb564a8558cfb51",
       "role": "review-aid-only",
       "notEvidence": "Sampled from the lossy animatic; never approve or release from a filmstrip (docs/05)."
     },

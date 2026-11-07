@@ -4,6 +4,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import validator from 'gltf-validator';
+// GLB 资源统计来自 gltf-transform（MIT）：validator 只证明格式合法，
+// 资源构成（网格/材质/纹理/顶点数）是资产台账与"画面几何必须来自资产"
+// 不变量的背景证据，validator 本身不输出。
+import { NodeIO } from '@gltf-transform/core';
+import { inspect } from '@gltf-transform/functions';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const INPUT = resolve(ROOT, 'assets/models/rheostat.glb');
@@ -45,6 +50,22 @@ const report = await validator.validateBytes(new Uint8Array(bytes), {
   writeTimestamp: false,
 });
 
+// 资源构成统计：inspect 的数值与 validator 的 0-error 相互独立，二者合并
+// 才同时回答"格式是否合法"与"包里到底装了什么"。@gltf-transform 4.x 的
+// inspect 只给逐项统计，聚合值在这里自算。
+const document = await new NodeIO().readBinary(new Uint8Array(bytes));
+const gltfReport = inspect(document);
+const sumMeshStat = (field) => gltfReport.meshes.properties.reduce((total, item) => total + (item[field] ?? 0), 0);
+const assetStats = {
+  scenes: gltfReport.scenes.properties.length,
+  meshes: gltfReport.meshes.properties.length,
+  primitives: sumMeshStat('meshPrimitives'),
+  glPrimitives: sumMeshStat('glPrimitives'),
+  vertices: sumMeshStat('vertices'),
+  materials: gltfReport.materials.properties.length,
+  textures: gltfReport.textures.properties.length,
+};
+
 const result = {
   validatorVersion: validator.version,
   file: 'assets/models/rheostat.glb',
@@ -52,6 +73,7 @@ const result = {
   sha256,
   issues: report.issues,
   info: report.info,
+  assetStats,
   semanticContract: {
     requiredStableNodeNames: requiredNodeNames,
     missingStableNodeNames: missingStableNodes,
@@ -63,6 +85,9 @@ writeFileSync(OUTPUT, JSON.stringify(result, null, 2) + '\n');
 
 console.log(
   `[GLTF] errors=${report.issues.numErrors} warnings=${report.issues.numWarnings} infos=${report.issues.numInfos} sha256=${sha256}`,
+);
+console.log(
+  `[GLTF] assets: meshes=${assetStats.meshes} primitives=${assetStats.primitives} vertices=${assetStats.vertices} materials=${assetStats.materials} textures=${assetStats.textures}`,
 );
 if (report.issues.numErrors > 0) {
   for (const message of report.issues.messages.filter((item) => item.severity === 0)) {

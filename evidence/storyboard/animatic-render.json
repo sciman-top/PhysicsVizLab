@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T11:37:46.789Z",
+  "generatedAt": "2026-11-07T11:57:47.399Z",
   "mode": "current-render",
   "keyframeGate": "not-run",
   "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
@@ -162,7 +162,7 @@
       "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
       "storyboardSha256": "51a2395a4f4a007ddc990d98eafde67546abfd12895cf4b86abe5268e6c236c5",
       "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
-      "sha256": "16a76693c5be6799feb5883ced303b9ddcdd0096395d06db27cb476075252e5c",
+      "sha256": "bbeb4a5c82997a6e590941dbd00f17cd18116123f98acd4e3d46f2ad23c7c040",
       "approvedSha256": null,
       "status": "pending",
       "approvedBy": null,
