@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T04:47:51.686Z",
+  "generatedAt": "2026-11-07T08:28:44.846Z",
   "releaseStatus": "BLOCKED",
   "capture": "canonical stage-frame (16:9), never whole page",
   "error": "keyframes gate failed with exit 1; media was not exported",

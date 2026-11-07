@@ -15,6 +15,20 @@ evidence/*.webm
 evidence/*.mp4
 evidence/*.zip
 
+# Media candidates are *generated*, never committed.
+#
+# `export:media` is fail-closed: until every keyframe and animatic is approved it
+# writes release.json = BLOCKED and encodes nothing. Six unapproved MP4/GIF files
+# (9.9 MB) used to sit in `deliverables/electricity/` anyway, which contradicts
+# the repository's own rule ("only files marked RELEASED are the release") and
+# put pre-fix footage where a reader looks for the finished film. They are
+# rebuilt in one command and are therefore ignored rather than versioned.
+deliverables/electricity/**/*.mp4
+deliverables/electricity/**/*.gif
+
+# Storyboard animatics are reproducible from shots.json + the approved keyframes.
+storyboard/animatics/*.mp4
+
 # Blender writes a .blend1 backup next to every save; the .blend is the source.
 *.blend1
 

@@ -37,7 +37,8 @@
 
 ## C. 门禁、证据与回滚
 - minimum gates：按变更面取最低充分层级；以仓库当前真实脚本为准，未建立的门禁不得假报已执行。
-- 工程基线（T00 之后）：`pnpm lint`、`pnpm typecheck`、`pnpm test`；涉场景构建或模型改动加 `pnpm build`、`pnpm test:e2e`、`pnpm validate:model`；动画画面改动加 `pnpm storyboard:render`、`pnpm storyboard:animatic`；涉及成片运行 `pnpm export:media`，其内部必须重建当前关键帧与 Animatic 并验证批准。离线包、课堂设备与主机加载不属于当前门禁。
+- 工程基线（T00 之后）：`pnpm lint`、`pnpm typecheck`、`pnpm test`；涉场景构建或模型改动加 `pnpm build`、`pnpm test:e2e`（单 chromium）、`pnpm validate:model`；动画画面改动加 `pnpm storyboard:render`、`pnpm storyboard:animatic`；改动画面文本或新增中文文案后加 `pnpm fonts:check`；涉及成片运行 `pnpm export:media`，其内部必须重建当前关键帧与 Animatic 并验证批准。离线包、课堂设备与主机加载不属于当前门禁。
+- 画面里的几何必须在 `rheostat.glb` 与 `rheostat.source.json` 中；运行时不得追加资产之外的网格。Canvas 字体只能经 `src/ui/tokens.ts` 的 `canvasFont()` 设置，字形来自仓内自托管子集。
 - 核心验收以 `docs/05` 为准：G0 科学意图/分镜、G1 资产、G2 实际渲染、G3 运动/镜头、G4 物理、G5 动画构图与节奏、G7 媒体可复现。G6 仅作开发环境性能诊断，不强制教室 GPU；真实课堂、触控、投影和学习效果为可选外部反馈。
 - 默认汇报聚焦动画设计、制作、运动和媒体质量；不重复展示已通过的浏览器细节或离线包验收，除非本次变更触及该边界或用户明确询问。
 - 离线预览包、启动器、设备矩阵、课堂部署和真实环境验收已从当前仓库的主动工程面移除；若未来重新提出发行需求，应另立范围、入口和回滚方案。

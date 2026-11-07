@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-07T05:13:58.461Z",
+  "generatedAt": "2026-11-07T08:22:37.613Z",
   "mode": "current-render",
   "keyframeGate": "not-run",
-  "shotPlanSha256": "a4a4508bcf9c8d9c86fc19018750420964d499fe136e8a0e7bc9b87c133e7b34",
+  "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
   "renderer": {
     "engine": "chromium",
     "browserVersion": "156.0.8078.4",
@@ -97,10 +97,10 @@
           "approvedSha256": null
         }
       ],
-      "shotPlanSha256": "a4a4508bcf9c8d9c86fc19018750420964d499fe136e8a0e7bc9b87c133e7b34",
+      "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
       "storyboardSha256": "8fd1a64297c20f6ffe8207d4bd8130f35eb00ab7e467e9a2b3a849118fdafeb4",
       "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
-      "sha256": "4230d8e76a3979dac5467bd751c05459952f90d3e258d07c353baba9f8863a66",
+      "sha256": "20599fb31754bc76644f11d67340e29cad5b049f44f9ea43d1b70f820ad77913",
       "approvedSha256": null,
       "status": "pending",
       "approvedBy": null,
@@ -131,8 +131,8 @@
           "approvedSha256": null
         },
         {
-          "id": "joule-02-mid-baseline",
-          "kind": "explanation",
+          "id": "joule-02-phase1-to-phase2",
+          "kind": "boundary",
           "role": "static-risk-reference",
           "anchor": null,
           "approvedSha256": null
@@ -159,10 +159,10 @@
           "approvedSha256": null
         }
       ],
-      "shotPlanSha256": "a4a4508bcf9c8d9c86fc19018750420964d499fe136e8a0e7bc9b87c133e7b34",
-      "storyboardSha256": "29c3c328195bc562cf869976fbb6d4e55dad1d05b14c87d65fc98dd3f54bd539",
-      "sceneManifestSha256": "f74d246329b28622ca4d7e4d188937c6fc3cb35e6f04666e8cfcea38c8360b38",
-      "sha256": "dd8f8f9ae29e6dca525d0038df51dba19c179d50dcd148b056716135d041b2c2",
+      "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
+      "storyboardSha256": "51a2395a4f4a007ddc990d98eafde67546abfd12895cf4b86abe5268e6c236c5",
+      "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
+      "sha256": "f2628865375edda5a6c7357987b2fb9ae3e4cb7568e43e381dbeeeef6ae8151e",
       "approvedSha256": null,
       "status": "pending",
       "approvedBy": null,
@@ -228,10 +228,10 @@
           "approvedSha256": null
         }
       ],
-      "shotPlanSha256": "a4a4508bcf9c8d9c86fc19018750420964d499fe136e8a0e7bc9b87c133e7b34",
+      "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
       "storyboardSha256": "a4ce3fcb84b99ab078b4da7caba83f4bec7304162a069110c8d7c0b11510ebe1",
       "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
-      "sha256": "5756f362ab30d0423a77c5a8728ec805af9d1d93be52c627b31c365ee550cf11",
+      "sha256": "aafeae8a6a7f2b76a23854a3ec8d22382a7699cb6456d35c230dc0fdcb68ff40",
       "approvedSha256": null,
       "status": "pending",
       "approvedBy": null,

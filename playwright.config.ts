@@ -32,8 +32,18 @@ export default defineConfig({
     stderr: 'pipe',
   },
   projects: [
+    // One browser, deliberately.
+    //
+    // This config used to run chromium + chrome + edge = 27 tests. Chrome and
+    // Edge are the same Chromium engine with the same WebGL stack, so they had
+    // **zero independent failure modes** for the properties these tests assert
+    // (stage 16:9 exactness, no workbench controls in frame, GLB actually drawn,
+    // deterministic clock). docs/05 G6 already declares device certification out
+    // of scope; the three-project matrix was leftover classroom-matrix work
+    // costing three builds and three servers per run for no extra signal.
+    //
+    // The bundled Playwright Chromium is also the *capture* browser, so this
+    // keeps the e2e gate and the keyframe/media gate on one engine.
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
-    { name: 'edge', use: { ...devices['Desktop Edge'], channel: 'msedge' } },
   ],
 });

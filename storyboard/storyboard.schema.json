@@ -38,6 +38,7 @@
               "contact-snap",
               "occlusion",
               "reversal",
+              "boundary",
               "phase-change",
               "param-change",
               "explanation"

@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { evaluateJoule } from '../domain/joule';
+import { evaluateJoule, type JouleOptions } from '../domain/joule';
+import { canvasFont, COLORS, rgba } from '../ui/tokens';
+import { ensureFontsReady } from '../ui/fonts';
 
 type Props = {
   timeSeconds: number;
-  currentA?: number;
-  resistanceOhm?: number;
+  /** Constant-current override; omit to use the three-phase programme of the film. */
+  constantCurrentA?: number;
+  constantResistanceOhm?: number;
   durationSeconds?: number;
   randomSeed: number;
 };
@@ -17,27 +20,52 @@ type Props = {
  *
  *   1. A reserved header band holds the numbers. Particles are drawn only inside
  *      the plot band, so text can never be overdrawn.
- *   2. The equation line is dropped from the canvas — the stage caption already
- *      carries `t / I / R`, and printing it twice made the frame read as a debug
- *      overlay rather than a frame.
+ *   2. The equation printed here is *derived from the model state*, never
+ *      re-derived by the renderer. `state.phases` carries each phase's exact
+ *      `I²R·Δt`, so the printed line is a sum of numbers the physics core
+ *      actually used. The earlier version printed `(I A)² × R Ω × t s` using the
+ *      *instantaneous* I and R against the *integrated* Q; once the current
+ *      stepped mid-shot those two disagreed on screen (60 J of energy next to a
+ *      formula that evaluates to 96 J).
  *   3. Everything else comes from the pure `evaluateJoule` state; this component
  *      never recomputes a physics formula (docs/02).
+ *
+ * Physics contract (why the two particle populations behave as they do):
+ *
+ *   - **Ions vibrate, electrons drift.** Heating is the lattice ions gaining
+ *     kinetic energy from electron collisions; conduction is electrons
+ *     drifting. A frame where only the electrons move teaches the opposite
+ *     ("moving electrons are heat"), which is the misconception docs/03 exists
+ *     to prevent. Ion vibration amplitude is therefore driven by Q, and the
+ *     electron drift rate by I.
+ *   - **Drift speed ∝ I, ion amplitude ∝ Q ∝ I²Rt.** The two dependences are
+ *     different, and that difference *is* the lesson.
  */
 export function JouleCanvas({
   timeSeconds,
-  currentA = 1,
-  resistanceOhm = 2,
+  constantCurrentA,
+  constantResistanceOhm = 2,
   durationSeconds = 12,
   randomSeed,
 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // One evaluation per render, shared by the drawing effect and the data
+  // attributes the capture gate reads.
+  const options: JouleOptions = { seed: randomSeed, durationSeconds };
+  if (constantCurrentA !== undefined) {
+    options.constantCurrentA = constantCurrentA;
+    options.constantResistanceOhm = constantResistanceOhm;
+  }
+  const state = evaluateJoule(timeSeconds, options);
 
   useEffect(() => {
     const canvas = ref.current;
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
+    let cancelled = false;
 
     const draw = () => {
+      if (cancelled) return;
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.round(rect.width));
@@ -46,40 +74,56 @@ export function JouleCanvas({
       canvas.height = Math.round(height * dpr);
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const state = evaluateJoule(timeSeconds, randomSeed, durationSeconds, currentA, resistanceOhm);
-      context.fillStyle = '#07101c';
+      context.fillStyle = COLORS.joulePlotBg;
       context.fillRect(0, 0, width, height);
 
       // Reserved bands: text lives here, particles never enter.
-      const headerHeight = height * 0.2;
-      const footerHeight = height * 0.12;
+      const headerHeight = height * 0.26;
+      const footerHeight = height * 0.1;
       const plotTop = headerHeight;
       const plotBottom = height - footerHeight;
 
-      // Header: the single most important number, then the formula it satisfies.
       const titleSize = Math.max(16, height * 0.072);
       const subSize = Math.max(11, height * 0.032);
-      context.textBaseline = 'alphabetic';
-      context.fillStyle = '#e8eef8';
-      context.font = `700 ${titleSize}px system-ui, sans-serif`;
-      context.fillText(`Q = ${state.energyJ.toFixed(1)} J`, width * 0.04, height * 0.085);
-      context.fillStyle = '#9aabc4';
-      context.font = `${subSize}px system-ui, sans-serif`;
-      context.fillText(`Q = I²Rt = (${state.currentA} A)² × ${state.resistanceOhm} Ω × ${state.timeSeconds.toFixed(1)} s`, width * 0.04, height * 0.145);
 
-      // Plot band only: particles are clipped to it.
+      // Header: the headline number, then the exact arithmetic that produced it.
+      context.textBaseline = 'alphabetic';
+      context.fillStyle = COLORS.textPrimary;
+      context.font = canvasFont(titleSize, 700);
+      context.fillText(`Q = ${state.energyJ.toFixed(1)} J`, width * 0.035, height * 0.075);
+
+      // The formula line is a sum of the phases' own I²RΔt terms, so it can
+      // never contradict the number above it.
+      const terms = state.phases
+        .filter((phase) => phase.energyJ > 0)
+        .map((phase) => `${phase.currentA}² × ${phase.resistanceOhm} × ${phase.elapsedSeconds.toFixed(1)}`);
+      const formula = terms.length > 0 ? terms.join(' + ') : '0';
+      context.fillStyle = COLORS.textSecondary;
+      context.font = canvasFont(subSize, 400);
+      context.fillText(`Q = I²Rt = ${formula} = ${state.energyJ.toFixed(1)} J`, width * 0.035, height * 0.117);
+
+      // Which inputs are active right now — this is what the viewer compares
+      // across the slope changes.
+      context.fillStyle = COLORS.textTertiary;
+      context.font = canvasFont(subSize * 0.95, 400);
+      context.fillText(
+        `当前 I = ${state.currentA} A · R = ${state.resistanceOhm} Ω · P = I²R = ${state.powerW.toFixed(0)} W`,
+        width * 0.035,
+        height * 0.152,
+      );
+
+      // --- plot band ---
       context.save();
       context.beginPath();
       context.rect(0, plotTop, width, plotBottom - plotTop);
       context.clip();
 
-      // --- 1. 金属导电管壁（上下壁拉丝高光渐变）---
       const wallH = Math.max(14, (plotBottom - plotTop) * 0.08);
       const topWallY = plotTop;
       const bottomWallY = plotBottom - wallH;
 
       const topGrad = context.createLinearGradient(0, topWallY, 0, topWallY + wallH);
-      topGrad.addColorStop(0, '#1e293b');
+      topGrad.addColorStop(0, COLORS.metalShadow);
       topGrad.addColorStop(0.35, '#64748b');
       topGrad.addColorStop(0.5, '#94a3b8');
       topGrad.addColorStop(0.65, '#475569');
@@ -92,11 +136,10 @@ export function JouleCanvas({
       botGrad.addColorStop(0.35, '#475569');
       botGrad.addColorStop(0.5, '#94a3b8');
       botGrad.addColorStop(0.65, '#64748b');
-      botGrad.addColorStop(1, '#1e293b');
+      botGrad.addColorStop(1, COLORS.metalShadow);
       context.fillStyle = botGrad;
       context.fillRect(0, bottomWallY, width, wallH);
 
-      // 导电管内部腔体背景
       const innerTop = topWallY + wallH;
       const innerBottom = bottomWallY;
       const innerH = innerBottom - innerTop;
@@ -108,41 +151,40 @@ export function JouleCanvas({
       context.fillStyle = innerGrad;
       context.fillRect(0, innerTop, width, innerH);
 
-      // --- 2. 金属阳离子六方交错点阵（立体球体着色与热振动发光）---
+      // --- ions ---
       const rows = 5;
       const cols = 15;
       const padX = width * 0.05;
       const spacingX = (width - padX * 2) / (cols - 1);
       const spacingY = innerH / (rows + 0.2);
       const ionRadius = Math.min(spacingX, spacingY) * 0.33;
-      const powerFactor = Math.pow(state.heatFactor, 2.0); // Q ∝ I²t
+      // Ions are the thing that heats, so their vibration and colour follow the
+      // absolute heat level. Using the per-programme `heatFactor` here made the
+      // 108 J comparison frame render cooler than the 104 J film frame; see the
+      // `heatLevel` doc comment in src/domain/joule.ts.
+      const powerFactor = state.heatLevel;
       const vibAmp = ionRadius * (0.12 + powerFactor * 0.65);
 
-      // 阳离子动态色温映射 (冷蓝 -> 紫红 -> 炽热金橙红)
-      let rVal: number, gVal: number, bVal: number;
-      if (powerFactor < 0.35) {
-        const tRatio = powerFactor / 0.35;
-        rVal = 40 + 90 * tRatio;
-        gVal = 65 + 15 * tRatio;
-        bVal = 195 + 15 * tRatio;
-      } else {
-        const tRatio = (powerFactor - 0.35) / 0.65;
-        rVal = 130 + 125 * tRatio;
-        gVal = 80 - 45 * tRatio;
-        bVal = 210 - 190 * tRatio;
-      }
+      const coolR = 40;
+      const coolG = 65;
+      const coolB = 195;
+      const hotR = 245;
+      const hotG = 90;
+      const hotB = 40;
+      const mix = Math.min(1, Math.max(0, powerFactor));
+      const rVal = coolR + (hotR - coolR) * mix;
+      const gVal = coolG + (hotG - coolG) * mix;
+      const bVal = coolB + (hotB - coolB) * mix;
 
-      // 绘制离子径向发光光晕 (Bloom Halo)
       const glowOpacity = Math.min(0.85, 0.15 + powerFactor * 0.7);
       context.save();
       context.globalCompositeOperation = 'lighter';
       for (let row = 0; row < rows; row += 1) {
-        const offsetX = (row % 2 === 0) ? 0 : spacingX * 0.5;
+        const offsetX = row % 2 === 0 ? 0 : spacingX * 0.5;
         for (let col = 0; col < cols; col += 1) {
-          const ionPhase = (row * 3.7 + col * 5.1 + randomSeed * 0.1);
+          const ionPhase = row * 3.7 + col * 5.1 + randomSeed * 0.1;
           const ix = padX + col * spacingX + offsetX + Math.sin(state.particlePhase * 14 + ionPhase) * vibAmp;
           const iy = innerTop + (row + 0.6) * spacingY + Math.cos(state.particlePhase * 11 + ionPhase * 1.3) * vibAmp;
-
           const glowSize = ionRadius * (1.2 + powerFactor * 2.2);
           const glowGrad = context.createRadialGradient(ix, iy, ionRadius * 0.4, ix, iy, glowSize);
           glowGrad.addColorStop(0, `rgba(${Math.round(rVal)}, ${Math.round(gVal)}, ${Math.round(bVal)}, ${glowOpacity * 0.75})`);
@@ -155,15 +197,13 @@ export function JouleCanvas({
       }
       context.restore();
 
-      // 绘制金属阳离子实体（立体高光径向渐变球）
       for (let row = 0; row < rows; row += 1) {
-        const offsetX = (row % 2 === 0) ? 0 : spacingX * 0.5;
+        const offsetX = row % 2 === 0 ? 0 : spacingX * 0.5;
         for (let col = 0; col < cols; col += 1) {
-          const ionPhase = (row * 3.7 + col * 5.1 + randomSeed * 0.1);
+          const ionPhase = row * 3.7 + col * 5.1 + randomSeed * 0.1;
           const ix = padX + col * spacingX + offsetX + Math.sin(state.particlePhase * 14 + ionPhase) * vibAmp;
           const iy = innerTop + (row + 0.6) * spacingY + Math.cos(state.particlePhase * 11 + ionPhase * 1.3) * vibAmp;
 
-          // 3D 渐变高光球
           const sphereGrad = context.createRadialGradient(
             ix - ionRadius * 0.35,
             iy - ionRadius * 0.35,
@@ -176,39 +216,39 @@ export function JouleCanvas({
           sphereGrad.addColorStop(0, `rgb(${hlBright}, ${hlBright}, 255)`);
           sphereGrad.addColorStop(0.25, `rgb(${Math.round(rVal)}, ${Math.round(gVal)}, ${Math.round(bVal)})`);
           sphereGrad.addColorStop(0.75, `rgb(${Math.round(rVal * 0.5)}, ${Math.round(gVal * 0.4)}, ${Math.round(bVal * 0.5)})`);
-          sphereGrad.addColorStop(1.0, '#020617');
+          sphereGrad.addColorStop(1, '#020617');
 
           context.fillStyle = sphereGrad;
           context.beginPath();
           context.arc(ix, iy, ionRadius, 0, Math.PI * 2);
           context.fill();
 
-          // 离子边缘微弱环光
           context.strokeStyle = `rgba(${Math.round(rVal)}, ${Math.round(gVal)}, ${Math.round(bVal)}, 0.4)`;
           context.lineWidth = 1.5;
           context.stroke();
         }
       }
 
-      // --- 3. 自由电子定向漂移流与碰撞散射痕迹 ---
+      // --- electrons ---
+      // Drift distance comes from the model (`∫I dt`), so the stream visibly
+      // speeds up in the 2 A phases instead of running at one fixed rate.
       const electronCount = 38;
       const electronRadius = Math.max(3, ionRadius * 0.22);
-      const speedFactor = 1.0 + state.currentA * 1.2;
-      const tailLength = ionRadius * (1.2 + state.currentA * 1.8);
+      const driftScale = 0.085;
+      const tailLength = ionRadius * (0.9 + state.driftRate * 1.1);
 
       for (let idx = 0; idx < electronCount; idx += 1) {
         const seedIdx = (idx * 97 + randomSeed * 13) % 1000;
-        const rawProgress = (state.particlePhase * speedFactor * 0.8 + idx / electronCount) % 1.0;
+        const rawProgress = (state.driftDistance * driftScale + idx / electronCount) % 1.0;
         const ex = -40 + rawProgress * (width + 80);
         const baseEy = innerTop + ((seedIdx % 89) / 89) * (innerH - 24) + 12;
         const jitter = Math.sin(state.particlePhase * 25 + idx * 4.3) * (1.5 + powerFactor * 5);
         const ey = baseEy + jitter;
 
-        // 拖尾渐变
         const tailGrad = context.createLinearGradient(ex, ey, ex - tailLength, ey);
-        tailGrad.addColorStop(0, 'rgba(56, 189, 248, 0.95)');
-        tailGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.3)');
-        tailGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        tailGrad.addColorStop(0, rgba(COLORS.electron, 0.95));
+        tailGrad.addColorStop(0.6, rgba(COLORS.electron, 0.3));
+        tailGrad.addColorStop(1, rgba(COLORS.electron, 0));
 
         context.beginPath();
         context.moveTo(ex, ey);
@@ -218,15 +258,14 @@ export function JouleCanvas({
         context.lineCap = 'round';
         context.stroke();
 
-        // 电子发光核心
         context.save();
         context.globalCompositeOperation = 'lighter';
-        context.fillStyle = '#ffffff';
+        context.fillStyle = COLORS.metalHighlight;
         context.beginPath();
         context.arc(ex, ey, electronRadius * 0.65, 0, Math.PI * 2);
         context.fill();
 
-        context.fillStyle = 'rgba(56, 189, 248, 0.65)';
+        context.fillStyle = rgba(COLORS.electron, 0.65);
         context.beginPath();
         context.arc(ex, ey, electronRadius * 1.3, 0, Math.PI * 2);
         context.fill();
@@ -234,16 +273,113 @@ export function JouleCanvas({
       }
       context.restore();
 
-      context.fillStyle = '#7d8fa6';
-      context.font = `${subSize}px system-ui, sans-serif`;
-      context.fillText('S1/S2 视觉隐喻：粒子闪光不等同真实电子散射', width * 0.04, height * 0.965);
+      // Q(t) trace, in the empty right half of the header band.
+      //
+      // This is the shot's actual subject. Without it the film asks the viewer
+      // to accept I² and R from a text line; with it, the bend at each phase
+      // boundary *is* the lesson. It used to be placed inside the plot band,
+      // where it collided with the ions and shrank to a 29 px strip whose line
+      // read as a stray red streak.
+      const trace = {
+        left: width * 0.615,
+        right: width * 0.965,
+        top: height * 0.045,
+        bottom: height * 0.225,
+      };
+      const traceW = trace.right - trace.left;
+      const traceH = trace.bottom - trace.top;
+      const totalEnergy = state.phases.reduce((sum, phase) => sum + phase.fullEnergyJ, 0) || 1;
+
+      context.fillStyle = 'rgba(6, 14, 26, 0.9)';
+      context.strokeStyle = rgba(COLORS.textTertiary, 0.45);
+      context.lineWidth = 1;
+      context.beginPath();
+      context.rect(trace.left, trace.top, traceW, traceH);
+      context.fill();
+      context.stroke();
+
+      // A grid line at each phase boundary gives the slope change a frame of
+      // reference instead of leaving it to the eye.
+      context.beginPath();
+      for (const phase of state.phases.slice(1)) {
+        const x = trace.left + (phase.startSeconds / durationSeconds) * traceW;
+        context.moveTo(x, trace.top);
+        context.lineTo(x, trace.bottom);
+      }
+      context.strokeStyle = rgba(COLORS.textTertiary, 0.3);
+      context.setLineDash([4, 4]);
+      context.stroke();
+      context.setLineDash([]);
+
+      // Polyline through each phase's start and end state.
+      // `phases` already carries exact partial energy, so the elbow of the final
+      // segment lands on the current sample without a second integration here.
+      context.beginPath();
+      context.moveTo(trace.left, trace.bottom);
+      for (const phase of state.phases) {
+        const xEnd = trace.left + (phase.endSeconds / durationSeconds) * traceW;
+        const yEnd = trace.bottom - ((phase.energyJ + phase.powerW * (phase.endSeconds - phase.startSeconds - phase.elapsedSeconds)) / totalEnergy) * traceH;
+        context.lineTo(xEnd, yEnd);
+      }
+      context.strokeStyle = COLORS.activePath;
+      context.lineWidth = 3;
+      context.lineJoin = 'round';
+      context.stroke();
+
+      // Mark the current sample so the viewer can connect the number to the curve.
+      const currentX = trace.left + (state.timeSeconds / durationSeconds) * traceW;
+      const currentY = trace.bottom - (state.energyJ / totalEnergy) * traceH;
+      context.fillStyle = COLORS.textPrimary;
+      context.beginPath();
+      context.arc(currentX, currentY, 5, 0, Math.PI * 2);
+      context.fill();
+
+      context.fillStyle = COLORS.textTertiary;
+      context.font = canvasFont(subSize * 0.82, 400);
+      context.fillText('Q–t，斜率 = I²R', trace.left + 8, trace.top + subSize * 0.95);
+
+      context.fillStyle = COLORS.textTertiary;
+      context.font = canvasFont(subSize, 400);
+      context.fillText(
+        '离子受撞振幅随 Q 增大；电子漂移速度随 I 增大（非电子散射数值模拟）',
+        width * 0.035,
+        height * 0.968,
+      );
     };
 
-    draw();
-    const observer = new ResizeObserver(draw);
-    observer.observe(canvas);
-    return () => observer.disconnect();
-  }, [timeSeconds, currentA, resistanceOhm, durationSeconds, randomSeed]);
+    let disposed = false;
+    const run = async () => {
+      await ensureFontsReady();
+      if (disposed) return;
+      draw();
+    };
+    void run();
 
-  return <canvas ref={ref} className="joule-canvas" aria-label="焦耳热二维确定性动画画面" />;
+    const observer = new ResizeObserver(() => draw());
+    observer.observe(canvas);
+    return () => {
+      disposed = true;
+      cancelled = true;
+      observer.disconnect();
+    };
+    // `state` is derived from exactly these props through the pure model, so
+    // depending on the props (not the freshly-allocated object) is the correct
+    // granularity: it redraws when an input changes and never on identity churn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeSeconds, constantCurrentA, constantResistanceOhm, durationSeconds, randomSeed]);
+
+  return (
+    <canvas
+      ref={ref}
+      className="joule-canvas"
+      aria-label="焦耳热二维确定性动画画面"
+      data-testid="joule-canvas"
+      // The capture gate reads these to prove the requested instant reached the
+      // frame. They are the model's own outputs, so no tool re-derives the law.
+      data-time-seconds={state.timeSeconds.toFixed(3)}
+      data-current-a={String(state.currentA)}
+      data-resistance-ohm={String(state.resistanceOhm)}
+      data-energy-j={state.energyJ.toFixed(3)}
+    />
+  );
 }

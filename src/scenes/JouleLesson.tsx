@@ -14,35 +14,44 @@ const SPEEDS = [0.5, 1, 2] as const;
  * Inside `.stage-frame`: the animation and the on-screen readout the audience
  * must see. Outside: sliders, transport, model notes. The split is the whole
  * point — the delivered MP4 must be the stage, never the page.
+ *
+ * The I and R sliders are an **override for parameter review**, not the film
+ * inputs. Left at "follow film" the stage runs the three-phase programme from
+ * `src/domain/joule.ts`; pinning a value is what lets a keyframe demonstrate
+ * "I×3 ⇒ Q×9" with a single held input. Two different things were previously
+ * both called "current", which is why the delivered formula could disagree with
+ * the delivered number.
  */
 export function JouleLesson() {
   const durationSeconds = SHOT_SPECS.joule.durationSeconds;
   const setup = SHOT_SPECS.joule.setup;
-  const [currentA, setCurrentA] = useState(
-    typeof setup.currentA === 'number' ? setup.currentA : JOULE_INPUTS.currentA.default,
-  );
-  const [resistanceOhm, setResistanceOhm] = useState(
-    typeof setup.resistanceOhm === 'number' ? setup.resistanceOhm : JOULE_INPUTS.resistanceOhm.default,
-  );
+  const [currentOverride, setCurrentOverride] = useState<number | null>(null);
+  const [resistanceOverride, setResistanceOverride] = useState<number | null>(null);
   const clock = useTeachingClock({
     durationSeconds,
     initialTimeSeconds: typeof setup.t === 'number' ? setup.t : JOULE_INPUTS.timeSeconds.default,
   });
-  const state = evaluateJoule(
-    clock.state.t,
-    jouleManifest.randomSeed ?? 0,
+  const overridden = currentOverride !== null || resistanceOverride !== null;
+  const state = evaluateJoule(clock.state.t, {
+    seed: jouleManifest.randomSeed ?? 0,
     durationSeconds,
-    currentA,
-    resistanceOhm,
-  );
+    ...(currentOverride !== null
+      ? { constantCurrentA: currentOverride, constantResistanceOhm: resistanceOverride ?? JOULE_INPUTS.resistanceOhm.default }
+      : {}),
+  });
   const watermark = useWatermark();
+
+  const pinInputs = () => {
+    setCurrentOverride(state.currentA);
+    setResistanceOverride(state.resistanceOhm);
+  };
 
   return (
     <article className="lesson-page">
       <header className="lesson-hero">
         <div>
           <p className="eyebrow">初中物理 · 电热</p>
-          <h1>电流热效应：时间如何影响热量？</h1>
+          <h1>电流热效应：热量由什么决定？</h1>
           <p>Q = I²Rt 的定量关系与微观粒子隐喻分层呈现。</p>
         </div>
       </header>
@@ -50,16 +59,12 @@ export function JouleLesson() {
       <section className="joule-layout">
         <StageFrame watermark={watermark.visible}>
           <div className="joule-stage">
-            {/* Only the scene name. The parameter readout lives inside the canvas,
-                which owns its own reserved header band — printing `t / I / R` here
-                as well duplicated the line and made the frame read as an overlay. */}
             <p className="stage-title">
               <span>焦耳热</span>
             </p>
             <JouleCanvas
               timeSeconds={clock.state.t}
-              currentA={currentA}
-              resistanceOhm={resistanceOhm}
+              {...(currentOverride !== null ? { constantCurrentA: currentOverride, constantResistanceOhm: resistanceOverride ?? 2 } : {})}
               durationSeconds={durationSeconds}
               randomSeed={jouleManifest.randomSeed ?? 0}
             />
@@ -98,41 +103,75 @@ export function JouleLesson() {
             </select>
           </label>
 
+          <p className="field-note">
+            参数对照（用于关键帧与教学比较）：{overridden ? '已固定 I / R，Q 按 Q = I²Rt 累加' : '默认按成片的三段程序变化'}
+          </p>
+
           <label className="field range-field">
-            <span>电流 I <output>{currentA.toFixed(1)} A</output></span>
+            <span>电流 I <output>{state.currentA.toFixed(1)} A</output></span>
             <input
               aria-label="电流"
               type="range"
               min={JOULE_INPUTS.currentA.min}
               max={JOULE_INPUTS.currentA.max}
               step={JOULE_INPUTS.currentA.step}
-              value={currentA}
-              onChange={(event) => setCurrentA(Number(event.target.value))}
+              value={state.currentA}
+              onChange={(event) => {
+                const next = Number(event.target.value);
+                setCurrentOverride(next);
+                if (resistanceOverride === null) setResistanceOverride(state.resistanceOhm);
+              }}
             />
           </label>
           <label className="field range-field">
-            <span>电阻 R <output>{resistanceOhm.toFixed(0)} Ω</output></span>
+            <span>电阻 R <output>{state.resistanceOhm.toFixed(0)} Ω</output></span>
             <input
               aria-label="电阻"
               type="range"
               min={JOULE_INPUTS.resistanceOhm.min}
               max={JOULE_INPUTS.resistanceOhm.max}
               step={JOULE_INPUTS.resistanceOhm.step}
-              value={resistanceOhm}
-              onChange={(event) => setResistanceOhm(Number(event.target.value))}
+              value={state.resistanceOhm}
+              onChange={(event) => {
+                const next = Number(event.target.value);
+                setResistanceOverride(next);
+                if (currentOverride === null) setCurrentOverride(state.currentA);
+              }}
             />
           </label>
+          {overridden ? (
+            <button
+              type="button"
+              className="secondary-action"
+              aria-label="恢复成片参数程序"
+              onClick={() => { setCurrentOverride(null); setResistanceOverride(null); }}
+            >
+              恢复成片程序
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="secondary-action"
+              aria-label="固定当前参数做对照"
+              onClick={pinInputs}
+            >
+              固定当前 I / R 做对照
+            </button>
+          )}
 
           <dl className="state-facts">
             <div><dt>时间</dt><dd>{state.timeSeconds.toFixed(1)} s</dd></div>
             <div><dt>焦耳热</dt><dd>{state.energyJ.toFixed(1)} J</dd></div>
-            <div><dt>电流 / 电阻</dt><dd>{state.currentA} A / {state.resistanceOhm} Ω</dd></div>
+            <div><dt>当前 I / R</dt><dd>{state.currentA} A / {state.resistanceOhm} Ω</dd></div>
+            <div><dt>功率 I²R</dt><dd>{state.powerW.toFixed(0)} W</dd></div>
           </dl>
-          <p className="model-equation">Q = I²Rt = ({state.currentA} A)² × {state.resistanceOhm} Ω × {state.timeSeconds.toFixed(1)} s = {state.energyJ.toFixed(1)} J</p>
+          <p className="model-equation">
+            成片程序：1 A·2 Ω（0–4 s）→ 2 A·2 Ω（4–8 s）→ 2 A·4 Ω（8–12 s）；每段只改一个因素，Q–t 斜率因此依次变为 4 倍与 2 倍。
+          </p>
           <details className="assumption-note">
             <summary>科学表述边界</summary>
             <p>粒子闪光和颜色只是 S1/S2 视觉隐喻，并非电子散射的数值模拟。画面中的相对趋势不是热量 Q 的测量值。</p>
-            <p>教学示例默认 I=1 A、R=2 Ω，12 s 时为 24 J。</p>
+            <p>离子振动的振幅随 Q 增大，电子漂移速度随 I 增大（漂移速度与 R 无关）；两者是不同的依赖关系，不可互相替代。</p>
           </details>
         </aside>
       </section>

@@ -58,7 +58,7 @@ class PartialHelixCurve extends Curve<Vector3> {
     super();
   }
 
-  getPoint(t: number, target = new Vector3()): Vector3 {
+  override getPoint(t: number, target = new Vector3()): Vector3 {
     return target.copy(helixPoint(this.startU + (this.endU - this.startU) * t, this.config));
   }
 }

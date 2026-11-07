@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T05:18:14.423Z",
+  "generatedAt": "2026-11-07T08:28:44.826Z",
   "mode": "current-render-check",
   "stage": {
     "width": 1920,
@@ -8,7 +8,7 @@
     "safeAreaPercent": 8,
     "aspectRatio": "16:9"
   },
-  "shotPlanSha256": "a4a4508bcf9c8d9c86fc19018750420964d499fe136e8a0e7bc9b87c133e7b34",
+  "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
   "renderer": {
     "engine": "chromium",
     "browserVersion": "156.0.8078.4",
@@ -43,7 +43,7 @@
             "标注写明红色不代表发热"
           ],
           "image": "storyboard/renders/rheostat/rheo-01-start.png",
-          "sha256": "4fd1568f6065b2d9338c3af2113e7da0b1ceb6b1118705ee8096657bda8e6653",
+          "sha256": "949207b915347b39c1ae7d29d989c9500bcb5789f8187f8166dc6a4457eb5952",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "7a6e3da6391000ea253bb1ac0bc6fc55c7d99e2fe5bec89218a16f23b5223d68",
           "width": 1920,
@@ -70,7 +70,7 @@
             "滑片车厢与实际接触匝位对齐"
           ],
           "image": "storyboard/renders/rheostat/rheo-02-contact-quarter.png",
-          "sha256": "99a7776cdc50b1b84b571b511ca055b59b5fcea6e9f99fb8bef8f479664d5d90",
+          "sha256": "b7ba60df88fabe1708fec569c21ba0df9cac46e33726f631ef99734218dccf6f",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "72149e0acbdaa4d7d4e914b18e2f6ef511e7c854c96063c6960eba826d19f914",
           "width": 1920,
@@ -97,7 +97,7 @@
             "前后深度关系可判断"
           ],
           "image": "storyboard/renders/rheostat/rheo-03-occlusion-back.png",
-          "sha256": "f67fd705676ca94cbd8bfc0199ea29e42bb2c7bcc666df01adcf6a9af0de9721",
+          "sha256": "9c83a4911a6ee729f35a35b1ad6d10f27edd763c7f10371323586bd4407ab000",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "37f506e1552727ee94dc953d2a9ce57d3e043c3214240aa34fddf24386cb94b3",
           "width": 1920,
@@ -123,7 +123,7 @@
             "阻值读数 15.00 Ω 与红色段长度一致"
           ],
           "image": "storyboard/renders/rheostat/rheo-04-contact-three-quarter.png",
-          "sha256": "3fb8c358e0ec95016537c6ba238ce866bd4f5a58c192e65db6471c851c4dbf73",
+          "sha256": "05e001cef41346f9ff842b1c42686a8e7ae67939ff0ee64b3874cbff45b14d65",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "d1a8e95cf0a04a82ec14f5bd97d33653f25bf49e0a1fc0b9aecdc09603d56e4e",
           "width": 1920,
@@ -150,7 +150,7 @@
             "有效段标注为 BP"
           ],
           "image": "storyboard/renders/rheostat/rheo-05-reversal-bc.png",
-          "sha256": "864f428ba6aa6ac21424e34690c58c1b57b420bf5a5859752c9eee3e600f0f94",
+          "sha256": "e79cf785a462b6123bc6812da9704216e6432bcc7776afcf90fce38b64319879",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "78de0dec2c964565c814535bfd56978c9e1694a74e16ee2b2abc2a1a3c5a8bbb",
           "width": 1920,
@@ -177,7 +177,7 @@
             "不因滑片位置改变阻值"
           ],
           "image": "storyboard/renders/rheostat/rheo-06-phase-ab.png",
-          "sha256": "7d6cada63abda4a16675b78b51bba90a8b63fec5e9b2ebfede34ba02e6481898",
+          "sha256": "3a47f8ea8b8f0d1cd9e362765ea4e3dbdeefdfa839c8671f78872188fb9bffde",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "98fa97fac4788e72fd274be12bddc5e3f2c219bc52d26b58699f76505b98ae1c",
           "width": 1920,
@@ -203,7 +203,7 @@
             "不出现红色发热暗示"
           ],
           "image": "storyboard/renders/rheostat/rheo-07-explanation-short.png",
-          "sha256": "9cefbdf05238162e95f7502edaefd312163d1c013bf8fb9bf7221b61856fa17b",
+          "sha256": "dee820479d6227738ac89aefd07e18100cb599398d40fed4c88d169c7d11c6bd",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "2272b5d42d56819324084385c53dcf6990ef93bc67443b4e0cb71b9726e86a22",
           "width": 1920,
@@ -230,7 +230,7 @@
             "首末帧构图稳定，无跳动"
           ],
           "image": "storyboard/renders/rheostat/rheo-08-end.png",
-          "sha256": "5bad5bb57af890e271c4bdea1a3cfab7094c9365dee46f42a55e17abafe8e50f",
+          "sha256": "293490caa7a7b5d2ec187b4f27d194d77cdef3fd1fa4c5bea9a89fbda5b601b2",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "870246f7009c40e11700bddf1a17402b36832ce6f8b4fa3dce88d1d477b2ffc8",
           "width": 1920,
@@ -254,13 +254,13 @@
     {
       "scene": "joule",
       "title": "焦耳热：Q = I²Rt",
-      "designIntent": "让观众看懂：热量随时间的累积，以及同一时间下电流和电阻如何改变公式读数；粒子只承担随时间变化的 S1/S2 视觉隐喻，不作为 I/R 的定量强度计。",
+      "designIntent": "让观众看懂：热量是 I²R 随时间的累积。成片分三段，每段只改一个因素——电流加倍时 Q–t 斜率变 4 倍（I²），电阻加倍时斜率变 2 倍（R）——斜率本身就是这两个指数的证据。粒子只承担“离子受撞振动、电子定向漂移”的因果隐喻，不作为 I/R 的定量强度计。",
       "storyboard": "storyboard/joule.keyframes.json",
       "frames": [
         {
           "id": "joule-01-start",
           "kind": "start",
-          "reason": "起点帧：t=0 时热量为零，粒子应处于平静状态，读数与公式同时为 0。",
+          "reason": "起点帧：t=0 时热量为零，离子不振动，电子尚未漂移；读数与公式必须同时为 0。",
           "params": {
             "t": 0,
             "currentA": 1,
@@ -268,13 +268,13 @@
           },
           "expect": [
             "读数 0.0 J，公式替入后同样为 0",
-            "粒子无高强度闪烁",
-            "S1/S2 隐喻声明可见"
+            "离子振幅最小，Q–t 曲线位于原点",
+            "当前参数行显示 I = 1 A、R = 2 Ω、P = 2 W"
           ],
           "image": "storyboard/renders/joule/joule-01-start.png",
-          "sha256": "4fc8d3f450fa9e6b202e4bc87f2147a2489ac38943d685f5bd19dd462629d0f4",
-          "sceneManifestSha256": "f74d246329b28622ca4d7e4d188937c6fc3cb35e6f04666e8cfcea38c8360b38",
-          "contractSha256": "7e2293179dc565e7805b9574d9882bdaee298de868fc2a2547f19f0e4e665e08",
+          "sha256": "b1a22991d0ec60537d3e88416ab10103e29a3ae3bb797f0bb7d3333a45810f80",
+          "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
+          "contractSha256": "83da0dad84066fff2eb202e7e3fb5984a6e148abd0d296c484199d534999158a",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -284,22 +284,24 @@
           "rejectedReason": null
         },
         {
-          "id": "joule-02-mid-baseline",
-          "kind": "explanation",
-          "reason": "基准解释帧：默认参数 t=6 s 的中间态，是观众最常见的一帧。",
+          "id": "joule-02-phase1-to-phase2",
+          "kind": "boundary",
+          "reason": "段落边界帧：t=4 s 时电流由 1 A 跳到 2 A、R 不变。这是 I² 关系的观察点——边界之后的斜率必须明显变陡。",
           "params": {
-            "t": 6,
-            "currentA": 1,
+            "t": 4,
+            "currentA": 2,
             "resistanceOhm": 2
           },
           "expect": [
-            "读数 12.0 J 与公式一致",
-            "在固定 I/R 下粒子隐喻与时间 heatFactor 单调对应"
+            "读数 8.0 J（1²×2×4）",
+            "公式只保留第一段的 I²Rt 项，且与读数一致",
+            "当前参数行已切到 I = 2 A、R = 2 Ω、P = 8 W",
+            "Q–t 曲线在 t=4 s 处出现斜率折点"
           ],
-          "image": "storyboard/renders/joule/joule-02-mid-baseline.png",
-          "sha256": "214df6dee1491c22ac5f8b472c0604916f3d1bbb80fcd84790d98d447e53ff37",
-          "sceneManifestSha256": "f74d246329b28622ca4d7e4d188937c6fc3cb35e6f04666e8cfcea38c8360b38",
-          "contractSha256": "6a6cfa24f57758e09f030f1a3f90814414286a427acc65ebb33846d2a8beb981",
+          "image": "storyboard/renders/joule/joule-02-phase1-to-phase2.png",
+          "sha256": "f4d80745b45ae6cd0e2d109bf224d0cd34b81869be3e4922086451291d056dd5",
+          "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
+          "contractSha256": "04ba27234e0b455788c5f408bef649b7d0f1a5971bde937656c2f2c23bcaefe1",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -311,7 +313,7 @@
         {
           "id": "joule-03-param-current",
           "kind": "param-change",
-          "reason": "参数变化帧：I 由 1 A 提高到 3 A，Q 应变为 9 倍；I² 关系由读数和公式证明，粒子强度不被伪装成电流测量。",
+          "reason": "参数对照帧：固定 R=2 Ω，把 I 由 1 A 提到 3 A，同一 6 s 下 Q 必须是 9 倍。它不进入成片，但必须以单帧证明 I² 关系，供人工逐字核对。",
           "params": {
             "t": 6,
             "currentA": 3,
@@ -319,13 +321,13 @@
           },
           "expect": [
             "读数 108.0 J",
-            "公式显示 (3 A)² × 2 Ω × 6 s",
-            "粒子仍明确标为 S1/S2 隐喻，不用亮度差证明 I²"
+            "公式显示 (3 A)² × 2 Ω × 6.0 s，且等于读数",
+            "粒子仍明确标为视觉隐喻，不用亮度差证明 I²"
           ],
           "image": "storyboard/renders/joule/joule-03-param-current.png",
-          "sha256": "c01d3d4d2316f4ab59aa1d8135871f2ad495255af74d140fe08644a2ab742c8f",
-          "sceneManifestSha256": "f74d246329b28622ca4d7e4d188937c6fc3cb35e6f04666e8cfcea38c8360b38",
-          "contractSha256": "6a723bb44aa9aea23246f34b1bc1d889d43313e5c87c7c2613b64addb936f231",
+          "sha256": "ea73f32a6449baf1b17611cc6a97aae7b8a584d91a2eebdac1d46d12b7fbdc6e",
+          "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
+          "contractSha256": "91863e3f41b13ea59aee86443fa5a1578e981acfce5746f43f849a614ead3af9",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -337,7 +339,7 @@
         {
           "id": "joule-04-param-resistance",
           "kind": "param-change",
-          "reason": "参数变化帧：R 加倍，Q 线性加倍；R 关系由读数和公式与 I² 对照，粒子强度仍只随时间变化。",
+          "reason": "参数对照帧：固定 I=1 A，把 R 由 2 Ω 加倍到 4 Ω，同一 6 s 下 Q 只线性加倍。与上一帧成对阅读，才能区分 I² 与 R 的一次方。",
           "params": {
             "t": 6,
             "currentA": 1,
@@ -345,12 +347,13 @@
           },
           "expect": [
             "读数 24.0 J",
-            "与电流帧对照可知 R 是一次方关系，且不把粒子亮度当作 R 的测量"
+            "公式显示 (1 A)² × 4 Ω × 6.0 s，且等于读数",
+            "与 joule-03 对照可知斜率比是 9:2 而非 9:1"
           ],
           "image": "storyboard/renders/joule/joule-04-param-resistance.png",
-          "sha256": "2d56ba2b702f4482811f7cc344d6fe190fafbeb50a034d9f52871ce87574a81e",
-          "sceneManifestSha256": "f74d246329b28622ca4d7e4d188937c6fc3cb35e6f04666e8cfcea38c8360b38",
-          "contractSha256": "f155693025a5829ea2363e49e5f1a94a3e9901b17012c06ccebbab66c665798b",
+          "sha256": "4ef27bfdd32163963e8dd844ee0affe2e91aa22abea505c6ec11126112828777",
+          "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
+          "contractSha256": "f0d3ceacb6161c07213b2d8a568786da867ccaf9eeb599e9bcab8f5560328e4b",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -362,20 +365,19 @@
         {
           "id": "joule-05-end",
           "kind": "end",
-          "reason": "终点帧：教学时间耗尽，读数达到该参数下最大值。",
+          "reason": "终点帧：教学时间耗尽，三段程序累加完毕，读数应为 8+32+64=104 J；末帧不能因时间截断而空转。",
           "params": {
-            "t": 12,
-            "currentA": 1,
-            "resistanceOhm": 2
+            "t": 12
           },
           "expect": [
-            "读数 24.0 J",
-            "帧不因时间截断而空转"
+            "读数 104.0 J",
+            "公式为三段 I²Rt 之和，且等于读数",
+            "Q–t 曲线到达三个折点后的终点，斜率最陡的一段是 R 加倍段"
           ],
           "image": "storyboard/renders/joule/joule-05-end.png",
-          "sha256": "ef0c50a1083396971385d6f9ebcc7d48cd7b21540d46621e3793edd3d031cfbf",
-          "sceneManifestSha256": "f74d246329b28622ca4d7e4d188937c6fc3cb35e6f04666e8cfcea38c8360b38",
-          "contractSha256": "7e001a2226f8436624392ef02b82e0535c4fa3aef0630660d50295e07424482e",
+          "sha256": "f13c7c1c0721496e1188bf0c3bda06c78ade5e5f212653aa7f66c429b72ccd65",
+          "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
+          "contractSha256": "c83cbb367157245a8dce0be3cc947c5dde9b7edbd4df9505b98a72cd935cdbfc",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -417,7 +419,7 @@
             "明确标注 2.5D 教学示意"
           ],
           "image": "storyboard/renders/dc-motor/motor-01-start.png",
-          "sha256": "7997fd5f6b881f596ad6db0395fdb3113abc71aaace18158edf7e98758c6f855",
+          "sha256": "071d1fe84107add60bdf2f9c66c9a6d4fd75f6d56207d4f274e8fa58bccdf978",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "480b6cb6f495f13807df11fb85fffa7265be2ee9a52084b3b7562f4559aa123b",
           "width": 1920,
@@ -442,7 +444,7 @@
             "记录该风险未被当前基线覆盖，正式成片前需另立换向 shot"
           ],
           "image": "storyboard/renders/dc-motor/motor-02-commutator-gap.png",
-          "sha256": "874edb3474730c77206f117e0779c8d76afc2830867aa231b50b6e5e7cb3cd45",
+          "sha256": "51993b394608f23c44b708992004502eb151624a5f9a77e130eeff029a06b33a",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "dedf889eb7a366d5e9794604624544a21c7e71406edd2822dcddf6f06b89c1fb",
           "width": 1920,
@@ -466,7 +468,7 @@
             "记录该风险未被当前基线覆盖，正式成片前需另立停摆/平衡 shot"
           ],
           "image": "storyboard/renders/dc-motor/motor-03-no-commutator-balance.png",
-          "sha256": "4c8bd28e769ce2ca2d0476d044319350a0b468e034cc53453c2eb316e641e213",
+          "sha256": "3521aa5fb44cdbb1e87194d81ff0d15b4f7963ab81f96b9783be6915754a25e4",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "feab2b492c0ae1ee249c5b0621fb2198988ec2f577a459971256af929daaf69b",
           "width": 1920,
@@ -492,7 +494,7 @@
             "Stage 内明确标注手动换接且显示已换接状态"
           ],
           "image": "storyboard/renders/dc-motor/motor-04-manual-swap.png",
-          "sha256": "ea3a1390410e024aed75204ad6d88b9b109b12a09785cc82cff37d80c50d7816",
+          "sha256": "af53f7420de24ac9c4e2f3a3013c14daa5aee2a5fa4bd7ab3d3551e44c9aa5ab",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "5aa04b3bcb22a14aaa736d706e3aba5d2c8c8ae2a9084178e43374e29b405924",
           "width": 1920,
@@ -519,7 +521,7 @@
             "转向与未反转时一致"
           ],
           "image": "storyboard/renders/dc-motor/motor-05-reverse-both.png",
-          "sha256": "e89b13c2b596becfd605d5b6c73255a8edb05af42e5e376fd2654ab48b38b94c",
+          "sha256": "24cc9e4195db193c821095e01f079e6a5c7db1a50c1d2754ecef38e91cbaa81e",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "104c8b9d24603c1da8ecd0025f9daccd3048645c13443486acef248f576264cb",
           "width": 1920,
@@ -543,7 +545,7 @@
             "θ/ω 读数与末帧一致"
           ],
           "image": "storyboard/renders/dc-motor/motor-06-end.png",
-          "sha256": "e4a104008790a16360d79dd6e32a14e5f2e77d423be619c49cd61619e493b73a",
+          "sha256": "1c625a342184e84839054675b559c32a6a77ef76ede64f55f8118a61ff75bdf5",
           "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
           "contractSha256": "739b11a6c9ac46d5455a61068eb4400b166d0c632af41649281a649f27a8e36c",
           "width": 1920,

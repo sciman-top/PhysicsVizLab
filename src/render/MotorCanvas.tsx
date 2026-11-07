@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { evaluateMotor, type MotorOptions, type MotorState } from '../domain/dc-motor';
+import { COLORS as TOKENS, canvasFont, rgb } from '../ui/tokens';
 
 type MotorCanvasProps = Omit<MotorOptions, 'timeSeconds'> & {
   timeSeconds: number;
@@ -32,35 +33,61 @@ const commY = yFront - extLength;
 const axisOffset = 20;
 const startY = 445;
 
+/**
+ * Depth bias that pushes the soft-iron core *behind* the winding.
+ *
+ * The painter's sort draws larger `depth` first, so a positive bias moves the
+ * core earlier in the draw order — behind the coil wires. That is the physical
+ * truth the picture must show: the winding is wrapped around the outside of the
+ * core, so every coil lead has to pass in front of it. The bias is only needed
+ * because a long cylinder shell and a thin tube can tie on mean projected depth;
+ * it is a declared drawing order, not a fudge.
+ *
+ * History: the core was first biased -260 (i.e. drawn last) and swallowed the
+ * whole winding; at 0 it covered the red lead. +60 is the ordering that survives
+ * both checks.
+ */
+const CORE_DEPTH_BIAS = 60;
+
+/**
+ * Motor-local palette. Everything that is shared across the film (vectors,
+ * coil halves, poles, brushes, ions) comes from `src/ui/tokens.ts`; only the
+ * motor's own shading ramp lives here. Hex literals for shared meanings were
+ * how the same "current yellow" drifted between the 2D and 3D scenes.
+ */
 const COLORS = {
   bg: '#0a0f1d',
   magnetSOuter: '#020617',
-  magnetSInner: '#1e3a8a',
+  magnetSInner: TOKENS.poleSouth,
   magnetSTop: '#152e5a',
   magnetNOuter: '#450a0a',
-  magnetNInner: '#dc2626',
+  magnetNInner: TOKENS.poleNorth,
   magnetNTop: '#610e0e',
-  coilRed: '#ff4444',
-  coilBlue: '#3b82f6',
-  vectorB: '#4ade80',
-  vectorI: '#facc15',
-  vectorF: '#c084fc',
-  commutatorRed: '#f97316',
-  commutatorBlue: '#2563eb',
+  coilRed: TOKENS.coilRed,
+  coilBlue: TOKENS.coilBlue,
+  vectorB: TOKENS.vectorB,
+  vectorI: TOKENS.vectorI,
+  vectorF: TOKENS.vectorF,
+  commutatorRed: TOKENS.commutatorRed,
+  commutatorBlue: TOKENS.commutatorBlue,
+  brushFace: TOKENS.brushFace,
+  brushTop: TOKENS.brushTop,
+  brushEdge: TOKENS.brushEdge,
+  ironCore: TOKENS.ironCore,
+  ironCoreTop: TOKENS.ironCoreTop,
+  ironCoreEdge: TOKENS.ironCoreEdge,
+  shaft: TOKENS.shaft,
+  textPrimary: TOKENS.textPrimary,
+  textSecondary: TOKENS.textSecondary,
   solidShadow: '#020617',
 };
 
 const rgbCache: Record<string, { r: number; g: number; b: number }> = {};
 Object.keys(COLORS).forEach((key) => {
   const hex = COLORS[key as keyof typeof COLORS];
-  if (hex.startsWith('#') && hex.length === 7) {
-    rgbCache[hex] = {
-      r: parseInt(hex.slice(1, 3), 16),
-      g: parseInt(hex.slice(3, 5), 16),
-      b: parseInt(hex.slice(5, 7), 16),
-    };
-  }
+  if (hex.startsWith('#') && hex.length === 7) rgbCache[hex] = rgb(hex);
 });
+
 
 const sCurveX = (z: number) => -Math.sqrt(Math.max(0, R * R - z * z));
 const nCurveX = (z: number) => Math.sqrt(Math.max(0, R * R - z * z));
@@ -98,8 +125,13 @@ const drawPolygon = (
   ctx.lineWidth = lineWidth;
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i].x, points[i].y);
+  const first = points[0];
+  if (!first) return;
+  ctx.moveTo(first.x, first.y);
+  for (let i = 1; i < points.length; i += 1) {
+    const point = points[i];
+    if (point) ctx.lineTo(point.x, point.y);
+  }
   ctx.closePath();
   ctx.fill();
   if (lineWidth > 0) ctx.stroke();
@@ -145,7 +177,7 @@ const drawArrow = (
   ctx.fill();
 
   if (label) {
-    ctx.font = 'bold 18px "JetBrains Mono", system-ui, sans-serif';
+    ctx.font = canvasFont(18, 700);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const midX = (from.x + to.x) / 2;
@@ -298,7 +330,7 @@ function drawMotor25D(
   // 磁极 N / S 字符立体阴影标注
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = 'italic bold 64px "Times New Roman", serif';
+  ctx.font = canvasFont(64, 800);
   const labelL = state.reverseMagnetic ? 'N' : 'S';
   const labelR = state.reverseMagnetic ? 'S' : 'N';
   const posS = project(-180, -95, 0);
@@ -397,9 +429,9 @@ function drawMotor25D(
   // 3. 3D 核心渲染体系（面深度排序）
   const faces: RenderFace[] = [];
 
-  const addPoly = (pts: Point3D[], fill: string, stroke: string, lw = 1) => {
+  const addPoly = (pts: Point3D[], fill: string, stroke: string, lw = 1, depthBias = 0) => {
     const projs = pts.map((p) => project(p.x, p.y, p.z));
-    const depth = projs.reduce((s, p) => s + p.depth, 0) / projs.length;
+    const depth = projs.reduce((s, p) => s + p.depth, 0) / projs.length + depthBias;
     faces.push({ type: 'poly', projs, fill, stroke, lw, depth });
     return depth;
   };
@@ -418,6 +450,52 @@ function drawMotor25D(
     const depth = overrideDepth !== null ? overrideDepth : (pr1.depth + pr2.depth) / 2;
     faces.push({ type: 'line', projs: [pr1, pr2], color, lw, depth, isTube, dash });
   };
+
+  // 空心铁芯：绕组绕在它外侧旋转。没有铁芯，学生看不到"绕组随轴一起转"
+  // 的承载物；没有转轴，"绕固定轴转动"也无从判断。
+  //
+  // Radius: the coil's own vertices sit at `COIL_WIDTH` (80) from the axis, and
+  // the two front leads bend in to `axisOffset` (20). The core therefore has to
+  // be *smaller than the coil*, not smaller than the leads: at 0.62 × COIL_WIDTH
+  // (49.6) it swallowed the whole winding and the red/blue coil disappeared
+  // inside a grey cylinder. 0.45 keeps it clearly inside the loop while still
+  // reading as a solid body rather than a line.
+  const CORE_RADIUS = COIL_WIDTH * 0.45;
+  const addCore = (coreR: number) => {
+    const steps = 18;
+    for (let i = 0; i < steps; i += 1) {
+      const a1 = i * (Math.PI * 2 / steps);
+      const a2 = a1 + Math.PI * 2 / steps;
+      const mid = (a1 + a2) / 2;
+      const x1 = coreR * Math.sin(a1);
+      const z1 = coreR * Math.cos(a1);
+      const x2 = coreR * Math.sin(a2);
+      const z2 = coreR * Math.cos(a2);
+      if (z1 + z2 < 0) continue; // 背侧由前侧遮挡
+      // Commutator segments and brushes sit in front (smaller y) of the core, but
+      // the segment-centroid depth of a flat shell lands perilously close to the
+      // core's, so bias the core backwards explicitly instead of relying on it.
+      addPoly(
+        [{ x: x1, y: yFront + 6, z: z1 }, { x: x2, y: yFront + 6, z: z2 },
+          { x: x2, y: yBack - 6, z: z2 }, { x: x1, y: yBack - 6, z: z1 }],
+        getShadedColor(COLORS.ironCore, mid, 'outer'),
+        COLORS.ironCoreEdge,
+        0.6,
+        CORE_DEPTH_BIAS,
+      );
+    }
+  };
+  addCore(CORE_RADIUS);
+
+  // 转轴：从铁芯后端穿到前端，让"绕固定轴转动"有物理对象
+  const shaftR = 9;
+  addPoly(
+    [{ x: -shaftR, y: yBack + 40, z: 0 }, { x: shaftR, y: yBack + 40, z: 0 },
+      { x: shaftR, y: yFront - 20, z: 0 }, { x: -shaftR, y: yFront - 20, z: 0 }],
+    COLORS.shaft,
+    COLORS.ironCoreEdge,
+    0.6,
+  );
 
   // 轴线段
   addWire({ x: 0, y: yBack + 160, z: 0 }, { x: 0, y: yBack, z: 0 }, 'rgba(255, 255, 255, 0.65)', 1.5, false, [15, 6, 3, 6]);
@@ -503,12 +581,12 @@ function drawMotor25D(
         bbl: { x: x1, y: y2, z: z1 },
         bbr: { x: x2, y: y2, z: z1 },
       };
-      addPoly([p.tfl, p.tfr, p.bfr, p.bfl], '#10b981', '#064e3b', 1);
-      addPoly([p.tbr, p.tbl, p.bbl, p.bbr], '#10b981', '#064e3b', 1);
-      addPoly([p.tbl, p.tfl, p.bfl, p.bbl], '#10b981', '#064e3b', 1);
-      addPoly([p.tfr, p.tbr, p.bbr, p.bfr], '#10b981', '#064e3b', 1);
-      addPoly([p.tbl, p.tbr, p.tfr, p.tfl], '#34d399', '#064e3b', 1);
-      addPoly([p.bfl, p.bfr, p.bbr, p.bbl], '#10b981', '#064e3b', 1);
+      addPoly([p.tfl, p.tfr, p.bfr, p.bfl], COLORS.brushFace, COLORS.brushEdge, 1);
+      addPoly([p.tbr, p.tbl, p.bbl, p.bbr], COLORS.brushFace, COLORS.brushEdge, 1);
+      addPoly([p.tbl, p.tfl, p.bfl, p.bbl], COLORS.brushFace, COLORS.brushEdge, 1);
+      addPoly([p.tfr, p.tbr, p.bbr, p.bfr], COLORS.brushFace, COLORS.brushEdge, 1);
+      addPoly([p.tbl, p.tbr, p.tfr, p.tfl], COLORS.brushTop, COLORS.brushEdge, 1);
+      addPoly([p.bfl, p.bfr, p.bbr, p.bbl], COLORS.brushFace, COLORS.brushEdge, 1);
     };
     addBrush(-(commR + 1 + brushW / 2), commY - commDepth / 2, 0);
     addBrush(commR + 1 + brushW / 2, commY - commDepth / 2, 0);
@@ -519,8 +597,10 @@ function drawMotor25D(
   for (const f of faces) {
     if (f.type === 'line') {
       ctx.beginPath();
-      ctx.moveTo(f.projs[0].x, f.projs[0].y);
-      ctx.lineTo(f.projs[1].x, f.projs[1].y);
+      const [lineFrom, lineTo] = f.projs;
+      if (!lineFrom || !lineTo) continue;
+      ctx.moveTo(lineFrom.x, lineFrom.y);
+      ctx.lineTo(lineTo.x, lineTo.y);
       if (f.dash && f.dash.length > 0) ctx.setLineDash(f.dash);
       else ctx.setLineDash([]);
       if (f.isTube) draw3DWire(ctx, f.color, f.lw);
@@ -538,8 +618,13 @@ function drawMotor25D(
       ctx.lineWidth = f.lw;
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(f.projs[0].x, f.projs[0].y);
-      for (let i = 1; i < f.projs.length; i += 1) ctx.lineTo(f.projs[i].x, f.projs[i].y);
+      const head = f.projs[0];
+      if (!head) continue;
+      ctx.moveTo(head.x, head.y);
+      for (let i = 1; i < f.projs.length; i += 1) {
+        const point = f.projs[i];
+        if (point) ctx.lineTo(point.x, point.y);
+      }
       ctx.closePath();
       ctx.fill();
       if (f.lw > 0) ctx.stroke();
@@ -547,9 +632,15 @@ function drawMotor25D(
   }
 
   // 4. 顶层 UI 物理矢量图层 (B / I / F)
+  //
+  // Battery polarity signs. These used to inherit the 64 px italic pole-label
+  // font, so "+" and "−" were drawn at magnet-letter size and italicised — they
+  // read as glyph decoration rather than as a supply polarity. They are set at
+  // caption size, upright, and stroked with the stage colour so they stay
+  // legible against the wire they sit on.
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = 'bold 22px system-ui, sans-serif';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = canvasFont(30, 800);
   const signL = state.reversePower ? '-' : '+';
   const signR = state.reversePower ? '+' : '-';
   ctx.lineWidth = 5;
@@ -589,10 +680,10 @@ function drawMotor25D(
   ctx.save();
   ctx.fillStyle = '#dce8f4';
   ctx.textAlign = 'left';
-  ctx.font = '800 24px system-ui, sans-serif';
+  ctx.font = canvasFont(24, 800);
   ctx.fillText(`直流电动机 · t = ${state.timeSeconds.toFixed(2)} s`, 32, 42);
-  ctx.font = '600 16px system-ui, sans-serif';
-  ctx.fillStyle = '#adc0d5';
+  ctx.font = canvasFont(16, 600);
+  ctx.fillStyle = COLORS.textSecondary;
   const modeLabel = state.mode === 'basic' ? '无换向器' : state.mode === 'manual_swap' ? '手动换接' : '有换向器';
   const modifiers = [
     state.manualSwap ? '已换接' : null,

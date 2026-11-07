@@ -48,10 +48,10 @@
       "manifestId": "electricity.joule",
       "storyboard": "storyboard/joule.keyframes.json",
       "durationSeconds": 12,
-      "rationale": "焦耳热的教学时间轴是 12 秒（DURATION_SECONDS），成片覆盖完整时间轴。",
+      "rationale": "焦耳热的教学时间轴是 12 秒（DURATION_SECONDS），成片覆盖完整时间轴。setup 只声明时间：I 与 R 由成片的三段程序驱动（1 A·2 Ω → 2 A·2 Ω → 2 A·4 Ω），因此这里不得预置 currentA/resistanceOhm，否则会把程序钉成常量，斜率的两个折点消失。",
       "camera": "固定二维构图",
       "motion": { "expected": true, "minUniqueFrames": 2, "minUniqueFrameRatio": 0.9, "maxConsecutiveDuplicateFrames": 1 },
-      "setup": { "t": 0, "currentA": 1, "resistanceOhm": 2 },
+      "setup": { "t": 0 },
       "shots": [
         { "id": "joule-heat", "label": "热量随时间累积", "durationSeconds": 12, "easing": "linear" }
       ]

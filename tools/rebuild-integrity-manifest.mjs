@@ -6,20 +6,24 @@ import { join, relative, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '..');
 const OUTPUT = join(ROOT, 'CONTENTS_AND_SHA256.json');
 const checkOnly = process.argv.includes('--check');
-const EXCLUDED_DIRECTORIES = new Set([
-  '.git',
-  '.tools',
-  'node_modules',
-  'dist',
-  'test-results',
-  'playwright-report',
-  'coverage',
-  'deliverables/qa',
-]);
-const EXCLUDED_FILES = new Set([
-  'CONTENTS_AND_SHA256.json',
-]);
-const EXCLUDED_SUFFIXES = ['.tsbuildinfo', '.blend1'];
+/**
+ * Integrity manifest — scoped to the files Git is *not* already protecting.
+ *
+ * Why this is not a whole-repository hash list any more: Git already stores a
+ * SHA-1/SHA-256 blob for every tracked file, so hashing 180 tracked PNGs and
+ * media files on every reshoot reproduced Git's guarantee at the cost of a
+ * mandatory rebuild after every render. Worse, it pulled generated binaries
+ * (MP4/GIF, animatics) into the integrity contract, so an integrity check could
+ * fail because a *rebuildable artifact* changed — not because source drifted.
+ *
+ * What this manifest is for: `references/` holds the user's original material,
+ * which is read-only, outside the engineering contract, and the one thing in the
+ * repository that cannot be regenerated. That is what needs a hash.
+ *
+ * Everything under `references/` is hashed; the project's own source is left to
+ * Git, which already does this better.
+ */
+const TRACKED_ROOTS = ['references'];
 
 const files = [];
 function walk(directory) {
@@ -27,17 +31,12 @@ function walk(directory) {
     const fullPath = join(directory, entry.name);
     const localPath = relative(ROOT, fullPath).replaceAll('\\', '/');
     if (entry.isDirectory()) {
-      if (EXCLUDED_DIRECTORIES.has(localPath) || EXCLUDED_DIRECTORIES.has(entry.name)) continue;
-      // Release ZIPs are deliverables; their extracted trees are generated
-      // copies and are ignored by Git. Keep the ZIP/checksum files in the
-      // integrity manifest, but do not make the manifest depend on whichever
-      // temporary extracted versions happen to be on disk.
-      if (/^deliverables\/releases\/[^/]+$/.test(localPath)) continue;
       walk(fullPath);
       continue;
     }
-    if (!entry.isFile() || EXCLUDED_FILES.has(localPath)) continue;
-    if (EXCLUDED_SUFFIXES.some((suffix) => localPath.endsWith(suffix))) continue;
+    if (!entry.isFile()) continue;
+    if (localPath === 'CONTENTS_AND_SHA256.json') continue;
+    if (localPath.endsWith('.tsbuildinfo') || localPath.endsWith('.blend1')) continue;
     const bytes = readFileSync(fullPath);
     files.push({
       file: localPath,
@@ -47,12 +46,20 @@ function walk(directory) {
   }
 }
 
-walk(ROOT);
+for (const root of TRACKED_ROOTS) {
+  const directory = join(ROOT, root);
+  if (!existsSync(directory)) {
+    console.error(`[INTEGRITY] tracked root is missing: ${root}`);
+    process.exit(1);
+  }
+  walk(directory);
+}
 files.sort((left, right) => left.file.localeCompare(right.file, 'en'));
 const manifest = {
-  version: '1.1',
+  version: '2.0',
+  scope: TRACKED_ROOTS,
   generatedAt: new Date().toISOString(),
-  note: 'Project and evidence integrity manifest. Excludes generated dependencies, builds, portable tools and QA extraction copies.',
+  note: 'Read-only user reference material only. Project sources and generated media are protected by Git, not by this manifest; see docs/07.',
   numberFilesExcludingManifest: files.length,
   files,
 };

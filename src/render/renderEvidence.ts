@@ -72,5 +72,8 @@ export function evaluatePixelEvidence(
 }
 
 function channelDistanceAt(pixels: ArrayLike<number>, offset: number): number {
-  return channelDistance(pixels[offset], pixels[offset + 1], pixels[offset + 2]);
+  // `ArrayLike` cannot promise these indices exist, and an out-of-range read is
+  // exactly the failure this function must not hide: a short pixel buffer would
+  // otherwise be judged "drawn" from `undefined` arithmetic.
+  return channelDistance(pixels[offset] ?? 0, pixels[offset + 1] ?? 0, pixels[offset + 2] ?? 0);
 }

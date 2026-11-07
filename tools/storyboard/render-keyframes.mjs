@@ -72,6 +72,30 @@ async function assertAppliedParams(page, scene, params) {
     if (params.t !== undefined) {
       assertNear(await page.getByRole('slider', { name: '教学时间' }).inputValue(), params.t, 0.05, 't');
     }
+    // Read the state the *renderer* committed, not a re-derivation of the
+    // physics: the programme's I/R come from the domain model, and duplicating
+    // that formula in the capture tool is exactly the "two implementations of
+    // one law" defect docs/02 forbids. What the gate must prove is that the
+    // requested instant really reached the frame.
+    const joule = await page.getByTestId('joule-canvas').evaluate((canvas) => ({
+      currentA: Number(canvas.dataset.currentA),
+      resistanceOhm: Number(canvas.dataset.resistanceOhm),
+      energyJ: Number(canvas.dataset.energyJ),
+      timeSeconds: Number(canvas.dataset.timeSeconds),
+    }));
+    if (!Number.isFinite(joule.currentA) || joule.currentA <= 0) {
+      throw new Error(`${scene}: canvas reports no finite current (${joule.currentA})`);
+    }
+    if (!Number.isFinite(joule.resistanceOhm) || joule.resistanceOhm <= 0) {
+      throw new Error(`${scene}: canvas reports no finite resistance (${joule.resistanceOhm})`);
+    }
+    assertNear(joule.timeSeconds, Number(Math.min(params.t ?? 0, 12)), 0.06, 'canvas timeSeconds');
+    if ((params.t ?? 0) === 0 && Math.abs(joule.energyJ) > 1e-6) {
+      throw new Error(`${scene}: canvas reports ${joule.energyJ} J at t = 0`);
+    }
+    if ((params.t ?? 0) > 0 && !(joule.energyJ > 0)) {
+      throw new Error(`${scene}: canvas reports no accumulated heat at t = ${params.t}`);
+    }
     if (params.currentA !== undefined) {
       assertNear(await page.getByRole('slider', { name: '电流' }).inputValue(), params.currentA, 0.05, 'currentA');
     }

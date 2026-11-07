@@ -525,48 +525,27 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
         runtime.model = gltf.scene;
         runtime.slider = gltf.scene.getObjectByName(sourceSpec.stableNodeNames.slider) ?? null;
 
-        // 增加滑片接触片与黄铜触点细节
-        if (runtime.slider && !runtime.slider.getObjectByName('Slider_ContactArm')) {
-          const chromeMat = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.12, metalness: 0.95 });
-          const brassMat = new MeshStandardMaterial({ color: 0xd4af37, roughness: 0.22, metalness: 0.88 });
-          const arm = new Mesh(new BoxGeometry(0.18, 0.44, 0.04), chromeMat);
-          arm.name = 'Slider_ContactArm';
-          arm.position.set(0, -0.24, 0.06);
-          const shoe = new Mesh(new CylinderGeometry(0.045, 0.045, 0.16, 12), brassMat);
-          shoe.name = 'Slider_ContactShoe';
-          shoe.rotation.z = Math.PI / 2;
-          shoe.position.set(0, -0.46, 0.06);
-          runtime.slider.add(arm, shoe);
-        }
-
-        // 增加瓷筒两端的金属紧固钢圈与接线端子细节
-        if (!gltf.scene.getObjectByName('Procedural_Apparatus_Details')) {
-          const detailsGroup = new Group();
-          detailsGroup.name = 'Procedural_Apparatus_Details';
-          const chromeMat = new MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.12, metalness: 0.94 });
-          const knobMat = new MeshStandardMaterial({ color: 0x181e28, roughness: 0.5, metalness: 0.2 });
-          const brassMat = new MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.85 });
-
-          // 两端紧固卡箍 (x = -2.76 与 +2.76)
-          [-2.76, 2.76].forEach((xPos) => {
-            const collar = new Mesh(new CylinderGeometry(1.23, 1.23, 0.26, 36, 1, true), chromeMat);
-            collar.rotation.z = Math.PI / 2;
-            collar.position.x = xPos;
-            detailsGroup.add(collar);
-          });
-
-          // 金属杆两端端子 C 与 D (x = ±3.14, y = 1.72)
-          [-3.14, 3.14].forEach((xPos) => {
-            const knob = new Mesh(new CylinderGeometry(0.13, 0.13, 0.20, 16), knobMat);
-            knob.rotation.z = Math.PI / 2;
-            knob.position.set(xPos, 1.72, 0);
-            const core = new Mesh(new CylinderGeometry(0.065, 0.065, 0.26, 12), brassMat);
-            core.rotation.z = Math.PI / 2;
-            core.position.set(xPos, 1.72, 0);
-            detailsGroup.add(knob, core);
-          });
-
-          gltf.scene.add(detailsGroup);
+        // Procedural geometry used to be appended here after load:
+        //   * `Slider_ContactArm` / `Slider_ContactShoe` at hard-coded local
+        //     y = -0.24 / -0.46, which matched neither the winding radius nor
+        //     `helixPoint()`, and were never updated when `sliderP` moved — the
+        //     contact shoe simply did not follow the coil;
+        //   * `Procedural_Apparatus_Details`: collars and C/D knobs at hard-coded
+        //     x = ±2.76 / ±3.14 that duplicated parts already present in the GLB.
+        //
+        // Both were deleted. They were not in `rheostat.glb` and not in
+        // `rheostat.source.json`, so the frames did not show the validated asset:
+        // glTF Validator passed on geometry that was never on screen, and editing
+        // the Blender source could not change those parts. The parts they were
+        // imitating already exist as real nodes — `Slider_Assembly` (with
+        // `Slider_Carriage`, `Slider_Contact`, `Slider_Rod_Collar`) and
+        // `Terminal_C/D`. Anything else the film needs belongs in Blender.
+        for (const staleName of ['Slider_ContactArm', 'Slider_ContactShoe', 'Procedural_Apparatus_Details']) {
+          const stale = gltf.scene.getObjectByName(staleName);
+          if (stale) {
+            stale.parent?.remove(stale);
+            disposeObject(stale);
+          }
         }
 
         setSlider(runtime, latestRef.current.sliderP);

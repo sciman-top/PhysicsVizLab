@@ -27,7 +27,8 @@
 - 构图、图层、颜色、标注和注释是否避免歧义。
 - 路径、滑片、小人和光点是否来自同一几何与教学时钟。
 - 物理模型是否通过黄金用例与边界测试。
-- 在锁定的 Playwright/Chromium、字体、Node 与 FFmpeg 环境中，相同 seed、参数和时间点能否重建相同画面与媒体；跨操作系统/GPU 的像素一致性不作无证据承诺。
+- 在锁定的 Playwright/Chromium、自托管字体、Node 与 FFmpeg 环境中，相同 seed、参数和时间点能否重建相同画面与媒体；跨操作系统/GPU 的像素一致性不作无证据承诺。
+- 画面是否承担了它要解释的因果：公式与读数同源、视觉编码随绝对物理量单调、镜头主题能在画面里被观察（docs/05 G8）。
 - 关键帧与 Animatic 的批准是否仍对应当前构建；过期批准必须阻断发布。
 
 ## 工程命令
@@ -41,6 +42,7 @@ corepack pnpm test
 corepack pnpm build
 corepack pnpm test:e2e
 corepack pnpm validate:model
+corepack pnpm fonts:check      # 画面文案变化后必须通过（字体子集覆盖当前语料）
 corepack pnpm storyboard:render
 corepack pnpm storyboard:list
 corepack pnpm storyboard:approve approve <scene> <frame-id> --by "作者"
@@ -65,9 +67,11 @@ corepack pnpm export:media
 - `src/domain/`：纯函数物理与教学状态。
 - `src/render/`：2D/2.5D/3D 动画表现。
 - `src/runtime/`：教学时钟与场景生命周期。
+- `src/ui/fonts/`：自托管字体子集（`tools/fonts/build-subset.py` 生成，勿手改）。
 - `scenes/`：场景合同与动画流程。
 - `assets/models/`：Blender 源、GLB、导出参数与稳定节点名。
 - `tools/media/`：逐帧 MP4/GIF 制作链。
+- `tools/fonts/`：字体子集化构建脚本。
 - `storyboard/`：镜头合同、关键帧声明、批准记录和 animatic。
 - `tools/storyboard/`：关键帧/animatic 渲染与批准门禁。
 - `evidence/`：关键帧、Animatic、媒体和工程门禁证据；主机/课堂验收不在当前入口。

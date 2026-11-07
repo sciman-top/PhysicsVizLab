@@ -1,6 +1,6 @@
 {
   "status": "BLOCKED",
-  "generatedAt": "2026-11-07T04:47:51.687Z",
+  "generatedAt": "2026-11-07T08:28:44.847Z",
   "reason": "keyframes gate failed with exit 1; media was not exported",
   "note": "Existing media files are candidates only and are not a current release."
 }

@@ -14,6 +14,7 @@ import http from 'node:http';
 import { basename, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
+import { EASING_NAMES, ease } from '../../src/domain/easing.ts';
 
 export const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 export const DIST = join(ROOT, 'dist');
@@ -333,20 +334,16 @@ export function rendererFingerprint(browser) {
   };
 }
 
-function easingValue(name, value) {
-  const p = Math.min(1, Math.max(0, value));
-  switch (name) {
-    case 'linear': return p;
-    case 'easeInQuad': return p * p;
-    case 'easeOutQuad': return 1 - (1 - p) * (1 - p);
-    case 'easeInOutQuad': return p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
-    case 'easeOutCubic': return 1 - (1 - p) ** 3;
-    case 'easeInOutCubic': return p < 0.5 ? 4 * p * p * p : 1 - ((-2 * p + 2) ** 3) / 2;
-    default: throw new Error(`Unsupported storyboard easing "${name}"`);
-  }
-}
-
-export function easedShotProgress(value, durationSeconds, shots = []) {
+/**
+ * Shot easing, imported from the one implementation in `src/domain/easing.ts`.
+ *
+ * This module used to carry its own `easingValue()`, while `src/domain/easing.ts`
+ * was referenced by nothing but its own test. Two consequences, both real:
+ * `pnpm storyboard:animatic` used the copy that no test covered, and editing the
+ * documented source of truth changed nothing in the delivered film. Node 24
+ * loads TypeScript directly, so the tool can import the module the app uses.
+ */
+export function easedShotProgress(value, durationSeconds, shots = [], easeFn = ease) {
   if (!shots.length) return Math.min(1, Math.max(0, value));
   const global = Math.min(1, Math.max(0, value)) * durationSeconds;
   let start = 0;
@@ -354,7 +351,10 @@ export function easedShotProgress(value, durationSeconds, shots = []) {
     const end = start + shot.durationSeconds;
     if (global <= end || shot === shots[shots.length - 1]) {
       const local = shot.durationSeconds > 0 ? (global - start) / shot.durationSeconds : 1;
-      const eased = easingValue(shot.easing, local);
+      if (!EASING_NAMES.includes(shot.easing)) {
+        throw new Error(`Unsupported storyboard easing "${shot.easing}"`);
+      }
+      const eased = easeFn(shot.easing, local);
       return (start + eased * shot.durationSeconds) / durationSeconds;
     }
     start = end;
@@ -423,6 +423,13 @@ export async function applySceneParams(page, scene, params) {
       else await toggle.uncheck();
     }
   } else if (scene === 'joule') {
+    // Joule's I/R are an *override* of the film programme, not a fixed input.
+    // A keyframe that pins them (parameter comparison) must hand the stage back
+    // to the programme before the next frame, otherwise the pinned values leak
+    // forward and the following "end of film" frame renders with a frozen I/R
+    // that the delivered film never has.
+    const unpin = page.getByLabel('恢复成片参数程序');
+    if (await unpin.count()) await unpin.click();
     if (params.t !== undefined) await fillIfEnabled(page.getByRole('slider', { name: '教学时间' }), params.t, 't');
     if (params.currentA !== undefined) await fillIfEnabled(page.getByRole('slider', { name: '电流' }), params.currentA, 'currentA');
     if (params.resistanceOhm !== undefined) await fillIfEnabled(page.getByRole('slider', { name: '电阻' }), params.resistanceOhm, 'resistanceOhm');

@@ -109,13 +109,15 @@ test('deterministic Joule scene is reachable from the animation workbench', asyn
   const g = await guard(page);
   await page.goto('/');
   await page.getByRole('button', { name: '焦耳热' }).click();
-  await expect(page.getByRole('heading', { name: '电流热效应：时间如何影响热量？' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '电流热效应：热量由什么决定？' })).toBeVisible();
   mkdirSync('evidence/T01', { recursive: true });
   for (const time of [0, 3, 6, 9, 12]) {
     await page.getByRole('slider', { name: '教学时间' }).fill(String(time));
     await page.screenshot({ path: `evidence/T01/joule-${testInfo.project.name}-t${time}.png`, fullPage: true });
   }
-  await expect(page.getByText('24.0 J', { exact: true })).toBeVisible();
+  // t = 12 s is the end of the three-phase programme: 1 A·2 Ω for 4 s,
+  // 2 A·2 Ω for 4 s, 2 A·4 Ω for 4 s = 8 + 32 + 64 = 104 J.
+  await expect(page.getByText('104.0 J', { exact: true }).first()).toBeVisible();
   g.assertClean();
 });
 
@@ -129,7 +131,7 @@ test('teaching clock rebuilds the same state after pause, resume and seek', asyn
   const g = await guard(page);
   await page.goto('/');
   await page.getByRole('button', { name: '焦耳热' }).click();
-  await expect(page.getByRole('heading', { name: '电流热效应：时间如何影响热量？' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '电流热效应：热量由什么决定？' })).toBeVisible();
 
   const timeSlider = page.getByRole('slider', { name: '教学时间' });
   const energy = page.locator('.state-facts div').filter({ hasText: '焦耳热' }).locator('dd');
@@ -157,21 +159,40 @@ test('teaching clock rebuilds the same state after pause, resume and seek', asyn
  * F02: the physical model must be parameterised in the UI, not only in the pure
  * function. Before this test the lesson hard-coded I = 1 A / R = 2 ohm, so the
  * "same time, more resistance" control students need did not exist.
+ *
+ * The sliders are now an *override* of the film programme (docs/02: one
+ * implementation of the law). Touching one pins the current pair so a
+ * comparison frame holds an input fixed; that is what makes these ratios
+ * observable in a single frame.
  */
 test('Joule scene exposes current and resistance as real physics inputs', async ({ page }) => {
   const g = await guard(page);
   await page.goto('/');
   await page.getByRole('button', { name: '焦耳热' }).click();
-  await page.getByRole('slider', { name: '教学时间' }).fill('10');
-  await expect(page.locator('.state-facts div').filter({ hasText: '焦耳热' }).locator('dd')).toHaveText('20.0 J');
+  const joules = page.locator('.state-facts div').filter({ hasText: '焦耳热' }).locator('dd');
+  const timeSlider = page.getByRole('slider', { name: '教学时间' });
 
-  // Q = I²Rt doubles with R at fixed t: 2 -> 4 ohm must double 20 J to 40 J.
+  // Pin a clean baseline first. Touching either slider pins the *other* one to
+  // the programme's current value, so set R before I to land on 1 A · 2 Ω.
+  await timeSlider.fill('10');
+  await page.getByRole('slider', { name: '电阻' }).fill('2');
+  await page.getByRole('slider', { name: '电流' }).fill('1');
+  await expect(joules).toHaveText('20.0 J');
+
+  // Q = I²Rt doubles with R at fixed I and t: 2 -> 4 ohm doubles 20 J to 40 J.
   await page.getByRole('slider', { name: '电阻' }).fill('4');
-  await expect(page.locator('.state-facts div').filter({ hasText: '焦耳热' }).locator('dd')).toHaveText('40.0 J');
+  await expect(joules).toHaveText('40.0 J');
 
   // Tripling I multiplies Q by 9: 1 -> 3 A at R = 4 ohm, t = 10 s gives 360 J.
   await page.getByRole('slider', { name: '电流' }).fill('3');
-  await expect(page.locator('.state-facts div').filter({ hasText: '焦耳热' }).locator('dd')).toHaveText('360.0 J');
+  await expect(joules).toHaveText('360.0 J');
+
+  // Handing the stage back to the programme must restore the film's own values,
+  // otherwise a pinned comparison silently contaminates the delivered shot.
+  // At t = 10 s the programme has released 8 J (1 A·2 Ω, 0–4 s) + 32 J
+  // (2 A·2 Ω, 4–8 s) + P·Δt = (2 A)²×4 Ω × 2 s = 32 J (8–10 s) = 72 J.
+  await page.getByRole('button', { name: '恢复成片参数程序' }).click();
+  await expect(joules).toHaveText('72.0 J');
   g.assertClean();
 });
 
@@ -218,7 +239,7 @@ test('built artifact issues zero external requests across load and reload', asyn
   await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
   for (let cycle = 0; cycle < 3; cycle += 1) {
     await page.getByRole('button', { name: '焦耳热' }).click();
-    await expect(page.getByRole('heading', { name: '电流热效应：时间如何影响热量？' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '电流热效应：热量由什么决定？' })).toBeVisible();
     await page.getByRole('button', { name: '滑动变阻器' }).click();
     await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
     await expect(page.locator('canvas[aria-label="可旋转的滑动变阻器三维模型"]')).toHaveCount(1);
