@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T11:14:16.526Z",
+  "generatedAt": "2026-11-07T11:37:47.833Z",
   "mode": "review-aid",
   "note": "Overview of each shot sampled from its animatic. Lossy and smaller than delivery; not an approval artifact.",
   "cellsRequested": 18,
@@ -38,9 +38,9 @@
         "frameCount": 60,
         "width": 640,
         "height": 360,
-        "sha256": "20599fb31754bc76644f11d67340e29cad5b049f44f9ea43d1b70f820ad77913"
+        "sha256": "e2b165dbb5148452cc039a19b3862fbd0530450c1a80916dc52c5366b24245d4"
       },
-      "sha256": "4df47390dc0fbfab3f593954455b65482c123c9af1b6f43167bb377383dc3d98",
+      "sha256": "9ee7a83fda7d5ec4031594913925eaba7b63ce2bd4147af5f5f974b3744fd47d",
       "role": "review-aid-only",
       "notEvidence": "Sampled from the lossy animatic; never approve or release from a filmstrip (docs/05)."
     },
@@ -77,9 +77,9 @@
         "frameCount": 144,
         "width": 640,
         "height": 360,
-        "sha256": "f2628865375edda5a6c7357987b2fb9ae3e4cb7568e43e381dbeeeef6ae8151e"
+        "sha256": "16a76693c5be6799feb5883ced303b9ddcdd0096395d06db27cb476075252e5c"
       },
-      "sha256": "2cfcc4f32a44c7930fa2f5a5d763a082e6370a7e57d1d2d4328d7ed338f22717",
+      "sha256": "9d9d4143a5e8ff9ba1bc5aa9b5366a7aa68ef658321ab0d03c56ecfb02f94d54",
       "role": "review-aid-only",
       "notEvidence": "Sampled from the lossy animatic; never approve or release from a filmstrip (docs/05)."
     },

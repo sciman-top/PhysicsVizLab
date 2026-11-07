@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T11:11:25.545Z",
+  "generatedAt": "2026-11-07T11:34:37.792Z",
   "mode": "current-render",
   "stage": {
     "width": 1920,
@@ -43,7 +43,7 @@
             "标注写明红色不代表发热"
           ],
           "image": "storyboard/renders/rheostat/rheo-01-start.png",
-          "sha256": "949207b915347b39c1ae7d29d989c9500bcb5789f8187f8166dc6a4457eb5952",
+          "sha256": "3b0d1063c15309e3681525aa7188da0a4bb7284ebeb742891d2c6b6ac6940dcf",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "7a6e3da6391000ea253bb1ac0bc6fc55c7d99e2fe5bec89218a16f23b5223d68",
           "width": 1920,
@@ -70,7 +70,7 @@
             "滑片车厢与实际接触匝位对齐"
           ],
           "image": "storyboard/renders/rheostat/rheo-02-contact-quarter.png",
-          "sha256": "b7ba60df88fabe1708fec569c21ba0df9cac46e33726f631ef99734218dccf6f",
+          "sha256": "eb7b3ba7e8f85c9f6fd88002c31238f42a03013daf027c24d7710ffeb286da64",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "72149e0acbdaa4d7d4e914b18e2f6ef511e7c854c96063c6960eba826d19f914",
           "width": 1920,
@@ -97,7 +97,7 @@
             "前后深度关系可判断"
           ],
           "image": "storyboard/renders/rheostat/rheo-03-occlusion-back.png",
-          "sha256": "9c83a4911a6ee729f35a35b1ad6d10f27edd763c7f10371323586bd4407ab000",
+          "sha256": "216744004860c53566fec0171cb61f5e743b92298459ea299f1398f8fc591845",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "37f506e1552727ee94dc953d2a9ce57d3e043c3214240aa34fddf24386cb94b3",
           "width": 1920,
@@ -123,7 +123,7 @@
             "阻值读数 15.00 Ω 与红色段长度一致"
           ],
           "image": "storyboard/renders/rheostat/rheo-04-contact-three-quarter.png",
-          "sha256": "05e001cef41346f9ff842b1c42686a8e7ae67939ff0ee64b3874cbff45b14d65",
+          "sha256": "def8614a160e34b4e05088a02f8b05bfa0223676a54771dd98056b959fa91cf7",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "d1a8e95cf0a04a82ec14f5bd97d33653f25bf49e0a1fc0b9aecdc09603d56e4e",
           "width": 1920,
@@ -150,7 +150,7 @@
             "有效段标注为 BP"
           ],
           "image": "storyboard/renders/rheostat/rheo-05-reversal-bc.png",
-          "sha256": "e79cf785a462b6123bc6812da9704216e6432bcc7776afcf90fce38b64319879",
+          "sha256": "90da2a94574b3675dd581a8d0867c31a2b307f72944113274b92aebe798e43c6",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "78de0dec2c964565c814535bfd56978c9e1694a74e16ee2b2abc2a1a3c5a8bbb",
           "width": 1920,
@@ -177,7 +177,7 @@
             "不因滑片位置改变阻值"
           ],
           "image": "storyboard/renders/rheostat/rheo-06-phase-ab.png",
-          "sha256": "3a47f8ea8b8f0d1cd9e362765ea4e3dbdeefdfa839c8671f78872188fb9bffde",
+          "sha256": "f99a3eb4c9876b1190cf7879c0bb325ad78377535a8cf5621f5ac8a9a6a11a06",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "98fa97fac4788e72fd274be12bddc5e3f2c219bc52d26b58699f76505b98ae1c",
           "width": 1920,
@@ -203,7 +203,7 @@
             "不出现红色发热暗示"
           ],
           "image": "storyboard/renders/rheostat/rheo-07-explanation-short.png",
-          "sha256": "17df0a965ba74ee45f6c26c267eb22f7cc0e6dd2c53f56a939cc65f5d80dc11a",
+          "sha256": "72485cd0ee1986fa0acb9775468cb284ee3c9c847d6d2a36a212bfd4b6233ade",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "2272b5d42d56819324084385c53dcf6990ef93bc67443b4e0cb71b9726e86a22",
           "width": 1920,
@@ -230,7 +230,7 @@
             "首末帧构图稳定，无跳动"
           ],
           "image": "storyboard/renders/rheostat/rheo-08-end.png",
-          "sha256": "293490caa7a7b5d2ec187b4f27d194d77cdef3fd1fa4c5bea9a89fbda5b601b2",
+          "sha256": "53c460749207d45d76108e993f128cfba6e981f560048d36ff1a904934905caa",
           "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
           "contractSha256": "870246f7009c40e11700bddf1a17402b36832ce6f8b4fa3dce88d1d477b2ffc8",
           "width": 1920,
@@ -272,7 +272,7 @@
             "当前参数行显示 I = 1 A、R = 2 Ω、P = 2 W"
           ],
           "image": "storyboard/renders/joule/joule-01-start.png",
-          "sha256": "b1a22991d0ec60537d3e88416ab10103e29a3ae3bb797f0bb7d3333a45810f80",
+          "sha256": "52eec74067c0412ec4fb31a9a858b5832bc42c7b2ad908afff9f16867100a3d4",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
           "contractSha256": "83da0dad84066fff2eb202e7e3fb5984a6e148abd0d296c484199d534999158a",
           "width": 1920,
@@ -299,7 +299,7 @@
             "Q–t 曲线在 t=4 s 处出现斜率折点"
           ],
           "image": "storyboard/renders/joule/joule-02-phase1-to-phase2.png",
-          "sha256": "f4d80745b45ae6cd0e2d109bf224d0cd34b81869be3e4922086451291d056dd5",
+          "sha256": "d40bfd06b4212d8b061205081fa6e4045e96dd7b755fa37db7876de5de54f5a0",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
           "contractSha256": "04ba27234e0b455788c5f408bef649b7d0f1a5971bde937656c2f2c23bcaefe1",
           "width": 1920,
@@ -325,7 +325,7 @@
             "粒子仍明确标为视觉隐喻，不用亮度差证明 I²"
           ],
           "image": "storyboard/renders/joule/joule-03-param-current.png",
-          "sha256": "ea73f32a6449baf1b17611cc6a97aae7b8a584d91a2eebdac1d46d12b7fbdc6e",
+          "sha256": "0dd468731a6e070c4c1e497f0c393dfcc2ddc1e9738fce3567d748f521cf52fd",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
           "contractSha256": "91863e3f41b13ea59aee86443fa5a1578e981acfce5746f43f849a614ead3af9",
           "width": 1920,
@@ -351,7 +351,7 @@
             "与 joule-03 对照可知斜率比是 9:2 而非 9:1"
           ],
           "image": "storyboard/renders/joule/joule-04-param-resistance.png",
-          "sha256": "4ef27bfdd32163963e8dd844ee0affe2e91aa22abea505c6ec11126112828777",
+          "sha256": "9876621a7874d6984de31b3614f362dfb0cd94661b98334c7f1c603536fa7ed7",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
           "contractSha256": "f0d3ceacb6161c07213b2d8a568786da867ccaf9eeb599e9bcab8f5560328e4b",
           "width": 1920,
@@ -375,7 +375,7 @@
             "Q–t 曲线到达三个折点后的终点，斜率最陡的一段是 R 加倍段"
           ],
           "image": "storyboard/renders/joule/joule-05-end.png",
-          "sha256": "f13c7c1c0721496e1188bf0c3bda06c78ade5e5f212653aa7f66c429b72ccd65",
+          "sha256": "e36d54f1b14bf7d4b08ab0df271d833deaa4af66f775eabef15b21550eb1fd31",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
           "contractSha256": "c83cbb367157245a8dce0be3cc947c5dde9b7edbd4df9505b98a72cd935cdbfc",
           "width": 1920,
