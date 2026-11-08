@@ -58,8 +58,8 @@
       "id": "rheostatModel",
       "uri": "assets/models/rheostat.glb",
       "type": "model/gltf-binary",
-      "sha256": "f00eef99e7f6a6cafd117aea5f23bd007d13139f6aa06cc456c781008d2ec2ea",
-      "sizeBytes": 482752
+      "sha256": "9b8dd8092ab243cb8d26e060cece4018b2f8f2346cf0414ef08df1f8940c825c",
+      "sizeBytes": 500324
     }
   ],
   "pedagogicalQuestions": [

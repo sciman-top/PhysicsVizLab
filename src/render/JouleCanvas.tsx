@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { evaluateJoule, type JouleOptions, type JouleState } from '../domain/joule';
+import { evaluateJoule, JOULE_VISUAL_FULL_HEAT_J, type JouleOptions, type JouleState } from '../domain/joule';
 import { canvasFont, COLORS, heatIonRgb, rgba } from '../design/tokens';
 import { ensureFontsReady } from '../design/fonts';
 
@@ -22,16 +22,42 @@ type Props = {
  * exists to prevent.
  *
  * Each term uses the phase's *elapsed* time, not its full span, so the sum
- * always equals the energy released so far. Rounded to 0.1 s before summing,
- * because that is the precision the frame prints.
+ * always equals the energy released so far.
+ *
+ * The returned `sumJ` is the **headline number**: the big `Q = …` readout is
+ * printed from it, not from `state.energyJ`. That is the whole point of this
+ * function. Previously the headline used the exact integral while each term was
+ * rounded to 0.1 s and then multiplied back up, so the two disagreed wherever
+ * rounding moved the term:
+ *
+ *   measured 2026-11-08 over the 12 s programme at 30 fps —
+ *   298 of 360 frames (82.8 %) printed a formula that did not equal the number
+ *   printed above it. Worst case t = 8.056 s: headline "Q = 40.9 J" next to
+ *   "1²×2×4.0 + 2²×2×4.0 + 2²×4×0.1 = 41.6 J". At t = 0.033 s the headline read
+ *   0.1 J beside a formula summing to 0.0 J.
+ *
+ * No gate caught it because the only `formula_sum_round` assertions sat on the
+ * two endpoints (t = 0 and t = 12), where there is no part-elapsed phase and the
+ * rounding cancels exactly. docs/05 G8 calls a readout that disagrees with its
+ * own arithmetic a blocking defect, so the fix is to make the printed sum the
+ * single number the frame shows, and to keep the arithmetic exact where the
+ * viewer can see it.
  */
 function printedEnergyTerms(state: JouleState): { text: string; sumJ: number } {
+  // Printed to the precision the terms are shown at, so a viewer can add them up
+  // and get the headline. `toFixed(1)` on the elapsed time is the *display*
+  // rounding; the joules are computed from the same rounded value, which keeps
+  // the printed multiplication honest (the product of the printed factors is
+  // exactly the printed energy).
   const terms = state.phases
     .filter((phase) => phase.energyJ > 0)
-    .map((phase) => ({
-      text: `${phase.currentA}² × ${phase.resistanceOhm} × ${phase.elapsedSeconds.toFixed(1)}`,
-      joules: phase.powerW * Number(phase.elapsedSeconds.toFixed(1)),
-    }));
+    .map((phase) => {
+      const seconds = Number(phase.elapsedSeconds.toFixed(1));
+      return {
+        text: `${phase.currentA}² × ${phase.resistanceOhm} × ${seconds.toFixed(1)}`,
+        joules: phase.powerW * seconds,
+      };
+    });
   return {
     text: terms.length > 0 ? terms.map((term) => term.text).join(' + ') : '0',
     sumJ: terms.reduce((total, term) => total + term.joules, 0),
@@ -131,7 +157,9 @@ export function JouleCanvas({
       context.textBaseline = 'alphabetic';
       context.fillStyle = COLORS.textPrimary;
       context.font = canvasFont(titleSize, 700);
-      context.fillText(`Q = ${state.energyJ.toFixed(1)} J`, width * 0.035, height * 0.075);
+      // Printed from the same sum the formula line is built from, so the two can
+      // never disagree (see `printedEnergyTerms`).
+      context.fillText(`Q = ${printed.sumJ.toFixed(1)} J`, width * 0.035, height * 0.075);
 
       // The formula line is a sum of the phases' own I²RΔt terms, so it can
       // never contradict the number above it. Inside a phase the energy is still
@@ -339,9 +367,26 @@ export function JouleCanvas({
       };
       const traceW = trace.right - trace.left;
       const traceH = trace.bottom - trace.top;
-      const totalEnergy = state.phases.reduce((sum, phase) => sum + phase.fullEnergyJ, 0) || 1;
+      // Vertical scale is an *absolute* energy reference, never this programme's
+      // own total.
+      //
+      // Normalising by `Σ fullEnergyJ` made the scale depend on the programme, so
+      // two comparison frames with genuinely different heat drew the same pixel:
+      // measured 2026-11-08, joule-03 (I = 3 A, R = 2 Ω, 6 s → 108 J) and
+      // joule-04 (I = 1 A, R = 4 Ω, 6 s → 24 J) are 4.5× apart in joules yet both
+      // land on energyJ/total = 0.500, i.e. the identical curve endpoint. The
+      // storyboard's own note says reading the two frames together is how the
+      // viewer distinguishes I² from R — a normalised axis destroys exactly that.
+      //
+      // This is the same defect docs/05 G8 already names for the ion colour
+      // ("视觉编码单调 ... 不得按当前节目进度归一化"); the curve had the same bug.
+      const totalEnergy = Math.max(
+        JOULE_VISUAL_FULL_HEAT_J,
+        state.phases.reduce((sum, phase) => sum + phase.fullEnergyJ, 0),
+        1,
+      );
       const currentX = trace.left + (state.timeSeconds / durationSeconds) * traceW;
-      const currentY = trace.bottom - (state.energyJ / totalEnergy) * traceH;
+      const currentY = trace.bottom - Math.min(1, state.energyJ / totalEnergy) * traceH;
 
       context.fillStyle = 'rgba(6, 14, 26, 0.9)';
       context.strokeStyle = rgba(COLORS.textTertiary, 0.45);
@@ -444,7 +489,7 @@ export function JouleCanvas({
       // gate (`storyboard:check`) reads these to prove that the numbers
       // *painted* on the frame are the numbers the model produced. Six
       // decimals also keep the 0.1 J rounded text unambiguous.
-      data-energy-round={state.energyJ.toFixed(1)}
+      data-energy-round={printed.sumJ.toFixed(1)}
       data-formula-sum-round={printed.sumJ.toFixed(1)}
       data-energy-at-end={state.phases.reduce((total, phase) => total + phase.fullEnergyJ, 0).toFixed(1)}
       data-current-a-at-end={String(state.currentA)}

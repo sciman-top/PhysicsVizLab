@@ -110,12 +110,6 @@ export function singleShot(sceneSpec) {
  * the assert reported "not published by the stage" for a frame that was showing
  * exactly the right picture. A plain object cannot be half-written.
  */
-export function publishStageMetricsSource() {
-  return (metrics) => {
-    window.__physicsvizlab_metrics = { ...metrics, __publishedAt: performance.now() };
-  };
-}
-
 export function readStageMetricsSource() {
   return (scene) => {
     const out = { __conflicts: [] };
@@ -155,57 +149,6 @@ export async function readStageMetrics(page, scene) {
   const conflicts = raw.__conflicts ?? [];
   delete raw.__conflicts;
   return { metrics: raw, conflicts };
-}
-
-/**
- * Assert that an anchored keyframe is reachable, and that the animatic at its
- * frame index shows the state the frame declares.
- *
- * This is the difference between "the design was reviewed" and "the design is in
- * the film". It compares declared state, never pixels, so it stays valid across
- * GPUs and drivers.
- */
-export async function checkAnchorCoverage(page, plan, scene, entry, openScene) {
-  await openScene();
-  await applySceneParams(page, scene, entry.setup);
-  const { metrics, conflicts } = await readStageMetrics(page, scene);
-  const failures = [];
-  const timeParam = TIME_PARAM[scene];
-  const actual = metrics[timeParam.metric];
-  if (actual === undefined) {
-    failures.push(`${entry.frameId}: stage publishes no "${timeParam.metric}" metric`);
-  } else {
-    // The renderers publish their instant to 3–6 decimals, so the slack is the
-    // readout's own rounding plus a hair — not a tolerance for "close enough".
-    const slack = 2e-3;
-    if (Math.abs(Number(actual) - entry.paramTime) > slack) {
-      failures.push(
-        `${entry.frameId}: the film at animatic frame ${entry.frameIndex} shows ${timeParam.metric}=${actual}, `
-        + `but the anchored frame declares ${timeParam.key}=${entry.paramTime}`,
-      );
-    }
-  }
-  return { ...entry, failures, conflicts, metrics };
-}
-
-/**
- * Collect anchor coverage for every scene in the plan.
- *
- * Returns per-scene summaries plus the list of frames that exist only as
- * workbench references, so a reviewer never has to infer that distinction.
- */
-export async function checkShotPlanAnchors(plan, { page, openScene }) {
-  const report = [];
-  for (const scene of Object.keys(plan.scenes)) {
-    const { board } = loadStoryboard(plan, scene);
-    const info = resolveAnchors(plan, scene, board);
-    const entries = [];
-    for (const entry of info.resolved) {
-      entries.push(await checkAnchorCoverage(page, plan, scene, entry, () => openScene(scene)));
-    }
-    report.push({ ...info, entries });
-  }
-  return report;
 }
 
 /**
@@ -283,12 +226,58 @@ export function resolveAnchors(plan, scene, board) {
     resolved,
     // Frames the board declares but the plan does not anchor: design review only.
     unanchored: board.frames.filter((frame) => !declared.has(frame.id)).map((frame) => frame.id),
-    // Anchored frames whose resolved setup differs from the shot setup: the
-    // animatic runs `setup` only, so these states are NOT in the film yet.
-    outsideFilm: resolved.filter((entry) => Object.keys(entry.setup).some(
-      (key) => key !== TIME_PARAM[scene].key && JSON.stringify(entry.setup[key]) !== JSON.stringify(sceneSpec.setup[key]),
-    )),
   };
+}
+
+/**
+ * Metrics that describe the picture *apart from the teaching instant*.
+ *
+ * Comparing all published metrics against the film frame would be wrong: energy,
+ * theta and path progress are functions of time, so a still and the nearest
+ * animatic frame disagree by construction. What must agree is the state a
+ * reviewer is approving — which terminals, which slider position, which mode.
+ *
+ * An earlier version of this check compared the anchor's declared
+ * `setupOverride` with the shot setup instead. That answers "does the anchor
+ * restate the shot?", not "does the film show this picture?". Measured
+ * 2026-11-08 against the real board: `rheo-02/03/04` (sliderP 0.25 / 0.5 / 0.75)
+ * were reported **in film** although the 5 s rheostat shot runs `sliderP: 0.72`
+ * throughout, and `rheo-08` — which does restate the shot — was reported
+ * **not in film**. The classification was exactly inverted.
+ */
+const STILL_STATE_KEYS = {
+  rheostat: ['connection', 'slider_p', 'active_segment', 'effective_resistance_ohm'],
+  joule: ['current_a', 'resistance_ohm'],
+  'dc-motor': ['mode'],
+};
+
+/**
+ * Compare a rendered still's published state with the film's state at the
+ * anchored instant, using the scene's own published snapshot.
+ *
+ * Both sides come from `publishStageMetrics`, so neither is a re-derivation of
+ * the physics by the capture tool (docs/02).
+ */
+export function compareStillToFilm(scene, stillMetrics, filmMetrics) {
+  const keys = STILL_STATE_KEYS[scene];
+  if (!keys) throw new Error(`No still-state comparison declared for scene "${scene}"`);
+  const differences = [];
+  const missing = [];
+  for (const key of keys) {
+    const still = stillMetrics?.[key];
+    const film = filmMetrics?.[key];
+    if (still === undefined || film === undefined) {
+      missing.push(key);
+      continue;
+    }
+    // Numbers arrive already rounded by the scene's own publisher; compare at
+    // that precision so a float of 0.7200000001 is not reported as a redesign.
+    const normalise = (value) => (typeof value === 'number' ? Number(value.toFixed(4)) : value);
+    if (normalise(still) !== normalise(film)) {
+      differences.push({ key, still: stillMetrics[key], film: filmMetrics[key] });
+    }
+  }
+  return { inFilm: differences.length === 0 && missing.length === 0, differences, missing };
 }
 
 export function loadStoryboard(plan, scene) {
@@ -412,6 +401,15 @@ export function storyboardFrameContractSha256(plan, scene, frame, board = null) 
       reason: frame.reason,
       params: frame.params,
       expect: frame.expect,
+      // The machine-checkable assertions are part of what a reviewer approves.
+      //
+      // Omitting them meant the contract digest was identical before and after
+      // deleting a frame's `assert` block, so an approval survived the removal of
+      // the very checks it was vouching for (measured 2026-11-08: same
+      // contractSha256 109f9ffe… with and without joule-05's asserts). A reviewer
+      // signs off on "this frame shows these numbers"; deleting the numbers must
+      // invalidate that signature.
+      assert: frame.assert ?? null,
       anchor: frame.anchor ?? null,
     },
   });
@@ -670,9 +668,40 @@ export async function applySceneParams(page, scene, params) {
     // that the delivered film never has.
     const unpin = page.getByLabel('恢复成片参数程序');
     if (await unpin.count()) await unpin.click();
-    if (params.t !== undefined) await fillIfEnabled(page.getByRole('slider', { name: '教学时间' }), params.t, 't');
+    const timeSlider = page.getByRole('slider', { name: '教学时间' });
+    if (params.t !== undefined) await fillIfEnabled(timeSlider, params.t, 't');
+
+    // A frame that declares I and/or R must leave the stage *pinned*: the pin is
+    // what makes those values an input rather than a coincidence of the instant.
+    //
+    // This used to rely on the slider's own `input` event to set the pin. It
+    // does not work for every frame: React suppresses an `input` event whose
+    // value did not change (its value tracker), so filling a slider that already
+    // holds the requested number never calls `onChange`. Measured 2026-11-08:
+    // `joule-01` (I=1 A, R=2 Ω at t=0) and `joule-02` (I=2 A, R=2 Ω at t=4)
+    // both request exactly the values the programme already has there, so both
+    // rendered the right picture with **no pin engaged** — while `joule-03`
+    // (I=3 A) and `joule-04` (R=4 Ω) did pin, because their values differ.
+    // Two frames silently meant something different from the other two.
+    //
+    // So pin explicitly first, then drive the sliders: filling only changes what
+    // differs, and a no-op fill is now correct rather than load-bearing.
+    const declaresPin = params.currentA !== undefined || params.resistanceOhm !== undefined;
+    if (declaresPin && !(await page.getByLabel('恢复成片参数程序').count())) {
+      const pin = page.getByLabel('固定当前参数做对照');
+      if (!(await pin.count())) {
+        throw new Error('joule: no control can pin the current I/R, so a parameter frame cannot be captured');
+      }
+      await pin.click();
+    }
     if (params.currentA !== undefined) await fillIfEnabled(page.getByRole('slider', { name: '电流' }), params.currentA, 'currentA');
     if (params.resistanceOhm !== undefined) await fillIfEnabled(page.getByRole('slider', { name: '电阻' }), params.resistanceOhm, 'resistanceOhm');
+    if (declaresPin) {
+      // Explicit, so the contract cannot drift again: either the frame is a
+      // parameter comparison or it is not, and the tool may not leave it to the
+      // slider's change detection to decide.
+      await page.getByLabel('恢复成片参数程序').waitFor({ state: 'attached', timeout: 5_000 });
+    }
   } else {
     if (params.mode !== undefined) {
       const labels = { basic: '无换向器', manual_swap: '手动换接', commutator: '有换向器' };

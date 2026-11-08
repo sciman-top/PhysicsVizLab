@@ -21,7 +21,10 @@ import {
   measurePictureBand,
   openRenderScene,
   pngSize,
+  compareStillToFilm,
+  normalizeCaptureState,
   resolveAnchors,
+  setNormalizedProgress,
   sha256,
   storyboardFrameContractSha256,
 } from './runtime.mjs';
@@ -321,6 +324,10 @@ async function renderScene(browser, baseUrl, scene) {
     if (name.endsWith('.png')) unlinkSync(join(sceneOut, name));
   }
   const results = [];
+  const stillMetricsByFrame = new Map();
+  const filmFrameMatches = new Map();
+  // Resolved before rendering so the film-track comparison below can iterate it.
+  const anchorInfo = resolveAnchors(shotPlan, scene, board);
   let captionBandHeight;
 
   try {
@@ -336,22 +343,27 @@ async function renderScene(browser, baseUrl, scene) {
       const imagePath = join(sceneOut, `${frame.id}.png`);
       await captureStage(page, imagePath, width, height);
 
+      // The state this PNG actually shows, read from the scene's own published
+      // snapshot. Captured for *every* frame, not only those declaring
+      // assertions, because anchor coverage needs to compare it with the film.
+      const { metrics: stillMetrics, conflicts: stillConflicts } = await readStageMetrics(page, scene);
+      // A metric published by two nodes with different values means an assert
+      // would silently read whichever node was visited last. That is a
+      // contract defect in the stage, not a frame defect, so it fails loudly.
+      if (stillConflicts.length > 0) {
+        throw new Error(
+          `${scene}/${frame.id}: stage publishes conflicting metric values:\n  ${stillConflicts.join('\n  ')}`,
+        );
+      }
+      stillMetricsByFrame.set(frame.id, stillMetrics);
+
       // Machine-checkable expectations, when the frame declares them. `expect`
       // stays prose for the reviewer; `assert` is what the gate can actually
       // fail on, so a frame that quietly stopped showing what it promises is
       // caught here instead of at human review.
       let assertions = { evaluated: [], failures: [] };
       if (frame.assert?.length) {
-        const { metrics, conflicts } = await readStageMetrics(page, scene);
-        // A metric published by two nodes with different values means an assert
-        // would silently read whichever node was visited last. That is a
-        // contract defect in the stage, not a frame defect, so it fails loudly.
-        if (conflicts.length > 0) {
-          throw new Error(
-            `${scene}/${frame.id}: stage publishes conflicting metric values:\n  ${conflicts.join('\n  ')}`,
-          );
-        }
-        assertions = evaluateFrameAssertions(frame, (metric) => resolveMetric(metrics, metric));
+        assertions = evaluateFrameAssertions(frame, (metric) => resolveMetric(stillMetrics, metric));
         for (const item of assertions.evaluated) {
           const mark = item.ok ? 'ok  ' : 'FAIL';
           console.log(`    [${mark}] ${item.metric} ${item.op} ${item.value} (actual ${String(item.actual)})`);
@@ -396,14 +408,33 @@ async function renderScene(browser, baseUrl, scene) {
         rejectedReason: frame.rejected?.reason ?? null,
       });
     }
+
+    // Answer the only question a reviewer actually asks of an anchor: *does the
+    // film show this picture?* Drive the film's own track to each anchored
+    // instant and compare the state the scene publishes there against the state
+    // this keyframe published when it was captured.
+    //
+    // Both sides are `publishStageMetrics` snapshots, so nothing here re-derives
+    // the physics. Before this existed the gate compared the anchor's declared
+    // `setupOverride` with the shot setup — a statement about the *contract*, not
+    // about the picture — which reported the rheostat risk frames as "in film"
+    // while the film ran a single slider position for all 5 s.
+    for (const entry of anchorInfo.resolved) {
+      const still = stillMetricsByFrame.get(entry.frameId);
+      if (!still) throw new Error(`${scene}/${entry.frameId}: rendered frame published no state to compare`);
+      await applySceneParams(page, scene, sceneSpec.setup);
+      await setNormalizedProgress(page, scene, entry.at, sceneSpec.durationSeconds, sceneSpec.shots);
+      await normalizeCaptureState(page);
+      const { metrics: filmMetrics } = await readStageMetrics(page, scene);
+      filmFrameMatches.set(entry.frameId, compareStillToFilm(scene, still, filmMetrics));
+    }
   } finally {
     await page.close();
   }
 
-  // The declared anchors must resolve to a picture the film can actually reach.
-  // Artifact-level check: cheap (no extra capture), and catches the case where a
-  // frame's own anchor progress contradicts the state it declares.
-  const anchorInfo = resolveAnchors(shotPlan, scene, board);
+  const outsideFilm = anchorInfo.resolved
+    .filter((entry) => !filmFrameMatches.get(entry.frameId).inFilm)
+    .map((entry) => entry.frameId);
 
   // Visual-diff numbers between consecutive reviewed states. Review aid only:
   // it tells the reviewer how big each step is and which pixels moved, and it
@@ -438,16 +469,22 @@ async function renderScene(browser, baseUrl, scene) {
     anchorCoverage: {
       shotId: anchorInfo.shotId,
       animaticFrames: anchorInfo.animaticFrames,
-      anchored: anchorInfo.resolved.map((entry) => ({
-        frameId: entry.frameId,
-        kind: entry.kind,
-        at: entry.at,
-        frameIndex: entry.frameIndex,
-        status: results.find((item) => item.id === entry.frameId)?.status ?? 'missing',
-        setupOverrideKeys: entry.overrideKeys,
-      })),
+      anchored: anchorInfo.resolved.map((entry) => {
+        const match = filmFrameMatches.get(entry.frameId);
+        return {
+          frameId: entry.frameId,
+          kind: entry.kind,
+          at: entry.at,
+          frameIndex: entry.frameIndex,
+          status: results.find((item) => item.id === entry.frameId)?.status ?? 'missing',
+          inFilm: match.inFilm,
+          filmStateDifferences: match.differences,
+          comparisonMetricsMissing: match.missing,
+          setupOverrideKeys: entry.overrideKeys,
+        };
+      }),
       unanchored: anchorInfo.unanchored,
-      outsideFilm: anchorInfo.outsideFilm.map((entry) => entry.frameId),
+      outsideFilm,
     },
     summary: {
       total: results.length,
@@ -492,9 +529,17 @@ for (const report of reports) {
     + (summary.stale ? `, ${summary.stale} stale` : ''));
   console.log(`[STORYBOARD] contact sheet: ${report.contactSheet}`);
   const coverage = report.anchorCoverage;
-  console.log(`[STORYBOARD] anchors: ${coverage.anchored.length}/${report.summary.total} frame(s) on the "${coverage.shotId}" timeline`
+  const shown = coverage.anchored.filter((entry) => entry.inFilm).map((entry) => entry.frameId);
+  console.log(`[STORYBOARD] anchors: ${shown.length}/${report.summary.total} frame(s) actually shown by the "${coverage.shotId}" film`
     + (coverage.unanchored.length ? `; review-only: ${coverage.unanchored.join(', ')}` : '')
-    + (coverage.outsideFilm.length ? `; NOT in the film (setup differs from shots.json): ${coverage.outsideFilm.join(', ')}` : ''));
+    + (coverage.outsideFilm.length ? `; NOT in the film (rendered state differs): ${coverage.outsideFilm.join(', ')}` : ''));
+  for (const entry of coverage.anchored) {
+    if (entry.inFilm) continue;
+    const why = entry.filmStateDifferences.length
+      ? entry.filmStateDifferences.map((diff) => `${diff.key} still=${JSON.stringify(diff.still)} film=${JSON.stringify(diff.film)}`).join(', ')
+      : `stage publishes none of: ${entry.comparisonMetricsMissing.join(', ')}`;
+    console.log(`    ! ${entry.frameId} at ${entry.at}: ${why}`);
+  }
   for (const frame of report.frames) {
     if (frame.status !== 'approved') console.log(`  - ${frame.id} [${frame.kind}] ${frame.status}`);
   }
@@ -502,7 +547,32 @@ for (const report of reports) {
 console.log(`[STORYBOARD] report: ${reportPath.slice(ROOT.length + 1)}`);
 
 const blocking = reports.flatMap((report) => report.frames.filter((frame) => frame.status !== 'approved'));
-if (checkOnly && blocking.length > 0) {
-  console.error(`[STORYBOARD] ${blocking.length} current frame(s) are not approved. Final media is blocked.`);
+
+// An anchored frame whose rendered state differs from the film's state at that
+// instant must not be approvable as part of the release.
+//
+// `anchors` is the only machine-checkable statement that a design reached the
+// film (docs/02, ADR-033). Printing `still=… film=…` and then exiting 0 made that
+// statement decorative: measuring 2026-11-08, all five rheostat anchors were
+// NOT in the film and `--check` still passed, so the whole board could be
+// approved for pictures the 5 s shot never shows.
+//
+// Review frames are unaffected — they are simply not anchored. What is refused
+// is anchoring a frame and then not matching it.
+const misplacedAnchors = reports.flatMap((report) => report.anchorCoverage.anchored
+  .filter((entry) => !entry.inFilm)
+  .map((entry) => `${report.scene}/${entry.frameId} @ ${entry.at}`));
+
+if (checkOnly && (blocking.length > 0 || misplacedAnchors.length > 0)) {
+  if (blocking.length > 0) {
+    console.error(`[STORYBOARD] ${blocking.length} current frame(s) are not approved. Final media is blocked.`);
+  }
+  if (misplacedAnchors.length > 0) {
+    console.error(
+      `[STORYBOARD] ${misplacedAnchors.length} anchored frame(s) are not what the film shows: `
+      + `${misplacedAnchors.join(', ')}. Either align the shot setup or drop the anchor and keep the `
+      + 'frame as a review-only state.',
+    );
+  }
   process.exit(1);
 }

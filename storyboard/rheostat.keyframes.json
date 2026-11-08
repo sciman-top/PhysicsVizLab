@@ -3,19 +3,54 @@
   "scene": "rheostat",
   "title": "滑动变阻器：有效路径与六接法",
   "designIntent": "让观众看懂：红色段是当前接入回路的有效电阻丝；同一方向移动滑片，不同接法的阻值变化方向不同。",
-  "note": "关键帧刻意不取等间隔时间点。等间隔采样会漏掉本项目实际遇到过的缺陷——p=0.25/0.75 时红色段终点停在圆柱底部，只有这两个位置能看出来。每帧必须写明 kind（为什么这一帧值得单独审）。",
+  "note": "关键帧分两类，拍板前必须分清：\n\n1. **成片帧**（rheo-00 / rheo-09）：参数与 shots.json 的 setup 完全一致，锚定在成片时间轴上，批准它们等于为成片画面背书。\n2. **审查帧**：故意取参数极值（p=0/0.25/0.5/0.75/1，B+C、A+B、C+D），用来暴露只在特定滑片位置或接法下才出现的缺陷。成片只跑 A+C 且 sliderP=0.72 一条轨道，所以这些帧在成片里没有对应画面——门禁会逐帧打印「still=… film=…」，不能再靠作者声称。\n\n此前 8 帧全部锚定在成片上，而 5 帧的 sliderP 与成片不同，等于给成片背书上没画过的画面。",
   "frames": [
     {
-      "id": "rheo-01-start",
+      "id": "rheo-00-film-start",
       "kind": "start",
       "anchor": {
-            "shotId": "rheostat-path",
-            "progress": 0,
-            "setupOverride": {
-            "pathProgress": 0
-            }
-          },
-      "reason": "运动起点边界：p=0 时 AP 有效段长度为零，必须明确这是零长度起点而不是渲染丢失；滑片触点与 A 端应重合。",
+        "shotId": "rheostat-path",
+        "progress": 0,
+        "setupOverride": { "pathProgress": 0 }
+      },
+      "assert": [
+        {
+          "metric": "slider_p",
+          "op": "eq",
+          "value": 0.72,
+          "note": "成片起始滑片位置必须等于 shots.json setup.sliderP"
+        },
+        {
+          "metric": "effective_resistance_ohm",
+          "op": "close",
+          "value": 14.4,
+          "tolerance": 1e-6,
+          "note": "A+C 且 P=0.72：0.72 × 20 Ω = 14.4 Ω"
+        },
+        {
+          "metric": "active_segment",
+          "op": "eq",
+          "value": "AP",
+          "note": "A+C 的有效段是 AP"
+        }
+      ],
+      "reason": "成片首帧：这是成片实际开画的样子——A+C、滑片停在 P=0.72、路径追踪尚未起步。红色有效段此时已经完整显示 AP，因为高亮由接法与滑片位置决定，只有追踪标记随路径推进。",
+      "params": {
+        "connection": "A+C",
+        "sliderP": 0.72,
+        "pathProgress": 0,
+        "powered": false
+      },
+      "expect": [
+        "红色段覆盖 A 端到滑片触点的整段 AP，不是零长度",
+        "追踪标记位于 A 端，尚未前进",
+        "读数 14.40 Ω，与 0.72 × Rmax 一致"
+      ]
+    },
+    {
+      "id": "rheo-01-start",
+      "kind": "boundary",
+      "reason": "零长度边界：p=0 时 AP 有效段长度为零，必须确认这是几何上的零长度起点而不是渲染丢失。成片不跑到这个滑片位置，所以它是审查帧而非成片帧。",
       "params": {
         "connection": "A+C",
         "sliderP": 0,
@@ -31,13 +66,6 @@
     {
       "id": "rheo-02-contact-quarter",
       "kind": "contact-snap",
-      "anchor": {
-            "shotId": "rheostat-path",
-            "progress": 0.6,
-            "setupOverride": {
-            "pathProgress": 0.6
-            }
-          },
       "reason": "回归帧：p=0.25 的红色段终点历史上落在圆柱底部 (y,z)=(-1.255,0)，滑片物理上接触不到。只有接近 1/4、3/4 匝位的位置能暴露该缺陷。",
       "params": {
         "connection": "A+C",
@@ -54,13 +82,6 @@
     {
       "id": "rheo-03-occlusion-back",
       "kind": "occlusion",
-      "anchor": {
-            "shotId": "rheostat-path",
-            "progress": 0.5,
-            "setupOverride": {
-            "pathProgress": 0.5
-            }
-          },
       "reason": "遮挡帧：路径绕到线圈背面时必须仍可追踪且不跳线。正面视角最容易在这里产生视觉断裂。",
       "params": {
         "connection": "A+C",
@@ -77,13 +98,6 @@
     {
       "id": "rheo-04-contact-three-quarter",
       "kind": "contact-snap",
-      "anchor": {
-            "shotId": "rheostat-path",
-            "progress": 0.8,
-            "setupOverride": {
-            "pathProgress": 0.8
-            }
-          },
       "reason": "回归帧：p=0.75 与 p=0.25 对称，是同一缺陷的另一侧。",
       "params": {
         "connection": "A+C",
@@ -99,15 +113,6 @@
     {
       "id": "rheo-05-reversal-bc",
       "kind": "reversal",
-      "anchor": {
-            "shotId": "rheostat-path",
-            "progress": 0.5,
-            "setupOverride": {
-            "pathProgress": 0.5,
-            "connection": "B+C",
-            "sliderP": 0.72
-            }
-          },
       "reason": "方向反转帧：B+C 接法的有效段是 BP，右移阻值减小——与 A+C 相反。这是本课的核心对比点。",
       "params": {
         "connection": "B+C",
@@ -124,15 +129,6 @@
     {
       "id": "rheo-06-phase-ab",
       "kind": "phase-change",
-      "anchor": {
-            "shotId": "rheostat-path",
-            "progress": 1,
-            "setupOverride": {
-            "connection": "A+B",
-            "sliderP": 0.25,
-            "pathProgress": 1
-            }
-          },
       "reason": "接法切换帧：A+B 时滑片完全不起作用，全段接入。这是容易让观众误解的相位变化。",
       "params": {
         "connection": "A+B",
@@ -163,16 +159,8 @@
     },
     {
       "id": "rheo-08-end",
-      "kind": "end",
-      "anchor": {
-            "shotId": "rheostat-path",
-            "progress": 1,
-            "setupOverride": {
-            "sliderP": 1,
-            "pathProgress": 1
-            }
-          },
-      "reason": "运动终点：路径追踪完成，帧应与第 1 帧构图一致但状态推进到终态。",
+      "kind": "param-change",
+      "reason": "滑片极值帧：p=1 时 AP 覆盖整段线圈、阻值取到 Rmax。成片的滑片固定在 P=0.72，所以这是极值审查帧而不是成片末帧——成片末帧是 rheo-09。",
       "params": {
         "connection": "A+C",
         "sliderP": 1,
@@ -182,7 +170,7 @@
       "expect": [
         "红色段覆盖全段 AP（即全线圈）",
         "阻值读数为最大值",
-        "首末帧构图稳定，无跳动"
+        "与 rheo-00 对照可看出滑片位置对红色段长度的影响"
       ],
       "assert": [
         {
@@ -195,8 +183,51 @@
           "metric": "active_segment",
           "op": "eq",
           "value": "AP",
-          "note": "末段仍是 AP，不是 AB/NONE"
+          "note": "p=1 时仍是 AP，不是 AB/NONE"
         }
+      ]
+    },
+    {
+      "id": "rheo-09-film-end",
+      "kind": "end",
+      "anchor": {
+        "shotId": "rheostat-path",
+        "progress": 1,
+        "setupOverride": { "pathProgress": 1 }
+      },
+      "assert": [
+        {
+          "metric": "slider_p",
+          "op": "eq",
+          "value": 0.72,
+          "note": "成片末帧的滑片位置必须与首帧一致——成片不移动滑片"
+        },
+        {
+          "metric": "path_progress",
+          "op": "close",
+          "value": 1,
+          "tolerance": 1e-6,
+          "note": "末帧的追踪标记必须真的到达触点，否则成片在推导路径中途断掉"
+        },
+        {
+          "metric": "effective_resistance_ohm",
+          "op": "close",
+          "value": 14.4,
+          "tolerance": 1e-6,
+          "note": "滑片未动，阻值必须与首帧相同"
+        }
+      ],
+      "reason": "成片末帧：路径追踪到达滑片触点，滑片仍停在 P=0.72。这是成片真正的收尾画面；rheo-08 的 p=1 是审查用的极值对照，不进片。",
+      "params": {
+        "connection": "A+C",
+        "sliderP": 0.72,
+        "pathProgress": 1,
+        "powered": false
+      },
+      "expect": [
+        "追踪标记到达触点，路径 100%",
+        "滑片位置与首帧一致，构图稳定不跳动",
+        "红色段仍为 AP 全段，不因路径推进而变化"
       ]
     }
   ]

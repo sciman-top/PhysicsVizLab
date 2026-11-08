@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { calculateRheostat, getSliderContactHelixU, STANDARD_RHEOSTAT_PHYSICAL_CONFIG } from './rheostat';
+import { calculateRheostat } from './rheostat';
 import type { RheostatConnection } from './rheostat';
 
 type StaticCase = {
@@ -85,47 +85,3 @@ describe('calculateRheostat — golden switching sequences', () => {
   });
 });
 
-describe('getSliderContactHelixU — analytical front scratch contact phase', () => {
-  const { wireTurns, effectiveRadius, yScratch } = STANDARD_RHEOSTAT_PHYSICAL_CONFIG;
-
-  it('stays strictly bounded within [0.005, 0.995] across the entire range', () => {
-    for (let p = 0; p <= 1.0; p += 0.02) {
-      const u = getSliderContactHelixU(p, wireTurns, effectiveRadius, yScratch);
-      expect(u).toBeGreaterThanOrEqual(0.005);
-      expect(u).toBeLessThanOrEqual(0.995);
-    }
-  });
-
-  it('is monotonically non-decreasing as sliderP moves from 0 to 1', () => {
-    let prevU = -1;
-    for (let p = 0; p <= 1.0; p += 0.01) {
-      const u = getSliderContactHelixU(p, wireTurns, effectiveRadius, yScratch);
-      expect(u).toBeGreaterThanOrEqual(prevU);
-      prevU = u;
-    }
-  });
-
-  it('always aligns exactly with the front-side scratch track (y ≈ yScratch, z > 0)', () => {
-    for (let p = 0.05; p <= 0.95; p += 0.05) {
-      const u = getSliderContactHelixU(p, wireTurns, effectiveRadius, yScratch);
-      const phi = u * wireTurns * Math.PI * 2;
-      // In our standard cylinder orientation: y = -cos(phi) * R_eff
-      const y = -Math.cos(phi) * effectiveRadius;
-      const z = Math.sin(phi) * effectiveRadius;
-      expect(Math.abs(y - yScratch)).toBeLessThan(1e-4);
-      expect(z).toBeGreaterThan(0); // must be on front side facing viewer
-    }
-  });
-
-  it('clamps out-of-range sliderP without NaN', () => {
-    expect(getSliderContactHelixU(-0.5, wireTurns)).toBe(getSliderContactHelixU(0, wireTurns));
-    expect(getSliderContactHelixU(1.5, wireTurns)).toBe(getSliderContactHelixU(1, wireTurns));
-    expect(Number.isFinite(getSliderContactHelixU(NaN, wireTurns))).toBe(true);
-  });
-
-  it('throws RangeError when wire turns is non-positive or non-finite', () => {
-    expect(() => getSliderContactHelixU(0.5, 0)).toThrow(RangeError);
-    expect(() => getSliderContactHelixU(0.5, -10)).toThrow(RangeError);
-    expect(() => getSliderContactHelixU(0.5, Infinity)).toThrow(RangeError);
-  });
-});

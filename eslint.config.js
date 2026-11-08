@@ -47,24 +47,14 @@ export default tseslint.config(
   // rule** — it needs no plugin, which is why no `import-x` dependency is
   // installed (an earlier version registered `eslint-plugin-import-x` without
   // enabling any `import-x/*` rule, i.e. carried a dependency for nothing).
-  {
-    files: ['src/**/*.{ts,tsx}'],
-    rules: {
-      'no-restricted-imports': ['error', {
-        patterns: [
-          {
-            // The edge that has actually regressed twice.
-            group: ['**/ui/*', '../ui/*', '../../ui/*'],
-            importNames: ['*'],
-            message:
-              'render/ and domain/ must not import ui/ (docs/02). Colours, type and fonts live in src/design/.',
-            // Enforced for the lower layers only, via the overrides below.
-            allowTypeImports: false,
-          },
-        ],
-      }],
-    },
-  },
+  // (A `src/**` block used to sit here declaring `no-restricted-imports` for the
+  // `ui/` edge with `importNames: ['*']`. Measured 2026-11-08: that combination
+  // only restricts *namespace* imports — `import { X } from '../ui/Y'` and
+  // `import X from '../ui/Y'` both passed, so the block never fired for the form
+  // the repository actually uses. Its stated scope ("render/ and domain/") was
+  // also the scope of the blocks below, so deleting it removes a rule that could
+  // not fail rather than a rule that protected anything. The layers that must
+  // stay out of `ui/` are enumerated explicitly below.)
   // Lower layers: no dependency on the UI shell.
   {
     files: ['src/render/**/*.{ts,tsx}', 'src/domain/**/*.{ts,tsx}', 'src/runtime/**/*.{ts,tsx}', 'src/design/**/*.{ts,tsx}'],

@@ -28,3 +28,55 @@ export function easedShotProgress(
 
 export function sampleNormalizedProgress(index: number, frameCount: number, endpointPolicy?: string): number;
 export function renderUrl(baseUrl: string, scene: string, width: number, height: number): string;
+
+/** State a scene publishes through `publishStageMetrics`, keyed by metric name. */
+export type StageMetrics = Record<string, unknown>;
+
+export type StillToFilmDifference = { key: string; still: unknown; film: unknown };
+
+export type StillToFilmComparison = {
+  inFilm: boolean;
+  differences: StillToFilmDifference[];
+  /** Metrics the scene did not publish; a non-empty list fails closed. */
+  missing: string[];
+};
+
+/**
+ * Compare the state a rendered keyframe published with the state the film
+ * publishes at the anchored instant. Declared here for the same reason as the
+ * rest of this file: `tools/` is plain ESM outside the TypeScript project.
+ */
+export function compareStillToFilm(
+  scene: string,
+  stillMetrics: StageMetrics,
+  filmMetrics: StageMetrics,
+): StillToFilmComparison;
+
+export type ResolvedAnchor = {
+  scene: string;
+  shotId: string;
+  frameId: string;
+  kind: string;
+  at: number;
+  frameIndex: number;
+  animaticFrames: number;
+  paramTime: number;
+  tolerance: number;
+  setup: Record<string, unknown>;
+  overrideKeys: string[];
+};
+
+export type AnchorResolution = {
+  scene: string;
+  shotId: string;
+  durationSeconds: number;
+  animaticFrames: number;
+  resolved: ResolvedAnchor[];
+  unanchored: string[];
+};
+
+export function resolveAnchors(
+  plan: unknown,
+  scene: string,
+  board: unknown,
+): AnchorResolution;

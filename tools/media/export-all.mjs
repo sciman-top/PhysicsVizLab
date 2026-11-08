@@ -107,9 +107,24 @@ function assertMediaProbe(label, { stream, format }, expected) {
   for (const [actual, wanted, name] of checks) {
     if (Number(actual) !== Number(wanted)) throw new Error(`${label}: ${name}=${actual}, expected ${wanted}`);
   }
-  const actualFps = rateNumber(stream.avg_frame_rate || stream.r_frame_rate);
+  // Which rate to trust depends on the container.
+  //
+  // MP4 carries an exact `avg_frame_rate` and that is the honest number to check.
+  // GIF does not: it stores per-frame delays in centiseconds, so a 12 fps file is
+  // written as 8 cs per frame and ffprobe reports `avg_frame_rate = 25/2` (12.5)
+  // while `r_frame_rate` remains the intended `12/1`. Measured 2026-11-08 on this
+  // repository's own gif profile: 60 frames, 5.000 s, `r_frame_rate=12/1`,
+  // `avg_frame_rate=25/2`.
+  //
+  // Asserting `avg_frame_rate === 12` therefore made the GIF branch **structurally
+  // unable to pass**, so `export:media` could never produce a RELEASED marker no
+  // matter how many approvals existed. The frame count and duration checks below
+  // are the ones that actually bound GIF timing; this one only needs to confirm
+  // the declared rate reached the file.
+  const fpsField = expected.fpsField ?? 'avg_frame_rate';
+  const actualFps = rateNumber(stream[fpsField] || stream.r_frame_rate);
   if (!Number.isFinite(actualFps) || Math.abs(actualFps - expected.fps) > 0.01) {
-    throw new Error(`${label}: fps=${stream.avg_frame_rate || stream.r_frame_rate}, expected ${expected.fps}`);
+    throw new Error(`${label}: ${fpsField}=${stream[fpsField]}, expected ${expected.fps}`);
   }
   const frameCount = Number(stream.nb_read_frames ?? stream.nb_frames);
   if (!Number.isFinite(frameCount) || frameCount !== expected.frames) {
@@ -261,6 +276,9 @@ async function exportScene(browser, baseUrl, scene) {
     width: gifProfile.width,
     height: gifProfile.height,
     fps: gifProfile.fps,
+    // See `assertMediaProbe`: GIF stores centisecond frame delays, so only
+    // `r_frame_rate` reflects the declared rate.
+    fpsField: 'r_frame_rate',
     frames: Math.max(2, Math.round(sceneSpec.durationSeconds * gifProfile.fps)),
     durationSeconds: sceneSpec.durationSeconds,
     codec: 'gif',

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — 2026-11-08 · 第四轮深审：撤回单文件主交付，锚点门禁改判渲染状态（ADR-039）
+
+- **撤回 ADR-038 的"单文件 HTML 主交付"**：`deliverables/变阻器-*(最终正式版|最终交付-01).html` 同时违反四条已写下的约束——文件内自带 `getSliderContactHelixU()` 且常数不同（`WIRE_TURNS=34`/`CYLINDER_RADIUS=2.4` vs 资产合同的 `26`/`1.18`）、用 `TubeGeometry` 程序化生成几何而不加载 GLB、从 CDN 引入 three r128 与 Tailwind、且没有任何构建命令产生它。两份 HTML 与只给它截图的孤儿脚本 `tools/capture-deliverables-v05.mjs` 移出仓库，归档在 `_external/deliverables-archive/rejected-standalone-html/`。`deliverables/README.md` 改写为逐条记录删除理由。
+- **锚点门禁改判"渲染状态"**：原判据比较 `setupOverride` 与 `setup`，实测结论反了——`rheo-02/03/04`（滑片 0.25/0.5/0.75）被报"在片内"而成片全程 0.72，唯一与成片一致的 `rheo-08` 被报"不在片内"。改为把成片轨道驱动到锚点时刻，用 `compareStillToFilm` 比对场景自己发布的两份快照，不一致打印 `still=… film=…`。
+- **补齐真实的成片帧**：变阻器原 8 张关键帧**没有一张**代表成片实际画面。新增 `rheo-00-film-start` / `rheo-09-film-end`（参数与 `setup` 一致，带 `slider_p`/`path_progress`/`effective_resistance_ohm` 断言），`rheo-08-end` 降为极值审查帧。实测：rheostat 2/10、joule 3/5、dc-motor 3/6 的锚点帧真正在成片里。
+- **修掉 joule 参数帧"靠巧合"的 pin**：`joule-01`(I=1,R=2) 与 `joule-02`(I=2,R=2) 请求的正是成片程序在该时刻已有的值，React value tracker 抑制未变化的 `input` 事件 → pin 未生效；而 `joule-03`(I=3)/`joule-04`(R=4) 生效。改为先显式点 pin 再驱动滑块，并断言 pin 已生效。
+- **删除一条不可能失败的 lint 规则**：`src/**` 的 `no-restricted-imports` 用 `importNames: ['*']`，实测只拦 `import * as X`，而对仓库实际书写的 `import { X } from` 与默认导入完全放行。分层边界仍由 render/domain/runtime/design 的精确块强制（注入式复验通过）。
+- **修正过期的资产哈希**：`scenes/electricity/rheostat/scene.json` 声明 `f00eef99…`/482752 B，实际 GLB 是 `9b8dd809…`/500324 B（ADR-033 拆杆后未同步）；测试只校验哈希"形状"。已更正，并把测试改为逐字节比对实际文件。
+- **验证**：`lint` 0、`typecheck` 0、`test` **213/213**（19 文件，新增 `anchor-coverage.test.ts` 7 条）、`deadcode` 0、`fonts:check` current（788 码位）、`storyboard:render` 21 帧 **21 条断言全过**。
+
 ## 0.6.2 — 2026-11-08 · 依赖与本地工具去冗余（ADR-037）
 
 - **卸载 `eslint-plugin-import-x` 4.18.0（含 29 个传递包）**：它只在 `plugins` 里注册过，**没有任何 `import-x/*` 规则被启用**；分层边界实际由 ESLint 核心规则 `no-restricted-imports` 实现，不需要插件。移除后用注入式实验复验：向 `JouleCanvas.tsx` 加 `import { ErrorBoundary } from '../ui/ErrorBoundary'`，`pnpm lint` 仍准确报错，规则强度未变。

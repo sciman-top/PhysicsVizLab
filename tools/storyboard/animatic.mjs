@@ -17,6 +17,7 @@ import {
   loadStoryboard,
   measurePictureBand,
   openRenderScene,
+  resolveAnchors,
   sampleNormalizedProgress,
   setNormalizedProgress,
   sha256,
@@ -194,13 +195,33 @@ async function renderAnimatic(browser, baseUrl, scene) {
         ? 'index / (frameCount - 1)'
         : 'index / frameCount',
     },
-    keyframeReferences: board.frames.map((frame) => ({
-      id: frame.id,
-      kind: frame.kind,
-      role: frame.anchor ? 'timeline-anchor' : 'static-risk-reference',
-      anchor: frame.anchor ?? null,
-      approvedSha256: frame.approvedSha256 ?? null,
-    })),
+    // The role must come from the shot plan's `anchors` declaration, not from
+    // whether the frame happens to carry an `anchor` block.
+    //
+    // Those are different questions, and the receipts used to answer them
+    // differently: `storyboard:render` read `shots.json.anchors` (and reported
+    // rheo-05/06/07 as unanchored) while this file read `frame.anchor` (and
+    // reported them, plus rheo-08, as `timeline-anchor`). Two receipts about the
+    // same board disagreed on which frames are in the film. A frame can carry an
+    // anchor block for a shot the plan does not anchor; that is exactly the
+    // review-only case ADR-033 introduced, so the plan is the authority.
+    keyframeReferences: (() => {
+      const anchoredIds = new Set((sceneSpec.anchors ?? []).map((entry) => entry.frameId));
+      const resolvedIds = new Set(resolveAnchors(plan, scene, board).resolved.map((entry) => entry.frameId));
+      return board.frames.map((frame) => {
+        const declared = anchoredIds.has(frame.id);
+        return {
+          id: frame.id,
+          kind: frame.kind,
+          role: declared ? 'timeline-anchor' : 'static-risk-reference',
+          // A frame may carry an anchor block without the plan declaring it.
+          declaredInShotPlan: declared,
+          resolvable: resolvedIds.has(frame.id),
+          anchor: frame.anchor ?? null,
+          approvedSha256: frame.approvedSha256 ?? null,
+        };
+      });
+    })(),
     shotPlanSha256,
     storyboardSha256,
     sceneManifestSha256: sha256(join(ROOT, 'scenes', 'electricity', scene, 'scene.json')),

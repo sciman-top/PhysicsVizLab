@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T10:10:42.765Z",
+  "generatedAt": "2026-11-08T11:28:05.487Z",
   "mode": "current-render",
   "stage": {
     "width": 1920,
@@ -8,7 +8,7 @@
     "safeAreaPercent": 8,
     "aspectRatio": "16:9"
   },
-  "shotPlanSha256": "0f6b3a68036bc3fcc55a9594e61d64bf8e729b9ea1936660cd88b0f29cea896e",
+  "shotPlanSha256": "6d77a9795938e9be1258d4fb669253039b415de9233ac3e8ba0360656ac3e094",
   "renderer": {
     "engine": "chromium",
     "browserVersion": "158.0.8127.18",
@@ -28,9 +28,36 @@
       "storyboard": "storyboard/rheostat.keyframes.json",
       "frames": [
         {
-          "id": "rheo-01-start",
+          "id": "rheo-00-film-start",
           "kind": "start",
-          "reason": "运动起点边界：p=0 时 AP 有效段长度为零，必须明确这是零长度起点而不是渲染丢失；滑片触点与 A 端应重合。",
+          "reason": "成片首帧：这是成片实际开画的样子——A+C、滑片停在 P=0.72、路径追踪尚未起步。红色有效段此时已经完整显示 AP，因为高亮由接法与滑片位置决定，只有追踪标记随路径推进。",
+          "params": {
+            "connection": "A+C",
+            "sliderP": 0.72,
+            "pathProgress": 0,
+            "powered": false
+          },
+          "expect": [
+            "红色段覆盖 A 端到滑片触点的整段 AP，不是零长度",
+            "追踪标记位于 A 端，尚未前进",
+            "读数 14.40 Ω，与 0.72 × Rmax 一致"
+          ],
+          "image": "storyboard/renders/rheostat/rheo-00-film-start.png",
+          "sha256": "436ca5b7dd6770dec7a4ba22acdd909620f36a926362f0e20e693e3b8e9cf0ab",
+          "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
+          "contractSha256": "1be7d0b73d80c207cf8c1d8c4abbf3d385221b94937fff733560d2e925952582",
+          "width": 1920,
+          "height": 1080,
+          "aspect": 1.778,
+          "status": "pending",
+          "approvedBy": null,
+          "approvedAt": null,
+          "rejectedReason": null
+        },
+        {
+          "id": "rheo-01-start",
+          "kind": "boundary",
+          "reason": "零长度边界：p=0 时 AP 有效段长度为零，必须确认这是几何上的零长度起点而不是渲染丢失。成片不跑到这个滑片位置，所以它是审查帧而非成片帧。",
           "params": {
             "connection": "A+C",
             "sliderP": 0,
@@ -44,8 +71,8 @@
           ],
           "image": "storyboard/renders/rheostat/rheo-01-start.png",
           "sha256": "490cdd45eb26d4608442db8991001de31c53f22085e5a8220089b1dc0f7f98cd",
-          "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
-          "contractSha256": "a6cf89775175d7e3fea8323f4b50bce225cdea14b42548a3d85429fa2e72e093",
+          "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
+          "contractSha256": "bceed32ff9d396cd2dccb29fa96aa554bf0c215ece6c2e4d3a8251a5f669e69b",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -71,8 +98,8 @@
           ],
           "image": "storyboard/renders/rheostat/rheo-02-contact-quarter.png",
           "sha256": "a618050c3b5c0f0a3623a02764fb1afe4eeb3f7db16590b681eff39886cf6299",
-          "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
-          "contractSha256": "41a2962382b15a0e6de8b1c9960ffabb5e6f41c791de8c6b30532938cfd07e79",
+          "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
+          "contractSha256": "7190de60b2cf239afd1fb86454b1e888ba381e8c2ae2f8417c1dbf41bddf6ab0",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -98,8 +125,8 @@
           ],
           "image": "storyboard/renders/rheostat/rheo-03-occlusion-back.png",
           "sha256": "996366f4049caf81c3dbc5994c2aaca7f48720be0861d745b5d758b43f0f0fae",
-          "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
-          "contractSha256": "0fb76b6ca6dd70881a095ff820ed1221cc0ea5ac33f8eb797c337ec902803468",
+          "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
+          "contractSha256": "db261d4162c6309c368aa543c7a1153db44293cb54a5acbfb2fc48dea9cea2fc",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -124,8 +151,8 @@
           ],
           "image": "storyboard/renders/rheostat/rheo-04-contact-three-quarter.png",
           "sha256": "387e9eae4d000823a4a4539a18bfb9a72582df07351d294b6d07da01c9b14535",
-          "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
-          "contractSha256": "5134408b028dc347cdccb78681eff9090fc38af67f16ce119fc500facc6629ce",
+          "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
+          "contractSha256": "f2417df7ecaee98387028792b6a1183ada0b08aed7f1e7039d9c8123c53c3a88",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -151,8 +178,8 @@
           ],
           "image": "storyboard/renders/rheostat/rheo-05-reversal-bc.png",
           "sha256": "44f47592193898559282bee4299c311d8b3cc03238e68b2400a4dbd0a4c185af",
-          "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
-          "contractSha256": "6023a95db13c27e03627029a614167c494bc60f79d8397465a81987f4ea74e3b",
+          "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
+          "contractSha256": "7b43ceacc7652b5f5290cfd4e5d2acb960d4e26cb0c69f3187437f5b64f3acb2",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -178,8 +205,8 @@
           ],
           "image": "storyboard/renders/rheostat/rheo-06-phase-ab.png",
           "sha256": "b19076aaab06a37e7c64d6506212bf377f64996e3d1b4753c4f856c7e17f77df",
-          "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
-          "contractSha256": "dbd2fc54a96737b838ac73b0824a14f06e4e141bf05601ef1eb6b7dfca53c367",
+          "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
+          "contractSha256": "0ad14dfdd99e1e201eb9f79549ee3b7e5d8936f6f33774e80354bc8e1f05fa4f",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -204,8 +231,8 @@
           ],
           "image": "storyboard/renders/rheostat/rheo-07-explanation-short.png",
           "sha256": "a81228e9a2f3bb8c457e10a36554ce6af06011552c1611d5b366a3b431a63a3d",
-          "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
-          "contractSha256": "a6a05af987d51ca7cfc3f40358b0d7b12038546965a9a8e4527353764cfb8efb",
+          "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
+          "contractSha256": "1c96356af9b921211b00d70709d8facb3e1fb47336445919523ffaea039344c4",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -216,8 +243,8 @@
         },
         {
           "id": "rheo-08-end",
-          "kind": "end",
-          "reason": "运动终点：路径追踪完成，帧应与第 1 帧构图一致但状态推进到终态。",
+          "kind": "param-change",
+          "reason": "滑片极值帧：p=1 时 AP 覆盖整段线圈、阻值取到 Rmax。成片的滑片固定在 P=0.72，所以这是极值审查帧而不是成片末帧——成片末帧是 rheo-09。",
           "params": {
             "connection": "A+C",
             "sliderP": 1,
@@ -227,12 +254,39 @@
           "expect": [
             "红色段覆盖全段 AP（即全线圈）",
             "阻值读数为最大值",
-            "首末帧构图稳定，无跳动"
+            "与 rheo-00 对照可看出滑片位置对红色段长度的影响"
           ],
           "image": "storyboard/renders/rheostat/rheo-08-end.png",
           "sha256": "ce9c0e4ae77ac44e74f0722565a1d9871e14c3b4b7f2ed01d805e75f8fe1ff10",
-          "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
-          "contractSha256": "a05efd21514405e9627124bea3ad7347f32b01ee813453f4bd8da371d1308f8d",
+          "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
+          "contractSha256": "db5999ab2764da88a2e6b58b614fbc4c77e6f591ee2efe72b2cc15e84b2a8bb5",
+          "width": 1920,
+          "height": 1080,
+          "aspect": 1.778,
+          "status": "pending",
+          "approvedBy": null,
+          "approvedAt": null,
+          "rejectedReason": null
+        },
+        {
+          "id": "rheo-09-film-end",
+          "kind": "end",
+          "reason": "成片末帧：路径追踪到达滑片触点，滑片仍停在 P=0.72。这是成片真正的收尾画面；rheo-08 的 p=1 是审查用的极值对照，不进片。",
+          "params": {
+            "connection": "A+C",
+            "sliderP": 0.72,
+            "pathProgress": 1,
+            "powered": false
+          },
+          "expect": [
+            "追踪标记到达触点，路径 100%",
+            "滑片位置与首帧一致，构图稳定不跳动",
+            "红色段仍为 AP 全段，不因路径推进而变化"
+          ],
+          "image": "storyboard/renders/rheostat/rheo-09-film-end.png",
+          "sha256": "e383b1d462e8fb9c90e0c9f67e6782ca4587dfc6b4e6c65213ec898988f850ea",
+          "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
+          "contractSha256": "2cd2a6f60769fc45928de15a04d8b329740d9394fa3e414ae16623bb42bcd838",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -255,6 +309,14 @@
           "ignoredBelowY": 1025
         },
         "pairs": [
+          {
+            "from": "rheo-00-film-start",
+            "to": "rheo-01-start",
+            "match": false,
+            "diffPixels": 41315,
+            "diffPercentage": 1.99,
+            "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\rheostat\\rheo-00-film-start--rheo-01-start.png"
+          },
           {
             "from": "rheo-01-start",
             "to": "rheo-02-contact-quarter",
@@ -310,6 +372,14 @@
             "diffPixels": 114463,
             "diffPercentage": 5.52,
             "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\rheostat\\rheo-07-explanation-short--rheo-08-end.png"
+          },
+          {
+            "from": "rheo-08-end",
+            "to": "rheo-09-film-end",
+            "match": false,
+            "diffPixels": 33241,
+            "diffPercentage": 1.6,
+            "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\rheostat\\rheo-08-end--rheo-09-film-end.png"
           }
         ]
       },
@@ -318,70 +388,48 @@
         "animaticFrames": 60,
         "anchored": [
           {
-            "frameId": "rheo-01-start",
+            "frameId": "rheo-00-film-start",
             "kind": "start",
             "at": 0,
             "frameIndex": 0,
             "status": "pending",
+            "inFilm": true,
+            "filmStateDifferences": [],
+            "comparisonMetricsMissing": [],
             "setupOverrideKeys": [
               "pathProgress"
             ]
           },
           {
-            "frameId": "rheo-03-occlusion-back",
-            "kind": "occlusion",
-            "at": 0.5,
-            "frameIndex": 30,
-            "status": "pending",
-            "setupOverrideKeys": [
-              "pathProgress"
-            ]
-          },
-          {
-            "frameId": "rheo-02-contact-quarter",
-            "kind": "contact-snap",
-            "at": 0.6,
-            "frameIndex": 35,
-            "status": "pending",
-            "setupOverrideKeys": [
-              "pathProgress"
-            ]
-          },
-          {
-            "frameId": "rheo-04-contact-three-quarter",
-            "kind": "contact-snap",
-            "at": 0.8,
-            "frameIndex": 47,
-            "status": "pending",
-            "setupOverrideKeys": [
-              "pathProgress"
-            ]
-          },
-          {
-            "frameId": "rheo-08-end",
+            "frameId": "rheo-09-film-end",
             "kind": "end",
             "at": 1,
             "frameIndex": 59,
             "status": "pending",
+            "inFilm": true,
+            "filmStateDifferences": [],
+            "comparisonMetricsMissing": [],
             "setupOverrideKeys": [
-              "sliderP",
               "pathProgress"
             ]
           }
         ],
         "unanchored": [
+          "rheo-01-start",
+          "rheo-02-contact-quarter",
+          "rheo-03-occlusion-back",
+          "rheo-04-contact-three-quarter",
           "rheo-05-reversal-bc",
           "rheo-06-phase-ab",
-          "rheo-07-explanation-short"
-        ],
-        "outsideFilm": [
+          "rheo-07-explanation-short",
           "rheo-08-end"
-        ]
+        ],
+        "outsideFilm": []
       },
       "summary": {
-        "total": 8,
+        "total": 10,
         "approved": 0,
-        "pending": 8,
+        "pending": 10,
         "rejected": 0,
         "stale": 0
       },
@@ -409,9 +457,9 @@
             "当前参数行显示 I = 1 A、R = 2 Ω、P = 2 W"
           ],
           "image": "storyboard/renders/joule/joule-01-start.png",
-          "sha256": "c6267fd1431a124f49419e49314b8ee17708df1bf660d4d4f016968efdc7dc5a",
+          "sha256": "d623292d7acfe6be04e9a7bc08edd1da6d739a7e69fcbf16eae6d2e27a5c4cfa",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
-          "contractSha256": "375064970ddc94488051e05d46891d4eb293ddbb7859ac557d93f3949c86c381",
+          "contractSha256": "bb58e353f401c0d018c65836d0d13c344bfcb0146eecca8e76c12ae0a5f55091",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -423,11 +471,9 @@
         {
           "id": "joule-02-phase1-to-phase2",
           "kind": "boundary",
-          "reason": "段落边界帧：t=4 s 时电流由 1 A 跳到 2 A、R 不变。这是 I² 关系的观察点——边界之后的斜率必须明显变陡。",
+          "reason": "段落边界帧：t=4 s 时电流由 1 A 跳到 2 A、R 不变。这是 I² 关系的观察点——边界之后的斜率必须明显变陡。\n\n这一帧锚定在成片上，所以它**不能**声明 currentA/resistanceOhm：那会把 I、R 钉成常量，Q 变成 2²×2×4 = 32 J，而成片在该时刻是 8 J（前 4 秒只跑过 1 A）。两处语义互斥，本轮被新增的断言当场抓住。",
           "params": {
-            "t": 4,
-            "currentA": 2,
-            "resistanceOhm": 2
+            "t": 4
           },
           "expect": [
             "读数 8.0 J（1²×2×4）",
@@ -436,9 +482,9 @@
             "Q–t 曲线在 t=4 s 处出现斜率折点"
           ],
           "image": "storyboard/renders/joule/joule-02-phase1-to-phase2.png",
-          "sha256": "325f419b5a8e366f753c1a8864b250b560450ed9479799d63533d8a83983d812",
+          "sha256": "2dd86968248e0846c8a6353be0d6b8e1f1fbabbdeb0d99f0a4bf1d3f479e355d",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
-          "contractSha256": "c5edc1be3a0514b50fee19fa48514887c01e618c90f2a43ecb564aca7bbc8932",
+          "contractSha256": "e56989992ca4b04e5981905d2cdc464f5963e82257a54b8a32d9d4e048850ebd",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -464,7 +510,7 @@
           "image": "storyboard/renders/joule/joule-03-param-current.png",
           "sha256": "ed12fb70d413bada8c237caa69b5659f87699f33eed793d4c3da2f52365f30aa",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
-          "contractSha256": "847478269e2fe4afc9cd53dd4b95a5a8c42af64f4efcb344d5d23848073d6754",
+          "contractSha256": "40aea5c647650b6d61ba7c670a8ee90d941cea1e58386d0b66cba57b2c83fccf",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -488,9 +534,9 @@
             "与 joule-03 对照可知斜率比是 9:2 而非 9:1"
           ],
           "image": "storyboard/renders/joule/joule-04-param-resistance.png",
-          "sha256": "e40c9b636d7748debfd270feb11c80a49dc34cb9f2a58ccca64c6907d88774f5",
+          "sha256": "086e4c9f3d070953f912d753c4a25acaf663bbe0c3e1798290ff63f0f5eae1f5",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
-          "contractSha256": "644ad4fefb3a30599a69ec25d9e05d1da972aeefdc97ca638aeede52d86fd8ff",
+          "contractSha256": "95ef1314bcf47cd1d955bf45a885be2d17e79d6b90a5827675d75246ed01c693",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -512,9 +558,9 @@
             "Q–t 曲线到达三个折点后的终点，斜率最陡的一段是 R 加倍段"
           ],
           "image": "storyboard/renders/joule/joule-05-end.png",
-          "sha256": "8ed3c7e4314c74853ccf386cc24adef3a35f4864bb18e923ecf4a116bed4ebdf",
+          "sha256": "2dbf557ff450fe08866e42f29361b2f12461df41b9184d36c0413c2c14a900f3",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
-          "contractSha256": "109f9ffe5a4e016ca792d56ea6f696fc07fb903e03bc2bf830684612005a4839",
+          "contractSha256": "b18e8fe1af64a0ac8c27138cafb56e0e35a4abee7199632eef85a0f40415f12e",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -541,7 +587,7 @@
             "from": "joule-01-start",
             "to": "joule-02-phase1-to-phase2",
             "match": false,
-            "diffPixels": 155244,
+            "diffPixels": 155245,
             "diffPercentage": 7.49,
             "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\joule\\joule-01-start--joule-02-phase1-to-phase2.png"
           },
@@ -549,7 +595,7 @@
             "from": "joule-02-phase1-to-phase2",
             "to": "joule-03-param-current",
             "match": false,
-            "diffPixels": 928498,
+            "diffPixels": 928499,
             "diffPercentage": 44.78,
             "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\joule\\joule-02-phase1-to-phase2--joule-03-param-current.png"
           },
@@ -557,16 +603,16 @@
             "from": "joule-03-param-current",
             "to": "joule-04-param-resistance",
             "match": false,
-            "diffPixels": 917056,
-            "diffPercentage": 44.23,
+            "diffPixels": 919608,
+            "diffPercentage": 44.35,
             "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\joule\\joule-03-param-current--joule-04-param-resistance.png"
           },
           {
             "from": "joule-04-param-resistance",
             "to": "joule-05-end",
             "match": false,
-            "diffPixels": 866098,
-            "diffPercentage": 41.77,
+            "diffPixels": 865997,
+            "diffPercentage": 41.76,
             "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\joule\\joule-04-param-resistance--joule-05-end.png"
           }
         ]
@@ -581,6 +627,9 @@
             "at": 0,
             "frameIndex": 0,
             "status": "pending",
+            "inFilm": true,
+            "filmStateDifferences": [],
+            "comparisonMetricsMissing": [],
             "setupOverrideKeys": [
               "t"
             ]
@@ -591,6 +640,9 @@
             "at": 0.3333,
             "frameIndex": 48,
             "status": "pending",
+            "inFilm": true,
+            "filmStateDifferences": [],
+            "comparisonMetricsMissing": [],
             "setupOverrideKeys": [
               "t"
             ]
@@ -601,6 +653,9 @@
             "at": 1,
             "frameIndex": 143,
             "status": "pending",
+            "inFilm": true,
+            "filmStateDifferences": [],
+            "comparisonMetricsMissing": [],
             "setupOverrideKeys": [
               "t"
             ]
@@ -647,7 +702,7 @@
           "image": "storyboard/renders/dc-motor/motor-01-start.png",
           "sha256": "02a3f95efbafe535c0e3ea1f353ec881f7dd5d3cd6d4023b6fdc31b7ba5ebd37",
           "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-          "contractSha256": "3d2f86362b665849a67b8754e5ee27aad617deddb5198186ef184e1f59478f93",
+          "contractSha256": "1dcefe98df4e792b1545b7ee68b8701e5abbc1ffa8aa903e3c212cd12ad035bf",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -673,7 +728,7 @@
           "image": "storyboard/renders/dc-motor/motor-02-commutator-gap.png",
           "sha256": "685bd65b726e4ca2abcb1c155acd210f883d891837322db28c2f46def1d1b5eb",
           "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-          "contractSha256": "c92d209a403976228583d4f053bc28bb15eab0a7ad47e6e7f1437ed904ce6ca9",
+          "contractSha256": "9a9df72e9aacc6a947cfbbee36f020355feda78257fce995a6530706d9338df7",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -700,7 +755,7 @@
           "image": "storyboard/renders/dc-motor/motor-03-no-commutator-balance.png",
           "sha256": "a83c2a68deb245b479a89b61de0f04d9b8fc6c31b8113f5bb867306aec4aaa49",
           "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-          "contractSha256": "85406a8dff3a060660227964faf3bef5e6c145fd3e581053d9b1cf1dc1edca70",
+          "contractSha256": "1e058f165d71898f6f5af56c6884ef7b41ef803e76e25d4601cc2bf3c545da13",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -726,7 +781,7 @@
           "image": "storyboard/renders/dc-motor/motor-04-manual-swap.png",
           "sha256": "a525d08ff1bf40906775f33a23da7bb0f49023485ac504f3cab020130a8650d7",
           "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-          "contractSha256": "4961f95c5827527d7ecf55cf919c13b96cbc5e5f4a62f987aefc9e7ad2adb090",
+          "contractSha256": "61af8809b7d7cccccd4c0d3caa9443f5bc36e98e25cd07a92a724a0bc7fafa0d",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -753,7 +808,7 @@
           "image": "storyboard/renders/dc-motor/motor-05-reverse-both.png",
           "sha256": "ed0b1b54f89f844f95bbf3ba7956c2fdea4a1d10e89aa5c21a3683952ecb0dd1",
           "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-          "contractSha256": "0b16788660e04fedcdd465851791574fc8eb1097a1a21f62a48cecd7d0e0b2c8",
+          "contractSha256": "050cde2347d9a5eabcbab4c4b43e5b48abf680b92d2fdd431a7876f9da8fa228",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -778,7 +833,7 @@
           "image": "storyboard/renders/dc-motor/motor-06-end.png",
           "sha256": "ff22b79a95839830ae3dab3d872f0be161878af4528b7f3fe5bd0b85de554e53",
           "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-          "contractSha256": "ab4bee93c0eb51ab8d565f93adcdd9c41b2e236ad92d56707f0722ccb647fce4",
+          "contractSha256": "c1a6d0168c6e3528dd44514e9200be1f0f84ac7dc8278a53d281ae7d3a9e960e",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -853,6 +908,9 @@
             "at": 0,
             "frameIndex": 0,
             "status": "pending",
+            "inFilm": true,
+            "filmStateDifferences": [],
+            "comparisonMetricsMissing": [],
             "setupOverrideKeys": [
               "timeSeconds"
             ]
@@ -863,6 +921,9 @@
             "at": 0.1358,
             "frameIndex": 19,
             "status": "pending",
+            "inFilm": true,
+            "filmStateDifferences": [],
+            "comparisonMetricsMissing": [],
             "setupOverrideKeys": [
               "timeSeconds"
             ]
@@ -873,6 +934,9 @@
             "at": 1,
             "frameIndex": 143,
             "status": "pending",
+            "inFilm": true,
+            "filmStateDifferences": [],
+            "comparisonMetricsMissing": [],
             "setupOverrideKeys": [
               "timeSeconds"
             ]

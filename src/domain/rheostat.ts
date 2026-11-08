@@ -86,43 +86,28 @@ export function calculateRheostat(connection: RheostatConnection, sliderP: numbe
 }
 
 /**
- * Standard physical parameters of school laboratory sliding rheostats (J2354 standard).
- */
-export const STANDARD_RHEOSTAT_PHYSICAL_CONFIG = {
-  wireTurns: 34,
-  coilLen: 12.0,
-  cylinderRadius: 2.4,
-  wireRadius: 0.125,
-  effectiveRadius: 2.525, // cylinderRadius + wireRadius
-  rodHeight: 4.10,
-  yScratch: 0.18,
-} as const;
-
-/**
- * Calculates the normalized helix phase uContact where the slider contact tongue
- * touches the front-side insulation scratch track (y = yScratch, z > 0).
+ * Where the slider tongue actually touches the winding is answered by
+ * `src/render/helix.ts`'s `contactU()`, from the asset's own geometry.
  *
- * In standard laboratory rheostats, the insulation paint is scraped along a single
- * horizontal track on the front side of the coil at y = yScratch (≈ 0.18),
- * revealing the nickel-chromium alloy underneath. The rear side retains complete insulation.
+ * This module used to also export `STANDARD_RHEOSTAT_PHYSICAL_CONFIG` and
+ * `getSliderContactHelixU()` — a second contact model that assumed the paint is
+ * scraped along a *front* track at `y ≈ 0.18, z > 0`, with 34 turns and a 2.525
+ * effective radius. Measured 2026-11-08 against the shipped asset:
  *
- * @param sliderP Normalized slider position in [0, 1]
- * @param turns Number of helix wire turns (default 34)
- * @param effectiveRadius Cylinder radius + wire radius (default 2.525)
- * @param yScratch Height offset of the front scraped track (default 0.18)
- * @returns Normalized helix phase uContact in [0, 1] where the slider touches the front scratch
+ *   `rheostat.source.json`: turns 26, ceramicRadius 1.18, wireRadius 1.255
+ *   `Slider_Contact` in `rheostat.glb`: bounds x ±0.06, y ±0.24 around
+ *      rodHeight 1.72, z ±0.065 — i.e. a narrow tongue at the *top* of the coil
+ *      (z ≈ 0), exactly where `contactU()` puts it.
+ *
+ * So the two "sources of truth" did not merely duplicate the formula — they
+ * described different contact lines, and the one this module exported had no
+ * production caller at all (only its own tests). docs/02 requires the topology
+ * and geometry to be implemented once; carrying a second, contradictory model
+ * with passing tests is the failure mode ADR-033 already called out, in the
+ * layer that is supposed to be the single source.
+ *
+ * The live model stays in `render/helix.ts` because contact geometry needs the
+ * asset's units, and `domain/` may not depend on the asset pipeline. If the
+ * physical front-scratch variant is ever wanted, it must first change the GLB
+ * and `activeRange()`, then replace `contactU()` — not sit beside it.
  */
-export function getSliderContactHelixU(
-  sliderP: number,
-  turns: number = STANDARD_RHEOSTAT_PHYSICAL_CONFIG.wireTurns,
-  effectiveRadius: number = STANDARD_RHEOSTAT_PHYSICAL_CONFIG.effectiveRadius,
-  yScratch: number = STANDARD_RHEOSTAT_PHYSICAL_CONFIG.yScratch,
-): number {
-  if (!Number.isFinite(turns) || turns <= 0) throw new RangeError('turns must be positive');
-  const clampedP = Math.max(0, Math.min(1, Number.isFinite(sliderP) ? sliderP : 0));
-  const phiScratch = Math.acos(-yScratch / effectiveRadius);
-  const fracTurn = phiScratch / (Math.PI * 2);
-  const exactK = Math.max(0, Math.min(turns - 1, Math.round(clampedP * turns - fracTurn)));
-  const uContact = (exactK + fracTurn) / turns;
-  return Math.max(0.005, Math.min(0.995, uContact));
-}

@@ -49,11 +49,8 @@
         { "id": "rheostat-path", "label": "路径从 A 端推进到滑片触点", "durationSeconds": 5, "easing": "linear" }
       ],
       "anchors": [
-        { "frameId": "rheo-01-start", "at": 0 },
-        { "frameId": "rheo-03-occlusion-back", "at": 0.5 },
-        { "frameId": "rheo-02-contact-quarter", "at": 0.6 },
-        { "frameId": "rheo-04-contact-three-quarter", "at": 0.8 },
-        { "frameId": "rheo-08-end", "at": 1 }
+        { "frameId": "rheo-00-film-start", "at": 0 },
+        { "frameId": "rheo-09-film-end", "at": 1 }
       ]
     },
     "joule": {

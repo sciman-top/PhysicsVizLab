@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T01:25:59.521Z",
+  "generatedAt": "2026-11-08T11:17:00.222Z",
   "releaseStatus": "BLOCKED",
   "capture": "canonical stage-frame (16:9), never whole page",
   "error": "keyframes gate failed: C:\\Program Files\\nodejs\\node.exe exited 1: ",

@@ -1,6 +1,6 @@
 {
   "status": "BLOCKED",
-  "generatedAt": "2026-11-08T01:25:59.522Z",
+  "generatedAt": "2026-11-08T11:17:00.223Z",
   "reason": "keyframes gate failed: C:\\Program Files\\nodejs\\node.exe exited 1: ",
   "note": "Existing media files are candidates only and are not a current release."
 }
