@@ -2,8 +2,17 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "index.html",
-    "tools/**/*.mjs",
-    "tests/e2e/**/*.spec.ts"
+    "tests/e2e/**/*.spec.ts",
+    "tools/blender/build_rheostat.py",
+    "tools/fonts/build-subset.py",
+    "tools/media/export-all.mjs",
+    "tools/models/validate-rheostat.mjs",
+    "tools/rebuild-integrity-manifest.mjs",
+    "tools/storyboard/animatic.mjs",
+    "tools/storyboard/approve.mjs",
+    "tools/storyboard/approve-animatic.mjs",
+    "tools/storyboard/filmstrip.mjs",
+    "tools/storyboard/render-keyframes.mjs"
   ],
   "project": [
     "src/**/*.{ts,tsx}",

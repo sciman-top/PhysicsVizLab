@@ -71,3 +71,32 @@ export function assertColourTags(label, stream) {
   }
   return expected;
 }
+
+/**
+ * Encoder flags that make the output bytes a function of the input pixels.
+ *
+ * docs/05 G7 promises that the same seed, parameters and instants rebuild the
+ * same media, and the approval chain binds an MP4 by SHA256. Neither holds if
+ * the encoder is free to choose its own threading or to stamp muxing metadata.
+ *
+ * Measured 2026-11-08 on this repository's own PNG sequence, encoding the same
+ * 60 frames three ways: `-threads` auto produced 292775 B (254AF50B…),
+ * `-threads 1` produced 273933 B (8FF8150E…), `-threads 4` produced 275178 B
+ * (33B060E7…). Three different files, same picture — because x264's lookahead is
+ * thread-count dependent. `-fflags +bitexact` additionally strips the encoder
+ * version string and the muxing timestamp.
+ *
+ * Pinned to one thread: the pipeline is a batch renderer, so a slower encode is
+ * a fair price for an approval hash that still means something. If throughput
+ * becomes the constraint, the fix is to parallelise across *scenes* (each with
+ * its own deterministic encode), not to let one encode vary.
+ */
+export function deterministicEncodeArgs() {
+  return [
+    '-threads', '1',
+    '-fflags', '+bitexact',
+    '-flags:v', '+bitexact',
+    '-flags:a', '+bitexact',
+  ];
+}
+

@@ -28,7 +28,7 @@ import { assertMotionExpectations, frameStats } from './lib/frame-stats.mjs';
 import { assertPictureBandMotion, identicalRunLengths, pictureBandHashes } from './lib/motion.mjs';
 import { run } from './lib/subprocess.mjs';
 import { probeVideo } from './lib/subprocess.mjs';
-import { assertColourTags, COLOUR_MATRIX, COLOUR_RANGE, colourArgs } from './lib/colour.mjs';
+import { assertColourTags, COLOUR_MATRIX, COLOUR_RANGE, colourArgs, deterministicEncodeArgs } from './lib/colour.mjs';
 import { withCaptureBrowser } from './lib/capture.mjs';
 
 const { positional, hasFlag, flagValue } = parseArgv(process.argv.slice(2), { flagsWithValue: ['--fps', '--width', '--height'] });
@@ -146,6 +146,9 @@ async function renderAnimatic(browser, baseUrl, scene) {
     '-crf',
     String(animaticProfile.crf),
     ...colourArgs(),
+    // Pinned threading + bitexact, or the approval SHA256 stops being a
+    // function of the picture (see deterministicEncodeArgs).
+    ...deterministicEncodeArgs(),
     ...(animaticProfile.faststart ? ['-movflags', '+faststart'] : []),
     output,
   ], { timeoutMs: 10 * 60_000 });

@@ -33,7 +33,7 @@
     "fonts:build": "python tools/fonts/build-subset.py",
     "fonts:check": "python tools/fonts/build-subset.py --check",
     "lint": "eslint .",
-    "deadcode": "knip"
+    "deadcode": "knip --include-entry-exports"
   },
   "dependencies": {
     "react": "19.3.1",

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T11:14:04.792Z",
+  "generatedAt": "2026-11-08T11:38:54.763Z",
   "mode": "current-render",
   "keyframeGate": "not-run",
   "shotPlanSha256": "6d77a9795938e9be1258d4fb669253039b415de9233ac3e8ba0360656ac3e094",
@@ -60,6 +60,8 @@
           "id": "rheo-00-film-start",
           "kind": "start",
           "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
           "anchor": {
             "shotId": "rheostat-path",
             "progress": 0,
@@ -73,6 +75,8 @@
           "id": "rheo-01-start",
           "kind": "boundary",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -80,6 +84,8 @@
           "id": "rheo-02-contact-quarter",
           "kind": "contact-snap",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -87,6 +93,8 @@
           "id": "rheo-03-occlusion-back",
           "kind": "occlusion",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -94,6 +102,8 @@
           "id": "rheo-04-contact-three-quarter",
           "kind": "contact-snap",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -101,6 +111,8 @@
           "id": "rheo-05-reversal-bc",
           "kind": "reversal",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -108,6 +120,8 @@
           "id": "rheo-06-phase-ab",
           "kind": "phase-change",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -115,6 +129,8 @@
           "id": "rheo-07-explanation-short",
           "kind": "explanation",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -122,6 +138,8 @@
           "id": "rheo-08-end",
           "kind": "param-change",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -129,6 +147,8 @@
           "id": "rheo-09-film-end",
           "kind": "end",
           "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
           "anchor": {
             "shotId": "rheostat-path",
             "progress": 1,
@@ -142,7 +162,7 @@
       "shotPlanSha256": "6d77a9795938e9be1258d4fb669253039b415de9233ac3e8ba0360656ac3e094",
       "storyboardSha256": "86c99b025af5ca8ba94b108d9a8c789f6a4a2e994656e7611d9c98cf16feb420",
       "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
-      "sha256": "587a99adaa4079b43e75610e9b0a0df7f73c7a393f4a8ed407424ac3ed939666",
+      "sha256": "3f2848de7a85bfeaa2d86abe8b175dd0f6ec937bac2fd7f467611337730f7f08",
       "approvedSha256": null,
       "status": "pending",
       "approvedBy": null,
@@ -185,6 +205,8 @@
           "id": "joule-01-start",
           "kind": "start",
           "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
           "anchor": {
             "shotId": "joule-heat",
             "progress": 0,
@@ -198,6 +220,8 @@
           "id": "joule-02-phase1-to-phase2",
           "kind": "boundary",
           "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
           "anchor": {
             "shotId": "joule-heat",
             "progress": 0.333333333333333,
@@ -211,6 +235,8 @@
           "id": "joule-03-param-current",
           "kind": "param-change",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -218,6 +244,8 @@
           "id": "joule-04-param-resistance",
           "kind": "param-change",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -225,6 +253,8 @@
           "id": "joule-05-end",
           "kind": "end",
           "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
           "anchor": {
             "shotId": "joule-heat",
             "progress": 1,
@@ -236,9 +266,9 @@
         }
       ],
       "shotPlanSha256": "6d77a9795938e9be1258d4fb669253039b415de9233ac3e8ba0360656ac3e094",
-      "storyboardSha256": "a504767917a6353b22bdff30d518506175edcbfdbfabb0bd8e367f40c0123b29",
+      "storyboardSha256": "06752ccf0cf0547f054f1112f81d5c969f5d91f6fc100a78ae7bd66b3a5721c6",
       "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
-      "sha256": "80cc12feb99faf42e57543395516a290007ed9d1e1e048123a201a82421bb6c5",
+      "sha256": "e325fe7b2c09747b30a2fa5f858475e9ef9ea6181a5fba5cde097626d417e500",
       "approvedSha256": null,
       "status": "pending",
       "approvedBy": null,
@@ -281,6 +311,8 @@
           "id": "motor-01-start",
           "kind": "start",
           "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
           "anchor": {
             "shotId": "motor-rotation",
             "progress": 0,
@@ -294,6 +326,8 @@
           "id": "motor-02-commutator-gap",
           "kind": "reversal",
           "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
           "anchor": {
             "shotId": "motor-rotation",
             "progress": 0.135833333333333,
@@ -307,6 +341,8 @@
           "id": "motor-03-no-commutator-balance",
           "kind": "explanation",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -314,6 +350,8 @@
           "id": "motor-04-manual-swap",
           "kind": "param-change",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -321,6 +359,8 @@
           "id": "motor-05-reverse-both",
           "kind": "explanation",
           "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
           "anchor": null,
           "approvedSha256": null
         },
@@ -328,6 +368,8 @@
           "id": "motor-06-end",
           "kind": "end",
           "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
           "anchor": {
             "shotId": "motor-rotation",
             "progress": 1,
@@ -341,7 +383,7 @@
       "shotPlanSha256": "6d77a9795938e9be1258d4fb669253039b415de9233ac3e8ba0360656ac3e094",
       "storyboardSha256": "eca40830769eae0308f68c17a0e34ecbe227a8c13389977324c797c8c3b98cec",
       "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-      "sha256": "47bf9df65b370c7a3ccc8c8072363a0245c87fa83e47a5fd6e308730588ef62d",
+      "sha256": "d52a61124ce5e0ee72665548e017779541505df7b19770ed56344a114e24dc5f",
       "approvedSha256": null,
       "status": "pending",
       "approvedBy": null,

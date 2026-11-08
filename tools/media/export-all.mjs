@@ -37,7 +37,7 @@ import {
   sha256,
 } from '../storyboard/runtime.mjs';
 import { parseArgv } from '../storyboard/lib/cli.mjs';
-import { assertColourTags, COLOUR_MATRIX, COLOUR_RANGE, colourArgs } from '../storyboard/lib/colour.mjs';
+import { assertColourTags, COLOUR_MATRIX, COLOUR_RANGE, colourArgs, deterministicEncodeArgs } from '../storyboard/lib/colour.mjs';
 import { assertMotionExpectations, frameStats } from '../storyboard/lib/frame-stats.mjs';
 import { assertPictureBandMotion, identicalRunLengths, pictureBandHashes } from '../storyboard/lib/motion.mjs';
 import { probeVideo, run } from '../storyboard/lib/subprocess.mjs';
@@ -240,6 +240,9 @@ async function exportScene(browser, baseUrl, scene) {
     '-pix_fmt', mediaProfile.pixelFormat,
     '-crf', String(mediaProfile.crf),
     ...colourArgs(),
+    // Pinned threading + bitexact, or the approval SHA256 stops being a
+    // function of the picture (see deterministicEncodeArgs).
+    ...deterministicEncodeArgs(),
     ...(mediaProfile.faststart ? ['-movflags', '+faststart'] : []),
     video,
   ], { timeoutMs: 10 * 60_000 });
@@ -283,6 +286,22 @@ async function exportScene(browser, baseUrl, scene) {
     durationSeconds: sceneSpec.durationSeconds,
     codec: 'gif',
   });
+  // Seeking to the same instant twice must produce the same pixels. This is the
+  // in-pipeline determinism check: if the capture path is time-dependent (a
+  // stray rAF, an animation that never settles, a font that loads late), the
+  // repeat differs from the frame it repeats.
+  //
+  // It used to be *recorded* and never asserted, so the receipt said
+  // `repetitiveMidFrameIdentical: true` on good runs and would have said
+  // `false` on a broken one without failing anything.
+  const repetitiveMidFrameIdentical = sha256(middleFrame) === sha256(repeatPath);
+  if (!repetitiveMidFrameIdentical) {
+    throw new Error(
+      `${scene}: re-seeking to the same instant produced different pixels (`
+      + `${sha256(middleFrame).slice(0, 12)}… vs ${sha256(repeatPath).slice(0, 12)}…). `
+      + 'The capture path is not a pure function of the teaching instant.',
+    );
+  }
   const frameHashes = rendered.map((name) => sha256(join(frameDir, name)));
   const stats = frameStats(frameHashes);
   assertMotionExpectations(`${scene} media`, sceneSpec, stats);
@@ -326,7 +345,7 @@ async function exportScene(browser, baseUrl, scene) {
         ? 'index / (frameCount - 1)'
         : 'index / frameCount',
     },
-    repetitiveMidFrameIdentical: sha256(middleFrame) === sha256(repeatPath),
+    repetitiveMidFrameIdentical,
     stagedVideo: video,
     stagedGif: gif,
     video: `deliverables/electricity/${scene}/${scene}-timeline.mp4`,
