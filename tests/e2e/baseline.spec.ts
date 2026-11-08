@@ -120,19 +120,27 @@ test('four-panel comparison and maximum-resistance challenge are reachable', asy
     await page.screenshot({ path: `${CAPTURE_ROOT}/T06/compare-${testInfo.project.name}-p${position}.png`, fullPage: true });
   }
 
-  // The observe-stage diagram keeps the full teaching circuit (bulb, battery,
-  // switch) and must show the default A+C wiring with its effective segment.
+  // The observe-stage diagram keeps the full two-terminal teaching loop
+  // (battery, switch) and must show the default A+C wiring with its effective
+  // segment. It deliberately has **no bulb**: `calculateRheostat` is a pure
+  // terminal-pair model and never computes a series divider, so a bulb dimming
+  // as R changes would assert a relationship the model does not have.
   await page.getByRole('button', { name: /观察与追踪/ }).click();
   const observeDiagram = page.locator('[data-testid="wire-A+C"][data-wire-mode="full"]');
   await expect(observeDiagram).toHaveCount(1);
-  await expect(observeDiagram.locator('[data-part="bulb"]')).toHaveCount(1);
+  await expect(observeDiagram.locator('[data-part="bulb"]')).toHaveCount(0);
   await expect(observeDiagram.locator('[data-part="circuit"]')).toHaveCount(1);
   await expect(page.getByText(/接法 A\+C · 有效段 AP · R ≈ /)).toBeVisible();
 
+  // Challenge answer comes from the domain state: A+C means the longest path is
+  // reached at the far end, and the feedback text must say the same thing.
   await page.getByRole('button', { name: /迁移挑战/ }).click();
   await page.getByRole('button', { name: '移到 B 端' }).click();
   await page.getByRole('button', { name: '检查答案' }).click();
   await expect(page.getByText('判断正确')).toBeVisible();
+  await page.getByRole('button', { name: '移到 A 端' }).click();
+  await page.getByRole('button', { name: '检查答案' }).click();
+  await expect(page.getByText('再想一次有效段')).toBeVisible();
   g.assertClean();
 });
 

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { MotorCanvas } from '../render/MotorCanvas';
-import type { MotorMode } from '../domain/dc-motor';
+import { evaluateMotor, type MotorMode } from '../domain/dc-motor';
+import { useStageMetrics } from '../runtime/useStageMetrics';
 import { useTeachingClock } from '../runtime/useTeachingClock';
 import { StageFrame } from '../ui/StageFrame';
-import { useWatermark } from '../ui/Watermark';
+import { useWatermark } from '../render/Watermark';
 import { MOTOR_DURATION_SECONDS, SHOT_SPECS } from './manifest';
 
 const MODE_LABELS: Record<MotorMode, string> = {
@@ -30,6 +31,23 @@ export function MotorLesson() {
   const [showI, setShowI] = useState(setup.showI !== false);
   const [showF, setShowF] = useState(setup.showF !== false);
   const watermark = useWatermark();
+  // Same model call the canvas makes; the metrics are the model's own outputs,
+  // so an assert can never disagree with the picture it is judging.
+  const motorState = evaluateMotor({
+    timeSeconds: clock.state.t,
+    mode,
+    reverseMagnetic,
+    reversePower,
+    manualSwap,
+  });
+  useStageMetrics('dc-motor', {
+    time_seconds: motorState.timeSeconds,
+    mode: motorState.mode,
+    theta: motorState.theta,
+    omega: motorState.omega,
+    current_direction: motorState.currentDirection,
+    torque: motorState.torque,
+  });
 
   const reset = () => {
     clock.reset();

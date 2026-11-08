@@ -40,6 +40,13 @@
       "setup": { "connection": "A+C", "sliderP": 0.72, "pathProgress": 0, "powered": false },
       "shots": [
         { "id": "rheostat-path", "label": "路径从 A 端推进到滑片触点", "durationSeconds": 5, "easing": "linear" }
+      ],
+      "anchors": [
+        { "frameId": "rheo-01-start", "at": 0 },
+        { "frameId": "rheo-03-occlusion-back", "at": 0.5 },
+        { "frameId": "rheo-02-contact-quarter", "at": 0.6 },
+        { "frameId": "rheo-04-contact-three-quarter", "at": 0.8 },
+        { "frameId": "rheo-08-end", "at": 1 }
       ]
     },
     "joule": {
@@ -54,6 +61,11 @@
       "setup": { "t": 0 },
       "shots": [
         { "id": "joule-heat", "label": "热量随时间累积", "durationSeconds": 12, "easing": "linear" }
+      ],
+      "anchors": [
+        { "frameId": "joule-01-start", "at": 0 },
+        { "frameId": "joule-02-phase1-to-phase2", "at": 0.3333 },
+        { "frameId": "joule-05-end", "at": 1 }
       ]
     },
     "dc-motor": {
@@ -77,6 +89,11 @@
       },
       "shots": [
         { "id": "motor-rotation", "label": "换向与持续转动", "durationSeconds": 12, "easing": "linear" }
+      ],
+      "anchors": [
+        { "frameId": "motor-01-start", "at": 0 },
+        { "frameId": "motor-02-commutator-gap", "at": 0.1358 },
+        { "frameId": "motor-06-end", "at": 1 }
       ]
     }
   }

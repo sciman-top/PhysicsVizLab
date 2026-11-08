@@ -40,19 +40,23 @@ export function useTeachingClock(options: TeachingClockOptions): TeachingClockAp
     createTeachingClock({ durationSeconds, initialTimeSeconds, speed }),
   );
   const frameRef = useRef<number>(0);
-  const lastRef = useRef<number>(0);
 
   useEffect(() => {
     if (!state.playing) return;
-    lastRef.current = performance.now();
+    // The previous version seeded the wall clock on every start and clamped
+    // negative deltas to 0. Tab throttling or a long task therefore *lost* time
+    // (the teaching instant fell behind the wall clock), which is exactly what
+    // the "elapsed delta, never a frame counter" rule was meant to prevent.
+    // Seeding from `null` on each run lets the first frame report 0 while a
+    // non-monotonic timestamp (two different frame clocks) is treated as "no
+    // progress" instead of jumping backwards.
+    let last: number | null = null;
     const tick = (now: number) => {
-      // rAF timestamps and performance.now() can originate from different
-      // frame clocks in throttled/background tabs. Clamp the delta so a
-      // non-negative frame timestamp can never turn into a negative elapsed
-      // interval and trip the strict teaching-clock contract.
-      const elapsed = Math.max(0, (now - lastRef.current) / 1000);
-      lastRef.current = now;
-      setState((current) => advanceClock(current, elapsed));
+      if (last !== null && now > last) {
+        const elapsed = (now - last) / 1000;
+        setState((current) => advanceClock(current, elapsed));
+      }
+      last = now;
       frameRef.current = requestAnimationFrame(tick);
     };
     frameRef.current = requestAnimationFrame(tick);

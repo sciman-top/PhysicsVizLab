@@ -7,7 +7,7 @@ import {
   type SceneId,
 } from './scenes/manifest';
 import { ErrorBoundary } from './ui/ErrorBoundary';
-import { useWatermark } from './ui/Watermark';
+import { useWatermark } from './render/Watermark';
 
 const RheostatLesson = lazy(() => import('./scenes/RheostatLesson').then((module) => ({ default: module.RheostatLesson })));
 const JouleLesson = lazy(() => import('./scenes/JouleLesson').then((module) => ({ default: module.JouleLesson })));

@@ -8,6 +8,13 @@
     {
       "id": "motor-01-start",
       "kind": "start",
+      "anchor": {
+            "shotId": "motor-rotation",
+            "progress": 0,
+            "setupOverride": {
+            "timeSeconds": 0
+            }
+          },
       "reason": "起点帧：θ=-π/2、ω=0，线圈静止，B/I/F 三组箭头同时可见，用于建立符号约定。",
       "params": {
         "timeSeconds": 0,
@@ -25,6 +32,13 @@
     {
       "id": "motor-02-commutator-gap",
       "kind": "reversal",
+      "anchor": {
+            "shotId": "motor-rotation",
+            "progress": 0.135833333333333,
+            "setupOverride": {
+            "timeSeconds": 1.63
+            }
+          },
       "reason": "换向证据帧：新动力学在 t≈1.63 s 首次进入换向中性区（COMMUTATOR_DEAD_ZONE），电流方向翻转。这是本镜头存在的理由——此前基线模型 12 秒只转 0.2 圈，从未进入中性区，本帧只能记录『未覆盖』；现在它必须真的显示 I 翻转。",
       "params": {
         "timeSeconds": 1.63,
@@ -122,6 +136,13 @@
     {
       "id": "motor-06-end",
       "kind": "end",
+      "anchor": {
+            "shotId": "motor-rotation",
+            "progress": 1,
+            "setupOverride": {
+            "timeSeconds": 12
+            }
+          },
       "reason": "终点帧：教学时间耗尽，作为运动收束画面。",
       "params": {
         "timeSeconds": 12,

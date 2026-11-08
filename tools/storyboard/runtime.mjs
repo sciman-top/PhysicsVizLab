@@ -74,8 +74,221 @@ export function loadShotPlan() {
     if (Math.abs(frameCount - Math.round(frameCount)) > 1e-9) {
       throw new Error(`${sceneId}: durationSeconds × media fps must be an integer, got ${frameCount}`);
     }
+    const frameIds = new Set();
+    for (const anchor of scene.anchors ?? []) {
+      if (frameIds.has(anchor.frameId)) {
+        throw new Error(`${sceneId}: anchor for "${anchor.frameId}" is declared twice`);
+      }
+      frameIds.add(anchor.frameId);
+    }
   }
   return plan;
+}
+
+/** Duration of the single shot a plan scene declares, when it declares one. */
+export function singleShot(sceneSpec) {
+  if (!Array.isArray(sceneSpec?.shots) || sceneSpec.shots.length !== 1) {
+    throw new Error(`Scene "${sceneSpec?.label ?? '?'}" must declare exactly one shot to resolve anchors`);
+  }
+  return sceneSpec.shots[0];
+}
+
+/**
+ * Read the state a scene publishes for machine assertions.
+ *
+ * Two sources, in this order:
+ *
+ *   1. `window.__physicsvizlab_metrics` — a snapshot the *scene* writes through
+ *      `publishStageMetrics()` on every commit. This is the authoritative one.
+ *   2. `data-*` attributes inside the stage, as a fallback and for WebGL status.
+ *
+ * Why a snapshot object exists at all: reading only `data-*` attributes meant an
+ * assertion's subject was whatever React happened to have committed to the DOM
+ * at that instant. The caption node carrying the rheostat's numbers is hydrated
+ * and replaced on re-render, so a read taken between those steps saw the *new*
+ * node with its attributes not yet attached — the metric silently vanished and
+ * the assert reported "not published by the stage" for a frame that was showing
+ * exactly the right picture. A plain object cannot be half-written.
+ */
+export function publishStageMetricsSource() {
+  return (metrics) => {
+    window.__physicsvizlab_metrics = { ...metrics, __publishedAt: performance.now() };
+  };
+}
+
+export function readStageMetricsSource() {
+  return (scene) => {
+    const out = { __conflicts: [] };
+    const published = window.__physicsvizlab_metrics?.[scene] ?? {};
+    for (const [key, value] of Object.entries(published)) {
+      if (key.startsWith('__')) continue;
+      out[key] = value;
+    }
+    const stage = document.querySelector('[data-testid="stage-frame"]');
+    if (!stage) return out;
+    // Reverse document order: leaves first, ancestors last, so the stage-level
+    // number wins over a panel that republishes the same key.
+    const nodes = [stage, ...stage.querySelectorAll('[data-testid]')].reverse();
+    for (const node of nodes) {
+      const attributes = [...node.attributes].filter((attr) => attr.name.startsWith('data-') && attr.name !== 'data-testid');
+      for (const attr of attributes) {
+        const key = attr.name.slice(5).replaceAll('-', '_');
+        const raw = attr.value;
+        const value = /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
+        // The snapshot is authoritative for state; attributes only fill keys the
+        // snapshot does not carry (WebGL status), and a disagreement on a shared
+        // key is reported instead of silently resolved.
+        if (key in out && out[key] !== value) {
+          out.__conflicts.push(`${key}: ${JSON.stringify(out[key])} -> ${JSON.stringify(value)} (${node.getAttribute('data-testid')})`);
+        }
+        if (!(key in out)) out[key] = value;
+      }
+    }
+    return out;
+  };
+}
+
+/** Read the published scene metrics; numeric-looking values are coerced. */
+export async function readStageMetrics(page, scene) {
+  if (!scene) throw new Error('readStageMetrics needs the scene id whose published state to read');
+  const raw = await page.evaluate(readStageMetricsSource(), scene);
+  const conflicts = raw.__conflicts ?? [];
+  delete raw.__conflicts;
+  return { metrics: raw, conflicts };
+}
+
+/**
+ * Assert that an anchored keyframe is reachable, and that the animatic at its
+ * frame index shows the state the frame declares.
+ *
+ * This is the difference between "the design was reviewed" and "the design is in
+ * the film". It compares declared state, never pixels, so it stays valid across
+ * GPUs and drivers.
+ */
+export async function checkAnchorCoverage(page, plan, scene, entry, openScene) {
+  await openScene();
+  await applySceneParams(page, scene, entry.setup);
+  const { metrics, conflicts } = await readStageMetrics(page, scene);
+  const failures = [];
+  const timeParam = TIME_PARAM[scene];
+  const actual = metrics[timeParam.metric];
+  if (actual === undefined) {
+    failures.push(`${entry.frameId}: stage publishes no "${timeParam.metric}" metric`);
+  } else {
+    // The renderers publish their instant to 3–6 decimals, so the slack is the
+    // readout's own rounding plus a hair — not a tolerance for "close enough".
+    const slack = 2e-3;
+    if (Math.abs(Number(actual) - entry.paramTime) > slack) {
+      failures.push(
+        `${entry.frameId}: the film at animatic frame ${entry.frameIndex} shows ${timeParam.metric}=${actual}, `
+        + `but the anchored frame declares ${timeParam.key}=${entry.paramTime}`,
+      );
+    }
+  }
+  return { ...entry, failures, conflicts, metrics };
+}
+
+/**
+ * Collect anchor coverage for every scene in the plan.
+ *
+ * Returns per-scene summaries plus the list of frames that exist only as
+ * workbench references, so a reviewer never has to infer that distinction.
+ */
+export async function checkShotPlanAnchors(plan, { page, openScene }) {
+  const report = [];
+  for (const scene of Object.keys(plan.scenes)) {
+    const { board } = loadStoryboard(plan, scene);
+    const info = resolveAnchors(plan, scene, board);
+    const entries = [];
+    for (const entry of info.resolved) {
+      entries.push(await checkAnchorCoverage(page, plan, scene, entry, () => openScene(scene)));
+    }
+    report.push({ ...info, entries });
+  }
+  return report;
+}
+
+/**
+ * Resolve the declared anchors of one scene to concrete, checkable slots.
+ *
+ * Why this exists: `anchors` is the only machine-checkable statement that a
+ * keyframe's design actually reaches the film. Without it, "19 关键帧全部 approved"
+ * and "the film shows what those keyframes show" were two unrelated claims — a
+ * plan could be fully approved while every risk frame lived only in the
+ * workbench.
+ *
+ * Each resolved slot carries:
+ *   frame      - the keyframe declaration
+ *   paramTime  - the instant the *scene parameter* must show at that slot
+ *   frameIndex - the animatic frame that is closest to the anchored progress
+ *   tolerance  - allowed |actual - progress|, one frame by default
+ */
+export function resolveAnchors(plan, scene, board) {
+  const sceneSpec = plan.scenes[scene];
+  const shot = singleShot(sceneSpec);
+  const animatic = plan.profiles.animatic;
+  const animaticFrames = Math.round(sceneSpec.durationSeconds * animatic.fps);
+  const durationSeconds = sceneSpec.durationSeconds;
+  const byId = new Map(board.frames.map((frame) => [frame.id, frame]));
+  const declared = new Set((sceneSpec.anchors ?? []).map((anchor) => anchor.frameId));
+
+  for (const frameId of declared) {
+    if (!byId.has(frameId)) {
+      throw new Error(`${scene}: shots.json anchors frame "${frameId}", which ${sceneSpec.storyboard} does not declare`);
+    }
+  }
+
+  const resolved = (sceneSpec.anchors ?? []).map((anchor) => {
+    const frame = byId.get(anchor.frameId);
+    if (!frame.anchor) {
+      throw new Error(`${scene}/${anchor.frameId}: listed in shots.json anchors but has no anchor block in the storyboard`);
+    }
+    const override = frame.anchor.setupOverride ?? {};
+    const setup = { ...sceneSpec.setup, ...override };
+    const timeParam = TIME_PARAM[scene];
+    const paramTime = setup[timeParam.key];
+    if (typeof paramTime !== 'number') {
+      throw new Error(`${scene}/${anchor.frameId}: anchored frame must resolve ${timeParam.key} to a number`);
+    }
+    const derivedProgress = timeParam.toProgress(paramTime, durationSeconds);
+    const tolerance = anchor.tolerance ?? Math.min(0.5, (1 / animaticFrames) * 1.5);
+    const drift = Math.abs(derivedProgress - anchor.at);
+    if (drift > tolerance) {
+      throw new Error(
+        `${scene}/${anchor.frameId}: anchors at progress ${anchor.at} but its own ${timeParam.key}=${paramTime} `
+        + `is progress ${derivedProgress.toFixed(4)} (tolerance ${tolerance.toFixed(4)}). `
+        + 'The frame would be approved for a picture the film never shows.',
+      );
+    }
+    return {
+      scene,
+      shotId: shot.id,
+      frameId: anchor.frameId,
+      kind: frame.kind,
+      at: anchor.at,
+      frameIndex: Math.round(anchor.at * (animaticFrames - 1)),
+      animaticFrames,
+      paramTime,
+      tolerance,
+      setup,
+      overrideKeys: Object.keys(override),
+    };
+  });
+
+  return {
+    scene,
+    shotId: shot.id,
+    durationSeconds,
+    animaticFrames,
+    resolved,
+    // Frames the board declares but the plan does not anchor: design review only.
+    unanchored: board.frames.filter((frame) => !declared.has(frame.id)).map((frame) => frame.id),
+    // Anchored frames whose resolved setup differs from the shot setup: the
+    // animatic runs `setup` only, so these states are NOT in the film yet.
+    outsideFilm: resolved.filter((entry) => Object.keys(entry.setup).some(
+      (key) => key !== TIME_PARAM[scene].key && JSON.stringify(entry.setup[key]) !== JSON.stringify(sceneSpec.setup[key]),
+    )),
+  };
 }
 
 export function loadStoryboard(plan, scene) {
@@ -98,8 +311,18 @@ export function loadStoryboard(plan, scene) {
     frameIds.add(frame.id);
     const unknown = Object.keys(frame.params).filter((key) => !allowed.has(key));
     if (unknown.length > 0) throw new Error(`${sceneSpec.storyboard}/${frame.id} has unsupported parameter(s): ${unknown.join(', ')}`);
-    if (frame.anchor && !shotIds.has(frame.anchor.shotId)) {
-      throw new Error(`${sceneSpec.storyboard}/${frame.id} references unknown shot "${frame.anchor.shotId}"`);
+    if (frame.anchor) {
+      if (!shotIds.has(frame.anchor.shotId)) {
+        throw new Error(`${sceneSpec.storyboard}/${frame.id} references unknown shot "${frame.anchor.shotId}"`);
+      }
+      // An anchored frame is a claim about the film's timeline. Validate it the
+      // same way the shot setup is validated.
+      const override = frame.anchor.setupOverride ?? {};
+      const unsupported = Object.keys(override).filter((key) => !allowed.has(key));
+      if (unsupported.length > 0) {
+        throw new Error(`${sceneSpec.storyboard}/${frame.id} anchor.setupOverride has unsupported parameter(s): ${unsupported.join(', ')}`);
+      }
+      validateSceneParams(scene, { ...sceneSpec.setup, ...frame.params, ...override }, `${sceneSpec.storyboard}/${frame.id} anchor`);
     }
     const effective = { ...sceneSpec.setup, ...frame.params };
     validateSceneParams(scene, effective, `${sceneSpec.storyboard}/${frame.id}`);
@@ -397,6 +620,23 @@ const PARAM_KEYS = {
 };
 
 /**
+ * Which shot parameter carries the teaching instant for each scene, how to turn
+ * it into progress, and which `data-*` metric publishes it back from the stage.
+ *
+ * Rheostat is driven by `pathProgress`, which is *already* a 0–1 progress; the
+ * other two scenes take real seconds. Anchors are expressed as progress, so this
+ * mapping is how "the frame is at 60 % of the shot" becomes a number the scene
+ * actually accepts. (An earlier version divided `pathProgress` by the duration
+ * and rejected its own correct anchors — a check is only worth having if the
+ * conversion is right.)
+ */
+const TIME_PARAM = {
+  rheostat: { key: 'pathProgress', metric: 'path_progress', toProgress: (value) => value },
+  joule: { key: 't', metric: 'time_seconds', toProgress: (value, durationSeconds) => value / durationSeconds },
+  'dc-motor': { key: 'timeSeconds', metric: 'time_seconds', toProgress: (value, durationSeconds) => value / durationSeconds },
+};
+
+/**
  * Drive explicit scene parameters through the same controls exposed in the
  * workbench. There is deliberately no hidden "set any state" escape hatch.
  */
@@ -536,29 +776,6 @@ export function evaluateFrameAssertions(frame, readMetric) {
   return { evaluated, failures };
 }
 
-/** Read `data-*` metrics from the canonical stage; numeric values are coerced. */
-export async function readStageMetrics(page) {
-  const raw = await page.evaluate(() => {
-    const stage = document.querySelector('[data-testid="stage-frame"]');
-    const out = {};
-    if (!stage) return out;
-    const nodes = [stage, ...stage.querySelectorAll('[data-testid]')];
-    for (const node of nodes) {
-      for (const attribute of node.getAttributeNames()) {
-        if (!attribute.startsWith('data-') || attribute === 'data-testid') continue;
-        const key = attribute.slice(5).replaceAll('-', '_');
-        const value = node.getAttribute(attribute);
-        if (value === null) continue;
-        // Numeric-looking metrics are stored as numbers up front (the previous
-        // `if (out[key] === undefined …)` guard could never fire, so the
-        // conversion only happened implicitly inside evaluateFrameAssertions).
-        out[key] = /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value;
-      }
-    }
-    return out;
-  });
-  return raw;
-}
 
 /** Resolve `a.b.1.c` against a nested object, returning undefined when absent. */
 export function resolveMetric(metrics, metric) {
@@ -592,6 +809,38 @@ export async function openRenderScene(page, baseUrl, scene, width, height) {
     );
   }
   await normalizeCaptureState(page);
+}
+
+/**
+ * Measure the picture band: everything inside the stage above the DOM caption.
+ *
+ * Why measure instead of hardcoding a fraction: the caption strip is laid out in
+ * `cqh` units, so its height as a fraction of the stage changes with the capture
+ * size (measured 2026-11-08: rheostat caption starts at 89.43 % of stage height
+ * at 640×360 but 94.98 % at 1920×1080). A constant like `crop=ih*0.82` would be
+ * wrong at one of the two profiles — and silently wrong, because it only clips
+ * a few percent of the frame.
+ *
+ * Scenes that paint their own captions into the canvas (Joule, dc-motor) have no
+ * `.stage-caption` element; for them the whole stage is picture.
+ */
+export async function measurePictureBand(page) {
+  const geometry = await page.evaluate(() => {
+    const stage = document.querySelector('[data-testid="stage-frame"]');
+    if (!stage) return null;
+    const stageRect = stage.getBoundingClientRect();
+    const caption = document.querySelector('[data-testid="stage-frame"] .stage-caption');
+    const captionTop = caption ? caption.getBoundingClientRect().top - stageRect.top : null;
+    return { stageHeight: stageRect.height, captionTop };
+  });
+  if (!geometry) throw new Error('measurePictureBand: no stage-frame in the page');
+  if (geometry.captionTop === null) {
+    return { heightPx: Math.round(geometry.stageHeight), source: 'whole-stage (no DOM caption)' };
+  }
+  return {
+    heightPx: Math.max(1, Math.floor(geometry.captionTop)),
+    source: `above .stage-caption (${(100 * geometry.captionTop / geometry.stageHeight).toFixed(2)}% of stage)`,
+  };
 }
 
 export async function captureStage(page, outputPath, expectedWidth, expectedHeight) {

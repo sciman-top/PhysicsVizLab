@@ -8,6 +8,13 @@
     {
       "id": "rheo-01-start",
       "kind": "start",
+      "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 0,
+            "setupOverride": {
+            "pathProgress": 0
+            }
+          },
       "reason": "运动起点边界：p=0 时 AP 有效段长度为零，必须明确这是零长度起点而不是渲染丢失；滑片触点与 A 端应重合。",
       "params": {
         "connection": "A+C",
@@ -24,6 +31,13 @@
     {
       "id": "rheo-02-contact-quarter",
       "kind": "contact-snap",
+      "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 0.6,
+            "setupOverride": {
+            "pathProgress": 0.6
+            }
+          },
       "reason": "回归帧：p=0.25 的红色段终点历史上落在圆柱底部 (y,z)=(-1.255,0)，滑片物理上接触不到。只有接近 1/4、3/4 匝位的位置能暴露该缺陷。",
       "params": {
         "connection": "A+C",
@@ -40,6 +54,13 @@
     {
       "id": "rheo-03-occlusion-back",
       "kind": "occlusion",
+      "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 0.5,
+            "setupOverride": {
+            "pathProgress": 0.5
+            }
+          },
       "reason": "遮挡帧：路径绕到线圈背面时必须仍可追踪且不跳线。正面视角最容易在这里产生视觉断裂。",
       "params": {
         "connection": "A+C",
@@ -56,6 +77,13 @@
     {
       "id": "rheo-04-contact-three-quarter",
       "kind": "contact-snap",
+      "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 0.8,
+            "setupOverride": {
+            "pathProgress": 0.8
+            }
+          },
       "reason": "回归帧：p=0.75 与 p=0.25 对称，是同一缺陷的另一侧。",
       "params": {
         "connection": "A+C",
@@ -71,6 +99,15 @@
     {
       "id": "rheo-05-reversal-bc",
       "kind": "reversal",
+      "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 0.5,
+            "setupOverride": {
+            "pathProgress": 0.5,
+            "connection": "B+C",
+            "sliderP": 0.72
+            }
+          },
       "reason": "方向反转帧：B+C 接法的有效段是 BP，右移阻值减小——与 A+C 相反。这是本课的核心对比点。",
       "params": {
         "connection": "B+C",
@@ -87,6 +124,15 @@
     {
       "id": "rheo-06-phase-ab",
       "kind": "phase-change",
+      "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 1,
+            "setupOverride": {
+            "connection": "A+B",
+            "sliderP": 0.25,
+            "pathProgress": 1
+            }
+          },
       "reason": "接法切换帧：A+B 时滑片完全不起作用，全段接入。这是容易让观众误解的相位变化。",
       "params": {
         "connection": "A+B",
@@ -118,6 +164,14 @@
     {
       "id": "rheo-08-end",
       "kind": "end",
+      "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 1,
+            "setupOverride": {
+            "sliderP": 1,
+            "pathProgress": 1
+            }
+          },
       "reason": "运动终点：路径追踪完成，帧应与第 1 帧构图一致但状态推进到终态。",
       "params": {
         "connection": "A+C",
@@ -129,6 +183,20 @@
         "红色段覆盖全段 AP（即全线圈）",
         "阻值读数为最大值",
         "首末帧构图稳定，无跳动"
+      ],
+      "assert": [
+        {
+          "metric": "effective_resistance_ohm",
+          "op": "eq",
+          "value": 20,
+          "note": "A+C 且 P=1：有效阻值等于场景合同的 Rmax"
+        },
+        {
+          "metric": "active_segment",
+          "op": "eq",
+          "value": "AP",
+          "note": "末段仍是 AP，不是 AB/NONE"
+        }
       ]
     }
   ]

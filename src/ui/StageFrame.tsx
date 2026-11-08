@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Watermark } from './Watermark';
+import { Watermark } from '../render/Watermark';
 
 /**
  * The 16:9 film stage.

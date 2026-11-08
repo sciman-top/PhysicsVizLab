@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { evaluateJoule } from '../domain/joule';
 import { JouleCanvas } from '../render/JouleCanvas';
+import { useStageMetrics } from '../runtime/useStageMetrics';
 import { useTeachingClock } from '../runtime/useTeachingClock';
 import { StageFrame } from '../ui/StageFrame';
-import { useWatermark } from '../ui/Watermark';
+import { useWatermark } from '../render/Watermark';
 import { JOULE_INPUTS, SHOT_SPECS, jouleManifest } from './manifest';
 
 const SPEEDS = [0.5, 1, 2] as const;
@@ -40,6 +41,14 @@ export function JouleLesson() {
       : {}),
   });
   const watermark = useWatermark();
+  useStageMetrics('joule', {
+    time_seconds: state.timeSeconds,
+    current_a: state.currentA,
+    resistance_ohm: state.resistanceOhm,
+    energy_j: state.energyJ,
+    power_w: state.powerW,
+    phase_index: state.phaseIndex,
+  });
 
   const pinInputs = () => {
     setCurrentOverride(state.currentA);

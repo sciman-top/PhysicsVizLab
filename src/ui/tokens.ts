@@ -51,14 +51,10 @@ export const COLORS = {
 
   /** Teaching path / effective resistance. Never heat, never electron speed. */
   activePath: '#ff2244',
-  activePathEmissive: '#e11d48',
   /** Wire that is not carrying the measured path. */
-  wireIdle: '#1e242d',
   /** Metal conductor body. */
-  metalBody: '#c9d2de',
   metalHighlight: '#f8fafc',
   metalShadow: '#1e293b',
-  brass: '#d4af37',
 
   /** Magnetic field B. */
   vectorB: '#4ade80',

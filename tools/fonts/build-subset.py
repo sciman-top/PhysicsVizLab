@@ -92,10 +92,17 @@ CANVAS_TEXT_FILES = (
 )
 
 # Everything else that carries captions the canvas receives as data.
+#
+# `storyboard/*.md` matters as much as the JSON: the reviewer's checklist
+# (`expect`) and the shot plan's rationale are written in the same words the
+# frames print. If a caption is reworded in a `.md` review note before the
+# renderer's literal is updated, the subset must still cover it — otherwise the
+# next render paints tofu and `fonts:check` says nothing.
 CANVAS_DATA_GLOBS = (
     "scenes/**/*.json",
     "storyboard/shots.json",
     "storyboard/*.keyframes.json",
+    "storyboard/*.md",
 )
 
 CORPUS_EXCLUDE_DIRS = ("src/ui/fonts",)

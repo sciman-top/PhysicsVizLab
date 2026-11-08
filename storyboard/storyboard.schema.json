@@ -106,9 +106,32 @@
             "required": ["shotId", "progress"],
             "properties": {
               "shotId": { "type": "string", "pattern": "^[a-z0-9-]+$" },
-              "progress": { "type": "number", "minimum": 0, "maximum": 1 }
+              "progress": { "type": "number", "minimum": 0, "maximum": 1 },
+              "setupOverride": {
+                "description": "该帧在时间轴上实际呈现的场景设置（接法、滑片、镜像模式等）。成片只跑 setup 一条轨道，因此任何改 setup 的静帧若只写在这里而未进 shots.json，就只是工作台参考——门禁会打印这一差别，不让审查者误以为成片覆盖了它。",
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "connection": { "enum": ["A+C", "A+D", "B+C", "B+D", "A+B", "C+D"] },
+                  "sliderP": { "type": "number", "minimum": 0, "maximum": 1 },
+                  "pathProgress": { "type": "number", "minimum": 0, "maximum": 1 },
+                  "powered": { "type": "boolean" },
+                  "t": { "type": "number", "minimum": 0 },
+                  "currentA": { "type": "number", "minimum": 0 },
+                  "resistanceOhm": { "type": "number", "minimum": 0 },
+                  "timeSeconds": { "type": "number", "minimum": 0 },
+                  "mode": { "enum": ["basic", "manual_swap", "commutator"] },
+                  "reverseMagnetic": { "type": "boolean" },
+                  "reversePower": { "type": "boolean" },
+                  "manualSwap": { "type": "boolean" },
+                  "showB": { "type": "boolean" },
+                  "showI": { "type": "boolean" },
+                  "showF": { "type": "boolean" }
+                }
+              }
             },
-            "description": "可选的时间轴锚点；没有该字段的风险帧只承担静态设计审查"
+            "description": "可选的时间轴锚点：声明该静帧在成片哪个 shot 的哪个进度上出现。没有该字段的风险帧只承担静态设计审查。"
           },
           "approved": {
             "type": "object",

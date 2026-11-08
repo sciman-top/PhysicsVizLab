@@ -325,13 +325,6 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
   font-weight: 700;
 }
 
-.stage-eq {
-  color: var(--muted);
-  font-size: clamp(11px, 1.6cqh, 18px);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
 .joule-canvas {
   display: block;
   width: 100%;
@@ -519,19 +512,7 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
 .wire-figure.compact svg { max-height: 132px; }
 .wire-figure figcaption { color: var(--muted); font-weight: 700; font-size: 0.79rem; }
 .wire-figure.compact figcaption { display: none; }
-.coil-shadow,
-.coil-line,
-.coil-active { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.coil-shadow { stroke: #02070d; stroke-width: 12; opacity: 0.8; }
-.coil-line { stroke: #7e92a9; stroke-width: 5; }
-.coil-active { stroke: #ff7185; stroke-width: 6; filter: drop-shadow(0 0 5px rgba(255, 111, 132, 0.45)); }
-.terminal-line { stroke: #acbbca; stroke-width: 4; fill: none; }
-.terminal-label,
-.slider-label,
-.segment-label { fill: #dce8f4; font-size: 15px; font-weight: 800; }
-.slider-label { fill: var(--warm); }
-.segment-label { fill: #8ea7be; font-size: 12px; font-weight: 600; }
-.slider-line { stroke: var(--warm); stroke-width: 3; }
+
 
 .field { display: grid; gap: 8px; margin-top: 18px; color: var(--muted); font-size: 0.86rem; }
 .field > span:first-child { display: flex; justify-content: space-between; gap: 14px; }

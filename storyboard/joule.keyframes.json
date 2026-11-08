@@ -8,6 +8,27 @@
     {
       "id": "joule-01-start",
       "kind": "start",
+      "anchor": {
+            "shotId": "joule-heat",
+            "progress": 0,
+            "setupOverride": {
+            "t": 0
+            }
+          },
+      "assert": [
+        {
+          "metric": "energy_round",
+          "op": "eq",
+          "value": 0.0,
+          "note": "画面头条读数必须为 0.0 J"
+        },
+        {
+          "metric": "formula_sum_round",
+          "op": "eq",
+          "value": 0.0,
+          "note": "画面公式各项之和必须等于头条读数，而不是另一个数"
+        }
+      ],
       "reason": "起点帧：t=0 时热量为零，离子不振动，电子尚未漂移；读数与公式必须同时为 0。",
       "params": { "t": 0, "currentA": 1, "resistanceOhm": 2 },
       "expect": [
@@ -19,6 +40,13 @@
     {
       "id": "joule-02-phase1-to-phase2",
       "kind": "boundary",
+      "anchor": {
+            "shotId": "joule-heat",
+            "progress": 0.333333333333333,
+            "setupOverride": {
+            "t": 4
+            }
+          },
       "reason": "段落边界帧：t=4 s 时电流由 1 A 跳到 2 A、R 不变。这是 I² 关系的观察点——边界之后的斜率必须明显变陡。",
       "params": { "t": 4, "currentA": 2, "resistanceOhm": 2 },
       "expect": [
@@ -53,6 +81,33 @@
     {
       "id": "joule-05-end",
       "kind": "end",
+      "anchor": {
+            "shotId": "joule-heat",
+            "progress": 1,
+            "setupOverride": {
+            "t": 12
+            }
+          },
+      "assert": [
+        {
+          "metric": "energy_round",
+          "op": "eq",
+          "value": 104.0,
+          "note": "三段程序累加：8 + 32 + 64 = 104 J"
+        },
+        {
+          "metric": "formula_sum_round",
+          "op": "eq",
+          "value": 104.0,
+          "note": "画面打印的三段 I²Rt 之和必须等于头条读数"
+        },
+        {
+          "metric": "energy_j",
+          "op": "eq",
+          "value": 104.0,
+          "note": "模型积分值与画面读数一致（未截断、未跨帧残留）"
+        }
+      ],
       "reason": "终点帧：教学时间耗尽，三段程序累加完毕，读数应为 8+32+64=104 J；末帧不能因时间截断而空转。",
       "params": { "t": 12 },
       "expect": [

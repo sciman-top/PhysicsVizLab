@@ -18,6 +18,7 @@ import {
   loadShotPlan,
   loadStoryboard,
   openRenderScene,
+  resolveAnchors,
   sha256,
   storyboardFrameContractSha256,
 } from './runtime.mjs';
@@ -198,7 +199,15 @@ async function renderScene(browser, baseUrl, scene) {
       // caught here instead of at human review.
       let assertions = { evaluated: [], failures: [] };
       if (frame.assert?.length) {
-        const metrics = await readStageMetrics(page);
+        const { metrics, conflicts } = await readStageMetrics(page, scene);
+        // A metric published by two nodes with different values means an assert
+        // would silently read whichever node was visited last. That is a
+        // contract defect in the stage, not a frame defect, so it fails loudly.
+        if (conflicts.length > 0) {
+          throw new Error(
+            `${scene}/${frame.id}: stage publishes conflicting metric values:\n  ${conflicts.join('\n  ')}`,
+          );
+        }
         assertions = evaluateFrameAssertions(frame, (metric) => resolveMetric(metrics, metric));
         for (const item of assertions.evaluated) {
           const mark = item.ok ? 'ok  ' : 'FAIL';
@@ -248,12 +257,30 @@ async function renderScene(browser, baseUrl, scene) {
     await page.close();
   }
 
+  // The declared anchors must resolve to a picture the film can actually reach.
+  // Artifact-level check: cheap (no extra capture), and catches the case where a
+  // frame's own anchor progress contradicts the state it declares.
+  const anchorInfo = resolveAnchors(shotPlan, scene, board);
   const report = {
     scene,
     title: board.title,
     designIntent: board.designIntent,
     storyboard: file.slice(ROOT.length + 1).replaceAll('\\', '/'),
     frames: results,
+    anchorCoverage: {
+      shotId: anchorInfo.shotId,
+      animaticFrames: anchorInfo.animaticFrames,
+      anchored: anchorInfo.resolved.map((entry) => ({
+        frameId: entry.frameId,
+        kind: entry.kind,
+        at: entry.at,
+        frameIndex: entry.frameIndex,
+        status: results.find((item) => item.id === entry.frameId)?.status ?? 'missing',
+        setupOverrideKeys: entry.overrideKeys,
+      })),
+      unanchored: anchorInfo.unanchored,
+      outsideFilm: anchorInfo.outsideFilm.map((entry) => entry.frameId),
+    },
     summary: {
       total: results.length,
       approved: results.filter((item) => item.status === 'approved').length,
@@ -290,6 +317,10 @@ for (const report of reports) {
     + (summary.rejected ? `, ${summary.rejected} rejected` : '')
     + (summary.stale ? `, ${summary.stale} stale` : ''));
   console.log(`[STORYBOARD] contact sheet: ${report.contactSheet}`);
+  const coverage = report.anchorCoverage;
+  console.log(`[STORYBOARD] anchors: ${coverage.anchored.length}/${report.summary.total} frame(s) on the "${coverage.shotId}" timeline`
+    + (coverage.unanchored.length ? `; review-only: ${coverage.unanchored.join(', ')}` : '')
+    + (coverage.outsideFilm.length ? `; NOT in the film (setup differs from shots.json): ${coverage.outsideFilm.join(', ')}` : ''));
   for (const frame of report.frames) {
     if (frame.status !== 'approved') console.log(`  - ${frame.id} [${frame.kind}] ${frame.status}`);
   }
