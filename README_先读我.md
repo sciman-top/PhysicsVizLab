@@ -1,6 +1,6 @@
 # PhysicsVizLab · 物理动画设计制作实验室
 
-当前版本：`0.4.1`（2026-11-07）
+当前版本：`0.5.0`（2026-11-08）
 
 **核心定位**：面向物理内容作者与技术型动画制作者的代码/合同驱动初中物理动画设计、制作、渲染与优化管线；教师和学科专家参与科学与视觉评审。交互播放器只用于制作预览；离线发行业务已移出当前工程入口。
 
@@ -19,7 +19,13 @@
 
 关键帧必须由同一渲染器、同一资产和同一场景状态生成，不能用 AI 概念图或手绘图代替。未批准或批准已失效的关键帧不得作为正式动画参考；关键帧审查构图、结构、标注、遮挡和信息密度，animatic 再审查节奏、漂移、抽搐和镜头连续性。
 
-当前三段 Animatic 是单轨基线镜头；其他接法、参数极值和模式切换关键帧属于静态风险参考，除非在 `shots.json` 中声明独立 shot/anchor，不会自动进入成片时间轴。
+每张关键帧都要在 `storyboard/shots.json` 的 `anchors` 里声明它在成片时间轴上的位置；`storyboard:render` 会打印三类帧：
+
+- **在成片轨道上**：锚点一致，成片在该帧显示了它；
+- **仅供审查**：未锚定，只是工作台风险参考（当前：`rheo-05/06/07`、`joule-03/04`、`motor-03/04/05`）；
+- **与 shots.json 不同**：帧的 `setupOverride` 改了接法或模式，成片只跑 `setup` 一条轨道，所以它的画面**尚未进入成片**（当前：`rheo-08-end`）。
+
+要让某个风险帧真正进入成片，先扩展 shot 合同（多轨或多 shot），再批准。
 
 ## 核心质量
 
@@ -69,7 +75,7 @@ corepack pnpm export:media
 
 - `src/domain/`：纯函数物理与教学状态。
 - `src/render/`：2D/2.5D/3D 动画表现。
-- `src/runtime/`：教学时钟与场景生命周期。
+- `src/runtime/`：教学时钟、水印可见性存储与场景状态发布（`useStageMetrics` → `storyboard:render` 的断言来源）。
 - `src/contracts/`：scene.json ↔ scene.schema 校验（Ajv）与镜头合同校验。
 - `src/scenes/`：场景组件与 manifest 桥（scene.json → 运行时常量）。
 - `src/ui/fonts/`：自托管字体子集（`tools/fonts/build-subset.py` 生成，勿手改）。

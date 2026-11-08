@@ -1,0 +1,25 @@
+$ vitest run
+
+ RUN  v5.1.0 D:/CODE/PhysicsVizLab
+
+ ✓ src/domain/joule.test.ts (22 tests) 24ms
+ ✓ src/scenes/WireDiagram.test.tsx (7 tests) 48ms
+ ✓ src/ui/Watermark.test.tsx (3 tests) 18ms
+ ✓ src/domain/dc-motor.test.ts (10 tests) 141ms
+ ✓ src/ui/ErrorBoundary.test.tsx (2 tests) 16ms
+ ✓ src/domain/rheostat.test.ts (59 tests) 20ms
+ ✓ src/ui/fonts.test.ts (5 tests) 12ms
+ ✓ src/render/helix.test.ts (6 tests) 21ms
+ ✓ src/domain/easing.test.ts (18 tests) 66ms
+ ✓ src/runtime/teachingClock.test.ts (12 tests) 12ms
+ ✓ src/contracts/shot-plan.test.ts (3 tests) 192ms
+ ✓ src/domain/rheostat-circuit.test.ts (21 tests) 17ms
+ ✓ src/ui/tokens.test.ts (8 tests) 13ms
+ ✓ src/contracts/scene-manifest.test.ts (3 tests) 163ms
+ ✓ src/render/renderEvidence.test.ts (6 tests) 5ms
+
+ Test Files  15 passed (15)
+      Tests  185 passed (185)
+   Start at  00:29:14
+   Duration  761ms (import 48%, tests 34%, transform 11%, worker 6%)
+

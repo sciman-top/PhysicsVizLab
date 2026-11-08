@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.5.0 — 2026-11-08 · 第三轮全面深审（ADR-033）
+
+- **物理与教学缺陷**
+  - 焦耳热：画面打印的每一项 Q = I²R·Δt 改用该段**已流逝**时间，并新增机器断言 `formula_sum_round`；此前段内帧会出现「Q = 6.0 J，公式算得 8.0 J」的自相矛盾。Q–t 曲线改为画到当前采样点，不再在 t=0 就画出整条未来曲线。
+  - 电动机：库仑摩擦停转判定改为沿**当前转向**比较驱动转矩。此前反转电源/反转磁极后 `|drive| ≤ friction` 每过一次零速就判停，教学主张「反转电源即反转转向」在模型里不成立。新增 `dc-motor.behaviour.test.ts` 覆盖反转、无换向器、手动换接。
+  - 变阻器：迁移挑战的正确答案曾与自己的反馈文案矛盾（A+C 被判「移到 B 端」却提示「P 到 A 越长」），现由 `activeSegment` 推导；四格「显示结论」改为逐格给出可核对的因果句。
+  - 变阻器资产：`Upper_Rod` 连续整根穿过滑片本体，现拆为两根带让位间隙的短杆（`Upper_Rod` / `Upper_Rod_Right`），并同步 `rheostat.source.json`、Validator 合同与运行时节点校验。
+- **结构收敛**
+  - `rheostat-circuit.ts` 不再自带一份端子对拓扑：阻值、有效段、路径统一由 `rheostat.ts` 的单一 `TOPOLOGY` 表导出，新增 19 条一致性测试锁死。
+  - 二维回路图删除「随阻值变暗的灯泡」：`calculateRheostat` 是纯端子对模型，从不计算串联分压；同时修正端子标注只写一份坐标、C/D 柱压住滑杆的几何错误。
+  - `Watermark` 从 `ui/` 移到 `render/`，可见性存储移到 `runtime/`，`ui/StageFrame` 不再被渲染层反向依赖（原先形成 `render → ui → render` 环）。
+- **门禁补强**
+  - `shots.json` 新增 `anchors`：静帧必须声明在成片时间轴上的位置，且其自身进度必须与声明一致（一帧容差）。`storyboard:render` 现在会打印「在成片轨道上 / 仅供审查 / 与 shots.json 不同的 setup（未进入成片）」三类帧。
+  - 场景状态改为经 `publishStageMetrics()` 发布快照，`data-*` 只作回退。此前断言读取的是 React 提交瞬间的 DOM，标题节点在水合/替换之间被读到「属性不存在」，正确的帧被判失败。
+  - 字体子集语料新增 `storyboard/*.md`（661 → 766 码位），审查用语与画面用语同步更新时不再漏字。
+  - `useTeachingClock` 重新起步时按 rAF 时间戳增量推进，标签页节流不再让教学时刻落后墙钟。
+  - WebGL 帧循环改为资产就绪后启动（此前 GLB 下载全程空转渲染），`preserveDrawingBuffer` 只在 render-only 采样时开启。
+- **大砍非必要面**
+  - 移出仓库：13 个绕过 `stage-frame` 的单文件 HTML 课件与远程构建截图、5 份静态子代理提示词、3 段无法与 `SHA256_manifest.csv` 对账的旧视频（约 8.2 MB）。全部归档在本地 `_external/`（已 gitignore），Git 历史仍可恢复。
+  - 删除 9 条死 CSS 选择器与 4 个未被任何渲染器使用的颜色令牌。
+
 ## 0.4.1 — 2026-11-07
 
 - Fixed the four-panel/observe wire diagram drawing the default A+C connection as a C+D short circuit and B+D as A+D: terminal routing is now a strict per-terminal lookup (`terminalAnchors`), and the diagram's resistance/effective segment come from `calculateRheostat` instead of a re-implemented formula (ADR-032).

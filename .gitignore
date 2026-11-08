@@ -47,3 +47,9 @@ deliverables/releases/*/
 
 # Filmstrips are review aids rebuilt from the animatic in ~0.2 s.
 storyboard/filmstrips/
+
+# Local archive for material that must leave the repository but not the machine:
+# unmatchable reference loops and superseded one-off deliverables. Keeping it
+# inside the workspace and out of Git means "remove from the tree" never means
+# "delete the user's files" (AGENTS.md D: user originals are never destroyed).
+_external/

@@ -1,0 +1,31 @@
+$ vitest run
+
+ RUN  v5.1.0 D:/CODE/PhysicsVizLab
+
+ ✓ src/domain/rheostat.test.ts (59 tests) 30ms
+ ✓ src/ui/fonts.test.ts (5 tests) 19ms
+ ✓ src/render/helix.test.ts (6 tests) 50ms
+ ✓ src/render/Watermark.test.tsx (3 tests) 19ms
+ ✓ src/scenes/WireDiagram.test.tsx (8 tests) 67ms
+ ✓ src/contracts/shot-plan.test.ts (3 tests) 443ms
+   ✓ animation production contracts (3)
+     ✓ uses one 16:9 stage for every scene 326ms
+ ✓ src/domain/dc-motor.test.ts (10 tests) 424ms
+ ✓ src/runtime/teachingClock.test.ts (12 tests) 12ms
+ ✓ src/domain/rheostat-circuit.test.ts (21 tests) 19ms
+ ✓ src/domain/joule.test.ts (22 tests) 62ms
+ ✓ src/ui/ErrorBoundary.test.tsx (2 tests) 41ms
+ ✓ src/ui/tokens.test.ts (8 tests) 14ms
+ ✓ src/domain/easing.test.ts (18 tests) 218ms
+ ✓ src/render/renderEvidence.test.ts (6 tests) 8ms
+ ✓ src/domain/dc-motor.behaviour.test.ts (4 tests) 964ms
+   ✓ dc motor honours the workbench controls (4)
+     ✓ reverses the direction of rotation when the poles are reversed 324ms
+     ✓ does not revolve like a commutated machine without a commutator 398ms
+ ✓ src/contracts/scene-manifest.test.ts (3 tests) 557ms
+
+ Test Files  16 passed (16)
+      Tests  190 passed (190)
+   Start at  01:55:31
+   Duration  3.12s (tests 43%, import 28%, transform 25%, worker 4%)
+

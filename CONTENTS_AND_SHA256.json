@@ -3,9 +3,9 @@
   "scope": [
     "references"
   ],
-  "generatedAt": "2026-11-07T12:11:57.168Z",
+  "generatedAt": "2026-11-07T17:38:48.039Z",
   "note": "Read-only user reference material only. Project sources and generated media are protected by Git, not by this manifest; see docs/07.",
-  "numberFilesExcludingManifest": 56,
+  "numberFilesExcludingManifest": 53,
   "files": [
     {
       "file": "references/legacy/变阻器.html",
@@ -221,21 +221,6 @@
       "file": "references/rheostat-v2-full/07_原始附件/16.4变阻器（王耀强）.pdf",
       "bytes": 8786067,
       "sha256": "7c4880d08c9e95ec878c7e5d23bef1b3eaa084d8ea1f375def4ed5af6538719f"
-    },
-    {
-      "file": "references/rheostat-v2-full/07_原始附件/媒体1.mp4",
-      "bytes": 4354868,
-      "sha256": "37feb06bc3d9270f83e92c8adaa364f25fbeddb056b0fc60d853f1eb8613c153"
-    },
-    {
-      "file": "references/rheostat-v2-full/07_原始附件/媒体2.mp4",
-      "bytes": 1918741,
-      "sha256": "30a9c69e84d530d71eebda6345cdc95b6799ebcabbc742b5333cc28b00096b3c"
-    },
-    {
-      "file": "references/rheostat-v2-full/07_原始附件/媒体3.mp4",
-      "bytes": 1980134,
-      "sha256": "a64e2270db93574cbcb08759203aaa6f066ce2c4d2a63befeb3c076a366cab7e"
     },
     {
       "file": "references/rheostat-v2-full/README_请先阅读.md",
