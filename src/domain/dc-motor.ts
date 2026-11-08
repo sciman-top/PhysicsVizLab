@@ -107,13 +107,21 @@ function appliedTorque(
 }
 
 function step(state: { theta: number; omega: number }, options: Required<MotorOptions>, deltaSeconds = STEP_SECONDS): void {
-  const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
   const current = currentDirection(state.theta, options);
+  const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
   const driveTorque = K_DRIVE * Math.sin(state.theta) * magneticDirection * current;
   const torque = appliedTorque(state.theta, state.omega, current, options);
 
   const nextOmega = state.omega + torque * deltaSeconds;
-  const stopped = state.omega !== 0 && Math.sign(nextOmega) !== Math.sign(state.omega) && Math.abs(driveTorque) <= COULOMB_FRICTION;
+  // Coulomb friction must be compared against the drive torque *in the
+  // direction the rotor is already turning*. The previous test compared the raw
+  // signed drive torque with the friction magnitude, so reversing the supply
+  // (`reversePower`, or a manual swap) made the drive torque negative and
+  // `|drive| <= friction` stopped the rotor at every crossing of zero speed —
+  // i.e. the teaching claim "reversing the supply reverses the rotation"
+  // silently degraded into "the rotor stops".
+  const driveAlongRotation = Math.sign(state.omega) === 0 ? Math.abs(driveTorque) : Math.sign(state.omega) * driveTorque;
+  const stopped = state.omega !== 0 && Math.sign(nextOmega) !== Math.sign(state.omega) && driveAlongRotation <= COULOMB_FRICTION;
   state.omega = stopped ? 0 : nextOmega;
   // omega === 0 contributes a zero increment; integrating it would be a no-op.
   if (state.omega !== 0) state.theta = normalizeAngle(state.theta + state.omega * deltaSeconds);

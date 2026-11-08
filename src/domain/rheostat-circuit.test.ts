@@ -1,5 +1,38 @@
 import { describe, expect, it } from 'vitest';
+import { calculateRheostat, RHEOSTAT_CONNECTIONS } from './rheostat';
 import { DEFAULT_ROD_OHM, evaluateRheostatCircuit } from './rheostat-circuit';
+
+describe('one topology source for the ideal and the powered model', () => {
+  // Before this guard, `rheostat.ts` and `rheostat-circuit.ts` each derived the
+  // terminal-pair topology independently. They agreed numerically, so no test
+  // could fail while one of them was edited — which is exactly the drift
+  // docs/02 forbids. The powered model must now be the ideal model plus losses.
+  const positions = [0, 0.001, 0.25, 0.5, 0.75, 0.999, 1];
+
+  it.each(RHEOSTAT_CONNECTIONS)('%s: powered wire resistance equals the ideal effective resistance', (connection) => {
+    for (const sliderP of positions) {
+      const ideal = calculateRheostat(connection, sliderP, 20);
+      const powered = evaluateRheostatCircuit(connection, sliderP, 20);
+      expect(powered.wireResistanceOhm).toBe(ideal.effectiveResistanceOhm);
+      expect(powered.activeWireSegment).toBe(ideal.activeSegment);
+    }
+  });
+
+  it.each(RHEOSTAT_CONNECTIONS)('%s: total resistance adds the rod only where the rod is in circuit', (connection) => {
+    for (const sliderP of positions) {
+      const ideal = calculateRheostat(connection, sliderP, 20);
+      const powered = evaluateRheostatCircuit(connection, sliderP, 20);
+      const expectsRod = connection !== 'A+B';
+      const expected = ideal.effectiveResistanceOhm + (expectsRod ? DEFAULT_ROD_OHM : 0);
+      expect(powered.totalResistanceOhm).toBeCloseTo(expected, 12);
+    }
+  });
+
+  it('rejects a connection string that is not in the declared set', () => {
+    expect(() => calculateRheostat('A+Z' as never, 0.5, 20)).toThrow(/Unsupported connection/);
+    expect(() => evaluateRheostatCircuit('A+Z' as never, 0.5, 20)).toThrow(/Unsupported connection/);
+  });
+});
 
 describe('ideal rheostat terminal-pair circuit', () => {
   it('matches the AP and BP resistance model for the four slider-dependent pairs', () => {

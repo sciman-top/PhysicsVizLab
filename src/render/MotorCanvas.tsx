@@ -771,7 +771,7 @@ export function MotorCanvas({
       data-theta={state.theta.toFixed(6)}
       data-omega={state.omega.toFixed(6)}
       data-torque={state.torque.toFixed(6)}
-      data-time-seconds={state.timeSeconds.toFixed(2)}
+      data-time-seconds={state.timeSeconds.toFixed(6)}
     />
   );
 }

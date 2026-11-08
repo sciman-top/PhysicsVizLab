@@ -51,8 +51,8 @@ describe('WireDiagram rendering', () => {
     const html = renderToString(
       <WireDiagram connection="B+D" sliderP={0.4} rMaxOhm={20} />,
     );
-    // Wire 2 runs from the bulb to terminal 1 = B(408, 70).
-    expect(html).toContain('M 91 82 H 115 V 70 H 408');
+    // Wire 1 in the two-terminal loop runs from the battery to terminal 1 = B.
+    expect(html).toContain('M 36 169 H 20 V 70 H 408');
   });
 
   it('reports the C+D short-circuit warning only for C+D', () => {
@@ -63,17 +63,26 @@ describe('WireDiagram rendering', () => {
     expect(ab).not.toContain('短接警示');
   });
 
-  it('keeps the bulb and formula in full mode (observe stage)', () => {
+  it('draws only the two-terminal loop in full mode (no bulb, no unmodelled divider)', () => {
     const html = renderToString(
       <WireDiagram connection="A+C" sliderP={0.5} rMaxOhm={20} />,
     );
-    expect(html).toContain('data-part="bulb"');
     expect(html).toContain('data-part="circuit"');
-    expect(html).toContain('bulb-glow-');
+    // A bulb whose brightness followed R would assert a series divider that
+    // `calculateRheostat` never computes (it is a pure terminal-pair model).
+    expect(html).not.toContain('data-part="bulb"');
+    expect(html).not.toContain('bulb-glow-');
     expect(html).toContain('R ≈ 10.0 Ω');
   });
 
-  it('drops the bulb, circuit and formula in compact mode (four-panel contract)', () => {
+  it('labels every terminal from the one position table', () => {
+    const html = renderToString(<WireDiagram connection="A+C" sliderP={0.5} rMaxOhm={20} />);
+    for (const terminal of ['A', 'B', 'C', 'D']) {
+      expect(html).toContain(`data-terminal="${terminal}"`);
+    }
+  });
+
+  it('drops the circuit and formula in compact mode (four-panel contract)', () => {
     const html = renderToString(
       <WireDiagram connection="A+C" sliderP={0.5} rMaxOhm={20} compact />,
     );
@@ -81,7 +90,6 @@ describe('WireDiagram rendering', () => {
     expect(html).toContain('data-testid="active-wire-A+C"');
     expect(html).not.toContain('data-part="bulb"');
     expect(html).not.toContain('data-part="circuit"');
-    expect(html).not.toContain('bulb-glow-');
     // The four-panel card header already shows the resistance; no formula line.
     expect(html).not.toContain('R ≈');
   });

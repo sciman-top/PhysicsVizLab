@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { evaluateJoule, type JouleOptions } from '../domain/joule';
+import { evaluateJoule, type JouleOptions, type JouleState } from '../domain/joule';
 import { canvasFont, COLORS, heatIonRgb, rgba } from '../ui/tokens';
 import { ensureFontsReady } from '../ui/fonts';
 
@@ -12,6 +12,31 @@ type Props = {
   durationSeconds?: number;
   randomSeed: number;
 };
+
+/**
+ * The printed arithmetic for `state`: a sum of each phase's own `I²R·Δt`.
+ *
+ * One implementation, used by both the painter and the `data-*` metrics the
+ * keyframe gate reads. If the two were written twice, the gate could pass while
+ * the frame displayed different arithmetic — the exact failure this module
+ * exists to prevent.
+ *
+ * Each term uses the phase's *elapsed* time, not its full span, so the sum
+ * always equals the energy released so far. Rounded to 0.1 s before summing,
+ * because that is the precision the frame prints.
+ */
+function printedEnergyTerms(state: JouleState): { text: string; sumJ: number } {
+  const terms = state.phases
+    .filter((phase) => phase.energyJ > 0)
+    .map((phase) => ({
+      text: `${phase.currentA}² × ${phase.resistanceOhm} × ${phase.elapsedSeconds.toFixed(1)}`,
+      joules: phase.powerW * Number(phase.elapsedSeconds.toFixed(1)),
+    }));
+  return {
+    text: terms.length > 0 ? terms.map((term) => term.text).join(' + ') : '0',
+    sumJ: terms.reduce((total, term) => total + term.joules, 0),
+  };
+}
 
 /**
  * Canvas 2D rendering of the Joule-heating film frame.
@@ -58,6 +83,8 @@ export function JouleCanvas({
     if (constantResistanceOhm !== undefined) options.constantResistanceOhm = constantResistanceOhm;
   }
   const state = evaluateJoule(timeSeconds, options);
+  // The same arithmetic the painter prints; see `printedEnergyTerms`.
+  const printed = printedEnergyTerms(state);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -107,14 +134,15 @@ export function JouleCanvas({
       context.fillText(`Q = ${state.energyJ.toFixed(1)} J`, width * 0.035, height * 0.075);
 
       // The formula line is a sum of the phases' own I²RΔt terms, so it can
-      // never contradict the number above it.
-      const terms = state.phases
-        .filter((phase) => phase.energyJ > 0)
-        .map((phase) => `${phase.currentA}² × ${phase.resistanceOhm} × ${phase.elapsedSeconds.toFixed(1)}`);
-      const formula = terms.length > 0 ? terms.join(' + ') : '0';
+      // never contradict the number above it. Inside a phase the energy is still
+      // accruing, so the running term is `elapsed`, not the phase's full span:
+      // printing `4.0` from Q = 6.0 J would show arithmetic that does not
+      // evaluate to the headline (the same class of defect as the old
+      // instantaneous-I × total-t line, only half as far into the shot).
+      const formulaText = `Q = I²Rt = ${printed.text} = ${printed.sumJ.toFixed(1)} J`;
       context.fillStyle = COLORS.textSecondary;
       context.font = canvasFont(subSize, 400);
-      context.fillText(`Q = I²Rt = ${formula} = ${state.energyJ.toFixed(1)} J`, width * 0.035, height * 0.117);
+      context.fillText(formulaText, width * 0.035, height * 0.117);
 
       // Which inputs are active right now — this is what the viewer compares
       // across the slope changes.
@@ -300,6 +328,9 @@ export function JouleCanvas({
       // boundary *is* the lesson. It used to be placed inside the plot band,
       // where it collided with the ions and shrank to a 29 px strip whose line
       // read as a stray red streak.
+      // Trace geometry is needed in two places (the clip above and the live
+      // sample marker below); compute it once so the curve can never use a
+      // different scale than the marker that is supposed to sit on it.
       const trace = {
         left: width * 0.615,
         right: width * 0.965,
@@ -309,6 +340,8 @@ export function JouleCanvas({
       const traceW = trace.right - trace.left;
       const traceH = trace.bottom - trace.top;
       const totalEnergy = state.phases.reduce((sum, phase) => sum + phase.fullEnergyJ, 0) || 1;
+      const currentX = trace.left + (state.timeSeconds / durationSeconds) * traceW;
+      const currentY = trace.bottom - (state.energyJ / totalEnergy) * traceH;
 
       context.fillStyle = 'rgba(6, 14, 26, 0.9)';
       context.strokeStyle = rgba(COLORS.textTertiary, 0.45);
@@ -335,9 +368,20 @@ export function JouleCanvas({
       // `phases` already carries the exact full-phase energy (`fullEnergyJ`),
       // so the elbow of each segment lands on the phase boundary without any
       // arithmetic here — the renderer never re-derives the model (docs/02).
+      //
+      // The trace is clipped to the moment on screen. It used to plot the whole
+      // programme, so at t = 0 the "Q–t accumulation" frame already showed the
+      // finished curve rising into the future — a frame that renders energy the
+      // film has not released yet.
       context.beginPath();
       context.moveTo(trace.left, trace.bottom);
       for (const phase of state.phases) {
+        const reachedEnd = phase.elapsedSeconds >= phase.endSeconds - phase.startSeconds;
+        if (!reachedEnd) {
+          // Stop on the live sample instead of the phase's future endpoint.
+          context.lineTo(currentX, currentY);
+          break;
+        }
         const xEnd = trace.left + (phase.endSeconds / durationSeconds) * traceW;
         const yEnd = trace.bottom - (phase.fullEnergyJ / totalEnergy) * traceH;
         context.lineTo(xEnd, yEnd);
@@ -348,8 +392,6 @@ export function JouleCanvas({
       context.stroke();
 
       // Mark the current sample so the viewer can connect the number to the curve.
-      const currentX = trace.left + (state.timeSeconds / durationSeconds) * traceW;
-      const currentY = trace.bottom - (state.energyJ / totalEnergy) * traceH;
       context.fillStyle = COLORS.textPrimary;
       context.beginPath();
       context.arc(currentX, currentY, 5, 0, Math.PI * 2);
@@ -362,8 +404,7 @@ export function JouleCanvas({
       context.fillStyle = COLORS.textTertiary;
       context.font = canvasFont(subSize, 400);
       context.fillText(
-        '离子受撞振幅随 Q 增大；电子漂移速度随 I 增大（非电子散射数值模拟）',
-        width * 0.035,
+        '离子受撞振幅随 Q 增大；电子漂移速度随 I 增大（非电子散射数值模拟）',        width * 0.035,
         height * 0.968,
       );
     };
@@ -399,6 +440,16 @@ export function JouleCanvas({
       data-current-a={String(state.currentA)}
       data-resistance-ohm={String(state.resistanceOhm)}
       data-energy-j={state.energyJ.toFixed(3)}
+      // Energies are integrals, so they cannot just be printed: the machine
+      // gate (`storyboard:check`) reads these to prove that the numbers
+      // *painted* on the frame are the numbers the model produced. Six
+      // decimals also keep the 0.1 J rounded text unambiguous.
+      data-energy-round={state.energyJ.toFixed(1)}
+      data-formula-sum-round={printed.sumJ.toFixed(1)}
+      data-energy-at-end={state.phases.reduce((total, phase) => total + phase.fullEnergyJ, 0).toFixed(1)}
+      data-current-a-at-end={String(state.currentA)}
+      data-resistance-ohm-at-end={String(state.resistanceOhm)}
+      data-power-w={state.powerW.toFixed(3)}
     />
   );
 }

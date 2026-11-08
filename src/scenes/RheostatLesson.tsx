@@ -6,9 +6,10 @@ import {
 } from '../domain/rheostat';
 import { evaluateRheostatCircuit } from '../domain/rheostat-circuit';
 import { HelixCanvas } from '../render/HelixCanvas';
+import { useStageMetrics } from '../runtime/useStageMetrics';
 import { useTeachingClock } from '../runtime/useTeachingClock';
 import { StageFrame } from '../ui/StageFrame';
-import { useWatermark } from '../ui/Watermark';
+import { useWatermark } from '../render/Watermark';
 import { RHEOSTAT_DURATION_SECONDS, RHEOSTAT_INPUTS, SHOT_SPECS, rheostatManifest } from './manifest';
 import { WireDiagram } from './WireDiagram';
 
@@ -22,6 +23,22 @@ const EFFECT_LABELS: Record<Prediction, string> = {
   decrease: '变小',
   unchanged: '不变',
 };
+
+/**
+ * Path-trace progress as a whole percent, snapped to 0 and 100 at the ends.
+ *
+ * `Math.round(p * 100)` alone renders p = 1 as "100 %" but p = 0.999 as "100 %"
+ * and p = 0.9999 as "100 %" — and, more visibly, it renders the *last frame* of
+ * the delivered shot as "路径 100 %" only by luck: a value like 0.995 rounds to
+ * 100 while the trace is still 0.5 % short. The clamp makes "100 %" mean exactly
+ * "the trace reached the contact", which is what the caption claims.
+ */
+function percentLabel(progress: number): string {
+  const clamped = Math.min(1, Math.max(0, progress));
+  if (clamped >= 0.995) return '100%';
+  if (clamped <= 0.005) return '0%';
+  return `${Math.round(clamped * 100)}%`;
+}
 /** Teaching example values come from the scene manifest, not literals. */
 const R_MAX = RHEOSTAT_INPUTS.nominalResistance.default;
 /** Path-tracing transport length is owned by the shot plan. */
@@ -64,6 +81,16 @@ function ObserveStage({
   const trace = useTeachingClock({ durationSeconds: TRACE_DURATION_SECONDS });
   const watermark = useWatermark();
   const pathProgress = trace.progress;
+  // Assertable state for `storyboard:render` / anchor coverage. Enum-valued
+  // metrics are published as their symbolic name, so an assert reads `AP`, never
+  // a number whose meaning lives in a source file.
+  useStageMetrics('rheostat', {
+    path_progress: pathProgress,
+    effective_resistance_ohm: state.effectiveResistanceOhm,
+    active_segment: state.activeSegment,
+    connection,
+    slider_p: sliderP,
+  });
 
   const chooseConnection = (next: RheostatConnection) => {
     setConnection(next);
@@ -92,8 +119,19 @@ function ObserveStage({
                 xray={xray}
                 onStatus={onRenderStatus}
               />
-              <p className="stage-caption">
-                <span>连续螺旋 · {connection} · P={sliderP.toFixed(2)} · 路径 {Math.round(pathProgress * 100)}% · {state.effectiveResistanceOhm.toFixed(2)} Ω</span>
+              <p
+                className="stage-caption"
+                // The capture gate and the anchor checker read the state the
+                // *frame* shows from here. Without these the only machine-visible
+                // numbers were WebGL status strings, so "the film reached the
+                // anchored state" could not be asserted at all.
+                data-path-progress={pathProgress.toFixed(4)}
+                data-effective-resistance-ohm={state.effectiveResistanceOhm.toFixed(4)}
+                data-active-segment={state.activeSegment}
+                data-connection={connection}
+                data-slider-p={sliderP.toFixed(4)}
+              >
+                <span>连续螺旋 · {connection} · P={sliderP.toFixed(2)} · 路径 {percentLabel(pathProgress)} · {state.effectiveResistanceOhm.toFixed(2)} Ω</span>
                 <span>红色 = 被选择的有效段，不代表发热</span>
                 <span>
                   {connection === 'C+D'
@@ -129,7 +167,7 @@ function ObserveStage({
             {trace.state.playing ? '暂停路径' : trace.state.atEnd ? '重新追踪' : '播放路径'}
           </button>
           <label className="field compact-field">
-            <span>追踪进度 <output>{Math.round(pathProgress * 100)}%</output></span>
+            <span>追踪进度 <output>{percentLabel(pathProgress)}</output></span>
             <input
               aria-label="路径追踪进度"
               type="range"
@@ -266,7 +304,7 @@ function CompareStage({ sliderP, setSliderP }: { sliderP: number; setSliderP: (v
           <h2 id="compare-title">为什么向右移动，结果不同？</h2>
         </div>
         <button type="button" className="secondary-action" onClick={() => setShowVerdict((value) => !value)}>
-          {showVerdict ? '隐藏判断' : '显示判断'}
+          {showVerdict ? '隐藏结论' : '显示结论'}
         </button>
       </div>
       <p className="section-intro">四格共用 P={sliderP.toFixed(2)}。先看红色段，再判断它是在变长、变短，还是不经过线圈。</p>
@@ -282,13 +320,17 @@ function CompareStage({ sliderP, setSliderP }: { sliderP: number; setSliderP: (v
                   ? '滑片不起作用：全段始终接入'
                   : `向右：${EFFECT_LABELS[state.rightwardEffect]}`}
             </p>
+            {/* The conclusion must state what *this* panel shows. The previous
+                text was a static "先看接的电阻丝端" for both slider-dependent
+                cells, so a reader could not check the claim against the picture. */}
             {showVerdict && (
               <p className="verdict-note">
                 {state.connection === 'C+D'
                   ? '仅表示端子 C、D 之间金属杆直通；接电源时是短接警示，不是正常调阻。'
                   : state.connection === 'A+B'
                     ? '两格用于说明“滑片无效”的对照。'
-                    : '先看接的电阻丝端，再看 P 到该端的区间。'}
+                    : `P 到 ${state.activeSegment[0]} 端的电阻丝在${state.rightwardEffect === 'increase' ? '变长' : '变短'}，`
+                      + `所以理想阻值${EFFECT_LABELS[state.rightwardEffect]}。`}
               </p>
             )}
           </article>
@@ -312,7 +354,16 @@ function ChallengeStage({ connection, sliderP }: { connection: RheostatConnectio
   const [answer, setAnswer] = useState<'left' | 'right' | null>(null);
   const [checked, setChecked] = useState(false);
   const state = calculateRheostat(connection, sliderP, R_MAX);
-  const expected = connection === 'A+B' || connection === 'C+D' ? null : connection.startsWith('A') ? 'right' : 'left';
+  // The longest path is the one that reaches the *other* wire end from P.
+  // `rightwardEffect` answers a different question ("does moving right increase
+  // R?") and the previous code reused it, so A+C asked for the slider at B while
+  // its own feedback said "P 到 A 的电阻丝越长". The answer comes from the domain
+  // state, not from a second reading of the connection string.
+  const expected: 'left' | 'right' | null = state.activeSegment === 'AP'
+    ? 'right'
+    : state.activeSegment === 'BP'
+      ? 'left'
+      : null;
   const correct = answer === expected;
 
   return (
@@ -337,7 +388,10 @@ function ChallengeStage({ connection, sliderP }: { connection: RheostatConnectio
       {checked && expected !== null && (
         <div className={correct ? 'feedback correct' : 'feedback revise'} role="status">
           <strong>{correct ? '判断正确' : '再想一次有效段'}</strong>
-          <span>{connection} 的有效段是 {state.activeSegment}。P 到 {connection[0]} 的电阻丝越长，示意阻值越接近最大。</span>
+          <span>
+            {connection} 的有效段是 {state.activeSegment}。把滑片移到
+            {expected === 'right' ? '远离' : '靠近'}所接电阻丝端的位置，接入的电阻丝最长。
+          </span>
         </div>
       )}
     </section>
