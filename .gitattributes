@@ -10,3 +10,15 @@
 *.webm binary
 *.zip binary
 *.woff2 binary
+
+# 用户原始资料必须逐字节保持原样。
+#
+# AGENTS.md 把 `references/` 定为只读原始资料，其完整性由
+# `CONTENTS_AND_SHA256.json` 与 `references/rheostat-v2-full/SHA256_manifest.csv`
+# 的 SHA256 约束。`* text=auto eol=lf` 会在 checkout 时改写其中带 CRLF 的文本
+# 文件，于是干净克隆的 `pnpm verify:integrity` 失败（2026-11-08 复制品重放实测：
+# 10 个 CSV/JSON/HTML/TXT 文件字节被改，20045 → 19419 等）。
+#
+# "只读资料"的含义是字节不变，因此这里对整棵参考资料树关闭所有转换。
+references/** -text -eol -diff
+
