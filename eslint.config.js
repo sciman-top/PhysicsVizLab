@@ -10,6 +10,16 @@ export default tseslint.config(
   // `files` entry, so linting it produced 97 `no-undef` errors for code the
   // repository does not own. Keep this list aligned with `.gitignore`.
   {
+    // Keep this list aligned with `.gitignore`: anything the repository refuses to
+    // version is not repository source, and linting it turns someone else's
+    // scratch file into a red gate.
+    //
+    // This has now bitten twice. ADR-035 recorded `_external/` producing 97
+    // `no-undef` errors for a mid-session backup. Measured again 2026-11-08: a
+    // gitignored `tools/test-poses.mjs` from a parallel session — a one-off
+    // Playwright probe that talks to the page's global `THREE` — produced 8
+    // `no-undef` errors. Either the ignores track `.gitignore` or the gate
+    // reports on files nobody owns.
     ignores: [
       'dist/',
       'node_modules/',
@@ -20,6 +30,9 @@ export default tseslint.config(
       'playwright-report/',
       'test-results/',
       'coverage/',
+      // Gitignored scratch: single-file-HTML probes and their screenshots.
+      'tools/test-poses.mjs',
+      'deliverables/test-pose-*.png',
     ],
   },
   { files: ['tools/**/*.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
