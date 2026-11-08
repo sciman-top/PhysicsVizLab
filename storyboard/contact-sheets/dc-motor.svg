@@ -16,14 +16,18 @@
         <text x="562" y="163" fill="#eef4fb" font-size="17" font-weight="700">motor-02-commutator-gap</text>
         <text x="562" y="184" fill="#7ee8c5" font-size="13">reversal · pending · 1920×1080</text>
         <image x="562" y="194" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-02-commutator-gap.png"/>
-        <text x="562" y="481" fill="#adc0d5" font-size="13">换向证据帧：新动力学在 t≈1.63 s 首次进入换向中性区（COMMUTATOR_DEAD_ZO</text><text x="562" y="498" fill="#adc0d5" font-size="13">NE），电流方向翻转。这是本镜头存在的理由——此前基线模型 12 秒只转 0.2 圈</text><text x="562" y="515" fill="#adc0d5" font-size="13">，从未进入中性区，本帧只能记录『未覆盖』；现在它必须真的显示 I 翻转。</text>
+        <text x="562" y="481" fill="#adc0d5" font-size="13">换向证据帧：t = 2.05 s 是成片里第一个换向中性区（COMMUTATOR_DEAD_ZONE</text><text x="562" y="498" fill="#adc0d5" font-size="13">，|sin θ| &lt; 0.12），电流方向在此刻为 0，随后翻转为 −1。这是本镜头存在的</text><text x="562" y="515" fill="#adc0d5" font-size="13">理由。
+
+时间点由断言改写而来：原值 1.63 s 是旧摩擦常数下的死区时刻，把库…</text>
       </g>
       <g>
         <rect x="1066" y="140" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>
         <text x="1084" y="163" fill="#eef4fb" font-size="17" font-weight="700">motor-03-no-commutator-balance</text>
         <text x="1084" y="184" fill="#7ee8c5" font-size="13">explanation · pending · 1920×1080</text>
         <image x="1084" y="194" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-03-no-commutator-balance.png"/>
-        <text x="1084" y="481" fill="#adc0d5" font-size="13">无换向器对照帧：同一 t 下与 motor-02 对照，说明没有换向器时电流方向不再</text><text x="1084" y="498" fill="#adc0d5" font-size="13">翻转。风险：本模型在 basic 模式下仍会持续同向驱动，不会自然停摆，因此本</text><text x="1084" y="515" fill="#adc0d5" font-size="13">帧只证明『电流不翻转』，不证明『停转』——停摆需要另立动力学合同。</text>
+        <text x="1084" y="481" fill="#adc0d5" font-size="13">无换向器对照帧：同一 t 下与 motor-02 对照，说明没有换向器时电流方向不再</text><text x="1084" y="498" fill="#adc0d5" font-size="13">翻转。
+
+本帧只证明电流方向不翻转。会停转由 12 秒尺度的动力学承担，不是</text><text x="1084" y="515" fill="#adc0d5" font-size="13">单帧能证明的：库仑摩擦本轮从 0.002 提到 0.4 后，basic 模式在 t = 6.25 s…</text>
       </g>
       <g>
         <rect x="22" y="556" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>

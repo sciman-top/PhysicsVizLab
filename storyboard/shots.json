@@ -96,7 +96,7 @@
       ],
       "anchors": [
         { "frameId": "motor-01-start", "at": 0 },
-        { "frameId": "motor-02-commutator-gap", "at": 0.1358 },
+        { "frameId": "motor-02-commutator-gap", "at": 0.1705 },
         { "frameId": "motor-06-end", "at": 1 }
       ]
     }

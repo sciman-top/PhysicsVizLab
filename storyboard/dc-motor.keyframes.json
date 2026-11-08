@@ -34,14 +34,14 @@
       "kind": "reversal",
       "anchor": {
             "shotId": "motor-rotation",
-            "progress": 0.135833333333333,
+            "progress": 0.170454545454545,
             "setupOverride": {
-            "timeSeconds": 1.63
+            "timeSeconds": 2.05
             }
           },
-      "reason": "换向证据帧：新动力学在 t≈1.63 s 首次进入换向中性区（COMMUTATOR_DEAD_ZONE），电流方向翻转。这是本镜头存在的理由——此前基线模型 12 秒只转 0.2 圈，从未进入中性区，本帧只能记录『未覆盖』；现在它必须真的显示 I 翻转。",
+      "reason": "换向证据帧：t = 2.05 s 是成片里第一个换向中性区（COMMUTATOR_DEAD_ZONE，|sin θ| < 0.12），电流方向在此刻为 0，随后翻转为 −1。这是本镜头存在的理由。\n\n时间点由断言改写而来：原值 1.63 s 是旧摩擦常数下的死区时刻，把库仑摩擦从 0.002 提到 0.4（让『无换向器会停转』在 12 秒内真的成立）后，转子加速变慢，2.05 s 才是第一个中性区——1.63 s 时电流仍是 +1。断言当场抓到这一点，而不是让一帧名叫『换向间隙』却看不到间隙。",
       "params": {
-        "timeSeconds": 1.63,
+        "timeSeconds": 2.05,
         "mode": "commutator",
         "showI": true
       },
@@ -60,9 +60,9 @@
         {
           "metric": "theta",
           "op": "close",
-          "value": -0.1144,
+          "value": -0.1132,
           "tolerance": 0.01,
-          "note": "t=1.63 的转子相位（死区为 |sin θ| < 0.12）"
+          "note": "t=2.05 的转子相位，落在死区 |sin θ| < 0.12 内"
         },
         {
           "metric": "omega",
@@ -75,7 +75,7 @@
     {
       "id": "motor-03-no-commutator-balance",
       "kind": "explanation",
-      "reason": "无换向器对照帧：同一 t 下与 motor-02 对照，说明没有换向器时电流方向不再翻转。风险：本模型在 basic 模式下仍会持续同向驱动，不会自然停摆，因此本帧只证明『电流不翻转』，不证明『停转』——停摆需要另立动力学合同。",
+      "reason": "无换向器对照帧：同一 t 下与 motor-02 对照，说明没有换向器时电流方向不再翻转。\n\n本帧只证明电流方向不翻转。会停转由 12 秒尺度的动力学承担，不是单帧能证明的：库仑摩擦本轮从 0.002 提到 0.4 后，basic 模式在 t = 6.25 s 停住并保持到片尾（theta 恒为 0.01848 rad），该主张由 dc-motor.behaviour.test.ts 的 comes-to-rest 用例断言；此处刻意不重复声明，避免用一张停在 1/3 处的图去冒充它。",
       "params": {
         "timeSeconds": 1.63,
         "mode": "basic",
@@ -84,7 +84,7 @@
       },
       "expect": [
         "同一 t 下 I 方向与 motor-02 相反（basic 模式不翻转）",
-        "明确本帧不解释停转，只解释电流方向",
+        "明确本帧不解释停转，只解释电流方向（停转由行为测试覆盖）",
         "B/I/F 三组箭头仍完整可见"
       ],
       "assert": [

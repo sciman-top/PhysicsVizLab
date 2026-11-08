@@ -53,7 +53,29 @@ const STEP_SECONDS = 1 / 240;
 const K_DRIVE = 1.2;
 const K_EMF = 0.02;
 const VISCOUS_DAMPING = 0.01;
-const COULOMB_FRICTION = 0.002;
+/**
+ * Coulomb friction, and why it is 0.4 rather than 0.002.
+ *
+ * docs/03 and the workbench's own "模型边界" text both say **无换向器会在某一姿态
+ * 停转**. With 0.002 that sentence was false: measured 2026-11-08, the basic
+ * (no-commutator) mode crosses zero angular speed 5 times in the 12 s shot,
+ * oscillates between −1.48 and +1.53 rad/s, and is still moving at
+ * ω = −1.28 rad/s on the last frame. At 60 s it is still swinging. It never
+ * rests, so the one thing the mode exists to show never appears on screen.
+ *
+ * The old behaviour test could not catch this: it asserted only
+ * `|basic rotation| < commutated / 4`, and a slow oscillation satisfies that
+ * while never stopping.
+ *
+ * Raising friction to 0.4 makes the claim literally true — the rotor comes to
+ * rest at 3.30 s and stays at θ = 0.018 rad through the end of the shot — while
+ * the commutated machine still turns 4.2 revolutions with periodic commutation,
+ * which is what the other mode has to show. The value is a *teaching* constant
+ * chosen so both claims are visible inside 12 s, not a calibrated machine
+ * (docs/03 requires the approximation to be declared; the on-screen caption says
+ * 运动采用近似转动模型).
+ */
+const COULOMB_FRICTION = 0.4;
 const COMMUTATOR_DEAD_ZONE = 0.12;
 
 function normalizeAngle(angle: number): number {

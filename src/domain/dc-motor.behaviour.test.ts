@@ -58,6 +58,39 @@ describe('dc motor honours the workbench controls', () => {
     expect(basic).toBeLessThan(commutated / 4);
   });
 
+  /**
+   * The claim is "停转" (come to rest), not merely "turns less".
+   *
+   * The previous test above passed while the rotor oscillated forever without
+   * ever stopping: measured 2026-11-08 with the old friction constant, basic mode
+   * crossed ω = 0 five times in 12 s and was still at −1.28 rad/s on the last
+   * frame. A slow wobble is not a stopped rotor, and the shot exists to show the
+   * difference between "keeps turning" and "stalls in one position".
+   */
+  it('comes to rest and stays there without a commutator', () => {
+    // It must actually be turning first, or "stopped" is vacuous.
+    const early = evaluateMotor({ timeSeconds: 1.5, mode: 'basic' });
+    expect(Math.abs(early.omega)).toBeGreaterThan(0.2);
+
+    // ...and then be at rest, still at rest, and remain at rest for the rest of
+    // the shot: a single frozen sample could be a zero crossing.
+    // Measured: last motion at 6.25 s, then perfectly still (θ pinned to 0.01848)
+    // through the end of the 12 s shot.
+    for (const t of [7, 8, 10, 12]) {
+      const at = evaluateMotor({ timeSeconds: t, mode: 'basic' });
+      expect(Math.abs(at.omega), `basic mode ω at t=${t}`).toBeLessThan(0.01);
+    }
+    const restTheta = evaluateMotor({ timeSeconds: 8, mode: 'basic' }).theta;
+    for (const t of [10, 12]) {
+      expect(evaluateMotor({ timeSeconds: t, mode: 'basic' }).theta, `basic θ at t=${t}`).toBeCloseTo(restTheta, 6);
+    }
+
+    // And the commutated machine must *not* be at rest, or the contrast the shot
+    // draws would be between two stopped rotors.
+    const commutated = evaluateMotor({ timeSeconds: 12, mode: 'commutator' });
+    expect(Math.abs(commutated.omega)).toBeGreaterThan(1);
+  });
+
   it('changes direction only on request in manual-swap mode', () => {
     const untouched = evaluateMotor({ timeSeconds: 3, mode: 'manual_swap' });
     const swapped = evaluateMotor({ timeSeconds: 3, mode: 'manual_swap', manualSwap: true });

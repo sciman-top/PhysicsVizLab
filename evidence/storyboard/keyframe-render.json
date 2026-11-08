@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T11:28:05.487Z",
+  "generatedAt": "2026-11-08T12:03:11.870Z",
   "mode": "current-render",
   "stage": {
     "width": 1920,
@@ -8,7 +8,7 @@
     "safeAreaPercent": 8,
     "aspectRatio": "16:9"
   },
-  "shotPlanSha256": "6d77a9795938e9be1258d4fb669253039b415de9233ac3e8ba0360656ac3e094",
+  "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
   "renderer": {
     "engine": "chromium",
     "browserVersion": "158.0.8127.18",
@@ -700,9 +700,9 @@
             "明确标注 2.5D 教学示意"
           ],
           "image": "storyboard/renders/dc-motor/motor-01-start.png",
-          "sha256": "02a3f95efbafe535c0e3ea1f353ec881f7dd5d3cd6d4023b6fdc31b7ba5ebd37",
+          "sha256": "22e77e0c085c624e98af2cc5033490cff7ffd28aa3ae30793fa4434b77e3a3af",
           "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-          "contractSha256": "1dcefe98df4e792b1545b7ee68b8701e5abbc1ffa8aa903e3c212cd12ad035bf",
+          "contractSha256": "84706eb058b604ed310260197794b29636ccc5de1d65d4bc0828954ca5966ec1",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -714,9 +714,9 @@
         {
           "id": "motor-02-commutator-gap",
           "kind": "reversal",
-          "reason": "换向证据帧：新动力学在 t≈1.63 s 首次进入换向中性区（COMMUTATOR_DEAD_ZONE），电流方向翻转。这是本镜头存在的理由——此前基线模型 12 秒只转 0.2 圈，从未进入中性区，本帧只能记录『未覆盖』；现在它必须真的显示 I 翻转。",
+          "reason": "换向证据帧：t = 2.05 s 是成片里第一个换向中性区（COMMUTATOR_DEAD_ZONE，|sin θ| < 0.12），电流方向在此刻为 0，随后翻转为 −1。这是本镜头存在的理由。\n\n时间点由断言改写而来：原值 1.63 s 是旧摩擦常数下的死区时刻，把库仑摩擦从 0.002 提到 0.4（让『无换向器会停转』在 12 秒内真的成立）后，转子加速变慢，2.05 s 才是第一个中性区——1.63 s 时电流仍是 +1。断言当场抓到这一点，而不是让一帧名叫『换向间隙』却看不到间隙。",
           "params": {
-            "timeSeconds": 1.63,
+            "timeSeconds": 2.05,
             "mode": "commutator",
             "showI": true
           },
@@ -726,9 +726,9 @@
             "画面能看出电刷正跨过换向片间隙"
           ],
           "image": "storyboard/renders/dc-motor/motor-02-commutator-gap.png",
-          "sha256": "685bd65b726e4ca2abcb1c155acd210f883d891837322db28c2f46def1d1b5eb",
+          "sha256": "58734e1d064e029074d92e859fd154d3fcf7efa61ee703fd9d745572e48efc74",
           "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-          "contractSha256": "9a9df72e9aacc6a947cfbbee36f020355feda78257fce995a6530706d9338df7",
+          "contractSha256": "8c01c5ebb96d57fe9b0ef7677723d4ddfc04c432fa065cca08eecd3462ab288d",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -740,7 +740,7 @@
         {
           "id": "motor-03-no-commutator-balance",
           "kind": "explanation",
-          "reason": "无换向器对照帧：同一 t 下与 motor-02 对照，说明没有换向器时电流方向不再翻转。风险：本模型在 basic 模式下仍会持续同向驱动，不会自然停摆，因此本帧只证明『电流不翻转』，不证明『停转』——停摆需要另立动力学合同。",
+          "reason": "无换向器对照帧：同一 t 下与 motor-02 对照，说明没有换向器时电流方向不再翻转。\n\n本帧只证明电流方向不翻转。会停转由 12 秒尺度的动力学承担，不是单帧能证明的：库仑摩擦本轮从 0.002 提到 0.4 后，basic 模式在 t = 6.25 s 停住并保持到片尾（theta 恒为 0.01848 rad），该主张由 dc-motor.behaviour.test.ts 的 comes-to-rest 用例断言；此处刻意不重复声明，避免用一张停在 1/3 处的图去冒充它。",
           "params": {
             "timeSeconds": 1.63,
             "mode": "basic",
@@ -749,13 +749,13 @@
           },
           "expect": [
             "同一 t 下 I 方向与 motor-02 相反（basic 模式不翻转）",
-            "明确本帧不解释停转，只解释电流方向",
+            "明确本帧不解释停转，只解释电流方向（停转由行为测试覆盖）",
             "B/I/F 三组箭头仍完整可见"
           ],
           "image": "storyboard/renders/dc-motor/motor-03-no-commutator-balance.png",
-          "sha256": "a83c2a68deb245b479a89b61de0f04d9b8fc6c31b8113f5bb867306aec4aaa49",
+          "sha256": "dda9c76d106e5e3bd3e0b0a7e9e0e594fcac7999e2d30c89d1cf7530bf8a2ba8",
           "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-          "contractSha256": "1e058f165d71898f6f5af56c6884ef7b41ef803e76e25d4601cc2bf3c545da13",
+          "contractSha256": "989d30e0a2dadc4e2723509ef22844aaa2679fc91c8f30841f2f14c0f5b431be",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -779,9 +779,9 @@
             "Stage 内明确标注手动换接且显示已换接状态"
           ],
           "image": "storyboard/renders/dc-motor/motor-04-manual-swap.png",
-          "sha256": "a525d08ff1bf40906775f33a23da7bb0f49023485ac504f3cab020130a8650d7",
+          "sha256": "1b395d619e30f566bcc289b9346a8a6d25a57da96643c0582d830717c9e9493d",
           "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-          "contractSha256": "61af8809b7d7cccccd4c0d3caa9443f5bc36e98e25cd07a92a724a0bc7fafa0d",
+          "contractSha256": "9f1bc9aef5fee12037edeb5ac71a0bada8edf9084b01aed2bbdcc9dd87f7aa7c",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -806,9 +806,9 @@
             "转向与未反转时一致"
           ],
           "image": "storyboard/renders/dc-motor/motor-05-reverse-both.png",
-          "sha256": "ed0b1b54f89f844f95bbf3ba7956c2fdea4a1d10e89aa5c21a3683952ecb0dd1",
+          "sha256": "feae66d53e54b9dc176dbd123e39bb17aaffb3abf750e7f6625148c853beec0e",
           "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-          "contractSha256": "050cde2347d9a5eabcbab4c4b43e5b48abf680b92d2fdd431a7876f9da8fa228",
+          "contractSha256": "31898a4290bb9030708db920148147ed0afb5711a9b1f48072611f3a7b0fc1a1",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -831,9 +831,9 @@
             "首末帧构图一致，无跳动"
           ],
           "image": "storyboard/renders/dc-motor/motor-06-end.png",
-          "sha256": "ff22b79a95839830ae3dab3d872f0be161878af4528b7f3fe5bd0b85de554e53",
+          "sha256": "19f47062f27fe0a3dce5f21713c11a1592f64b356c89f6df07b09758d31b037f",
           "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-          "contractSha256": "c1a6d0168c6e3528dd44514e9200be1f0f84ac7dc8278a53d281ae7d3a9e960e",
+          "contractSha256": "250cc0af0afd5e07d8f645a447ed5f4f02661e92c9f3408894b9c13fffae2dc5",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
@@ -860,40 +860,40 @@
             "from": "motor-01-start",
             "to": "motor-02-commutator-gap",
             "match": false,
-            "diffPixels": 53311,
-            "diffPercentage": 2.57,
+            "diffPixels": 51937,
+            "diffPercentage": 2.5,
             "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\dc-motor\\motor-01-start--motor-02-commutator-gap.png"
           },
           {
             "from": "motor-02-commutator-gap",
             "to": "motor-03-no-commutator-balance",
             "match": false,
-            "diffPixels": 32684,
-            "diffPercentage": 1.58,
+            "diffPixels": 58822,
+            "diffPercentage": 2.84,
             "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\dc-motor\\motor-02-commutator-gap--motor-03-no-commutator-balance.png"
           },
           {
             "from": "motor-03-no-commutator-balance",
             "to": "motor-04-manual-swap",
             "match": false,
-            "diffPixels": 43784,
-            "diffPercentage": 2.11,
+            "diffPixels": 47507,
+            "diffPercentage": 2.29,
             "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\dc-motor\\motor-03-no-commutator-balance--motor-04-manual-swap.png"
           },
           {
             "from": "motor-04-manual-swap",
             "to": "motor-05-reverse-both",
             "match": false,
-            "diffPixels": 92969,
-            "diffPercentage": 4.48,
+            "diffPixels": 94742,
+            "diffPercentage": 4.57,
             "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\dc-motor\\motor-04-manual-swap--motor-05-reverse-both.png"
           },
           {
             "from": "motor-05-reverse-both",
             "to": "motor-06-end",
             "match": false,
-            "diffPixels": 85995,
-            "diffPercentage": 4.15,
+            "diffPixels": 84947,
+            "diffPercentage": 4.1,
             "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\dc-motor\\motor-05-reverse-both--motor-06-end.png"
           }
         ]
@@ -918,8 +918,8 @@
           {
             "frameId": "motor-02-commutator-gap",
             "kind": "reversal",
-            "at": 0.1358,
-            "frameIndex": 19,
+            "at": 0.1705,
+            "frameIndex": 24,
             "status": "pending",
             "inFilm": true,
             "filmStateDifferences": [],
