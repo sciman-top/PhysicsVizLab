@@ -58,3 +58,15 @@ storyboard/diffs/
 # inside the workspace and out of Git means "remove from the tree" never means
 # "delete the user's files" (AGENTS.md D: user originals are never destroyed).
 _external/
+
+# One-off probe scripts and screenshots from parallel working sessions. They are
+# not deliverables and were never meant to be versioned; ignoring them keeps a
+# concurrent session's scratch work from being committed by someone else's
+# "git add -A".
+deliverables/test-pose-*.png
+tools/test-poses.mjs
+
+# Single-file teaching HTML is outside this project's delivery contract (ADR-039):
+# it carries a second physics implementation, procedural geometry instead of the
+# GLB, and a CDN runtime. Kept on disk for local preview only.
+deliverables/变阻器-*.html
