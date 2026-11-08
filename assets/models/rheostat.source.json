@@ -16,6 +16,10 @@
     "slider": "Slider_Assembly",
     "ceramic": "Ceramic_Core",
     "rod": "Upper_Rod",
+    "rodNodes": [
+      "Upper_Rod",
+      "Upper_Rod_Right"
+    ],
     "terminals": [
       "Terminal_A",
       "Terminal_B",

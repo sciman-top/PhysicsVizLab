@@ -34,11 +34,16 @@ function readGlbJson(buffer) {
 
 const glbJson = readGlbJson(bytes);
 const glbNodeNames = new Set((glbJson.nodes ?? []).map((node) => node.name).filter(Boolean));
+// `rod` may be a single node or a declared list. The GLB ships the rod as two
+// stubs so it cannot pass through the slider carriage; the manifest and this
+// gate must require exactly the nodes the builder writes, otherwise a rebuild
+// that drops one stub still validates.
+const rodNodes = source.stableNodeNames.rodNodes ?? [source.stableNodeNames.rod];
 const requiredNodeNames = [
   source.stableNodeNames.wire,
   source.stableNodeNames.slider,
   source.stableNodeNames.ceramic,
-  source.stableNodeNames.rod,
+  ...rodNodes,
   ...source.stableNodeNames.terminals,
 ];
 const missingStableNodes = requiredNodeNames.filter((name) => !glbNodeNames.has(name));

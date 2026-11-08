@@ -1,7 +1,7 @@
 {
   "file": "assets/models/rheostat.glb",
-  "sizeBytes": 482752,
-  "sha256": "f00eef99e7f6a6cafd117aea5f23bd007d13139f6aa06cc456c781008d2ec2ea",
+  "sizeBytes": 500324,
+  "sha256": "9b8dd8092ab243cb8d26e060cece4018b2f8f2346cf0414ef08df1f8940c825c",
   "issues": {
     "numErrors": 0,
     "numWarnings": 0,
@@ -18,7 +18,7 @@
         "pointer": "/buffers/0",
         "mimeType": "application/gltf-buffer",
         "storage": "glb",
-        "byteLength": 469344
+        "byteLength": 486240
       }
     ],
     "animationCount": 0,
@@ -27,19 +27,19 @@
     "hasSkins": false,
     "hasTextures": false,
     "hasDefaultScene": true,
-    "drawCallCount": 18,
-    "totalVertexCount": 16146,
-    "totalTriangleCount": 16716,
+    "drawCallCount": 19,
+    "totalVertexCount": 16850,
+    "totalTriangleCount": 17096,
     "maxUVs": 0,
     "maxInfluences": 0,
     "maxAttributes": 2
   },
   "assetStats": {
     "scenes": 1,
-    "meshes": 18,
-    "primitives": 18,
-    "glPrimitives": 16716,
-    "vertices": 16146,
+    "meshes": 19,
+    "primitives": 19,
+    "glPrimitives": 17096,
+    "vertices": 16850,
     "materials": 5,
     "textures": 0
   },
@@ -49,12 +49,13 @@
       "Slider_Assembly",
       "Ceramic_Core",
       "Upper_Rod",
+      "Upper_Rod_Right",
       "Terminal_A",
       "Terminal_B",
       "Terminal_C",
       "Terminal_D"
     ],
     "missingStableNodeNames": [],
-    "glbNodeCount": 19
+    "glbNodeCount": 20
   }
 }

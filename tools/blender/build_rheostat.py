@@ -32,6 +32,10 @@ WIRE_THICKNESS = 0.024
 TURNS = 26
 ROD_HEIGHT = 1.72
 ROD_RADIUS = 0.075
+# Half the x-extent of the slider carriage plus contact arm. The rod is a
+# clearance-fit rail: it must not pass through the moving slider body, so it
+# exists only outside this travel envelope (see `create_rod` in build()).
+SLIDER_ARM_HALF_LENGTH = 0.34
 
 
 def reset_scene() -> None:
@@ -195,8 +199,30 @@ def create_model():
     wire["wire_radius"] = WIRE_RADIUS
     wire["length"] = LENGTH
 
-    rod = cylinder("Upper_Rod", ROD_RADIUS, LENGTH + 0.48, (0.0, 0.0, ROD_HEIGHT), bright_metal, vertices=32)
-    rod["part"] = "low_resistance_rod"
+    # The rod is two coaxial stubs, not one bar through the slider.
+    #
+    # Why: with a continuous rod, `Slider_Rod_Collar` (radius 0.14) sat on a
+    # 0.075-radius rod that also passed through the carriage and the contact
+    # arm, so the 3-D film showed the rod penetrating the slider body — a
+    # structure defect no validator can see and every reviewer notices. A real
+    # rheostat has no rod at all where the carriage travels; the carriage is
+    # supported by the loop over the top. The stubs keep the electrical meaning
+    # (C and D sit on the rod) and the slider keeps a hole for the accessory rail.
+    rod_stub_length = LENGTH / 2 - SLIDER_ARM_HALF_LENGTH
+    rod_stub_center_x = SLIDER_ARM_HALF_LENGTH + rod_stub_length / 2
+    for side in (-1, 1):
+        rod = cylinder(
+            # One stable name through a half-transparent separator so the
+            # runtime contract stays simple while the two parts stay distinct.
+            "Upper_Rod" if side < 0 else "Upper_Rod_Right",
+            ROD_RADIUS,
+            rod_stub_length,
+            (side * rod_stub_center_x, 0.0, ROD_HEIGHT),
+            bright_metal,
+            vertices=32,
+        )
+        rod["part"] = "low_resistance_rod"
+        rod["side"] = "C" if side < 0 else "D"
     for side in (-1, 1):
         side_name = "Left" if side < 0 else "Right"
         box(f"Base_{side_name}", (0.75, 1.8, 0.2), (side * 3.2, 0.0, -1.86), dark_metal)
@@ -258,7 +284,10 @@ def create_model():
             "wire": "ResistanceWire_Continuous",
             "slider": "Slider_Assembly",
             "ceramic": "Ceramic_Core",
+            # The rod is two stubs with a clearance gap where the carriage
+            # travels; `rod` is the contract prefix and both stubs must exist.
             "rod": "Upper_Rod",
+            "rodNodes": ["Upper_Rod", "Upper_Rod_Right"],
             "terminals": [f"Terminal_{name}" for name in "ABCD"],
         },
     }

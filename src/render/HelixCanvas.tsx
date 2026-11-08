@@ -345,11 +345,16 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
 
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-label', '可旋转的滑动变阻器三维模型');
+    // `preserveDrawingBuffer` is only needed while the frame is sampled with
+    // `gl.readPixels` (the drawn-pixel evidence in render-only mode). Keeping it
+    // on permanently costs a full extra buffer copy per frame for the whole life
+    // of the preview.
+    const shouldPreserve = Boolean(document.querySelector('[data-testid="render-root"]'));
     const context = canvas.getContext('webgl2', {
       antialias: true,
       alpha: false,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: shouldPreserve,
     });
     if (!context) {
       statusRef.current('WebGL2 ERROR: context unavailable');
@@ -359,7 +364,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
 
     let renderer: WebGLRenderer;
     try {
-      renderer = new WebGLRenderer({ canvas, context, antialias: true, preserveDrawingBuffer: true });
+      renderer = new WebGLRenderer({ canvas, context, antialias: true, preserveDrawingBuffer: shouldPreserve });
     } catch (error) {
       statusRef.current(`WebGL2 ERROR: ${error instanceof Error ? error.message : String(error)}`);
       host.dataset.rendererBackend = 'error';
@@ -463,7 +468,10 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
     window.addEventListener('resize', resize);
     canvas.addEventListener('webglcontextlost', onContextLost);
     canvas.addEventListener('webglcontextrestored', onContextRestored);
-    animate();
+    // The frame loop starts after the model is in the scene. Starting it here
+    // meant the GPU rendered a fog-and-floor-only frame every rAF tick for the
+    // whole GLB download — wasted energy in every preview, and in render-only
+    // mode a blank stage that "looked alive" while assets were still arriving.
     host.dataset.rendererBackend = 'webgl2';
     host.dataset.contextLost = 'false';
     statusRef.current('WebGL2 READY · GLB loading');
@@ -480,7 +488,10 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
           sourceSpec.stableNodeNames.wire,
           sourceSpec.stableNodeNames.slider,
           sourceSpec.stableNodeNames.ceramic,
-          sourceSpec.stableNodeNames.rod,
+          // The rod ships as two stubs with a clearance gap under the carriage
+          // (see tools/blender/build_rheostat.py); a single continuous bar drew
+          // the rod through the slider body.
+          ...(sourceSpec.stableNodeNames.rodNodes ?? [sourceSpec.stableNodeNames.rod]),
           ...sourceSpec.stableNodeNames.terminals,
         ];
         const missingNodes = requiredNodes.filter((name) => !gltf.scene.getObjectByName(name));
@@ -579,6 +590,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
         host.dataset.modelName = gltf.scene.name;
         host.dataset.meshCount = String(meshes);
         statusRef.current(`WebGL2 READY · GLB ${meshes} meshes`);
+        animate();
 
         requestAnimationFrame(() => {
           if (cancelled) return;
