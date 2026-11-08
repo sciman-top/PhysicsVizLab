@@ -802,11 +802,39 @@ export async function openRenderScene(page, baseUrl, scene, width, height) {
   await page.goto(renderUrl(baseUrl, scene, width, height), { waitUntil: 'networkidle' });
   await page.getByTestId('stage-frame').waitFor();
   if (scene === 'rheostat') {
+    // Wait for a *terminal* WebGL state, then explain the outcome.
+    //
+    // This used to wait only for `data-render-evidence === "drawn"`. When the GLB
+    // failed its own contract (a missing stable node), the panel published
+    // `data-render-evidence="error"` and the stage said `GLB ERROR: missing
+    // stable node(s) …` — and this function waited out all 30 s and threw
+    // `page.waitForFunction: Timeout`. The gate still failed closed, but the
+    // message named a timeout instead of the asset defect, sending the reader
+    // looking at the browser rather than at the model.
     await page.waitForFunction(
-      () => document.querySelector('[data-testid="webgl-panel"]')?.getAttribute('data-render-evidence') === 'drawn',
+      () => {
+        const evidence = document.querySelector('[data-testid="webgl-panel"]')?.getAttribute('data-render-evidence');
+        return evidence === 'drawn' || evidence === 'error' || evidence === 'blank';
+      },
       undefined,
       { timeout: 30_000 },
     );
+    const state = await page.evaluate(() => {
+      const panel = document.querySelector('[data-testid="webgl-panel"]');
+      const status = document.querySelector('[data-testid="render-status"]')?.textContent ?? '';
+      return {
+        evidence: panel?.getAttribute('data-render-evidence') ?? null,
+        modelLoaded: panel?.getAttribute('data-model-loaded') ?? null,
+        contextLost: panel?.getAttribute('data-context-lost') ?? null,
+        status: status.trim(),
+      };
+    });
+    if (state.evidence !== 'drawn') {
+      throw new Error(
+        `WebGL stage never drew the model: evidence=${state.evidence}, modelLoaded=${state.modelLoaded}, `
+        + `contextLost=${state.contextLost}, status="${state.status}"`,
+      );
+    }
   }
   await normalizeCaptureState(page);
 }

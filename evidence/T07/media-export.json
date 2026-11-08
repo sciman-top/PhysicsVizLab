@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-07T11:16:29.443Z",
+  "generatedAt": "2026-11-08T01:25:59.521Z",
   "releaseStatus": "BLOCKED",
   "capture": "canonical stage-frame (16:9), never whole page",
-  "error": "C:\\Program Files\\nodejs\\node.exe exited 1: ",
+  "error": "keyframes gate failed: C:\\Program Files\\nodejs\\node.exe exited 1: ",
   "gates": [
     "current keyframes approved",
     "current animatics approved"

@@ -1,5 +1,4 @@
 import rheostatScene from '../../scenes/electricity/rheostat/scene.json';
-import motorScene from '../../scenes/electricity/dc-motor/scene.json';
 import jouleScene from '../../scenes/electricity/joule/scene.json';
 import shotPlanData from '../../storyboard/shots.json';
 import type { EasingName } from '../domain/easing';
@@ -50,7 +49,6 @@ export type SceneManifest = {
 };
 
 export const rheostatManifest = rheostatScene as SceneManifest;
-export const motorManifest = motorScene as SceneManifest;
 export const jouleManifest = jouleScene as SceneManifest;
 
 export const SCENE_IDS = ['rheostat', 'joule', 'dc-motor'] as const;

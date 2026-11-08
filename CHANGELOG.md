@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.6.2 — 2026-11-08 · 依赖与本地工具去冗余（ADR-037）
+
+- **卸载 `eslint-plugin-import-x` 4.18.0（含 29 个传递包）**：它只在 `plugins` 里注册过，**没有任何 `import-x/*` 规则被启用**；分层边界实际由 ESLint 核心规则 `no-restricted-imports` 实现，不需要插件。移除后用注入式实验复验：向 `JouleCanvas.tsx` 加 `import { ErrorBoundary } from '../ui/ErrorBoundary'`，`pnpm lint` 仍准确报错，规则强度未变。
+  - 这类冗余 `knip` 查不出来——它判断"模块有没有被 import"，而插件确实被 import 了；冗余在"注册了但没启用规则"这一层。
+- **清理可重建缓存**：`.tools/animatics/`（39.5 MB，每次重拍前自清）、`test-results/`（8.4 MB）、会话期 TEMP PoC 残留（~14.2 MB）。
+- **逐项核查后确认不可删**：`odiff-bin`（`findBinary` 是差异图的唯一实现）、`knip`（`pnpm deadcode` 门禁）、`@gltf-transform/functions`（`inspect()` 只在 functions 里）、`gltf-validator`、`@fontsource/*`（字体子集原料）、`eslint-plugin-react-hooks`（实测展开 16 条真实规则，与 import-x 相反）、`.tools/blender` 1.27 GB（GLB 必须由它重建，非缓存）。
+- `_external/` 历史归档（29.8 MB）**未动**：属用户原始资料与已移出仓库的发行物，删除需明确授权。
+- **验证**：`lint` 0、`typecheck` 0、`test` 200/200、`deadcode` 0、`build` 通过。
+## 0.6.1 — 2026-11-08 · 关键帧/审查图 HTML+SVG 路线评估（ADR-036）
+
+- **结论先行：关键帧生成方式不换。** 本仓关键帧不是手绘图，而是 Playwright 截取 canonical `stage-frame` 的真实渲染（Canvas 2D / WebGL2 / 2.5D / 少量 SVG）。换成"用 HTML/SVG 画图再导出"会削弱"成片必须来自真实渲染"这条硬约束。
+- **审查图不引入排版引擎**（实测判决）
+  - `@resvg/resvg-js`（MPL-2.0）：渲染现有 Contact Sheet 时**相对路径 `<image href>` 全部静默丢失**（出 8 个空卡），中文不折行、溢出卡片。修它等于自写资源解析 + 换行引擎。
+  - `satori` / `@vercel/og`（MPL-2.0）：为 OG 图设计，需自带字体二进制、不跑 CSS 布局、同样不解析相对 `<image>`。
+  - `html-to-image` / `modern-screenshot` / `dom-to-image-more`（MIT）：浏览器内序列化 DOM，本仓已有 Node 侧 Playwright，多一层依赖无收益。
+  - **已有 Chromium 就是最合适的工具**：排版、字体、相对路径全对。零新依赖。
+  - `animejs` / GSAP 一并否决：动画由教学时钟驱动（ADR-015），补间库会造第二套时间源。
+- **顺带修掉两个真实缺陷**
+  - **caption 溢出卡片**：原按字符数截断（`length > 82`），而中文宽度约 ASCII 的 2 倍。实测 8/8 条 caption 溢出（最严重 +294 px），页眉标题溢出画布 +83 px、设计意图 +190 px——`<text>` 静默画在 `<rect>` 外，无门禁会失败。改为按像素宽度折行（CJK 1 em / 拉丁 0.55 em），页眉高度由实际行数推导，卡片高度随行数增长。
+  - **Contact Sheet 不可分享**：SVG 用 `../renders/` 相对引用，实测复制到其他目录后 8/8 张图静默丢失（画面只剩空卡）。内嵌 base64 会把 6 KB 撑到 13.5 MB。现同时产出自包含 PNG（~390 KB），同浏览器渲染，并断言 SVG/PNG 画布尺寸一致、任一资源加载失败即抛错。
+- **验证**：`lint` 0、`typecheck` 0、`test` 200/200、`deadcode` 0、`fonts:check` current、`test:e2e` 9/9、`storyboard:render` 通过；溢出探针从"卡片 8 条 + 画布 2 条"降到**均为 0**。
+## 0.6.0 — 2026-11-08 · 四项门禁缺口落地（ADR-035）
+
+- **运动门禁改为画面带口径（并纠正上一轮的错误结论）**
+  - 全帧唯一率被底部字幕污染：字幕打印实时读数，所以**无论画面是否在动，全帧唯一率恒为 1.000**。门禁改为测量 `.stage-caption` 之上的画面带，高度在捕获时**实测**（rheostat 字幕带占 89.43% @640×360、94.98% @1920×1080；写死百分比会在其中一个 profile 上错）。
+  - 新判据是"有没有连续冻结"而非"每帧都不同"：`identicalRunLengths()` 区分孤立重复与连续冻结。三条 Animatic 的 `longestIdenticalRun` 实测均为 1。
+  - **纠正 ADR-034 的一半结论**：变阻器画面带 0.817 不是缺陷。60 帧里 11 帧（2/5/8/21/24/27/30/33/36/52/55/58）画面带与前帧完全相同，是因为追踪小人走到螺旋背面被线圈正确遮挡（实测这些帧 helix `z` 全部 < 0）。这是 docs/05 G3 要求的正确渲染；套用默认 0.9 会把它判成失败。该场景改为在 `shots.json.motion.pictureBand` 声明 0.8 并附实测依据。
+- **相邻关键帧差异有数字**（odiff-bin 4.5.0，MIT）
+  - `storyboard:render` 新增 `visualDiffs`：每对相邻关键帧的差异像素数、百分比与 diff 图，**忽略字幕带**。实测 `rheo-01→02` 16196 px（0.78%）、`joule-02→03` 928498 px（44.78%）。
+  - 抗锯齿比较默认**关闭**：开启后同一对帧从 19860 px 变为 15590 px，而画面里的字与线圈边缘全是 AA 边缘。
+  - 定位是审查辅助，不进批准哈希链；身份判定仍以 SHA256 为准（odiff 是另一个解码器）。
+- **色彩编码固定为 BT.709**
+  - 三条交付 Animatic 与正式媒体现在都带 `tv,bt709,bt709,bt709`；`assertColourTags` 缺标签即失败。强制以 bt601 误读的差异从 4.8% 降到 1.99%。
+  - 转换与标签来自同一常量（`tools/storyboard/lib/colour.mjs`）。**只贴标签不改矩阵会更失真**（对 PNG 基准 1.723 → 2.182），所以两者必须同源。
+- **分层边界与死代码补自动门禁**
+  - 新增 `src/design/` 叶子层，`tokens.ts` 与 `fonts/` 从 `ui/` 下移。渲染器必须能取色，而 `render/` 不得 import `ui/`——留在原地会让规则与渲染需求直接矛盾。
+  - `eslint.config.js` 对 `render/`、`domain/`、`runtime/`、`design/` 声明 `no-restricted-imports`；**已用注入非法 import 的方式证明规则会失败**，而非只看"跑通零报错"。
+  - `pnpm deadcode`（knip 6.44.2）进基线门禁，抓出并删除 3 个真实死代码：`createHelixLine`（连带 3 个 three 导入）、`readAllStageMetrics`、`motorManifest`。
+- **同时修掉的两个真实缺陷**
+  - `_external/` 未进 eslint `ignores`：会话中途自动生成的备份目录让 `pnpm lint` 凭空出现 97 个 `no-undef`。
+  - 字体门禁按设计触发两次：新增中文说明进入语料后 `fonts:check` 失败，重建后 774 → 778 码位。
+- **验证**：`lint` 0、`typecheck` 0、`test` 200/200（18 文件）、`deadcode` 0、`build` 通过、`test:e2e` 9/9、`storyboard:render` / `storyboard:animatic` 三场景通过、`export:media` 在 0 批准下仍按设计失败。
 ## 0.5.0 — 2026-11-08 · 第三轮全面深审（ADR-033）
 
 - **物理与教学缺陷**

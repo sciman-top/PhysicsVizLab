@@ -1,49 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1588" height="912" viewBox="0 0 1588 912">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1588" height="972" viewBox="0 0 1588 972">
   <rect width="100%" height="100%" fill="#07111f"/>
   <text x="22" y="42" fill="#eef4fb" font-size="28" font-weight="800">直流电动机：B / I / F 与换向 · 关键帧联系表</text>
   <text x="22" y="72" fill="#adc0d5" font-size="15">让观众看懂：线圈受力方向由磁场与电流共同决定；没有换向器就无法持续单向转动；手动换接只响应人的操作。</text>
   <text x="22" y="96" fill="#7ee8c5" font-size="14">0/6 approved · 6 pending · 0 rejected · 0 stale · safe area 8% (manual review)</text>
   
       <g>
-        <rect x="22" y="138" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
-        <text x="40" y="161" fill="#eef4fb" font-size="17" font-weight="700">motor-01-start</text>
-        <text x="40" y="182" fill="#7ee8c5" font-size="13">start · pending · 1920×1080</text>
-        <image x="40" y="192" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-01-start.png"/>
-        <text x="40" y="481" fill="#adc0d5" font-size="13">起点帧：θ=-π/2、ω=0，线圈静止，B/I/F 三组箭头同时可见，用于建立符号约定。</text>
+        <rect x="22" y="140" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="40" y="163" fill="#eef4fb" font-size="17" font-weight="700">motor-01-start</text>
+        <text x="40" y="184" fill="#7ee8c5" font-size="13">start · pending · 1920×1080</text>
+        <image x="40" y="194" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-01-start.png"/>
+        <text x="40" y="481" fill="#adc0d5" font-size="13">起点帧：θ=-π/2、ω=0，线圈静止，B/I/F 三组箭头同时可见，用于建立符号约</text><text x="40" y="498" fill="#adc0d5" font-size="13">定。</text>
       </g>
       <g>
-        <rect x="544" y="138" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
-        <text x="562" y="161" fill="#eef4fb" font-size="17" font-weight="700">motor-02-commutator-gap</text>
-        <text x="562" y="182" fill="#7ee8c5" font-size="13">reversal · pending · 1920×1080</text>
-        <image x="562" y="192" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-02-commutator-gap.png"/>
-        <text x="562" y="481" fill="#adc0d5" font-size="13">换向证据帧：新动力学在 t≈1.63 s 首次进入换向中性区（COMMUTATOR_DEAD_ZONE），电流方向翻转。这是本镜头存在的理由——此前基线模型 …</text>
+        <rect x="544" y="140" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="562" y="163" fill="#eef4fb" font-size="17" font-weight="700">motor-02-commutator-gap</text>
+        <text x="562" y="184" fill="#7ee8c5" font-size="13">reversal · pending · 1920×1080</text>
+        <image x="562" y="194" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-02-commutator-gap.png"/>
+        <text x="562" y="481" fill="#adc0d5" font-size="13">换向证据帧：新动力学在 t≈1.63 s 首次进入换向中性区（COMMUTATOR_DEAD_ZO</text><text x="562" y="498" fill="#adc0d5" font-size="13">NE），电流方向翻转。这是本镜头存在的理由——此前基线模型 12 秒只转 0.2 圈</text><text x="562" y="515" fill="#adc0d5" font-size="13">，从未进入中性区，本帧只能记录『未覆盖』；现在它必须真的显示 I 翻转。</text>
       </g>
       <g>
-        <rect x="1066" y="138" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
-        <text x="1084" y="161" fill="#eef4fb" font-size="17" font-weight="700">motor-03-no-commutator-balance</text>
-        <text x="1084" y="182" fill="#7ee8c5" font-size="13">explanation · pending · 1920×1080</text>
-        <image x="1084" y="192" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-03-no-commutator-balance.png"/>
-        <text x="1084" y="481" fill="#adc0d5" font-size="13">无换向器对照帧：同一 t 下与 motor-02 对照，说明没有换向器时电流方向不再翻转。风险：本模型在 basic 模式下仍会持续同向驱动，不会自然停摆，因…</text>
+        <rect x="1066" y="140" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="1084" y="163" fill="#eef4fb" font-size="17" font-weight="700">motor-03-no-commutator-balance</text>
+        <text x="1084" y="184" fill="#7ee8c5" font-size="13">explanation · pending · 1920×1080</text>
+        <image x="1084" y="194" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-03-no-commutator-balance.png"/>
+        <text x="1084" y="481" fill="#adc0d5" font-size="13">无换向器对照帧：同一 t 下与 motor-02 对照，说明没有换向器时电流方向不再</text><text x="1084" y="498" fill="#adc0d5" font-size="13">翻转。风险：本模型在 basic 模式下仍会持续同向驱动，不会自然停摆，因此本</text><text x="1084" y="515" fill="#adc0d5" font-size="13">帧只证明『电流不翻转』，不证明『停转』——停摆需要另立动力学合同。</text>
       </g>
       <g>
-        <rect x="22" y="525" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
-        <text x="40" y="548" fill="#eef4fb" font-size="17" font-weight="700">motor-04-manual-swap</text>
-        <text x="40" y="569" fill="#7ee8c5" font-size="13">param-change · pending · 1920×1080</text>
-        <image x="40" y="579" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-04-manual-swap.png"/>
-        <text x="40" y="868" fill="#adc0d5" font-size="13">手动换接帧：电流方向反转只由用户操作触发，不能自动发生。</text>
+        <rect x="22" y="556" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="40" y="579" fill="#eef4fb" font-size="17" font-weight="700">motor-04-manual-swap</text>
+        <text x="40" y="600" fill="#7ee8c5" font-size="13">param-change · pending · 1920×1080</text>
+        <image x="40" y="610" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-04-manual-swap.png"/>
+        <text x="40" y="897" fill="#adc0d5" font-size="13">手动换接帧：电流方向反转只由用户操作触发，不能自动发生。</text>
       </g>
       <g>
-        <rect x="544" y="525" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
-        <text x="562" y="548" fill="#eef4fb" font-size="17" font-weight="700">motor-05-reverse-both</text>
-        <text x="562" y="569" fill="#7ee8c5" font-size="13">explanation · pending · 1920×1080</text>
-        <image x="562" y="579" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-05-reverse-both.png"/>
-        <text x="562" y="868" fill="#adc0d5" font-size="13">双反转帧：磁场与电源同时反向，转向不变。这是常见的考试辨析点。</text>
+        <rect x="544" y="556" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="562" y="579" fill="#eef4fb" font-size="17" font-weight="700">motor-05-reverse-both</text>
+        <text x="562" y="600" fill="#7ee8c5" font-size="13">explanation · pending · 1920×1080</text>
+        <image x="562" y="610" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-05-reverse-both.png"/>
+        <text x="562" y="897" fill="#adc0d5" font-size="13">双反转帧：磁场与电源同时反向，转向不变。这是常见的考试辨析点。</text>
       </g>
       <g>
-        <rect x="1066" y="525" width="500" height="365" rx="16" fill="#101d2e" stroke="#29425e"/>
-        <text x="1084" y="548" fill="#eef4fb" font-size="17" font-weight="700">motor-06-end</text>
-        <text x="1084" y="569" fill="#7ee8c5" font-size="13">end · pending · 1920×1080</text>
-        <image x="1084" y="579" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-06-end.png"/>
-        <text x="1084" y="868" fill="#adc0d5" font-size="13">终点帧：教学时间耗尽，作为运动收束画面。</text>
+        <rect x="1066" y="556" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>
+        <text x="1084" y="579" fill="#eef4fb" font-size="17" font-weight="700">motor-06-end</text>
+        <text x="1084" y="600" fill="#7ee8c5" font-size="13">end · pending · 1920×1080</text>
+        <image x="1084" y="610" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/dc-motor/motor-06-end.png"/>
+        <text x="1084" y="897" fill="#adc0d5" font-size="13">终点帧：教学时间耗尽，作为运动收束画面。</text>
       </g>
 </svg>

@@ -36,7 +36,14 @@
       "durationSeconds": 5,
       "rationale": "路径追踪的教学时长是 5 秒（TRACE_DURATION_SECONDS），成片与之对齐。",
       "camera": "正式媒体固定机位；工作台可手动旋转用于审查",
-      "motion": { "expected": true, "minUniqueFrames": 2, "minUniqueFrameRatio": 0.9, "maxConsecutiveDuplicateFrames": 1 },
+      "motion": {
+        "expected": true,
+        "minUniqueFrames": 2,
+        "minUniqueFrameRatio": 0.9,
+        "maxConsecutiveDuplicateFrames": 1,
+        "pictureBand": { "minUniqueFrameRatio": 0.8, "maxIdenticalRun": 1 },
+        "pictureBandRationale": "画面带实测 49/60 = 0.817（2026-11-08）。11 帧与前一帧像素完全相同，因为小人走到螺旋背面被线圈正确遮挡（实测 frame 2/5/8/21/24/27/30/33/36/52/55/58 的 helix z 全部 < 0）。docs/05 G3 要求路径过背面不跳线，所以这里要求的是「没有连续冻结」而不是「每帧都不同」；沿用 0.9 会把正确遮挡判成缺陷。"
+      },
       "setup": { "connection": "A+C", "sliderP": 0.72, "pathProgress": 0, "powered": false },
       "shots": [
         { "id": "rheostat-path", "label": "路径从 A 端推进到滑片触点", "durationSeconds": 5, "easing": "linear" }

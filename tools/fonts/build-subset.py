@@ -37,7 +37,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT_DIR = ROOT / "src" / "ui" / "fonts"
+OUT_DIR = ROOT / "src" / "design" / "fonts"
 MANIFEST = OUT_DIR / "subset-manifest.json"
 
 # Latin/symbol text comes from Inter (one variable file, already minimal).
@@ -88,7 +88,7 @@ CANVAS_TEXT_FILES = (
     "src/domain/rheostat-circuit.ts",
     "src/domain/dc-motor.ts",
     "src/domain/easing.ts",
-    "src/ui/tokens.ts",
+    "src/design/tokens.ts",
 )
 
 # Everything else that carries captions the canvas receives as data.
@@ -105,7 +105,7 @@ CANVAS_DATA_GLOBS = (
     "storyboard/*.md",
 )
 
-CORPUS_EXCLUDE_DIRS = ("src/ui/fonts",)
+CORPUS_EXCLUDE_DIRS = ("src/design/fonts",)
 
 # Characters the renderers compose at runtime or through template literals, so no
 # single source literal contains them: unit symbols, arrows and the superscript

@@ -1,6 +1,6 @@
 # PhysicsVizLab · 物理动画设计制作实验室
 
-当前版本：`0.5.0`（2026-11-08）
+当前版本：`0.6.2`（2026-11-08）
 
 **核心定位**：面向物理内容作者与技术型动画制作者的代码/合同驱动初中物理动画设计、制作、渲染与优化管线；教师和学科专家参与科学与视觉评审。交互播放器只用于制作预览；离线发行业务已移出当前工程入口。
 
@@ -42,9 +42,10 @@
 ```powershell
 corepack pnpm install --frozen-lockfile
 corepack pnpm dev
-corepack pnpm lint
+corepack pnpm lint              # 含分层边界规则（render/ 不得 import ui/）
 corepack pnpm typecheck
 corepack pnpm test
+corepack pnpm deadcode          # knip：未被引用的文件 / 导出 / 依赖
 corepack pnpm build
 corepack pnpm test:e2e
 corepack pnpm validate:model
@@ -66,7 +67,7 @@ corepack pnpm export:media
 审查产物：
 
 - 关键帧：`storyboard/renders/<scene>/*.png`
-- Contact Sheet：`storyboard/contact-sheets/<scene>.svg`
+- Contact Sheet：`storyboard/contact-sheets/<scene>.png`（自包含，用于审查与分享）与同名 `.svg`（可编辑，仅在 `storyboard/` 内可显示图片）
 - Animatic：`storyboard/animatics/<scene>-animatic.mp4`
 
 `export:media` 会先重建当前关键帧和 Animatic。任一待审、驳回或过期都会阻断；历史批准不能为当前源码或资产背书。
@@ -78,7 +79,7 @@ corepack pnpm export:media
 - `src/runtime/`：教学时钟、水印可见性存储与场景状态发布（`useStageMetrics` → `storyboard:render` 的断言来源）。
 - `src/contracts/`：scene.json ↔ scene.schema 校验（Ajv）与镜头合同校验。
 - `src/scenes/`：场景组件与 manifest 桥（scene.json → 运行时常量）。
-- `src/ui/fonts/`：自托管字体子集（`tools/fonts/build-subset.py` 生成，勿手改）。
+- `src/design/fonts/`：自托管字体子集（`tools/fonts/build-subset.py` 生成，勿手改）。
 - `scenes/`：版本化场景合同（scene.json）。
 - `assets/models/`：Blender 源、GLB、导出参数与稳定节点名。
 - `tools/media/`：逐帧 MP4/GIF 制作链。

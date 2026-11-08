@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T12:06:36.961Z",
+  "generatedAt": "2026-11-08T01:39:30.189Z",
   "mode": "review-aid",
   "note": "Overview of each shot sampled from its animatic. Lossy and smaller than delivery; not an approval artifact.",
   "cellsRequested": 18,
@@ -38,9 +38,9 @@
         "frameCount": 60,
         "width": 640,
         "height": 360,
-        "sha256": "e2b165dbb5148452cc039a19b3862fbd0530450c1a80916dc52c5366b24245d4"
+        "sha256": "587a99adaa4079b43e75610e9b0a0df7f73c7a393f4a8ed407424ac3ed939666"
       },
-      "sha256": "9ee7a83fda7d5ec4031594913925eaba7b63ce2bd4147af5f5f974b3744fd47d",
+      "sha256": "d74767fc2821418ebfe6ba3a1c39288dfe1a73301f66f9f29112763f6ed684f7",
       "role": "review-aid-only",
       "notEvidence": "Sampled from the lossy animatic; never approve or release from a filmstrip (docs/05)."
     },
@@ -77,9 +77,9 @@
         "frameCount": 144,
         "width": 640,
         "height": 360,
-        "sha256": "bbeb4a5c82997a6e590941dbd00f17cd18116123f98acd4e3d46f2ad23c7c040"
+        "sha256": "80cc12feb99faf42e57543395516a290007ed9d1e1e048123a201a82421bb6c5"
       },
-      "sha256": "5ffed5b12cc1d8e22dda2a56e5c7c1e2592924710e8530d83bb564a8558cfb51",
+      "sha256": "6e8ee07ae87f2da41b04066956f11ee4b68bc0ad1af00602c7ffca174f0ef89e",
       "role": "review-aid-only",
       "notEvidence": "Sampled from the lossy animatic; never approve or release from a filmstrip (docs/05)."
     },
@@ -116,9 +116,9 @@
         "frameCount": 144,
         "width": 640,
         "height": 360,
-        "sha256": "0815bf7b19c790eb06c03e47588f141b418a3ff9522e0eb92b869104d7e9356d"
+        "sha256": "47bf9df65b370c7a3ccc8c8072363a0245c87fa83e47a5fd6e308730588ef62d"
       },
-      "sha256": "3d84602d68910e4281e3d68df6a7674e3fe0c0a8d66dcdab497d1961c251bb34",
+      "sha256": "a896211eec8ae16da096c13eee46e3a3c0a3764626d4ab05121b031a2e30f012",
       "role": "review-aid-only",
       "notEvidence": "Sampled from the lossy animatic; never approve or release from a filmstrip (docs/05)."
     }

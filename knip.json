@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "index.html",
+    "tools/**/*.mjs",
+    "tests/e2e/**/*.spec.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "tools/**/*.mjs",
+    "tests/**/*.{ts,tsx}"
+  ],
+  "ignoreDependencies": [
+    "@fontsource-variable/inter",
+    "@fontsource/noto-sans-sc"
+  ],
+  "ignoreExportsUsedInFile": true
+}

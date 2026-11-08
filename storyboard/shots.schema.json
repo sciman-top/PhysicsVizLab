@@ -75,7 +75,22 @@
               "expected": { "type": "boolean" },
               "minUniqueFrames": { "type": "integer", "minimum": 1 },
               "minUniqueFrameRatio": { "type": "number", "minimum": 0, "maximum": 1 },
-              "maxConsecutiveDuplicateFrames": { "type": "integer", "minimum": 1 }
+              "maxConsecutiveDuplicateFrames": { "type": "integer", "minimum": 1 },
+              "pictureBand": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "画面带（Stage 内 .stage-caption 以上的部分）的独立阈值。全帧口径会被字幕带污染：字幕打印实时读数，逐帧都在变，因此全帧唯一率恒为 1.000，无法证明画面在动（ADR-034）。",
+                "properties": {
+                  "minUniqueFrames": { "type": "integer", "minimum": 1 },
+                  "minUniqueFrameRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+                  "maxIdenticalRun": { "type": "integer", "minimum": 1 }
+                }
+              },
+              "pictureBandRationale": {
+                "type": "string",
+                "minLength": 10,
+                "description": "为什么这个场景的画面带阈值不是默认值。必须写实测数字，否则下一轮会有人当成随意放宽。"
+              }
             }
           },
           "setup": {

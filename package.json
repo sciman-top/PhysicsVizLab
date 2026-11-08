@@ -1,7 +1,7 @@
 {
   "name": "physicsvizlab",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.2",
   "type": "module",
   "packageManager": "pnpm@12.18.0",
   "engines": {
@@ -32,7 +32,8 @@
     "preview": "vite preview --host 127.0.0.1 --strictPort",
     "fonts:build": "python tools/fonts/build-subset.py",
     "fonts:check": "python tools/fonts/build-subset.py --check",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "deadcode": "knip"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -56,6 +57,8 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "16.5.0",
     "gltf-validator": "2.0.0-dev.3.10",
+    "knip": "6.44.2",
+    "odiff-bin": "4.5.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1",
     "vite": "8.3.6",

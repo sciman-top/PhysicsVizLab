@@ -51,8 +51,3 @@ export function clearStageMetrics(scene: string): void {
   if (typeof window === 'undefined') return;
   delete registry()[scene];
 }
-
-export function readAllStageMetrics(): MetricsRegistry {
-  if (typeof window === 'undefined') return {};
-  return registry();
-}

@@ -15,7 +15,7 @@
  * `font-display: block` is deliberate. `swap` would paint a fallback face first,
  * so the same frame could differ between a warm and a cold capture. Blocking is
  * safe here because the capture path awaits `document.fonts.ready`
- * (`src/ui/fonts.ts`) before any frame is taken.
+ * (`src/design/fonts.ts`) before any frame is taken.
  */
 
 @font-face {

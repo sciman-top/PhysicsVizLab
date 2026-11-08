@@ -15,6 +15,7 @@ import {
   captureStage,
   loadShotPlan,
   loadStoryboard,
+  measurePictureBand,
   openRenderScene,
   sampleNormalizedProgress,
   setNormalizedProgress,
@@ -23,7 +24,10 @@ import {
 import { parseArgv } from './lib/cli.mjs';
 import { approvalStatus } from './lib/approval-state.mjs';
 import { assertMotionExpectations, frameStats } from './lib/frame-stats.mjs';
+import { assertPictureBandMotion, identicalRunLengths, pictureBandHashes } from './lib/motion.mjs';
 import { run } from './lib/subprocess.mjs';
+import { probeVideo } from './lib/subprocess.mjs';
+import { assertColourTags, COLOUR_MATRIX, COLOUR_RANGE, colourArgs } from './lib/colour.mjs';
 import { withCaptureBrowser } from './lib/capture.mjs';
 
 const { positional, hasFlag, flagValue } = parseArgv(process.argv.slice(2), { flagsWithValue: ['--fps', '--width', '--height'] });
@@ -81,9 +85,11 @@ async function renderAnimatic(browser, baseUrl, scene) {
   }
 
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  let band;
   try {
     await openRenderScene(page, baseUrl, scene, width, height);
     await applySceneParams(page, scene, sceneSpec.setup);
+    band = await measurePictureBand(page);
     for (let index = 0; index < frameCount; index += 1) {
       const progress = sampleNormalizedProgress(index, frameCount, plan.sampling.endpointPolicy);
       await setNormalizedProgress(page, scene, progress, sceneSpec.durationSeconds, sceneSpec.shots);
@@ -104,6 +110,18 @@ async function renderAnimatic(browser, baseUrl, scene) {
   assertMotionExpectations(`${scene} animatic`, sceneSpec, stats);
   const { uniqueFrameCount, uniqueFrameRatio, maxConsecutiveDuplicateFrames } = stats;
 
+  // The full-frame counters above are kept for continuity with earlier
+  // receipts, but they cannot detect a still picture: the caption prints live
+  // numbers, so the hash changes anyway. The picture-band pass is the one that
+  // can actually fail.
+  const bandHashes = await pictureBandHashes(frameDir, { cropHeightPx: band.heightPx, fps });
+  const bandStats = {
+    uniqueFrameCount: new Set(bandHashes).size,
+    ...identicalRunLengths(bandHashes),
+  };
+  bandStats.uniqueFrameRatio = bandStats.uniqueFrameCount / bandHashes.length;
+  assertPictureBandMotion(`${scene} animatic`, sceneSpec.motion, bandStats);
+
   mkdirSync(outputRoot, { recursive: true });
   const output = join(outputRoot, `${scene}-animatic.mp4`);
   await run(process.env.FFMPEG_PATH || 'ffmpeg', [
@@ -115,18 +133,30 @@ async function renderAnimatic(browser, baseUrl, scene) {
     String(fps),
     '-i',
     join(frameDir, 'frame_%04d.png'),
+    // PNG input is full-range RGB; without this the encoder guesses the YUV
+    // matrix from the frame size and the file ships carrying no tags at all
+    // (docs/07, ADR-034). The filter and the tags come from one constant.
+    '-vf',
+    `scale=in_range=full:in_color_matrix=${COLOUR_MATRIX}:out_range=${COLOUR_RANGE}:out_color_matrix=${COLOUR_MATRIX},format=${animaticProfile.pixelFormat}`,
     '-c:v',
     animaticProfile.codec,
     '-pix_fmt',
     animaticProfile.pixelFormat,
     '-crf',
     String(animaticProfile.crf),
+    ...colourArgs(),
     ...(animaticProfile.faststart ? ['-movflags', '+faststart'] : []),
     output,
   ], { timeoutMs: 10 * 60_000 });
 
   const record = readApprovals().scenes[scene];
   const currentHash = sha256(output);
+  // Fail closed if the tags did not land: an untagged file is the defect this
+  // commit is fixing, and "unknown" previously read as a value (ADR-034).
+  const { stream: probeStream } = await probeVideo(output, {
+    entries: 'stream=codec_type,width,height,color_space,color_primaries,color_transfer,color_range',
+  });
+  const colour = assertColourTags(`${scene} animatic`, probeStream);
   const status = approvalStatus({
     record,
     actualSha256: currentHash,
@@ -146,7 +176,18 @@ async function renderAnimatic(browser, baseUrl, scene) {
     uniqueFrameCount,
     uniqueFrameRatio: Number(uniqueFrameRatio.toFixed(4)),
     maxConsecutiveDuplicateFrames,
+    pictureBand: {
+      cropHeightPx: band.heightPx,
+      measuredFrom: band.source,
+      uniqueFrameCount: bandStats.uniqueFrameCount,
+      uniqueFrameRatio: Number(bandStats.uniqueFrameRatio.toFixed(4)),
+      identicalRuns: bandStats.identicalRuns,
+      identicalFrames: bandStats.identicalFrames,
+      longestIdenticalRun: bandStats.longestIdenticalRun,
+      firstEqualsLast: bandStats.firstEqualsLast,
+    },
     durationSeconds: Number((frameCount / fps).toFixed(3)),
+    colour,
     sampling: {
       endpointPolicy: plan.sampling.endpointPolicy,
       formula: plan.sampling.endpointPolicy === SAMPLE_ENDPOINT_POLICY

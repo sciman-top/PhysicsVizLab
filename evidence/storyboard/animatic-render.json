@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-07T11:57:47.399Z",
+  "generatedAt": "2026-11-08T01:38:52.922Z",
   "mode": "current-render",
   "keyframeGate": "not-run",
-  "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
+  "shotPlanSha256": "0f6b3a68036bc3fcc55a9594e61d64bf8e729b9ea1936660cd88b0f29cea896e",
   "renderer": {
     "engine": "chromium",
     "browserVersion": "158.0.8127.18",
@@ -34,7 +34,23 @@
       "uniqueFrameCount": 60,
       "uniqueFrameRatio": 1,
       "maxConsecutiveDuplicateFrames": 1,
+      "pictureBand": {
+        "cropHeightPx": 321,
+        "measuredFrom": "above .stage-caption (89.43% of stage)",
+        "uniqueFrameCount": 49,
+        "uniqueFrameRatio": 0.8167,
+        "identicalRuns": 0,
+        "identicalFrames": 0,
+        "longestIdenticalRun": 1,
+        "firstEqualsLast": false
+      },
       "durationSeconds": 5,
+      "colour": {
+        "color_space": "bt709",
+        "color_primaries": "bt709",
+        "color_transfer": "bt709",
+        "color_range": "tv"
+      },
       "sampling": {
         "endpointPolicy": "closed-interval-end-hold",
         "formula": "index / (frameCount - 1)"
@@ -43,43 +59,83 @@
         {
           "id": "rheo-01-start",
           "kind": "start",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 0,
+            "setupOverride": {
+              "pathProgress": 0
+            }
+          },
           "approvedSha256": null
         },
         {
           "id": "rheo-02-contact-quarter",
           "kind": "contact-snap",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 0.6,
+            "setupOverride": {
+              "pathProgress": 0.6
+            }
+          },
           "approvedSha256": null
         },
         {
           "id": "rheo-03-occlusion-back",
           "kind": "occlusion",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 0.5,
+            "setupOverride": {
+              "pathProgress": 0.5
+            }
+          },
           "approvedSha256": null
         },
         {
           "id": "rheo-04-contact-three-quarter",
           "kind": "contact-snap",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 0.8,
+            "setupOverride": {
+              "pathProgress": 0.8
+            }
+          },
           "approvedSha256": null
         },
         {
           "id": "rheo-05-reversal-bc",
           "kind": "reversal",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 0.5,
+            "setupOverride": {
+              "pathProgress": 0.5,
+              "connection": "B+C",
+              "sliderP": 0.72
+            }
+          },
           "approvedSha256": null
         },
         {
           "id": "rheo-06-phase-ab",
           "kind": "phase-change",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 1,
+            "setupOverride": {
+              "connection": "A+B",
+              "sliderP": 0.25,
+              "pathProgress": 1
+            }
+          },
           "approvedSha256": null
         },
         {
@@ -92,15 +148,22 @@
         {
           "id": "rheo-08-end",
           "kind": "end",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 1,
+            "setupOverride": {
+              "sliderP": 1,
+              "pathProgress": 1
+            }
+          },
           "approvedSha256": null
         }
       ],
-      "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
-      "storyboardSha256": "8fd1a64297c20f6ffe8207d4bd8130f35eb00ab7e467e9a2b3a849118fdafeb4",
+      "shotPlanSha256": "0f6b3a68036bc3fcc55a9594e61d64bf8e729b9ea1936660cd88b0f29cea896e",
+      "storyboardSha256": "99b34577e29b31a29bb3b05b73800bceaac3ef28f6adb4707a3d1282f31da6d1",
       "sceneManifestSha256": "37b7b25e51f046f0d065b70726c8f6d6481d2948489585397ebeacd3c1c1cbd7",
-      "sha256": "e2b165dbb5148452cc039a19b3862fbd0530450c1a80916dc52c5366b24245d4",
+      "sha256": "587a99adaa4079b43e75610e9b0a0df7f73c7a393f4a8ed407424ac3ed939666",
       "approvedSha256": null,
       "status": "pending",
       "approvedBy": null,
@@ -117,7 +180,23 @@
       "uniqueFrameCount": 144,
       "uniqueFrameRatio": 1,
       "maxConsecutiveDuplicateFrames": 1,
+      "pictureBand": {
+        "cropHeightPx": 360,
+        "measuredFrom": "whole-stage (no DOM caption)",
+        "uniqueFrameCount": 144,
+        "uniqueFrameRatio": 1,
+        "identicalRuns": 0,
+        "identicalFrames": 0,
+        "longestIdenticalRun": 1,
+        "firstEqualsLast": false
+      },
       "durationSeconds": 12,
+      "colour": {
+        "color_space": "bt709",
+        "color_primaries": "bt709",
+        "color_transfer": "bt709",
+        "color_range": "tv"
+      },
       "sampling": {
         "endpointPolicy": "closed-interval-end-hold",
         "formula": "index / (frameCount - 1)"
@@ -126,15 +205,27 @@
         {
           "id": "joule-01-start",
           "kind": "start",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "joule-heat",
+            "progress": 0,
+            "setupOverride": {
+              "t": 0
+            }
+          },
           "approvedSha256": null
         },
         {
           "id": "joule-02-phase1-to-phase2",
           "kind": "boundary",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "joule-heat",
+            "progress": 0.333333333333333,
+            "setupOverride": {
+              "t": 4
+            }
+          },
           "approvedSha256": null
         },
         {
@@ -154,15 +245,21 @@
         {
           "id": "joule-05-end",
           "kind": "end",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "joule-heat",
+            "progress": 1,
+            "setupOverride": {
+              "t": 12
+            }
+          },
           "approvedSha256": null
         }
       ],
-      "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
-      "storyboardSha256": "51a2395a4f4a007ddc990d98eafde67546abfd12895cf4b86abe5268e6c236c5",
+      "shotPlanSha256": "0f6b3a68036bc3fcc55a9594e61d64bf8e729b9ea1936660cd88b0f29cea896e",
+      "storyboardSha256": "a504767917a6353b22bdff30d518506175edcbfdbfabb0bd8e367f40c0123b29",
       "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
-      "sha256": "bbeb4a5c82997a6e590941dbd00f17cd18116123f98acd4e3d46f2ad23c7c040",
+      "sha256": "80cc12feb99faf42e57543395516a290007ed9d1e1e048123a201a82421bb6c5",
       "approvedSha256": null,
       "status": "pending",
       "approvedBy": null,
@@ -179,7 +276,23 @@
       "uniqueFrameCount": 144,
       "uniqueFrameRatio": 1,
       "maxConsecutiveDuplicateFrames": 1,
+      "pictureBand": {
+        "cropHeightPx": 360,
+        "measuredFrom": "whole-stage (no DOM caption)",
+        "uniqueFrameCount": 144,
+        "uniqueFrameRatio": 1,
+        "identicalRuns": 0,
+        "identicalFrames": 0,
+        "longestIdenticalRun": 1,
+        "firstEqualsLast": false
+      },
       "durationSeconds": 12,
+      "colour": {
+        "color_space": "bt709",
+        "color_primaries": "bt709",
+        "color_transfer": "bt709",
+        "color_range": "tv"
+      },
       "sampling": {
         "endpointPolicy": "closed-interval-end-hold",
         "formula": "index / (frameCount - 1)"
@@ -188,15 +301,27 @@
         {
           "id": "motor-01-start",
           "kind": "start",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "motor-rotation",
+            "progress": 0,
+            "setupOverride": {
+              "timeSeconds": 0
+            }
+          },
           "approvedSha256": null
         },
         {
           "id": "motor-02-commutator-gap",
           "kind": "reversal",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "motor-rotation",
+            "progress": 0.135833333333333,
+            "setupOverride": {
+              "timeSeconds": 1.63
+            }
+          },
           "approvedSha256": null
         },
         {
@@ -223,15 +348,21 @@
         {
           "id": "motor-06-end",
           "kind": "end",
-          "role": "static-risk-reference",
-          "anchor": null,
+          "role": "timeline-anchor",
+          "anchor": {
+            "shotId": "motor-rotation",
+            "progress": 1,
+            "setupOverride": {
+              "timeSeconds": 12
+            }
+          },
           "approvedSha256": null
         }
       ],
-      "shotPlanSha256": "831640c0b762218b3c550511bf4d545a2040b416b1f53e433b8daa5f2693ad89",
-      "storyboardSha256": "fc8e992971ac250ace0e78e86a15518132f06b7a4b86e1322a6a2c25a3f10fb4",
-      "sceneManifestSha256": "0d0de5fe591d0e59ba91edcb20245fdfa57e7572277a1abc94bc216a8e14516e",
-      "sha256": "0815bf7b19c790eb06c03e47588f141b418a3ff9522e0eb92b869104d7e9356d",
+      "shotPlanSha256": "0f6b3a68036bc3fcc55a9594e61d64bf8e729b9ea1936660cd88b0f29cea896e",
+      "storyboardSha256": "eca40830769eae0308f68c17a0e34ecbe227a8c13389977324c797c8c3b98cec",
+      "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
+      "sha256": "47bf9df65b370c7a3ccc8c8072363a0245c87fa83e47a5fd6e308730588ef62d",
       "approvedSha256": null,
       "status": "pending",
       "approvedBy": null,

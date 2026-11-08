@@ -28,7 +28,7 @@ import './fonts/fonts.css';
 /**
  * Families as registered by the `@font-face` rules above. These strings are the
  * only legal way to name a typeface in `CanvasRenderingContext2D.font` or CSS;
- * `src/ui/tokens.ts` composes the full stacks from them.
+ * `src/design/tokens.ts` composes the full stacks from them.
  */
 export const FONT_FAMILY_SANS = 'Inter Variable';
 export const FONT_FAMILY_CJK = 'Noto Sans SC Variable';

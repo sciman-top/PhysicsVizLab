@@ -1,0 +1,27 @@
+$ vitest run
+
+ RUN  v5.1.0 C:/Users/sciman/AppData/Local/Temp/pvz-replay-checkout
+
+ ✓ src/domain/joule.test.ts (22 tests) 27ms
+ ✓ src/ui/fonts.test.ts (5 tests) 25ms
+ ✓ src/domain/rheostat.test.ts (59 tests) 15ms
+ ✓ src/ui/tokens.test.ts (8 tests) 16ms
+ ✓ src/runtime/teachingClock.test.ts (12 tests) 14ms
+ ✓ src/domain/rheostat-circuit.test.ts (21 tests) 18ms
+ ✓ src/render/renderEvidence.test.ts (6 tests) 8ms
+ ✓ src/scenes/WireDiagram.test.tsx (8 tests) 56ms
+ ✓ src/domain/dc-motor.test.ts (10 tests) 153ms
+ ✓ src/render/helix.test.ts (6 tests) 27ms
+ ✓ src/render/Watermark.test.tsx (3 tests) 22ms
+ ✓ src/contracts/shot-plan.test.ts (3 tests) 200ms
+ ✓ src/domain/easing.test.ts (18 tests) 38ms
+ ✓ src/contracts/scene-manifest.test.ts (3 tests) 155ms
+ ✓ src/domain/dc-motor.behaviour.test.ts (4 tests) 339ms
+ ✓ src/ui/Watermark.test.tsx (3 tests) 18ms
+ ✓ src/ui/ErrorBoundary.test.tsx (2 tests) 18ms
+
+ Test Files  17 passed (17)
+      Tests  193 passed (193)
+   Start at  08:59:55
+   Duration  1.10s (transform 46%, import 27%, tests 24%, worker 3%)
+

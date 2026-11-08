@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { evaluateMotor, type MotorOptions, type MotorState } from '../domain/dc-motor';
-import { COLORS as TOKENS, canvasFont, rgb } from '../ui/tokens';
+import { COLORS as TOKENS, canvasFont, rgb } from '../design/tokens';
 
 type MotorCanvasProps = Omit<MotorOptions, 'timeSeconds'> & {
   timeSeconds: number;

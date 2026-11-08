@@ -1,8 +1,5 @@
 import {
-  BufferGeometry,
   Curve,
-  Line,
-  LineBasicMaterial,
   Mesh,
   MeshStandardMaterial,
   TubeGeometry,
@@ -41,12 +38,6 @@ export function contactU(sliderP: number, turns: number): number {
 /** Largest possible gap between the ideal slider position and the snapped contact. */
 export function contactSnapTolerance(turns: number): number {
   return 1 / (2 * turns);
-}
-
-export function createHelixLine(config: HelixConfig, startU = 0, endU = 1): Line {
-  const count = Math.max(2, Math.ceil((endU - startU) * config.samples) + 1);
-  const points = Array.from({ length: count }, (_, i) => helixPoint(startU + (endU - startU) * (i / (count - 1)), config));
-  return new Line(new BufferGeometry().setFromPoints(points), new LineBasicMaterial({ color: 0xb3c4dc }));
 }
 
 class PartialHelixCurve extends Curve<Vector3> {

@@ -1,0 +1,2 @@
+$ node tools/rebuild-integrity-manifest.mjs --check
+[INTEGRITY] verified files=53 manifest=CONTENTS_AND_SHA256.json

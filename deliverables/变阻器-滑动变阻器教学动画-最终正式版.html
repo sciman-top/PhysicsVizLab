@@ -1,0 +1,4203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>滑动变阻器 3D 交互教学课件 V2</title>
+  <!-- 引入 Tailwind CSS 工具库与 Three.js 核心引擎 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 严格 16:9 标准工业级主视口容器：高反差摄影棚高级展台背景 */
+    #app-container {
+      position: relative;
+      width: 100vw;
+      height: 56.25vw; /* 16:9 纵横比 */
+      max-height: 100vh;
+      max-width: 177.78vh; /* 16:9 纵横比 */
+      margin: auto;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #d7e8f5 0%, #b8cadd 58%, #8298b0 100%);
+      box-shadow: 0 16px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    #webgl-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      display: block;
+    }
+
+    /* 顶部极简毛玻璃胶囊导航栏 */
+    .top-nav {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      padding: 6px 14px;
+      border-radius: 36px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .nav-btn {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #94a3b8;
+      font-size: 26px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .nav-btn:hover {
+      color: #f8fafc;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .nav-btn.active {
+      color: #ffffff;
+      background: #0284c7;
+      box-shadow: 0 2px 10px rgba(2, 132, 199, 0.55);
+    }
+    .nav-divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.18);
+      margin: 0 4px;
+    }
+    .icon-btn {
+      padding: 6px 12px;
+    }
+    .icon-btn.active-xray {
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.22);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    /* 底部悬浮交互控制坞：固定高度、绝不折行 */
+    .bottom-bar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      padding: 6px 18px;
+      height: 48px;
+      border-radius: 36px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      max-width: 95vw;
+      white-space: nowrap;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    .ctrl-label {
+      font-size: 13px;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+    .ctrl-tag {
+      font-size: 13px;
+      font-weight: 600;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.14);
+      padding: 3px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      white-space: nowrap;
+    }
+
+    .action-btn {
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #f1f5f9;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 18px;
+      cursor: pointer;
+      outline: none;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .action-btn:hover {
+      background: #334155;
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+    .action-btn:active {
+      transform: scale(0.97);
+    }
+    .action-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+    }
+    .action-btn.primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+    }
+    .action-btn.primary:hover {
+      background: #0369a1;
+    }
+
+    .slider-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .custom-slider {
+      -webkit-appearance: none;
+      height: 6px;
+      border-radius: 3px;
+      background: #334155;
+      outline: none;
+      cursor: pointer;
+    }
+    .custom-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .custom-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    .custom-select {
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #38bdf8;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 16px;
+      outline: none;
+      cursor: pointer;
+    }
+    .custom-select option {
+      background: #0f172a;
+      color: #f1f5f9;
+    }
+
+    /* 结构标注 SVG 引线与黑金质感胶囊铭牌（对齐图2 C02） */
+    #structure-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .structure-badge {
+      position: absolute;
+      z-index: 6;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.95) 100%);
+      border: 2.5px solid #d4af37;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7), 0 0 18px rgba(212, 175, 55, 0.4);
+      padding: 10px 24px;
+      border-radius: 28px;
+      color: #f8fafc;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .structure-badge:hover {
+      border-color: #fde047;
+      box-shadow: 0 6px 20px rgba(253, 224, 71, 0.45);
+      transform: translate(-50%, -50%) scale(1.06);
+    }
+    .structure-badge.pulsing {
+      border-color: #38bdf8;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.9);
+      background: #0369a1;
+      color: #ffffff;
+    }
+
+    /* 趣味微课小人对白气泡 */
+    .runner-bubble {
+      position: absolute;
+      z-index: 15;
+      background: #fef08a;
+      color: #854d0e;
+      border: 1.5px solid #eab308;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      padding: 6px 14px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 700;
+      pointer-events: none;
+      transform: translate(-50%, -100%);
+      transition: left 0.05s linear, top 0.05s linear;
+      white-space: nowrap;
+      display: none !important;
+    }
+    .runner-bubble::after {
+      content: "";
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 6px 6px 0;
+      border-style: solid;
+      border-color: #fef08a transparent;
+      display: block;
+      width: 0;
+    }
+
+    /* 四格对比 2D 绘图容器：完全覆盖 16:9 画布 */
+    #quad-canvas-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      pointer-events: auto;
+      display: none;
+    }
+
+    /* 右下角原版作者版权水印 */
+    .watermark {
+      position: absolute;
+      bottom: 18px;
+      right: 24px;
+      z-index: 25;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: #f8fafc;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.85);
+      text-align: right;
+      cursor: pointer;
+      user-select: none;
+      transition: color 0.2s ease, opacity 0.2s ease;
+    }
+    .watermark:hover {
+      color: #38bdf8;
+    }
+
+    /* 模式 4: 电阻变化规律 - 线圈下方精炼大字号阻值牌 (移至红框位置，极大字号，极简文案) */
+    .coil-resistance-card {
+      position: absolute;
+      bottom: 250px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid rgba(56, 189, 248, 0.75);
+      border-radius: 14px;
+      padding: 10px 32px;
+      box-shadow: 0 10px 36px rgba(0, 0, 0, 0.75), 0 0 24px rgba(56, 189, 248, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .coil-res-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 12px #ef4444;
+      flex-shrink: 0;
+    }
+    .coil-res-label {
+      font-size: 32px;
+      font-weight: 700;
+      color: #f1f5f9;
+      letter-spacing: 1px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+    }
+    .coil-res-num {
+      font-size: 48px;
+      font-weight: 900;
+      color: #38bdf8;
+      line-height: 1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      text-shadow: 0 0 20px rgba(56, 189, 248, 0.6);
+    }
+    .coil-res-unit {
+      font-size: 36px;
+      font-weight: 800;
+      color: #7dd3fc;
+      margin-left: 2px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 窄屏/竖屏适配：舞台仍保持 16:9，控制层允许滚动和换行，避免遮挡画面。 */
+    @media (max-width: 760px) {
+      #app-container {
+        width: 100vw;
+        height: 56.25vw;
+        max-height: 100vh;
+        max-width: 100vw;
+      }
+
+      .top-nav {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        width: auto;
+        transform: none;
+        justify-content: flex-start;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding: 5px 8px;
+        gap: 2px;
+      }
+
+      .top-nav::-webkit-scrollbar {
+        display: none;
+      }
+
+      .nav-btn {
+        flex: 0 0 auto;
+        font-size: 11px;
+        padding: 5px 8px;
+      }
+
+      .nav-divider {
+        flex: 0 0 auto;
+      }
+
+      .bottom-bar {
+        left: 8px;
+        right: 8px;
+        transform: none;
+        bottom: 8px;
+        width: auto;
+        max-width: none;
+        height: auto;
+        max-height: 34%;
+        overflow-x: auto;
+        overflow-y: auto;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 18px;
+        white-space: normal;
+        scrollbar-width: thin;
+      }
+
+      .ctrl-group {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 5px;
+        max-width: 100%;
+      }
+
+      .ctrl-label,
+      .ctrl-tag,
+      .action-btn,
+      .custom-select {
+        font-size: 14px;
+      }
+
+      .action-btn {
+        padding: 4px 8px;
+      }
+
+      .custom-select {
+        max-width: 42vw;
+        padding: 3px 6px;
+      }
+
+      .slider-container {
+        min-width: 92px !important;
+        max-width: 36vw;
+      }
+
+      .custom-slider {
+        width: 100% !important;
+      }
+
+      .watermark {
+        display: none;
+      }
+
+      .structure-badge {
+        font-size: 18px;
+        padding: 6px 14px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .bottom-bar {
+        max-height: 42%;
+      }
+
+      .ctrl-group {
+        gap: 4px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 16:9 工业标准交互主容器 -->
+  <div id="app-container">
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- 结构标注 SVG 引线层 -->
+    <svg id="structure-svg">
+      <defs>
+        <radialGradient id="goldDot" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fef08a"/>
+          <stop offset="100%" stop-color="#ca8a04"/>
+        </radialGradient>
+      </defs>
+    </svg>
+    <div id="structure-badges-layer"></div>
+
+    <!-- 小人趣味对白气泡 -->
+    <div class="runner-bubble" id="speechBubble">太累了，走这电阻丝绕圈好长呀！🏃</div>
+
+    <!-- 四格电路对比专用 Canvas -->
+    <canvas id="quad-canvas-overlay"></canvas>
+
+    <!-- 顶部极简毛玻璃胶囊导航栏 -->
+    <nav class="top-nav">
+      <button class="nav-btn active" data-mode="structure">1. 认识结构</button>
+      <button class="nav-btn" data-mode="assembly">2. 制造组装</button>
+      <button class="nav-btn" data-mode="path">3. 电流路径(寻径)</button>
+      <button class="nav-btn" data-mode="analysis">4. 电阻变化规律</button>
+      <button class="nav-btn" data-mode="quad">5. 四种接法对比</button>
+      <div class="nav-divider"></div>
+      <button class="nav-btn icon-btn" id="xrayToggleBtn" title="切换透视模式">👁️ 透视: 关</button>
+      <button class="nav-btn icon-btn" id="resetCamBtn" title="视角复位">🔄 复位</button>
+    </nav>
+
+    <!-- 底部悬浮交互控制坞 -->
+    <div class="bottom-bar" id="bottomBar">
+      <!-- 模式 1: 认识结构部件聚焦控制 -->
+      <div class="ctrl-group mode-ctrl" id="ctrl-structure">
+        <span class="ctrl-label">标注控制:</span>
+        <button class="action-btn active" id="toggleAllBadgesBtn">🏷️ 标注: 全部显示</button>
+        <div class="nav-divider"></div>
+        <button class="action-btn" data-part="metalRod">金属杆</button>
+        <button class="action-btn" data-part="sliderP">滑片P</button>
+        <button class="action-btn" data-part="coil">电阻线圈</button>
+        <button class="action-btn" data-part="porcelainTube">白瓷筒</button>
+        <button class="action-btn" data-part="terminals">4个接线柱</button>
+      </div>
+
+      <!-- 模式 2: 制造组装工序控制 -->
+      <div class="ctrl-group mode-ctrl hidden" id="ctrl-assembly">
+        <button class="action-btn primary" id="asmPlayBtn">▶ 播放工序</button>
+        <button class="action-btn" id="asmResetBtn">↺ 重置</button>
+        <button class="action-btn" id="asmPrevBtn">◀ 上一步</button>
+        <span class="ctrl-label">速度:</span>
+        <select class="custom-select" id="asmSpeedSelect" aria-label="组装速度">
+          <option value="0.35">慢</option>
+          <option value="0.7" selected>标准</option>
+          <option value="1.4">快</option>
+        </select>
+        <div class="slider-container" style="min-width: 140px;">
+          <input type="range" class="custom-slider w-36" id="asmSlider" min="0" max="8" step="1" value="0">
+        </div>
+        <button class="action-btn" id="asmNextBtn">下一步 ▶</button>
+        <button class="action-btn active" id="asmLabelsToggleBtn">🏷️ 零件标签: 显示</button>
+        <span class="ctrl-tag" id="asmStepLabel">步骤 1: 绝缘圆柱白瓷筒</span>
+      </div>
+
+      <!-- 模式 3: 电流路径小人寻径控制 -->
+      <div class="ctrl-group mode-ctrl hidden" id="ctrl-path">
+        <button class="action-btn primary" id="runnerPlayBtn">▶ 播放</button>
+        <button class="action-btn" id="runnerResetBtn">↺ 重置</button>
+        <span class="ctrl-label">接法:</span>
+        <select class="custom-select" id="pathPairSelect">
+          <option value="AD" selected>A - D</option>
+          <option value="CA">C - A</option>
+          <option value="BC">B - C</option>
+          <option value="DB">D - B</option>
+          <option value="AB">A - B</option>
+          <option value="DC">D - C</option>
+        </select>
+        <span class="ctrl-label">调速:</span>
+        <select class="custom-select" id="runnerSpeedSelect">
+          <option value="0.05">0.05x (逐格研读)</option>
+          <option value="0.1">0.1x (超慢动作)</option>
+          <option value="0.2">0.2x (慢步踏圈)</option>
+          <option value="0.5">0.5x (半速)</option>
+          <option value="1.0" selected>1.0x (标准)</option>
+          <option value="2.0">2.0x (双倍速)</option>
+          <option value="3.0">3.0x (快速)</option>
+          <option value="4.0">4.0x (演示)</option>
+        </select>
+        <div class="nav-divider"></div>
+        <span class="ctrl-label">✋ 拖动滑片P:</span>
+        <div class="slider-container" style="min-width: 130px;">
+          <input type="range" class="custom-slider w-28" id="pathSlider" min="0" max="100" value="50">
+        </div>
+        <span class="ctrl-tag" id="pathCircleTag">圈数: 0 / 34</span>
+      </div>
+
+      <!-- 模式 4: 电阻变化规律控制 -->
+      <div class="ctrl-group mode-ctrl hidden" id="ctrl-analysis">
+        <span class="ctrl-label">接法:</span>
+        <select class="custom-select" id="analysisPairSelect">
+          <option value="AD" selected>A - D</option>
+          <option value="CA">C - A</option>
+          <option value="BC">B - C</option>
+          <option value="DB">D - B</option>
+          <option value="AB">A - B</option>
+          <option value="DC">D - C</option>
+        </select>
+        <span class="ctrl-label">✋ 拖动滑片P:</span>
+        <div class="slider-container" style="min-width: 130px;">
+          <input type="range" class="custom-slider w-32" id="analysisSlider" min="0" max="100" value="50">
+        </div>
+        <button class="action-btn" id="toggleEffectiveResistorBtn">🔴 显示有效电阻及阻值</button>
+      </div>
+
+      <!-- 模式 5: 四种接法对比控制 -->
+      <div class="ctrl-group mode-ctrl hidden" id="ctrl-quad">
+        <button class="action-btn" id="quadModeToggleBtn">🔄 模式: 四种接法联动</button>
+        <span class="ctrl-label" id="quadSliderLabel">联动滑片:</span>
+        <div class="slider-container" style="min-width: 160px;" id="quadSliderContainer">
+          <input type="range" class="custom-slider w-44" id="quadMasterSlider" min="0" max="100" value="50">
+        </div>
+        <span class="ctrl-tag" id="quadPosTag">50%</span>
+      </div>
+    </div>
+
+    <!-- 模式 4: 线圈下方精炼大字号阻值牌 (移至红框位置，极大字号，极简文案) -->
+    <div id="coil-resistance-card" class="coil-resistance-card hidden">
+      <span class="coil-res-dot"></span>
+      <span class="coil-res-label">有效电阻：</span>
+      <span class="coil-res-num" id="coilResCardVal">10.0</span>
+      <span class="coil-res-unit">Ω</span>
+    </div>
+
+    <!-- 右下角原版作者版权水印 -->
+    <div class="watermark" id="watermark">
+      广州番禺王耀强<br>
+      公众号:sciman逸居<br>
+      初中物理教研”Q群:323728546
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 全局物理参数与单一数据源（Single Source of Truth）
+    // =========================================================================
+    const WIRE_TURNS = 34;        // 34 匝连续螺旋线圈（对齐设计图 C01）
+    const COIL_LEN = 12.0;        // 绕线区有效轴向跨度
+    const CYLINDER_LEN = 16.0;    // 绝缘瓷筒总长度
+    const CYLINDER_RADIUS = 2.4;  // 瓷筒外半径
+    const WIRE_RADIUS = 0.125;    // 电阻丝截面半径
+    const ROD_HEIGHT = 4.1;       // 金属滑杆中心轴高度
+    const BRACKET_X = 8.6;        // 铸铁支架固定轴坐标
+
+    // 纯物理速度定义（导线与金属杆电阻极小大步冲刺，电阻丝电阻大细致踏圈）
+    const V_WIRE_FAST = 18.0;     // 导线/金属杆移动速度 (单位/秒)
+    const V_COIL_SLOW = 6.0;      // 电阻丝移动速度 (单位/秒, 恰好为导线 1/3)
+
+    // 计算滑片触爪与线圈正面划痕 (y=0.18, z>0) 精确接触的连续螺旋相位 uContact
+    function getSliderContactHelixU(pVal) {
+      const R_eff = CYLINDER_RADIUS + WIRE_RADIUS;
+      const phi_scratch = Math.acos(-0.18 / R_eff); // 约 1.642 rad (94.1度)
+      const fracTurn = phi_scratch / (Math.PI * 2);  // 约 0.2613
+      const exactK = Math.max(0, Math.min(WIRE_TURNS - 1, Math.round(pVal * WIRE_TURNS - fracTurn)));
+      const uContact = (exactK + fracTurn) / WIRE_TURNS;
+      return Math.max(0.005, Math.min(0.995, uContact));
+    }
+
+    // 全局交互状态机
+    let state = {
+      mode: 'structure',
+      p: 0.5,                     // 归一化滑片位置 [0, 1]
+      pair: 'AD',                 // 当前接法: AD, CA, BC, DB, AB, DC
+      isXray: false,
+      showAllBadges: true,
+      runnerPlaying: false,
+      runnerElapsedSec: 0,
+      runnerSpeed: 1.0,
+      asmStep: 0,
+      asmPlaying: false,
+      asmSpeed: 0.7,
+      asmShowLabels: true,          // 组装模式零件标签开关
+      quadMode: 'sync',             // 'sync' 联动 或 'split' 独立拖动
+      quadP: [0.5, 0.5, 0.5, 0.5],   // 四种接法独立滑片位置
+      showEffectiveResistor: false  // 默认不显示为红色，保持真实漆包线原色
+    };
+
+    // 16:9 画布自适应与渲染器初始化
+    const container = document.getElementById('app-container');
+    const canvas = document.getElementById('webgl-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // 单体 3D 场景与相机
+    const sceneSingle = new THREE.Scene();
+    sceneSingle.background = new THREE.Color(0x0e1726); // 科技石板深蓝夜幕背景，与白瓷筒形成鲜明高反差对比
+
+    const camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 200);
+    camera.position.set(0, 2.5, 30.5);
+
+    const controls = new THREE.OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 12;
+    controls.maxDistance = 55;
+    controls.target.set(0, 0.4, 0);
+    window.__camera = camera;
+    window.__controls = controls;
+
+    // 摄影棚工业高反差布光系统
+    function setupStudioLights(targetScene) {
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.85);
+      targetScene.add(hemiLight);
+
+      const mainLight = new THREE.DirectionalLight(0xffffff, 1.35);
+      mainLight.position.set(16, 26, 22);
+      mainLight.castShadow = true;
+      mainLight.shadow.mapSize.width = 1024;
+      mainLight.shadow.mapSize.height = 1024;
+      mainLight.shadow.bias = -0.0008; // 消除阴影暗斑与白瓷筒条纹
+      targetScene.add(mainLight);
+
+      const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.55);
+      fillLight.position.set(-18, -4, -14);
+      targetScene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight(0xffedd5, 0.7);
+      rimLight.position.set(0, 16, -20);
+      targetScene.add(rimLight);
+    }
+    function setupStudioLights(targetScene) {
+      // 真实金属反光演播室环境贴图（产生金属杆与镀铬滑片的高反差镜面高光反射）
+      const pmremGen = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+
+      const skyGeo = new THREE.SphereGeometry(100, 32, 16);
+      skyGeo.scale(-1, 1, 1);
+      const cvs = document.createElement('canvas');
+      cvs.width = 512;
+      cvs.height = 256;
+      const ctx = cvs.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#ffffff'); // 顶部演播室柔光天棚
+      grad.addColorStop(0.35, '#cbd5e1'); // 地平线柔和浅灰
+      grad.addColorStop(0.48, '#64748b'); // 明暗交界线
+      grad.addColorStop(0.55, '#1e293b'); // 地面冷调深灰
+      grad.addColorStop(1, '#090d16');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // 两道强反射长条形柔光箱（在金属杆和滑片上形成横贯水平的亮银高光倒影）
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(60, 20, 390, 45);
+      ctx.fillRect(100, 80, 310, 30);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(140, 140, 230, 35);
+
+      const skyTex = new THREE.CanvasTexture(cvs);
+      const skyMat = new THREE.MeshBasicMaterial({ map: skyTex });
+      envScene.add(new THREE.Mesh(skyGeo, skyMat));
+
+      targetScene.environment = pmremGen.fromScene(envScene).texture;
+
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.75);
+      targetScene.add(hemiLight);
+
+      const mainLight = new THREE.DirectionalLight(0xffffff, 1.45);
+      mainLight.position.set(16, 26, 22);
+      mainLight.castShadow = true;
+      mainLight.shadow.mapSize.width = 1024;
+      mainLight.shadow.mapSize.height = 1024;
+      mainLight.shadow.bias = -0.0008; // 消除阴影暗斑与白瓷筒条纹
+      targetScene.add(mainLight);
+
+      const frontKeyLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      frontKeyLight.position.set(0, 8, 30);
+      targetScene.add(frontKeyLight);
+
+      const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.55);
+      fillLight.position.set(-18, -4, -14);
+      targetScene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight(0xffedd5, 0.7);
+      rimLight.position.set(0, 16, -20);
+      targetScene.add(rimLight);
+    }
+    setupStudioLights(sceneSingle);
+
+    // 高仿真 PBR 材质系统（严格复刻用户实物照片《原始实物照片.png》）
+    const materials = {
+      castIron: new THREE.MeshStandardMaterial({
+        color: 0x18181b,
+        roughness: 0.28,
+        metalness: 0.18,
+        side: THREE.DoubleSide
+      }),
+      ceramic: new THREE.MeshStandardMaterial({
+        color: 0xf8fafc,
+        roughness: 0.24,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      }),
+      chromeRod: new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.06,
+        metalness: 0.94
+      }),
+      chromeClamp: new THREE.MeshStandardMaterial({
+        color: 0xf8fafc,
+        roughness: 0.10,
+        metalness: 0.90,
+        side: THREE.DoubleSide
+      }),
+      brassBushing: new THREE.MeshStandardMaterial({
+        color: 0xeab308,
+        roughness: 0.20,
+        metalness: 0.88
+      }),
+      strippedCopper: new THREE.MeshStandardMaterial({
+        color: 0xd1d5db,
+        roughness: 0.14,
+        metalness: 0.92
+      }),
+      enameledWire: new THREE.MeshStandardMaterial({
+        color: 0x1a1a1d, // 与电阻丝完全相同的深黑绝缘漆包线原色，绝非金黄色
+        roughness: 0.35,
+        metalness: 0.20
+      }),
+      sliderBakelite: new THREE.MeshStandardMaterial({
+        color: 0x111827,
+        roughness: 0.55,
+        metalness: 0.10
+      }),
+      terminalNut: new THREE.MeshStandardMaterial({
+        color: 0x18181b,
+        roughness: 0.40,
+        metalness: 0.20
+      })
+    };
+
+    // 铭牌贴图 ("滑动变阻器 20Ω 2A")
+    function createNameplateTexture() {
+      const cvs = document.createElement('canvas');
+      cvs.width = 512;
+      cvs.height = 256;
+      const ctx = cvs.getContext('2d');
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(10, 10, 492, 236);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(22, 22, 468, 212);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 52px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('滑动变阻器', 256, 88);
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = 'bold 58px -apple-system, sans-serif';
+      ctx.fillText('20Ω  2A', 256, 172);
+      const tex = new THREE.CanvasTexture(cvs);
+      tex.anisotropy = 4;
+      return tex;
+    }
+    const nameplateTex = createNameplateTexture();
+
+    // =========================================================================
+    // 34 匝数学连续螺旋中心线与物理空间采样方程
+    // =========================================================================
+    const helixCurvePoints = [];
+    const TOTAL_HELIX_SAMPLES = WIRE_TURNS * 48;
+    for (let i = 0; i <= TOTAL_HELIX_SAMPLES; i++) {
+      const u = i / TOTAL_HELIX_SAMPLES;
+      const x = - (COIL_LEN / 2.0) + u * COIL_LEN;
+      const phi = u * WIRE_TURNS * Math.PI * 2;
+      // 严格从圆柱体最低点 (-R_eff) 出发，沿正面向上盘旋，至末端精确在最低点 (-R_eff) 结束与A/B接线柱直接贯通
+      const y = - Math.cos(phi) * (CYLINDER_RADIUS + WIRE_RADIUS);
+      const z = Math.sin(phi) * (CYLINDER_RADIUS + WIRE_RADIUS);
+      helixCurvePoints.push(new THREE.Vector3(x, y, z));
+    }
+    const globalHelixCurve = new THREE.CatmullRomCurve3(helixCurvePoints);
+
+    function getHelixSpatialPoint(u) {
+      const clampedU = Math.max(0.0, Math.min(1.0, u));
+      return globalHelixCurve.getPointAt(clampedU);
+    }
+
+    // =========================================================================
+    // 1. 高仿真滑动变阻器 3D 模型构建器（完全复刻图 1 / C01）
+    // =========================================================================
+    function createRealisticRheostatModel() {
+      const root = new THREE.Group();
+
+      // (1) 绝缘厚壁通心白瓷筒（两端开口透空，内外通透）
+      const tubeMat = materials.ceramic.clone();
+      const tubeGeo = new THREE.CylinderGeometry(CYLINDER_RADIUS, CYLINDER_RADIUS, CYLINDER_LEN, 48, 1, true);
+      tubeGeo.rotateZ(Math.PI / 2);
+      const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+      tubeMesh.castShadow = true;
+      tubeMesh.receiveShadow = true;
+      root.add(tubeMesh);
+
+      // 内壁陶瓷层
+      const tubeInnerGeo = new THREE.CylinderGeometry(CYLINDER_RADIUS - 0.28, CYLINDER_RADIUS - 0.28, CYLINDER_LEN, 48, 1, true);
+      tubeInnerGeo.rotateZ(Math.PI / 2);
+      const tubeInnerMesh = new THREE.Mesh(tubeInnerGeo, tubeMat);
+      root.add(tubeInnerMesh);
+
+      // 瓷筒两端倒角环
+      const tubeRims = [];
+      [-1, 1].forEach(sign => {
+        const rimGeo = new THREE.RingGeometry(CYLINDER_RADIUS - 0.28, CYLINDER_RADIUS, 48);
+        rimGeo.rotateY(Math.PI / 2);
+        rimGeo.translate(sign * (CYLINDER_LEN / 2.0), 0, 0);
+        const rimMesh = new THREE.Mesh(rimGeo, tubeMat);
+        root.add(rimMesh);
+        tubeRims.push(rimMesh);
+      });
+
+      // (2) 34 匝连续螺旋电阻丝与动态着色器
+      const coilGroup = new THREE.Group();
+      const coilGeo = new THREE.TubeGeometry(globalHelixCurve, WIRE_TURNS * 32, WIRE_RADIUS, 10, false);
+
+      const coilMaterial = new THREE.ShaderMaterial({
+        uniforms: {
+          u_start: { value: 0.0 },
+          u_end: { value: 0.0 },
+          u_activeColor: { value: new THREE.Color(0xef4444) },
+          u_darkColor: { value: new THREE.Color(0x1a1a1d) },
+          u_xray: { value: 0.0 },
+          u_coilMinX: { value: -COIL_LEN / 2.0 },
+          u_coilLen: { value: COIL_LEN }
+        },
+        vertexShader: `
+          uniform float u_coilMinX;
+          uniform float u_coilLen;
+          varying vec3 vNormal;
+          varying vec3 vViewPosition;
+          varying vec3 vLocalPos;
+          varying float vU;
+          void main() {
+            vLocalPos = position;
+            vNormal = normalize(normalMatrix * normal);
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vViewPosition = -mvPos.xyz;
+            vU = (position.x - u_coilMinX) / u_coilLen;
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform float u_start;
+          uniform float u_end;
+          uniform vec3 u_activeColor;
+          uniform vec3 u_darkColor;
+          uniform float u_xray;
+          varying vec3 vNormal;
+          varying vec3 vLocalPos;
+          varying float vU;
+          void main() {
+            vec3 norm = normalize(vNormal);
+            float diff = max(dot(norm, vec3(0.55, 0.8, 0.45)), 0.22);
+            bool isActive = (vU >= u_start - 0.002 && vU <= u_end + 0.002);
+            vec3 col = isActive ? u_activeColor : u_darkColor;
+
+            // 透视模式只改变整体透明度，保持整圈同一材质，避免出现半黑半白。
+            gl_FragColor = vec4(col * diff, u_xray > 0.5 ? 0.58 : 1.0);
+          }
+        `,
+        side: THREE.DoubleSide,
+        transparent: true
+      });
+
+      const coilMesh = new THREE.Mesh(coilGeo, coilMaterial);
+      coilMesh.castShadow = true;
+      coilGroup.add(coilMesh);
+
+      // 正面中线绝缘漆划痕导电点（严格对齐真实变阻器实物图1与图2红圈：每匝线圈前顶冠独立刮痕，匝与匝之间保持空白不连通）
+      const scratchGroup = new THREE.Group();
+      const R_eff = CYLINDER_RADIUS + WIRE_RADIUS;
+      // 划痕位于线圈前侧中央水平线上 (y = 0.18, z > 0)
+      const phi_scratch = Math.acos(-0.18 / R_eff);
+
+      for (let turn = 0; turn < WIRE_TURNS; turn++) {
+        const phi = phi_scratch + turn * Math.PI * 2;
+        const u = phi / (WIRE_TURNS * Math.PI * 2);
+        if (u < 0 || u > 1.0) continue;
+        const x = -COIL_LEN / 2.0 + u * COIL_LEN;
+        const y = -Math.cos(phi) * (R_eff + WIRE_RADIUS * 0.95);
+        const z = Math.sin(phi) * (R_eff + WIRE_RADIUS * 0.95);
+
+        const patchGeo = new THREE.BoxGeometry(0.20, 0.22, 0.06);
+        patchGeo.translate(x, y, z);
+        scratchGroup.add(new THREE.Mesh(patchGeo, materials.strippedCopper));
+      }
+      coilGroup.add(scratchGroup);
+      root.add(coilGroup);
+
+      // (3) 两端铸铁八字外撇支架（中央镂空圆孔，完全通透，无下垂黑块）
+      const bracketCastings = [];
+      const terminals = [];
+      let termA, termB, termC, termD;
+
+      // =========================================================================
+      // 物理实验室标准高仿真梅花波浪滚花接线柱总成 (10-Lobed Fluted Grip + Brass Banana Socket)
+      // =========================================================================
+      function createRealisticBindingPostNut(axis = 'x', isOutwardPositive = true) {
+        const group = new THREE.Group();
+
+        // 1. 10 瓣梅花形电木防滑手柄主体 (Fluted Bakelite Grip with Dual Bevels)
+        const lobes = 10;
+        const outerR = 0.52;
+        const innerR = 0.43;
+        const shape = new THREE.Shape();
+        const numPts = lobes * 8; // 80 points
+        for (let i = 0; i < numPts; i++) {
+          const theta = (i / numPts) * Math.PI * 2;
+          const r = (outerR + innerR) / 2 + Math.cos(theta * lobes) * ((outerR - innerR) / 2);
+          const x = Math.cos(theta) * r;
+          const y = Math.sin(theta) * r;
+          if (i === 0) shape.moveTo(x, y);
+          else shape.lineTo(x, y);
+        }
+        shape.closePath();
+
+        const knobThickness = 0.52;
+        const extrudeSettings = {
+          steps: 1,
+          depth: knobThickness,
+          bevelEnabled: true,
+          bevelThickness: 0.05,
+          bevelSize: 0.04,
+          bevelOffset: -0.01,
+          bevelSegments: 3
+        };
+        const knobGeo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+        knobGeo.center();
+
+        const knobMat = materials.terminalNut.clone();
+        const knobMesh = new THREE.Mesh(knobGeo, knobMat);
+        knobMesh.castShadow = true;
+        group.add(knobMesh);
+
+        // 2. 端面外露纯黄铜香蕉插孔外环 (Polished Brass Banana Jack Rim)
+        const frontZ = (knobThickness / 2) + 0.04;
+        const brassCollarGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.09, 20);
+        brassCollarGeo.rotateX(Math.PI / 2);
+        brassCollarGeo.translate(0, 0, frontZ);
+        const brassCollarMesh = new THREE.Mesh(brassCollarGeo, materials.brassBushing);
+        group.add(brassCollarMesh);
+
+        // 3. 4mm 标准香蕉插孔深黑插槽 (Deep Dark Socket Core)
+        const socketHoleGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.12, 16);
+        socketHoleGeo.rotateX(Math.PI / 2);
+        socketHoleGeo.translate(0, 0, frontZ + 0.01);
+        const socketHoleMat = new THREE.MeshBasicMaterial({ color: 0x050507 });
+        const socketHoleMesh = new THREE.Mesh(socketHoleGeo, socketHoleMat);
+        group.add(socketHoleMesh);
+
+        // 4. 底部黄铜紧固轴套与压紧垫片 (Base Brass Washer Collar)
+        const backZ = -(knobThickness / 2) - 0.04;
+        const washerGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.08, 20);
+        washerGeo.rotateX(Math.PI / 2);
+        washerGeo.translate(0, 0, backZ);
+        const washerMesh = new THREE.Mesh(washerGeo, materials.brassBushing);
+        group.add(washerMesh);
+
+        // 5. 穿心黄铜螺柱 (Through Brass Threaded Stud)
+        const studGeo = new THREE.CylinderGeometry(0.19, 0.19, knobThickness + 0.35, 16);
+        studGeo.rotateX(Math.PI / 2);
+        const studMesh = new THREE.Mesh(studGeo, materials.brassBushing);
+        group.add(studMesh);
+
+        // 朝向调整：默认本地坐标系中，外端面朝向 +Z
+        if (axis === 'x') {
+          if (isOutwardPositive) {
+            group.rotateY(Math.PI / 2);
+          } else {
+            group.rotateY(-Math.PI / 2);
+          }
+        } else if (axis === 'z') {
+          if (!isOutwardPositive) {
+            group.rotateY(Math.PI);
+          }
+        }
+
+        return { group, knobMesh };
+      }
+
+      function createAuthenticBracket(isRight = false) {
+        const bg = new THREE.Group();
+        const sideX = isRight ? BRACKET_X : -BRACKET_X;
+        bg.position.set(sideX, 0, 0);
+
+        // 抱箍外环圆筒（两端开口中空）
+        const ringGeo = new THREE.CylinderGeometry(CYLINDER_RADIUS + 0.65, CYLINDER_RADIUS + 0.65, 0.95, 36, 1, true);
+        ringGeo.rotateZ(Math.PI / 2);
+        const ringMesh = new THREE.Mesh(ringGeo, materials.castIron.clone());
+        ringMesh.castShadow = true;
+        bg.add(ringMesh);
+        bracketCastings.push(ringMesh);
+
+        // 实体环形端面（外黑圈与内黑圈之间是实体铸铁，内孔镂空中空）
+        const faceGeo = new THREE.RingGeometry(CYLINDER_RADIUS - 0.45, CYLINDER_RADIUS + 0.65, 36);
+        faceGeo.rotateY(Math.PI / 2);
+        faceGeo.translate(isRight ? 0.475 : -0.475, 0, 0);
+        const faceMesh = new THREE.Mesh(faceGeo, materials.castIron.clone());
+        bg.add(faceMesh);
+        bracketCastings.push(faceMesh);
+
+        // 竖直支撑颈部：高度严格限制在抱箍外圈上方(y=3.05至4.1)，彻底消除探入圆孔内部的黑方块
+        const neckH = ROD_HEIGHT - (CYLINDER_RADIUS + 0.65);
+        const neckCenterY = (CYLINDER_RADIUS + 0.65 + ROD_HEIGHT) / 2;
+        const neckGeo = new THREE.BoxGeometry(0.9, neckH, 1.25);
+        neckGeo.translate(0, neckCenterY, 0);
+        const neckMesh = new THREE.Mesh(neckGeo, materials.castIron.clone());
+        neckMesh.castShadow = true;
+        bg.add(neckMesh);
+        bracketCastings.push(neckMesh);
+
+        // 滑杆顶端固定套环与金黄铜衬套（对齐图1）
+        const collarGeo = new THREE.CylinderGeometry(0.85, 0.85, 0.95, 24);
+        collarGeo.rotateZ(Math.PI / 2);
+        collarGeo.translate(0, ROD_HEIGHT, 0);
+        const collarMesh = new THREE.Mesh(collarGeo, materials.castIron.clone());
+        bg.add(collarMesh);
+        bracketCastings.push(collarMesh);
+
+        const bushGeo = new THREE.CylinderGeometry(0.55, 0.55, 1.1, 24);
+        bushGeo.rotateZ(Math.PI / 2);
+        bushGeo.translate(0, ROD_HEIGHT, 0);
+        const bushMesh = new THREE.Mesh(bushGeo, materials.brassBushing);
+        bg.add(bushMesh);
+
+        // 铸铁八字外撇双脚（前后分叉，带安装底掌与六角螺栓）
+        [-1, 1].forEach(sign => {
+          const legGroup = new THREE.Group();
+
+          // 1. 实心安装底掌
+          const footGeo = new THREE.BoxGeometry(0.95, 0.45, 1.8);
+          footGeo.translate(0, -3.7, sign * 3.15);
+          const footMesh = new THREE.Mesh(footGeo, materials.castIron.clone());
+          footMesh.castShadow = true;
+          legGroup.add(footMesh);
+          bracketCastings.push(footMesh);
+
+          // 2. 斜向支撑大腿：紧密插接在底掌与抱箍外环之间，彻底消除侧视断开空隙
+          const legGeo = new THREE.BoxGeometry(0.85, 2.5, 0.95);
+          legGeo.rotateX(-sign * 0.48);
+          legGeo.translate(0, -2.55, sign * 2.55);
+          const legMesh = new THREE.Mesh(legGeo, materials.castIron.clone());
+          legMesh.castShadow = true;
+          legGroup.add(legMesh);
+          bracketCastings.push(legMesh);
+
+          // 3. 底掌与斜腿结合部补强过渡台
+          const gussetGeo = new THREE.BoxGeometry(0.88, 0.65, 1.1);
+          gussetGeo.translate(0, -3.42, sign * 2.9);
+          const gussetMesh = new THREE.Mesh(gussetGeo, materials.castIron.clone());
+          legGroup.add(gussetMesh);
+          bracketCastings.push(gussetMesh);
+
+          // 4. 六角固定螺栓
+          const boltGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.5, 12);
+          boltGeo.translate(0, -3.52, sign * 3.5);
+          legGroup.add(new THREE.Mesh(boltGeo, materials.chromeRod));
+
+          bg.add(legGroup);
+        });
+
+        // 顶端接线柱螺母 C、D（高仿真 10 瓣梅花电木防滑手柄 + 黄铜香蕉插孔套环）
+        const { group: termNutGroup, knobMesh } = createRealisticBindingPostNut('x', isRight);
+        const nutX = isRight ? 0.85 : -0.85;
+        termNutGroup.position.set(nutX, ROD_HEIGHT, 0);
+        bg.add(termNutGroup);
+        terminals.push(knobMesh);
+
+        if (isRight) termD = termNutGroup; else termC = termNutGroup;
+        return bg;
+      }
+      const bracketLeft = createAuthenticBracket(false);
+      const bracketRight = createAuthenticBracket(true);
+      root.add(bracketLeft);
+      root.add(bracketRight);
+
+      // (4) 瓷筒两端紧固金属环箍与下接线柱 A、B
+      const clampBands = [];
+      function createEndClampRing(isRight = false) {
+        const cg = new THREE.Group();
+        const posX = isRight ? 6.4 : -6.4;
+        cg.position.set(posX, 0, 0);
+
+        const bandGeo = new THREE.CylinderGeometry(CYLINDER_RADIUS + 0.08, CYLINDER_RADIUS + 0.08, 0.72, 36, 1, true);
+        bandGeo.rotateZ(Math.PI / 2);
+        const bandMesh = new THREE.Mesh(bandGeo, materials.chromeClamp);
+        cg.add(bandMesh);
+        clampBands.push(bandMesh);
+
+        // 冲压接线吊耳（从抱箍下边缘无缝延伸向下，双耳平行紧固夹持，100%实体咬合消除任何断开间隙）
+        const termY = -CYLINDER_RADIUS - 0.78;
+
+        // 1. 抱箍底部平滑过渡加强座（确保抱箍金属与吊耳完全熔接融为一体）
+        const bridgeGeo = new THREE.BoxGeometry(0.64, 0.70, 0.45);
+        bridgeGeo.translate(0, -CYLINDER_RADIUS + 0.10, 1.25);
+        cg.add(new THREE.Mesh(bridgeGeo, materials.chromeClamp));
+
+        // 2. 前后双冲压耳片（下垂至接线柱高度，真实还原实物冲压紧固耳）
+        [-0.10, 0.10].forEach(zOffset => {
+          const earTabGeo = new THREE.BoxGeometry(0.62, 1.60, 0.12);
+          earTabGeo.translate(0, -CYLINDER_RADIUS - 0.70, 1.25 + zOffset);
+          cg.add(new THREE.Mesh(earTabGeo, materials.chromeClamp));
+        });
+
+        // 3. 黄铜穿心螺柱（从后到前横贯双耳片，前后贯通）
+        const brassCoreGeo = new THREE.CylinderGeometry(0.22, 0.22, 1.30, 16);
+        brassCoreGeo.rotateX(Math.PI / 2);
+        brassCoreGeo.translate(0, termY, 1.25);
+        cg.add(new THREE.Mesh(brassCoreGeo, materials.brassBushing));
+
+        // 4. 后侧紧固螺栓六角头
+        const boltHeadGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.16, 16);
+        boltHeadGeo.rotateX(Math.PI / 2);
+        boltHeadGeo.translate(0, termY, 0.68);
+        cg.add(new THREE.Mesh(boltHeadGeo, materials.chromeClamp));
+
+        // 5. 前侧高仿真 10 瓣梅花接线柱 A、B 螺母总成（紧密贴实前耳片，绝无任何悬空断层）
+        const { group: termNutGroup, knobMesh } = createRealisticBindingPostNut('z', true);
+        termNutGroup.position.set(0, termY, 1.70);
+        cg.add(termNutGroup);
+        terminals.push(knobMesh);
+
+        if (isRight) termB = termNutGroup; else termA = termNutGroup;
+        return cg;
+      }
+      const clampLeft = createEndClampRing(false);
+      const clampRight = createEndClampRing(true);
+      root.add(clampLeft);
+      root.add(clampRight);
+
+      // (4.1) A、B 接线柱与线圈电阻丝在底部的直接实体连通（严格对齐线圈首末真实端点 ±6.0，彻底根除错位悬空）
+      const enameledMatA = materials.enameledWire.clone();
+      const enameledMatB = materials.enameledWire.clone();
+
+      // 左侧 A 接线柱连通线：从线圈真正首端最低点 (-COIL_LEN/2 = -6.0, -R_eff, 0) 严密引出，压入 A 接线柱吊耳
+      const leadCurveA = new THREE.CubicBezierCurve3(
+        new THREE.Vector3(-COIL_LEN / 2.0, -R_eff, 0),
+        new THREE.Vector3(-COIL_LEN / 2.0 - 0.15, -R_eff - 0.15, 0.40),
+        new THREE.Vector3(-6.30, -CYLINDER_RADIUS - 0.65, 0.85),
+        new THREE.Vector3(-6.40, -CYLINDER_RADIUS - 0.78, 1.25)
+      );
+      const leadMeshA = new THREE.Mesh(new THREE.TubeGeometry(leadCurveA, 24, WIRE_RADIUS, 12, false), enameledMatA);
+      leadMeshA.castShadow = true;
+      root.add(leadMeshA);
+
+      // 右侧 B 接线柱连通线：从线圈真正末端最低点 (+COIL_LEN/2 = +6.0, -R_eff, 0) 严密引出，压入 B 接线柱吊耳
+      const leadCurveB = new THREE.CubicBezierCurve3(
+        new THREE.Vector3(COIL_LEN / 2.0, -R_eff, 0),
+        new THREE.Vector3(COIL_LEN / 2.0 + 0.15, -R_eff - 0.15, 0.40),
+        new THREE.Vector3(6.30, -CYLINDER_RADIUS - 0.65, 0.85),
+        new THREE.Vector3(6.40, -CYLINDER_RADIUS - 0.78, 1.25)
+      );
+      const leadMeshB = new THREE.Mesh(new THREE.TubeGeometry(leadCurveB, 24, WIRE_RADIUS, 12, false), enameledMatB);
+      leadMeshB.castShadow = true;
+      root.add(leadMeshB);
+
+      // 首末节点无缝熔焊过渡球 (确保管线在两端衔接处 100% 封闭平滑)
+      const jointA = new THREE.Mesh(new THREE.SphereGeometry(WIRE_RADIUS * 1.01, 14, 14), enameledMatA);
+      jointA.position.set(-COIL_LEN / 2.0, -R_eff, 0);
+      root.add(jointA);
+
+      const jointB = new THREE.Mesh(new THREE.SphereGeometry(WIRE_RADIUS * 1.01, 14, 14), enameledMatB);
+      jointB.position.set(COIL_LEN / 2.0, -R_eff, 0);
+      root.add(jointB);
+
+      // (5) 高光镜面不锈钢滑杆
+      const rodGeo = new THREE.CylinderGeometry(0.36, 0.36, BRACKET_X * 2 + 1.2, 32);
+      rodGeo.rotateZ(Math.PI / 2);
+      rodGeo.translate(0, ROD_HEIGHT, 0);
+      const rodMesh = new THREE.Mesh(rodGeo, materials.chromeRod);
+      rodMesh.castShadow = true;
+      root.add(rodMesh);
+
+      // (6) 人体工程学滑片总成 P（黑色电木把手 + 铭牌 + 冲压接触爪 + 紧固螺丝）
+      const sliderGroup = new THREE.Group();
+
+      const handleGeo = new THREE.BoxGeometry(2.4, 0.85, 1.75);
+      handleGeo.translate(0, ROD_HEIGHT + 0.65, 0);
+      const handleMesh = new THREE.Mesh(handleGeo, materials.sliderBakelite.clone());
+      handleMesh.castShadow = true;
+      sliderGroup.add(handleMesh);
+
+      // 顶部铭牌
+      const plateGeo = new THREE.PlaneGeometry(2.1, 1.45);
+      plateGeo.rotateX(-Math.PI / 2);
+      plateGeo.translate(0, ROD_HEIGHT + 1.08, 0);
+      const plateMat = new THREE.MeshStandardMaterial({ map: nameplateTex, roughness: 0.35, metalness: 0.15 });
+      sliderGroup.add(new THREE.Mesh(plateGeo, plateMat));
+
+      // 滑管金属套筒
+      const sleeveGeo = new THREE.CylinderGeometry(0.55, 0.55, 1.9, 24);
+      sleeveGeo.rotateZ(Math.PI / 2);
+      sleeveGeo.translate(0, ROD_HEIGHT, 0);
+      sliderGroup.add(new THREE.Mesh(sleeveGeo, materials.chromeClamp.clone()));
+
+      // 正面与背面双片冲压镀铬弹簧接触臂（严格对齐真实实物图2红圈：前后双片对称夹抱线圈，垂直下垂至线圈中部 y=0.18 划痕处）
+      const armGroup = new THREE.Group();
+
+      // 1. 顶部一体化跨接马鞍座（横跨套筒，向前后对称伸出至线圈外缘）
+      const saddleGeo = new THREE.BoxGeometry(1.6, 0.26, 5.16);
+      saddleGeo.translate(0, ROD_HEIGHT, 0.0);
+      armGroup.add(new THREE.Mesh(saddleGeo, materials.chromeClamp.clone()));
+
+      // 滑杆套筒两侧稳固护翼
+      [-0.85, 0.85].forEach(wx => {
+        const wingGeo = new THREE.BoxGeometry(0.14, 0.75, 1.6);
+        wingGeo.translate(wx, ROD_HEIGHT - 0.36, 0.0);
+        armGroup.add(new THREE.Mesh(wingGeo, materials.chromeClamp.clone()));
+      });
+
+      // 2. 前后对称双片冲压弹簧接触臂（前片紧贴划痕，后片稳固夹持背面，均垂直下垂至线圈中部高度 y=0.18）
+      [-1, 1].forEach(side => {
+        const bladeZ = side * 2.65;
+        const armH = ROD_HEIGHT - 0.18; // 3.92 高度
+        const armCenterY = (ROD_HEIGHT + 0.18) / 2; // 2.14
+
+        // 垂直下垂长臂（高光镀铬弹簧冲压片，对齐实物照片）
+        const bladeGeo = new THREE.BoxGeometry(0.88, armH, 0.12);
+        bladeGeo.translate(0, armCenterY, bladeZ);
+        const bladeMesh = new THREE.Mesh(bladeGeo, materials.chromeClamp.clone());
+        bladeMesh.castShadow = true;
+        armGroup.add(bladeMesh);
+
+        // 触臂下端冲压触爪（紧密压在银灰色刮痕表面，材质对齐实物镀铬，无外露杂色）
+        const padGeo = new THREE.BoxGeometry(0.60, 0.22, 0.10);
+        padGeo.translate(0, 0.18, side * 2.60);
+        armGroup.add(new THREE.Mesh(padGeo, materials.chromeClamp.clone()));
+      });
+
+      sliderGroup.add(armGroup);
+
+      root.add(sliderGroup);
+
+      return {
+        root,
+        tubeMesh,
+        tubeInnerMesh,
+        tubeRims,
+        coilMesh,
+        coilMaterial,
+        coilGroup,
+        rodMesh,
+        sliderGroup,
+        sliderHandle: handleMesh,
+        clampLeft,
+        clampRight,
+        bracketLeft,
+        bracketRight,
+        bracketCastings,
+        terminals,
+        termA, termB, termC, termD,
+        leadMeshA, leadMeshB,
+        jointA, jointB,
+        setSliderP(p) {
+          const minX = -COIL_LEN / 2.0;
+          const maxX = COIL_LEN / 2.0;
+          sliderGroup.position.x = minX + p * (maxX - minX);
+        },
+        updateHighlightRange(startU, endU) {
+          coilMaterial.uniforms.u_start.value = startU;
+          coilMaterial.uniforms.u_end.value = endU;
+          // 当 A 接线柱在回路中且导通时，引出线同频发光；未通电时保持完全相同的漆包线原色
+          const isAOn = (startU <= 0.02 && endU > 0.01);
+          leadMeshA.material.color.setHex(isAOn ? 0xef4444 : 0x1a1a1d);
+          jointA.material.color.setHex(isAOn ? 0xef4444 : 0x1a1a1d);
+          const isBOn = (endU >= 0.98 && startU < 0.99);
+          leadMeshB.material.color.setHex(isBOn ? 0xef4444 : 0x1a1a1d);
+          jointB.material.color.setHex(isBOn ? 0xef4444 : 0x1a1a1d);
+        },
+        setXray(isXray) {
+          tubeInnerMesh.visible = !isXray;
+          tubeMesh.material.transparent = isXray;
+          tubeMesh.material.opacity = isXray ? 0.22 : 1.0;
+          tubeMesh.material.depthWrite = !isXray;
+          tubeMesh.material.needsUpdate = true;
+
+          tubeRims.forEach(rim => {
+            rim.material.transparent = isXray;
+            rim.material.opacity = isXray ? 0.22 : 1.0;
+            rim.material.depthWrite = !isXray;
+            rim.material.needsUpdate = true;
+          });
+
+          coilMaterial.uniforms.u_xray.value = isXray ? 1.0 : 0.0;
+        }
+      };
+    }
+    const mainRheostat = createRealisticRheostatModel();
+    sceneSingle.add(mainRheostat.root);
+
+    // =========================================================================
+    // 2. 高仿真 Q版探险小人（3D立体雕刻面容与大跨步活力跑姿，全视角防消失）
+    // =========================================================================
+    function createChibiExplorerCharacter() {
+      const charGroup = new THREE.Group();
+
+      // 精致二次元萌系手办材质系统：温润白皙肤色、灵动大眼与高光安全帽
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdfd3, roughness: 0.35, transparent: true, depthTest: false });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, depthTest: false });
+      const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false });
+      const blushMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.55, depthTest: false });
+      const mouthMat = new THREE.MeshBasicMaterial({ color: 0xbe123c, transparent: true, depthTest: false });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.8, transparent: true, depthTest: false });
+
+      const helmetMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.14, metalness: 0.08, transparent: true, depthTest: false });
+      const lampLedMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x38bdf8, emissiveIntensity: 0.95, transparent: true, depthTest: false });
+      const jacketMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.38, transparent: true, depthTest: false });
+      const pantMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.5, transparent: true, depthTest: false });
+      const bootMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, transparent: true, depthTest: false });
+      const packMat = new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.7, transparent: true, depthTest: false });
+      const bedrollMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6, transparent: true, depthTest: false });
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.9, transparent: true, depthTest: false });
+
+      const allMats = [skinMat, eyeMat, eyeWhiteMat, blushMat, mouthMat, hairMat, helmetMat, lampLedMat, jacketMat, pantMat, bootMat, packMat, bedrollMat, brassMat];
+
+      // (1) 双腿与登山靴（原点严密对齐鞋底接触面 Y=0）
+      function createLimbJoint(isRight = false) {
+        const hip = new THREE.Group();
+        hip.position.set(isRight ? 0.15 : -0.15, 0.46, 0);
+
+        const thighGeo = new THREE.CylinderGeometry(0.09, 0.075, 0.22, 12);
+        thighGeo.translate(0, -0.11, 0);
+        hip.add(new THREE.Mesh(thighGeo, pantMat));
+
+        const knee = new THREE.Group();
+        knee.position.set(0, -0.22, 0);
+
+        const calfGeo = new THREE.CylinderGeometry(0.075, 0.065, 0.18, 12);
+        calfGeo.translate(0, -0.09, 0);
+        knee.add(new THREE.Mesh(calfGeo, pantMat));
+
+        // 活力双色户外越野徒步靴（活力亮橙帮面 + 白中底 + 抓地深灰橡胶大底）
+        const bootGeo = new THREE.BoxGeometry(0.17, 0.14, 0.25);
+        bootGeo.translate(0, -0.12, 0.04);
+        knee.add(new THREE.Mesh(bootGeo, bootMat));
+
+        const trimGeo = new THREE.BoxGeometry(0.18, 0.03, 0.26);
+        trimGeo.translate(0, -0.19, 0.04);
+        knee.add(new THREE.Mesh(trimGeo, eyeWhiteMat));
+
+        const soleGeo = new THREE.BoxGeometry(0.19, 0.035, 0.27);
+        soleGeo.translate(0, -0.225, 0.04);
+        knee.add(new THREE.Mesh(soleGeo, new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85, transparent: true, depthTest: false })));
+
+        hip.add(knee);
+        return { hip, knee };
+      }
+      const leftLegJoint = createLimbJoint(false);
+      const rightLegJoint = createLimbJoint(true);
+      charGroup.add(leftLegJoint.hip);
+      charGroup.add(rightLegJoint.hip);
+
+      // (2) 躯干、冲锋衣与登山背包
+      const bodyGroup = new THREE.Group();
+      bodyGroup.position.y = 0.46;
+      bodyGroup.rotation.x = 0.22; // 活力大跨步前倾
+
+      const beltGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.08, 16);
+      beltGeo.translate(0, 0.04, 0);
+      bodyGroup.add(new THREE.Mesh(beltGeo, bootMat));
+
+      const buckleGeo = new THREE.BoxGeometry(0.08, 0.06, 0.04);
+      buckleGeo.translate(0, 0.04, 0.26);
+      bodyGroup.add(new THREE.Mesh(buckleGeo, brassMat));
+
+      const jacketGeo = new THREE.CylinderGeometry(0.30, 0.25, 0.38, 16);
+      jacketGeo.translate(0, 0.23, 0);
+      bodyGroup.add(new THREE.Mesh(jacketGeo, jacketMat));
+
+      const packGeo = new THREE.BoxGeometry(0.28, 0.36, 0.22);
+      packGeo.translate(0, 0.22, -0.22);
+      bodyGroup.add(new THREE.Mesh(packGeo, packMat));
+
+      const bedrollGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.34, 14);
+      bedrollGeo.rotateZ(Math.PI / 2);
+      bedrollGeo.translate(0, 0.44, -0.22);
+      bodyGroup.add(new THREE.Mesh(bedrollGeo, bedrollMat));
+
+      charGroup.add(bodyGroup);
+
+      // (3) 双臂与拳头
+      function createArmJoint(isRight = false) {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(isRight ? 0.35 : -0.35, 0.76, 0);
+
+        const upperArmGeo = new THREE.CylinderGeometry(0.08, 0.07, 0.22, 12);
+        upperArmGeo.translate(0, -0.11, 0);
+        shoulder.add(new THREE.Mesh(upperArmGeo, jacketMat));
+
+        const elbow = new THREE.Group();
+        elbow.position.set(0, -0.22, 0);
+        elbow.rotation.x = -0.85;
+
+        const forearmGeo = new THREE.CylinderGeometry(0.07, 0.065, 0.18, 12);
+        forearmGeo.translate(0, -0.09, 0);
+        elbow.add(new THREE.Mesh(forearmGeo, jacketMat));
+
+        const fistGeo = new THREE.SphereGeometry(0.085, 12, 12);
+        fistGeo.translate(0, -0.20, 0);
+        elbow.add(new THREE.Mesh(fistGeo, skinMat));
+
+        shoulder.add(elbow);
+        return { shoulder, elbow };
+      }
+      const leftArmJoint = createArmJoint(false);
+      const rightArmJoint = createArmJoint(true);
+      charGroup.add(leftArmJoint.shoulder);
+      charGroup.add(rightArmJoint.shoulder);
+
+      // 右手萌系物理电笔/探险测试仪 (Mini Electrical Test Probe)
+      const probeGroup = new THREE.Group();
+      const probeBodyGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.28, 10);
+      probeBodyGeo.rotateX(Math.PI / 3);
+      probeBodyGeo.translate(0, -0.16, 0.12);
+      probeGroup.add(new THREE.Mesh(probeBodyGeo, new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 })));
+
+      const probeTipGeo = new THREE.ConeGeometry(0.02, 0.08, 10);
+      probeTipGeo.rotateX(Math.PI / 3);
+      probeTipGeo.translate(0, -0.06, 0.22);
+      probeGroup.add(new THREE.Mesh(probeTipGeo, brassMat));
+
+      const probeLedGeo = new THREE.SphereGeometry(0.018, 8, 8);
+      probeLedGeo.translate(0, -0.02, 0.25);
+      probeGroup.add(new THREE.Mesh(probeLedGeo, new THREE.MeshStandardMaterial({ color: 0xff0033, emissive: 0xff0033, emissiveIntensity: 0.95 })));
+
+      rightArmJoint.elbow.add(probeGroup);
+
+      // (4) 头部立体雕刻面容
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.90, 0.04);
+
+      const headGeo = new THREE.SphereGeometry(0.38, 32, 32);
+      headGroup.add(new THREE.Mesh(headGeo, skinMat));
+
+      [-0.13, 0.13].forEach(ox => {
+        // 水灵生动的双层高光大眼睛（深邃瞳孔 + 双闪光星芒）
+        const eyeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), eyeMat);
+        eyeMesh.scale.set(0.85, 1.30, 0.4);
+        eyeMesh.position.set(ox, 0.04, 0.355);
+        headGroup.add(eyeMesh);
+
+        // 主高光
+        const hiMesh = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 12), eyeWhiteMat);
+        hiMesh.position.set(ox - 0.02, 0.075, 0.375);
+        headGroup.add(hiMesh);
+
+        // 萌系副高光星点
+        const hiSubMesh = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), eyeWhiteMat);
+        hiSubMesh.position.set(ox + 0.022, 0.015, 0.37);
+        headGroup.add(hiSubMesh);
+
+        // 治愈系柔和立体小腮红
+        const blushMesh = new THREE.Mesh(new THREE.CircleGeometry(0.065, 16), blushMat);
+        blushMesh.position.set(ox, -0.075, 0.365);
+        headGroup.add(blushMesh);
+
+        // 灵动俏皮眉毛
+        const browGeo = new THREE.TorusGeometry(0.045, 0.009, 6, 12, Math.PI * 0.6);
+        browGeo.rotateZ(ox > 0 ? 0.3 : -0.3);
+        const browMesh = new THREE.Mesh(browGeo, hairMat);
+        browMesh.position.set(ox, 0.13, 0.355);
+        headGroup.add(browMesh);
+      });
+
+      // 开朗自信的开心笑嘴
+      const mouthGeo = new THREE.TorusGeometry(0.065, 0.015, 8, 16, Math.PI * 0.75);
+      mouthGeo.rotateZ(Math.PI * 1.12);
+      const mouth = new THREE.Mesh(mouthGeo, mouthMat);
+      mouth.position.set(0, -0.10, 0.365);
+      headGroup.add(mouth);
+
+      // 帅气侧发与刘海
+      [-0.32, 0.32].forEach(ox => {
+        const hairLock = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 10), hairMat);
+        hairLock.position.set(ox, -0.05, 0.12);
+        hairLock.rotation.z = ox > 0 ? -0.4 : 0.4;
+        headGroup.add(hairLock);
+      });
+
+      // 精致黄色安全头盔 + 额前发光探险矿灯
+      const capGeo = new THREE.SphereGeometry(0.44, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.58);
+      capGeo.translate(0, 0.06, 0);
+      headGroup.add(new THREE.Mesh(capGeo, helmetMat));
+
+      const brimGeo = new THREE.CylinderGeometry(0.56, 0.56, 0.045, 24);
+      brimGeo.translate(0, 0.06, 0.08);
+      headGroup.add(new THREE.Mesh(brimGeo, helmetMat));
+
+      // 额前探险矿灯基座与发光 LED 聚光透镜
+      const lampBaseGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.10, 16);
+      lampBaseGeo.rotateX(Math.PI / 2);
+      lampBaseGeo.translate(0, 0.22, 0.44);
+      headGroup.add(new THREE.Mesh(lampBaseGeo, brassMat));
+
+      const lampLensGeo = new THREE.CylinderGeometry(0.095, 0.095, 0.04, 16);
+      lampLensGeo.rotateX(Math.PI / 2);
+      lampLensGeo.translate(0, 0.22, 0.48);
+      headGroup.add(new THREE.Mesh(lampLensGeo, lampLedMat));
+
+      const spotLight = new THREE.SpotLight(0xfef08a, 2.5, 8.0, Math.PI / 4, 0.4);
+      spotLight.position.set(0, 0.16, 0.56);
+      spotLight.target.position.set(0, -0.4, 3.0);
+      headGroup.add(spotLight);
+      headGroup.add(spotLight.target);
+
+      charGroup.add(headGroup);
+
+      charGroup.scale.set(0.96, 0.96, 0.96);
+      charGroup.renderOrder = 999; // 最高渲染优先级，确保在任何图层之上不被深度缓冲区剔除
+      charGroup.traverse(child => {
+        if (child.isMesh) {
+          child.renderOrder = 999;
+          child.material.depthTest = false;
+        }
+      });
+      charGroup.visible = false;
+      sceneSingle.add(charGroup);
+
+      return {
+        root: charGroup,
+        setOpacity(alpha) {
+          allMats.forEach(m => {
+            m.opacity = alpha;
+          });
+        },
+        updateGait(dist) {
+          const phase = dist * 4.2;
+          const s = Math.sin(phase);
+          const c = Math.cos(phase);
+
+          leftLegJoint.hip.rotation.x = s * 0.95;
+          rightLegJoint.hip.rotation.x = -s * 0.95;
+
+          leftLegJoint.knee.rotation.x = Math.max(-1.35, Math.min(0.0, -c * 1.05 - 0.25));
+          rightLegJoint.knee.rotation.x = Math.max(-1.35, Math.min(0.0, c * 1.05 - 0.25));
+
+          leftArmJoint.shoulder.rotation.x = -s * 1.05;
+          rightArmJoint.shoulder.rotation.x = s * 1.05;
+
+          bodyGroup.position.y = 0.46 + Math.abs(c) * 0.06;
+          headGroup.position.y = 0.90 + Math.abs(c) * 0.06;
+        }
+      };
+    }
+    const chibiExplorer = createChibiExplorerCharacter();
+
+    // =========================================================================
+    // 3. 外接实验蓝色导线系统与 3D 高光红色电流箭头（完全避开底座脚掌）
+    // =========================================================================
+    function createExternalLeadsSystem() {
+      const leadsGroup = new THREE.Group();
+      const wireMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35, metalness: 0.1 });
+      const arrowMat = new THREE.MeshStandardMaterial({
+        color: 0xff0033,
+        roughness: 0.15,
+        metalness: 0.2,
+        emissive: 0xff0033,
+        emissiveIntensity: 0.85
+      });
+
+      function createSingleLead(startPt, ctrl1, ctrl2, endPt) {
+        const curve = new THREE.CubicBezierCurve3(startPt, ctrl1, ctrl2, endPt);
+        const geo = new THREE.TubeGeometry(curve, 28, 0.12, 10, false);
+        const mesh = new THREE.Mesh(geo, wireMat);
+
+        const arrowGroup = new THREE.Group();
+        const coneGeo = new THREE.ConeGeometry(0.42, 1.05, 16);
+        coneGeo.rotateX(Math.PI / 2);
+        arrowGroup.add(new THREE.Mesh(coneGeo, arrowMat));
+
+        const collarGeo = new THREE.CylinderGeometry(0.30, 0.30, 0.42, 16);
+        collarGeo.rotateX(Math.PI / 2);
+        collarGeo.translate(0, 0, -0.45);
+        arrowGroup.add(new THREE.Mesh(collarGeo, arrowMat));
+
+        const g = new THREE.Group();
+        g.add(mesh);
+        g.add(arrowGroup);
+        g.visible = false;
+        leadsGroup.add(g);
+
+        return {
+          group: g,
+          curve,
+          arrowGroup,
+          updateArrow(isInflow) {
+            const t = 0.72; // 外移至远端，与底座拉开距离
+            const pos = curve.getPoint(t);
+            const tan = curve.getTangent(t);
+            arrowGroup.position.copy(pos);
+            const dir = isInflow ? tan.clone().negate() : tan.clone();
+            arrowGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+          }
+        };
+      }
+
+      // 导线端点精确对齐，且弧垂深度低于脚垫底面(y = -6.0)，避开重叠
+      const leadA = createSingleLead(
+        new THREE.Vector3(-6.4, -CYLINDER_RADIUS - 0.85, 1.7),
+        new THREE.Vector3(-8.8, -6.0, 5.0),
+        new THREE.Vector3(-12.5, -6.2, 5.2),
+        new THREE.Vector3(-15.8, -6.4, 5.5)
+      );
+
+      const leadB = createSingleLead(
+        new THREE.Vector3(6.4, -CYLINDER_RADIUS - 0.85, 1.7),
+        new THREE.Vector3(8.8, -6.0, 5.0),
+        new THREE.Vector3(12.5, -6.2, 5.2),
+        new THREE.Vector3(15.8, -6.4, 5.5)
+      );
+
+      const leadC = createSingleLead(
+        new THREE.Vector3(-BRACKET_X - 1.05, ROD_HEIGHT, 0),
+        new THREE.Vector3(-10.5, ROD_HEIGHT + 1.2, 0.5),
+        new THREE.Vector3(-13.5, ROD_HEIGHT + 2.5, 1.0),
+        new THREE.Vector3(-16.0, ROD_HEIGHT + 3.8, 1.2)
+      );
+
+      const leadD = createSingleLead(
+        new THREE.Vector3(BRACKET_X + 1.05, ROD_HEIGHT, 0),
+        new THREE.Vector3(10.5, ROD_HEIGHT + 1.2, 0.5),
+        new THREE.Vector3(13.5, ROD_HEIGHT + 2.5, 1.0),
+        new THREE.Vector3(16.0, ROD_HEIGHT + 3.8, 1.2)
+      );
+
+      sceneSingle.add(leadsGroup);
+
+      const leadsMap = { A: leadA, B: leadB, C: leadC, D: leadD };
+
+      return {
+        leadsMap,
+        updateLeads(mode, pair) {
+          Object.values(leadsMap).forEach(l => l.group.visible = false);
+          // 仅在电流寻径与电阻变化规律模式下显示外接导线，结构和组装模式彻底隐藏
+          if (mode === 'structure' || mode === 'assembly' || mode === 'quad') return;
+
+          const inTerm = pair[0];
+          const outTerm = pair[1];
+
+          if (leadsMap[inTerm]) {
+            leadsMap[inTerm].group.visible = true;
+            leadsMap[inTerm].updateArrow(true);
+          }
+          if (leadsMap[outTerm]) {
+            leadsMap[outTerm].group.visible = true;
+            leadsMap[outTerm].updateArrow(false);
+          }
+        }
+      };
+    }
+    const externalLeads = createExternalLeadsSystem();
+
+    // =========================================================================
+    // 4. 结构标注系统（完全对齐图 2 C02，零交叉放射排布与呼吸发光）
+    // =========================================================================
+    const badgesLayer = document.getElementById('structure-badges-layer');
+    const svgLayer = document.getElementById('structure-svg');
+
+    const structureDefs = [
+      { id: 'termC', label: '接线柱C', getPoint: () => new THREE.Vector3(-BRACKET_X - 1.05, ROD_HEIGHT, 0), offset: { x: -125, y: -80 } },
+      { id: 'metalRod', label: '金属杆', getPoint: () => new THREE.Vector3(-4.8, ROD_HEIGHT, 0), offset: { x: -95, y: -105 } },
+      { id: 'sliderP', label: '滑片', getPoint: () => new THREE.Vector3(mainRheostat.sliderGroup.position.x, 2.15, 2.65), offset: { x: 100, y: -60 } },
+      { id: 'termD', label: '接线柱D', getPoint: () => new THREE.Vector3(BRACKET_X + 1.05, ROD_HEIGHT, 0), offset: { x: 125, y: -80 } },
+      { id: 'porcelainTube', label: '瓷筒', getPoint: () => new THREE.Vector3(-7.55, 0.8, 2.26), offset: { x: -150, y: -10 } },
+      { id: 'coil', label: '电阻线圈', getPoint: () => new THREE.Vector3(0, -CYLINDER_RADIUS - 0.16, 0), offset: { x: 0, y: 110 } },
+      { id: 'termA', label: '接线柱A', getPoint: () => new THREE.Vector3(-6.4, -CYLINDER_RADIUS - 0.78, 1.77), offset: { x: -115, y: 95 } },
+      { id: 'termB', label: '接线柱B', getPoint: () => new THREE.Vector3(6.4, -CYLINDER_RADIUS - 0.78, 1.77), offset: { x: 115, y: 95 } }
+    ];
+
+    const badgeDoms = [];
+    function initStructureBadges() {
+      badgesLayer.innerHTML = '';
+      structureDefs.forEach(def => {
+        const div = document.createElement('div');
+        div.className = 'structure-badge';
+        div.textContent = def.label;
+        div.addEventListener('click', () => {
+          triggerPartPulse(def.id);
+        });
+
+        // 支持直接按住"滑片"标签在屏幕上水平拖动，与 3D 滑片 1:1 毫秒级同帧联动
+        if (def.id === 'sliderP') {
+          let isBadgeDragging = false;
+          let startClientX = 0;
+          let startP = 0;
+          div.style.cursor = 'grab';
+
+          div.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            isBadgeDragging = true;
+            startClientX = e.clientX;
+            startP = state.p;
+            div.style.cursor = 'grabbing';
+            controls.enabled = false;
+          });
+
+          window.addEventListener('pointermove', (e) => {
+            if (!isBadgeDragging) return;
+            const rect = canvas.getBoundingClientRect();
+            const deltaX = e.clientX - startClientX;
+            const deltaP = deltaX / (rect.width * 0.38);
+            state.p = Math.max(0.0, Math.min(1.0, startP + deltaP));
+            mainRheostat.setSliderP(state.p);
+            updateStructureLabels();
+          });
+
+          window.addEventListener('pointerup', () => {
+            if (isBadgeDragging) {
+              isBadgeDragging = false;
+              div.style.cursor = 'grab';
+              controls.enabled = true;
+            }
+          });
+        }
+
+        badgesLayer.appendChild(div);
+        badgeDoms.push({ def, dom: div });
+      });
+    }
+    initStructureBadges();
+
+    let pulseTarget = null;
+    let pulseTime = 0;
+    function triggerPartPulse(partId) {
+      pulseTarget = partId;
+      pulseTime = 2.5;
+      badgeDoms.forEach(b => {
+        b.dom.classList.toggle('pulsing', b.def.id === partId);
+      });
+    }
+
+    function setGroupEmissive(group, color, intensity) {
+      group.traverse(child => {
+        if (!child.isMesh || !child.material) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach(mat => {
+          if (!mat.emissive) return;
+          mat.emissive.set(color);
+          mat.emissiveIntensity = intensity;
+        });
+      });
+    }
+
+    function updateStructureLabels() {
+      const isStructureMode = (state.mode === 'structure' && state.showAllBadges);
+      const isAssemblyMode = (state.mode === 'assembly' && state.asmShowLabels);
+
+      if (!isStructureMode && !isAssemblyMode) {
+        badgesLayer.style.display = 'none';
+        svgLayer.style.display = 'none';
+        return;
+      }
+      badgesLayer.style.display = 'block';
+      svgLayer.style.display = 'block';
+
+      const rect = container.getBoundingClientRect();
+      let svgHtml = '';
+
+      badgeDoms.forEach(({ def, dom }) => {
+        // 在制造组装模式中，随着零件逐一出现，标签逐一出现
+        if (state.mode === 'assembly') {
+          const s = state.asmStep;
+          let visibleInStep = false;
+          if (def.id === 'porcelainTube') visibleInStep = (s >= 0);
+          else if (def.id === 'coil') visibleInStep = (s >= 1);
+          else if (def.id === 'termA' || def.id === 'termB') visibleInStep = (s >= 3);
+          else if (def.id === 'sliderP') visibleInStep = (s >= 5);
+          else if (def.id === 'metalRod') visibleInStep = (s >= 6);
+          else if (def.id === 'termC' || def.id === 'termD') visibleInStep = (s >= 7);
+
+          if (!visibleInStep) {
+            dom.style.display = 'none';
+            return;
+          }
+        }
+
+        const p3d = def.getPoint();
+        const v = p3d.clone().project(camera);
+
+        if (v.z > 1.0) {
+          dom.style.display = 'none';
+          return;
+        }
+        dom.style.display = 'flex';
+
+        const sx = (v.x * 0.5 + 0.5) * rect.width;
+        const sy = (-v.y * 0.5 + 0.5) * rect.height;
+
+        const bx = sx + def.offset.x;
+        const by = sy + def.offset.y;
+
+        dom.style.left = `${bx}px`;
+        dom.style.top = `${by}px`;
+
+        const midX = (sx + bx) / 2;
+        svgHtml += `
+          <polyline points="${sx},${sy} ${midX},${by} ${bx},${by}" fill="none" stroke="#d4af37" stroke-width="2.6" stroke-dasharray="none" opacity="0.95"/>
+          <circle cx="${sx}" cy="${sy}" r="6.5" fill="url(#goldDot)" stroke="#ffffff" stroke-width="1.8"/>
+        `;
+      });
+
+      svgLayer.innerHTML = `<defs><radialGradient id="goldDot" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fef08a"/><stop offset="100%" stop-color="#ca8a04"/></radialGradient></defs>${svgHtml}`;
+    }
+
+    // =========================================================================
+    // 5. 电流寻径：纯物理运动速度系统（导线/金属杆冲刺，电阻丝细致踏圈）
+    // =========================================================================
+    function setCharacterOrientation(charGroup, pos, forwardDir, upNormal) {
+      charGroup.position.copy(pos);
+      const f = forwardDir.clone().normalize();
+      const up = upNormal.clone().normalize();
+      // 构建三维正交刚体标架：Forward = +Z (f), Up = +Y (realUp), Right = +X (right = up x f)
+      let right = new THREE.Vector3().crossVectors(up, f);
+      if (right.lengthSq() < 1e-5) {
+        right = new THREE.Vector3(1, 0, 0);
+      } else {
+        right.normalize();
+      }
+      const realUp = new THREE.Vector3().crossVectors(f, right).normalize();
+      const mat = new THREE.Matrix4().makeBasis(right, realUp, f);
+      charGroup.quaternion.setFromRotationMatrix(mat);
+    }
+
+    function getHelixTangentAndNormal(coilU, forward = true) {
+      const phi = coilU * WIRE_TURNS * Math.PI * 2;
+      const R_eff = CYLINDER_RADIUS + WIRE_RADIUS;
+      const up = new THREE.Vector3(0, -Math.cos(phi), Math.sin(phi)).normalize();
+      const dphi = WIRE_TURNS * Math.PI * 2;
+      const dir = forward ? 1 : -1;
+      // 切线导数：dx/dphi = COIL_LEN / dphi, dy/dphi = R_eff * sin(phi), dz/dphi = R_eff * cos(phi)
+      const fwd = new THREE.Vector3(
+        dir * (COIL_LEN / dphi),
+        dir * (R_eff * Math.sin(phi)),
+        dir * (R_eff * Math.cos(phi))
+      ).normalize();
+      return { up, fwd };
+    }
+
+    function getPhysicalPathSchedule(pair, pVal) {
+      const inTerm = pair[0];
+      const outTerm = pair[1];
+      const leadIn = externalLeads.leadsMap[inTerm];
+      const leadOut = externalLeads.leadsMap[outTerm];
+
+      const len1 = leadIn.curve.getLength();
+      const t1 = len1 / V_WIRE_FAST;
+
+      const uContact = getSliderContactHelixU(pVal);
+      let coilTurns = 0;
+      if (pair === 'AD' || pair === 'CA') coilTurns = uContact * WIRE_TURNS;
+      else if (pair === 'BC' || pair === 'DB') coilTurns = (1.0 - uContact) * WIRE_TURNS;
+      else if (pair === 'AB') coilTurns = WIRE_TURNS;
+      else coilTurns = 0;
+
+      const singleTurnLen = 2.0 * Math.PI * (CYLINDER_RADIUS + WIRE_RADIUS);
+      const lenCoil = coilTurns * singleTurnLen;
+      const tCoil = coilTurns > 0 ? (lenCoil / V_COIL_SLOW) : 0;
+
+      let lenRod = 0;
+      const sliderX = -COIL_LEN / 2 + pVal * COIL_LEN;
+      if (pair === 'AD') lenRod = Math.abs(BRACKET_X - sliderX);
+      else if (pair === 'CA') lenRod = Math.abs(sliderX - (-BRACKET_X));
+      else if (pair === 'BC') lenRod = Math.abs(sliderX - (-BRACKET_X));
+      else if (pair === 'DB') lenRod = Math.abs(BRACKET_X - sliderX);
+      else if (pair === 'DC') lenRod = BRACKET_X * 2;
+      else lenRod = 0;
+
+      const tRod = lenRod > 0 ? (lenRod / V_WIRE_FAST) : 0;
+      const hasSlider = (pair !== 'AB' && pair !== 'DC');
+      // 滑片结构包含两大物理运动过程：
+      // 1. 竖直冲压导电触臂攀爬/下降 (触爪y=0.18至套梁y=4.10, 跨度3.92)
+      // 2. 顶部水平金属套筒横梁跨越 (前臂z=2.68至中心滑杆套筒z=0.0, 跨度2.68)
+      const tSliderArm = hasSlider ? 0.85 : 0;
+      const tSliderSaddle = hasSlider ? 0.65 : 0;
+      const tSlider = tSliderArm + tSliderSaddle; // 总计 1.50 秒完整跑完滑片
+      const t2 = tCoil + tSlider + tRod;
+
+      const len3 = leadOut.curve.getLength();
+      const t3 = len3 / V_WIRE_FAST;
+
+      const totalTime = t1 + t2 + t3;
+
+      return {
+        len1, t1,
+        lenCoil, tCoil, coilTurns,
+        lenRod, tRod,
+        tSliderArm, tSliderSaddle, tSlider, t2,
+        len3, t3,
+        totalTime
+      };
+    }
+
+    function updateRunnerPositionByTime(elapsedTime) {
+      const pVal = state.p;
+      const pair = state.pair;
+      const inTerm = pair[0];
+      const outTerm = pair[1];
+      const sched = getPhysicalPathSchedule(pair, pVal);
+      mainRheostat.setSliderP(pVal);
+      const sliderX = mainRheostat.sliderGroup.position.x;
+
+      let pos = new THREE.Vector3();
+      let fwd = new THREE.Vector3(1, 0, 0);
+      let up = new THREE.Vector3(0, 1, 0);
+      let activeCoilTurns = 0;
+      let totalDistTraveled = 0;
+
+      // 阶段 1: 流入导线奔跑（电阻≈0，轻快飞驰）
+      if (elapsedTime <= sched.t1) {
+        const frac = Math.max(0.0, Math.min(1.0, elapsedTime / sched.t1));
+        const lead = externalLeads.leadsMap[inTerm];
+        pos = lead.curve.getPoint(1.0 - frac);
+        fwd = lead.curve.getTangent(1.0 - frac).negate();
+        up.set(0, 1, 0);
+
+        totalDistTraveled = frac * sched.len1;
+        activeCoilTurns = 0;
+        mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+        mainRheostat.coilMaterial.uniforms.u_end.value = 0.0;
+
+        speechBubble.textContent = `导线电阻微小，电流轻快流入接线柱 ${inTerm}！⚡`;
+        speechBubble.style.display = 'block';
+      }
+      // 阶段 2: 变阻器内部寻径
+      else if (elapsedTime <= sched.t1 + sched.t2) {
+        const dtInside = elapsedTime - sched.t1;
+        totalDistTraveled = sched.len1;
+
+        // 1. A - D
+        if (pair === 'AD') {
+          const uContact = getSliderContactHelixU(pVal);
+          const contactPt = getHelixSpatialPoint(uContact);
+          if (dtInside <= sched.tCoil) {
+            const frac = dtInside / Math.max(0.001, sched.tCoil);
+            const coilU = frac * uContact;
+            const pt = getHelixSpatialPoint(coilU);
+            const tn = getHelixTangentAndNormal(coilU, true);
+            up.copy(tn.up);
+            fwd.copy(tn.fwd);
+            pos.copy(pt).addScaledVector(up, 0.01);
+
+            totalDistTraveled += frac * sched.lenCoil;
+            activeCoilTurns = Math.round(coilU * WIRE_TURNS);
+            mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+            mainRheostat.coilMaterial.uniforms.u_end.value = coilU;
+            speechBubble.textContent = "电阻丝电阻大，沉稳踏圈绕向滑片P！🏃";
+          } else if (dtInside <= sched.tCoil + sched.tSliderArm) {
+            // 滑片段 1: 沿正面垂直接触金属臂平滑向上攀爬 (y: 0.18 -> 4.46, z: 2.62, x从contactPt.x平滑汇入sliderX)
+            const sub = (dtInside - sched.tCoil) / sched.tSliderArm;
+            const curX = contactPt.x + (sliderX - contactPt.x) * Math.min(1.0, sub * 2.5);
+            pos.set(curX, 0.18 + sub * (ROD_HEIGHT + 0.36 - 0.18), 2.62);
+            up.set(0, 1, 0); // 身体直立向上
+            fwd.set(0, 0, 1); // 脸部面向前方观众，不翻转、不倒退
+
+            totalDistTraveled += sched.lenCoil + sub * 4.28;
+            activeCoilTurns = Math.round(uContact * WIRE_TURNS);
+            mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+            mainRheostat.coilMaterial.uniforms.u_end.value = uContact;
+            speechBubble.textContent = "踩上划痕触点，沿滑片导电触臂向上攀跑！⚡";
+          } else if (dtInside <= sched.tCoil + sched.tSlider) {
+            // 滑片段 2: 沿滑片套筒马鞍横梁向内跨过，汇入金属滑杆 (z: 2.62 -> 0, y=4.46)
+            const sub = (dtInside - sched.tCoil - sched.tSliderArm) / sched.tSliderSaddle;
+            pos.set(sliderX, ROD_HEIGHT + 0.36, 2.62 * (1.0 - sub));
+            up.set(0, 1, 0);
+            fwd.set(0, 0, -1);
+
+            totalDistTraveled += sched.lenCoil + 4.28 + sub * 2.62;
+            activeCoilTurns = Math.round(uContact * WIRE_TURNS);
+            mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+            mainRheostat.coilMaterial.uniforms.u_end.value = uContact;
+            speechBubble.textContent = "跨过滑片金属横梁，顺利踏上不锈钢滑杆！✨";
+          } else {
+            // 滑杆段: 沿金属滑杆向右奔向 D 柱
+            const sub = (dtInside - sched.tCoil - sched.tSlider) / Math.max(0.001, sched.tRod);
+            pos.set(sliderX + (BRACKET_X - sliderX) * sub, ROD_HEIGHT + 0.36, 0);
+            up.set(0, 1, 0);
+            fwd.set(1, 0, 0);
+
+            totalDistTraveled += sched.lenCoil + 6.9 + sub * sched.lenRod;
+            activeCoilTurns = Math.round(uContact * WIRE_TURNS);
+            mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+            mainRheostat.coilMaterial.uniforms.u_end.value = uContact;
+            speechBubble.textContent = "金属滑杆电阻≈0，快速冲向D柱！⚡";
+          }
+        }
+        // 2. C - A
+        else if (pair === 'CA') {
+          const uContact = getSliderContactHelixU(pVal);
+          const contactPt = getHelixSpatialPoint(uContact);
+          if (dtInside <= sched.tRod) {
+            const sub = dtInside / Math.max(0.001, sched.tRod);
+            const startX = -BRACKET_X;
+            pos.set(startX + (sliderX - startX) * sub, ROD_HEIGHT + 0.36, 0);
+            up.set(0, 1, 0);
+            fwd.set(1, 0, 0);
+
+            totalDistTraveled += sub * sched.lenRod;
+            activeCoilTurns = 0;
+            mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+            mainRheostat.coilMaterial.uniforms.u_end.value = 0.0;
+            speechBubble.textContent = "金属滑杆电阻≈0，快跑奔向滑片P！⚡";
+          } else if (dtInside <= sched.tRod + sched.tSliderSaddle) {
+            // 滑片段 1: 从中心滑杆沿滑片横梁向外跨出 (z: 0 -> 2.62)
+            const sub = (dtInside - sched.tRod) / sched.tSliderSaddle;
+            pos.set(sliderX, ROD_HEIGHT + 0.36, sub * 2.62);
+            up.set(0, 1, 0);
+            fwd.set(0, 0, 1);
+
+            totalDistTraveled += sched.lenRod + sub * 2.62;
+            activeCoilTurns = 0;
+            mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+            mainRheostat.coilMaterial.uniforms.u_end.value = 0.0;
+            speechBubble.textContent = "由滑杆经套筒横梁转入滑片导电臂！✨";
+          } else if (dtInside <= sched.tRod + sched.tSlider) {
+            // 滑片段 2: 沿滑片正面导电触臂平滑向下疾跑至触点 (y: 4.46 -> 0.18, z=2.62)
+            const sub = (dtInside - sched.tRod - sched.tSliderSaddle) / sched.tSliderArm;
+            const curX = sliderX + (contactPt.x - sliderX) * sub;
+            pos.set(curX, (ROD_HEIGHT + 0.36) - sub * (ROD_HEIGHT + 0.36 - 0.18), 2.62);
+            up.set(0, 1, 0);
+            fwd.set(0, 0, 1);
+
+            totalDistTraveled += sched.lenRod + 2.62 + sub * 4.28;
+            activeCoilTurns = 0;
+            mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+            mainRheostat.coilMaterial.uniforms.u_end.value = 0.0;
+            speechBubble.textContent = "沿滑片导电触臂向下疾跑，踏入电阻丝划痕！⚡";
+          } else {
+            // 电阻丝段: 从 P 绕向 A 柱
+            const sub = (dtInside - sched.tRod - sched.tSlider) / Math.max(0.001, sched.tCoil);
+            const coilU = uContact * (1.0 - sub);
+            const pt = getHelixSpatialPoint(coilU);
+            const tn = getHelixTangentAndNormal(coilU, false);
+            up.copy(tn.up);
+            fwd.copy(tn.fwd);
+            pos.copy(pt).addScaledVector(up, 0.01);
+
+            totalDistTraveled += sched.lenRod + 6.9 + sub * sched.lenCoil;
+            activeCoilTurns = Math.round((uContact - coilU) * WIRE_TURNS);
+            // C-A 有效电阻丝是从 A(0) 到 P(uContact)，从 P 往 A 跑时红线逐渐从 P 延伸回 0
+            mainRheostat.coilMaterial.uniforms.u_start.value = coilU;
+            mainRheostat.coilMaterial.uniforms.u_end.value = uContact;
+            speechBubble.textContent = "电阻丝电阻大，沉稳踏圈绕向A柱！🏃";
+          }
+        }
+        // 3. B - C
+        else if (pair === 'BC') {
+          const uContact = getSliderContactHelixU(pVal);
+          const contactPt = getHelixSpatialPoint(uContact);
+          if (dtInside <= sched.tCoil) {
+            const sub = dtInside / Math.max(0.001, sched.tCoil);
+            const coilU = 1.0 - sub * (1.0 - uContact);
+            const pt = getHelixSpatialPoint(coilU);
+            const tn = getHelixTangentAndNormal(coilU, false);
+            up.copy(tn.up);
+            fwd.copy(tn.fwd);
+            pos.copy(pt).addScaledVector(up, 0.01);
+
+            totalDistTraveled += sub * sched.lenCoil;
+            activeCoilTurns = Math.round((1.0 - coilU) * WIRE_TURNS);
+            mainRheostat.coilMaterial.uniforms.u_start.value = coilU;
+            mainRheostat.coilMaterial.uniforms.u_end.value = 1.0;
+            speechBubble.textContent = "从B柱进入电阻丝，稳步绕行向滑片P！🏃";
+          } else if (dtInside <= sched.tCoil + sched.tSliderArm) {
+            // 滑片段 1: 沿正面垂直接触金属臂平滑向上攀爬 (y: 0.18 -> 4.46, z: 2.62, x从contactPt.x平滑汇入sliderX)
+            const sub = (dtInside - sched.tCoil) / sched.tSliderArm;
+            const curX = contactPt.x + (sliderX - contactPt.x) * Math.min(1.0, sub * 2.5);
+            pos.set(curX, 0.18 + sub * (ROD_HEIGHT + 0.36 - 0.18), 2.62);
+            up.set(0, 1, 0);
+            fwd.set(0, 0, 1);
+
+            totalDistTraveled += sched.lenCoil + sub * 4.28;
+            activeCoilTurns = Math.round((1.0 - uContact) * WIRE_TURNS);
+            mainRheostat.coilMaterial.uniforms.u_start.value = uContact;
+            mainRheostat.coilMaterial.uniforms.u_end.value = 1.0;
+            speechBubble.textContent = "踏上滑片P触点，沿导电金属臂向上攀跑！⚡";
+          } else if (dtInside <= sched.tCoil + sched.tSlider) {
+            // 滑片段 2: 沿滑片套筒横梁向内跨过，汇入金属滑杆 (z: 2.62 -> 0, y=4.46)
+            const sub = (dtInside - sched.tCoil - sched.tSliderArm) / sched.tSliderSaddle;
+            pos.set(sliderX, ROD_HEIGHT + 0.36, 2.62 * (1.0 - sub));
+            up.set(0, 1, 0);
+            fwd.set(0, 0, -1);
+
+            totalDistTraveled += sched.lenCoil + 4.28 + sub * 2.62;
+            activeCoilTurns = Math.round((1.0 - uContact) * WIRE_TURNS);
+            mainRheostat.coilMaterial.uniforms.u_start.value = uContact;
+            mainRheostat.coilMaterial.uniforms.u_end.value = 1.0;
+            speechBubble.textContent = "跨过滑片金属横梁，顺利踏上不锈钢滑杆！✨";
+          } else {
+            // 滑杆段: 沿金属滑杆向左奔向 C 柱
+            const sub = (dtInside - sched.tCoil - sched.tSlider) / Math.max(0.001, sched.tRod);
+            pos.set(sliderX + (-BRACKET_X - sliderX) * sub, ROD_HEIGHT + 0.36, 0);
+            up.set(0, 1, 0);
+            fwd.set(-1, 0, 0);
+
+            totalDistTraveled += sched.lenCoil + 6.9 + sub * sched.lenRod;
+            activeCoilTurns = Math.round((1.0 - uContact) * WIRE_TURNS);
+            mainRheostat.coilMaterial.uniforms.u_start.value = uContact;
+            mainRheostat.coilMaterial.uniforms.u_end.value = 1.0;
+            speechBubble.textContent = "经金属滑杆抄近路奔向C柱！⚡";
+          }
+        }
+        // 4. D - B
+        else if (pair === 'DB') {
+          const uContact = getSliderContactHelixU(pVal);
+          const contactPt = getHelixSpatialPoint(uContact);
+          if (dtInside <= sched.tRod) {
+            const sub = dtInside / Math.max(0.001, sched.tRod);
+            const startX = BRACKET_X;
+            pos.set(startX + (sliderX - startX) * sub, ROD_HEIGHT + 0.36, 0);
+            up.set(0, 1, 0);
+            fwd.set(-1, 0, 0);
+
+            totalDistTraveled += sub * sched.lenRod;
+            activeCoilTurns = 0;
+            mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+            mainRheostat.coilMaterial.uniforms.u_end.value = 0.0;
+            speechBubble.textContent = "金属滑杆电阻≈0，快跑奔向滑片P！⚡";
+          } else if (dtInside <= sched.tRod + sched.tSliderSaddle) {
+            // 滑片段 1: 从中心滑杆沿滑片横梁向外跨出 (z: 0 -> 2.62)
+            const sub = (dtInside - sched.tRod) / sched.tSliderSaddle;
+            pos.set(sliderX, ROD_HEIGHT + 0.36, sub * 2.62);
+            up.set(0, 1, 0);
+            fwd.set(0, 0, 1);
+
+            totalDistTraveled += sched.lenRod + sub * 2.62;
+            activeCoilTurns = 0;
+            mainRheostat.coilMaterial.uniforms.u_start.value = uContact;
+            mainRheostat.coilMaterial.uniforms.u_end.value = uContact;
+            speechBubble.textContent = "由滑杆经套筒横梁转入滑片导电臂！✨";
+          } else if (dtInside <= sched.tRod + sched.tSlider) {
+            // 滑片段 2: 沿滑片正面导电触臂平滑向下疾跑至触点 (y: 4.46 -> 0.18, z=2.62)
+            const sub = (dtInside - sched.tRod - sched.tSliderSaddle) / sched.tSliderArm;
+            const curX = sliderX + (contactPt.x - sliderX) * sub;
+            pos.set(curX, (ROD_HEIGHT + 0.36) - sub * (ROD_HEIGHT + 0.36 - 0.18), 2.62);
+            up.set(0, 1, 0);
+            fwd.set(0, 0, 1);
+
+            totalDistTraveled += sched.lenRod + 2.62 + sub * 4.28;
+            activeCoilTurns = 0;
+            mainRheostat.coilMaterial.uniforms.u_start.value = uContact;
+            mainRheostat.coilMaterial.uniforms.u_end.value = uContact;
+            speechBubble.textContent = "沿滑片导电触臂向下疾跑，踏入电阻丝划痕！⚡";
+          } else {
+            // 电阻丝段: 从 P 绕向 B 柱
+            const sub = (dtInside - sched.tRod - sched.tSlider) / Math.max(0.001, sched.tCoil);
+            const coilU = uContact + sub * (1.0 - uContact);
+            const pt = getHelixSpatialPoint(coilU);
+            const tn = getHelixTangentAndNormal(coilU, true);
+            up.copy(tn.up);
+            fwd.copy(tn.fwd);
+            pos.copy(pt).addScaledVector(up, 0.01);
+
+            totalDistTraveled += sched.lenRod + 6.9 + sub * sched.lenCoil;
+            activeCoilTurns = Math.round((coilU - uContact) * WIRE_TURNS);
+            mainRheostat.coilMaterial.uniforms.u_start.value = uContact;
+            mainRheostat.coilMaterial.uniforms.u_end.value = coilU;
+            speechBubble.textContent = "电阻丝电阻大，沉稳踏圈绕向B柱！🏃";
+          }
+        }
+        // 5. A - B
+        else if (pair === 'AB') {
+          const frac = dtInside / Math.max(0.001, sched.tCoil);
+          const coilU = frac;
+          const pt = getHelixSpatialPoint(coilU);
+          const tn = getHelixTangentAndNormal(coilU, true);
+          up.copy(tn.up);
+          fwd.copy(tn.fwd);
+          pos.copy(pt).addScaledVector(up, 0.01);
+
+          totalDistTraveled += frac * sched.lenCoil;
+          activeCoilTurns = Math.round(coilU * WIRE_TURNS);
+          mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+          mainRheostat.coilMaterial.uniforms.u_end.value = coilU;
+          speechBubble.textContent = "全段电阻线圈都绕遍了，定值电阻最大！🥵";
+        }
+        // 6. D - C
+        else {
+          const sub = dtInside / Math.max(0.001, sched.tRod);
+          pos.set(BRACKET_X - sub * (BRACKET_X * 2), ROD_HEIGHT + 0.36, 0);
+          up.set(0, 1, 0);
+          fwd.set(-1, 0, 0);
+
+          totalDistTraveled += sub * sched.lenRod;
+          activeCoilTurns = 0;
+          mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+          mainRheostat.coilMaterial.uniforms.u_end.value = 0.0;
+          speechBubble.textContent = "只走平直金属杆，电阻≈0，短路！⚡";
+        }
+        speechBubble.style.display = 'block';
+      }
+      // 阶段 3: 流出导线奔跑（电阻≈0，轻快飞驰）
+      else {
+        const dtOut = Math.max(0.0, elapsedTime - sched.t1 - sched.t2);
+        const frac = Math.max(0.0, Math.min(1.0, dtOut / sched.t3));
+        const lead = externalLeads.leadsMap[outTerm];
+        pos = lead.curve.getPoint(frac);
+        fwd = lead.curve.getTangent(frac);
+        up.set(0, 1, 0);
+
+        totalDistTraveled = sched.len1 + sched.lenCoil + (sched.tSlider > 0 ? 6.9 : 0) + sched.lenRod + frac * sched.len3;
+
+        if (pair === 'AD' || pair === 'CA') {
+          const uContact = getSliderContactHelixU(pVal);
+          activeCoilTurns = Math.round(uContact * WIRE_TURNS);
+          mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+          mainRheostat.coilMaterial.uniforms.u_end.value = uContact;
+        } else if (pair === 'BC' || pair === 'DB') {
+          const uContact = getSliderContactHelixU(pVal);
+          activeCoilTurns = Math.round((1.0 - uContact) * WIRE_TURNS);
+          mainRheostat.coilMaterial.uniforms.u_start.value = uContact;
+          mainRheostat.coilMaterial.uniforms.u_end.value = 1.0;
+        } else if (pair === 'AB') {
+          activeCoilTurns = WIRE_TURNS;
+          mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+          mainRheostat.coilMaterial.uniforms.u_end.value = 1.0;
+        } else {
+          activeCoilTurns = 0;
+          mainRheostat.coilMaterial.uniforms.u_start.value = 0.0;
+          mainRheostat.coilMaterial.uniforms.u_end.value = 0.0;
+        }
+
+        speechBubble.textContent = `完成回路寻径，从接线柱 ${outTerm} 流向外电路！🚀`;
+        speechBubble.style.display = 'block';
+      }
+
+      document.getElementById('pathCircleTag').textContent = `圈数: ${activeCoilTurns} / ${WIRE_TURNS}`;
+
+      const onCoil = Math.abs(pos.x) < COIL_LEN / 2 + 0.8 && pos.y < CYLINDER_RADIUS + 1.0;
+      chibiExplorer.setOpacity(1.0);
+      const onBackside = onCoil && pos.z < -0.1;
+      chibiExplorer.root.renderOrder = onBackside ? 0 : 50;
+      chibiExplorer.root.traverse(child => {
+        if (child.isMesh && child.material) child.material.depthTest = true;
+      });
+
+      setCharacterOrientation(chibiExplorer.root, pos, fwd, up);
+      chibiExplorer.updateGait(totalDistTraveled);
+
+      // 气泡投影坐标更新
+      if (speechBubble.style.display === 'block') {
+        const v = pos.clone();
+        v.y += 1.6;
+        v.project(camera);
+        const rect = container.getBoundingClientRect();
+        const sx = (v.x * 0.5 + 0.5) * rect.width;
+        const sy = (-v.y * 0.5 + 0.5) * rect.height;
+        speechBubble.style.left = `${sx}px`;
+        speechBubble.style.top = `${sy - 42}px`;
+      }
+    }
+
+    // =========================================================================
+    // 6. 制造组装工序系统（严格复刻课件《媒体2》9步装配）
+    // =========================================================================
+    const asmStepDescriptions = [
+      "步骤 1: 绝缘圆柱白瓷筒引入",
+      "步骤 2: 沿瓷筒外壁密绕漆包电阻线圈",
+      "步骤 3: 瓷筒两端紧固金属环箍装配",
+      "步骤 4: 安装下端接线柱 A、B",
+      "步骤 5: 安装两侧铸铁八字外撇稳固支架",
+      "步骤 6: 组装弹性电刷与绝缘滑片组件 P",
+      "步骤 7: 穿入表面镀铬导电金属滑杆",
+      "步骤 8: 紧固安装上端接线柱螺母 C、D",
+      "步骤 9: 完成总装滑动与阻值测试"
+    ];
+
+    function applyAssemblyStep(stepRatio) {
+      const r = mainRheostat;
+      const s = Math.min(8, Math.max(0, stepRatio));
+
+      r.tubeMesh.visible = s >= 0;
+      r.tubeInnerMesh.visible = s >= 0;
+      r.tubeRims.forEach(rim => rim.visible = s >= 0);
+
+      r.coilGroup.visible = s >= 1;
+      r.clampLeft.children.forEach(child => child.visible = s >= 2);
+      r.clampRight.children.forEach(child => child.visible = s >= 2);
+
+      r.termA.visible = s >= 3;
+      r.termB.visible = s >= 3;
+      if (r.leadMeshA) r.leadMeshA.visible = s >= 3;
+      if (r.leadMeshB) r.leadMeshB.visible = s >= 3;
+      if (r.jointA) r.jointA.visible = s >= 3;
+      if (r.jointB) r.jointB.visible = s >= 3;
+
+      r.bracketLeft.visible = s >= 4;
+      r.bracketRight.visible = s >= 4;
+
+      r.sliderGroup.visible = s >= 5;
+      r.rodMesh.visible = s >= 6;
+
+      r.termC.visible = s >= 7;
+      r.termD.visible = s >= 7;
+
+      if (s >= 8 && state.mode === 'assembly' && state.asmPlaying) {
+        const testP = 0.5 + Math.sin(Date.now() * 0.0035) * 0.42;
+        r.setSliderP(testP);
+      } else {
+        r.setSliderP(state.p);
+      }
+      updateStructureLabels();
+    }
+
+    // =========================================================================
+    // 7. 四格接法对比渲染引擎（完全回滚并稳固原版高质感电路画面）
+    // =========================================================================
+    const quadCanvas = document.getElementById('quad-canvas-overlay');
+    const qctx = quadCanvas.getContext('2d');
+
+    const quadConfigs = [
+      { id: 'AD', title: 'A - D', pair: 'AD' },
+      { id: 'BC', title: 'B - C', pair: 'BC' },
+      { id: 'AB', title: 'A - B', pair: 'AB' },
+      { id: 'CD', title: 'C - D', pair: 'CD' }
+    ];
+
+    // =========================================================================
+    // 高仿真物理实验元器件绘制引擎 (按 NB物理 / PhET 专业仿真实验室标准重构)
+    // =========================================================================
+    function drawRealisticBulb(qctx, bx, by, brightness) {
+      qctx.save();
+      // 1. 发光时真实物理光晕与逆平方辐射辉光 (Volumetric Bloom)
+      if (brightness > 0.08) {
+        const glowR = 135 * brightness;
+        const glowGrad = qctx.createRadialGradient(bx, by - 26, 4, bx, by - 26, glowR);
+        glowGrad.addColorStop(0, `rgba(255, 255, 255, ${0.98 * brightness})`);
+        glowGrad.addColorStop(0.20, `rgba(254, 240, 138, ${0.85 * brightness})`);
+        glowGrad.addColorStop(0.48, `rgba(245, 158, 11, ${0.42 * brightness})`);
+        glowGrad.addColorStop(0.78, `rgba(217, 119, 6, ${0.15 * brightness})`);
+        glowGrad.addColorStop(1, 'rgba(217, 119, 6, 0)');
+        qctx.fillStyle = glowGrad;
+        qctx.beginPath();
+        qctx.arc(bx, by - 26, glowR, 0, Math.PI * 2);
+        qctx.fill();
+      }
+
+      // 2. 实验小灯座白瓷/酚醛绝缘底座 (Porcelain Socket Base)
+      const baseW = 96, baseH = 18;
+      const baseY = by + 16;
+      qctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      qctx.shadowBlur = 10;
+      qctx.shadowOffsetY = 4;
+      const baseGrad = qctx.createLinearGradient(bx - baseW/2, baseY, bx + baseW/2, baseY + baseH);
+      baseGrad.addColorStop(0, '#ffffff');
+      baseGrad.addColorStop(0.35, '#f8fafc');
+      baseGrad.addColorStop(0.75, '#e2e8f0');
+      baseGrad.addColorStop(1, '#cbd5e1');
+      qctx.fillStyle = baseGrad;
+      qctx.strokeStyle = '#94a3b8';
+      qctx.lineWidth = 1.6;
+      qctx.beginPath();
+      qctx.roundRect(bx - baseW/2, baseY, baseW, baseH, 5);
+      qctx.fill();
+      qctx.stroke();
+      qctx.shadowColor = 'transparent';
+
+      // 底座两侧紧固螺栓孔与金属垫片
+      [[-38, baseY + 9], [38, baseY + 9]].forEach(([ox, oy]) => {
+        qctx.fillStyle = '#64748b';
+        qctx.beginPath();
+        qctx.arc(bx + ox, oy, 2.5, 0, Math.PI * 2);
+        qctx.fill();
+      });
+
+      // 左右两个黄铜滚花接线柱 (Binding Post Terminals)
+      [-32, 32].forEach(tx => {
+        qctx.fillStyle = '#b45309';
+        qctx.fillRect(bx + tx - 7, baseY - 2, 14, 3);
+        const nutGrad = qctx.createLinearGradient(bx + tx - 6, 0, bx + tx + 6, 0);
+        nutGrad.addColorStop(0, '#d97706');
+        nutGrad.addColorStop(0.3, '#fde047');
+        nutGrad.addColorStop(0.7, '#f59e0b');
+        nutGrad.addColorStop(1, '#92400e');
+        qctx.fillStyle = nutGrad;
+        qctx.beginPath();
+        qctx.roundRect(bx + tx - 6, baseY - 10, 12, 10, 2);
+        qctx.fill();
+        qctx.fillStyle = '#451a03';
+        qctx.beginPath();
+        qctx.arc(bx + tx, baseY - 5, 2.2, 0, Math.PI * 2);
+        qctx.fill();
+      });
+
+      // 3. E10 金属螺口灯头 (Threaded Screw Base)
+      const sockW = 28, sockH = 18;
+      const sockY = by - 2;
+      const sockGrad = qctx.createLinearGradient(bx - sockW/2, 0, bx + sockW/2, 0);
+      sockGrad.addColorStop(0, '#475569');
+      sockGrad.addColorStop(0.2, '#cbd5e1');
+      sockGrad.addColorStop(0.5, '#f8fafc');
+      sockGrad.addColorStop(0.8, '#cbd5e1');
+      sockGrad.addColorStop(1, '#334155');
+      qctx.fillStyle = sockGrad;
+      qctx.beginPath();
+      qctx.roundRect(bx - sockW/2, sockY, sockW, sockH, [0, 0, 3, 3]);
+      qctx.fill();
+
+      // 螺口螺纹凸起线条 (Thread Ridges)
+      [sockY + 3, sockY + 7, sockY + 11, sockY + 15].forEach(ry => {
+        qctx.strokeStyle = '#1e293b';
+        qctx.lineWidth = 1.6;
+        qctx.beginPath();
+        qctx.moveTo(bx - sockW/2 + 1, ry + 1);
+        qctx.lineTo(bx + sockW/2 - 1, ry - 1);
+        qctx.stroke();
+
+        qctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+        qctx.lineWidth = 1.0;
+        qctx.beginPath();
+        qctx.moveTo(bx - sockW/2 + 2, ry);
+        qctx.lineTo(bx + sockW/2 - 2, ry - 2);
+        qctx.stroke();
+      });
+
+      // 4. 经典高仿真梨形玻璃泡外壳 (Classic Pear-Shaped Incandescent Envelope)
+      const bulbCenterY = by - 26;
+      const bulbR = 24;
+      const neckW = 18;
+
+      function createPearPath() {
+        qctx.beginPath();
+        qctx.moveTo(bx - neckW/2, sockY);
+        qctx.bezierCurveTo(bx - neckW/2 - 2, sockY - 8, bx - bulbR - 1, bulbCenterY + 12, bx - bulbR, bulbCenterY);
+        qctx.arc(bx, bulbCenterY, bulbR, Math.PI, 0, false);
+        qctx.bezierCurveTo(bx + bulbR + 1, bulbCenterY + 12, bx + neckW/2 + 2, sockY - 8, bx + neckW/2, sockY);
+        qctx.closePath();
+      }
+
+      // 玻璃泡填充材质：发光时暖金晶莹，熄灭时暗黑冷态透明
+      createPearPath();
+      const glassGrad = qctx.createRadialGradient(bx - 6, bulbCenterY - 8, 3, bx, bulbCenterY, bulbR + 2);
+      if (brightness > 0.08) {
+        glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+        glassGrad.addColorStop(0.32, `rgba(254, 240, 138, ${0.85 * brightness + 0.15})`);
+        glassGrad.addColorStop(0.72, `rgba(245, 158, 11, ${0.45 * brightness + 0.12})`);
+        glassGrad.addColorStop(1, 'rgba(217, 119, 6, 0.28)');
+      } else {
+        // 完全不发光的熄灭暗黑冷态玻璃（严格对齐用户反馈：显示为暗/黑状，绝无浅金黄色）
+        glassGrad.addColorStop(0, 'rgba(148, 163, 184, 0.25)');
+        glassGrad.addColorStop(0.55, 'rgba(30, 41, 59, 0.70)');
+        glassGrad.addColorStop(1, 'rgba(15, 23, 42, 0.92)');
+      }
+      qctx.fillStyle = glassGrad;
+      qctx.fill();
+
+      // 5. 内部玻璃排气芯柱与双金属导电引线 (Internal Flare & Support Leads)
+      const stemGrad = qctx.createLinearGradient(bx - 5, 0, bx + 5, 0);
+      stemGrad.addColorStop(0, 'rgba(203, 213, 225, 0.3)');
+      stemGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.5)');
+      stemGrad.addColorStop(1, 'rgba(148, 163, 184, 0.3)');
+      qctx.fillStyle = stemGrad;
+      qctx.fillRect(bx - 4, sockY - 14, 8, 14);
+
+      // 双金属导电支撑杆 (Support Leads)
+      qctx.strokeStyle = brightness > 0.08 ? 'rgba(254, 215, 170, 0.85)' : '#64748b';
+      qctx.lineWidth = 1.4;
+      qctx.beginPath();
+      qctx.moveTo(bx - 3, sockY - 12);
+      qctx.lineTo(bx - 6, bulbCenterY - 2);
+      qctx.moveTo(bx + 3, sockY - 12);
+      qctx.lineTo(bx + 6, bulbCenterY - 2);
+      qctx.stroke();
+
+      // 6. 双螺旋钨丝 (Coiled Tungsten Filament)
+      if (brightness > 0.08) {
+        qctx.strokeStyle = `rgba(255, 255, 255, 1.0)`;
+        qctx.lineWidth = 3.6;
+        qctx.beginPath();
+        qctx.moveTo(bx - 6, bulbCenterY - 2);
+        qctx.quadraticCurveTo(bx, bulbCenterY - 12, bx + 6, bulbCenterY - 2);
+        qctx.stroke();
+
+        qctx.strokeStyle = `rgba(254, 240, 138, 0.95)`;
+        qctx.lineWidth = 5.2;
+        qctx.stroke();
+      } else {
+        qctx.strokeStyle = '#334155';
+        qctx.lineWidth = 1.8;
+        qctx.beginPath();
+        qctx.moveTo(bx - 6, bulbCenterY - 2);
+        qctx.quadraticCurveTo(bx, bulbCenterY - 11, bx + 6, bulbCenterY - 2);
+        qctx.stroke();
+      }
+
+      // 7. 玻璃外壳镜面弧形高光反射 (Realistic Curved Specular Highlights)
+      qctx.strokeStyle = brightness > 0.08 ? 'rgba(255, 255, 255, 0.85)' : 'rgba(255, 255, 255, 0.45)';
+      qctx.lineWidth = 2.0;
+      qctx.beginPath();
+      qctx.arc(bx - 5, bulbCenterY - 6, bulbR - 6, Math.PI * 1.12, Math.PI * 1.55);
+      qctx.stroke();
+
+      // 右侧微弱边缘轮廓光
+      qctx.strokeStyle = brightness > 0.08 ? 'rgba(254, 240, 138, 0.5)' : 'rgba(148, 163, 184, 0.25)';
+      qctx.lineWidth = 1.2;
+      qctx.beginPath();
+      qctx.arc(bx, bulbCenterY, bulbR - 1, -Math.PI * 0.15, Math.PI * 0.25);
+      qctx.stroke();
+
+      // 玻璃外边框轮廓线
+      createPearPath();
+      qctx.strokeStyle = brightness > 0.08 ? 'rgba(254, 240, 138, 0.75)' : 'rgba(100, 116, 139, 0.55)';
+      qctx.lineWidth = 1.4;
+      qctx.stroke();
+      qctx.restore();
+    }
+
+    function drawRealisticBattery(qctx, bx, by) {
+      qctx.save();
+      const caseW = 162, caseH = 50;
+      qctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+      qctx.shadowBlur = 14;
+      qctx.shadowOffsetY = 5;
+      const caseGrad = qctx.createLinearGradient(0, by - caseH/2, 0, by + caseH/2);
+      caseGrad.addColorStop(0, '#1e293b');
+      caseGrad.addColorStop(0.4, '#0f172a');
+      caseGrad.addColorStop(1, '#020617');
+      qctx.fillStyle = caseGrad;
+      qctx.strokeStyle = '#475569';
+      qctx.lineWidth = 2.2;
+      qctx.beginPath();
+      qctx.roundRect(bx - caseW/2, by - caseH/2, caseW, caseH, 8);
+      qctx.fill();
+      qctx.stroke();
+      qctx.shadowColor = 'transparent';
+
+      const slotW = 68, slotH = 36;
+      [-38, 38].forEach(cx => {
+        qctx.fillStyle = '#020617';
+        qctx.fillRect(bx + cx - slotW/2, by - slotH/2, slotW, slotH);
+      });
+
+      const cellW = 58, cellH = 32;
+      [-38, 38].forEach((cx, bi) => {
+        const cellCenterX = bx + cx;
+        const bodyGrad = qctx.createLinearGradient(0, by - cellH/2, 0, by + cellH/2);
+        bodyGrad.addColorStop(0, '#f59e0b');
+        bodyGrad.addColorStop(0.35, '#d97706');
+        bodyGrad.addColorStop(0.7, '#1e293b');
+        bodyGrad.addColorStop(0.95, '#0f172a');
+        bodyGrad.addColorStop(1, '#334155');
+        qctx.fillStyle = bodyGrad;
+        qctx.fillRect(cellCenterX - cellW/2, by - cellH/2, cellW, cellH);
+
+        qctx.fillStyle = '#f59e0b';
+        qctx.fillRect(cellCenterX + cellW/2 - 15, by - cellH/2, 15, cellH);
+
+        qctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+        qctx.fillRect(cellCenterX - cellW/2, by - cellH/2 + 4, cellW, 3.5);
+
+        const capGrad = qctx.createLinearGradient(0, by - 7, 0, by + 7);
+        capGrad.addColorStop(0, '#ffffff');
+        capGrad.addColorStop(0.5, '#cbd5e1');
+        capGrad.addColorStop(1, '#64748b');
+        qctx.fillStyle = capGrad;
+        qctx.fillRect(cellCenterX + cellW/2, by - 7, 5, 14);
+
+        qctx.strokeStyle = '#94a3b8';
+        qctx.lineWidth = 2.0;
+        qctx.beginPath();
+        qctx.moveTo(cellCenterX - cellW/2 - 4, by - 9);
+        qctx.lineTo(cellCenterX - cellW/2, by);
+        qctx.lineTo(cellCenterX - cellW/2 - 4, by + 9);
+        qctx.stroke();
+
+        qctx.fillStyle = '#fef08a';
+        qctx.font = 'bold 10px sans-serif';
+        qctx.textAlign = 'center';
+        qctx.textBaseline = 'middle';
+        qctx.fillText('1.5V AA', cellCenterX - 8, by);
+      });
+
+      qctx.fillStyle = '#b45309';
+      qctx.fillRect(bx - caseW/2 - 3, by - 8, 6, 16);
+      qctx.fillStyle = '#0284c7';
+      qctx.beginPath();
+      qctx.arc(bx - caseW/2 + 8, by, 8, 0, Math.PI * 2);
+      qctx.fill();
+      qctx.strokeStyle = '#38bdf8';
+      qctx.lineWidth = 1.8;
+      qctx.stroke();
+
+      qctx.fillStyle = '#b45309';
+      qctx.fillRect(bx + caseW/2 - 3, by - 8, 6, 16);
+      qctx.fillStyle = '#dc2626';
+      qctx.beginPath();
+      qctx.arc(bx + caseW/2 - 8, by, 8, 0, Math.PI * 2);
+      qctx.fill();
+      qctx.strokeStyle = '#f87171';
+      qctx.lineWidth = 1.8;
+      qctx.stroke();
+
+      qctx.fillStyle = '#ffffff';
+      qctx.font = 'bold 26px sans-serif';
+      qctx.textAlign = 'center';
+      qctx.textBaseline = 'middle';
+      qctx.fillText('-', bx - caseW/2 + 8, by - 1);
+      qctx.fillText('+', bx + caseW/2 - 8, by - 1);
+      qctx.restore();
+    }
+
+    function drawRealisticSwitch(qctx, sx, sy) {
+      qctx.save();
+      // 侧视物理教学实验标准单刀单掷闸刀开关 (Lab SPST Knife Switch, Closed State)
+      // 结构基准：绝缘底座 + 左接线柱 + 左铰链立柱 + 悬空导通横梁闸刀 + 右接触立柱 + 水平红胶木手柄 + 右接线柱
+      const baseW = 132, baseH = 14;
+      const baseY = sy + 5;
+
+      // 1. 底座投影与高分子绝缘底板 (Heavy-Duty Insulated Base Plate)
+      qctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      qctx.shadowBlur = 10;
+      qctx.shadowOffsetY = 4;
+      const baseGrad = qctx.createLinearGradient(sx - baseW/2, baseY, sx + baseW/2, baseY + baseH);
+      baseGrad.addColorStop(0, '#f8fafc');
+      baseGrad.addColorStop(0.2, '#f1f5f9');
+      baseGrad.addColorStop(0.5, '#e2e8f0');
+      baseGrad.addColorStop(0.8, '#cbd5e1');
+      baseGrad.addColorStop(1, '#94a3b8');
+      qctx.fillStyle = baseGrad;
+      qctx.strokeStyle = '#475569';
+      qctx.lineWidth = 1.6;
+      qctx.beginPath();
+      qctx.roundRect(sx - baseW/2, baseY, baseW, baseH, 3.5);
+      qctx.fill();
+      qctx.stroke();
+      qctx.shadowColor = 'transparent';
+
+      // 底板表面抛光倒角镜面高光 (Bevel Highlight)
+      qctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      qctx.fillRect(sx - baseW/2 + 3, baseY + 1, baseW - 6, 1.6);
+
+      // 底部 4 个减震防滑橡胶脚垫 (Rubber Foot Pads)
+      [-50, -22, 22, 50].forEach(fx => {
+        qctx.fillStyle = '#0f172a';
+        qctx.fillRect(sx + fx - 5, baseY + baseH, 10, 3.5);
+        qctx.fillStyle = '#475569';
+        qctx.fillRect(sx + fx - 4, baseY + baseH + 2.5, 8, 1);
+      });
+
+      // 底板 2 个沉头固定螺栓 (Countersunk Mounting Screws)
+      [-36, 0].forEach(mx => {
+        qctx.fillStyle = '#94a3b8';
+        qctx.beginPath();
+        qctx.arc(sx + mx, baseY + baseH/2, 3.0, 0, Math.PI * 2);
+        qctx.fill();
+        qctx.fillStyle = '#334155';
+        qctx.beginPath();
+        qctx.arc(sx + mx, baseY + baseH/2, 1.8, 0, Math.PI * 2);
+        qctx.fill();
+        qctx.strokeStyle = '#cbd5e1';
+        qctx.lineWidth = 0.8;
+        qctx.beginPath();
+        qctx.moveTo(sx + mx - 1.2, baseY + baseH/2 - 1.2);
+        qctx.lineTo(sx + mx + 1.2, baseY + baseH/2 + 1.2);
+        qctx.stroke();
+      });
+
+      // 2. 底板导电铜排 (Conductive Busbars on Base)
+      const busGrad = qctx.createLinearGradient(0, baseY - 2, 0, baseY + 3);
+      busGrad.addColorStop(0, '#fde047');
+      busGrad.addColorStop(0.35, '#d97706');
+      busGrad.addColorStop(0.8, '#b45309');
+      busGrad.addColorStop(1, '#78350f');
+      qctx.fillStyle = busGrad;
+      qctx.strokeStyle = '#78350f';
+      qctx.lineWidth = 1.0;
+
+      // 左导电排：左接线柱 (-48) -> 左铰链立柱 (-24)
+      qctx.beginPath();
+      qctx.roundRect(sx - 52, baseY - 2.5, 32, 4.5, 1);
+      qctx.fill();
+      qctx.stroke();
+
+      // 右导电排：右接触立柱 (+20) -> 右接线柱 (+48)
+      qctx.beginPath();
+      qctx.roundRect(sx + 16, baseY - 2.5, 36, 4.5, 1);
+      qctx.fill();
+      qctx.stroke();
+
+      // 导电排表面高光
+      qctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+      qctx.fillRect(sx - 51, baseY - 2, 30, 1.2);
+      qctx.fillRect(sx + 17, baseY - 2, 34, 1.2);
+
+      // 3. 两端标准 4mm 纯黄铜滚花实验接线柱 (Binding Posts: swIn at -48, swOut at +48)
+      const drawBindingPost = (px, py) => {
+        // (a) 底座六角螺母 (Hex Base)
+        const hexGrad = qctx.createLinearGradient(px - 6.5, 0, px + 6.5, 0);
+        hexGrad.addColorStop(0, '#d97706');
+        hexGrad.addColorStop(0.3, '#fde047');
+        hexGrad.addColorStop(0.7, '#f59e0b');
+        hexGrad.addColorStop(1, '#92400e');
+        qctx.fillStyle = hexGrad;
+        qctx.strokeStyle = '#78350f';
+        qctx.lineWidth = 1.0;
+        qctx.fillRect(px - 6, py + 1, 12, 4);
+        qctx.strokeRect(px - 6, py + 1, 12, 4);
+
+        // (b) 压线间隙 (Wire Clamp Gap at py + 1)
+        qctx.fillStyle = '#fef08a';
+        qctx.fillRect(px - 5, py - 0.5, 10, 2);
+
+        // (c) 垂直黄铜螺柱 (Threaded Stud)
+        qctx.fillStyle = hexGrad;
+        qctx.fillRect(px - 2.5, py - 11, 5, 11);
+        qctx.strokeRect(px - 2.5, py - 11, 5, 11);
+
+        // (d) 滚花旋钮螺母 (Knurled Thumbscrew Cap)
+        qctx.beginPath();
+        qctx.roundRect(px - 7, py - 12, 14, 6.5, [2, 2, 1, 1]);
+        qctx.fill();
+        qctx.stroke();
+
+        // 旋钮纵向防滑滚花
+        qctx.fillStyle = '#78350f';
+        [-4, -1.3, 1.3, 4].forEach(kx => {
+          qctx.fillRect(px + kx, py - 11.5, 1.0, 5.5);
+        });
+
+        // 顶部高光倒角与螺孔
+        qctx.fillStyle = '#fef08a';
+        qctx.fillRect(px - 6, py - 11.5, 12, 1.2);
+        qctx.fillStyle = '#451a03';
+        qctx.beginPath();
+        qctx.arc(px, py - 11.5, 1.6, 0, Math.PI * 2);
+        qctx.fill();
+      };
+
+      drawBindingPost(sx - 48, sy + 4);
+      drawBindingPost(sx + 48, sy + 4);
+
+      // 4. 左侧铰链立柱支架 (Hinge Pillar Bracket at sx - 24, 高耸立柱)
+      const hingeX = sx - 24;
+      const hingeTopY = sy - 16;
+      const pillarW = 10;
+
+      const pillarGrad = qctx.createLinearGradient(hingeX - pillarW/2, 0, hingeX + pillarW/2, 0);
+      pillarGrad.addColorStop(0, '#d97706');
+      pillarGrad.addColorStop(0.3, '#fde047');
+      pillarGrad.addColorStop(0.7, '#f59e0b');
+      pillarGrad.addColorStop(1, '#78350f');
+
+      // 铰链立柱金属块
+      qctx.fillStyle = pillarGrad;
+      qctx.strokeStyle = '#78350f';
+      qctx.lineWidth = 1.0;
+      qctx.beginPath();
+      qctx.roundRect(hingeX - pillarW/2, hingeTopY, pillarW, baseY - hingeTopY, [2.5, 2.5, 0, 0]);
+      qctx.fill();
+      qctx.stroke();
+
+      // 5. 右侧静触头接触座立柱 (Contact Jaw Pillar at sx + 20, 高耸立柱)
+      const jawX = sx + 20;
+      const jawTopY = sy - 16;
+
+      // 静触头立柱金属块
+      qctx.fillStyle = pillarGrad;
+      qctx.beginPath();
+      qctx.roundRect(jawX - pillarW/2, jawTopY, pillarW, baseY - jawTopY, [2.5, 2.5, 0, 0]);
+      qctx.fill();
+      qctx.stroke();
+
+      // 触头插槽/双弹性铜夹片 (Contact Clip Jaws)
+      qctx.fillStyle = '#fde047';
+      qctx.strokeStyle = '#78350f';
+      qctx.lineWidth = 0.8;
+      qctx.beginPath();
+      qctx.moveTo(jawX - 3.5, jawTopY - 2);
+      qctx.lineTo(jawX - 1.5, jawTopY + 2);
+      qctx.lineTo(jawX - 1.5, jawTopY + 10);
+      qctx.lineTo(jawX + 1.5, jawTopY + 10);
+      qctx.lineTo(jawX + 1.5, jawTopY + 2);
+      qctx.lineTo(jawX + 3.5, jawTopY - 2);
+      qctx.stroke();
+
+      // 6. 核心水平导通紫铜闸刀片 (Closed Horizontal Copper Knife Blade)
+      // 真实贯通：从左铰链 (hingeX, sy - 11) 水平横跨 44px 开阔空隙，精准卡入右立柱 (jawX, sy - 11)
+      const bladeY = sy - 11;
+      const bladeH = 6.5;
+      const bladeStartX = hingeX;
+      const bladeEndX = jawX + 2;
+      const bladeW = bladeEndX - bladeStartX;
+
+      const copperGrad = qctx.createLinearGradient(0, bladeY - bladeH/2, 0, bladeY + bladeH/2);
+      copperGrad.addColorStop(0, '#ffedd5');
+      copperGrad.addColorStop(0.2, '#fed7aa');
+      copperGrad.addColorStop(0.45, '#f97316');
+      copperGrad.addColorStop(0.75, '#ea580c');
+      copperGrad.addColorStop(1, '#9a3412');
+
+      // 铰链处的圆形旋转耳片
+      qctx.fillStyle = copperGrad;
+      qctx.strokeStyle = '#7c2d12';
+      qctx.lineWidth = 1.0;
+      qctx.beginPath();
+      qctx.arc(bladeStartX, bladeY, 5.0, 0, Math.PI * 2);
+      qctx.fill();
+      qctx.stroke();
+
+      // 闸刀片横梁主体 (Spanning the clear air gap between the two tall pillars!)
+      qctx.beginPath();
+      qctx.roundRect(bladeStartX, bladeY - bladeH/2, bladeW, bladeH, 1.2);
+      qctx.fill();
+      qctx.stroke();
+
+      // 冲压中心加强筋 (Stamped Longitudinal Stiffening Rib)
+      qctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      qctx.fillRect(bladeStartX - 1, bladeY - 1.0, bladeW, 1.2);
+      qctx.fillStyle = '#7c2d12';
+      qctx.fillRect(bladeStartX - 1, bladeY + 0.2, bladeW, 0.8);
+
+      // 刀片顶面高光反射线
+      qctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      qctx.fillRect(bladeStartX - 1, bladeY - bladeH/2 + 0.6, bladeW, 1.2);
+
+      // 7. 铰链旋转中心销轴螺栓 (Pivot Rivet with Slotted Screw Notch)
+      qctx.fillStyle = '#fef08a';
+      qctx.strokeStyle = '#78350f';
+      qctx.lineWidth = 1.0;
+      qctx.beginPath();
+      qctx.arc(hingeX, bladeY, 3.6, 0, Math.PI * 2);
+      qctx.fill();
+      qctx.stroke();
+      qctx.strokeStyle = '#451a03';
+      qctx.lineWidth = 1.0;
+      qctx.beginPath();
+      qctx.moveTo(hingeX - 1.8, bladeY - 1.2);
+      qctx.lineTo(hingeX + 1.8, bladeY + 1.2);
+      qctx.stroke();
+
+      // 8. 接触导通光芒 (Contact Sheen at Right Jaw)
+      qctx.fillStyle = 'rgba(254, 240, 138, 0.8)';
+      qctx.beginPath();
+      qctx.arc(jawX, bladeY, 2.5, 0, Math.PI * 2);
+      qctx.fill();
+
+      // 9. 纯黄铜套筒固定卡箍 (Brass Ferrule / Collar)
+      const ferruleX = jawX + 2;
+      const ferruleW = 4.0;
+      const ferruleH = 8.5;
+      const ferruleGrad = qctx.createLinearGradient(0, bladeY - ferruleH/2, 0, bladeY + ferruleH/2);
+      ferruleGrad.addColorStop(0, '#fef08a');
+      ferruleGrad.addColorStop(0.35, '#f59e0b');
+      ferruleGrad.addColorStop(0.7, '#d97706');
+      ferruleGrad.addColorStop(1, '#78350f');
+      qctx.fillStyle = ferruleGrad;
+      qctx.strokeStyle = '#78350f';
+      qctx.lineWidth = 1.0;
+      qctx.beginPath();
+      qctx.roundRect(ferruleX, bladeY - ferruleH/2, ferruleW, ferruleH, 1.0);
+      qctx.fill();
+      qctx.stroke();
+
+      // 10. 水平绝缘防滑手柄 (Horizontal Insulated Ergonomic Handle)
+      // 严格水平向右延伸 (从 ferruleX + ferruleW 到 sx + 44)，位于右接线柱上方开阔处，与闸刀同轴平齐
+      const handleStartX = ferruleX + ferruleW;
+      const handleEndX = sx + 44;
+      const handleLen = handleEndX - handleStartX;
+      const handleCenterY = bladeY;
+
+      qctx.save();
+      qctx.beginPath();
+      // 上沿：收腰流线造型
+      qctx.moveTo(handleStartX, handleCenterY - 3.8);
+      qctx.bezierCurveTo(handleStartX + 4, handleCenterY - 3.2, handleStartX + 10, handleCenterY - 4.8, handleEndX - 4, handleCenterY - 4.5);
+      // 半球形圆润末端圆头
+      qctx.arc(handleEndX - 4, handleCenterY, 4.5, -Math.PI / 2, Math.PI / 2);
+      // 下沿对称返回
+      qctx.bezierCurveTo(handleStartX + 10, handleCenterY + 4.8, handleStartX + 4, handleCenterY + 3.2, handleStartX, handleCenterY + 3.8);
+      qctx.closePath();
+
+      const hGrad = qctx.createLinearGradient(0, handleCenterY - 5, 0, handleCenterY + 5);
+      hGrad.addColorStop(0, '#fca5a5');   // 顶部高光
+      hGrad.addColorStop(0.2, '#ef4444');  // 正红
+      hGrad.addColorStop(0.55, '#dc2626'); // 朱红主体
+      hGrad.addColorStop(0.85, '#991b1b'); // 暗红
+      hGrad.addColorStop(1, '#450a0a');    // 底部阴影
+      qctx.fillStyle = hGrad;
+      qctx.strokeStyle = '#450a0a';
+      qctx.lineWidth = 1.2;
+      qctx.fill();
+      qctx.stroke();
+
+      // 车削防滑环纹凹槽 (2 道精细刻线)
+      [0.35, 0.65].forEach(ratio => {
+        const rx = handleStartX + handleLen * ratio;
+        qctx.strokeStyle = 'rgba(69, 10, 10, 0.7)';
+        qctx.lineWidth = 1.0;
+        qctx.beginPath();
+        qctx.moveTo(rx, handleCenterY - 3.8);
+        qctx.lineTo(rx, handleCenterY + 3.8);
+        qctx.stroke();
+        qctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        qctx.lineWidth = 0.8;
+        qctx.beginPath();
+        qctx.moveTo(rx + 0.8, handleCenterY - 3.6);
+        qctx.lineTo(rx + 0.8, handleCenterY + 3.6);
+        qctx.stroke();
+      });
+
+      // 顶部纵向镜面高光带 (Specular Streak)
+      qctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+      qctx.beginPath();
+      qctx.roundRect(handleStartX + 2, handleCenterY - 3.8, handleLen - 6, 1.6, 0.8);
+      qctx.fill();
+
+      // 末端圆头高光点
+      qctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      qctx.beginPath();
+      qctx.arc(handleEndX - 4, handleCenterY - 1.8, 1.2, 0, Math.PI * 2);
+      qctx.fill();
+
+      qctx.restore();
+      qctx.restore();
+    }
+
+    function drawRealisticRheostat(qctx, rx, ry, rw, rh, pVal, cfg, redRange) {
+      qctx.save();
+
+      // 1. 白瓷筒主体与两端外露陶瓷头 (White Ceramic Tube)
+      const tubeGrad = qctx.createLinearGradient(0, ry, 0, ry + rh);
+      tubeGrad.addColorStop(0, '#ffffff');
+      tubeGrad.addColorStop(0.22, '#f8fafc');
+      tubeGrad.addColorStop(0.68, '#e2e8f0');
+      tubeGrad.addColorStop(1, '#94a3b8');
+      qctx.fillStyle = tubeGrad;
+      qctx.strokeStyle = '#64748b';
+      qctx.lineWidth = 1.8;
+      qctx.beginPath();
+      qctx.roundRect(rx, ry, rw, rh, 7);
+      qctx.fill();
+      qctx.stroke();
+
+      // 两端外露白瓷筒凸出端头 (White porcelain exposed ends)
+      const capW = 16;
+      qctx.fillStyle = '#ffffff';
+      qctx.fillRect(rx + 1, ry + 1, capW, rh - 2);
+      qctx.fillRect(rx + rw - capW - 1, ry + 1, capW, rh - 2);
+
+      // 2. 紧固金属抱箍与 A、B 接线柱实体连通引线 (Clamp Hoops & Leads to Terminals A & B)
+      const clampGrad = qctx.createLinearGradient(0, ry - 3, 0, ry + rh + 3);
+      clampGrad.addColorStop(0, '#cbd5e1');
+      clampGrad.addColorStop(0.35, '#ffffff');
+      clampGrad.addColorStop(0.7, '#94a3b8');
+      clampGrad.addColorStop(1, '#475569');
+
+      // 左抱箍 (Clamp A)
+      qctx.fillStyle = clampGrad;
+      qctx.fillRect(rx + capW, ry - 1, 6, rh + 2);
+      // 右抱箍 (Clamp B)
+      qctx.fillStyle = clampGrad;
+      qctx.fillRect(rx + rw - capW - 6, ry - 1, 6, rh + 2);
+
+      // 3. 电阻丝密集线圈 (50 匝三维真实漆包线/高亮红色导通线圈)
+      const coilStartX = rx + capW + 6;
+      const coilEndX = rx + rw - capW - 6;
+      const coilTotalW = coilEndX - coilStartX;
+      const totalTurns = 50;
+      const turnW = coilTotalW / totalTurns;
+      const redStart = Math.round(redRange[0] * totalTurns);
+      const redEnd = Math.round(redRange[1] * totalTurns);
+
+      for (let t = 0; t < totalTurns; t++) {
+        const tx = coilStartX + t * turnW;
+        const isRed = (t >= redStart && t < redEnd && cfg.pair !== 'CD');
+        if (isRed) {
+          const redGrad = qctx.createLinearGradient(0, ry, 0, ry + rh);
+          redGrad.addColorStop(0, '#fca5a5');
+          redGrad.addColorStop(0.28, '#ef4444');
+          redGrad.addColorStop(0.72, '#dc2626');
+          redGrad.addColorStop(1, '#991b1b');
+          qctx.fillStyle = redGrad;
+        } else {
+          const wireGrad = qctx.createLinearGradient(0, ry, 0, ry + rh);
+          wireGrad.addColorStop(0, '#475569');
+          wireGrad.addColorStop(0.28, '#261d18');
+          wireGrad.addColorStop(0.72, '#18120e');
+          wireGrad.addColorStop(1, '#090d16');
+          qctx.fillStyle = wireGrad;
+        }
+        qctx.fillRect(tx, ry + 1, turnW - 1.2, rh - 2);
+
+        // 每匝导线顶部 3D 柱面镜面高光
+        qctx.fillStyle = isRed ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 255, 255, 0.28)';
+        qctx.fillRect(tx + 0.4, ry + 4, turnW - 2.0, 2.5);
+      }
+
+      // 4. 线圈中部银灰色接触划痕 (Silver-grey Scraped Track: 绝缘漆刮除露出镍铬合金)
+      const trackY = ry + rh * 0.48;
+      const trackH = 5.5;
+      const trackGrad = qctx.createLinearGradient(0, trackY, 0, trackY + trackH);
+      trackGrad.addColorStop(0, '#ffffff');
+      trackGrad.addColorStop(0.35, '#e2e8f0');
+      trackGrad.addColorStop(0.7, '#cbd5e1');
+      trackGrad.addColorStop(1, '#94a3b8');
+      qctx.fillStyle = trackGrad;
+      qctx.fillRect(coilStartX, trackY, coilTotalW, trackH);
+      qctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+      qctx.lineWidth = 1.0;
+      qctx.strokeRect(coilStartX, trackY, coilTotalW, trackH);
+
+      // 5. 顶部镜面高光金属滑杆 (Mirror Chrome Conductive Rod)
+      const rodH = 7.5;
+      const rodY = ry - 18;
+      const rodGrad = qctx.createLinearGradient(0, rodY, 0, rodY + rodH);
+      rodGrad.addColorStop(0, '#475569');
+      rodGrad.addColorStop(0.3, '#ffffff');
+      rodGrad.addColorStop(0.65, '#cbd5e1');
+      rodGrad.addColorStop(1, '#334155');
+      qctx.fillStyle = rodGrad;
+      qctx.fillRect(rx - 16, rodY, rw + 32, rodH);
+
+      // 6. 黑色铸铁立体八字立柱支架 (Heavy Cast-iron End Brackets)
+      const drawBracket2D = (bx, isRight) => {
+        qctx.save();
+        const bGrad = qctx.createLinearGradient(bx, ry - 26, bx + 22, ry + rh + 24);
+        bGrad.addColorStop(0, '#475569');
+        bGrad.addColorStop(0.35, '#1e293b');
+        bGrad.addColorStop(0.75, '#0f172a');
+        bGrad.addColorStop(1, '#020617');
+        qctx.fillStyle = bGrad;
+        qctx.strokeStyle = '#64748b';
+        qctx.lineWidth = 1.8;
+
+        qctx.beginPath();
+        if (!isRight) {
+          qctx.moveTo(bx + 20, ry - 24);
+          qctx.lineTo(bx + 2, ry - 24);
+          qctx.lineTo(bx + 2, ry + rh + 6);
+          qctx.lineTo(bx - 12, ry + rh + 22);
+          qctx.lineTo(bx + 20, ry + rh + 22);
+          qctx.closePath();
+        } else {
+          qctx.moveTo(bx, ry - 24);
+          qctx.lineTo(bx + 18, ry - 24);
+          qctx.lineTo(bx + 18, ry + rh + 6);
+          qctx.lineTo(bx + 32, ry + rh + 22);
+          qctx.lineTo(bx, ry + rh + 22);
+          qctx.closePath();
+        }
+        qctx.fill();
+        qctx.stroke();
+
+        // 铸铁表面锻造脊线与螺栓
+        qctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        qctx.lineWidth = 1.2;
+        qctx.beginPath();
+        const lineX = isRight ? bx + 9 : bx + 11;
+        qctx.moveTo(lineX, ry - 16);
+        qctx.lineTo(lineX, ry + rh + 12);
+        qctx.stroke();
+
+        // 固定地脚螺栓
+        qctx.fillStyle = '#cbd5e1';
+        qctx.beginPath();
+        const boltX = isRight ? bx + 22 : bx - 5;
+        qctx.arc(boltX, ry + rh + 15, 3, 0, Math.PI * 2);
+        qctx.fill();
+        qctx.restore();
+      };
+      drawBracket2D(rx - 18, false);
+      drawBracket2D(rx + rw, true);
+
+      // 7. A、B 接线柱与线圈首末端实体连通漆包电阻丝引线（与线圈完全同材质同色，导通时通红，未导通时深黑漆包原色）
+      const isALeadActive = (cfg.pair === 'AD' || cfg.pair === 'AC' || cfg.pair === 'AB');
+      const isBLeadActive = (cfg.pair === 'BC' || cfg.pair === 'AB');
+
+      qctx.save();
+      qctx.lineWidth = 3.2;
+      qctx.lineCap = 'round';
+      // 左侧引线：首圈底部 -> 接线柱 A
+      qctx.strokeStyle = isALeadActive ? '#ef4444' : '#1e1b18';
+      qctx.beginPath();
+      qctx.moveTo(coilStartX + 2, ry + rh - 2);
+      qctx.bezierCurveTo(coilStartX - 10, ry + rh + 8, rx - 6, ry + rh + 12, rx - 14, ry + rh + 18);
+      qctx.stroke();
+      qctx.lineWidth = 1.0;
+      qctx.strokeStyle = isALeadActive ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.25)';
+      qctx.stroke();
+
+      // 右侧引线：末圈底部 -> 接线柱 B
+      qctx.lineWidth = 3.2;
+      qctx.strokeStyle = isBLeadActive ? '#ef4444' : '#1e1b18';
+      qctx.beginPath();
+      qctx.moveTo(coilEndX - 2, ry + rh - 2);
+      qctx.bezierCurveTo(coilEndX + 10, ry + rh + 8, rx + rw + 6, ry + rh + 12, rx + rw + 14, ry + rh + 18);
+      qctx.stroke();
+      qctx.lineWidth = 1.0;
+      qctx.strokeStyle = isBLeadActive ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.25)';
+      qctx.stroke();
+      qctx.restore();
+
+      // 8. 双片冲压滑片总成 P (Ergonomic Slider Assembly with Dual-Contact Arm)
+      const sliderCurX = rx + pVal * rw;
+
+      // (8.1) 黑色电木手柄 (Bakelite Handle)
+      qctx.fillStyle = '#090d16';
+      qctx.strokeStyle = '#38bdf8';
+      qctx.lineWidth = 1.8;
+      qctx.beginPath();
+      qctx.roundRect(sliderCurX - 16, ry - 30, 32, 13, 3);
+      qctx.fill();
+      qctx.stroke();
+
+      // 顶部铭牌金边
+      qctx.fillStyle = '#d4af37';
+      qctx.fillRect(sliderCurX - 12, ry - 28, 24, 2.5);
+
+      // (8.2) 滑杆镀铬套筒 (Chrome Sleeve)
+      const sleeveGrad = qctx.createLinearGradient(0, rodY - 2, 0, rodY + rodH + 2);
+      sleeveGrad.addColorStop(0, '#e2e8f0');
+      sleeveGrad.addColorStop(0.5, '#64748b');
+      sleeveGrad.addColorStop(1, '#1e293b');
+      qctx.fillStyle = sleeveGrad;
+      qctx.fillRect(sliderCurX - 10, rodY - 1, 20, rodH + 2);
+
+      // (8.3) 垂直冲压接触触片 (Stamping Spring Blade pressing onto Silver Scrape Track)
+      const armW = 8;
+      const armGrad = qctx.createLinearGradient(sliderCurX - armW/2, 0, sliderCurX + armW/2, 0);
+      armGrad.addColorStop(0, '#94a3b8');
+      armGrad.addColorStop(0.35, '#ffffff');
+      armGrad.addColorStop(0.7, '#cbd5e1');
+      armGrad.addColorStop(1, '#64748b');
+      qctx.fillStyle = armGrad;
+      qctx.strokeStyle = '#334155';
+      qctx.lineWidth = 1.0;
+      // 触片垂直下垂至线圈中部 trackY 接触划痕处
+      qctx.fillRect(sliderCurX - armW/2, rodY + rodH, armW, trackY - (rodY + rodH) + trackH);
+      qctx.strokeRect(sliderCurX - armW/2, rodY + rodH, armW, trackY - (rodY + rodH) + trackH);
+
+      // 接触触爪压片圆点与铆钉 (Contact Rivet on Silver Track)
+      qctx.fillStyle = '#ffffff';
+      qctx.beginPath();
+      qctx.arc(sliderCurX, trackY + trackH/2, 4.0, 0, Math.PI * 2);
+      qctx.fill();
+      qctx.fillStyle = '#334155';
+      qctx.beginPath();
+      qctx.arc(sliderCurX, trackY + trackH/2, 1.8, 0, Math.PI * 2);
+      qctx.fill();
+
+      // (8.4) 悬浮 P 标志圆球徽章 (P Badge)
+      qctx.beginPath();
+      qctx.arc(sliderCurX, ry - 44, 16, 0, Math.PI * 2);
+      qctx.fillStyle = '#0284c7';
+      qctx.strokeStyle = '#38bdf8';
+      qctx.lineWidth = 2.2;
+      qctx.fill();
+      qctx.stroke();
+
+      qctx.fillStyle = '#ffffff';
+      qctx.font = 'bold 20px sans-serif';
+      qctx.textAlign = 'center';
+      qctx.textBaseline = 'middle';
+      qctx.fillText('P', sliderCurX, ry - 44);
+
+      // 9. 立体 3D 接线柱 A, B, C, D 徽章与导线压接端子
+      function drawTerminalBadge(label, cx, cy, isActive, isRedAccent) {
+        const r = 18;
+        // 底部黄铜滚花螺母
+        qctx.fillStyle = '#d97706';
+        qctx.beginPath();
+        qctx.arc(cx, cy, r + 2.5, 0, Math.PI * 2);
+        qctx.fill();
+
+        // 徽章主体
+        qctx.beginPath();
+        qctx.arc(cx, cy, r, 0, Math.PI * 2);
+        if (isActive) {
+          qctx.fillStyle = isRedAccent ? 'rgba(239, 68, 68, 0.98)' : 'rgba(2, 132, 199, 0.98)';
+          qctx.strokeStyle = isRedAccent ? '#fecaca' : '#bae6fd';
+          qctx.lineWidth = 2.6;
+        } else {
+          qctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+          qctx.strokeStyle = '#64748b';
+          qctx.lineWidth = 1.8;
+        }
+        qctx.fill();
+        qctx.stroke();
+        qctx.fillStyle = '#ffffff';
+        qctx.font = 'bold 22px sans-serif';
+        qctx.textAlign = 'center';
+        qctx.textBaseline = 'middle';
+        qctx.fillText(label, cx, cy);
+      }
+
+      const isCActive = cfg.pair.includes('C');
+      const isDActive = cfg.pair.includes('D');
+      drawTerminalBadge('C', rx - 24, ry - 14, isCActive, false);
+      drawTerminalBadge('D', rx + rw + 24, ry - 14, isDActive, false);
+
+      const isAActive = cfg.pair.includes('A');
+      const isBActive = cfg.pair.includes('B');
+      drawTerminalBadge('A', rx - 14, ry + rh + 18, isAActive, true);
+      drawTerminalBadge('B', rx + rw + 14, ry + rh + 18, isBActive, true);
+      qctx.restore();
+    }
+
+    function renderQuadComparisonView() {
+      if (state.mode !== 'quad') return;
+
+      const w = quadCanvas.width;
+      const h = quadCanvas.height;
+      qctx.clearRect(0, 0, w, h);
+
+      // 背景升级为工业科技石板深蓝，与变阻器铸铁支架形成高反差对比
+      qctx.fillStyle = '#0c1a2e';
+      qctx.fillRect(0, 0, w, h);
+
+      const cellW = w / 2;
+      const cellH = h / 2;
+
+      // 四格半透明实验展台底卡（带圆角与微光外框，彻底凸显两端元件）
+      const cardMargin = 8;
+      for (let ci = 0; ci < 2; ci++) {
+        for (let ri = 0; ri < 2; ri++) {
+          const bx = ci * cellW + cardMargin;
+          const by = ri * cellH + cardMargin;
+          const bw = cellW - cardMargin * 2;
+          const bh = cellH - cardMargin * 2;
+          qctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+          qctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
+          qctx.lineWidth = 1.4;
+          qctx.beginPath();
+          qctx.roundRect(bx, by, bw, bh, 14);
+          qctx.fill();
+          qctx.stroke();
+        }
+      }
+
+      const safeTop = 64;
+      const safeBottom = 82;
+      const usableH = cellH - safeTop - safeBottom;
+
+      quadConfigs.forEach((cfg, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const originX = col * cellW;
+        const originY = row * cellH + safeTop;
+
+        const pVal = (state.quadMode === 'sync') ? state.p : state.quadP[idx];
+
+        // 计算物理等效阻值
+        let rEff = 10.0;
+        let redRange = [0, 0];
+        let spanText = '';
+        if (cfg.pair === 'AD' || cfg.pair === 'AC') {
+          rEff = pVal * 20.0;
+          redRange = [0, pVal];
+          spanText = `AP: ${rEff.toFixed(1)} Ω`;
+        } else if (cfg.pair === 'BC') {
+          rEff = (1.0 - pVal) * 20.0;
+          redRange = [pVal, 1.0];
+          spanText = `BP: ${rEff.toFixed(1)} Ω`;
+        } else if (cfg.pair === 'AB') {
+          rEff = 20.0;
+          redRange = [0, 1.0];
+          spanText = `AB全段: 20.0 Ω`;
+        } else {
+          rEff = 0.0;
+          redRange = [0, 0];
+          spanText = `金属杆短路: 0.0 Ω`;
+        }
+
+        // 标头胶囊 (精炼紧凑，仅保留 A - D 等必要接法)
+        qctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        qctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+        qctx.lineWidth = 1.8;
+        qctx.beginPath();
+        qctx.roundRect(originX + 20, originY + 12, 130, 42, 21);
+        qctx.fill();
+        qctx.stroke();
+
+        qctx.fillStyle = '#f8fafc';
+        qctx.font = 'bold 26px sans-serif';
+        qctx.textAlign = 'center';
+        qctx.textBaseline = 'middle';
+        qctx.fillText(cfg.title, originX + 20 + 65, originY + 33);
+
+        // 1. 小灯泡组件 (左侧，带真实明暗与辉光)
+        const bulbX = originX + cellW * 0.18;
+        const bulbY = originY + usableH * 0.30;
+        // 物理教学真实亮度映射：以额定功率阈值模拟，高阻值(>=15Ω)及A+B最大定值时呈现完全不发光的暗黑冷态
+        let brightness = 0.0;
+        if (cfg.pair === 'CD') {
+          brightness = 1.0;
+        } else if (cfg.pair === 'AB') {
+          brightness = 0.0; // 定值最大20Ω，完全熄灭呈暗黑冷态
+        } else {
+          // 阻值在 15Ω~20Ω 时电流极微弱，灯泡完全熄灭；阻值由 15Ω 降至 0Ω 时非线性迅速明亮
+          const effRatio = Math.max(0.0, (15.0 - rEff) / 15.0);
+          brightness = Math.pow(effRatio, 1.8);
+        }
+        drawRealisticBulb(qctx, bulbX, bulbY, brightness);
+
+        // 2. 双节干电池盒 (左下方)
+        const batX = originX + cellW * 0.18;
+        const batY = originY + usableH * 0.86;
+        drawRealisticBattery(qctx, batX, batY);
+
+        // 3. 双柱合闸闸刀开关 (右下方)
+        const swX = originX + cellW * 0.68;
+        const swY = originY + usableH * 0.86;
+        drawRealisticSwitch(qctx, swX, swY);
+
+        // 4. 高保真滑动变阻器 (右上，标明 A、B、C、D、P)
+        const rheoX = originX + cellW * 0.48;
+        const rheoY = originY + usableH * 0.22;
+        const rheoW = cellW * 0.46;
+        const rheoH = 64;
+        drawRealisticRheostat(qctx, rheoX, rheoY, rheoW, rheoH, pVal, cfg, redRange);
+
+        // 核心阻值发光卡片 (大号清晰可见，30px)
+        const cardW = 280;
+        const cardH = 46;
+        const cardX = rheoX + rheoW / 2 - cardW / 2;
+        const cardY = originY + usableH * 0.52;
+        qctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+        qctx.strokeStyle = '#38bdf8';
+        qctx.lineWidth = 2;
+        qctx.beginPath();
+        qctx.roundRect(cardX, cardY, cardW, cardH, 12);
+        qctx.fill();
+        qctx.stroke();
+
+        qctx.fillStyle = '#38bdf8';
+        qctx.font = 'bold 30px "Segoe UI", sans-serif';
+        qctx.textAlign = 'center';
+        qctx.textBaseline = 'middle';
+        qctx.fillText(spanText, rheoX + rheoW / 2, cardY + cardH / 2);
+
+        // 5. 黄色实验连接导线（大曲率优美贝塞尔曲线，完全绕开电阻丝，绝无重叠与交叉）
+        qctx.strokeStyle = '#facc15';
+        qctx.lineWidth = 3.6;
+        qctx.lineCap = 'round';
+        qctx.lineJoin = 'round';
+
+        function drawLug(lx, ly) {
+          qctx.save();
+          // 纯黄铜圆形冲压接线端子片 (Stamped Brass Ring Terminal)
+          const lugGrad = qctx.createRadialGradient(lx - 1.5, ly - 1.5, 1, lx, ly, 6);
+          lugGrad.addColorStop(0, '#fef08a');
+          lugGrad.addColorStop(0.5, '#f59e0b');
+          lugGrad.addColorStop(1, '#92400e');
+          qctx.fillStyle = lugGrad;
+          qctx.strokeStyle = '#78350f';
+          qctx.lineWidth = 1.2;
+          qctx.beginPath();
+          qctx.arc(lx, ly, 5.5, 0, Math.PI * 2);
+          qctx.fill();
+          qctx.stroke();
+          // 中心穿心螺栓孔与金属高光
+          qctx.fillStyle = '#451a03';
+          qctx.beginPath();
+          qctx.arc(lx, ly, 2.2, 0, Math.PI * 2);
+          qctx.fill();
+          qctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          qctx.beginPath();
+          qctx.arc(lx - 1.8, ly - 1.8, 1.2, 0, Math.PI * 2);
+          qctx.fill();
+          qctx.restore();
+        }
+
+        // 实验导线端点精确坐标
+        const batNegX = batX - 73, batNegY = batY;
+        const batPosX = batX + 73, batPosY = batY;
+        const bulbInX = bulbX - 32, bulbInY = bulbY + 20;
+        const bulbOutX = bulbX + 32, bulbOutY = bulbY + 20;
+        const swInX = swX - 48, swInY = swY + 4;
+        const swOutX = swX + 48, swOutY = swY + 4;
+
+        // 导线 1: 电池负极 -> 灯泡左侧端子
+        qctx.beginPath();
+        qctx.moveTo(batNegX, batNegY);
+        qctx.bezierCurveTo(batNegX - 45, batNegY, bulbInX - 45, bulbInY + 35, bulbInX, bulbInY);
+        qctx.stroke();
+        drawLug(batNegX, batNegY);
+        drawLug(bulbInX, bulbInY);
+
+        // 导线 2: 电池正极 -> 开关左侧接线柱
+        qctx.beginPath();
+        qctx.moveTo(batPosX, batPosY);
+        qctx.bezierCurveTo(batPosX + 50, batPosY, swInX - 45, swInY, swInX, swInY);
+        qctx.stroke();
+        drawLug(batPosX, batPosY);
+        drawLug(swInX, swInY);
+
+        // 导线 3 与 4: 严格按接法分别接入对应接线柱，避让线圈
+        if (cfg.pair === 'AD' || cfg.pair === 'AC') {
+          if (cfg.pair === 'AD') {
+            // 灯泡右端 -> D (上右): 从滑杆与线圈上方平缓拱起跨越，完全在上方走线，不穿过电阻丝
+            qctx.beginPath();
+            qctx.moveTo(bulbOutX, bulbOutY);
+            qctx.bezierCurveTo(bulbOutX + 80, originY + 12, rheoX + rheoW * 0.45, originY + 8, rheoX + rheoW + 24, rheoY - 14);
+            qctx.stroke();
+            drawLug(bulbOutX, bulbOutY);
+            drawLug(rheoX + rheoW + 24, rheoY - 14);
+
+            // 开关右端 -> A (下左): 向右侧开阔区水平引出后大弧度绕行接入 A 柱，绝不穿过手柄与开关
+            qctx.beginPath();
+            qctx.moveTo(swOutX, swOutY);
+            qctx.bezierCurveTo(swOutX + 40, swOutY, swOutX + 45, originY + usableH * 0.70, swOutX + 10, originY + usableH * 0.64);
+            qctx.bezierCurveTo(swX - 15, originY + usableH * 0.58, rheoX - 45, originY + usableH * 0.65, rheoX - 14, rheoY + rheoH + 18);
+            qctx.stroke();
+            drawLug(swOutX, swOutY);
+            drawLug(rheoX - 14, rheoY + rheoH + 18);
+          } else {
+            qctx.beginPath();
+            qctx.moveTo(bulbOutX, bulbOutY);
+            qctx.bezierCurveTo(bulbOutX + 45, bulbOutY - 25, rheoX - 55, rheoY - 25, rheoX - 24, rheoY - 14);
+            qctx.stroke();
+            drawLug(bulbOutX, bulbOutY);
+            drawLug(rheoX - 24, rheoY - 14);
+
+            qctx.beginPath();
+            qctx.moveTo(swOutX, swOutY);
+            qctx.bezierCurveTo(swOutX + 40, swOutY, swOutX + 45, originY + usableH * 0.70, swOutX + 10, originY + usableH * 0.64);
+            qctx.bezierCurveTo(swX - 15, originY + usableH * 0.58, rheoX - 45, originY + usableH * 0.65, rheoX - 14, rheoY + rheoH + 18);
+            qctx.stroke();
+            drawLug(swOutX, swOutY);
+            drawLug(rheoX - 14, rheoY + rheoH + 18);
+          }
+        } else if (cfg.pair === 'BC') {
+          // 灯泡右端 -> C (上左)
+          qctx.beginPath();
+          qctx.moveTo(bulbOutX, bulbOutY);
+          qctx.bezierCurveTo(bulbOutX + 45, bulbOutY - 25, rheoX - 55, rheoY - 25, rheoX - 24, rheoY - 14);
+          qctx.stroke();
+          drawLug(bulbOutX, bulbOutY);
+          drawLug(rheoX - 24, rheoY - 14);
+
+          // 开关右端 -> B (下右): 向外侧弧垂接入 B 柱，完全避开线圈
+          qctx.beginPath();
+          qctx.moveTo(swOutX, swOutY);
+          qctx.bezierCurveTo(swOutX + 45, swOutY, rheoX + rheoW + 40, rheoY + rheoH + 35, rheoX + rheoW + 14, rheoY + rheoH + 18);
+          qctx.stroke();
+          drawLug(swOutX, swOutY);
+          drawLug(rheoX + rheoW + 14, rheoY + rheoH + 18);
+        } else if (cfg.pair === 'AB') {
+          // 灯泡右端 -> A (下左): 向右下方走平缓曲线连接 A
+          qctx.beginPath();
+          qctx.moveTo(bulbOutX, bulbOutY);
+          qctx.bezierCurveTo(bulbOutX + 45, bulbOutY + 25, rheoX - 45, rheoY + rheoH + 25, rheoX - 14, rheoY + rheoH + 18);
+          qctx.stroke();
+          drawLug(bulbOutX, bulbOutY);
+          drawLug(rheoX - 14, rheoY + rheoH + 18);
+
+          // 开关右端 -> B (下右): 向外侧弧垂连接 B
+          qctx.beginPath();
+          qctx.moveTo(swOutX, swOutY);
+          qctx.bezierCurveTo(swOutX + 45, swOutY, rheoX + rheoW + 40, rheoY + rheoH + 35, rheoX + rheoW + 14, rheoY + rheoH + 18);
+          qctx.stroke();
+          drawLug(swOutX, swOutY);
+          drawLug(rheoX + rheoW + 14, rheoY + rheoH + 18);
+        } else { // CD
+          // 灯泡右端 -> C (上左)
+          qctx.beginPath();
+          qctx.moveTo(bulbOutX, bulbOutY);
+          qctx.bezierCurveTo(bulbOutX + 45, bulbOutY - 25, rheoX - 55, rheoY - 25, rheoX - 24, rheoY - 14);
+          qctx.stroke();
+          drawLug(bulbOutX, bulbOutY);
+          drawLug(rheoX - 24, rheoY - 14);
+
+          // 开关右端 -> D (右上): 宽弧度向外向上绕过整个右侧支架接入 D 柱，完全避开电阻丝
+          qctx.beginPath();
+          qctx.moveTo(swOutX, swOutY);
+          qctx.bezierCurveTo(swOutX + 55, swOutY, rheoX + rheoW + 75, originY + usableH * 0.65, rheoX + rheoW + 65, rheoY + 20);
+          qctx.bezierCurveTo(rheoX + rheoW + 55, rheoY - 5, rheoX + rheoW + 40, rheoY - 14, rheoX + rheoW + 24, rheoY - 14);
+          qctx.stroke();
+          drawLug(swOutX, swOutY);
+          drawLug(rheoX + rheoW + 24, rheoY - 14);
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. 模式切换与交互控制器
+    // =========================================================================
+    const navButtons = document.querySelectorAll('.nav-btn[data-mode]');
+    navButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        navButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        switchMode(btn.dataset.mode);
+      });
+    });
+
+    function switchMode(newMode) {
+      state.mode = newMode;
+      document.querySelectorAll('.mode-ctrl').forEach(el => el.classList.add('hidden'));
+
+      chibiExplorer.root.visible = false;
+      state.runnerPlaying = false;
+      state.asmPlaying = false;
+      speechBubble.style.display = 'none';
+
+      // 切换出组装模式时强制恢复变阻器全体零件可见，并校准滑片位置
+      if (newMode !== 'assembly') {
+        applyAssemblyStep(8);
+        mainRheostat.setSliderP(state.p);
+      }
+      mainRheostat.setXray(state.isXray);
+
+      // 控制四格 Canvas 的显隐
+      if (newMode === 'quad') {
+        quadCanvas.style.display = 'block';
+        mainRheostat.root.visible = false;
+        externalLeads.updateLeads('quad', state.pair);
+        document.getElementById('ctrl-quad').classList.remove('hidden');
+        renderQuadComparisonView();
+      } else {
+        quadCanvas.style.display = 'none';
+        mainRheostat.root.visible = true;
+      }
+
+      if (newMode === 'structure') {
+        document.getElementById('ctrl-structure').classList.remove('hidden');
+        mainRheostat.updateHighlightRange(0.0, 0.0);
+        externalLeads.updateLeads('structure', state.pair);
+        camera.position.set(0, 2.5, 30.5);
+      } else if (newMode === 'assembly') {
+        document.getElementById('ctrl-assembly').classList.remove('hidden');
+        state.asmStep = 0;
+        document.getElementById('asmSlider').value = 0;
+        applyAssemblyStep(0);
+        document.getElementById('asmStepLabel').textContent = asmStepDescriptions[0];
+        externalLeads.updateLeads('assembly', state.pair);
+        camera.position.set(0, 3.2, 31.5);
+      } else if (newMode === 'path') {
+        document.getElementById('ctrl-path').classList.remove('hidden');
+        chibiExplorer.root.visible = true;
+        state.runnerPlaying = false;
+        runnerPlayBtn.textContent = '▶ 播放';
+        state.runnerElapsedSec = 0;
+        document.getElementById('pathSlider').value = Math.round(state.p * 100);
+        mainRheostat.setSliderP(state.p);
+        externalLeads.updateLeads('path', state.pair);
+        updateRunnerPositionByTime(0);
+        camera.position.set(0, 2.5, 30.5);
+      } else if (newMode === 'analysis') {
+        document.getElementById('ctrl-analysis').classList.remove('hidden');
+        externalLeads.updateLeads('analysis', state.pair);
+        updateAnalysisVisual();
+        camera.position.set(0, 2.5, 30.5);
+      }
+
+      // 模式 4 大阻值牌同步：非 analysis 模式强制隐藏
+      const resCard = document.getElementById('coil-resistance-card');
+      if (resCard && newMode !== 'analysis') resCard.classList.add('hidden');
+
+      controls.target.set(0, 0.4, 0);
+      controls.update();
+    }
+
+    // 透视模式切换
+    const xrayToggleBtn = document.getElementById('xrayToggleBtn');
+    xrayToggleBtn.addEventListener('click', () => {
+      state.isXray = !state.isXray;
+      xrayToggleBtn.classList.toggle('active-xray', state.isXray);
+      xrayToggleBtn.textContent = `👁️ 透视: ${state.isXray ? '开' : '关'}`;
+      mainRheostat.setXray(state.isXray);
+      if (state.mode === 'path') {
+        updateRunnerPositionByTime(state.runnerElapsedSec);
+      }
+    });
+
+    // 视角复位
+    document.getElementById('resetCamBtn').addEventListener('click', () => {
+      camera.position.set(0, 2.5, 30.5);
+      controls.target.set(0, 0.4, 0);
+      controls.update();
+    });
+
+    // 模式 1: 标注显示/隐藏合并切换
+    const toggleAllBadgesBtn = document.getElementById('toggleAllBadgesBtn');
+    toggleAllBadgesBtn.addEventListener('click', () => {
+      state.showAllBadges = !state.showAllBadges;
+      toggleAllBadgesBtn.classList.toggle('active', state.showAllBadges);
+      toggleAllBadgesBtn.textContent = state.showAllBadges ? '🏷️ 标注: 全部显示' : '🏷️ 标注: 全部隐藏';
+    });
+
+    document.querySelectorAll('#ctrl-structure .action-btn[data-part]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        triggerPartPulse(btn.dataset.part);
+      });
+    });
+
+    // 模式 2: 组装工序控制
+    const asmSlider = document.getElementById('asmSlider');
+    const asmPlayBtn = document.getElementById('asmPlayBtn');
+    const asmResetBtn = document.getElementById('asmResetBtn');
+    const asmPrevBtn = document.getElementById('asmPrevBtn');
+    const asmNextBtn = document.getElementById('asmNextBtn');
+    const asmLabel = document.getElementById('asmStepLabel');
+    const asmSpeedSelect = document.getElementById('asmSpeedSelect');
+
+    asmSpeedSelect.addEventListener('change', (e) => {
+      state.asmSpeed = parseFloat(e.target.value);
+    });
+
+    asmSlider.addEventListener('input', (e) => {
+      state.asmPlaying = false;
+      asmPlayBtn.textContent = '▶ 播放工序';
+      state.asmStep = parseFloat(e.target.value);
+      applyAssemblyStep(state.asmStep);
+      asmLabel.textContent = asmStepDescriptions[Math.round(state.asmStep)];
+    });
+
+    asmResetBtn.addEventListener('click', () => {
+      state.asmPlaying = false;
+      asmPlayBtn.textContent = '▶ 播放工序';
+      state.asmStep = 0;
+      asmSlider.value = 0;
+      applyAssemblyStep(0);
+      asmLabel.textContent = asmStepDescriptions[0];
+    });
+
+    asmPlayBtn.addEventListener('click', () => {
+      if (state.asmStep >= 8) {
+        state.asmStep = 0;
+        asmSlider.value = 0;
+        applyAssemblyStep(0);
+      }
+      state.asmPlaying = !state.asmPlaying;
+      asmPlayBtn.textContent = state.asmPlaying ? '❚❚ 暂停' : '▶ 播放工序';
+    });
+
+    // 制造组装模式单步递进与后退控制（修复此前无响应问题）
+    asmNextBtn.addEventListener('click', () => {
+      state.asmPlaying = false;
+      asmPlayBtn.textContent = '▶ 播放工序';
+      state.asmStep = Math.min(8, Math.floor(state.asmStep + 1));
+      asmSlider.value = state.asmStep;
+      applyAssemblyStep(state.asmStep);
+      asmLabel.textContent = asmStepDescriptions[state.asmStep];
+    });
+
+    asmPrevBtn.addEventListener('click', () => {
+      state.asmPlaying = false;
+      asmPlayBtn.textContent = '▶ 播放工序';
+      state.asmStep = Math.max(0, Math.ceil(state.asmStep - 1));
+      asmSlider.value = state.asmStep;
+      applyAssemblyStep(state.asmStep);
+      asmLabel.textContent = asmStepDescriptions[state.asmStep];
+    });
+
+    const asmLabelsToggleBtn = document.getElementById('asmLabelsToggleBtn');
+    if (asmLabelsToggleBtn) {
+      asmLabelsToggleBtn.addEventListener('click', () => {
+        state.asmShowLabels = !state.asmShowLabels;
+        asmLabelsToggleBtn.classList.toggle('active', state.asmShowLabels);
+        asmLabelsToggleBtn.textContent = state.asmShowLabels ? '🏷️ 零件标签: 显示' : '🏷️ 零件标签: 隐藏';
+        updateStructureLabels();
+      });
+    }
+    // 模式 3: 电流寻径控制与滑片拖动支持
+    const runnerPlayBtn = document.getElementById('runnerPlayBtn');
+    const runnerResetBtn = document.getElementById('runnerResetBtn');
+    const pathPairSelect = document.getElementById('pathPairSelect');
+    const runnerSpeedSelect = document.getElementById('runnerSpeedSelect');
+    const pathSlider = document.getElementById('pathSlider');
+
+    pathSlider.addEventListener('input', (e) => {
+      state.p = parseFloat(e.target.value) / 100.0;
+      mainRheostat.setSliderP(state.p);
+      state.runnerPlaying = false;
+      runnerPlayBtn.textContent = '▶ 播放';
+      state.runnerElapsedSec = 0;
+      updateRunnerPositionByTime(0);
+    });
+
+    runnerPlayBtn.addEventListener('click', () => {
+      const sched = getPhysicalPathSchedule(state.pair, state.p);
+      if (state.runnerElapsedSec >= sched.totalTime) {
+        state.runnerElapsedSec = 0;
+      }
+      state.runnerPlaying = !state.runnerPlaying;
+      runnerPlayBtn.textContent = state.runnerPlaying ? '❚❚ 暂停' : '▶ 播放';
+    });
+
+    runnerResetBtn.addEventListener('click', () => {
+      state.runnerPlaying = false;
+      runnerPlayBtn.textContent = '▶ 播放';
+      state.runnerElapsedSec = 0;
+      updateRunnerPositionByTime(0);
+    });
+
+    pathPairSelect.addEventListener('change', (e) => {
+      state.pair = e.target.value;
+      state.runnerPlaying = false;
+      runnerPlayBtn.textContent = '▶ 播放';
+      state.runnerElapsedSec = 0;
+      externalLeads.updateLeads('path', state.pair);
+      updateRunnerPositionByTime(0);
+    });
+
+    runnerSpeedSelect.addEventListener('change', (e) => {
+      state.runnerSpeed = parseFloat(e.target.value);
+    });
+
+    // 模式 4: 电阻变化规律控制与 3D 鼠标拖拽
+    const analysisPairSelect = document.getElementById('analysisPairSelect');
+    const analysisSlider = document.getElementById('analysisSlider');
+    const analysisValTag = document.getElementById('analysisValTag');
+    const toggleEffectiveResBtn = document.getElementById('toggleEffectiveResistorBtn');
+    const coilResistanceCard = document.getElementById('coil-resistance-card');
+    const coilResCardVal = document.getElementById('coilResCardVal');
+    const coilResCardFormula = document.getElementById('coilResCardFormula');
+    const coilResCardRule = document.getElementById('coilResCardRule');
+
+    function updateAnalysisVisual() {
+      mainRheostat.setSliderP(state.p);
+      analysisSlider.value = Math.round(state.p * 100);
+
+      let rVal = 10.0;
+      let formulaText = '';
+      let ruleText = '';
+      let startU = 0.0, endU = 0.0;
+
+      if (state.pair === 'AD' || state.pair === 'CA') {
+        startU = 0.0; endU = state.p;
+        rVal = state.p * 20.0;
+        formulaText = `(AP段 · 占全长 ${Math.round(state.p * 100)}%)`;
+        ruleText = '👉 滑片向右移：AP变长 → 电阻变大';
+      } else if (state.pair === 'BC' || state.pair === 'DB') {
+        startU = state.p; endU = 1.0;
+        rVal = (1.0 - state.p) * 20.0;
+        formulaText = `(BP段 · 占全长 ${Math.round((1 - state.p) * 100)}%)`;
+        ruleText = '👉 滑片向右移：BP变短 → 电阻变小';
+      } else if (state.pair === 'AB') {
+        startU = 0.0; endU = 1.0;
+        rVal = 20.0;
+        formulaText = '(AB全段电阻丝 · 定值 100%)';
+        ruleText = '👉 滑片移动：有效长度始终为全段，阻值恒为 20.0 Ω 不变';
+      } else {
+        startU = 0.0; endU = 0.0;
+        rVal = 0.0;
+        formulaText = '(仅经过金属滑杆 · 电阻丝未接入)';
+        ruleText = '👉 滑片移动：金属杆短路，电阻恒为 0.0 Ω';
+      }
+
+      // 根据 state.showEffectiveResistor 与 state.mode 同步控制有效电阻丝变红与大阻值牌显隐
+      if (state.showEffectiveResistor && state.mode === 'analysis') {
+        mainRheostat.updateHighlightRange(startU, endU);
+        if (coilResistanceCard) coilResistanceCard.classList.remove('hidden');
+      } else {
+        mainRheostat.updateHighlightRange(0.0, 0.0);
+        if (coilResistanceCard) coilResistanceCard.classList.add('hidden');
+      }
+
+      if (coilResCardVal) coilResCardVal.textContent = rVal.toFixed(1);
+      if (analysisValTag) analysisValTag.textContent = `阻值: ${rVal.toFixed(1)} Ω`;
+    }
+
+    if (toggleEffectiveResBtn) {
+      toggleEffectiveResBtn.addEventListener('click', () => {
+        state.showEffectiveResistor = !state.showEffectiveResistor;
+        if (state.showEffectiveResistor) {
+          toggleEffectiveResBtn.classList.add('primary');
+          toggleEffectiveResBtn.textContent = '⚪ 隐藏有效电阻及阻值';
+        } else {
+          toggleEffectiveResBtn.classList.remove('primary');
+          toggleEffectiveResBtn.textContent = '🔴 显示有效电阻及阻值';
+        }
+        updateAnalysisVisual();
+      });
+    }
+
+    analysisPairSelect.addEventListener('change', (e) => {
+      state.pair = e.target.value;
+      externalLeads.updateLeads('analysis', state.pair);
+      updateAnalysisVisual();
+    });
+
+    analysisSlider.addEventListener('input', (e) => {
+      state.p = parseFloat(e.target.value) / 100.0;
+      updateAnalysisVisual();
+    });
+
+    // 3D 直接鼠标拖动滑片 P（同时支持 analysis 模式与 path 寻径模式）
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    let isDragging3DSlider = false;
+    const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+
+    window.addEventListener('pointerdown', (e) => {
+      if (state.mode !== 'analysis' && state.mode !== 'path' && state.mode !== 'structure') return;
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObjects(mainRheostat.sliderGroup.children, true);
+      if (intersects.length > 0) {
+        isDragging3DSlider = true;
+        controls.enabled = false;
+        container.style.cursor = 'grabbing';
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (state.mode !== 'analysis' && state.mode !== 'path' && state.mode !== 'structure') return;
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+
+      if (!isDragging3DSlider) {
+        const intersects = raycaster.intersectObjects(mainRheostat.sliderGroup.children, true);
+        container.style.cursor = intersects.length > 0 ? 'grab' : 'default';
+      } else {
+        const intersectionPoint = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(dragPlane, intersectionPoint)) {
+          const minX = -COIL_LEN / 2.0;
+          const maxX = COIL_LEN / 2.0;
+          const newP = Math.max(0.0, Math.min(1.0, (intersectionPoint.x - minX) / (maxX - minX)));
+          state.p = newP;
+          if (state.mode === 'analysis') {
+            updateAnalysisVisual();
+          } else if (state.mode === 'path') {
+            pathSlider.value = Math.round(newP * 100);
+            mainRheostat.setSliderP(state.p);
+            state.runnerPlaying = false;
+            runnerPlayBtn.textContent = '▶ 播放';
+            state.runnerElapsedSec = 0;
+            updateRunnerPositionByTime(0);
+          } else if (state.mode === 'structure') {
+            mainRheostat.setSliderP(state.p);
+            updateStructureLabels();
+          }
+        }
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (isDragging3DSlider) {
+        isDragging3DSlider = false;
+        controls.enabled = true;
+        container.style.cursor = 'default';
+      }
+    });
+
+    // 模式 5: 四种接法对比控制
+    const quadModeToggleBtn = document.getElementById('quadModeToggleBtn');
+    const quadMasterSlider = document.getElementById('quadMasterSlider');
+    const quadSliderContainer = document.getElementById('quadSliderContainer');
+    const quadSliderLabel = document.getElementById('quadSliderLabel');
+    const quadPosTag = document.getElementById('quadPosTag');
+
+    quadModeToggleBtn.addEventListener('click', () => {
+      state.quadMode = (state.quadMode === 'sync') ? 'split' : 'sync';
+      quadModeToggleBtn.textContent = (state.quadMode === 'sync') ? '🔄 模式: 四种接法联动' : '🖐️ 模式: 独立拖动';
+      quadSliderContainer.style.display = (state.quadMode === 'sync') ? 'flex' : 'none';
+      quadSliderLabel.style.display = (state.quadMode === 'sync') ? 'inline' : 'none';
+      quadPosTag.style.display = (state.quadMode === 'sync') ? 'inline' : 'none';
+      renderQuadComparisonView();
+    });
+
+    quadMasterSlider.addEventListener('input', (e) => {
+      state.p = parseFloat(e.target.value) / 100.0;
+      quadPosTag.textContent = `${Math.round(state.p * 100)}%`;
+      renderQuadComparisonView();
+    });
+
+    // 四格 Canvas 鼠标拖动滑片交互
+    let draggingQuadIdx = -1;
+    quadCanvas.addEventListener('pointerdown', (e) => {
+      const rect = quadCanvas.getBoundingClientRect();
+      const scaleX = quadCanvas.width / rect.width;
+      const scaleY = quadCanvas.height / rect.height;
+      const mx = (e.clientX - rect.left) * scaleX;
+      const my = (e.clientY - rect.top) * scaleY;
+
+      const cellW = quadCanvas.width / 2;
+      const cellH = quadCanvas.height / 2;
+      const col = Math.floor(mx / cellW);
+      const row = Math.floor(my / cellH);
+      const idx = row * 2 + col;
+
+      const originX = col * cellW;
+      const originY = row * cellH + 64;
+      const usableH = cellH - 64 - 82;
+
+      const rheoX = originX + cellW * 0.48;
+      const rheoY = originY + usableH * 0.22;
+      const rheoW = cellW * 0.46;
+
+      const curP = (state.quadMode === 'sync') ? state.p : state.quadP[idx];
+      const sliderX = rheoX + curP * rheoW;
+
+      if (Math.abs(mx - sliderX) < 28 && Math.abs(my - (rheoY - 20)) < 35) {
+        draggingQuadIdx = idx;
+        quadCanvas.style.cursor = 'grabbing';
+      }
+    });
+
+    quadCanvas.addEventListener('pointermove', (e) => {
+      if (draggingQuadIdx >= 0) {
+        quadCanvas.style.cursor = 'grabbing';
+        return;
+      }
+      const rect = quadCanvas.getBoundingClientRect();
+      const scaleX = quadCanvas.width / rect.width;
+      const scaleY = quadCanvas.height / rect.height;
+      const mx = (e.clientX - rect.left) * scaleX;
+      const my = (e.clientY - rect.top) * scaleY;
+
+      const cellW = quadCanvas.width / 2;
+      const cellH = quadCanvas.height / 2;
+      const col = Math.floor(mx / cellW);
+      const row = Math.floor(my / cellH);
+      const idx = row * 2 + col;
+
+      const originX = col * cellW;
+      const originY = row * cellH + 64;
+      const usableH = cellH - 64 - 82;
+
+      const rheoX = originX + cellW * 0.48;
+      const rheoY = originY + usableH * 0.22;
+      const rheoW = cellW * 0.46;
+
+      const curP = (state.quadMode === 'sync') ? state.p : state.quadP[idx];
+      const sliderX = rheoX + curP * rheoW;
+
+      if (Math.abs(mx - sliderX) < 28 && Math.abs(my - (rheoY - 20)) < 35) {
+        quadCanvas.style.cursor = 'grab';
+      } else {
+        quadCanvas.style.cursor = 'default';
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (draggingQuadIdx < 0) return;
+      const rect = quadCanvas.getBoundingClientRect();
+      const scaleX = quadCanvas.width / rect.width;
+      const mx = (e.clientX - rect.left) * scaleX;
+
+      const col = draggingQuadIdx % 2;
+      const cellW = quadCanvas.width / 2;
+      const originX = col * cellW;
+      const rheoX = originX + cellW * 0.48;
+      const rheoW = cellW * 0.46;
+
+      const newP = Math.max(0.0, Math.min(1.0, (mx - rheoX) / rheoW));
+      if (state.quadMode === 'sync') {
+        state.p = newP;
+        quadMasterSlider.value = Math.round(newP * 100);
+        quadPosTag.textContent = `${Math.round(newP * 100)}%`;
+      } else {
+        state.quadP[draggingQuadIdx] = newP;
+      }
+      renderQuadComparisonView();
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (draggingQuadIdx >= 0) {
+        draggingQuadIdx = -1;
+        quadCanvas.style.cursor = 'default';
+      }
+    });
+
+    // 水印点击淡化控制
+    const watermark = document.getElementById('watermark');
+    watermark.addEventListener('click', () => {
+      watermark.style.opacity = (watermark.style.opacity === '0.15') ? '0.85' : '0.15';
+    });
+
+    // =========================================================================
+    // 9. 渲染主循环与呼吸发光动画
+    // =========================================================================
+    let lastTime = performance.now();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      controls.update();
+
+      // 制造组装工序自动播放
+      if (state.mode === 'assembly' && state.asmPlaying) {
+        state.asmStep += dt * state.asmSpeed;
+        if (state.asmStep >= 8) {
+          state.asmStep = 8;
+          state.asmPlaying = false;
+          asmPlayBtn.textContent = '▶ 播放工序';
+        }
+        asmSlider.value = state.asmStep;
+        applyAssemblyStep(state.asmStep);
+        asmLabel.textContent = asmStepDescriptions[Math.min(8, Math.floor(state.asmStep))];
+      }
+
+      // 电流寻径动画播放：纯物理时间推进
+      if (state.mode === 'path' && state.runnerPlaying) {
+        const sched = getPhysicalPathSchedule(state.pair, state.p);
+        state.runnerElapsedSec += dt * state.runnerSpeed;
+        if (state.runnerElapsedSec >= sched.totalTime) {
+          state.runnerElapsedSec = sched.totalTime;
+          state.runnerPlaying = false;
+          runnerPlayBtn.textContent = '▶ 播放';
+        }
+        updateRunnerPositionByTime(state.runnerElapsedSec);
+      }
+
+      // 部件呼吸脉冲发光（包含瓷筒）
+      if (pulseTime > 0) {
+        pulseTime -= dt;
+        const breath = (Math.sin(now * 0.008) * 0.5 + 0.5);
+
+        if (pulseTarget === 'porcelainTube') {
+          mainRheostat.tubeMesh.material.emissive = new THREE.Color(0x38bdf8);
+          mainRheostat.tubeMesh.material.emissiveIntensity = 0.45 + breath * 0.95;
+        } else if (pulseTarget === 'metalRod') {
+          mainRheostat.rodMesh.material.emissive = new THREE.Color(0x38bdf8);
+          mainRheostat.rodMesh.material.emissiveIntensity = breath * 0.55;
+        } else if (pulseTarget === 'sliderP') {
+          setGroupEmissive(mainRheostat.sliderGroup, 0x38bdf8, 0.45 + breath * 0.8);
+        } else if (pulseTarget === 'coil') {
+          mainRheostat.coilMaterial.uniforms.u_activeColor.value = new THREE.Color(0x38bdf8);
+          mainRheostat.updateHighlightRange(0.0, 1.0);
+        } else if (pulseTarget === 'terminals') {
+          mainRheostat.terminals.forEach(t => {
+            t.material.emissive = new THREE.Color(0x38bdf8);
+            t.material.emissiveIntensity = breath * 0.75;
+          });
+        }
+      } else if (pulseTarget) {
+        // 恢复原始发光
+        mainRheostat.tubeMesh.material.emissive.setHex(0x000000);
+        mainRheostat.rodMesh.material.emissive.setHex(0x000000);
+        setGroupEmissive(mainRheostat.sliderGroup, 0x000000, 0);
+        mainRheostat.coilMaterial.uniforms.u_activeColor.value = new THREE.Color(0xef4444);
+        mainRheostat.terminals.forEach(t => t.material.emissive.setHex(0x000000));
+        pulseTarget = null;
+        badgeDoms.forEach(b => b.dom.classList.remove('pulsing'));
+        if (state.mode === 'structure') {
+          mainRheostat.updateHighlightRange(0.0, 0.0);
+        }
+      }
+
+      // 实时更新结构标注位置
+      updateStructureLabels();
+
+      if (state.mode !== 'quad') {
+        renderer.render(sceneSingle, camera);
+      }
+    }
+
+    // 窗口尺寸自适应
+    function handleResize() {
+      const rect = container.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+
+      quadCanvas.width = w;
+      quadCanvas.height = h;
+
+      if (state.mode === 'quad') {
+        renderQuadComparisonView();
+      }
+    }
+    window.addEventListener('resize', handleResize);
+
+    // 页面安全加载与自启动
+    function startApp() {
+      handleResize();
+      switchMode('structure');
+      applyAssemblyStep(8);
+      animate();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startApp);
+    } else {
+      startApp();
+    }
+  </script>
+</body>
+</html>

@@ -16,7 +16,7 @@
 - domain_invariants：下列条目即本仓领域不变量，实现细节以当前代码与测试为准。
 - `stage-frame` 是动画画面的唯一输出边界；默认 1920×1080、16:9。关键帧、Animatic 和最终媒体不得截整页、工作台或浏览器视口；绕过 Stage 的单文件课件或网页截图不属于交付物。
 - `storyboard/shots.json` 是镜头时长、初始状态、Stage 规格与**成片锚点**的唯一制作真源；场景 manifest 负责物理与教学元数据。
-- 依赖方向 `ui → render → domain`、`scenes → render/domain/runtime`、`runtime → domain`；`render/` 不得 import `ui/`，`domain/` 不 import 上层。
+- 依赖方向 `ui → render → design → domain`、`scenes → render/design/domain/runtime`、`runtime → domain`；`render/` 不得 import `ui/`，`domain/` 不 import 上层，`design/` 是叶子层。该边界由 `eslint.config.js` 的 `no-restricted-imports` 强制（ADR-034），不再只是文档声明。
 - `references/`、`rheostat/`、既有原型、课件与评审记录是用户原始资料，只读；完整性以 `CONTENTS_AND_SHA256.json` 与 `references/rheostat-v2-full/SHA256_manifest.csv` 为准（对不上账的旧媒体已移出仓库，归档在本机 `_external/`，Git 历史可恢复）。视觉概念图只作风格交流，不作接线、尺寸或模型拓扑依据。
 - 分层与目录以 `docs/02` 为准：physics-core / scene-runtime / teaching-timeline / render-2d / render-3d / presentation-ui / asset-pipeline / export；增量创建，先跑通最小闭环，不一次生成空包。
 - 物理公式与接线拓扑只在一处实现：`src/domain/rheostat.ts` 的 `TOPOLOGY` 表是端子对、有效段、杆是否在回路的唯一真源；UI、shader 与 `rheostat-circuit` 不得重复计算或重新推导。教学时钟与物理时钟双时钟分离，映射写入场景元数据。
@@ -38,8 +38,8 @@
 
 ## C. 门禁、证据与回滚
 - minimum gates：按变更面取最低充分层级；以仓库当前真实脚本为准，未建立的门禁不得假报已执行。
-- 工程基线：`pnpm lint`、`pnpm typecheck`、`pnpm test`；涉场景构建、模型或资产改动加 `pnpm build`、`pnpm test:e2e`（单 chromium）、`pnpm validate:model`；动画画面改动加 `pnpm storyboard:render`、`pnpm storyboard:animatic`；改动画面文本或新增中文文案后加 `pnpm fonts:check`；改 `references/` 后加 `pnpm verify:integrity`；涉及成片运行 `pnpm export:media`，其内部必须重建当前关键帧与 Animatic 并验证批准。离线包、课堂设备与主机加载不属于当前门禁。
-- Canvas 字体只能经 `src/ui/tokens.ts` 的 `canvasFont()` 设置，字形来自仓内自托管子集。场景状态经 `runtime/useStageMetrics` 发布快照，`storyboard:render` 的 `assert` 读它而不是读 DOM 瞬时属性。
+- 工程基线：`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm deadcode`；涉场景构建、模型或资产改动加 `pnpm build`、`pnpm test:e2e`（单 chromium）、`pnpm validate:model`；动画画面改动加 `pnpm storyboard:render`、`pnpm storyboard:animatic`；改动画面文本或新增中文文案后加 `pnpm fonts:check`；改 `references/` 后加 `pnpm verify:integrity`；涉及成片运行 `pnpm export:media`，其内部必须重建当前关键帧与 Animatic 并验证批准。离线包、课堂设备与主机加载不属于当前门禁。
+- Canvas 字体只能经 `src/design/tokens.ts` 的 `canvasFont()` 设置，字形来自仓内自托管子集。场景状态经 `runtime/useStageMetrics` 发布快照，`storyboard:render` 的 `assert` 读它而不是读 DOM 瞬时属性。
 - 核心验收以 `docs/05` 为准：G0 科学意图/分镜、G1 资产、G2 实际渲染、G3 运动/镜头、G4 物理、G5 动画构图与节奏、G7 媒体可复现。G6 仅作开发环境性能诊断，不强制教室 GPU；真实课堂、触控、投影和学习效果为可选外部反馈。
 - 默认汇报聚焦动画设计、制作、运动和媒体质量；不重复展示已通过的浏览器细节或离线包验收，除非本次变更触及该边界或用户明确询问。
 - 离线预览包、启动器、设备矩阵、课堂部署和真实环境验收已从当前仓库的主动工程面移除；若未来重新提出发行需求，应另立范围、入口和回滚方案。

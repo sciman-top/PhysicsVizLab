@@ -4,7 +4,24 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'node_modules/', '.tools/', 'evidence/', 'deliverables/', 'playwright-report/', 'test-results/', 'coverage/'] },
+  // `_external/` is gitignored local material (archives, one-off backups), not
+  // repository source. It is not linted: a backup taken mid-session contains
+  // copies of `tools/*.mjs` whose node globals resolve against a different
+  // `files` entry, so linting it produced 97 `no-undef` errors for code the
+  // repository does not own. Keep this list aligned with `.gitignore`.
+  {
+    ignores: [
+      'dist/',
+      'node_modules/',
+      '.tools/',
+      '_external/',
+      'evidence/',
+      'deliverables/',
+      'playwright-report/',
+      'test-results/',
+      'coverage/',
+    ],
+  },
   { files: ['tools/**/*.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -14,6 +31,79 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.flat?.recommended?.rules,
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+    },
+  },
+  // Layer boundaries, enforced instead of merely documented.
+  //
+  // docs/02 has stated `ui → render → domain` for months, but nothing checked
+  // it: `render → ui → render` was broken twice (ADR-033) and found by hand both
+  // times. The `design/` layer below is what makes the rule expressible — a
+  // renderer needs colours and type, which are not a UI concern, so they live in
+  // their own leaf layer that both `ui/` and `render/` may import.
+  //
+  // `no-restricted-imports` is used rather than a resolver-based rule so the
+  // check is a string match on the specifier: it cannot be fooled by a symlink,
+  // a path alias, or a resolution ordering change. This is a **core ESLint
+  // rule** — it needs no plugin, which is why no `import-x` dependency is
+  // installed (an earlier version registered `eslint-plugin-import-x` without
+  // enabling any `import-x/*` rule, i.e. carried a dependency for nothing).
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [
+          {
+            // The edge that has actually regressed twice.
+            group: ['**/ui/*', '../ui/*', '../../ui/*'],
+            importNames: ['*'],
+            message:
+              'render/ and domain/ must not import ui/ (docs/02). Colours, type and fonts live in src/design/.',
+            // Enforced for the lower layers only, via the overrides below.
+            allowTypeImports: false,
+          },
+        ],
+      }],
+    },
+  },
+  // Lower layers: no dependency on the UI shell.
+  {
+    files: ['src/render/**/*.{ts,tsx}', 'src/domain/**/*.{ts,tsx}', 'src/runtime/**/*.{ts,tsx}', 'src/design/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/ui/**', '../ui/**', '../../ui/**'],
+          message: 'This layer must not import src/ui/ (docs/02 dependency direction: ui → render → domain).',
+        }, {
+          group: ['**/scenes/**', '../scenes/**', '../../scenes/**'],
+          message: 'This layer must not import src/scenes/ (docs/02).',
+        }],
+      }],
+    },
+  },
+  // The design layer is a leaf: it may only import itself.
+  {
+    files: ['src/design/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/ui/**', '**/render/**', '**/scenes/**', '**/domain/**', '**/runtime/**', '**/contracts/**',
+            '../ui/**', '../render/**', '../scenes/**', '../domain/**', '../runtime/**', '../contracts/**'],
+          message: 'src/design/ is a leaf layer (docs/02); it must not import any other src/ layer.',
+        }],
+      }],
+    },
+  },
+  // domain/ is the pure core: no upward imports at all.
+  {
+    files: ['src/domain/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/ui/**', '**/render/**', '**/scenes/**', '**/runtime/**', '**/design/**', '**/contracts/**',
+            '../ui/**', '../render/**', '../scenes/**', '../runtime/**', '../design/**', '../contracts/**'],
+          message: 'src/domain/ is the pure core; it must not import any upper layer (docs/02).',
+        }],
+      }],
     },
   },
 );

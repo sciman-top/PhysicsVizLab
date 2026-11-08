@@ -1,0 +1,63 @@
+$ playwright test
+[WebServer] (node:10580) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:10292) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 
+[WebServer] > physicsvizlab@0.5.0 build
+[WebServer] > tsc -b && vite build
+[WebServer] 
+[WebServer] (node:39580) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] vite v8.3.6 building client environment for production...
+[WebServer] transforming...
+[WebServer] ✓ 54 modules transformed.
+[WebServer] rendering chunks...
+[WebServer] computing gzip size...
+[WebServer] dist/index.html                                0.45 kB │ gzip:   0.29 kB
+[WebServer] dist/assets/inter-latin-var-BAfB0I_1.woff2    30.29 kB
+[WebServer] dist/assets/noto-sans-sc-800-pF8BZ-iH.woff2  199.33 kB
+[WebServer] dist/assets/noto-sans-sc-600-xHYQ29nt.woff2  199.36 kB
+[WebServer] dist/assets/noto-sans-sc-700-Dtm9sQWx.woff2  199.39 kB
+[WebServer] dist/assets/noto-sans-sc-400-CKOx8ehN.woff2  199.40 kB
+[WebServer] dist/assets/rheostat-DDQM6phr.glb            500.32 kB
+[WebServer] dist/assets/index-D1MSkUs7.css                20.17 kB │ gzip:   8.26 kB
+[WebServer] dist/assets/StageFrame-Br05E0Q3.js             5.15 kB │ gzip:   2.33 kB
+[WebServer] dist/assets/JouleLesson-CnEb5moD.js           13.49 kB │ gzip:   5.06 kB
+[WebServer] dist/assets/MotorLesson-D7kj1jun.js           18.67 kB │ gzip:   6.75 kB
+[WebServer] dist/assets/index-Bt_uhYK8.js                234.38 kB │ gzip:  75.95 kB
+[WebServer] dist/assets/RheostatLesson-Bjm7o1-0.js       685.95 kB │ gzip: 173.89 kB
+[WebServer] 
+[WebServer] [plugin builtin:vite-reporter] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[WebServer] ✓ built in 363ms
+[WebServer] (node:33480) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:15340) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 
+[WebServer] > physicsvizlab@0.5.0 preview
+[WebServer] > vite preview --host 127.0.0.1 --strictPort --port 4173
+[WebServer] 
+[WebServer] (node:41356) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer]   ➜  Local:   http://127.0.0.1:4173/
+
+Running 9 tests using 1 worker
+
+(node:38608) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 [chromium] › tests\e2e\baseline.spec.ts:38:1 › real GLB renders in WebGL2 and the teaching flow stays deterministic (13.3s)
+  ok 2 [chromium] › tests\e2e\baseline.spec.ts:93:1 › four-panel comparison and maximum-resistance challenge are reachable (3.5s)
+  ok 3 [chromium] › tests\e2e\baseline.spec.ts:147:1 › deterministic Joule scene is reachable from the animation workbench (1.7s)
+  ok 4 [chromium] › tests\e2e\baseline.spec.ts:169:1 › teaching clock rebuilds the same state after pause, resume and seek (1.4s)
+  ok 5 [chromium] › tests\e2e\baseline.spec.ts:207:1 › Joule scene exposes current and resistance as real physics inputs (1.2s)
+  ok 6 [chromium] › tests\e2e\baseline.spec.ts:238:1 › DC motor preserves manual switching and B/I/F layers (1.5s)
+  ok 7 [chromium] › tests\e2e\baseline.spec.ts:273:1 › built artifact issues zero external requests across load and reload (5.4s)
+  ok 8 [chromium] › tests\e2e\baseline.spec.ts:289:1 › canonical render stage is exact 16:9 and contains no workbench controls (5.9s)
+  ok 9 [chromium] › tests\e2e\baseline.spec.ts:318:1 › watermark shows the three authored lines and can be toggled (3.2s)
+
+  9 passed (44.5s)

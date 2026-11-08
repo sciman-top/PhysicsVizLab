@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { calculateRheostat, type RheostatConnection } from '../domain/rheostat';
-import { COLORS } from '../ui/tokens';
+import { COLORS } from '../design/tokens';
 
 type Props = {
   /** 接线端子对，只接受六种合法接法；端子路由由它唯一决定。 */

@@ -4,8 +4,9 @@
 // `--check` always renders the current build before checking approvals. A check
 // against yesterday's PNG is not a gate: it cannot notice that source, camera,
 // labels or assets changed after the approval.
-import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   ROOT,
   SHOTS_FILE,
@@ -17,13 +18,16 @@ import {
   resolveMetric,
   loadShotPlan,
   loadStoryboard,
+  measurePictureBand,
   openRenderScene,
+  pngSize,
   resolveAnchors,
   sha256,
   storyboardFrameContractSha256,
 } from './runtime.mjs';
 import { approvalStatus } from './lib/approval-state.mjs';
 import { withCaptureBrowser } from './lib/capture.mjs';
+import { captionIgnoreRegion, diffBoard } from './lib/image-diff.mjs';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check');
@@ -37,6 +41,7 @@ for (const scene of SCENES) {
 const STORYBOARD_DIR = join(ROOT, 'storyboard');
 const OUT_ROOT = join(STORYBOARD_DIR, 'renders');
 const CONTACT_ROOT = join(STORYBOARD_DIR, 'contact-sheets');
+const DIFF_ROOT = join(STORYBOARD_DIR, 'diffs');
 const EVIDENCE = join(ROOT, 'evidence', 'storyboard');
 acquireProductionLock('storyboard-keyframes');
 
@@ -128,45 +133,181 @@ function escapeXml(value) {
     .replaceAll("'", '&apos;');
 }
 
+/**
+ * Estimate the rendered width of a string in a CJK-capable sans face.
+ *
+ * Why this is needed: the card caption used to be truncated by *character count*
+ * (`length > 82 ? slice(0, 79)`), which silently assumed every character is one
+ * Latin glyph wide. Measured on the real board, an 82-character Chinese reason
+ * renders ~840 px wide inside a 464 px card column, so eight of the eight
+ * rheostat captions and both header lines ran off the canvas (worst case +294 px
+ * past its card). Nothing failed, because an `<text>` element happily paints
+ * outside its `<rect>`.
+ *
+ * CJK and full-width punctuation are counted at 1 em; Latin, digits and spaces
+ * at ~0.55 em. That is an approximation, but it is measured against the faces
+ * this board actually uses (Inter + Noto Sans SC) and it errs wide, which is the
+ * safe direction for a wrapping calculation.
+ */
+function estimateTextWidth(text, fontSize) {
+  let width = 0;
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code >= 0x2e80) width += fontSize; // CJK, full-width forms
+    else if (char === ' ') width += fontSize * 0.28;
+    else width += fontSize * 0.55;
+  }
+  return width;
+}
+
+/**
+ * Wrap text to a pixel width, returning at most `maxLines` lines.
+ *
+ * Breaks between any two characters (correct for Chinese, which has no spaces)
+ * and on spaces when the run is Latin. The last line is ellipsised if the text
+ * did not fit, so a caption can never be silently cut in the middle of a glyph
+ * without any indication that it was shortened.
+ */
+function wrapToWidth(text, fontSize, maxWidth, maxLines) {
+  const lines = [];
+  let current = '';
+  for (const char of text) {
+    const candidate = current + char;
+    if (estimateTextWidth(candidate, fontSize) <= maxWidth) {
+      current = candidate;
+      continue;
+    }
+    lines.push(current);
+    current = char;
+    if (lines.length === maxLines) break;
+  }
+  if (lines.length < maxLines && current) lines.push(current);
+  const consumed = lines.join('').length;
+  if (consumed < text.length) {
+    const last = lines.length - 1;
+    lines[last] = `${lines[last].replace(/[\s，。；：、]$/u, '')}…`;
+  }
+  return lines.slice(0, maxLines);
+}
+
 function writeContactSheet(scene, report) {
   mkdirSync(CONTACT_ROOT, { recursive: true });
   const columns = 3;
   const cardWidth = 500;
+  const cardPadding = 18;
   const imageWidth = 464;
   const imageHeight = 261;
-  const cardHeight = 365;
   const gap = 22;
-  const headerHeight = 116;
+  const contentWidth = cardWidth - cardPadding * 2; // 464 px of usable text width
+  const reasonFontSize = 13;
+  const reasonLineHeight = 17;
+  const reasonMaxLines = 3;
+  // The caption block sits under the image; the card grows to fit it instead of
+  // assuming a fixed height, so a wrapped caption cannot collide with the next
+  // row.
+  const cardHeight = 54 + imageHeight + 10 + reasonMaxLines * reasonLineHeight + cardPadding;
   const rows = Math.ceil(report.frames.length / columns);
   const width = columns * cardWidth + (columns + 1) * gap;
+
+  // The header is author-written Chinese. It used to be laid out on the
+  // assumption that a title fits on one line and the design intent on another;
+  // measured, they ran 83 px and 190 px past the canvas edge. Wrap first, then
+  // derive the reserved header height from the number of lines actually used —
+  // the earlier version hardcoded 116 px and threw when the text wrapped.
+  const headerWidth = width - gap * 2;
+  const titleLine = wrapToWidth(`${report.title} · 关键帧联系表`, 28, headerWidth, 1)[0];
+  const intentLines = wrapToWidth(report.designIntent, 15, headerWidth, 2);
+  const summaryText = `${report.summary.approved}/${report.summary.total} approved · ${report.summary.pending} pending · ${report.summary.rejected} rejected · ${report.summary.stale} stale · safe area ${shotPlan.stage.safeAreaPercent}% (manual review)`;
+  const titleBaseline = 42;
+  const intentBaseline = titleBaseline + 30;
+  const intentLineHeight = 20;
+  const summaryBaseline = intentBaseline + intentLines.length * intentLineHeight + 4;
+  const headerHeight = summaryBaseline + gap;
+
   const height = headerHeight + rows * cardHeight + (rows + 1) * gap;
+
   const cards = report.frames.map((frame, index) => {
     const col = index % columns;
     const row = Math.floor(index / columns);
     const x = gap + col * (cardWidth + gap);
     const y = headerHeight + gap + row * (cardHeight + gap);
     const imageY = y + 54;
-    const reason = frame.reason.length > 82 ? `${frame.reason.slice(0, 79)}…` : frame.reason;
+    const reasonLines = wrapToWidth(frame.reason, reasonFontSize, contentWidth, reasonMaxLines)
+      .map((line, lineIndex) =>
+        `<text x="${x + cardPadding}" y="${imageY + imageHeight + 26 + lineIndex * reasonLineHeight}" fill="#adc0d5" font-size="${reasonFontSize}">${escapeXml(line)}</text>`)
+      .join('');
     return `
       <g>
         <rect x="${x}" y="${y}" width="${cardWidth}" height="${cardHeight}" rx="16" fill="#101d2e" stroke="#29425e"/>
-        <text x="${x + 18}" y="${y + 23}" fill="#eef4fb" font-size="17" font-weight="700">${escapeXml(frame.id)}</text>
-        <text x="${x + 18}" y="${y + 44}" fill="#7ee8c5" font-size="13">${escapeXml(frame.kind)} · ${escapeXml(frame.status)} · ${shotPlan.stage.width}×${shotPlan.stage.height}</text>
-        <image x="${x + 18}" y="${imageY}" width="${imageWidth}" height="${imageHeight}" preserveAspectRatio="xMidYMid meet" href="../renders/${scene}/${frame.id}.png"/>
-        <text x="${x + 18}" y="${imageY + imageHeight + 28}" fill="#adc0d5" font-size="13">${escapeXml(reason)}</text>
+        <text x="${x + cardPadding}" y="${y + 23}" fill="#eef4fb" font-size="17" font-weight="700">${escapeXml(frame.id)}</text>
+        <text x="${x + cardPadding}" y="${y + 44}" fill="#7ee8c5" font-size="13">${escapeXml(frame.kind)} · ${escapeXml(frame.status)} · ${shotPlan.stage.width}×${shotPlan.stage.height}</text>
+        <image x="${x + cardPadding}" y="${imageY}" width="${imageWidth}" height="${imageHeight}" preserveAspectRatio="xMidYMid meet" href="../renders/${scene}/${frame.id}.png"/>
+        ${reasonLines}
       </g>`;
   }).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+
+  const intentSvg = intentLines
+    .map((line, index) => `<text x="${gap}" y="${intentBaseline + index * intentLineHeight}" fill="#adc0d5" font-size="15">${escapeXml(line)}</text>`)
+    .join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <rect width="100%" height="100%" fill="#07111f"/>
-  <text x="${gap}" y="42" fill="#eef4fb" font-size="28" font-weight="800">${escapeXml(report.title)} · 关键帧联系表</text>
-  <text x="${gap}" y="72" fill="#adc0d5" font-size="15">${escapeXml(report.designIntent)}</text>
-  <text x="${gap}" y="96" fill="#7ee8c5" font-size="14">${report.summary.approved}/${report.summary.total} approved · ${report.summary.pending} pending · ${report.summary.rejected} rejected · ${report.summary.stale} stale · safe area ${shotPlan.stage.safeAreaPercent}% (manual review)</text>
+  <text x="${gap}" y="${titleBaseline}" fill="#eef4fb" font-size="28" font-weight="800">${escapeXml(titleLine)}</text>
+  ${intentSvg}
+  <text x="${gap}" y="${summaryBaseline}" fill="#7ee8c5" font-size="14">${escapeXml(summaryText)}</text>
   ${cards}
 </svg>
 `;
   const output = join(CONTACT_ROOT, `${scene}.svg`);
   writeFileSync(output, svg);
   return output.slice(ROOT.length + 1).replaceAll('\\', '/');
+}
+
+/**
+ * Render the contact sheet to a self-contained PNG.
+ *
+ * The SVG cannot stand alone: its `<image href>` values are relative to
+ * `storyboard/`, so moving or sharing the file silently drops every thumbnail
+ * (verified: copying it to a temp dir makes 8/8 image requests fail, with no
+ * error shown — the sheet just renders as empty cards). Inlining the PNGs as
+ * base64 would fix that but takes the SVG from 6 KB to ~13.5 MB, which defeats
+ * keeping it in the repository.
+ *
+ * So: SVG stays small, editable and diffable; the PNG is what gets shared. Both
+ * come from the same browser — the sheet is laid out by Chromium, the same
+ * engine that painted the frames, so a sheet cannot disagree with its contents.
+ */
+async function writeContactSheetPng(browser, scene) {
+  const svgPath = join(CONTACT_ROOT, `${scene}.svg`);
+  const pngPath = join(CONTACT_ROOT, `${scene}.png`);
+  const svgSource = readFileSync(svgPath, 'utf8');
+  const width = Number(/width="(\d+)"/.exec(svgSource)?.[1]);
+  const height = Number(/height="(\d+)"/.exec(svgSource)?.[1]);
+  if (!Number.isFinite(width) || !Number.isFinite(height)) {
+    throw new Error(`contact sheet ${scene}: could not read canvas size from the SVG`);
+  }
+
+  const sheetPage = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  const failures = [];
+  sheetPage.on('requestfailed', (request) => failures.push(request.url()));
+  try {
+    // `file://` so relative hrefs resolve against the SVG's own directory, which
+    // is exactly the layout the repository uses.
+    await sheetPage.goto(pathToFileURL(svgPath).href, { waitUntil: 'load' });
+    if (failures.length > 0) {
+      throw new Error(
+        `contact sheet ${scene}: ${failures.length} reference(s) failed to load from the SVG ` +
+        `(first: ${failures[0]}); the sheet would render as empty cards`,
+      );
+    }
+    await sheetPage.locator('svg').screenshot({ path: pngPath, animations: 'disabled', scale: 'css' });
+  } finally {
+    await sheetPage.close();
+  }
+  const size = pngSize(pngPath);
+  if (size.width !== width || size.height !== height) {
+    throw new Error(`contact sheet ${scene}: PNG is ${size.width}×${size.height}, expected ${width}×${height}`);
+  }
+  return pngPath.slice(ROOT.length + 1).replaceAll('\\', '/');
 }
 
 async function renderScene(browser, baseUrl, scene) {
@@ -180,9 +321,11 @@ async function renderScene(browser, baseUrl, scene) {
     if (name.endsWith('.png')) unlinkSync(join(sceneOut, name));
   }
   const results = [];
+  let captionBandHeight;
 
   try {
     await openRenderScene(page, baseUrl, scene, width, height);
+    captionBandHeight = (await measurePictureBand(page)).heightPx;
     for (const frame of board.frames) {
       // Every keyframe starts from the declared shot setup. Without this
       // reset, omitted fields (for example motor visibility/reverse flags)
@@ -261,12 +404,37 @@ async function renderScene(browser, baseUrl, scene) {
   // Artifact-level check: cheap (no extra capture), and catches the case where a
   // frame's own anchor progress contradicts the state it declares.
   const anchorInfo = resolveAnchors(shotPlan, scene, board);
+
+  // Visual-diff numbers between consecutive reviewed states. Review aid only:
+  // it tells the reviewer how big each step is and which pixels moved, and it
+  // never feeds the approval hash (docs/05 FS0, ADR-034).
+  // The output directory must exist *before* odiff runs: it fails the whole
+  // comparison with "Failed to save diff output" instead of skipping the image.
+  mkdirSync(join(DIFF_ROOT, scene), { recursive: true });
+  const diffPairs = await diffBoard(
+    results.map((frame) => ({ id: frame.id, path: join(OUT_ROOT, scene, `${frame.id}.png`) })),
+    {
+      diffDir: join(DIFF_ROOT, scene),
+      ignoreRegions: captionIgnoreRegion(captionBandHeight, width, height),
+    },
+  );
+
   const report = {
     scene,
     title: board.title,
     designIntent: board.designIntent,
     storyboard: file.slice(ROOT.length + 1).replaceAll('\\', '/'),
     frames: results,
+    pictureBand: {
+      heightPx: captionBandHeight,
+      note: 'Reviews the picture only. Consecutive-frame diffs below ignore the strip under this line (docs/05 FS0, ADR-034).',
+    },
+    visualDiffs: {
+      role: 'review-aid-only',
+      notEvidence: 'odiff is a different decoder than the one that produced these PNGs; a "match" here is not proof of identity. SHA256 remains the identity check.',
+      settings: { threshold: 0.1, antialiasing: false, ignoredBelowY: captionBandHeight },
+      pairs: diffPairs,
+    },
     anchorCoverage: {
       shotId: anchorInfo.shotId,
       animaticFrames: anchorInfo.animaticFrames,
@@ -290,6 +458,12 @@ async function renderScene(browser, baseUrl, scene) {
     },
   };
   report.contactSheet = writeContactSheet(scene, report);
+  // The SVG references the keyframe PNGs by relative path so it stays small
+  // (6 KB) and diffable. That also means it is only viewable from inside
+  // `storyboard/`: measured, copying it elsewhere makes all 8 <image> hrefs fail
+  // to load. Reviewers share these sheets, so also emit a self-contained PNG
+  // rendered by the same browser that produced the frames.
+  report.contactSheetPng = await writeContactSheetPng(browser, scene);
   return report;
 }
 

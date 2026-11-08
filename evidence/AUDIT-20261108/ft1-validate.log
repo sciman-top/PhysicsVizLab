@@ -1,0 +1,5 @@
+$ node tools/models/validate-rheostat.mjs
+[GLTF] errors=0 warnings=0 infos=1 sha256=d2a9473ec3a32a7a65797695fb2ade860942983e92b91a6b11e4eb8b2dc10203
+[GLTF] assets: meshes=19 primitives=19 vertices=16850 materials=5 textures=0
+[GLTF][ERROR] missing stable node(s): Upper_Rod_Right
+[ELIFECYCLE] Command failed with exit code 1.

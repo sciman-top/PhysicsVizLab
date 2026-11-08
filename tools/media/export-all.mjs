@@ -30,13 +30,16 @@ import {
   applySceneParams,
   captureStage,
   loadShotPlan,
+  measurePictureBand,
   openRenderScene,
   sampleNormalizedProgress,
   setNormalizedProgress,
   sha256,
 } from '../storyboard/runtime.mjs';
 import { parseArgv } from '../storyboard/lib/cli.mjs';
+import { assertColourTags, COLOUR_MATRIX, COLOUR_RANGE, colourArgs } from '../storyboard/lib/colour.mjs';
 import { assertMotionExpectations, frameStats } from '../storyboard/lib/frame-stats.mjs';
+import { assertPictureBandMotion, identicalRunLengths, pictureBandHashes } from '../storyboard/lib/motion.mjs';
 import { probeVideo, run } from '../storyboard/lib/subprocess.mjs';
 import { withCaptureBrowser } from '../storyboard/lib/capture.mjs';
 
@@ -178,9 +181,11 @@ async function exportScene(browser, baseUrl, scene) {
   }
 
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  let band;
   try {
     await openRenderScene(page, baseUrl, scene, width, height);
     await applySceneParams(page, scene, sceneSpec.setup);
+    band = await measurePictureBand(page);
     for (let index = 0; index < frameCount; index += 1) {
       const progress = sampleNormalizedProgress(index, frameCount, plan.sampling.endpointPolicy);
       // Use the shared seek helper. This loop used to inline its own 4-decimal
@@ -211,9 +216,15 @@ async function exportScene(browser, baseUrl, scene) {
     '-hide_banner', '-loglevel', 'error', '-y',
     '-framerate', String(fps),
     '-i', join(frameDir, 'frame_%04d.png'),
+    // Same conversion+tag contract as the animatics (docs/07, ADR-034): one
+    // matrix for every encoded file, so the review copy and the delivered copy
+    // of a scene cannot disagree about colour.
+    '-vf',
+    `scale=in_range=full:in_color_matrix=${COLOUR_MATRIX}:out_range=${COLOUR_RANGE}:out_color_matrix=${COLOUR_MATRIX},format=${mediaProfile.pixelFormat}`,
     '-c:v', mediaProfile.codec,
     '-pix_fmt', mediaProfile.pixelFormat,
     '-crf', String(mediaProfile.crf),
+    ...colourArgs(),
     ...(mediaProfile.faststart ? ['-movflags', '+faststart'] : []),
     video,
   ], { timeoutMs: 10 * 60_000 });
@@ -227,10 +238,11 @@ async function exportScene(browser, baseUrl, scene) {
   ], { timeoutMs: 10 * 60_000 });
 
   const mp4Probe = await probeVideo(video, {
-    entries: 'format=duration:stream=codec_type,width,height,r_frame_rate,avg_frame_rate,codec_name,pix_fmt,nb_frames,nb_read_frames',
+    entries: 'format=duration:stream=codec_type,width,height,r_frame_rate,avg_frame_rate,codec_name,pix_fmt,nb_frames,nb_read_frames,color_space,color_primaries,color_transfer,color_range',
     countFrames: true,
     timeoutMs: 2 * 60_000,
   });
+  const colour = assertColourTags(`${scene} MP4`, mp4Probe.stream);
   const gifProbeData = await probeVideo(gif, {
     entries: 'format=duration:stream=codec_type,width,height,r_frame_rate,avg_frame_rate,codec_name,pix_fmt,nb_frames,nb_read_frames',
     countFrames: true,
@@ -258,6 +270,17 @@ async function exportScene(browser, baseUrl, scene) {
   assertMotionExpectations(`${scene} media`, sceneSpec, stats);
   const { uniqueFrameCount, uniqueFrameRatio, maxConsecutiveDuplicateFrames } = stats;
 
+  // Same picture-band pass as the animatic gate: the caption strip changes on
+  // every frame, so the full-frame counters above cannot prove the picture moved
+  // (docs/05 G5, ADR-034).
+  const bandHashes = await pictureBandHashes(frameDir, { cropHeightPx: band.heightPx, fps });
+  const bandStats = {
+    uniqueFrameCount: new Set(bandHashes).size,
+    ...identicalRunLengths(bandHashes),
+  };
+  bandStats.uniqueFrameRatio = bandStats.uniqueFrameCount / bandHashes.length;
+  assertPictureBandMotion(`${scene} media`, sceneSpec.motion, bandStats);
+
   return {
     scene,
     durationSeconds: sceneSpec.durationSeconds,
@@ -268,6 +291,16 @@ async function exportScene(browser, baseUrl, scene) {
     uniqueFrameCount,
     uniqueFrameRatio: Number(uniqueFrameRatio.toFixed(4)),
     maxConsecutiveDuplicateFrames,
+    pictureBand: {
+      cropHeightPx: band.heightPx,
+      measuredFrom: band.source,
+      uniqueFrameCount: bandStats.uniqueFrameCount,
+      uniqueFrameRatio: Number(bandStats.uniqueFrameRatio.toFixed(4)),
+      identicalRuns: bandStats.identicalRuns,
+      identicalFrames: bandStats.identicalFrames,
+      longestIdenticalRun: bandStats.longestIdenticalRun,
+      firstEqualsLast: bandStats.firstEqualsLast,
+    },
     durationOnFilmSeconds: Number((frameCount / fps).toFixed(3)),
     sampling: {
       endpointPolicy: plan.sampling.endpointPolicy,
@@ -288,6 +321,7 @@ async function exportScene(browser, baseUrl, scene) {
       .update(rendered.map((name, index) => `${name}:${frameHashes[index]}`).join('\n'))
       .digest('hex'),
     ffprobe: mp4Probe.format ? { streams: [mp4Probe.stream], format: mp4Probe.format } : { streams: [mp4Probe.stream] },
+  colour,
     gifFfprobe: { streams: [gifProbeData.stream], ...(gifProbeData.format ? { format: gifProbeData.format } : {}) },
     gifProfile,
   };

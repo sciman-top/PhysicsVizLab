@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { evaluateJoule, type JouleOptions, type JouleState } from '../domain/joule';
-import { canvasFont, COLORS, heatIonRgb, rgba } from '../ui/tokens';
-import { ensureFontsReady } from '../ui/fonts';
+import { canvasFont, COLORS, heatIonRgb, rgba } from '../design/tokens';
+import { ensureFontsReady } from '../design/fonts';
 
 type Props = {
   timeSeconds: number;

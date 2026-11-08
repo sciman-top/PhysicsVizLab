@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(__dirname, '..', '..');
-const FONT_DIR = join(ROOT, 'src', 'ui', 'fonts');
+const FONT_DIR = join(ROOT, 'src', 'design', 'fonts');
 
 /**
  * Guards the film's typography contract (docs/05 G7, docs/07).

@@ -161,9 +161,9 @@
 
 | 主题 | 主要文件 |
 |---|---|
-| 物理与教学 | `src/domain/{joule,dc-motor,rheostat,rheostat-circuit}.ts`、`src/render/{JouleCanvas,MotorCanvas}.tsx`、`src/scenes/{RheostatLesson,WireDiagram}.tsx` |
-| 资产 | `tools/blender/build_rheostat.py`、`assets/models/*`、`tools/models/validate-rheostat.mjs`、`src/render/HelixCanvas.tsx` |
-| 门禁 | `storyboard/{shots,shots.schema,storyboard.schema,*.keyframes}.json`、`tools/storyboard/{runtime,render-keyframes}.mjs`、`src/runtime/{stageMetrics,useStageMetrics}.ts`、`src/scenes/*Lesson.tsx` |
-| 分层与清理 | `src/render/Watermark.tsx`、`src/runtime/watermarkStore.ts`、`src/ui/StageFrame.tsx`、`src/styles.css`、`src/ui/tokens.ts`、`deliverables/`、`prompts/`、`.gitignore` |
+| 物理与教学 | [`src/domain/joule.ts`](../../src/domain/joule.ts)、[`dc-motor.ts`](../../src/domain/dc-motor.ts)、[`rheostat.ts`](../../src/domain/rheostat.ts)、[`rheostat-circuit.ts`](../../src/domain/rheostat-circuit.ts)、[`src/render/JouleCanvas.tsx`](../../src/render/JouleCanvas.tsx)、[`MotorCanvas.tsx`](../../src/render/MotorCanvas.tsx)、[`src/scenes/RheostatLesson.tsx`](../../src/scenes/RheostatLesson.tsx)、[`WireDiagram.tsx`](../../src/scenes/WireDiagram.tsx) |
+| 资产 | [`tools/blender/build_rheostat.py`](../../tools/blender/build_rheostat.py)、`assets/models/*`、[`tools/models/validate-rheostat.mjs`](../../tools/models/validate-rheostat.mjs)、[`src/render/HelixCanvas.tsx`](../../src/render/HelixCanvas.tsx) |
+| 门禁 | `storyboard/{shots,shots.schema,storyboard.schema,*.keyframes}.json`、[`tools/storyboard/runtime.mjs`](../../tools/storyboard/runtime.mjs)、[`render-keyframes.mjs`](../../tools/storyboard/render-keyframes.mjs)、[`src/runtime/stageMetrics.ts`](../../src/runtime/stageMetrics.ts)、[`useStageMetrics.ts`](../../src/runtime/useStageMetrics.ts)、`src/scenes/*Lesson.tsx` |
+| 收敛 | [`src/render/Watermark.tsx`](../../src/render/Watermark.tsx)、[`src/runtime/watermarkStore.ts`](../../src/runtime/watermarkStore.ts)、[`src/ui/StageFrame.tsx`](../../src/ui/StageFrame.tsx)、[`src/styles.css`](../../src/styles.css)、[`src/ui/tokens.ts`](../../src/ui/tokens.ts)、`deliverables/`、`prompts/`、`.gitignore` |
 
 `_external/` 与 Git 历史是删除项的恢复入口；`references/` 用户原始资料未被删除。

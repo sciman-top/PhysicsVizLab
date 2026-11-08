@@ -20,7 +20,7 @@
 
 /**
  * Canvas font stack. One family everywhere, so the three scenes look like one
- * film — and every family in it is self-hosted (see `src/ui/fonts.ts`), because
+ * film — and every family in it is self-hosted (see `src/design/fonts.ts`), because
  * `context.font` silently falls back to whatever the host machine has and a
  * delivered frame must be reproducible on another machine.
  *
