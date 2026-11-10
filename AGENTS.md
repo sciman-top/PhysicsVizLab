@@ -16,7 +16,7 @@
 - domain_invariants：下列条目即本仓领域不变量，实现细节以当前代码与测试为准。
 - `stage-frame` 是动画画面的唯一输出边界；默认 1920×1080、16:9。关键帧、Animatic 和最终媒体不得截整页、工作台或浏览器视口；绕过 Stage 的单文件课件或网页截图不属于交付物。
 - `storyboard/shots.json` 是镜头时长、初始状态、Stage 规格与**成片锚点**的唯一制作真源；场景 manifest 负责物理与教学元数据。
-- 依赖方向 `ui → render → design → domain`、`scenes → render/design/domain/runtime`、`runtime → domain`；`render/` 不得 import `ui/`，`domain/` 不 import 上层，`design/` 是叶子层。该边界由 `eslint.config.js` 的 `no-restricted-imports` 强制（ADR-034），不再只是文档声明。
+- 依赖方向 `ui → render → design → domain`、`scenes → render/design/domain/runtime`、`runtime → domain`、`render → runtime`（水印状态店，2026-11-11 第五轮深审补记）；`render/` 不得 import `ui/`，`domain/` 不 import 上层，`design/` 是叶子层。该边界由 `eslint.config.js` 的 `no-restricted-imports` 强制（ADR-034），不再只是文档声明。
 - `references/`、`rheostat/`、既有原型、课件与评审记录是用户原始资料，只读；完整性以 `CONTENTS_AND_SHA256.json` 与 `references/rheostat-v2-full/SHA256_manifest.csv` 为准（对不上账的旧媒体已移出仓库，归档在本机 `_external/`，Git 历史可恢复）。视觉概念图只作风格交流，不作接线、尺寸或模型拓扑依据。
 - 分层与目录以 `docs/02` 为准：physics-core / scene-runtime / teaching-timeline / render-2d / render-3d / presentation-ui / asset-pipeline / export；增量创建，先跑通最小闭环，不一次生成空包。
 - 物理公式与接线拓扑只在一处实现：`src/domain/rheostat.ts` 的 `TOPOLOGY` 表是端子对、有效段、杆是否在回路的唯一真源；UI、shader 与 `rheostat-circuit` 不得重复计算或重新推导。教学时钟与物理时钟双时钟分离，映射写入场景元数据。

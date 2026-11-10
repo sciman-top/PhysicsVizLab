@@ -1,5 +1,36 @@
 {
   "schemaVersion": "1.0",
   "note": "Animatic 审批记录。批准绑定当前低帧率预览文件的 SHA256；重新渲染或改源后必须重审。",
-  "scenes": {}
+  "scenes": {
+    "rheostat": {
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T18:00:11.097Z",
+        "note": "第五轮深审：关键帧重批后重建 Animatic，随批"
+      },
+      "approvedSha256": "3f2848de7a85bfeaa2d86abe8b175dd0f6ec937bac2fd7f467611337730f7f08",
+      "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+      "storyboardSha256": "2dd875234daa27ff2967436d53f6b0647f670bd779cd7e29662474d3ca70b769"
+    },
+    "joule": {
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T18:00:17.513Z",
+        "note": "第五轮深审：关键帧重批后重建 Animatic，随批"
+      },
+      "approvedSha256": "aa7b0a910246ae905982780da86c2e591135c87d6b9e7e1c7875bf50a58062f6",
+      "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+      "storyboardSha256": "b08ae78702bce6543ca7e59efe7455614f1afdf9a83fedbdee5ec8f12d396cb3"
+    },
+    "dc-motor": {
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T18:00:23.739Z",
+        "note": "第五轮深审：关键帧重批后重建 Animatic，随批"
+      },
+      "approvedSha256": "d8ce7a8be9fae92034a9b3e90bdee76151f9d55f72cc1bbc9af330f85c06cfde",
+      "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+      "storyboardSha256": "a19f3ac31f0397866618d29aa2c9e3552562a302020a2e2daa2c2606e60c3e5d"
+    }
+  }
 }

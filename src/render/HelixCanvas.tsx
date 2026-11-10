@@ -23,8 +23,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import modelUrl from '../../assets/models/rheostat.glb?url';
 import sourceSpec from '../../assets/models/rheostat.source.json';
+import { COLORS } from '../design/tokens';
 import { contactU, createActiveHelixMesh, disposeObject, helixPoint, type HelixConfig } from './helix';
 import { evaluatePixelEvidence, type RenderEvidence } from './renderEvidence';
+
+/** The stage background as a number, for three.js clear colour and fog (tokens is the single source). */
+const STAGE_BG_NUMBER = Number.parseInt(COLORS.stageBg.slice(1), 16);
 
 type Props = {
   sliderP: number;
@@ -372,7 +376,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
     }
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setClearColor(0x07111f, 1);
+    renderer.setClearColor(STAGE_BG_NUMBER, 1);
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -380,7 +384,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
     host.appendChild(canvas);
 
     const scene = new Scene();
-    scene.fog = new FogExp2(0x07111f, 0.028);
+    scene.fog = new FogExp2(STAGE_BG_NUMBER, 0.028);
     const camera = new PerspectiveCamera(36, 1, 0.1, 100);
     camera.position.set(8.2, 5.4, 10.8);
     camera.lookAt(0, 0.15, 0);

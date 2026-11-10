@@ -51,7 +51,7 @@ const CORE_DEPTH_BIAS = 60;
 
 /**
  * Motor-local palette. Everything that is shared across the film (vectors,
- * coil halves, poles, brushes, ions) comes from `src/ui/tokens.ts`; only the
+ * coil halves, poles, brushes, ions) comes from `src/design/tokens.ts`; only the
  * motor's own shading ramp lives here. Hex literals for shared meanings were
  * how the same "current yellow" drifted between the 2D and 3D scenes.
  */

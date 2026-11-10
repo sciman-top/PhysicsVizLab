@@ -57,6 +57,14 @@ export type JoulePhaseState = JoulePhase & {
   energyJ: number;
   /** Energy this phase will release in total. */
   fullEnergyJ: number;
+  /**
+   * Cumulative heat through the END of this phase, `Σ fullEnergyJ` up to and
+   * including it. This is the y value the Q–t trace's elbow must plot: the
+   * trace's claim is "slope = I²R", and a slope only exists on the *accumulated*
+   * curve — plotting a phase's own `fullEnergyJ` there draws 8 → 32 → 64 J,
+   * slopes 2 → 6 → 8 W, which contradicts the printed 4×/2× ratios.
+   */
+  cumulativeFullJ: number;
   /** Elapsed seconds inside this phase at the sampled instant. */
   elapsedSeconds: number;
   /** Heating power in this phase, `I²R`. */
@@ -124,14 +132,18 @@ function phaseAt(phases: readonly JoulePhase[], timeSeconds: number): number {
 }
 
 function phaseStates(phases: readonly JoulePhase[], timeSeconds: number): JoulePhaseState[] {
+  let cumulativeFullJ = 0;
   return phases.map((phase) => {
     const elapsedSeconds = Math.min(Math.max(timeSeconds - phase.startSeconds, 0), phase.endSeconds - phase.startSeconds);
     const powerW = phase.currentA ** 2 * phase.resistanceOhm;
+    const fullEnergyJ = powerW * (phase.endSeconds - phase.startSeconds);
+    cumulativeFullJ += fullEnergyJ;
     return {
       ...phase,
       elapsedSeconds,
       energyJ: powerW * elapsedSeconds,
-      fullEnergyJ: powerW * (phase.endSeconds - phase.startSeconds),
+      fullEnergyJ,
+      cumulativeFullJ,
       powerW,
     };
   });

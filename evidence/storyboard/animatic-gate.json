@@ -1,6 +1,28 @@
 {
-  "generatedAt": "2026-11-06T23:41:58.768Z",
+  "generatedAt": "2026-11-10T18:18:14.071Z",
   "mode": "current-render-check",
+  "keyframeGate": "passed",
+  "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+  "renderer": {
+    "engine": "chromium",
+    "browserVersion": "158.0.8127.18",
+    "executable": "chrome.exe",
+    "headless": true,
+    "deviceScaleFactor": 1,
+    "os": "win32",
+    "nodeVersion": "v24.12.0",
+    "locale": "zh-CN",
+    "timezone": "Asia/Shanghai"
+  },
+  "profile": {
+    "width": 640,
+    "height": 360,
+    "fps": 12,
+    "codec": "libx264",
+    "pixelFormat": "yuv420p",
+    "crf": 24,
+    "faststart": true
+  },
   "results": [
     {
       "scene": "rheostat",
@@ -9,11 +31,142 @@
       "height": 360,
       "fps": 12,
       "frameCount": 60,
+      "uniqueFrameCount": 60,
+      "uniqueFrameRatio": 1,
+      "maxConsecutiveDuplicateFrames": 1,
+      "pictureBand": {
+        "cropHeightPx": 321,
+        "measuredFrom": "above .stage-caption (89.43% of stage)",
+        "uniqueFrameCount": 49,
+        "uniqueFrameRatio": 0.8167,
+        "identicalRuns": 0,
+        "identicalFrames": 0,
+        "longestIdenticalRun": 1,
+        "firstEqualsLast": false
+      },
       "durationSeconds": 5,
-      "sha256": "6400189a60693df295264fe0b86ed3ae1c13031616a64da0ec1cf1a46986e0b6",
-      "status": "pending",
-      "approvedBy": null,
-      "approvedAt": null,
+      "colour": {
+        "color_space": "bt709",
+        "color_primaries": "bt709",
+        "color_transfer": "bt709",
+        "color_range": "tv"
+      },
+      "sampling": {
+        "endpointPolicy": "closed-interval-end-hold",
+        "formula": "index / (frameCount - 1)"
+      },
+      "keyframeReferences": [
+        {
+          "id": "rheo-00-film-start",
+          "kind": "start",
+          "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
+          "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 0,
+            "setupOverride": {
+              "pathProgress": 0
+            }
+          },
+          "approvedSha256": "436ca5b7dd6770dec7a4ba22acdd909620f36a926362f0e20e693e3b8e9cf0ab"
+        },
+        {
+          "id": "rheo-01-start",
+          "kind": "boundary",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "490cdd45eb26d4608442db8991001de31c53f22085e5a8220089b1dc0f7f98cd"
+        },
+        {
+          "id": "rheo-02-contact-quarter",
+          "kind": "contact-snap",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "a618050c3b5c0f0a3623a02764fb1afe4eeb3f7db16590b681eff39886cf6299"
+        },
+        {
+          "id": "rheo-03-occlusion-back",
+          "kind": "occlusion",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "996366f4049caf81c3dbc5994c2aaca7f48720be0861d745b5d758b43f0f0fae"
+        },
+        {
+          "id": "rheo-04-contact-three-quarter",
+          "kind": "contact-snap",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "387e9eae4d000823a4a4539a18bfb9a72582df07351d294b6d07da01c9b14535"
+        },
+        {
+          "id": "rheo-05-reversal-bc",
+          "kind": "reversal",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "44f47592193898559282bee4299c311d8b3cc03238e68b2400a4dbd0a4c185af"
+        },
+        {
+          "id": "rheo-06-phase-ab",
+          "kind": "phase-change",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "b19076aaab06a37e7c64d6506212bf377f64996e3d1b4753c4f856c7e17f77df"
+        },
+        {
+          "id": "rheo-07-explanation-short",
+          "kind": "explanation",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "a81228e9a2f3bb8c457e10a36554ce6af06011552c1611d5b366a3b431a63a3d"
+        },
+        {
+          "id": "rheo-08-end",
+          "kind": "param-change",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "ce9c0e4ae77ac44e74f0722565a1d9871e14c3b4b7f2ed01d805e75f8fe1ff10"
+        },
+        {
+          "id": "rheo-09-film-end",
+          "kind": "end",
+          "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
+          "anchor": {
+            "shotId": "rheostat-path",
+            "progress": 1,
+            "setupOverride": {
+              "pathProgress": 1
+            }
+          },
+          "approvedSha256": "e383b1d462e8fb9c90e0c9f67e6782ca4587dfc6b4e6c65213ec898988f850ea"
+        }
+      ],
+      "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+      "storyboardSha256": "2dd875234daa27ff2967436d53f6b0647f670bd779cd7e29662474d3ca70b769",
+      "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
+      "sha256": "3f2848de7a85bfeaa2d86abe8b175dd0f6ec937bac2fd7f467611337730f7f08",
+      "approvedSha256": "3f2848de7a85bfeaa2d86abe8b175dd0f6ec937bac2fd7f467611337730f7f08",
+      "status": "approved",
+      "approvedBy": "sciman-top",
+      "approvedAt": "2026-11-10T18:00:11.097Z",
       "rejectedReason": null
     },
     {
@@ -23,11 +176,103 @@
       "height": 360,
       "fps": 12,
       "frameCount": 144,
+      "uniqueFrameCount": 144,
+      "uniqueFrameRatio": 1,
+      "maxConsecutiveDuplicateFrames": 1,
+      "pictureBand": {
+        "cropHeightPx": 360,
+        "measuredFrom": "whole-stage (no DOM caption)",
+        "uniqueFrameCount": 144,
+        "uniqueFrameRatio": 1,
+        "identicalRuns": 0,
+        "identicalFrames": 0,
+        "longestIdenticalRun": 1,
+        "firstEqualsLast": false
+      },
       "durationSeconds": 12,
-      "sha256": "525ff9e0db6c4ce0d9ed783e04e8bd1ff65f3d88e1b126cc5d5eaeea81707c9d",
-      "status": "pending",
-      "approvedBy": null,
-      "approvedAt": null,
+      "colour": {
+        "color_space": "bt709",
+        "color_primaries": "bt709",
+        "color_transfer": "bt709",
+        "color_range": "tv"
+      },
+      "sampling": {
+        "endpointPolicy": "closed-interval-end-hold",
+        "formula": "index / (frameCount - 1)"
+      },
+      "keyframeReferences": [
+        {
+          "id": "joule-01-start",
+          "kind": "start",
+          "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
+          "anchor": {
+            "shotId": "joule-heat",
+            "progress": 0,
+            "setupOverride": {
+              "t": 0
+            }
+          },
+          "approvedSha256": "d623292d7acfe6be04e9a7bc08edd1da6d739a7e69fcbf16eae6d2e27a5c4cfa"
+        },
+        {
+          "id": "joule-02-phase1-to-phase2",
+          "kind": "boundary",
+          "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
+          "anchor": {
+            "shotId": "joule-heat",
+            "progress": 0.333333333333333,
+            "setupOverride": {
+              "t": 4
+            }
+          },
+          "approvedSha256": "2dd86968248e0846c8a6353be0d6b8e1f1fbabbdeb0d99f0a4bf1d3f479e355d"
+        },
+        {
+          "id": "joule-03-param-current",
+          "kind": "param-change",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "ed12fb70d413bada8c237caa69b5659f87699f33eed793d4c3da2f52365f30aa"
+        },
+        {
+          "id": "joule-04-param-resistance",
+          "kind": "param-change",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "086e4c9f3d070953f912d753c4a25acaf663bbe0c3e1798290ff63f0f5eae1f5"
+        },
+        {
+          "id": "joule-05-end",
+          "kind": "end",
+          "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
+          "anchor": {
+            "shotId": "joule-heat",
+            "progress": 1,
+            "setupOverride": {
+              "t": 12
+            }
+          },
+          "approvedSha256": "1fa47dc95ea58296c10497613f1c1855cbe613d771969c534b22a54c07c16fd2"
+        }
+      ],
+      "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+      "storyboardSha256": "b08ae78702bce6543ca7e59efe7455614f1afdf9a83fedbdee5ec8f12d396cb3",
+      "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
+      "sha256": "aa7b0a910246ae905982780da86c2e591135c87d6b9e7e1c7875bf50a58062f6",
+      "approvedSha256": "aa7b0a910246ae905982780da86c2e591135c87d6b9e7e1c7875bf50a58062f6",
+      "status": "approved",
+      "approvedBy": "sciman-top",
+      "approvedAt": "2026-11-10T18:00:17.513Z",
       "rejectedReason": null
     },
     {
@@ -37,11 +282,112 @@
       "height": 360,
       "fps": 12,
       "frameCount": 144,
+      "uniqueFrameCount": 144,
+      "uniqueFrameRatio": 1,
+      "maxConsecutiveDuplicateFrames": 1,
+      "pictureBand": {
+        "cropHeightPx": 360,
+        "measuredFrom": "whole-stage (no DOM caption)",
+        "uniqueFrameCount": 144,
+        "uniqueFrameRatio": 1,
+        "identicalRuns": 0,
+        "identicalFrames": 0,
+        "longestIdenticalRun": 1,
+        "firstEqualsLast": false
+      },
       "durationSeconds": 12,
-      "sha256": "7f267d8f91b7e63ce2d39f15ba3043cb9e1784175e6f87ccfc0a832caac5ca32",
-      "status": "pending",
-      "approvedBy": null,
-      "approvedAt": null,
+      "colour": {
+        "color_space": "bt709",
+        "color_primaries": "bt709",
+        "color_transfer": "bt709",
+        "color_range": "tv"
+      },
+      "sampling": {
+        "endpointPolicy": "closed-interval-end-hold",
+        "formula": "index / (frameCount - 1)"
+      },
+      "keyframeReferences": [
+        {
+          "id": "motor-01-start",
+          "kind": "start",
+          "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
+          "anchor": {
+            "shotId": "motor-rotation",
+            "progress": 0,
+            "setupOverride": {
+              "timeSeconds": 0
+            }
+          },
+          "approvedSha256": "22e77e0c085c624e98af2cc5033490cff7ffd28aa3ae30793fa4434b77e3a3af"
+        },
+        {
+          "id": "motor-02-commutator-gap",
+          "kind": "reversal",
+          "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
+          "anchor": {
+            "shotId": "motor-rotation",
+            "progress": 0.170454545454545,
+            "setupOverride": {
+              "timeSeconds": 2.05
+            }
+          },
+          "approvedSha256": "58734e1d064e029074d92e859fd154d3fcf7efa61ee703fd9d745572e48efc74"
+        },
+        {
+          "id": "motor-03-no-commutator-balance",
+          "kind": "explanation",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "dda9c76d106e5e3bd3e0b0a7e9e0e594fcac7999e2d30c89d1cf7530bf8a2ba8"
+        },
+        {
+          "id": "motor-04-manual-swap",
+          "kind": "param-change",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "1b395d619e30f566bcc289b9346a8a6d25a57da96643c0582d830717c9e9493d"
+        },
+        {
+          "id": "motor-05-reverse-both",
+          "kind": "explanation",
+          "role": "static-risk-reference",
+          "declaredInShotPlan": false,
+          "resolvable": false,
+          "anchor": null,
+          "approvedSha256": "feae66d53e54b9dc176dbd123e39bb17aaffb3abf750e7f6625148c853beec0e"
+        },
+        {
+          "id": "motor-06-end",
+          "kind": "end",
+          "role": "timeline-anchor",
+          "declaredInShotPlan": true,
+          "resolvable": true,
+          "anchor": {
+            "shotId": "motor-rotation",
+            "progress": 1,
+            "setupOverride": {
+              "timeSeconds": 12
+            }
+          },
+          "approvedSha256": "19f47062f27fe0a3dce5f21713c11a1592f64b356c89f6df07b09758d31b037f"
+        }
+      ],
+      "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+      "storyboardSha256": "a19f3ac31f0397866618d29aa2c9e3552562a302020a2e2daa2c2606e60c3e5d",
+      "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
+      "sha256": "d8ce7a8be9fae92034a9b3e90bdee76151f9d55f72cc1bbc9af330f85c06cfde",
+      "approvedSha256": "d8ce7a8be9fae92034a9b3e90bdee76151f9d55f72cc1bbc9af330f85c06cfde",
+      "status": "approved",
+      "approvedBy": "sciman-top",
+      "approvedAt": "2026-11-10T18:00:23.739Z",
       "rejectedReason": null
     }
   ]

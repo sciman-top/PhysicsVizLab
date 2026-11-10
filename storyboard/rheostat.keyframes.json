@@ -11,7 +11,9 @@
       "anchor": {
         "shotId": "rheostat-path",
         "progress": 0,
-        "setupOverride": { "pathProgress": 0 }
+        "setupOverride": {
+          "pathProgress": 0
+        }
       },
       "assert": [
         {
@@ -24,7 +26,7 @@
           "metric": "effective_resistance_ohm",
           "op": "close",
           "value": 14.4,
-          "tolerance": 1e-6,
+          "tolerance": 0.000001,
           "note": "A+C 且 P=0.72：0.72 × 20 Ω = 14.4 Ω"
         },
         {
@@ -45,7 +47,16 @@
         "红色段覆盖 A 端到滑片触点的整段 AP，不是零长度",
         "追踪标记位于 A 端，尚未前进",
         "读数 14.40 Ω，与 0.72 × Rmax 一致"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:47.412Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "1be7d0b73d80c207cf8c1d8c4abbf3d385221b94937fff733560d2e925952582"
+      },
+      "approvedSha256": "436ca5b7dd6770dec7a4ba22acdd909620f36a926362f0e20e693e3b8e9cf0ab"
     },
     {
       "id": "rheo-01-start",
@@ -61,7 +72,16 @@
         "允许红色有效段为零长度，但 A 端/触点位置可辨认",
         "滑片位于最左端，与有效段端点重合",
         "标注写明红色不代表发热"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:47.751Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "bceed32ff9d396cd2dccb29fa96aa554bf0c215ece6c2e4d3a8251a5f669e69b"
+      },
+      "approvedSha256": "490cdd45eb26d4608442db8991001de31c53f22085e5a8220089b1dc0f7f98cd"
     },
     {
       "id": "rheo-02-contact-quarter",
@@ -77,7 +97,16 @@
         "红色段终点停在滑片能接触到的线圈顶部匝位",
         "追踪光点位于红色段上，不在圆柱背面底部",
         "滑片车厢与实际接触匝位对齐"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:48.106Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "7190de60b2cf239afd1fb86454b1e888ba381e8c2ae2f8417c1dbf41bddf6ab0"
+      },
+      "approvedSha256": "a618050c3b5c0f0a3623a02764fb1afe4eeb3f7db16590b681eff39886cf6299"
     },
     {
       "id": "rheo-03-occlusion-back",
@@ -93,7 +122,16 @@
         "背面路径连续，没有跨匝跳线",
         "背面可见度已弱化但仍能辨认走向",
         "前后深度关系可判断"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:48.484Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "db261d4162c6309c368aa543c7a1153db44293cb54a5acbfb2fc48dea9cea2fc"
+      },
+      "approvedSha256": "996366f4049caf81c3dbc5994c2aaca7f48720be0861d745b5d758b43f0f0fae"
     },
     {
       "id": "rheo-04-contact-three-quarter",
@@ -108,7 +146,16 @@
       "expect": [
         "红色段终点在可接触匝位",
         "阻值读数 15.00 Ω 与红色段长度一致"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:48.845Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "f2417df7ecaee98387028792b6a1183ada0b08aed7f1e7039d9c8123c53c3a88"
+      },
+      "approvedSha256": "387e9eae4d000823a4a4539a18bfb9a72582df07351d294b6d07da01c9b14535"
     },
     {
       "id": "rheo-05-reversal-bc",
@@ -124,7 +171,16 @@
         "红色段从滑片延伸到 B 端，不是从 A 端",
         "结论标注“向右：变小”",
         "有效段标注为 BP"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:49.212Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "7b43ceacc7652b5f5290cfd4e5d2acb960d4e26cb0c69f3187437f5b64f3acb2"
+      },
+      "approvedSha256": "44f47592193898559282bee4299c311d8b3cc03238e68b2400a4dbd0a4c185af"
     },
     {
       "id": "rheo-06-phase-ab",
@@ -140,7 +196,16 @@
         "红色段覆盖全段 AB",
         "明确标注“滑片不起作用：全段始终接入”",
         "不因滑片位置改变阻值"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:49.580Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "0ad14dfdd99e1e201eb9f79549ee3b7e5d8936f6f33774e80354bc8e1f05fa4f"
+      },
+      "approvedSha256": "b19076aaab06a37e7c64d6506212bf377f64996e3d1b4753c4f856c7e17f77df"
     },
     {
       "id": "rheo-07-explanation-short",
@@ -155,7 +220,16 @@
         "显示“C+D：直通金属杆”而非普通电流读数",
         "警示文案不把短接写成正常工作状态",
         "不出现红色发热暗示"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:49.952Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "1c96356af9b921211b00d70709d8facb3e1fb47336445919523ffaea039344c4"
+      },
+      "approvedSha256": "a81228e9a2f3bb8c457e10a36554ce6af06011552c1611d5b366a3b431a63a3d"
     },
     {
       "id": "rheo-08-end",
@@ -185,7 +259,16 @@
           "value": "AP",
           "note": "p=1 时仍是 AP，不是 AB/NONE"
         }
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:50.335Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "db5999ab2764da88a2e6b58b614fbc4c77e6f591ee2efe72b2cc15e84b2a8bb5"
+      },
+      "approvedSha256": "ce9c0e4ae77ac44e74f0722565a1d9871e14c3b4b7f2ed01d805e75f8fe1ff10"
     },
     {
       "id": "rheo-09-film-end",
@@ -193,7 +276,9 @@
       "anchor": {
         "shotId": "rheostat-path",
         "progress": 1,
-        "setupOverride": { "pathProgress": 1 }
+        "setupOverride": {
+          "pathProgress": 1
+        }
       },
       "assert": [
         {
@@ -206,14 +291,14 @@
           "metric": "path_progress",
           "op": "close",
           "value": 1,
-          "tolerance": 1e-6,
+          "tolerance": 0.000001,
           "note": "末帧的追踪标记必须真的到达触点，否则成片在推导路径中途断掉"
         },
         {
           "metric": "effective_resistance_ohm",
           "op": "close",
           "value": 14.4,
-          "tolerance": 1e-6,
+          "tolerance": 0.000001,
           "note": "滑片未动，阻值必须与首帧相同"
         }
       ],
@@ -228,7 +313,16 @@
         "追踪标记到达触点，路径 100%",
         "滑片位置与首帧一致，构图稳定不跳动",
         "红色段仍为 AP 全段，不因路径推进而变化"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:50.769Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "2cd2a6f60769fc45928de15a04d8b329740d9394fa3e414ae16623bb42bcd838"
+      },
+      "approvedSha256": "e383b1d462e8fb9c90e0c9f67e6782ca4587dfc6b4e6c65213ec898988f850ea"
     }
   ]
 }

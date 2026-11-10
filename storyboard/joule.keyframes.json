@@ -9,56 +9,69 @@
       "id": "joule-01-start",
       "kind": "start",
       "anchor": {
-            "shotId": "joule-heat",
-            "progress": 0,
-            "setupOverride": {
-            "t": 0
-            }
-          },
+        "shotId": "joule-heat",
+        "progress": 0,
+        "setupOverride": {
+          "t": 0
+        }
+      },
       "assert": [
         {
           "metric": "energy_round",
           "op": "eq",
-          "value": 0.0,
+          "value": 0,
           "note": "画面头条读数必须为 0.0 J"
         },
         {
           "metric": "formula_sum_round",
           "op": "eq",
-          "value": 0.0,
+          "value": 0,
           "note": "画面公式各项之和必须等于头条读数，而不是另一个数"
         }
       ],
       "reason": "起点帧：t=0 时热量为零，离子不振动，电子尚未漂移；读数与公式必须同时为 0。",
-      "params": { "t": 0, "currentA": 1, "resistanceOhm": 2 },
+      "params": {
+        "t": 0,
+        "currentA": 1,
+        "resistanceOhm": 2
+      },
       "expect": [
         "读数 0.0 J，公式替入后同样为 0",
         "离子振幅最小，Q–t 曲线位于原点",
         "当前参数行显示 I = 1 A、R = 2 Ω、P = 2 W"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:51.212Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "bb58e353f401c0d018c65836d0d13c344bfcb0146eecca8e76c12ae0a5f55091"
+      },
+      "approvedSha256": "d623292d7acfe6be04e9a7bc08edd1da6d739a7e69fcbf16eae6d2e27a5c4cfa"
     },
     {
       "id": "joule-02-phase1-to-phase2",
       "kind": "boundary",
       "anchor": {
-            "shotId": "joule-heat",
-            "progress": 0.333333333333333,
-            "setupOverride": {
-            "t": 4
-            }
-          },
+        "shotId": "joule-heat",
+        "progress": 0.333333333333333,
+        "setupOverride": {
+          "t": 4
+        }
+      },
       "reason": "段落边界帧：t=4 s 时电流由 1 A 跳到 2 A、R 不变。这是 I² 关系的观察点——边界之后的斜率必须明显变陡。\n\n这一帧锚定在成片上，所以它**不能**声明 currentA/resistanceOhm：那会把 I、R 钉成常量，Q 变成 2²×2×4 = 32 J，而成片在该时刻是 8 J（前 4 秒只跑过 1 A）。两处语义互斥，本轮被新增的断言当场抓住。",
       "assert": [
         {
           "metric": "energy_round",
           "op": "eq",
-          "value": 8.0,
+          "value": 8,
           "note": "成片程序 0–4 s 是 1 A·2 Ω：1²×2×4 = 8 J"
         },
         {
           "metric": "formula_sum_round",
           "op": "eq",
-          "value": 8.0,
+          "value": 8,
           "note": "头条与公式必须同源。端点之外的帧此前没有任何断言，而 82.8% 的帧正是在这里对不上"
         },
         {
@@ -68,13 +81,24 @@
           "note": "边界之后电流已经是 2 A——这正是这一帧要看的东西"
         }
       ],
-      "params": { "t": 4 },
+      "params": {
+        "t": 4
+      },
       "expect": [
         "读数 8.0 J（1²×2×4）",
         "公式只保留第一段的 I²Rt 项，且与读数一致",
         "当前参数行已切到 I = 2 A、R = 2 Ω、P = 8 W",
         "Q–t 曲线在 t=4 s 处出现斜率折点"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:51.575Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "e56989992ca4b04e5981905d2cdc464f5963e82257a54b8a32d9d4e048850ebd"
+      },
+      "approvedSha256": "2dd86968248e0846c8a6353be0d6b8e1f1fbabbdeb0d99f0a4bf1d3f479e355d"
     },
     {
       "id": "joule-03-param-current",
@@ -84,22 +108,35 @@
         {
           "metric": "energy_round",
           "op": "eq",
-          "value": 108.0,
+          "value": 108,
           "note": "3²×2×6 = 108 J"
         },
         {
           "metric": "formula_sum_round",
           "op": "eq",
-          "value": 108.0,
+          "value": 108,
           "note": "段内帧：头条必须等于打印的公式，且与 joule-04 的曲线高度可区分"
         }
       ],
-      "params": { "t": 6, "currentA": 3, "resistanceOhm": 2 },
+      "params": {
+        "t": 6,
+        "currentA": 3,
+        "resistanceOhm": 2
+      },
       "expect": [
         "读数 108.0 J",
         "公式显示 (3 A)² × 2 Ω × 6.0 s，且等于读数",
         "粒子仍明确标为视觉隐喻，不用亮度差证明 I²"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:51.916Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "40aea5c647650b6d61ba7c670a8ee90d941cea1e58386d0b66cba57b2c83fccf"
+      },
+      "approvedSha256": "ed12fb70d413bada8c237caa69b5659f87699f33eed793d4c3da2f52365f30aa"
     },
     {
       "id": "joule-04-param-resistance",
@@ -109,60 +146,84 @@
         {
           "metric": "energy_round",
           "op": "eq",
-          "value": 24.0,
+          "value": 24,
           "note": "1²×4×6 = 24 J"
         },
         {
           "metric": "formula_sum_round",
           "op": "eq",
-          "value": 24.0,
+          "value": 24,
           "note": "段内帧：头条必须等于打印的公式"
         }
       ],
-      "params": { "t": 6, "currentA": 1, "resistanceOhm": 4 },
+      "params": {
+        "t": 6,
+        "currentA": 1,
+        "resistanceOhm": 4
+      },
       "expect": [
         "读数 24.0 J",
         "公式显示 (1 A)² × 4 Ω × 6.0 s，且等于读数",
         "与 joule-03 对照可知斜率比是 9:2 而非 9:1"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:52.269Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "95ef1314bcf47cd1d955bf45a885be2d17e79d6b90a5827675d75246ed01c693"
+      },
+      "approvedSha256": "086e4c9f3d070953f912d753c4a25acaf663bbe0c3e1798290ff63f0f5eae1f5"
     },
     {
       "id": "joule-05-end",
       "kind": "end",
       "anchor": {
-            "shotId": "joule-heat",
-            "progress": 1,
-            "setupOverride": {
-            "t": 12
-            }
-          },
+        "shotId": "joule-heat",
+        "progress": 1,
+        "setupOverride": {
+          "t": 12
+        }
+      },
       "assert": [
         {
           "metric": "energy_round",
           "op": "eq",
-          "value": 104.0,
+          "value": 104,
           "note": "三段程序累加：8 + 32 + 64 = 104 J"
         },
         {
           "metric": "formula_sum_round",
           "op": "eq",
-          "value": 104.0,
+          "value": 104,
           "note": "画面打印的三段 I²Rt 之和必须等于头条读数"
         },
         {
           "metric": "energy_j",
           "op": "eq",
-          "value": 104.0,
+          "value": 104,
           "note": "模型积分值与画面读数一致（未截断、未跨帧残留）"
         }
       ],
       "reason": "终点帧：教学时间耗尽，三段程序累加完毕，读数应为 8+32+64=104 J；末帧不能因时间截断而空转。",
-      "params": { "t": 12 },
+      "params": {
+        "t": 12
+      },
       "expect": [
         "读数 104.0 J",
         "公式为三段 I²Rt 之和，且等于读数",
         "Q–t 曲线到达三个折点后的终点，斜率最陡的一段是 R 加倍段"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:52.623Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "b18e8fe1af64a0ac8c27138cafb56e0e35a4abee7199632eef85a0f40415f12e"
+      },
+      "approvedSha256": "1fa47dc95ea58296c10497613f1c1855cbe613d771969c534b22a54c07c16fd2"
     }
   ]
 }

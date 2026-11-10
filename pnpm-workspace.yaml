@@ -1,2 +1,4 @@
-minimumReleaseAgeExclude:
-  - knip@6.44.2
+# Vitest 的 optional peer jsdom 曾被 autoInstallPeers 默认开启而悄悄装回
+# （ADR-032/037 已裁决删除它）；vitest 全程 environment: 'node'，无需 DOM。
+# 关闭自动安装，让依赖树与 ADR 的裁决一致（2026-11-11 第五轮深审）。
+autoInstallPeers: false

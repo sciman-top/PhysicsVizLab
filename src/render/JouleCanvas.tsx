@@ -410,9 +410,11 @@ export function JouleCanvas({
       context.setLineDash([]);
 
       // Polyline through each phase's start and end state.
-      // `phases` already carries the exact full-phase energy (`fullEnergyJ`),
-      // so the elbow of each segment lands on the phase boundary without any
-      // arithmetic here — the renderer never re-derives the model (docs/02).
+      // The elbow of each segment sits at the heat *accumulated through* that
+      // phase (`cumulativeFullJ`, computed by the domain beside `fullEnergyJ`),
+      // so the plotted slope between elbows is the phase's own I²R — the same
+      // quantity the caption and the lesson copy claim. The renderer only sums
+      // what the model reports; it never re-derives the physics (docs/02).
       //
       // The trace is clipped to the moment on screen. It used to plot the whole
       // programme, so at t = 0 the "Q–t accumulation" frame already showed the
@@ -428,7 +430,7 @@ export function JouleCanvas({
           break;
         }
         const xEnd = trace.left + (phase.endSeconds / durationSeconds) * traceW;
-        const yEnd = trace.bottom - (phase.fullEnergyJ / totalEnergy) * traceH;
+        const yEnd = trace.bottom - (phase.cumulativeFullJ / totalEnergy) * traceH;
         context.lineTo(xEnd, yEnd);
       }
       context.strokeStyle = COLORS.activePath;
@@ -491,9 +493,6 @@ export function JouleCanvas({
       // decimals also keep the 0.1 J rounded text unambiguous.
       data-energy-round={printed.sumJ.toFixed(1)}
       data-formula-sum-round={printed.sumJ.toFixed(1)}
-      data-energy-at-end={state.phases.reduce((total, phase) => total + phase.fullEnergyJ, 0).toFixed(1)}
-      data-current-a-at-end={String(state.currentA)}
-      data-resistance-ohm-at-end={String(state.resistanceOhm)}
       data-power-w={state.powerW.toFixed(3)}
     />
   );

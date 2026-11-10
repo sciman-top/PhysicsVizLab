@@ -67,6 +67,6 @@ pnpm storyboard:animatic:check # 先重验关键帧，再重建 Animatic；任�
 - `pnpm export:media` 会先重建当前关键帧和 Animatic，任一失败都不会覆盖正式媒体。
 - Animatic 可以先生成用于预览，但 `approve-animatic` 会重新校验当前关键帧；关键帧未批准时拒绝批准 Animatic。没有 `anchor` 的关键帧只作为静态风险参考，不能被描述为已经进入 Animatic 时间轴。
 
-## 当前状态（2026-11-07）
+## 当前状态（2026-11-11）
 
-19 帧已从 canonical Stage 重拍，全部为 1920×1080；三场景已生成 Animatic（5/12/12 秒）。当前 0 帧关键帧和 0 个 Animatic 获人工批准，因此正式媒体发布保持阻断。下一步是作者查看三张 Contact Sheet 和三段 Animatic，分别批准或驳回；批准前不得把现有 `deliverables/` 当作定版。
+21 帧已从 canonical Stage 重拍（全部 1920×1080），三场景 Animatic（5/12/12 秒）已重建。当前状态以 `storyboard/REVIEW.md` 与 `evidence/storyboard/keyframe-gate.json` 为准，不在本文件重复记账；批准历史写在各 `storyboard/*.keyframes.json` 与 `animatics.json` 内。

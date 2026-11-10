@@ -108,6 +108,30 @@ describe('joule programme — Q is the integral of I²R', () => {
     expect(second! / first!).toBeCloseTo(4);
     expect(third! / second!).toBeCloseTo(2);
   });
+
+  it('reports elbows whose cumulative heat, not per-phase energy, feeds the Q–t trace', () => {
+    // The Q–t trace plots `cumulativeFullJ` at each phase boundary. Plotting a
+    // phase's own `fullEnergyJ` there draws 8 → 32 → 64 J (slopes 2 → 6 → 8 W),
+    // contradicting both the printed slope ratios and the live marker, which
+    // already uses the cumulative `energyJ` ( JouleCanvas regression 2026-11-11).
+    const state = evaluateJoule(JOULE_DURATION_SECONDS);
+    const elbows = state.phases.map((phase) => phase.cumulativeFullJ);
+    expect(elbows).toHaveLength(JOULE_PHASES.length);
+    expect(elbows[0]).toBeCloseTo(8);
+    expect(elbows[1]).toBeCloseTo(8 + 32);
+    expect(elbows[2]).toBeCloseTo(104);
+
+    // Slope between consecutive elbows is that phase's own I²R — the claim the
+    // caption "斜率 = I²R" makes about the picture.
+    const [, second, third] = state.phases;
+    expect((elbows[1]! - elbows[0]!) / (second!.endSeconds - second!.startSeconds)).toBeCloseTo(second!.powerW);
+    expect((elbows[2]! - elbows[1]!) / (third!.endSeconds - third!.startSeconds)).toBeCloseTo(third!.powerW);
+
+    // The final elbow coincides with the live marker, so the curve never
+    // disconnects from the number it annotates.
+    expect(elbows[2]).toBeCloseTo(state.energyJ);
+    expect(state.phases.at(-1)!.cumulativeFullJ).toBeCloseTo(jouleTotalEnergy(JOULE_PHASES));
+  });
 });
 
 describe('joule programme — visual carriers follow the physics', () => {

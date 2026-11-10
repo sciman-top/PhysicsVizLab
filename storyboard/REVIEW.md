@@ -1,6 +1,6 @@
 # 动画审查入口
 
-当前：关键帧 `0/21 approved`，Animatic `0/3 approved`。正式媒体发布保持阻断。
+当前：关键帧 `21/21 approved`，Animatic `3/3 approved`（2026-11-11 第五轮深审重批，原因与哈希绑定见各 `storyboard/*.keyframes.json`、`animatics.json` 与 `evidence/storyboard/*-gate.json`）。任何源变更都会使对应批准自动失效，届时以 `storyboard:check` / `storyboard:animatic:check` 的实时输出为准。
 
 ## 0. 先看胶片带（整段一眼看完）
 

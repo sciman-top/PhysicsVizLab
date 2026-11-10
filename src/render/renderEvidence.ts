@@ -14,8 +14,16 @@
  * while remaining far below any lit model pixel (>= 100).
  */
 
-/** `renderer.setClearColor(0x07111f, 1)` — keep in sync with HelixCanvas. */
-export const CANVAS_CLEAR_COLOR = { r: 0x07, g: 0x11, b: 0x1f } as const;
+import { COLORS } from '../design/tokens';
+
+/**
+ * The scene clear colour, derived from the design token (single source — the
+ * same value `HelixCanvas` hands to `renderer.setClearColor`).
+ */
+export const CANVAS_CLEAR_COLOR = (() => {
+  const hex = COLORS.stageBg.replace('#', '');
+  return { r: parseInt(hex.slice(0, 2), 16), g: parseInt(hex.slice(2, 4), 16), b: parseInt(hex.slice(4, 6), 16) } as const;
+})();
 
 /** Channel-max distance from the clear colour that counts as "something drawn". */
 export const DRAWN_CHANNEL_DISTANCE = 20;

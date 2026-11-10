@@ -270,8 +270,8 @@ function ObserveStage({
                 {circuit.shortCircuit
                   ? 'C+D：直通金属杆'
                   : circuit.overCurrent
-                    ? `电流过大警示：I ≈ ${circuit.currentA?.toFixed(3)} A`
-                    : `I ≈ ${circuit.currentA?.toFixed(3)} A`}
+                    ? `电流过大警示：I ≈ ${circuit.currentA?.toFixed(3) ?? '—'} A`
+                    : `I ≈ ${circuit.currentA?.toFixed(3) ?? '—'} A`}
               </strong>
               <span>路径：{circuit.path.join(' → ')}</span>
               <small>

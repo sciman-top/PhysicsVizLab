@@ -252,6 +252,10 @@ async function exportScene(browser, baseUrl, scene) {
     '-i', join(frameDir, 'frame_%04d.png'),
     '-vf', `fps=${gifProfile.fps},scale=${gifProfile.width}:${gifProfile.height}:flags=lanczos,split[a][b];[a]palettegen=max_colors=${gifProfile.maxColors}[p];[b][p]paletteuse=dither=${gifProfile.dither}:bayer_scale=${gifProfile.bayerScale}`,
     '-loop', '0',
+    // The GIF is a review copy, not part of the approval SHA chain — but the
+    // same byte-for-byte reproducibility claim applies (docs/05 G7), so pin
+    // threading and metadata exactly like the MP4.
+    ...deterministicEncodeArgs(),
     gif,
   ], { timeoutMs: 10 * 60_000 });
 

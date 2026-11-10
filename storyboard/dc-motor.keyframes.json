@@ -9,12 +9,12 @@
       "id": "motor-01-start",
       "kind": "start",
       "anchor": {
-            "shotId": "motor-rotation",
-            "progress": 0,
-            "setupOverride": {
-            "timeSeconds": 0
-            }
-          },
+        "shotId": "motor-rotation",
+        "progress": 0,
+        "setupOverride": {
+          "timeSeconds": 0
+        }
+      },
       "reason": "起点帧：θ=-π/2、ω=0，线圈静止，B/I/F 三组箭头同时可见，用于建立符号约定。",
       "params": {
         "timeSeconds": 0,
@@ -27,18 +27,27 @@
         "B 箭头方向与 N/S 磁极标注一致",
         "I 与 F 箭头方向相互垂直且可解释",
         "明确标注 2.5D 教学示意"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:53.090Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "84706eb058b604ed310260197794b29636ccc5de1d65d4bc0828954ca5966ec1"
+      },
+      "approvedSha256": "22e77e0c085c624e98af2cc5033490cff7ffd28aa3ae30793fa4434b77e3a3af"
     },
     {
       "id": "motor-02-commutator-gap",
       "kind": "reversal",
       "anchor": {
-            "shotId": "motor-rotation",
-            "progress": 0.170454545454545,
-            "setupOverride": {
-            "timeSeconds": 2.05
-            }
-          },
+        "shotId": "motor-rotation",
+        "progress": 0.170454545454545,
+        "setupOverride": {
+          "timeSeconds": 2.05
+        }
+      },
       "reason": "换向证据帧：t = 2.05 s 是成片里第一个换向中性区（COMMUTATOR_DEAD_ZONE，|sin θ| < 0.12），电流方向在此刻为 0，随后翻转为 −1。这是本镜头存在的理由。\n\n时间点由断言改写而来：原值 1.63 s 是旧摩擦常数下的死区时刻，把库仑摩擦从 0.002 提到 0.4（让『无换向器会停转』在 12 秒内真的成立）后，转子加速变慢，2.05 s 才是第一个中性区——1.63 s 时电流仍是 +1。断言当场抓到这一点，而不是让一帧名叫『换向间隙』却看不到间隙。",
       "params": {
         "timeSeconds": 2.05,
@@ -70,7 +79,16 @@
           "value": 0.5,
           "note": "已起动，不是静止"
         }
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:53.427Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "8c01c5ebb96d57fe9b0ef7677723d4ddfc04c432fa065cca08eecd3462ab288d"
+      },
+      "approvedSha256": "58734e1d064e029074d92e859fd154d3fcf7efa61ee703fd9d745572e48efc74"
     },
     {
       "id": "motor-03-no-commutator-balance",
@@ -100,7 +118,16 @@
           "value": 0.5,
           "note": "仍在运动，不伪称停转"
         }
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:53.763Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "989d30e0a2dadc4e2723509ef22844aaa2679fc91c8f30841f2f14c0f5b431be"
+      },
+      "approvedSha256": "dda9c76d106e5e3bd3e0b0a7e9e0e594fcac7999e2d30c89d1cf7530bf8a2ba8"
     },
     {
       "id": "motor-04-manual-swap",
@@ -115,7 +142,16 @@
         "I 箭头方向与未换接时相反",
         "F 方向随之反转",
         "Stage 内明确标注手动换接且显示已换接状态"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:54.127Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "9f1bc9aef5fee12037edeb5ac71a0bada8edf9084b01aed2bbdcc9dd87f7aa7c"
+      },
+      "approvedSha256": "1b395d619e30f566bcc289b9346a8a6d25a57da96643c0582d830717c9e9493d"
     },
     {
       "id": "motor-05-reverse-both",
@@ -131,18 +167,27 @@
         "Stage 内明确标注磁场反向与电源反向，B 与 I 同时反向",
         "F 方向保持不变",
         "转向与未反转时一致"
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:54.491Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "31898a4290bb9030708db920148147ed0afb5711a9b1f48072611f3a7b0fc1a1"
+      },
+      "approvedSha256": "feae66d53e54b9dc176dbd123e39bb17aaffb3abf750e7f6625148c853beec0e"
     },
     {
       "id": "motor-06-end",
       "kind": "end",
       "anchor": {
-            "shotId": "motor-rotation",
-            "progress": 1,
-            "setupOverride": {
-            "timeSeconds": 12
-            }
-          },
+        "shotId": "motor-rotation",
+        "progress": 1,
+        "setupOverride": {
+          "timeSeconds": 12
+        }
+      },
       "reason": "终点帧：教学时间耗尽，作为运动收束画面。",
       "params": {
         "timeSeconds": 12,
@@ -160,7 +205,16 @@
           "value": 1,
           "note": "末帧仍在转"
         }
-      ]
+      ],
+      "approved": {
+        "by": "sciman-top",
+        "at": "2026-11-10T17:54:54.832Z",
+        "revision": 1,
+        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+        "contractSha256": "250cc0af0afd5e07d8f645a447ed5f4f02661e92c9f3408894b9c13fffae2dc5"
+      },
+      "approvedSha256": "19f47062f27fe0a3dce5f21713c11a1592f64b356c89f6df07b09758d31b037f"
     }
   ]
 }

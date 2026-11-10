@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0 — 2026-11-11 · 第五轮深审：焦耳 Q–t 轨迹改判累积热量，批准链持久化收口（ADR-040）
+
+- **P0：Q–t 轨迹画的是每段自身能量而非累积 Q**：`JouleCanvas` 拐点误用 `phase.fullEnergyJ`，三段节目画出 8→32→64 J（斜率 2→6→8 W），与帧上"斜率 = I²R"及文案"×4、×2"矛盾，实时标记（累积 104 J）与曲线终点脱节 40 J。数字断言全绿但曲线几何无门禁——"数字有门禁、曲线无门禁"的盲区缺陷。修正：`JoulePhaseState` 新增 `cumulativeFullJ`（物理事实归 domain），渲染器只消费不自算，新增回归测试钉住"拐点间斜率 = 该段 I²R"。重拍后 joule-05-end 呈 2→8→16 W 递增斜率。
+- **P0：批准链断裂根因是"批准从未入库"**：6579e58 变更 shots.json 使 21 帧批准按设计失效，而重批闭环未执行；且 Git 历史上 keyframes.json 从未含 `approved` 字段——fresh clone 的媒体门禁永远不可能绿。本次重拍 21 帧（仅 joule-05-end 像素变化）、重批 21 帧 + 3 Animatic，并**连同批准字段提交** keyframes.json / animatics.json，持久化缺口关闭。
+- **契约补记**：AGENTS.md 方向表补 `render → runtime`（水印状态店，全仓唯一未声明边）；jsdom@31.0.0 被 pnpm `autoInstallPeers` 默认开启悄悄装回（ADR-032/037 勘误），`pnpm-workspace.yaml` 显式关闭并重解析，lockfile 彻底移除 jsdom；`tools/fonts/__pycache__/*.pyc` 出库并忽略 `__pycache__/`；删除悬空的 `minimumReleaseAgeExclude`。
+- **卫生**：舞台背景色三处手抄（HelixCanvas clear/fog + renderEvidence）回归 `tokens.COLORS.stageBg` 单源；GIF 编码补 `deterministicEncodeArgs()`（双次编码 SHA256 实测一致）；删除三个无消费者且名不副实的 `data-*-at-end` 属性；`MotorCanvas` 注释路径指正；`RheostatLesson` 电流读数 null 兜底；docs/05"21 vs 19 帧"矛盾与画面带表述纠正、docs/11 清单口径、storyboard/README 过期快照改为指向回执。
+- **评估后不采纳**（理由见 ADR-040 §五）：TubeGeometry 重建 churn（无实测性能问题）、全部可选依赖升级（audit 干净，TS 6.0.3 仍被 typescript-eslint peer 阻断）、engines 下限验证矩阵（无 CI，记录为已知限制）。
+- **留用户裁决**：并行会话在 deliverables/README.md 固化的"单文件 HTML 必须离线"规范与 ADR-039 的交付类别裁定存在冲突，恢复该类别须新 ADR 覆盖四条约束。
+- **验证**：`lint` 0、`typecheck` 0、`test` **210/210**（19 文件）、`deadcode` 0、`fonts:check` 799 码位、`storyboard:check` 21/21 approved、`storyboard:animatic:check` 3/3 approved、`test:e2e` 9/9、`validate:model` 0/0/0、`verify:integrity` 53 文件。
+
 ## 0.7.0 — 2026-11-08 · 第四轮深审：撤回单文件主交付，锚点门禁改判渲染状态（ADR-039）
 
 - **撤回 ADR-038 的"单文件 HTML 主交付"**：`deliverables/变阻器-*(最终正式版|最终交付-01).html` 同时违反四条已写下的约束——文件内自带 `getSliderContactHelixU()` 且常数不同（`WIRE_TURNS=34`/`CYLINDER_RADIUS=2.4` vs 资产合同的 `26`/`1.18`）、用 `TubeGeometry` 程序化生成几何而不加载 GLB、从 CDN 引入 three r128 与 Tailwind、且没有任何构建命令产生它。两份 HTML 与只给它截图的孤儿脚本 `tools/capture-deliverables-v05.mjs` 移出仓库，归档在 `_external/deliverables-archive/rejected-standalone-html/`。`deliverables/README.md` 改写为逐条记录删除理由。

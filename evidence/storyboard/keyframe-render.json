@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T12:03:11.870Z",
+  "generatedAt": "2026-11-10T17:54:11.039Z",
   "mode": "current-render",
   "stage": {
     "width": 1920,
@@ -558,7 +558,7 @@
             "Q–t 曲线到达三个折点后的终点，斜率最陡的一段是 R 加倍段"
           ],
           "image": "storyboard/renders/joule/joule-05-end.png",
-          "sha256": "2dbf557ff450fe08866e42f29361b2f12461df41b9184d36c0413c2c14a900f3",
+          "sha256": "1fa47dc95ea58296c10497613f1c1855cbe613d771969c534b22a54c07c16fd2",
           "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
           "contractSha256": "b18e8fe1af64a0ac8c27138cafb56e0e35a4abee7199632eef85a0f40415f12e",
           "width": 1920,
@@ -611,7 +611,7 @@
             "from": "joule-04-param-resistance",
             "to": "joule-05-end",
             "match": false,
-            "diffPixels": 865997,
+            "diffPixels": 865898,
             "diffPercentage": 41.76,
             "diffImage": "D:\\CODE\\PhysicsVizLab\\storyboard\\diffs\\joule\\joule-04-param-resistance--joule-05-end.png"
           }
