@@ -65,6 +65,12 @@ _external/
 # "git add -A".
 deliverables/test-pose-*.png
 tools/test-poses.mjs
+tools/verify-equiv-view.mjs
+tools/verify-back-scratch.mjs
+tools/verify-offline-simulation.mjs
+tools/build-offline-deliverable.mjs
+tools/controlled-acceptance.mjs
+tools/vendor/
 
 # Single-file teaching HTML is outside this project's delivery contract (ADR-039):
 # it carries a second physics implementation, procedural geometry instead of the
