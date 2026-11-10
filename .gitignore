@@ -77,3 +77,9 @@ tools/vendor/
 # it carries a second physics implementation, procedural geometry instead of the
 # GLB, and a CDN runtime. Kept on disk for local preview only.
 deliverables/变阻器-*.html
+
+# The in-contract offline single-file HTML is *generated* from the canonical
+# dist by one command (ADR-041) — same policy as the MP4/GIF media: rebuilt on
+# demand, never versioned. Its bytes are receipted by `pnpm build:offline`.
+deliverables/物理动画-离线单文件.html
+dist-offline/

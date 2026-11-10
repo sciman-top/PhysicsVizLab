@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 — 2026-11-11 · 双形态 HTML 交付：同源内联的单文件离线版（ADR-041，修订 ADR-039）
+
+- **裁决**：按用户要求同时提供两种 HTML——多文件 Web 版（`pnpm build` → `dist/`）与单文件离线版（`pnpm build:offline` → `deliverables/物理动画-离线单文件.html`）。关键决策：单文件版**从 dist 同源字节内联**，不走"旧 HTML 离线化"路线——旧文件的第二物理实现（WIRE_TURNS=34 vs 资产合同 26）不因内联 three 而消失。
+- **管线**：`vite.offline.config.ts`（`inlineDynamicImports` 折叠 lazy 场景 chunk + `assetsInlineLimit` 烤入 GLB/字体 data: URL）→ `tools/media/build-offline-html.mjs`（内联 JS/CSS、剔 modulepreload、注入双核 webkit metas、自检无残留资产/外链、打 SHA256 回执，实测 2.66 MB / 0.6s）。
+- **四条离线强制要求全部机器核验**：零外网（构建自检 + e2e abort 全部 http(s)）、即插即用（e2e 以 file:// 直开）、双核极速 metas（e2e 断言）、WebGL 兜底（同源继承 ErrorBoundary 中文排查指引，无需旧方案的手写遮罩）。
+- **e2e 新用例** `tests/e2e/offline-file.spec.ts`：构建产物 → file:// 加载 → GLB 真渲染（`data-render-evidence: drawn`）→ 三场景切换零外网。基线 9 条不受影响。
+- **合同面**：deliverables/README 双形态表 + 四要求核验方式；AGENTS.md 入口清单加 `build:offline`、离线交付边界改述；旧 `变阻器-*.html` 与并行会话探针维持 ignore、不获交付地位。
+- **验证**：`lint` 0、`typecheck` 0、`test` 210/210、`deadcode` 0、`build:offline` 自检通过、`test:e2e` **10/10**（9 基线 + 1 离线）。
+
 ## 0.8.0 — 2026-11-11 · 第五轮深审：焦耳 Q–t 轨迹改判累积热量，批准链持久化收口（ADR-040）
 
 - **P0：Q–t 轨迹画的是每段自身能量而非累积 Q**：`JouleCanvas` 拐点误用 `phase.fullEnergyJ`，三段节目画出 8→32→64 J（斜率 2→6→8 W），与帧上"斜率 = I²R"及文案"×4、×2"矛盾，实时标记（累积 104 J）与曲线终点脱节 40 J。数字断言全绿但曲线几何无门禁——"数字有门禁、曲线无门禁"的盲区缺陷。修正：`JoulePhaseState` 新增 `cumulativeFullJ`（物理事实归 domain），渲染器只消费不自算，新增回归测试钉住"拐点间斜率 = 该段 I²R"。重拍后 joule-05-end 呈 2→8→16 W 递增斜率。

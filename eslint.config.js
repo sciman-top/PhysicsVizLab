@@ -22,6 +22,7 @@ export default tseslint.config(
     // reports on files nobody owns.
     ignores: [
       'dist/',
+      'dist-offline/',
       'node_modules/',
       '.tools/',
       '_external/',
