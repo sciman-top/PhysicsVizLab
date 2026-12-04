@@ -9,6 +9,7 @@
 - **留作者裁决（Agent 不代决）**：组装步数（源码注释写 9 步、实现为 8 步，按 8 步冻结）；视觉基调与色调映射定版；C 组 5 项科学性修正；冻结清单是否入库；FFmpeg GPL 分发合规处置（见 `docs/07`）。（注：`docs/07` 专项授权已由作者本人于 2026-12-04 登记落盘。）
 - **未执行**：`build`、`test:e2e`、`validate:model`、`storyboard:check`、`export:media` 本版未重跑（仅文档与版本号变更）；V3 的任务书（`tasks/T12`）由执行会话开工时建立。
 - **验证**：`lint` 0、`typecheck` 0、`test` 210/210（19 文件）、`deadcode` 0（`5bb339c` 与本版提交前各实测一次）；`storyboard:list` 21/21 approved、`storyboard:animatic:list` 3/3 approved（只读查询）；`deliverables/electricity/release.json` 仍为 2026-11-08 的 `BLOCKED`——批准后尚未重跑 `export:media`。
+- **2026-12-05 仓库清理与契约收口（`5dfb1a0` / `0eba93c`）**：归档旧包 `rheostat-0.3.2.zip` 与历史日志/截图至 `_external/`，修复 `THIRD_PARTY_NOTICES.md`、证据模板与 `T01~T08` 断链/矛盾；修复 `vite.offline.config.ts` Vite 8 警告、精确锁定 `@gltf-transform/*`、修复 `package.json` 在 `corepack pnpm` 下的子构建调用、统一三场景工作台标题与模型边界说明单源消费 `scene.json`、加固跨层契约测试。实测 `export:media`：KF0（21/21）与 AN0（3/3）全绿，但 30fps 成片在 `rheostat` 触发 `max consecutive duplicate frames 2 exceeds 1`——根因为鸽巢原理（5 s × 30 fps = 150 帧 > 101 个整数百分比）叠加小人绕至陶瓷筒背面合法物理遮挡（`helix z < 0`），留待 V3 镜头合同迭代一并定版，不擅自修改已批准的 `shots.json` 或 `stage-frame` 画面。
 
 ## 0.9.0 — 2026-11-11 · 双形态 HTML 交付：同源内联的单文件离线版（ADR-041，修订 ADR-039）
 
