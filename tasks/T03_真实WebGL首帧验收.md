@@ -13,6 +13,6 @@ G2：**当前开发环境实际 WebGL2 渲染成功**，并以 `stage-frame` 可
 
 ## 状态
 - STATUS: VERIFIED
-- 证据: `evidence/T03/report.md`（历史 e2e 与 acceptance 多机位截图已于 2026-12-05 归档至本机 `_external/evidence-archive-20261205/T03/`，现行画面审查走 `storyboard:render`）；官方 glTF Validator 0/0/0。
+- 证据: `evidence/T03/report.md`（历史 e2e 与 acceptance 多机位截图已于 2026-12-05 归档至本机 `_external/evidence-archive-20261205/evidence/T03/`，现行画面审查走 `storyboard:render`）；官方 glTF Validator 0/0/0。
 - 阻塞: 无仓库内阻塞。
 - 下一步: 继续按动画镜头需要优化模型、材质和构图；不要求特定教室 GPU 复测。

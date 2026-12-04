@@ -1,6 +1,7 @@
 # 受控实战验收（0.3.2）— 解压包 + 断网 + 课堂全流程
 
 > 历史可选项：项目核心已收缩为动画设计、制作与媒体输出（ADR-020）。本报告只证明预览包可用，不再要求真实课堂复验。
+> 本报告引用的原始截图已于 2026-12-05 归档至本机 `_external/evidence-archive-20261205/evidence/T08/`（ZIP 归档于 `_external/releases-archive/`）。
 
 - 日期：2026-11-07（Asia/Shanghai）
 - 对象：`deliverables/releases/rheostat-0.3.2.zip`

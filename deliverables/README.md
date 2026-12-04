@@ -7,6 +7,8 @@
 | 路径 | 性质 | 来源 |
 |---|---|---|
 | `electricity/release.json` | 发布门禁标记 | `pnpm export:media` 写入；当前状态见该文件与 `storyboard/REVIEW.md` |
+| `变阻器-滑动变阻器教学动画-最终正式版.html` | **非交付物**（被 `.gitignore` 忽略的本机资产）：滑动变阻器 V3 重构的内容与交互**冻结验收基准**（ADR-042） | 作者离线版；SHA-256 与定性见下文 2026-12-04 核对 |
+| `物理动画-离线单文件.html` | gitignored 生成物：`pnpm build:offline` 一条命令可重建，不入 Git（ADR-041"一条命令重建"政策） | `tools/media/build-offline-html.mjs` |
 
 > 历史冻结包 `releases/rheostat-0.3.2.zip`（及其 `.sha256`，ADR-014/021 离线预览包）已于 2026-12-05 归档至本机 `_external/releases-archive/` 并移出 Git（可从归档目录或 Git 历史恢复）。
 
