@@ -7,12 +7,6 @@ test-results/
 coverage/
 *.tsbuildinfo
 __pycache__/
-vite.config.js
-vite.config.d.ts
-vitest.config.js
-vitest.config.d.ts
-playwright.config.js
-playwright.config.d.ts
 *.local
 evidence/*.webm
 evidence/*.mp4

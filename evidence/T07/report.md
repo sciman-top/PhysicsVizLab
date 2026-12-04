@@ -2,7 +2,7 @@
 
 日期：2026-11-07（Asia/Shanghai）
 
-> **HISTORICAL / SUPERSEDED**：本文件记录旧的 60 帧网页录制链，不是当前媒体证据。当前 Stage-first 结果、profile、渲染器指纹和门禁状态以 `evidence/AUDIT-20261107/report-core-narrowing.md`、`evidence/storyboard/` 与 `evidence/T07/media-export.json` 为准。当前 19 个关键帧和 3 个 Animatic 尚未获得作者批准，现有 `deliverables/` 只能作候选样片。
+> **HISTORICAL / SUPERSEDED**：本文件记录旧的 60 帧网页录制链，不是当前媒体证据。当前 Stage-first 结果、profile、渲染器指纹和门禁状态以 `evidence/storyboard/` 与 `evidence/T07/media-export.json` 为准（原引 `evidence/AUDIT-20261107/report-core-narrowing.md` 已于 2026-12-05 归档至本机 `_external/evidence-archive-20261205/evidence/AUDIT-20261107/`）。关键帧与 Animatic 的批准现状以 `evidence/storyboard/*-gate.json` 回执为准。
 > 本文件同目录的 `frame-hashes.json` 已于 2026-12-05 归档至本机 `_external/evidence-archive-20261205/T07/`（恢复入口见 `tasks/T08_动画成品与预览包发布.md`）。
 
 ## 生成命令

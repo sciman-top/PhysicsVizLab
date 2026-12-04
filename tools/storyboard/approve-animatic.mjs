@@ -68,7 +68,8 @@ if (action === 'approve') {
   } catch {
     console.error('[ANIMATIC] approval refused: current keyframes for this scene are not approved.');
     process.exit(1);
-  }  if (!existsSync(renderReportFile)) usage('no current animatic render receipt; run pnpm storyboard:animatic before approving');
+  }
+  if (!existsSync(renderReportFile)) usage('no current animatic render receipt; run pnpm storyboard:animatic before approving');
   const renderReport = JSON.parse(readFileSync(renderReportFile, 'utf8'));
   const rendered = renderReport.results?.find((entry) => entry.scene === scene);
   const storyboard = loadStoryboard(plan, scene);

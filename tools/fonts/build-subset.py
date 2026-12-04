@@ -24,6 +24,8 @@ that this tool would need to honour, and the OFL text is retained in
 Usage:
     python tools/fonts/build-subset.py            # regenerate
     python tools/fonts/build-subset.py --check    # fail if stale
+
+Dependencies: `fontTools` with woff2 support (`pip install fonttools brotli`).
 """
 
 from __future__ import annotations

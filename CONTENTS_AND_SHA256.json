@@ -3,9 +3,9 @@
   "scope": [
     "references"
   ],
-  "generatedAt": "2026-11-07T17:38:48.039Z",
+  "generatedAt": "2026-12-04T17:53:47.669Z",
   "note": "Read-only user reference material only. Project sources and generated media are protected by Git, not by this manifest; see docs/07.",
-  "numberFilesExcludingManifest": 53,
+  "numberFilesExcludingManifest": 49,
   "files": [
     {
       "file": "references/legacy/变阻器.html",
@@ -246,26 +246,6 @@
       "file": "references/rheostat-v2-full/工程参考图_快速预览.png",
       "bytes": 427430,
       "sha256": "4ab832151c0f9017a122da15e2014287986f32ae67331583eed7ca83981f3571"
-    },
-    {
-      "file": "references/rheostat/E01_实物接线定位.png",
-      "bytes": 1101079,
-      "sha256": "dd93af8911fb87c30ed5c77ff00b7226517b96269b81e79cc7899a38b5379903"
-    },
-    {
-      "file": "references/rheostat/E03_四格极简.png",
-      "bytes": 73653,
-      "sha256": "41539c5f1f669482c3f263905dc14b127c9ade220fcc6d9cdbfe257957b237ee"
-    },
-    {
-      "file": "references/rheostat/E04_半透明透视.png",
-      "bytes": 112816,
-      "sha256": "87751441f878ef26c38d23659c46e4134abbb4b0286e1cbe58abdd2ad1338ede"
-    },
-    {
-      "file": "references/rheostat/E05_单圈路径.png",
-      "bytes": 74904,
-      "sha256": "e7946665f974b7b512785f6d794225b1e404e71f35691535b4da90b167696f04"
     },
     {
       "file": "references/rheostat/滑动变阻器_前期审查V2.0.pdf",

@@ -36,22 +36,19 @@ import {
   setNormalizedProgress,
   sha256,
 } from '../storyboard/runtime.mjs';
-import { parseArgv } from '../storyboard/lib/cli.mjs';
 import { assertColourTags, COLOUR_MATRIX, COLOUR_RANGE, colourArgs, deterministicEncodeArgs } from '../storyboard/lib/colour.mjs';
 import { assertMotionExpectations, frameStats } from '../storyboard/lib/frame-stats.mjs';
 import { assertPictureBandMotion, identicalRunLengths, pictureBandHashes } from '../storyboard/lib/motion.mjs';
 import { probeVideo, run } from '../storyboard/lib/subprocess.mjs';
 import { withCaptureBrowser } from '../storyboard/lib/capture.mjs';
 
-const { positional, flagValue } = parseArgv(process.argv.slice(2), { flagsWithValue: ['--fps', '--width', '--height'] });
-
 const plan = loadShotPlan();
 const mediaProfile = plan.profiles.media;
 const gifProfile = plan.profiles.gif;
-const fps = Number(flagValue('--fps', String(mediaProfile.fps)));
-const width = Number(flagValue('--width', String(mediaProfile.width)));
-const height = Number(flagValue('--height', String(mediaProfile.height)));
-const scenes = positional.length > 0 ? positional : Object.keys(plan.scenes);
+// fps/width/height come only from shots.json profiles.media; the checks below
+// guard a malformed profile, not CLI overrides.
+const { fps, width, height } = mediaProfile;
+const scenes = Object.keys(plan.scenes);
 const workRoot = join(ROOT, '.tools', 'media');
 const stagingRoot = join(workRoot, 'release-staging');
 const outputRoot = join(ROOT, 'deliverables', 'electricity');
@@ -59,17 +56,8 @@ const evidenceRoot = join(ROOT, 'evidence', 'T07');
 const releaseMarker = join(outputRoot, 'release.json');
 acquireProductionLock('media-export');
 
-if (positional.length > 0) {
-  throw new Error('Formal media export requires all storyboard scenes; run scene-specific storyboard renders for previews, not release export.');
-}
-
-if (!Number.isFinite(fps) || fps <= 0) throw new Error(`Invalid --fps: ${fps}`);
+if (!Number.isFinite(fps) || fps <= 0) throw new Error(`Invalid media profile fps: ${fps}`);
 if (Math.abs(width / height - 16 / 9) > 0.02) throw new Error(`${width}×${height} is not 16:9`);
-if (width !== mediaProfile.width || height !== mediaProfile.height || fps !== mediaProfile.fps) {
-  throw new Error(
-    `Formal media export is locked to storyboard profiles.media ${mediaProfile.width}×${mediaProfile.height}@${mediaProfile.fps}fps`,
-  );
-}
 for (const scene of scenes) {
   if (!plan.scenes[scene]) throw new Error(`Unknown scene "${scene}"`);
 }
@@ -150,10 +138,10 @@ function promoteFile(stagedPath, targetPath) {
   renameSync(temporaryPath, targetPath);
 }
 
-async function runGate(label, script, targetScenes) {
+async function runGate(label, script, targetScenes, extraArgs = []) {
   // stdio: 'inherit' streams the sub-gate's live report; its exit code is the verdict.
   try {
-    await run(process.execPath, [join(ROOT, 'tools', 'storyboard', script), ...targetScenes, '--check'], {
+    await run(process.execPath, [join(ROOT, 'tools', 'storyboard', script), ...targetScenes, '--check', ...extraArgs], {
       cwd: ROOT,
       stdio: 'inherit',
       timeoutMs: 30 * 60_000,
@@ -306,9 +294,10 @@ async function exportScene(browser, baseUrl, scene) {
       + 'The capture path is not a pure function of the teaching instant.',
     );
   }
+  const rateContext = { fps, baselineFps: plan.profiles.animatic.fps };
   const frameHashes = rendered.map((name) => sha256(join(frameDir, name)));
   const stats = frameStats(frameHashes);
-  assertMotionExpectations(`${scene} media`, sceneSpec, stats);
+  assertMotionExpectations(`${scene} media`, sceneSpec, stats, rateContext);
   const { uniqueFrameCount, uniqueFrameRatio, maxConsecutiveDuplicateFrames } = stats;
 
   // Same picture-band pass as the animatic gate: the caption strip changes on
@@ -320,7 +309,7 @@ async function exportScene(browser, baseUrl, scene) {
     ...identicalRunLengths(bandHashes),
   };
   bandStats.uniqueFrameRatio = bandStats.uniqueFrameCount / bandHashes.length;
-  assertPictureBandMotion(`${scene} media`, sceneSpec.motion, bandStats);
+  assertPictureBandMotion(`${scene} media`, sceneSpec.motion, bandStats, rateContext);
 
   return {
     scene,
@@ -372,7 +361,7 @@ async function exportScene(browser, baseUrl, scene) {
 // current animatics must be approved, before anything is encoded.
 try {
   await runGate('keyframes', 'render-keyframes.mjs', scenes);
-  await runGate('animatics', 'animatic.mjs', scenes);
+  await runGate('animatics', 'animatic.mjs', scenes, ['--skip-keyframe-gate']);
 } catch (error) {
   writeBlockedReport(error);
   throw error;
@@ -384,8 +373,9 @@ try {
   const ffmpegVersion = await toolVersion(process.env.FFMPEG_PATH || 'ffmpeg');
   const ffprobeVersion = await toolVersion(process.env.FFPROBE_PATH || 'ffprobe');
   const { results, renderer } = await withCaptureBrowser(async ({ browser, baseUrl, renderer }) => {
-    const out = [];
-    for (const scene of scenes) out.push(await exportScene(browser, baseUrl, scene));
+    // Render independent scenes concurrently while keeping each FFmpeg encode
+    // pinned to `-threads 1 -fflags +bitexact` so every MP4/GIF stays deterministic.
+    const out = await Promise.all(scenes.map((scene) => exportScene(browser, baseUrl, scene)));
     return { results: out, renderer };
   });
 

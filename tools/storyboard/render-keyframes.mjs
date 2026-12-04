@@ -31,6 +31,7 @@ import {
 import { approvalStatus } from './lib/approval-state.mjs';
 import { withCaptureBrowser } from './lib/capture.mjs';
 import { captionIgnoreRegion, diffBoard } from './lib/image-diff.mjs';
+import { JOULE_DURATION_SECONDS } from '../../src/domain/joule.ts';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check');
@@ -93,7 +94,7 @@ async function assertAppliedParams(page, scene, params) {
     if (!Number.isFinite(joule.resistanceOhm) || joule.resistanceOhm <= 0) {
       throw new Error(`${scene}: canvas reports no finite resistance (${joule.resistanceOhm})`);
     }
-    assertNear(joule.timeSeconds, Number(Math.min(params.t ?? 0, 12)), 0.06, 'canvas timeSeconds');
+    assertNear(joule.timeSeconds, Number(Math.min(params.t ?? 0, JOULE_DURATION_SECONDS)), 0.06, 'canvas timeSeconds');
     if ((params.t ?? 0) === 0 && Math.abs(joule.energyJ) > 1e-6) {
       throw new Error(`${scene}: canvas reports ${joule.energyJ} J at t = 0`);
     }

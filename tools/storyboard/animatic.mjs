@@ -30,14 +30,15 @@ import { probeVideo, run } from './lib/subprocess.mjs';
 import { assertColourTags, COLOUR_MATRIX, COLOUR_RANGE, colourArgs, deterministicEncodeArgs } from './lib/colour.mjs';
 import { withCaptureBrowser } from './lib/capture.mjs';
 
-const { positional, hasFlag, flagValue } = parseArgv(process.argv.slice(2), { flagsWithValue: ['--fps', '--width', '--height'] });
+const { positional, hasFlag } = parseArgv(process.argv.slice(2));
 
 const plan = loadShotPlan();
 const checkOnly = hasFlag('--check');
+const skipKeyframeGate = hasFlag('--skip-keyframe-gate');
 const animaticProfile = plan.profiles.animatic;
-const fps = Number(flagValue('--fps', String(animaticProfile.fps)));
-const width = Number(flagValue('--width', String(animaticProfile.width)));
-const height = Number(flagValue('--height', String(animaticProfile.height)));
+// fps/width/height come only from shots.json profiles.animatic; the checks
+// below guard a malformed profile, not CLI overrides.
+const { fps, width, height } = animaticProfile;
 const scenes = positional.length > 0 ? positional : Object.keys(plan.scenes);
 const approvalsFile = join(ROOT, 'storyboard', 'animatics.json');
 const outputRoot = join(ROOT, 'storyboard', 'animatics');
@@ -45,19 +46,14 @@ const workRoot = join(ROOT, '.tools', 'animatics');
 const evidenceRoot = join(ROOT, 'evidence', 'storyboard');
 acquireProductionLock('storyboard-animatic');
 
-if (!Number.isFinite(fps) || fps <= 0) throw new Error(`Invalid --fps: ${fps}`);
+if (!Number.isFinite(fps) || fps <= 0) throw new Error(`Invalid animatic profile fps: ${fps}`);
 if (Math.abs(width / height - 16 / 9) > 0.02) throw new Error(`${width}×${height} is not 16:9`);
-if (width !== animaticProfile.width || height !== animaticProfile.height || fps !== animaticProfile.fps) {
-  throw new Error(
-    `Animatic render is locked to storyboard profiles.animatic ${animaticProfile.width}×${animaticProfile.height}@${animaticProfile.fps}fps`,
-  );
-}
 for (const scene of scenes) {
   if (!plan.scenes[scene]) throw new Error(`Unknown scene "${scene}"`);
 }
 
 let keyframeGate = 'not-run';
-if (checkOnly) {
+if (checkOnly && !skipKeyframeGate) {
   // stdio: 'inherit' streams the sub-gate's live report; its own exit code is
   // the verdict.
   await run(process.execPath, [
@@ -66,6 +62,8 @@ if (checkOnly) {
     '--check',
   ], { stdio: 'inherit' });
   keyframeGate = 'passed';
+} else if (checkOnly && skipKeyframeGate) {
+  keyframeGate = 'verified-by-caller';
 }
 
 function readApprovals() {
@@ -237,8 +235,9 @@ async function renderAnimatic(browser, baseUrl, scene) {
 }
 
 const { results, renderer } = await withCaptureBrowser(async ({ browser, baseUrl, renderer }) => {
-  const out = [];
-  for (const scene of scenes) out.push(await renderAnimatic(browser, baseUrl, scene));
+  // Render independent scenes concurrently while keeping each FFmpeg encode
+  // pinned to `-threads 1 -fflags +bitexact` so every MP4 stays byte-identical.
+  const out = await Promise.all(scenes.map((scene) => renderAnimatic(browser, baseUrl, scene)));
   return { results: out, renderer };
 });
 
@@ -250,7 +249,7 @@ writeFileSync(reportPath, `${JSON.stringify({
   keyframeGate,
   shotPlanSha256: sha256(SHOTS_FILE),
   renderer,
-  profile: { ...animaticProfile, width, height, fps },
+  profile: { ...animaticProfile },
   results,
 }, null, 2)}\n`);
 
