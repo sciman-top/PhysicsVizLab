@@ -1,4 +1,6 @@
-# 动画核心收口证据
+# 动画核心收口证据（2026-11-07 历史快照）
+
+> **历史归档提示**：本文件记录 2026-11-07 首次收口时的 19 帧待审基线。后续已扩至 21 帧并产出 PNG/SVG Contact Sheet，当前实时批准与门禁状态请以 `storyboard/REVIEW.md`、`evidence/storyboard/keyframe-gate.json` 与 `evidence/storyboard/animatic-gate.json` 为准。
 
 - 日期：2026-11-07（Asia/Shanghai）
 - 目标：强化“动画设计/制作/渲染/优化”，删除课堂设备、全屏与固定 60 帧等非核心路径。

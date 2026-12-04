@@ -6,6 +6,8 @@
 - 输入材料及版本：
 - 实际修改文件：
 - 实际运行命令（附退出码）：
+- 静态检查（`pnpm lint`）：PASS/FAIL + 退出码 + 日志路径
+- 死代码检查（`pnpm deadcode`）：PASS/FAIL + 退出码 + 日志路径
 - 构建（`pnpm build`）：PASS/FAIL + 退出码 + 日志路径
 - 类型（`pnpm typecheck`）：PASS/FAIL + 退出码 + 日志路径
 - 单元（`pnpm test`）：PASS/FAIL + 通过/总数 + 日志路径
@@ -15,8 +17,11 @@
 - 实际 GPU / 浏览器型号和版本（仅 G2/G6 适用）：
 - 浏览器截图 / 视频（实际渲染，不能 AI 生成；Stage 画面不得叠加设备/GPU/时间等环境信息；另附 render receipt，记录渲染器版本、环境字段、console 状态和文件 SHA256 供 QA 核验）：
 - 媒体输出（PNG/MP4/GIF：帧数/分辨率/帧率/时长/SHA256）：
-- 主机/课堂/离线包：N/A（当前动画核心不包含这些验收面；未来若重新提出另立任务）：
+- 离线单文件交付（ADR-041，`pnpm build:offline`）：PASS/FAIL/N/A + SHA256 + e2e 离线验证结果
+- 独立课堂交互轨（ADR-042，设备矩阵/一体机实测）：N/A（媒体主链不阻断；课堂轨任务另行实测与声明）
 - 预览性能诊断（G6：帧率/内存/context loss；不要求特定 GPU）：
+- KF0（关键帧批准门禁）：NOT STARTED
+- AN0（Animatic 批准门禁）：NOT STARTED
 - G0：NOT STARTED
 - G1：NOT STARTED
 - G2：NOT STARTED
@@ -24,7 +29,8 @@
 - G4：NOT STARTED
 - G5：NOT STARTED（动画构图与节奏）
 - G6：NOT STARTED（开发环境性能诊断，可选）
-- G7：NOT STARTED（当前仅指关键帧、Animatic 与逐帧媒体可复现）
-- 门禁语义：G5=动画构图/节奏；G6=开发环境性能诊断（可选）；G7=逐帧媒体/可选预览包可复现。
+- G7：NOT STARTED（关键帧、Animatic、逐帧媒体与双形态 HTML 可复现）
+- G8：NOT STARTED（画面教学因果与读数同源）
+- 门禁语义：KF0/AN0=关键帧与 Animatic 两级批准；G5=动画构图/节奏；G6=开发环境性能诊断（可选）；G7=可复现交付；G8=教学因果一致性。
 - 遗留问题 / 阻塞 / 风险：
 - 下一任务与前置条件：

@@ -26,8 +26,7 @@ import { parseArgv } from './lib/cli.mjs';
 import { approvalStatus } from './lib/approval-state.mjs';
 import { assertMotionExpectations, frameStats } from './lib/frame-stats.mjs';
 import { assertPictureBandMotion, identicalRunLengths, pictureBandHashes } from './lib/motion.mjs';
-import { run } from './lib/subprocess.mjs';
-import { probeVideo } from './lib/subprocess.mjs';
+import { probeVideo, run } from './lib/subprocess.mjs';
 import { assertColourTags, COLOUR_MATRIX, COLOUR_RANGE, colourArgs, deterministicEncodeArgs } from './lib/colour.mjs';
 import { withCaptureBrowser } from './lib/capture.mjs';
 

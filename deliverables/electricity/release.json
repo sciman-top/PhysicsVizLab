@@ -1,6 +1,6 @@
 {
   "status": "BLOCKED",
-  "generatedAt": "2026-11-08T11:17:00.223Z",
-  "reason": "keyframes gate failed: C:\\Program Files\\nodejs\\node.exe exited 1: ",
+  "generatedAt": "2026-12-04T16:51:40.212Z",
+  "reason": "rheostat media: max consecutive duplicate frames 2 exceeds 1",
   "note": "Existing media files are candidates only and are not a current release."
 }

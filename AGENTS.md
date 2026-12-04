@@ -14,7 +14,7 @@
 - domain_invariants：下列条目即本仓核心不变量；单场景物理/视觉/四格细节见 `docs/02_工程架构.md` 与 `docs/03_物理教学科学性规范.md`。
 - `stage-frame`（1920×1080、16:9）是动画画面的唯一合法输出边界；关键帧、Animatic 与成片不得截整页或工作台。`storyboard/shots.json` 是镜头、Stage 与成片锚点的唯一制作真源。
 - 依赖方向由 `eslint.config.js` 的 `no-restricted-imports` 强制：`ui → render → design → domain`、`scenes → render/design/domain/runtime`、`runtime → domain`、`render → runtime`；`render/` 不 import `ui/`，`domain/` 不 import 上层，`design/` 为叶子层。
-- `references/`、`rheostat/` 与既有原始资料只读，完整性以 `CONTENTS_AND_SHA256.json` 与 `references/rheostat-v2-full/SHA256_manifest.csv` 为准；视觉概念图不作接线、尺寸或拓扑依据。
+- `references/` 与既有原始资料只读，完整性以 `CONTENTS_AND_SHA256.json` 与 `references/rheostat-v2-full/SHA256_manifest.csv` 为准；视觉概念图不作接线、尺寸或拓扑依据。
 - 物理与几何单一真源：`src/domain/rheostat.ts` 的 `TOPOLOGY` 表是接线拓扑唯一真源，UI/shader 不得重复推导；画面几何必须在 `rheostat.glb` 与其 `source.json` 声明的稳定节点内，运行时不得凭空追加网格；教学时钟与物理时钟分离并写入场景元数据。
 - 制作主链：“设计意图/分镜 → 真实关键帧 + Contact Sheet → 人工批准 → Animatic 动态审查 → 正式媒体”；未批准或失效的关键帧/Animatic 不得作为成片依据；Canvas 字体只经 `src/design/tokens.ts` 的 `canvasFont()` 使用仓内自托管子集，核心制作链不调用 CDN。
 

@@ -31,13 +31,6 @@ export default tseslint.config(
       'playwright-report/',
       'test-results/',
       'coverage/',
-      // Gitignored scratch: single-file-HTML probes and their screenshots.
-      'tools/test-poses.mjs',
-      'deliverables/test-pose-*.png',
-      'tools/vendor/',
-      'tools/verify-*.mjs',
-      'tools/build-offline-deliverable.mjs',
-      'tools/controlled-acceptance.mjs',
     ],
   },
   { files: ['tools/**/*.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },

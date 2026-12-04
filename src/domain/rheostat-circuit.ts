@@ -42,8 +42,8 @@ export type RheostatCircuitState = {
 };
 
 export const DEFAULT_ROD_OHM = 0.025;
-export const DEFAULT_SUPPLY_V = 6;
-export const DEFAULT_NOMINAL_CURRENT_A = 2;
+const DEFAULT_SUPPLY_V = 6;
+const DEFAULT_NOMINAL_CURRENT_A = 2;
 
 function validate(
   terminalConnection: RheostatConnection,

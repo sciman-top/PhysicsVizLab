@@ -23,6 +23,7 @@
 | kind | 用来抓什么 |
 |---|---|
 | `start` / `end` | 首末构图是否稳定、会不会跳变 |
+| `boundary` | 参数或时间轴边界帧（t=0、端位与相位切换边界，ADR-026） |
 | `contact-snap` | 触点与高亮端点是否同步（p=0.25/0.75 一类回归点） |
 | `occlusion` | 路径过背面是否连续、不跨匝跳线 |
 | `reversal` | 方向反转帧（A+C 右移变大 vs B+C 右移变小） |
@@ -42,21 +43,21 @@
 ## 用法
 
 ```powershell
-pnpm storyboard:render        # 渲染全部场景关键帧 → storyboard/renders/<scene>/
-                            # + Contact Sheet → storyboard/contact-sheets/<scene>.svg
-pnpm storyboard:list          # 查看每帧状态（approved / pending / rejected）
+corepack pnpm storyboard:render        # 渲染全部场景关键帧 → storyboard/renders/<scene>/
+                                       # + Contact Sheet → storyboard/contact-sheets/<scene>.{png,svg}
+corepack pnpm storyboard:list          # 查看每帧状态（approved / pending / rejected）
 
 # 逐帧审查后批准或驳回（批准必须绑定真实渲染的 PNG）
-node tools/storyboard/approve.mjs approve rheostat rheo-02-contact-quarter --by "姓名" --note "触点已与滑片对齐"
-node tools/storyboard/approve.mjs reject  joule joule-03-param-current --by "姓名" --reason "粒子过曝，看不出 I² 关系"
-node tools/storyboard/approve.mjs revoke  joule joule-03-param-current
+corepack pnpm storyboard:approve approve rheostat rheo-02-contact-quarter --by "姓名" --note "触点已与滑片对齐"
+corepack pnpm storyboard:approve reject  joule joule-03-param-current --by "姓名" --reason "粒子过曝，看不出 I² 关系"
+corepack pnpm storyboard:approve revoke  joule joule-03-param-current
 
-pnpm storyboard:animatic      # 12fps、640×360 动态预览 → storyboard/animatics/
-pnpm storyboard:animatic:list
-node tools/storyboard/approve-animatic.mjs approve rheostat --by "姓名" --note "运动连续"
+corepack pnpm storyboard:animatic      # 12fps、640×360 动态预览 → storyboard/animatics/
+corepack pnpm storyboard:animatic:list
+corepack pnpm storyboard:animatic:approve rheostat --by "姓名" --note "运动连续"
 
-pnpm storyboard:check         # 重建当前关键帧；任一未批准则 exit 1
-pnpm storyboard:animatic:check # 先重验关键帧，再重建 Animatic；任一未批准则 exit 1
+corepack pnpm storyboard:check         # 重建当前关键帧；任一未批准则 exit 1
+corepack pnpm storyboard:animatic:check # 先重验关键帧，再重建 Animatic；任一未批准则 exit 1
 ```
 
 ## 轮次与失效

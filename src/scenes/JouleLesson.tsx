@@ -60,7 +60,7 @@ export function JouleLesson() {
       <header className="lesson-hero">
         <div>
           <p className="eyebrow">初中物理 · 电热</p>
-          <h1>电流热效应：热量由什么决定？</h1>
+          <h1>{jouleManifest.title}</h1>
           <p>Q = I²Rt 的定量关系与微观粒子隐喻分层呈现。</p>
         </div>
       </header>

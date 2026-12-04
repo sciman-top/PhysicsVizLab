@@ -8,6 +8,7 @@
   "commands": [
     { "cmd": "pnpm typecheck", "exitCode": null, "logPath": "" },
     { "cmd": "pnpm lint", "exitCode": null, "logPath": "" },
+    { "cmd": "pnpm deadcode", "exitCode": null, "logPath": "" },
     { "cmd": "pnpm test", "exitCode": null, "passed": null, "total": null, "logPath": "" },
     { "cmd": "pnpm build", "exitCode": null, "logPath": "" },
     { "cmd": "pnpm test:e2e", "exitCode": null, "passed": null, "total": null, "reportPath": "" }
@@ -23,9 +24,15 @@
   "screenshots": [
     { "path": "", "sha256": "", "deviceInfo": "", "capturedAt": "", "isRealRender": true }
   ],
-  "offlineCheck": { "verified": null, "notes": "N/A: current animation core excludes host/classroom/offline-package acceptance" },
+  "mediaOutputs": [
+    { "path": "", "frames": null, "resolution": "", "fps": null, "durationSeconds": null, "sha256": "" }
+  ],
+  "offlineHtmlCheck": { "verified": null, "sha256": "", "notes": "ADR-041 build:offline dual-form delivery; set N/A with reason if task does not touch delivery" },
+  "classroomTrackCheck": { "verified": null, "notes": "N/A: ADR-042 independent classroom track; does not block media pipeline" },
   "performance": { "applicable": false, "fps1080p": null, "memoryMB": null, "vramMB": null, "contextLossHandled": null, "hardware": "" },
   "gates": {
+    "KF0": "NOT STARTED",
+    "AN0": "NOT STARTED",
     "G0": "NOT STARTED",
     "G1": "NOT STARTED",
     "G2": "NOT STARTED",
@@ -33,7 +40,8 @@
     "G4": "NOT STARTED",
     "G5": "NOT STARTED",
     "G6": "NOT STARTED",
-    "G7": "NOT STARTED"
+    "G7": "NOT STARTED",
+    "G8": "NOT STARTED"
   },
   "openIssues": [],
   "nextTaskPrerequisites": ""

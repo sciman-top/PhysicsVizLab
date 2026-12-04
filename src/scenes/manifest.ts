@@ -1,5 +1,6 @@
 import rheostatScene from '../../scenes/electricity/rheostat/scene.json';
 import jouleScene from '../../scenes/electricity/joule/scene.json';
+import dcMotorScene from '../../scenes/electricity/dc-motor/scene.json';
 import shotPlanData from '../../storyboard/shots.json';
 import type { EasingName } from '../domain/easing';
 
@@ -50,6 +51,7 @@ export type SceneManifest = {
 
 export const rheostatManifest = rheostatScene as SceneManifest;
 export const jouleManifest = jouleScene as SceneManifest;
+export const dcMotorManifest = dcMotorScene as SceneManifest;
 
 export const SCENE_IDS = ['rheostat', 'joule', 'dc-motor'] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
@@ -62,8 +64,16 @@ export type ShotSpec = {
   durationSeconds: number;
   rationale: string;
   camera: string;
-  motion: { expected: boolean; minUniqueFrames: number };
+  motion: {
+    expected: boolean;
+    minUniqueFrames: number;
+    minUniqueFrameRatio?: number;
+    maxConsecutiveDuplicateFrames?: number;
+    pictureBand?: { minUniqueFrameRatio: number; maxIdenticalRun: number };
+    pictureBandRationale?: string;
+  };
   setup: Record<string, unknown>;
+  anchors?: Array<{ frameId: string; at: number; tolerance?: number }>;
   shots: Array<{
     id: string;
     label: string;
@@ -122,6 +132,6 @@ export const JOULE_INPUTS = {
   resistanceOhm: numberInput(jouleManifest, 'resistanceOhm'),
 } as const;
 
-/** Motor timeline length, read from the scene manifest rather than a literal. */
+/** Timeline durations, read from `storyboard/shots.json` rather than literals. */
 export const MOTOR_DURATION_SECONDS = SHOT_SPECS['dc-motor'].durationSeconds;
 export const RHEOSTAT_DURATION_SECONDS = SHOT_SPECS.rheostat.durationSeconds;

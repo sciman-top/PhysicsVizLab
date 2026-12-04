@@ -168,10 +168,7 @@
         "codec": { "type": "string", "minLength": 1 },
         "pixelFormat": { "type": "string", "minLength": 1 },
         "crf": { "type": "integer", "minimum": 0, "maximum": 51 },
-        "faststart": { "type": "boolean" },
-        "maxColors": { "type": "integer", "minimum": 2, "maximum": 256 },
-        "dither": { "type": "string", "minLength": 1 },
-        "bayerScale": { "type": "integer", "minimum": 0, "maximum": 5 }
+        "faststart": { "type": "boolean" }
       }
     },
     "gifProfile": {

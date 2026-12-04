@@ -3,6 +3,7 @@ node_modules/
 dist/
 playwright-report/
 test-results/
+coverage/
 *.tsbuildinfo
 __pycache__/
 vite.config.js
@@ -60,22 +61,9 @@ storyboard/diffs/
 # "delete the user's files" (AGENTS.md D: user originals are never destroyed).
 _external/
 
-# One-off probe scripts and screenshots from parallel working sessions. They are
-# not deliverables and were never meant to be versioned; ignoring them keeps a
-# concurrent session's scratch work from being committed by someone else's
-# "git add -A".
-deliverables/test-pose-*.png
-tools/test-poses.mjs
-tools/verify-equiv-view.mjs
-tools/verify-back-scratch.mjs
-tools/verify-offline-simulation.mjs
-tools/build-offline-deliverable.mjs
-tools/controlled-acceptance.mjs
-tools/vendor/
-
-# Single-file teaching HTML is outside this project's delivery contract (ADR-039):
-# it carries a second physics implementation, procedural geometry instead of the
-# GLB, and a CDN runtime. Kept on disk for local preview only.
+# Legacy single-file teaching HTML is outside this project's delivery contract
+# (ADR-039; ADR-042 designates the local offline revision as V3 content baseline
+# only, not a deliverable or versioned asset).
 deliverables/变阻器-*.html
 
 # The in-contract offline single-file HTML is *generated* from the canonical

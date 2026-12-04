@@ -5,7 +5,7 @@ import { useStageMetrics } from '../runtime/useStageMetrics';
 import { useTeachingClock } from '../runtime/useTeachingClock';
 import { StageFrame } from '../ui/StageFrame';
 import { useWatermark } from '../render/Watermark';
-import { MOTOR_DURATION_SECONDS, SHOT_SPECS } from './manifest';
+import { dcMotorManifest, MOTOR_DURATION_SECONDS, SHOT_SPECS } from './manifest';
 
 const MODE_LABELS: Record<MotorMode, string> = {
   basic: '无换向器',
@@ -65,7 +65,7 @@ export function MotorLesson() {
       <header className="lesson-hero">
         <div>
           <p className="eyebrow">初中物理 · 电动机</p>
-          <h1>直流电动机：电流在磁场中受到力</h1>
+          <h1>{dcMotorManifest.title}</h1>
           <p>用同一套状态观察磁场 B、电流 I、安培力 F 与转动方向，再比较自动换向和手动换接。</p>
         </div>
         <div className="hero-question">

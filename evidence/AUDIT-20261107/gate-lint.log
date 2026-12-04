@@ -1,9 +1,0 @@
-$ eslint .
-
-D:\CODE\PhysicsVizLab\tools\media\export-rheostat.mjs
-  52:7  error  'host' is assigned a value but never used  @typescript-eslint/no-unused-vars
-
-✖ 1 problem (1 error, 0 warnings)
-
-[ELIFECYCLE] Command failed with exit code 1.
-

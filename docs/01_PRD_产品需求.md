@@ -8,7 +8,7 @@
 
 ### 关键帧门禁
 
-- 每个镜头至少包含 `start`、`end` 和针对自身风险的 `contact-snap`、`occlusion`、`reversal`、`phase-change`、`param-change` 或 `explanation` 帧。
+- 每个镜头至少包含 `start`、`end` 和针对自身风险的 `boundary`、`contact-snap`、`occlusion`、`reversal`、`phase-change`、`param-change` 或 `explanation` 帧。
 - 唯一合法截图目标为 `data-testid="stage-frame"`；导航、控件和页面布局不进入关键帧或成片。
 - 批准记录绑定 PNG SHA256；改动资产、相机、标注文案或舞台比例后必须重新渲染并复审。
 - 关键帧批准通过后才可作为正式运动/镜头设计的视觉参考并批准 Animatic；探索性 Animatic 可提前生成，但关键帧未批准时 `approve-animatic` 必须拒绝。当前未声明 `anchor` 的帧在 Animatic receipt 中标为 `static-risk-reference`，用于静态构图和风险覆盖，不声称已经进入时间轴；需要精确落在时间轴上的关键帧必须在镜头合同声明 anchor，并补齐对应的状态/插值合同。
@@ -28,7 +28,7 @@
 | F11 | MP4/GIF/PNG 成品 | P0 | 帧数、时长、编码、重复导出一致 |
 | F09 | 2D/3D 视图切换 | P2 | 只有出现真实镜头需求时再做；当前四格已采用同源二维示意 |
 | F15 | 2.5D 投影 | P1 | 电动机等场景的独立解释表现 |
-| F07 | 播放、暂停、单步与预览控制 | P1 | 辅助检查同一教学时刻，不作为发布对象 |
+| F07 | 工作台预览控制（已并入 F05；原课堂全屏经 ADR-022 移出，后续课堂轨见 ADR-042） | P1 | 辅助检查同一教学时刻，不作为媒体轨发布对象 |
 | F12 | 素材与场景资源组织 | P1 | 支持关键帧、资产和媒体重建 |
 | F13 | 动画编辑 Studio | P2 | 首批场景复用需求明确后再做 |
 | F14 | AI 辅助分镜与配置 | P2 | 不绕过物理和视觉审查 |

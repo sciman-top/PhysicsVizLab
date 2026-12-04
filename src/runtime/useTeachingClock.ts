@@ -9,6 +9,7 @@ import {
   seekClock,
   setClockSpeed,
   stepClock,
+  toggleClock,
   type TeachingClockOptions,
   type TeachingClockState,
 } from './teachingClock';
@@ -65,7 +66,7 @@ export function useTeachingClock(options: TeachingClockOptions): TeachingClockAp
 
   const play = useCallback(() => setState((current) => playClock(current)), []);
   const pause = useCallback(() => setState((current) => pauseClock(current)), []);
-  const toggle = useCallback(() => setState((current) => (current.playing ? pauseClock(current) : playClock(current))), []);
+  const toggle = useCallback(() => setState((current) => toggleClock(current)), []);
   const reset = useCallback(() => setState((current) => resetClock(current)), []);
   const seek = useCallback((t: number) => setState((current) => seekClock(current, t)), []);
   const step = useCallback((deltaSeconds: number) => setState((current) => stepClock(current, deltaSeconds)), []);

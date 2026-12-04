@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const schema = JSON.parse(readFileSync(new URL('../../schemas/scene.schema.json', import.meta.url), 'utf8'));
 const manifest = JSON.parse(readFileSync(new URL('../../scenes/electricity/rheostat/scene.json', import.meta.url), 'utf8'));
+const jouleManifest = JSON.parse(readFileSync(new URL('../../scenes/electricity/joule/scene.json', import.meta.url), 'utf8'));
 const motorManifest = JSON.parse(readFileSync(new URL('../../scenes/electricity/dc-motor/scene.json', import.meta.url), 'utf8'));
 
 describe('rheostat scene manifest', () => {
@@ -14,6 +15,14 @@ describe('rheostat scene manifest', () => {
     const valid = validate(manifest);
     expect(validate.errors).toBeNull();
     expect(valid).toBe(true);
+  });
+
+  it('validates the migrated Joule manifest', () => {
+    const ajv = new Ajv2020({ allErrors: true, strict: false });
+    const validate = ajv.compile(schema);
+    expect(validate(jouleManifest)).toBe(true);
+    expect(validate.errors).toBeNull();
+    expect(jouleManifest.id).toBe('electricity.joule');
   });
 
   it('validates the migrated DC motor manifest', () => {

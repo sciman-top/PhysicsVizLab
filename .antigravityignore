@@ -1,27 +1,33 @@
-# Worktrees, temp & local runtime caches
+# Local tools, archives & runtime caches
+.tools/
+_external/
+test-results/
+playwright-report/
 .worktrees/
-.txn/
 .tmp*/
 .local/
-.snapshot-cache/
 .playwright-mcp/
-.dotnet-home/
-_external/
 
 # Build & dependency directories
 node_modules/
 dist/
 dist-offline/
-build/
-obj/
+coverage/
 
-# Python & test caches / logs / env
-.venv/
+# Generated / ignored media & storyboard caches
+storyboard/animatics/
+storyboard/diffs/
+storyboard/filmstrips/
+deliverables/electricity/**/*.mp4
+deliverables/electricity/**/*.gif
+deliverables/物理动画-离线单文件.html
+deliverables/变阻器-*.html
+*.blend1
+
+# Python caches, logs & env
 __pycache__/
 *.pyc
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
 *.log
+*.tsbuildinfo
 .env
 .env.local

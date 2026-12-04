@@ -1,3 +1,0 @@
-$ node tools/models/validate-rheostat.mjs
-[GLTF] errors=0 warnings=0 infos=0 sha256=f00eef99e7f6a6cafd117aea5f23bd007d13139f6aa06cc456c781008d2ec2ea
-[GLTF] assets: meshes=18 primitives=18 vertices=16146 materials=5 textures=0

@@ -9,7 +9,7 @@ PhysicsVizLab bundles the following runtime libraries in its production build:
 - Inter (variable, latin + greek subsets) — SIL Open Font License 1.1
 - Noto Sans SC (subset, weights 400/600/700/800) — SIL Open Font License 1.1
 
-They are used under the MIT License reproduced below.
+Runtime code packages above are used under the MIT License reproduced below; the bundled font subsets (Inter and Noto Sans SC) are licensed under the SIL Open Font License 1.1 (see the Fonts section below).
 
 ## Fonts (SIL OFL 1.1)
 
@@ -58,11 +58,10 @@ SOFTWARE.
 
 ---
 
-Development-only validation tools are not required by the classroom runtime:
+Development-only validation tools are not required by the production runtime:
 
 - Blender 4.5.9 LTS — GPL application; used as an asset authoring tool.
 - Khronos glTF Validator — Apache-2.0.
 - Playwright and Vitest — Apache-2.0 / MIT according to their package metadata.
 
-Project-authored scene source, code and generated GLB have no separately
-granted redistribution license until the repository owner records one.
+Project-authored scene source, code and generated GLB are licensed under the repository root `LICENSE` (MIT License). Third-party reference assets under `references/` remain read-only reference material and are not automatically covered by the MIT grant (see `docs/07_开源复用与许可证.md`).

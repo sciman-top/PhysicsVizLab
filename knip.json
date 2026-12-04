@@ -3,8 +3,7 @@
   "entry": [
     "index.html",
     "tests/e2e/**/*.spec.ts",
-    "tools/blender/build_rheostat.py",
-    "tools/fonts/build-subset.py",
+    "tools/media/build-offline-html.mjs",
     "tools/media/export-all.mjs",
     "tools/models/validate-rheostat.mjs",
     "tools/rebuild-integrity-manifest.mjs",

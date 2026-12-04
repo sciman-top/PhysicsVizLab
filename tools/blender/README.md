@@ -12,5 +12,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\blender\precheck.ps1
 - 推荐版本：Blender 4.5 LTS（API 稳定，支持期至 2027）。其他 4.x 可用但版本号须记入证据。
 
 ## 约定
-- 正式建模/导出脚本在 T02 中新增于此目录，命名 `export_rheostat.py`，须可从命令行复现（.blend → .glb）。
+- 正式建模/导出脚本位于本目录，命名 `build_rheostat.py`（配合 `build_rheostat.ps1`），可从命令行复现（.blend → .glb）。
 - 本目录脚本不得依赖网络；导出 GLB 的 Validator 正式结果以 glTF Validator CLI 或三点验收 harness 记录。

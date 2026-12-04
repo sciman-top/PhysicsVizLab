@@ -16,9 +16,9 @@
 
 ## 1. 关键帧
 
-- [滑动变阻器 Contact Sheet](./contact-sheets/rheostat.svg)
-- [焦耳热 Contact Sheet](./contact-sheets/joule.svg)
-- [直流电动机 Contact Sheet](./contact-sheets/dc-motor.svg)
+- 滑动变阻器 Contact Sheet：[PNG 审查图](./contact-sheets/rheostat.png)（[SVG 版式](./contact-sheets/rheostat.svg)）
+- 焦耳热 Contact Sheet：[PNG 审查图](./contact-sheets/joule.png)（[SVG 版式](./contact-sheets/joule.svg)）
+- 直流电动机 Contact Sheet：[PNG 审查图](./contact-sheets/dc-motor.png)（[SVG 版式](./contact-sheets/dc-motor.svg)）
 
 ## 1.5 锚点：哪些帧真的在成片里
 

@@ -30,7 +30,7 @@
 [STORYBOARD] anchors: 2/10 frame(s) actually shown by the "rheostat-path" film; review-only: rheo-01-start, … 
 ```
 
-当前事实（2026-11-08 实测）：rheostat 2/10、joule 3/5、dc-motor 3/6 的锚点帧真正出现在成片里。
+当前实测锚点与批准状态以 `storyboard/REVIEW.md` 及 `evidence/storyboard/*-gate.json` 回执为准，不在此处重复记账。
 
 要让某个审查帧真正进入成片，先扩展 shot 合同（多轨或多 shot 或改 `setup`），再批准——批准一个 still 与 film 不一致的帧，只会给成片背书上没画过的画面。
 
@@ -54,8 +54,10 @@ corepack pnpm typecheck
 corepack pnpm test
 corepack pnpm deadcode          # knip：未被引用的文件 / 导出 / 依赖
 corepack pnpm build
+corepack pnpm build:offline     # 同源内联单文件离线 HTML（ADR-041）
 corepack pnpm test:e2e
 corepack pnpm validate:model
+corepack pnpm verify:integrity  # 校验 references/ 只读原始资料 SHA256
 corepack pnpm fonts:check      # 画面文案变化后必须通过（字体子集覆盖当前语料）
 corepack pnpm storyboard:render
 corepack pnpm storyboard:list

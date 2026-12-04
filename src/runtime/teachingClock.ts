@@ -38,13 +38,13 @@ export type TeachingClockState = {
   atEnd: boolean;
 };
 
-export const DEFAULT_TEACHING_SPEED = 1;
+const DEFAULT_TEACHING_SPEED = 1;
 
 /**
  * Round to microsecond resolution so a rebuild from a serialised `t` is
  * bit-identical instead of accumulating float noise across seeks.
  */
-export function quantizeTime(t: number): number {
+function quantizeTime(t: number): number {
   return Math.round(t * 1e6) / 1e6;
 }
 
