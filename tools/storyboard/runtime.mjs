@@ -86,7 +86,7 @@ export function loadShotPlan() {
 }
 
 /** Duration of the single shot a plan scene declares, when it declares one. */
-export function singleShot(sceneSpec) {
+function singleShot(sceneSpec) {
   if (!Array.isArray(sceneSpec?.shots) || sceneSpec.shots.length !== 1) {
     throw new Error(`Scene "${sceneSpec?.label ?? '?'}" must declare exactly one shot to resolve anchors`);
   }
@@ -110,7 +110,7 @@ export function singleShot(sceneSpec) {
  * the assert reported "not published by the stage" for a frame that was showing
  * exactly the right picture. A plain object cannot be half-written.
  */
-export function readStageMetricsSource() {
+function readStageMetricsSource() {
   return (scene) => {
     const out = { __conflicts: [] };
     const published = window.__physicsvizlab_metrics?.[scene] ?? {};
@@ -583,7 +583,7 @@ export function easedShotProgress(value, durationSeconds, shots = [], easeFn = e
   return 1;
 }
 
-export async function waitForStableFrame(page) {
+async function waitForStableFrame(page) {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
 
@@ -817,7 +817,7 @@ export function resolveMetric(metrics, metric) {
   return cursor;
 }
 
-export function renderUrl(baseUrl, scene, width, height) {
+function renderUrl(baseUrl, scene, width, height) {
   const params = new URLSearchParams({
     render: '1',
     scene,

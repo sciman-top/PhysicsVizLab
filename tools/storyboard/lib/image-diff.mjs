@@ -44,7 +44,7 @@ function odiffBinary() {
  * the caption strip legitimately changes every frame: without it every pair
  * reports a difference and the number carries no signal.
  */
-export async function diffPngs(basePath, nextPath, {
+async function diffPngs(basePath, nextPath, {
   diffPath,
   threshold = 0.1,
   // Default OFF, deliberately: `--antialiasing` makes odiff skip pixels it

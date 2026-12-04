@@ -283,9 +283,12 @@ function ObserveStage({
 
         <details className="assumption-note">
           <summary>这个模型的边界</summary>
-          <p>线圈均匀密绕，忽略接触电阻和温度变化；P 连续变化只是教学简化。红色高亮不等于发热，也不代表电子速度。</p>
-          <p>三维画面中红色段的终点按“滑片能真正接触到的顶部匝位”吸附，最大偏差半匝，不影响阻值公式。</p>
-          <p>六种接法只描述“仅把所选两个端子接入电源”的单一串联回路；额外外部跳线会改变拓扑，不在本课范围内。</p>
+          {rheostatManifest.assumptions.map((item) => (
+            <p key={item}>{item}</p>
+          ))}
+          {rheostatManifest.nonInferences.map((item) => (
+            <p key={item}>{item}</p>
+          ))}
         </details>
       </aside>
     </div>

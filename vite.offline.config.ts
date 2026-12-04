@@ -1,5 +1,5 @@
 import { mergeConfig, type UserConfig } from 'vite';
-import baseConfig from './vite.config';
+import baseConfig from './vite.config.ts';
 
 /**
  * Single-file offline build (ADR-041).
@@ -19,6 +19,6 @@ export default mergeConfig(baseConfig, {
   build: {
     outDir: 'dist-offline',
     assetsInlineLimit: 100_000_000,
-    rollupOptions: { output: { inlineDynamicImports: true } },
+    rolldownOptions: { output: { codeSplitting: false } },
   },
 } satisfies UserConfig);

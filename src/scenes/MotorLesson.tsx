@@ -149,7 +149,12 @@ export function MotorLesson() {
 
           <details className="assumption-note" open>
             <summary>模型边界</summary>
-            <p>这是教学用转动近似：线圈受力、反电动势、粘滞摩擦和库仑摩擦由确定性状态模型计算。无换向器会在某一姿态停转；手动换接只响应按钮；有换向器在中性区短暂断流。</p>
+            {dcMotorManifest.assumptions.map((item) => (
+              <p key={item}>{item}</p>
+            ))}
+            {dcMotorManifest.nonInferences.map((item) => (
+              <p key={item}>{item}</p>
+            ))}
           </details>
         </aside>
       </section>

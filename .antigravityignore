@@ -1,5 +1,6 @@
 # Local tools, archives & runtime caches
 .tools/
+.zcode/
 _external/
 test-results/
 playwright-report/

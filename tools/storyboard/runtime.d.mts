@@ -27,7 +27,6 @@ export function easedShotProgress(
 ): number;
 
 export function sampleNormalizedProgress(index: number, frameCount: number, endpointPolicy?: string): number;
-export function renderUrl(baseUrl: string, scene: string, width: number, height: number): string;
 
 /** State a scene publishes through `publishStageMetrics`, keyed by metric name. */
 export type StageMetrics = Record<string, unknown>;

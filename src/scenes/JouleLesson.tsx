@@ -179,8 +179,12 @@ export function JouleLesson() {
           </p>
           <details className="assumption-note">
             <summary>科学表述边界</summary>
-            <p>粒子闪光和颜色只是 S1/S2 视觉隐喻，并非电子散射的数值模拟。画面中的相对趋势不是热量 Q 的测量值。</p>
-            <p>离子振动的振幅随 Q 增大，电子漂移速度随 I 增大（漂移速度与 R 无关）；两者是不同的依赖关系，不可互相替代。</p>
+            {jouleManifest.assumptions.map((item) => (
+              <p key={item}>{item}</p>
+            ))}
+            {jouleManifest.nonInferences.map((item) => (
+              <p key={item}>{item}</p>
+            ))}
           </details>
         </aside>
       </section>
