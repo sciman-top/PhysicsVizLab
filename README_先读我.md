@@ -1,8 +1,8 @@
 # PhysicsVizLab · 物理动画设计制作实验室
 
-当前版本：`0.9.1`（2026-12-04）
+当前版本：`0.9.2`（2026-12-05）
 
-**核心定位**：面向物理内容作者与技术型动画制作者的代码/合同驱动初中物理动画设计、制作、渲染与优化管线；教师和学科专家参与科学与视觉评审。正式交付采用双形态同源 HTML（多文件 `dist/` + 单文件离线版 `pnpm build:offline`，ADR-041）与独立课堂交互发布轨道（ADR-042，课堂设备实测独立验收、不阻断媒体制作主链）。
+**核心定位**：面向物理内容作者与技术型动画制作者的代码/合同驱动初中物理动画设计、制作、渲染与优化管线；教师和学科专家参与科学与视觉评审。正式交付采用同源多形态 HTML（多文件 `dist/` + 离线单文件四变体：全量 3D / 轻量无 3D / 极简无 3D / 单场景定向，ADR-041/043）与独立课堂交互发布轨道（ADR-042，课堂设备实测独立验收、不阻断媒体制作主链）。
 
 ## 当前动画资产
 
@@ -54,7 +54,10 @@ corepack pnpm typecheck
 corepack pnpm test
 corepack pnpm deadcode          # knip：未被引用的文件 / 导出 / 依赖
 corepack pnpm build
-corepack pnpm build:offline     # 同源内联单文件离线 HTML（ADR-041）
+corepack pnpm build:offline            # 同源内联单文件离线 HTML（含 3D，ADR-041）
+corepack pnpm build:offline:lite       # 轻量无 3D 离线单文件（零 Three.js/GLB + 自托管字体，ADR-043）
+corepack pnpm build:offline:ultra-lite # 极简无 3D 离线单文件（~317 KiB，零 3D/GLB/WOFF2，ADR-043）
+# 单场景定向离线构建示例：node tools/media/build-offline-html.mjs --scene joule --ultra-lite
 corepack pnpm test:e2e
 corepack pnpm validate:model
 corepack pnpm verify:integrity  # 校验 references/ 只读原始资料 SHA256

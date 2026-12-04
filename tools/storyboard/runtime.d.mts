@@ -9,9 +9,37 @@
  */
 import type { EasingName } from '../../src/domain/easing';
 
+export type TrackKeyframe = {
+  at: number;
+  value: number;
+  easing?: EasingName;
+};
+
 export type ShotSpec = {
+  id?: string;
   durationSeconds: number;
   easing: string;
+  setupOverride?: Record<string, unknown>;
+  tracks?: Record<string, readonly TrackKeyframe[]>;
+};
+
+export function evaluateTrack(
+  keyframes: readonly TrackKeyframe[],
+  localProgress: number,
+  easeFn?: (name: EasingName, value: number) => number,
+): number;
+
+export function evaluateTimelineAt(
+  sceneSpec: { durationSeconds: number; setup?: Record<string, unknown>; shots?: readonly ShotSpec[] },
+  value: number,
+  easeFn?: (name: EasingName, value: number) => number,
+): {
+  shotId: string | null;
+  shotIndex: number;
+  localProgress: number;
+  easedProgress: number;
+  params: Record<string, unknown>;
+  hasDynamicTracks: boolean;
 };
 
 /**

@@ -191,19 +191,26 @@ async function exportScene(browser, baseUrl, scene) {
     band = await measurePictureBand(page);
     for (let index = 0; index < frameCount; index += 1) {
       const progress = sampleNormalizedProgress(index, frameCount, plan.sampling.endpointPolicy);
-      // Use the shared seek helper. This loop used to inline its own 4-decimal
-      // conversion, which bypassed the step-aware rounding in runtime.mjs and
-      // failed with "Malformed value" on frame 1 (1/149 = 0.0067 is not a
-      // multiple of the rheostat slider's 0.001 step).
-      await setNormalizedProgress(page, scene, progress, sceneSpec.durationSeconds, sceneSpec.shots);
+      // Director protocol drives exact floating-point instants (no HTML range
+      // input step quantization jitter at 30 fps) and evaluates multi-shot tracks.
+      await setNormalizedProgress(page, scene, progress, sceneSpec.durationSeconds, sceneSpec.shots, {
+        quantizeToLegacyStep: false,
+        sceneSpec,
+      });
       await captureStage(page, join(frameDir, `frame_${String(index).padStart(4, '0')}.png`), width, height);
     }
 
     const repeatPath = join(sceneRoot, 'repeat-frame.png');
     const middleIndex = Math.floor((frameCount - 1) / 2);
     const middleProgress = sampleNormalizedProgress(middleIndex, frameCount, plan.sampling.endpointPolicy);
-    await setNormalizedProgress(page, scene, 0.9, sceneSpec.durationSeconds, sceneSpec.shots);
-    await setNormalizedProgress(page, scene, middleProgress, sceneSpec.durationSeconds, sceneSpec.shots);
+    await setNormalizedProgress(page, scene, 0.9, sceneSpec.durationSeconds, sceneSpec.shots, {
+      quantizeToLegacyStep: false,
+      sceneSpec,
+    });
+    await setNormalizedProgress(page, scene, middleProgress, sceneSpec.durationSeconds, sceneSpec.shots, {
+      quantizeToLegacyStep: false,
+      sceneSpec,
+    });
     await captureStage(page, repeatPath, width, height);
   } finally {
     await page.close();

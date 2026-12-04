@@ -50,6 +50,8 @@ type Runtime = {
   slider: Object3D | null;
   model: Object3D | null;
   raf: number;
+  renderNow: () => void;
+  requestRender: () => void;
 };
 
 const config: HelixConfig = {
@@ -436,8 +438,73 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
       slider: null,
       model: null,
       raf: 0,
+      renderNow: () => {},
+      requestRender: () => {},
     };
     stateRef.current = runtime;
+
+    // On-demand rendering (ADR-043 / Three.js official best practice):
+    // Only render when scene state, viewport size, or OrbitControls damping
+    // changes; drop to 0% GPU/rAF overhead once the camera settles.
+    const lastCameraPos = new Vector3().copy(camera.position);
+    const lastTargetPos = new Vector3().copy(controls.target);
+    let dragging = false;
+    let inTick = false;
+    let dampingFrames = 0;
+
+    const renderNow = () => {
+      if (!stateRef.current || !runtime.model) return;
+      renderer.render(scene, camera);
+      lastCameraPos.copy(camera.position);
+      lastTargetPos.copy(controls.target);
+    };
+
+    const tickOnDemand = () => {
+      runtime.raf = 0;
+      if (!stateRef.current || !runtime.model) return;
+      inTick = true;
+      controls.update();
+      inTick = false;
+      renderer.render(scene, camera);
+      const moved =
+        camera.position.distanceToSquared(lastCameraPos) > 1e-7
+        || controls.target.distanceToSquared(lastTargetPos) > 1e-7;
+      lastCameraPos.copy(camera.position);
+      lastTargetPos.copy(controls.target);
+      if (dragging) {
+        dampingFrames = 0;
+        runtime.raf = requestAnimationFrame(tickOnDemand);
+      } else if (moved && dampingFrames < 90) {
+        dampingFrames += 1;
+        runtime.raf = requestAnimationFrame(tickOnDemand);
+      } else {
+        dampingFrames = 0;
+      }
+    };
+
+    const requestRender = () => {
+      if (inTick || !stateRef.current || !runtime.model) return;
+      if (!runtime.raf) {
+        runtime.raf = requestAnimationFrame(tickOnDemand);
+      }
+    };
+
+    runtime.renderNow = renderNow;
+    runtime.requestRender = requestRender;
+
+    const onControlStart = () => {
+      dragging = true;
+      dampingFrames = 0;
+      requestRender();
+    };
+    const onControlEnd = () => {
+      dragging = false;
+      requestRender();
+    };
+    controls.addEventListener('change', requestRender);
+    controls.addEventListener('start', onControlStart);
+    controls.addEventListener('end', onControlEnd);
+
     setActiveSegment(runtime, latestRef.current.sliderP, latestRef.current.activeSegment);
 
     const resize = () => {
@@ -446,6 +513,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      renderNow();
     };
     const onContextLost = (event: Event) => {
       event.preventDefault();
@@ -455,13 +523,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
     const onContextRestored = () => {
       host.dataset.contextLost = 'false';
       statusRef.current('WebGL2 READY · context restored');
-    };
-
-    const animate = () => {
-      if (!stateRef.current) return;
-      runtime.controls.update();
-      renderer.render(scene, camera);
-      runtime.raf = requestAnimationFrame(animate);
+      renderNow();
     };
 
     resize();
@@ -594,10 +656,11 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
         host.dataset.modelName = gltf.scene.name;
         host.dataset.meshCount = String(meshes);
         statusRef.current(`WebGL2 READY · GLB ${meshes} meshes`);
-        animate();
+        renderNow();
 
         requestAnimationFrame(() => {
           if (cancelled) return;
+          renderNow();
           const evidence = sampleDrawnEvidence(renderer);
           host.dataset.drawnSampleCount = String(evidence.drawnSamples);
           host.dataset.evidenceSampleTotal = String(evidence.sampleCount);
@@ -619,6 +682,9 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('webglcontextrestored', onContextRestored);
       hostResizeObserver.disconnect();
+      controls.removeEventListener('change', requestRender);
+      controls.removeEventListener('start', onControlStart);
+      controls.removeEventListener('end', onControlEnd);
       controls.dispose();
       if (runtime.raf) cancelAnimationFrame(runtime.raf);
       disposeObject(scene);
@@ -637,12 +703,14 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
     if (!runtime) return;
     setSlider(runtime, sliderP);
     setActiveSegment(runtime, sliderP, activeSegment);
+    runtime.renderNow();
   }, [activeSegment, sliderP]);
 
   useEffect(() => {
     const runtime = stateRef.current;
     if (!runtime) return;
     setTracker(runtime, sliderP, activeSegment, pathProgress, trackerMode);
+    runtime.renderNow();
     const host = hostRef.current;
     if (host) {
       host.dataset.pathProgress = pathProgress.toFixed(3);
@@ -654,6 +722,7 @@ export function HelixCanvas({ sliderP, activeSegment, pathProgress, trackerMode,
     const runtime = stateRef.current;
     if (!runtime) return;
     setXray(runtime, xray);
+    runtime.renderNow();
     const host = hostRef.current;
     if (host) host.dataset.xray = String(xray);
   }, [xray]);

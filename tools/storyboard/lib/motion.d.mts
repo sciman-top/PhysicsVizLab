@@ -45,4 +45,5 @@ export function assertPictureBandMotion(
   label: string,
   motion: SceneMotion,
   stats: PictureBandStats,
+  rateContext?: { fps?: number; baselineFps?: number },
 ): void;

@@ -2,6 +2,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  FONT_FAMILY_CJK as NOOP_CJK,
+  FONT_FAMILY_SANS as NOOP_SANS,
+  ensureFontsReady as noopEnsureFontsReady,
+} from './fonts-noop';
 
 const ROOT = resolve(__dirname, '..', '..');
 const FONT_DIR = join(ROOT, 'src', 'design', 'fonts');
@@ -76,5 +81,11 @@ describe('self-hosted film fonts', () => {
   it('never references a remote font host', () => {
     const css = readFileSync(join(FONT_DIR, 'fonts.css'), 'utf8');
     expect(css).not.toMatch(/https?:\/\//);
+  });
+
+  it('keeps the ultra-lite system-font stub API aligned with fonts.ts', async () => {
+    expect(NOOP_SANS.length).toBeGreaterThan(0);
+    expect(NOOP_CJK.length).toBeGreaterThan(0);
+    await expect(noopEnsureFontsReady('测试')).resolves.toBeUndefined();
   });
 });

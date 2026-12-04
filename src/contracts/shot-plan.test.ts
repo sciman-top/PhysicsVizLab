@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
+import { evaluateTimelineAt, evaluateTrack } from '../../tools/storyboard/runtime.mjs';
 
 function json(path: string) {
   return JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -72,5 +73,50 @@ describe('animation production contracts', () => {
         if (frame.anchor) expect(shotIdSet.has(frame.anchor.shotId)).toBe(true);
       }
     }
+  });
+
+  it('supports multi-shot timelines with setupOverride and keyframed parameter tracks', () => {
+    const multiShotScene = {
+      durationSeconds: 10,
+      setup: { connection: 'A+C', sliderP: 0.2, pathProgress: 0, powered: false },
+      shots: [
+        {
+          id: 'shot-ac-slide',
+          label: 'A+C 滑片右移',
+          durationSeconds: 6,
+          easing: 'linear',
+          tracks: {
+            sliderP: [
+              { at: 0, value: 0.2 },
+              { at: 1, value: 0.8, easing: 'easeInOutQuad' as const },
+            ],
+          },
+        },
+        {
+          id: 'shot-bc-compare',
+          label: 'B+C 对照',
+          durationSeconds: 4,
+          easing: 'easeOutQuad',
+          setupOverride: { connection: 'B+C', sliderP: 0.5 },
+        },
+      ],
+    };
+
+    const atStart = evaluateTimelineAt(multiShotScene, 0);
+    expect(atStart.shotId).toBe('shot-ac-slide');
+    expect(atStart.params.connection).toBe('A+C');
+    expect(atStart.params.sliderP).toBeCloseTo(0.2, 6);
+    expect(atStart.hasDynamicTracks).toBe(true);
+
+    const atMidShot1 = evaluateTimelineAt(multiShotScene, 0.3);
+    expect(atMidShot1.shotId).toBe('shot-ac-slide');
+    expect(atMidShot1.params.sliderP).toBeCloseTo(0.5, 6);
+
+    const atShot2 = evaluateTimelineAt(multiShotScene, 0.8);
+    expect(atShot2.shotId).toBe('shot-bc-compare');
+    expect(atShot2.params.connection).toBe('B+C');
+    expect(atShot2.params.sliderP).toBe(0.5);
+
+    expect(evaluateTrack([{ at: 0, value: 10 }, { at: 1, value: 30 }], 0.25)).toBeCloseTo(15, 6);
   });
 });

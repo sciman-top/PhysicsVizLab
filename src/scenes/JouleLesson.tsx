@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { evaluateJoule } from '../domain/joule';
 import { JouleCanvas } from '../render/JouleCanvas';
+import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import { useTeachingClock } from '../runtime/useTeachingClock';
 import { StageFrame } from '../ui/StageFrame';
@@ -54,6 +55,39 @@ export function JouleLesson() {
     setCurrentOverride(state.currentA);
     setResistanceOverride(state.resistanceOhm);
   };
+
+  useSceneDirector('joule', {
+    getState: () => ({
+      t: clock.state.t,
+      ...(currentOverride !== null ? { currentA: currentOverride } : {}),
+      ...(resistanceOverride !== null ? { resistanceOhm: resistanceOverride } : {}),
+    }),
+    applyState: (patch) => {
+      const nextT = typeof patch.t === 'number' ? patch.t : clock.state.t;
+      if (typeof patch.t === 'number') clock.seek(patch.t);
+      const hasI = typeof patch.currentA === 'number';
+      const hasR = typeof patch.resistanceOhm === 'number';
+      if (hasI || hasR) {
+        const baseline = evaluateJoule(nextT, { seed: jouleManifest.randomSeed ?? 0, durationSeconds });
+        setCurrentOverride(hasI ? (patch.currentA as number) : baseline.currentA);
+        setResistanceOverride(hasR ? (patch.resistanceOhm as number) : baseline.resistanceOhm);
+      } else {
+        setCurrentOverride(null);
+        setResistanceOverride(null);
+      }
+    },
+    reset: () => {
+      clock.reset();
+      setCurrentOverride(null);
+      setResistanceOverride(null);
+    },
+    setNormalizedProgress: (progress) => {
+      clock.seek(progress * durationSeconds);
+    },
+    getReadyStatus: () => ({ ready: true, detail: 'canvas2d-ready' }),
+    togglePlay: () => clock.toggle(),
+    stepClock: (deltaSeconds) => clock.step(deltaSeconds),
+  });
 
   return (
     <article className="lesson-page">

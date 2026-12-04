@@ -92,4 +92,31 @@ describe('picture-band motion gate', () => {
     expect(measured.longestIdenticalRun).toBe(3);
     expect(measured.identicalFrames).toBe(4);
   });
+
+  it('scales contiguous run tolerance proportionally when rendering at higher media fps', () => {
+    // At 30 fps vs 12 fps animatic baseline (2.5x), a ~65 ms helix-back
+    // occlusion naturally spans 2 adjacent frames (run = 2) while remaining
+    // shorter than a single 12 fps interval (83 ms). A 3-frame stall still fails.
+    const twoFrameOcclusion = Array.from({ length: 150 }, (_, index) =>
+      index === 44 || index === 45 ? 'occluded' : `f${index}`);
+    const rheoMotion = { ...MOTION, pictureBand: { minUniqueFrameRatio: 0.8, maxIdenticalRun: 1 } };
+    expect(() => assertPictureBandMotion('rheostat 30fps', rheoMotion, stats(twoFrameOcclusion), {
+      fps: 30,
+      baselineFps: 12,
+    })).not.toThrow();
+
+    // Same 2-frame run at 12 fps baseline still fails.
+    expect(() => assertPictureBandMotion('rheostat 12fps', rheoMotion, stats(twoFrameOcclusion), {
+      fps: 12,
+      baselineFps: 12,
+    })).toThrow(/longest run of pixel-identical picture frames is 2/);
+
+    // A 3-frame contiguous freeze still fails at 30 fps (effective limit = 2).
+    const threeFrameFreeze = Array.from({ length: 150 }, (_, index) =>
+      index >= 44 && index <= 46 ? 'frozen' : `f${index}`);
+    expect(() => assertPictureBandMotion('rheostat 30fps freeze', rheoMotion, stats(threeFrameFreeze), {
+      fps: 30,
+      baselineFps: 12,
+    })).toThrow(/longest run of pixel-identical picture frames is 3/);
+  });
 });

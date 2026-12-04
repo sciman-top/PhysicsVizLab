@@ -1,36 +1,69 @@
 /**
- * Build the offline single-file HTML deliverable (ADR-041).
+ * Build offline single-file HTML deliverables (ADR-041 / ADR-043).
  *
- * Why this exists: the delivery contract now carries two HTML forms from the
- * SAME canonical build — the multi-file dist (preview / normal web) and one
- * self-contained HTML that runs from file:// on an air-gapped classroom
- * machine. The old pre-ADR-039 single files were rejected because they carried
- * a SECOND physics implementation and procedural geometry; this pipeline has
- * no such second implementation — it inlines the very bytes `pnpm build`
- * produced, so both forms share one model, one TOPOLOGY table and one Stage.
+ * Variants built from the SAME canonical source:
+ *   1. Full 3-scene offline HTML (default):
+ *        `pnpm build:offline` -> `deliverables/物理动画-离线单文件.html`
+ *   2. Ultra-light no-3D offline HTML (`--lite`):
+ *        `pnpm build:offline:lite` -> `deliverables/物理动画-轻量无3D离线版.html`
+ *        Tree-shakes out Three.js and rheostat.glb completely; uses the
+ *        same-source 2D `RheostatLiteCanvas` plus Joule (2D) & DC Motor (2.5D).
+ *   3. Single-scene focused offline HTML (`--scene <rheostat|joule|dc-motor> [--lite]`):
+ *        `node tools/media/build-offline-html.mjs --scene joule`
+ *        Bundles only one lesson for minimal size and instant classroom launch.
  *
- * Steps: vite build (vite.offline.config.ts) → inline the emitted JS/CSS into
- * index.html → inject the dual-core `renderer: webkit` metas → self-check that
- * no asset file and no external URL survives → write the artifact and print
- * its size and SHA256 (the receipt is the console line; the artifact itself is
- * a generated deliverable and is gitignored, like the MP4/GIF media).
- *
- * Usage: `pnpm build:offline`
+ * Every variant runs from file:// with zero network requests and is machine
+ * self-checked for zero leftover asset URLs, zero external http(s) attributes,
+ * and (in --lite or 2D-only scene builds) zero Three.js WebGLRenderer residue.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { build } from 'vite';
+import { parseArgv } from '../storyboard/lib/cli.mjs';
 
-const OUT_DIR = 'dist-offline';
-const ARTIFACT = join('deliverables', '物理动画-离线单文件.html');
+const VALID_SCENES = new Set(['rheostat', 'joule', 'dc-motor']);
+const SCENE_CN = {
+  rheostat: '滑动变阻器',
+  joule: '焦耳热',
+  'dc-motor': '直流电动机',
+};
+
+const { hasFlag, flagValue } = parseArgv(process.argv.slice(2), {
+  flagsWithValue: ['--scene', '--out'],
+});
+
+const isUltraLite = hasFlag('--ultra-lite');
+const isLite = isUltraLite || hasFlag('--lite');
+const useSystemFonts = isUltraLite || hasFlag('--system-fonts');
+const onlyScene = flagValue('--scene', '');
+if (onlyScene && !VALID_SCENES.has(onlyScene)) {
+  console.error(`[OFFLINE] Unsupported --scene "${onlyScene}". Expected one of: ${[...VALID_SCENES].join(', ')}`);
+  process.exit(1);
+}
+
+const variantSlug = [onlyScene || 'all', isUltraLite ? 'ultra-lite' : isLite ? 'lite' : 'full'].join('-');
+const OUT_DIR = join('dist-offline', variantSlug);
+const suffix = isUltraLite ? '-极简无3D' : isLite ? '-轻量无3D' : '';
+const defaultArtifactName = onlyScene
+  ? `物理动画-${SCENE_CN[onlyScene]}${suffix}-离线版.html`
+  : isUltraLite
+    ? '物理动画-极简无3D离线版.html'
+    : isLite
+      ? '物理动画-轻量无3D离线版.html'
+      : '物理动画-离线单文件.html';
+const ARTIFACT = flagValue('--out', join('deliverables', defaultArtifactName));
 
 const startedAt = Date.now();
+rmSync(OUT_DIR, { recursive: true, force: true });
+
+process.env.PVL_LITE = isLite ? '1' : '0';
+process.env.PVL_SYSTEM_FONTS = useSystemFonts ? '1' : '0';
+process.env.PVL_ONLY_SCENE = onlyScene;
+process.env.PVL_OFFLINE_OUT_DIR = OUT_DIR;
+
 await build({ configFile: 'vite.offline.config.ts', logLevel: 'info' });
 
-// Everything must have been inlined by assetsInlineLimit: if a binary asset
-// still sits in assets/, the "runs with the network cable pulled" claim is
-// already broken and we stop before writing a lie to deliverables/.
 const assetsDir = join(OUT_DIR, 'assets');
 const leftovers = readdirSync(assetsDir).filter((name) => !name.endsWith('.js') && !name.endsWith('.css'));
 if (leftovers.length > 0) {
@@ -41,11 +74,6 @@ if (leftovers.length > 0) {
 
 let html = readFileSync(join(OUT_DIR, 'index.html'), 'utf-8');
 
-// Inlining replaces attribute references with the file contents. Replacer
-// FUNCTIONS (not template strings) are mandatory: minified bundles contain
-// `$&`-style sequences that String.replace would treat as patterns, and
-// `</script>` inside the bundle would close the tag early — the classic
-// escape for that is `<\/script>`, which parses back to the same string.
 const inlineFor = (dir) => (tag) => {
   const file = join(OUT_DIR, dir, tag);
   return readFileSync(file, 'utf-8');
@@ -53,29 +81,21 @@ const inlineFor = (dir) => (tag) => {
 
 html = html.replace(
   /<link rel="stylesheet"[^>]*href="\.\/assets\/([^"]+\.css)"[^>]*>/g,
-  (match, file) => `<style>\n${inlineFor('assets')(file).replace(/<\/style/gi, '<\\/style')}\n</style>`,
+  (_match, file) => `<style>\n${inlineFor('assets')(file).replace(/<\/style/gi, '<\\/style')}\n</style>`,
 );
 
 html = html.replace(
   /<script type="module"[^>]*src="\.\/assets\/([^"]+\.js)"[^>]*><\/script>/g,
-  (match, file) => `<script type="module">\n${inlineFor('assets')(file).replace(/<\/script/gi, '<\\/script')}\n</script>`,
+  (_match, file) => `<script type="module">\n${inlineFor('assets')(file).replace(/<\/script/gi, '<\\/script')}\n</script>`,
 );
 
-// All chunks are folded into one (inlineDynamicImports), so these prefetch
-// hints reference nothing and must not survive into the artifact.
 html = html.replace(/<link rel="modulepreload"[^>]*>\n?/g, '');
 
-// Dual-core browsers (Qihoo/QQ/360) otherwise fall back to their IE engine on
-// file:// pages — the user-set delivery spec's requirement №3.
 const WEBKIT_METAS = `    <meta name="renderer" content="webkit" />
     <meta name="force-rendering" content="webkit" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />`;
 html = html.replace(/(<meta charset="UTF-8" \/>)/, `$1\n${WEBKIT_METAS}`);
 
-// Self-check: the artifact may reference no asset files and no external URLs
-// in attribute position. URLs inside code comments (license headers) do not
-// fetch anything and are fine — the e2e gate proves the stronger claim by
-// actually loading the file with the network routes aborting everything.
 const attributeUrlPatterns = [
   [/=\s*["']https?:\/\//gi, 'external http(s) attribute'],
   [/=\s*["']\.\/assets\//gi, 'leftover asset reference'],
@@ -93,8 +113,29 @@ if (/<script type="module" src=/.test(html) || /<link rel="stylesheet"/.test(htm
   process.exit(1);
 }
 
+const expectsNo3D = isLite || onlyScene === 'joule' || onlyScene === 'dc-motor';
+if (expectsNo3D) {
+  if (
+    html.includes('WebGLRenderer')
+    || html.includes('Rheostat_GLB')
+    || html.includes('data:model/gltf-binary')
+    || html.includes('data:application/octet-stream')
+  ) {
+    console.error('[OFFLINE] self-check failed: no-3D lite/2D artifact unexpectedly bundled Three.js or GLB bytes.');
+    process.exit(1);
+  }
+}
+if (useSystemFonts && html.includes('data:font/woff2')) {
+  console.error('[OFFLINE] self-check failed: --ultra-lite / --system-fonts artifact unexpectedly inlined WOFF2 fonts.');
+  process.exit(1);
+}
+
+mkdirSync(join(ARTIFACT, '..'), { recursive: true });
 writeFileSync(ARTIFACT, html, 'utf-8');
 const bytes = Buffer.byteLength(html, 'utf-8');
 const sha256 = createHash('sha256').update(html, 'utf-8').digest('hex');
 console.log(`[OFFLINE] ${ARTIFACT}`);
-console.log(`[OFFLINE] ${(bytes / 1024 / 1024).toFixed(2)} MB · sha256 ${sha256.slice(0, 16)}… · built in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
+console.log(
+  `[OFFLINE] variant=${variantSlug} · ${(bytes / 1024 / 1024).toFixed(2)} MB (${Math.round(bytes / 1024)} KiB) · `
+  + `sha256 ${sha256.slice(0, 16)}… · built in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`,
+);

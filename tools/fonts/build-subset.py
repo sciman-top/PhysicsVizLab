@@ -84,6 +84,7 @@ CANVAS_TEXT_FILES = (
     "src/render/JouleCanvas.tsx",
     "src/render/MotorCanvas.tsx",
     "src/render/HelixCanvas.tsx",
+    "src/render/RheostatLiteCanvas.tsx",
     "src/render/helix.ts",
     "src/domain/joule.ts",
     "src/domain/rheostat.ts",
@@ -95,16 +96,14 @@ CANVAS_TEXT_FILES = (
 
 # Everything else that carries captions the canvas receives as data.
 #
-# `storyboard/*.md` matters as much as the JSON: the reviewer's checklist
-# (`expect`) and the shot plan's rationale are written in the same words the
-# frames print. If a caption is reworded in a `.md` review note before the
-# renderer's literal is updated, the subset must still cover it — otherwise the
-# next render paints tofu and `fonts:check` says nothing.
+# Pure Markdown review notes (`storyboard/*.md`) are excluded (ADR-043): they
+# are prose for human reviewers and are never painted into a Stage frame;
+# including them inflated the four Noto Sans SC WOFF2 subsets by >120 KiB and
+# caused false `fonts:check` failures whenever review prose changed.
 CANVAS_DATA_GLOBS = (
     "scenes/**/*.json",
     "storyboard/shots.json",
     "storyboard/*.keyframes.json",
-    "storyboard/*.md",
 )
 
 CORPUS_EXCLUDE_DIRS = ("src/design/fonts",)

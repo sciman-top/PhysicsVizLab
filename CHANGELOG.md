@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2 — 2026-12-05 · ADR-043 落账：多形态离线矩阵、Scene Director 协议与媒体链首次 RELEASED
+
+- **裁决摘要（ADR-043，补充 ADR-041/042；详情见 `docs/09`）**：① 四形态同源离线矩阵——`build:offline`（全量 3D 2.53 MB）、`build:offline:lite`（零 Three.js/GLB + 自托管字体 1.26 MB）、`build:offline:ultra-lite`（零 3D/GLB/WOFF2 317 KB）、`--scene <id>` 单场景定向版；lite 2D 渲染器消费与 3D 同一份 domain 输出，非第二物理实现。② 一核三壳：`RheostatLessonCore` 单实现 + 3D/2D 双壳，`App.tsx` render/studio/classroom 三模式（`?mode=classroom` 为 ADR-042 课堂壳），`scenes/registry.ts` 编译期树摇。③ Scene Director 协议（`src/runtime/sceneDirector.ts`）：媒体管线由 UI 中文标签驱动改为 UI 无关状态总线（同一批 React setter，非第二实现），就绪握手泛化。④ `shots.schema.json` 新增 shot 级 `setupOverride` 与关键帧 `tracks` 插值（已批准 shots.json 未动，能力备而未用）。⑤ `HelixCanvas` 按需渲染、`export:media` 三场景并发导出、跨帧率运动门禁标尺修正——30fps 鸽巢阻断解除，`release.json` 首次 `RELEASED`（证据 `evidence/T07/media-export.json`）。⑥ 字体子集语料收敛（800→707 码位）。⑦ 预留件 `src/domain/integrator.ts`（RK4/半隐式 Euler，零调用，回收条件见 ADR）与新增 CI（`.github/workflows/ci.yml`）。
+- **收口与清理（本版文档切片）**：工作区约 1100 行未提交改动此前自称"ADR-043"但决策记录缺失，本版补写 ADR-043 正文并同步 deliverables/README（四形态产物表）、docs/06（T12 任务书登记）。V3 内容冻结基准 `变阻器-滑动变阻器教学动画-最终正式版.html`（SHA-256 核对一致）归档至 `_external/deliverables-archive/v3-baseline-20261205/`；删除磁盘残留 `dist-offline/joule-ultra-lite/`、`tools/fonts/__pycache__/`、`_external/cleanup-20261205/ft5.log`。建 `tasks/T12_变阻器V3视觉重构与课堂交互.md`（NOT STARTED，证据落 `evidence/T12/`）。
+- **验证（收口后实测）**：`lint` 0、`typecheck` 0、`test` 220/220（21 文件）、`deadcode` 0、`test:e2e` 11/11（含 lite/ultra-lite 三变体 file:// 与零外网断言）、`build:offline:lite` 1.26 MB / `build:offline:ultra-lite` 317 KB 自检通过、`fonts:check` 707 码位 current、`storyboard:check` / `storyboard:animatic:check` exit 0（批准回执为准）。
+
 ## 0.9.1 — 2026-12-04 · 滑动变阻器 V3 升级合同：基线翻转、独立课堂轨与连续导电杆（ADR-042）+ 第二轮独立评审修订
 
 - **裁决摘要（ADR-042，修订 ADR-033 第 2 项、补充 ADR-041；详情见 `docs/09`）**：作者现用课件 `deliverables/变阻器-滑动变阻器教学动画-最终正式版.html`（本机忽略资产，SHA-256 `9D266797…672CD7`，即归档的"最终交付-13"离线版）成为 V3 的内容/6 模式/8 步组装/两类四格/中文文案**冻结验收基准**，在仓库内重建视觉层；课堂交互发布为与媒体轨并行的**独立轨道**（缺一体机实测只阻断对应机型声明）。结构改判：`Upper_Rod` 恢复为一根连续导电杆，修复随 V3 首个切片落地，本版未改运行代码与资产。

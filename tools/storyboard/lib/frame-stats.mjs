@@ -21,8 +21,23 @@ export function frameStats(frameHashes) {
   };
 }
 
+/**
+ * Scale a contiguous-duplicate frame limit declared at `baselineFps` (typically
+ * the 12 fps animatic profile) to a higher capture rate (e.g. 30 fps media) so
+ * that the same physical occlusion duration (~65 ms behind the helix winding)
+ * is measured with the same temporal tolerance instead of failing solely
+ * because the sampling interval shrank from 83 ms to 33 ms.
+ */
+export function scaleRunLimitForFps(limit, fps, baselineFps) {
+  if (!Number.isFinite(limit)) return limit;
+  if (!Number.isFinite(fps) || !Number.isFinite(baselineFps) || baselineFps <= 0 || fps <= baselineFps) {
+    return limit;
+  }
+  return Math.max(limit, Math.floor((limit * fps) / baselineFps));
+}
+
 /** docs/05 G5: quantised alarm for frozen or stuck shots, in addition to human review. */
-export function assertMotionExpectations(label, sceneSpec, stats) {
+export function assertMotionExpectations(label, sceneSpec, stats, { fps, baselineFps } = {}) {
   const motion = sceneSpec.motion;
   if (!motion?.expected) return;
   if (stats.uniqueFrameCount < motion.minUniqueFrames) {
@@ -31,9 +46,10 @@ export function assertMotionExpectations(label, sceneSpec, stats) {
   if (stats.uniqueFrameRatio < motion.minUniqueFrameRatio) {
     throw new Error(`${label}: unique frame ratio ${stats.uniqueFrameRatio.toFixed(3)} is below ${motion.minUniqueFrameRatio}`);
   }
-  if (stats.maxConsecutiveDuplicateFrames > motion.maxConsecutiveDuplicateFrames) {
+  const effectiveMaxDuplicates = scaleRunLimitForFps(motion.maxConsecutiveDuplicateFrames, fps, baselineFps);
+  if (stats.maxConsecutiveDuplicateFrames > effectiveMaxDuplicates) {
     throw new Error(
-      `${label}: max consecutive duplicate frames ${stats.maxConsecutiveDuplicateFrames} exceeds ${motion.maxConsecutiveDuplicateFrames}`,
+      `${label}: max consecutive duplicate frames ${stats.maxConsecutiveDuplicateFrames} exceeds ${effectiveMaxDuplicates}`,
     );
   }
 }

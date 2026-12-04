@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { scaleRunLimitForFps } from './frame-stats.mjs';
 import { run } from './subprocess.mjs';
 
 /**
@@ -110,12 +111,13 @@ export function identicalRunLengths(hashes) {
  * `maxIdenticalRun` (a *contiguous* freeze is a defect; an isolated repeated
  * occlusion state is not) plus a scene-declared ratio floor.
  */
-export function assertPictureBandMotion(label, motion, stats) {
+export function assertPictureBandMotion(label, motion, stats, { fps, baselineFps } = {}) {
   if (!motion?.expected) return;
   const band = motion.pictureBand ?? {};
   const minFrames = band.minUniqueFrames ?? motion.minUniqueFrames ?? 2;
   const minRatio = band.minUniqueFrameRatio ?? motion.minUniqueFrameRatio ?? 0.9;
-  const maxRun = band.maxIdenticalRun ?? motion.maxConsecutiveDuplicateFrames ?? 1;
+  const rawMaxRun = band.maxIdenticalRun ?? motion.maxConsecutiveDuplicateFrames ?? 1;
+  const maxRun = scaleRunLimitForFps(rawMaxRun, fps, baselineFps);
   if (!Number.isFinite(minFrames) || !Number.isFinite(minRatio) || !Number.isFinite(maxRun)) {
     throw new Error(`${label}: motion.expected is true but the thresholds are missing or not finite`);
   }

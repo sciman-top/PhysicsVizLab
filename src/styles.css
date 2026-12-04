@@ -131,6 +131,109 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
   font-size: 0.9rem;
 }
 
+.shell-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.shell-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: #06231b;
+  background: var(--accent);
+}
+
+/* Studio-only 8% safe-area inspection guide (never shown in render-only mode). */
+.show-safe-area .stage-frame::after {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border: 1.5px dashed rgba(92, 224, 178, 0.72);
+  pointer-events: none;
+  z-index: 25;
+}
+
+/* Studio state snapshot drawer (docs/10 serializable state import/export). */
+.snapshot-panel {
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(10, 23, 39, 0.94);
+  display: grid;
+  gap: 10px;
+}
+
+.snapshot-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.snapshot-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.snapshot-panel textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #35506d;
+  border-radius: 10px;
+  background: #07111e;
+  color: #d8e8f8;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.84rem;
+  resize: vertical;
+}
+
+.snapshot-status {
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+
+/* Independent classroom shell (ADR-042 / ADR-043): maximize stage area, hide
+   editorial hero chrome, and allow collapsing the control drawer. */
+.classroom-shell {
+  width: min(1760px, 100%);
+  padding: 10px clamp(12px, 2vw, 24px) 24px;
+}
+
+.classroom-shell .topbar {
+  margin-bottom: 14px;
+}
+
+.classroom-shell .lesson-hero,
+.classroom-shell .lesson-footer {
+  display: none;
+}
+
+.classroom-shell .lesson-steps {
+  margin-bottom: 12px;
+  padding: 6px;
+}
+
+.classroom-shell .lesson-grid,
+.classroom-shell .joule-layout,
+.classroom-shell .motor-layout {
+  grid-template-columns: minmax(0, 2.25fr) minmax(300px, 0.75fr);
+  gap: 14px;
+}
+
+.classroom-shell.controls-collapsed .lesson-grid,
+.classroom-shell.controls-collapsed .joule-layout,
+.classroom-shell.controls-collapsed .motor-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.classroom-shell.controls-collapsed .control-card {
+  display: none;
+}
+
 .lesson-page { animation: reveal 260ms ease-out; }
 .scene-loading {
   min-height: 56vh;

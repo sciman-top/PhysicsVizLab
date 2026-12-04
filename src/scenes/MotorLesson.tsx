@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MotorCanvas } from '../render/MotorCanvas';
 import { evaluateMotor, type MotorMode } from '../domain/dc-motor';
+import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import { useTeachingClock } from '../runtime/useTeachingClock';
 import { StageFrame } from '../ui/StageFrame';
@@ -59,6 +60,53 @@ export function MotorLesson() {
     apply();
     clock.reset();
   };
+
+  useSceneDirector('dc-motor', {
+    getState: () => ({
+      timeSeconds: clock.state.t,
+      mode,
+      reverseMagnetic,
+      reversePower,
+      manualSwap,
+      showB,
+      showI,
+      showF,
+    }),
+    applyState: (patch) => {
+      const nextMode = (patch.mode as MotorMode | undefined) ?? mode;
+      if (patch.mode !== undefined) {
+        setMode(nextMode);
+        if (nextMode !== 'manual_swap') setManualSwap(false);
+      }
+      if (patch.manualSwap !== undefined) {
+        if (patch.manualSwap === true && nextMode !== 'manual_swap') {
+          throw new Error('Declared manualSwap=true cannot be applied outside mode "manual_swap"');
+        }
+        setManualSwap(Boolean(patch.manualSwap));
+      }
+      if (patch.showB !== undefined) setShowB(Boolean(patch.showB));
+      if (patch.showI !== undefined) setShowI(Boolean(patch.showI));
+      if (patch.showF !== undefined) setShowF(Boolean(patch.showF));
+      if (patch.reverseMagnetic !== undefined) setReverseMagnetic(Boolean(patch.reverseMagnetic));
+      if (patch.reversePower !== undefined) setReversePower(Boolean(patch.reversePower));
+      if (typeof patch.timeSeconds === 'number') {
+        clock.seek(patch.timeSeconds);
+      } else if (
+        patch.mode !== undefined
+        || patch.reverseMagnetic !== undefined
+        || patch.reversePower !== undefined
+      ) {
+        clock.reset();
+      }
+    },
+    reset,
+    setNormalizedProgress: (progress) => {
+      clock.seek(progress * MOTOR_DURATION_SECONDS);
+    },
+    getReadyStatus: () => ({ ready: true, detail: 'canvas2d-ready' }),
+    togglePlay: () => clock.toggle(),
+    stepClock: (deltaSeconds) => clock.step(deltaSeconds),
+  });
 
   return (
     <article className="lesson-page">

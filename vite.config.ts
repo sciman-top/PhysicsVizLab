@@ -2,5 +2,13 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 // base:'./' keeps Stage assets addressable from a local static build and from
-// the production capture server; classroom packaging is outside this entry.
-export default defineConfig({ base: './', plugins: [react()] });
+// the production capture server; compile-time flags default to the full 3-scene
+// build with real 3D WebGL2.
+export default defineConfig({
+  base: './',
+  plugins: [react()],
+  define: {
+    __PVL_LITE__: JSON.stringify(false),
+    __PVL_ONLY_SCENE__: JSON.stringify(null),
+  },
+});

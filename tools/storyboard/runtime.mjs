@@ -85,10 +85,18 @@ export function loadShotPlan() {
   return plan;
 }
 
-/** Duration of the single shot a plan scene declares, when it declares one. */
-function singleShot(sceneSpec) {
-  if (!Array.isArray(sceneSpec?.shots) || sceneSpec.shots.length !== 1) {
-    throw new Error(`Scene "${sceneSpec?.label ?? '?'}" must declare exactly one shot to resolve anchors`);
+/** Resolve the active shot (supports both single-shot and multi-shot plans). */
+function resolveShotForAnchor(sceneSpec, frame) {
+  if (!Array.isArray(sceneSpec?.shots) || sceneSpec.shots.length === 0) {
+    throw new Error(`Scene "${sceneSpec?.label ?? '?'}" must declare at least one shot to resolve anchors`);
+  }
+  const wantedId = frame?.anchor?.shotId;
+  if (wantedId) {
+    const matched = sceneSpec.shots.find((shot) => shot.id === wantedId);
+    if (!matched) {
+      throw new Error(`Scene "${sceneSpec?.label ?? '?'}" does not declare anchored shot "${wantedId}"`);
+    }
+    return matched;
   }
   return sceneSpec.shots[0];
 }
@@ -168,7 +176,7 @@ export async function readStageMetrics(page, scene) {
  */
 export function resolveAnchors(plan, scene, board) {
   const sceneSpec = plan.scenes[scene];
-  const shot = singleShot(sceneSpec);
+  const primaryShot = resolveShotForAnchor(sceneSpec, null);
   const animatic = plan.profiles.animatic;
   const animaticFrames = Math.round(sceneSpec.durationSeconds * animatic.fps);
   const durationSeconds = sceneSpec.durationSeconds;
@@ -186,8 +194,9 @@ export function resolveAnchors(plan, scene, board) {
     if (!frame.anchor) {
       throw new Error(`${scene}/${anchor.frameId}: listed in shots.json anchors but has no anchor block in the storyboard`);
     }
+    const shot = resolveShotForAnchor(sceneSpec, frame);
     const override = frame.anchor.setupOverride ?? {};
-    const setup = { ...sceneSpec.setup, ...override };
+    const setup = { ...sceneSpec.setup, ...(shot.setupOverride ?? {}), ...override };
     const timeParam = TIME_PARAM[scene];
     const paramTime = setup[timeParam.key];
     if (typeof paramTime !== 'number') {
@@ -220,7 +229,7 @@ export function resolveAnchors(plan, scene, board) {
 
   return {
     scene,
-    shotId: shot.id,
+    shotId: primaryShot.id,
     durationSeconds,
     animaticFrames,
     resolved,
@@ -583,6 +592,97 @@ export function easedShotProgress(value, durationSeconds, shots = [], easeFn = e
   return 1;
 }
 
+/**
+ * Interpolate a single parameter track (`[{ at, value, easing? }, ...]`) at
+ * local shot progress `localProgress ∈ [0, 1]`.
+ */
+export function evaluateTrack(keyframes, localProgress, easeFn = ease) {
+  if (!Array.isArray(keyframes) || keyframes.length < 2) {
+    throw new Error('Track keyframes must contain at least 2 entries');
+  }
+  const t = Math.min(1, Math.max(0, localProgress));
+  if (t <= keyframes[0].at) return keyframes[0].value;
+  const last = keyframes[keyframes.length - 1];
+  if (t >= last.at) return last.value;
+  for (let i = 0; i < keyframes.length - 1; i += 1) {
+    const a = keyframes[i];
+    const b = keyframes[i + 1];
+    if (t >= a.at && t <= b.at) {
+      const span = b.at - a.at;
+      const seg = span > 0 ? (t - a.at) / span : 1;
+      const easingName = b.easing ?? a.easing ?? 'linear';
+      if (!EASING_NAMES.includes(easingName)) {
+        throw new Error(`Unsupported track easing "${easingName}"`);
+      }
+      const k = easeFn(easingName, seg);
+      return a.value + (b.value - a.value) * k;
+    }
+  }
+  return last.value;
+}
+
+/**
+ * Evaluate a multi-shot timeline at normalized global progress `value ∈ [0, 1]`:
+ * resolves the active shot, its local eased progress, any `setupOverride`, and
+ * any keyframed `tracks` (ADR-043).
+ */
+export function evaluateTimelineAt(sceneSpec, value, easeFn = ease) {
+  const durationSeconds = sceneSpec.durationSeconds;
+  const shots = sceneSpec.shots ?? [];
+  const clamped = Math.min(1, Math.max(0, value));
+  if (!shots.length) {
+    return {
+      shotId: null,
+      shotIndex: 0,
+      localProgress: clamped,
+      easedProgress: clamped,
+      params: { ...(sceneSpec.setup ?? {}) },
+      hasDynamicTracks: false,
+    };
+  }
+  const globalTime = clamped * durationSeconds;
+  let start = 0;
+  let shotIndex = shots.length - 1;
+  let activeShot = shots[shotIndex];
+  for (let i = 0; i < shots.length; i += 1) {
+    const shot = shots[i];
+    const end = start + shot.durationSeconds;
+    if (globalTime <= end || i === shots.length - 1) {
+      shotIndex = i;
+      activeShot = shot;
+      break;
+    }
+    start = end;
+  }
+  const local = activeShot.durationSeconds > 0
+    ? Math.min(1, Math.max(0, (globalTime - start) / activeShot.durationSeconds))
+    : 1;
+  if (!EASING_NAMES.includes(activeShot.easing)) {
+    throw new Error(`Unsupported storyboard easing "${activeShot.easing}"`);
+  }
+  const localEased = easeFn(activeShot.easing, local);
+  const easedProgress = (start + localEased * activeShot.durationSeconds) / durationSeconds;
+  const params = {
+    ...(sceneSpec.setup ?? {}),
+    ...(activeShot.setupOverride ?? {}),
+  };
+  let hasDynamicTracks = Boolean(activeShot.setupOverride);
+  if (activeShot.tracks && typeof activeShot.tracks === 'object') {
+    for (const [key, keyframes] of Object.entries(activeShot.tracks)) {
+      params[key] = evaluateTrack(keyframes, local, easeFn);
+      hasDynamicTracks = true;
+    }
+  }
+  return {
+    shotId: activeShot.id,
+    shotIndex,
+    localProgress: localEased,
+    easedProgress,
+    params,
+    hasDynamicTracks,
+  };
+}
+
 async function waitForStableFrame(page) {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
@@ -635,8 +735,11 @@ const TIME_PARAM = {
 };
 
 /**
- * Drive explicit scene parameters through the same controls exposed in the
- * workbench. There is deliberately no hidden "set any state" escape hatch.
+ * Drive explicit scene parameters through the Scene Director protocol
+ * (`window.__physicsvizlab_director`, ADR-043), which calls the exact same
+ * React state setters as the workbench UI without depending on Chinese DOM
+ * labels or HTML range input step quantization. Falls back to DOM controls
+ * only if a legacy scene has not registered a Director controller.
  */
 export async function applySceneParams(page, scene, params) {
   const allowed = PARAM_KEYS[scene];
@@ -645,6 +748,21 @@ export async function applySceneParams(page, scene, params) {
   if (unknown.length > 0) {
     throw new Error(`${scene}: unsupported storyboard parameter(s): ${unknown.join(', ')}`);
   }
+
+  const appliedViaDirector = await page.evaluate(
+    ({ targetScene, patch }) => {
+      const director = window.__physicsvizlab_director;
+      if (!director || !director.has(targetScene)) return false;
+      director.applyState(targetScene, patch);
+      return true;
+    },
+    { targetScene: scene, patch: params },
+  );
+  if (appliedViaDirector) {
+    await normalizeCaptureState(page);
+    return;
+  }
+
   if (scene === 'rheostat') {
     if (params.connection !== undefined) {
       await page.getByLabel('接线端子').selectOption(String(params.connection));
@@ -830,24 +948,32 @@ function renderUrl(baseUrl, scene, width, height) {
 export async function openRenderScene(page, baseUrl, scene, width, height) {
   await page.goto(renderUrl(baseUrl, scene, width, height), { waitUntil: 'networkidle' });
   await page.getByTestId('stage-frame').waitFor();
-  if (scene === 'rheostat') {
-    // Wait for a *terminal* WebGL state, then explain the outcome.
-    //
-    // This used to wait only for `data-render-evidence === "drawn"`. When the GLB
-    // failed its own contract (a missing stable node), the panel published
-    // `data-render-evidence="error"` and the stage said `GLB ERROR: missing
-    // stable node(s) …` — and this function waited out all 30 s and threw
-    // `page.waitForFunction: Timeout`. The gate still failed closed, but the
-    // message named a timeout instead of the asset defect, sending the reader
-    // looking at the browser rather than at the model.
-    await page.waitForFunction(
-      () => {
+  // Generic readiness handshake (Remotion `delayRender` pattern via SceneDirector):
+  // wait until the mounted scene reports ready or a terminal error.
+  await page.waitForFunction(
+    (targetScene) => {
+      const director = window.__physicsvizlab_director;
+      if (director?.has(targetScene)) {
+        const status = director.getReadyStatus(targetScene);
+        return status.ready === true || Boolean(status.error);
+      }
+      if (targetScene === 'rheostat') {
         const evidence = document.querySelector('[data-testid="webgl-panel"]')?.getAttribute('data-render-evidence');
         return evidence === 'drawn' || evidence === 'error' || evidence === 'blank';
-      },
-      undefined,
-      { timeout: 30_000 },
-    );
+      }
+      return true;
+    },
+    scene,
+    { timeout: 30_000 },
+  );
+  const directorStatus = await page.evaluate((targetScene) => {
+    const director = window.__physicsvizlab_director;
+    return director?.has(targetScene) ? director.getReadyStatus(targetScene) : null;
+  }, scene);
+  if (directorStatus && !directorStatus.ready) {
+    throw new Error(`Scene "${scene}" failed readiness handshake: ${directorStatus.error ?? directorStatus.detail ?? 'unknown'}`);
+  }
+  if (scene === 'rheostat') {
     const state = await page.evaluate(() => {
       const panel = document.querySelector('[data-testid="webgl-panel"]');
       const status = document.querySelector('[data-testid="render-status"]')?.textContent ?? '';
@@ -961,12 +1087,62 @@ async function fillRangeByStep(locator, value) {
   await locator.fill(String(Number(aligned.toFixed(decimals))));
 }
 
-export async function setNormalizedProgress(page, scene, value, durationSeconds, shots = []) {
+const LEGACY_PROGRESS_STEPS = {
+  rheostat: 0.001,
+  joule: 0.01,
+  'dc-motor': 0.01,
+};
+
+function alignToStep(value, step) {
+  const aligned = Math.round(value / step) * step;
+  const decimals = Math.max(0, (String(step).split('.')[1] ?? '').length);
+  return Number(aligned.toFixed(decimals));
+}
+
+export async function setNormalizedProgress(
+  page,
+  scene,
+  value,
+  durationSeconds,
+  shots = [],
+  options = {},
+) {
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) {
     throw new Error(`setNormalizedProgress needs the scene's durationSeconds, got ${durationSeconds}`);
   }
+  const { quantizeToLegacyStep = false, sceneSpec = null } = options;
   const clamped = Math.min(1, Math.max(0, value));
-  const eased = easedShotProgress(clamped, durationSeconds, shots);
+  const timeline = sceneSpec
+    ? evaluateTimelineAt(sceneSpec, clamped)
+    : { easedProgress: easedShotProgress(clamped, durationSeconds, shots), hasDynamicTracks: false, params: null };
+  const eased = timeline.easedProgress;
+
+  let targetProgress = eased;
+  if (quantizeToLegacyStep) {
+    const step = LEGACY_PROGRESS_STEPS[scene];
+    if (scene === 'rheostat' && step) {
+      targetProgress = alignToStep(eased, step);
+    } else if (step) {
+      targetProgress = alignToStep(eased * durationSeconds, step) / durationSeconds;
+    }
+  }
+
+  const appliedViaDirector = await page.evaluate(
+    ({ targetScene, progress, dynamicParams }) => {
+      const director = window.__physicsvizlab_director;
+      if (!director || !director.has(targetScene)) return false;
+      if (dynamicParams) director.applyState(targetScene, dynamicParams);
+      director.setNormalizedProgress(targetScene, progress);
+      return true;
+    },
+    {
+      targetScene: scene,
+      progress: targetProgress,
+      dynamicParams: timeline.hasDynamicTracks ? timeline.params : null,
+    },
+  );
+  if (appliedViaDirector) return;
+
   if (scene === 'rheostat') {
     await fillRangeByStep(page.getByLabel('路径追踪进度'), eased);
   } else if (scene === 'joule') {

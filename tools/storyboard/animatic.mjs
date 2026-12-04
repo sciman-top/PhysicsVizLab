@@ -90,7 +90,10 @@ async function renderAnimatic(browser, baseUrl, scene) {
     band = await measurePictureBand(page);
     for (let index = 0; index < frameCount; index += 1) {
       const progress = sampleNormalizedProgress(index, frameCount, plan.sampling.endpointPolicy);
-      await setNormalizedProgress(page, scene, progress, sceneSpec.durationSeconds, sceneSpec.shots);
+      await setNormalizedProgress(page, scene, progress, sceneSpec.durationSeconds, sceneSpec.shots, {
+        quantizeToLegacyStep: true,
+        sceneSpec,
+      });
       await captureStage(page, join(frameDir, `frame_${String(index).padStart(4, '0')}.png`), width, height);
     }
   } finally {

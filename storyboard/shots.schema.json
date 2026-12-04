@@ -129,6 +129,48 @@
                 "durationSeconds": { "type": "number", "exclusiveMinimum": 0 },
                 "easing": {
                   "enum": ["linear", "easeInQuad", "easeOutQuad", "easeInOutQuad", "easeOutCubic", "easeInOutCubic"]
+                },
+                "setupOverride": {
+                  "type": "object",
+                  "description": "可选：进入该镜头切片时覆盖场景 setup 的参数（多镜头叙事扩展，ADR-043）。",
+                  "additionalProperties": false,
+                  "properties": {
+                    "connection": { "enum": ["A+C", "A+D", "B+C", "B+D", "A+B", "C+D"] },
+                    "sliderP": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "pathProgress": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "powered": { "type": "boolean" },
+                    "t": { "type": "number", "minimum": 0 },
+                    "currentA": { "type": "number", "minimum": 0 },
+                    "resistanceOhm": { "type": "number", "minimum": 0 },
+                    "timeSeconds": { "type": "number", "minimum": 0 },
+                    "mode": { "enum": ["basic", "manual_swap", "commutator"] },
+                    "reverseMagnetic": { "type": "boolean" },
+                    "reversePower": { "type": "boolean" },
+                    "manualSwap": { "type": "boolean" },
+                    "showB": { "type": "boolean" },
+                    "showI": { "type": "boolean" },
+                    "showF": { "type": "boolean" }
+                  }
+                },
+                "tracks": {
+                  "type": "object",
+                  "description": "可选：镜头内数值参数的关键帧插值轨道（键为参数名，值为按 local progress at∈[0,1] 排序的关键帧数组）。",
+                  "additionalProperties": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["at", "value"],
+                      "properties": {
+                        "at": { "type": "number", "minimum": 0, "maximum": 1 },
+                        "value": { "type": "number" },
+                        "easing": {
+                          "enum": ["linear", "easeInQuad", "easeOutQuad", "easeInOutQuad", "easeOutCubic", "easeInOutCubic"]
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }

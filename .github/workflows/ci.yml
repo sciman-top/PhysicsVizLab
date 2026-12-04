@@ -1,0 +1,58 @@
+name: Fast CPU Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Static, Unit, Contract, Asset & Offline Build Gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (including architectural layer boundaries)
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit & contract tests
+        run: pnpm test
+
+      - name: Deadcode check (knip)
+        run: pnpm deadcode
+
+      - name: Verify references integrity manifest
+        run: pnpm verify:integrity
+
+      - name: Validate GLB asset & geometry bounds
+        run: pnpm validate:model
+
+      - name: Build multi-file web bundle
+        run: pnpm build
+
+      - name: Build full offline single-file HTML
+        run: pnpm build:offline
+
+      - name: Build lightweight no-3D offline HTML
+        run: pnpm build:offline:lite
+
+      - name: Build ultra-light no-3D offline HTML
+        run: pnpm build:offline:ultra-lite

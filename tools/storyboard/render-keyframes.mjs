@@ -424,7 +424,10 @@ async function renderScene(browser, baseUrl, scene) {
       const still = stillMetricsByFrame.get(entry.frameId);
       if (!still) throw new Error(`${scene}/${entry.frameId}: rendered frame published no state to compare`);
       await applySceneParams(page, scene, sceneSpec.setup);
-      await setNormalizedProgress(page, scene, entry.at, sceneSpec.durationSeconds, sceneSpec.shots);
+      await setNormalizedProgress(page, scene, entry.at, sceneSpec.durationSeconds, sceneSpec.shots, {
+        quantizeToLegacyStep: true,
+        sceneSpec,
+      });
       await normalizeCaptureState(page);
       const { metrics: filmMetrics } = await readStageMetrics(page, scene);
       filmFrameMatches.set(entry.frameId, compareStillToFilm(scene, still, filmMetrics));

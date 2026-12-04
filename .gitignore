@@ -61,8 +61,8 @@ _external/
 # only, not a deliverable or versioned asset).
 deliverables/变阻器-*.html
 
-# The in-contract offline single-file HTML is *generated* from the canonical
-# dist by one command (ADR-041) — same policy as the MP4/GIF media: rebuilt on
-# demand, never versioned. Its bytes are receipted by `pnpm build:offline`.
-deliverables/物理动画-离线单文件.html
+# The in-contract offline single-file HTML variants are *generated* from the
+# canonical build by one command (ADR-041 / ADR-043) — same policy as MP4/GIF:
+# rebuilt on demand, never versioned.
+deliverables/物理动画-*.html
 dist-offline/

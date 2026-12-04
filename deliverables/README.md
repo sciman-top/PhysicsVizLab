@@ -6,9 +6,13 @@
 
 | 路径 | 性质 | 来源 |
 |---|---|---|
-| `electricity/release.json` | 发布门禁标记 | `pnpm export:media` 写入；当前状态见该文件与 `storyboard/REVIEW.md` |
-| `变阻器-滑动变阻器教学动画-最终正式版.html` | **非交付物**（被 `.gitignore` 忽略的本机资产）：滑动变阻器 V3 重构的内容与交互**冻结验收基准**（ADR-042） | 作者离线版；SHA-256 与定性见下文 2026-12-04 核对 |
+| `electricity/release.json` | 发布门禁标记 | `pnpm export:media` 写入；当前状态见该文件与 `storyboard/REVIEW.md`（2026-12-05 ADR-043 收口后首次 `RELEASED`） |
 | `物理动画-离线单文件.html` | gitignored 生成物：`pnpm build:offline` 一条命令可重建，不入 Git（ADR-041"一条命令重建"政策） | `tools/media/build-offline-html.mjs` |
+| `物理动画-轻量无3D离线版.html` | gitignored 生成物：`pnpm build:offline:lite` 重建；零 Three.js/GLB + 自托管字体（~1.26 MB，ADR-043） | `tools/media/build-offline-html.mjs --lite` |
+| `物理动画-极简无3D离线版.html` | gitignored 生成物：`pnpm build:offline:ultra-lite` 重建；零 3D/GLB/WOFF2，系统字体（~317 KB，ADR-043） | `tools/media/build-offline-html.mjs --ultra-lite` |
+| `物理动画-焦耳热-极简无3D-离线版.html` | 单场景定向构建示例产物（`node tools/media/build-offline-html.mjs --scene joule --ultra-lite`），同上不入 Git | 同上 `--scene <id>` |
+
+> 滑动变阻器 V3 内容冻结基准 `变阻器-滑动变阻器教学动画-最终正式版.html`（SHA-256 `9D266797…672CD7`，ADR-042）已于 2026-12-05 归档至本机 `_external/deliverables-archive/v3-baseline-20261205/` 并移出工作区；T12 V3 重构取文案时从该归档路径读取，恢复入口同路径。
 
 > 历史冻结包 `releases/rheostat-0.3.2.zip`（及其 `.sha256`，ADR-014/021 离线预览包）已于 2026-12-05 归档至本机 `_external/releases-archive/` 并移出 Git（可从归档目录或 Git 历史恢复）。
 
@@ -43,4 +47,4 @@ ADR-039 的"单文件 HTML 在交付合同之外"由 ADR-041 修订：**正式�
 3. **双核极速模式优先**：自动注入 `renderer=webkit` / `force-rendering` / `X-UA-Compatible` metas 并由 e2e 断言，防止国产双核浏览器误入 IE 兼容模式。
 4. **WebGL 故障自检兜底**：同源继承 `ErrorBoundary`（"场景加载失败 + 中文排查指引 + 重试"）与 `HelixCanvas` 的 WebGL2/GLB 失败路径。
 
-**旧的两份 `变阻器-*.html` 仍不在合同内**：它们是绕过 Stage 的第二物理实现（常数与资产合同不一致），留存于本机、被 `.gitignore` 忽略，不因本 ADR 获得交付地位。其中 `变阻器-滑动变阻器教学动画-最终正式版.html` 自 ADR-042 起作为 V3 重构的内容与交互冻结基准（非交付物）。单文件离线版的体积约 2.7 MB（生成物，不入 Git，与 MP4/GIF 同一"一条命令重建"政策）。
+**旧的两份 `变阻器-*.html` 仍不在合同内**：它们是绕过 Stage 的第二物理实现（常数与资产合同不一致）。其中 `变阻器-滑动变阻器教学动画-最终正式版.html` 自 ADR-042 起作为 V3 重构的内容与交互冻结基准（非交付物），2026-12-05 起归档于 `_external/deliverables-archive/v3-baseline-20261205/`，不再放在本目录。单文件离线版的体积约 2.7 MB（全量 3D）；lite/ultra-lite/单场景变体见上文"当前内容"表（ADR-043）。
