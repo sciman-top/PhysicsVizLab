@@ -10,7 +10,7 @@
 | `releases/rheostat-0.3.2.zip` | 历史发行包（已冻结） | ADR-014/021 的 0.3.2 离线预览包；不再追加 |
 | `releases/rheostat-0.3.2.zip.sha256` | 上述 ZIP 的校验和 | 同上 |
 
-定版媒体（`electricity/<scene>/*.mp4|gif`）由 `pnpm export:media` 生成，**受两级门禁阻断**：当前关键帧与 Animatic 未获人工批准，所以目录里没有媒体文件。这是设计结果，不是缺失——未定版的镜头不应出现在读者找成品的地方（ADR-030）。
+定版媒体（`electricity/<scene>/*.mp4|gif`）由 `pnpm export:media` 生成，**受两级门禁阻断**：`release.json` 当前为 `BLOCKED`，所以目录里没有定版媒体文件。批准状态以 `pnpm storyboard:list` / `pnpm storyboard:animatic:list` 为准（2026-12-04 实测 21/21 与 3/3 approved），批准之后尚未重跑导出。这是设计结果，不是缺失——未定版的镜头不应出现在读者找成品的地方（ADR-030）。
 
 ## 为什么删掉两份单文件 HTML 课件
 
@@ -22,6 +22,8 @@
 4. **不由任何命令产生**：`package.json` 里没有它的构建入口，唯一相关的 `tools/capture-deliverables-v05.mjs` 只对它截图、也未被任何脚本调用。读者无法判断这份文件对应哪版源码。
 
 保留它等于在"成品位"放一份无法追溯、且与当前模型数值不一致的副本。历史内容仍在 Git 与归档目录里，恢复入口明确。
+
+**2026-12-04 核对（ADR-042）**：上文描述的是 2026-11-08 移除的版本（175,146 B，SHA-256 `3cae9117…`，归档于 `_external/deliverables-archive/rejected-standalone-html/`）。本机 `deliverables/` 现存的同名文件是作者其后的离线版（815,664 B，SHA-256 `9D266797…672CD7`，与归档的 `变阻器-最终交付-13-等效文案精简.html` 字节一致）：three r128 与 OrbitControls 已内联、全文件无外链，并自带 `renderer` / `force-rendering` metas 与 WebGL 中文排查指引——第 3 条对现存版本不成立，第 1、2、4 条仍然成立。自 ADR-042 起，该文件是滑动变阻器 V3 重构的**内容与交互冻结基准**（不是交付物、不入库，被 `.gitignore` 忽略）。
 
 ## 交付规范固化（强制要求）
 
@@ -47,4 +49,4 @@ ADR-039 的"单文件 HTML 在交付合同之外"由 ADR-041 修订：**正式�
 3. **双核极速模式**：`renderer`/`force-rendering`/`X-UA-Compatible` 注入并由 e2e 断言。
 4. **WebGL 兜底**：继承正版的 `ErrorBoundary`（"场景加载失败 + 中文排查指引 + 重试"）与 HelixCanvas 的 WebGL2/GLB 失败路径——这是旧单文件要手写遮罩才能补齐的能力，同源方案天然拥有。
 
-**旧的两份 `变阻器-*.html` 仍不在合同内**：它们是绕过 Stage 的第二物理实现（常数与资产合同不一致），留存于本机探针目录、被 .gitignore 忽略，不因本 ADR 获得交付地位。单文件离线版的体积约 2.7 MB（生成物，不入 Git，与 MP4/GIF 同一"一条命令重建"政策）。
+**旧的两份 `变阻器-*.html` 仍不在合同内**：它们是绕过 Stage 的第二物理实现（常数与资产合同不一致），留存于本机、被 .gitignore 忽略，不因本 ADR 获得交付地位。其中 `变阻器-滑动变阻器教学动画-最终正式版.html` 自 ADR-042 起作为 V3 重构的内容与交互冻结基准（非交付物）。单文件离线版的体积约 2.7 MB（生成物，不入 Git，与 MP4/GIF 同一"一条命令重建"政策）。

@@ -7,7 +7,7 @@
 
 ## 1. 当前落点与目标归宿
 - source of truth：`docs/00~11`、`tasks/T00~T11`、`schemas/scene.schema.json`、`examples/rheostat_golden_cases.json`、`scenes/electricity/{rheostat,joule,dc-motor}/scene.json`、`storyboard/shots.json`、`storyboard/*.keyframes.json`、`assets/models/rheostat.source.json`。
-- entrypoint：`package.json` 脚本（`dev/build/build:offline/typecheck/test/test:e2e/validate:model/storyboard:render/check/list/animatic/animatic:check/animatic:approve/export:media`）；正式交付为双形态 HTML（多文件 `dist/` 与同源内联单文件离线版，ADR-041）。每项工作先读 `README_先读我.md`、`docs/00_项目章程.md`、`docs/02_工程架构.md`、`docs/05_验收发布标准.md` 与当前任务书。
+- entrypoint：`package.json` 脚本（`dev/build/build:offline/typecheck/test/test:e2e/validate:model/storyboard:render/check/list/animatic/animatic:check/animatic:approve/export:media`）；正式交付为双形态 HTML（多文件 `dist/` 与同源内联单文件离线版，ADR-041）；课堂交互课件按 ADR-042 走独立发布轨道（独立验收，不阻断媒体主链）。每项工作先读 `README_先读我.md`、`docs/00_项目章程.md`、`docs/02_工程架构.md`、`docs/05_验收发布标准.md` 与当前任务书。
 - 目标归宿：初中物理动画设计、制作、渲染与优化工具；主线是“动画设计 → 参数化制作 → 运动与镜头优化 → 逐帧渲染 → 媒体导出”，不自建 WebGL/物理引擎、Blender 或通用视频编辑器（非目标见 `docs/00_项目章程.md`）。
 
 ## A. 仓库事实与模块边界
@@ -19,14 +19,14 @@
 - 制作主链：“设计意图/分镜 → 真实关键帧 + Contact Sheet → 人工批准 → Animatic 动态审查 → 正式媒体”；未批准或失效的关键帧/Animatic 不得作为成片依据；Canvas 字体只经 `src/design/tokens.ts` 的 `canvasFont()` 使用仓内自托管子集，核心制作链不调用 CDN。
 
 ## B. 执行与风险边界
-- 以动画镜头为单位推进，交互播放器服务于动画检查不反客为主；TypeScript strict、核心物理纯函数、GPU 资源可靠释放、画面读数与模型同源。
+- 以动画镜头为单位推进，工作台预览播放器服务于动画检查不反客为主，课堂交互课件只在 ADR-042 独立轨道内发布；TypeScript strict、核心物理纯函数、GPU 资源可靠释放、画面读数与模型同源。
 - 未经必要性论证不新增重依赖，新增依赖注明版本、许可证与替代方案；重要架构变化补写 ADR 至 `docs/09_决策记录.md`。
 - 终端记录不得包含 API Key、访问令牌或用户敏感文件路径内容。
 
 ## C. 门禁、证据与回滚
 - minimum gates：按变更面取最低充分层级，以仓库当前真实脚本为准，未建立的门禁不得假报已执行。
 - 工程基线：`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm deadcode`；涉场景/模型/资产加 `pnpm build`、`pnpm test:e2e`、`pnpm validate:model`；画面改动加 `pnpm storyboard:render`、`pnpm storyboard:animatic`；改文案加 `pnpm fonts:check`；改 `references/` 加 `pnpm verify:integrity`；成片走 `pnpm export:media`；交付形态改动加 `pnpm build:offline`。
-- 验收标准以 `docs/05_验收发布标准.md`（G0–G5、G7）为准；G6 仅作开发性能诊断，课堂设备矩阵与主机加载不属于当前门禁。
+- 验收标准以 `docs/05_验收发布标准.md`（G0–G5、G7、G8）为准；G6 仅作开发性能诊断，课堂设备矩阵与主机加载不属于媒体轨门禁，按 ADR-042 课堂轨单独实测与声明。
 - 反误报：软件渲染/2D 备用图、AI 生成图或压缩包校验不能替代 `stage-frame` 实测证据；证据按 `evidence-template/RELEASE_EVIDENCE_TEMPLATE.md` 输出，状态只用 `VERIFIED / PARTIAL / BLOCKED / NOT STARTED`。
 
 ## D. Git 与回滚
