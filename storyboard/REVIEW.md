@@ -1,11 +1,13 @@
 # 动画审查入口
 
-当前：关键帧 `21/21 approved`，Animatic `3/3 approved`（2026-11-11 第五轮深审重批，原因与哈希绑定见各 `storyboard/*.keyframes.json`、`animatics.json` 与 `evidence/storyboard/*-gate.json`）。任何源变更都会使对应批准自动失效，届时以 `storyboard:check` / `storyboard:animatic:check` 的实时输出为准。
+批准状态以 `evidence/storyboard/*-gate.json` 回执与 `pnpm storyboard:list` / `pnpm storyboard:animatic:list` 为准（上次核对 2026-12-04：关键帧 21 个、Animatic 3 个，均 approved；关键帧系 2026-11-11 第五轮深审重批）。原因与哈希绑定见各 `storyboard/*.keyframes.json` 与 `animatics.json`。任何源变更都会使对应批准自动失效，届时以 `storyboard:check` / `storyboard:animatic:check` 的实时输出为准。
 
 ## 0. 先看胶片带（整段一眼看完）
 
 先看下面的胶片带：每场景 18 格覆盖整条时间轴，约 0.2 秒生成。
 它只回答一个问题——**这一段里有没有"该发生却没发生"的事**。
+
+> 胶片带与第 2 节的 Animatic 都是生成物，不入 Git（ADR-030"一条命令重建"）；fresh clone 后先运行 `pnpm storyboard:animatic` 与 `pnpm storyboard:filmstrip` 重建，再点击以下链接。
 
 - [滑动变阻器胶片带](./filmstrips/rheostat-filmstrip.png)
 - [焦耳热胶片带](./filmstrips/joule-filmstrip.png)
@@ -39,6 +41,8 @@
 要让审查帧进片，先扩展 shot 合同（改 `setup`、拆独立 shot 或多轨），再批准；否则批准等于给成片背书上没画过的内容。
 
 ## 2. Animatic
+
+Animatic 为生成物，不入 Git；缺失或过期时先运行 `pnpm storyboard:animatic`（见第 0 节说明）。
 
 - [滑动变阻器 Animatic](./animatics/rheostat-animatic.mp4)
 - [焦耳热 Animatic](./animatics/joule-animatic.mp4)

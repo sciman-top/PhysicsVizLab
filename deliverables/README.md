@@ -12,7 +12,7 @@
 
 > 历史冻结包 `releases/rheostat-0.3.2.zip`（及其 `.sha256`，ADR-014/021 离线预览包）已于 2026-12-05 归档至本机 `_external/releases-archive/` 并移出 Git（可从归档目录或 Git 历史恢复）。
 
-定版媒体（`electricity/<scene>/*.mp4|gif`）由 `pnpm export:media` 生成，**受两级门禁阻断**：`release.json` 当前为 `BLOCKED`，所以目录里没有定版媒体文件。批准状态以 `pnpm storyboard:list` / `pnpm storyboard:animatic:list` 为准（2026-12-04 实测 21/21 与 3/3 approved），批准之后尚未重跑导出。这是设计结果，不是缺失——未定版的镜头不应出现在读者找成品的地方（ADR-030）。
+定版媒体（`electricity/<scene>/*.mp4|gif`）由 `pnpm export:media` 生成，**受两级门禁阻断**：`release.json` 当前为 `BLOCKED`（2026-12-05 重跑导出被 rheostat 30fps 重复帧门禁阻断，原因以该回执为准、鸽巢根因见 CHANGELOG 0.9.1），所以目录里没有定版媒体文件。批准状态以 `pnpm storyboard:list` / `pnpm storyboard:animatic:list` 与 `evidence/storyboard/*-gate.json` 回执为准。这是设计结果，不是缺失——未定版的镜头不应出现在读者找成品的地方（ADR-030）。
 
 ## 为什么删掉两份单文件 HTML 课件
 
@@ -21,7 +21,7 @@
 1. **第二份物理实现**：文件内自带 `getSliderContactHelixU()`、`WIRE_TURNS = 34`、`CYLINDER_RADIUS = 2.4`，而本仓 `assets/models/rheostat.source.json` 声明 `turns: 26`、`ceramicRadius: 1.18`。同名函数、不同常数——任何一侧改动都不会让另一侧失败。这与"接线拓扑和物理公式只在`src/domain/rheostat.ts` 实现一次"直接冲突。
 2. **绕过 GLB 资产合同**：几何由 `THREE.CatmullRomCurve3` / `TubeGeometry` 在页面里程序化生成，不加载 `assets/models/rheostat.glb`。而 `AGENTS.md` 要求"画面内的几何必须在 `rheostat.glb` 与其 `source.json` 声明的稳定节点里"。
 3. **从 CDN 加载运行时**：`cdn.tailwindcss.com`、`three.js r128`、`jsdelivr` 的 OrbitControls。既有不变量写的是"核心制作链不调用 CDN"，ADR-001 与 ADR-008 也明确拒绝 CDN。
-4. **不由任何命令产生**：`package.json` 里没有它的构建入口，唯一相关的 `tools/capture-deliverables-v05.mjs` 只对它截图、也未被任何脚本调用。读者无法判断这份文件对应哪版源码。
+4. **不由任何命令产生**：`package.json` 里没有它的构建入口，唯一相关的 `tools/capture-deliverables-v05.mjs`（已随 ADR-039 归档至 `_external/`，不在仓库）只对它截图、也未被任何脚本调用。读者无法判断这份文件对应哪版源码。
 
 保留它等于在"成品位"放一份无法追溯、且与当前模型数值不一致的副本。历史内容仍在 Git 与归档目录里，恢复入口明确。
 
