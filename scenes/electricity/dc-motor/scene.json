@@ -37,5 +37,13 @@
   ],
   "references": ["references/legacy/直流电动机原理演示.html"],
   "license": "Project-authored migration; legacy HTML is a read-only user reference",
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "catalog": {
+    "topic": "electricity",
+    "topicLabel": "电学",
+    "chapter": "电与磁",
+    "summary": "2.5D 演示通电线圈在磁场中受力转动，对比无换向器、手动换接与自动换向器持续转动的原理。",
+    "tags": ["电动机", "安培力", "换向器", "磁场", "2.5D"],
+    "renderEngine": "2.5d"
+  }
 }

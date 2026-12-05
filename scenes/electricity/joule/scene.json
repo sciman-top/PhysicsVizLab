@@ -59,5 +59,14 @@
     "为什么电阻加倍时，斜率只变为 2 倍？"
   ],
   "license": "Project-authored scene contract",
-  "version": "0.2.0"
+  "version": "0.2.0",
+  "catalog": {
+    "topic": "electricity",
+    "topicLabel": "电学",
+    "label": "焦耳定律",
+    "chapter": "电功与电热",
+    "summary": "以可变横截面积圆柱导体与二维德鲁德散射晶格实时演示电热功率 P = I²R 随电流 I、电阻 R 的联动规律。",
+    "tags": ["焦耳定律", "电流热效应", "电热功率", "控制变量", "2D"],
+    "renderEngine": "2d"
+  }
 }

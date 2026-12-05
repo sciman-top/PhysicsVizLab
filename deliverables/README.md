@@ -6,13 +6,13 @@
 
 | 路径 | 性质 | 来源 |
 |---|---|---|
-| `electricity/release.json` | 发布门禁标记 | `pnpm export:media` 写入；当前状态见该文件与 `storyboard/REVIEW.md`（2026-12-05 ADR-043 收口后首次 `RELEASED`） |
-| `物理动画-离线单文件.html` | gitignored 生成物：`pnpm build:offline` 一条命令可重建，不入 Git（ADR-041"一条命令重建"政策） | `tools/media/build-offline-html.mjs` |
-| `物理动画-轻量无3D离线版.html` | gitignored 生成物：`pnpm build:offline:lite` 重建；零 Three.js/GLB + 自托管字体（~1.26 MB，ADR-043） | `tools/media/build-offline-html.mjs --lite` |
-| `物理动画-极简无3D离线版.html` | gitignored 生成物：`pnpm build:offline:ultra-lite` 重建；零 3D/GLB/WOFF2，系统字体（~317 KB，ADR-043） | `tools/media/build-offline-html.mjs --ultra-lite` |
-| `物理动画-焦耳热-极简无3D-离线版.html` | 单场景定向构建示例产物（`node tools/media/build-offline-html.mjs --scene joule --ultra-lite`），同上不入 Git | 同上 `--scene <id>` |
+| `electricity/release.json` | 发布门禁标记 | `pnpm export:media` 写入；当前状态见该文件与 `storyboard/REVIEW.md`（可选视频导出轨） |
+| `PhysicsVizLab合集/index.html` | gitignored 生成物：`npm run build:deliverables` / `npm run build:catalog` 一键重建（13 KiB 轻量合集总入口，按需加载下方独立动画、切走即销毁释放内存，ADR-044） | `tools/media/build-catalog-pack.mjs` |
+| `PhysicsVizLab合集/电学/滑动变阻器.html` | gitignored 生成物：`npm run build:deliverables` 一键重建（与 `references/legacy/变阻器-滑动变阻器教学动画-最终正式版.html` 逐字节一致，可直接单独拷走/分享） | `tools/media/build-offline-html.mjs --scene rheostat` |
+| `PhysicsVizLab合集/电学/焦耳定律.html` | gitignored 生成物：`npm run build:deliverables` 一键重建（独立 2D 完整离线版，自动不含 3D 引擎，可直接单独拷走/分享） | `tools/media/build-offline-html.mjs --scene joule` |
+| `PhysicsVizLab合集/电学/直流电动机.html` | gitignored 生成物：`npm run build:deliverables` 一键重建（独立 2.5D 完整离线版，自动不含 3D 引擎，可直接单独拷走/分享） | `tools/media/build-offline-html.mjs --scene dc-motor` |
 
-> 滑动变阻器 V3 内容冻结基准 `变阻器-滑动变阻器教学动画-最终正式版.html`（SHA-256 `9D266797…672CD7`，ADR-042）已于 2026-12-05 归档至本机 `_external/deliverables-archive/v3-baseline-20261205/` 并移出工作区；T12 V3 重构取文案时从该归档路径读取，恢复入口同路径。
+> 已按 ADR-044 摒弃重复打包的巨型单文件合集；三份原版基准已统一收拢至 `references/legacy/` 并受 `CONTENTS_AND_SHA256.json` 保护；`--lite` / `--ultra-lite` 仅作开发调试参数。
 
 > 历史冻结包 `releases/rheostat-0.3.2.zip`（及其 `.sha256`，ADR-014/021 离线预览包）已于 2026-12-05 归档至本机 `_external/releases-archive/` 并移出 Git（可从归档目录或 Git 历史恢复）。
 
@@ -31,20 +31,19 @@
 
 **2026-12-04 核对（ADR-042）**：上文描述的是 2026-11-08 移除的版本（175,146 B，SHA-256 `3cae9117…`，归档于 `_external/deliverables-archive/rejected-standalone-html/`）。本机 `deliverables/` 现存的同名文件是作者其后的离线版（815,664 B，SHA-256 `9D266797…672CD7`，与归档的 `变阻器-最终交付-13-等效文案精简.html` 字节一致）：three r128 与 OrbitControls 已内联、全文件无外链，并自带 `renderer` / `force-rendering` metas 与 WebGL 中文排查指引——第 3 条对现存版本不成立，第 1、2、4 条仍然成立。自 ADR-042 起，该文件是滑动变阻器 V3 重构的**内容与交互冻结基准**（不是交付物、不入库，被 `.gitignore` 忽略）。
 
-## 双形态 HTML 交付与离线强制要求（ADR-041，2026-11-11 起）
+## 离线交付形态与强制要求（ADR-041 / ADR-044）
 
-ADR-039 的"单文件 HTML 在交付合同之外"由 ADR-041 修订：**正式交付同时提供两种同源 HTML**，且单文件版必须为 **100% 脱机纯离线版**：
+正式交付采用 **“轻量离线目录包 + 独立单课文件”**（摒弃重复打包的巨型单文件合集与无 3D 阉割变体）：
 
 | 形态 | 命令 | 产物 | 用途 |
 |---|---|---|---|
-| 多文件 Web 版 | `pnpm build` | `dist/` | 预览、部署到可联网/局域网静态服务器的正常形态 |
-| 单文件离线版 | `pnpm build:offline` | `deliverables/物理动画-离线单文件.html` | 拔网线即用：U 盘拷贝、封闭局域网、农村教学点 |
+| 多文件 Web 版 | `npm run build` | `dist/` | 预览、部署到局域网静态服务器 |
+| 整套离线目录包 | `npm run build:deliverables` | `deliverables/PhysicsVizLab离线目录包/` | 整套 U 盘拷贝：双击 `index.html` 秒开，按需加载与切换销毁释放内存 |
+| 独立单课离线版 | `npm run build:deliverables` | `deliverables/PhysicsVizLab合集/电学/{滑动变阻器,焦耳定律,直流电动机}.html` | 单课即插即用：拔网线直接打开 |
 
-单文件版由 `tools/media/build-offline-html.mjs` 把 **dist 同源字节**（单一物理实现、真 GLB、自托管字体、Stage 全链）内联进一个 HTML，并由机器核验四条离线强制要求：
+四条离线强制要求（由 `build-offline-html.mjs`、`build-catalog-pack.mjs` 与 `tests/e2e/offline-file.spec.ts` 机器核验）：
 
-1. **零外网依赖**：禁止任何公网 CDN（cdnjs/jsdelivr/tailwindcss 等）；构建自检拒绝残留资产引用与 `http(s)` 属性，e2e（`tests/e2e/offline-file.spec.ts`）以 `file://` 加载并 abort 一切 `http(s)` 请求后仍完成 GLB 渲染与场景切换。
-2. **真单文件即插即用**：GLB 与 6 个字体子集以 `data:` URL 内联，`inlineDynamicImports` 折叠全部懒加载 chunk；e2e 实测 `file://` 直开。
-3. **双核极速模式优先**：自动注入 `renderer=webkit` / `force-rendering` / `X-UA-Compatible` metas 并由 e2e 断言，防止国产双核浏览器误入 IE 兼容模式。
-4. **WebGL 故障自检兜底**：同源继承 `ErrorBoundary`（"场景加载失败 + 中文排查指引 + 重试"）与 `HelixCanvas` 的 WebGL2/GLB 失败路径。
-
-**旧的两份 `变阻器-*.html` 仍不在合同内**：它们是绕过 Stage 的第二物理实现（常数与资产合同不一致）。其中 `变阻器-滑动变阻器教学动画-最终正式版.html` 自 ADR-042 起作为 V3 重构的内容与交互冻结基准（非交付物），2026-12-05 起归档于 `_external/deliverables-archive/v3-baseline-20261205/`，不再放在本目录。单文件离线版的体积约 2.7 MB（全量 3D）；lite/ultra-lite/单场景变体见上文"当前内容"表（ADR-043）。
+1. **零外网依赖**：禁止任何公网 CDN；e2e 以 `file://` 加载并 abort 一切 `http(s)` 请求后仍正常运行。
+2. **滑动变阻器原版唯一真源**：`deliverables/滑动变阻器.html` 与目录包内变阻器均直接源自 `references/legacy/变阻器-滑动变阻器教学动画-最终正式版.html`（SHA-256 逐字节一致），禁止再用简化 `rheostat.glb` 冒充交互交付。
+3. **双核极速模式优先**：自动注入 `renderer=webkit` / `force-rendering` / `X-UA-Compatible` metas 并由 e2e 断言。
+4. **单课天然按需裁剪**：`焦耳定律.html` 与 `直流电动机.html` 构建时自动 tree-shake 掉 Three.js 与 GLB 字节。

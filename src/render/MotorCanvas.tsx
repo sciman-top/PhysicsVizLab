@@ -7,6 +7,8 @@ type MotorCanvasProps = Omit<MotorOptions, 'timeSeconds'> & {
   showB?: boolean;
   showI?: boolean;
   showF?: boolean;
+  /** Hide telemetry/caption overlays so the 2.5D motor owns the stage. */
+  minimal?: boolean;
 };
 
 const WIDTH = 960;
@@ -215,6 +217,7 @@ function drawMotor25D(
   showB: boolean,
   showI: boolean,
   showF: boolean,
+  minimal: boolean,
 ) {
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   const bgGrad = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
@@ -676,30 +679,32 @@ function drawMotor25D(
     drawArrow(ctx, project(bx, 0, bz), project(bx, 0, bz - fMag), COLORS.vectorF, 'F', 'side');
   }
 
-  // 左上角与底部教学读数
-  ctx.save();
-  ctx.fillStyle = '#dce8f4';
-  ctx.textAlign = 'left';
-  ctx.font = canvasFont(24, 800);
-  ctx.fillText(`直流电动机 · t = ${state.timeSeconds.toFixed(2)} s`, 32, 42);
-  ctx.font = canvasFont(16, 600);
-  ctx.fillStyle = COLORS.textSecondary;
-  const modeLabel = state.mode === 'basic' ? '无换向器' : state.mode === 'manual_swap' ? '手动换接' : '有换向器';
-  const modifiers = [
-    state.manualSwap ? '已换接' : null,
-    state.reverseMagnetic ? '磁场反向' : null,
-    state.reversePower ? '电源反向' : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  ctx.fillText(`模式：${modeLabel}${modifiers ? ` · ${modifiers}` : ''}`, 32, 70);
-  ctx.fillText(
-    `θ ${state.theta.toFixed(2)} rad   ω ${state.omega.toFixed(3)} rad/s   τ ${state.torque.toFixed(4)}`,
-    32,
-    HEIGHT - 44,
-  );
-  ctx.fillText('B / I / F 为教学方向示意；运动采用近似转动模型。', 32, HEIGHT - 16);
-  ctx.restore();
+  if (!minimal) {
+    // 左上角与底部教学读数
+    ctx.save();
+    ctx.fillStyle = '#dce8f4';
+    ctx.textAlign = 'left';
+    ctx.font = canvasFont(24, 800);
+    ctx.fillText(`直流电动机 · t = ${state.timeSeconds.toFixed(2)} s`, 32, 42);
+    ctx.font = canvasFont(16, 600);
+    ctx.fillStyle = COLORS.textSecondary;
+    const modeLabel = state.mode === 'basic' ? '无换向器' : state.mode === 'manual_swap' ? '手动换接' : '有换向器';
+    const modifiers = [
+      state.manualSwap ? '已换接' : null,
+      state.reverseMagnetic ? '磁场反向' : null,
+      state.reversePower ? '电源反向' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    ctx.fillText(`模式：${modeLabel}${modifiers ? ` · ${modifiers}` : ''}`, 32, 70);
+    ctx.fillText(
+      `θ ${state.theta.toFixed(2)} rad   ω ${state.omega.toFixed(3)} rad/s   τ ${state.torque.toFixed(4)}`,
+      32,
+      HEIGHT - 44,
+    );
+    ctx.fillText('B / I / F 为教学方向示意；运动采用近似转动模型。', 32, HEIGHT - 16);
+    ctx.restore();
+  }
 }
 
 export function MotorCanvas({
@@ -711,6 +716,7 @@ export function MotorCanvas({
   showB = true,
   showI = true,
   showF = true,
+  minimal = false,
 }: MotorCanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const state = evaluateMotor({ timeSeconds, mode, reverseMagnetic, reversePower, manualSwap });
@@ -739,8 +745,8 @@ export function MotorCanvas({
       0,
       0,
     );
-    drawMotor25D(context, state, showB, showI, showF);
-  }, [state, showB, showI, showF]);
+    drawMotor25D(context, state, showB, showI, showF, minimal);
+  }, [state, showB, showI, showF, minimal]);
 
   // Assignment happens in an effect, not during render: writing a ref while
   // rendering breaks React's purity contract under concurrent rendering.

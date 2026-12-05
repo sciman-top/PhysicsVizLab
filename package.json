@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:catalog": "node tools/media/build-catalog-pack.mjs",
+    "build:deliverables": "tsc -b && node tools/media/build-offline-html.mjs --matrix && node tools/media/build-catalog-pack.mjs",
     "build:offline": "tsc -b && node tools/media/build-offline-html.mjs",
     "build:offline:lite": "tsc -b && node tools/media/build-offline-html.mjs --lite",
     "build:offline:ultra-lite": "tsc -b && node tools/media/build-offline-html.mjs --ultra-lite",
@@ -18,6 +20,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "validate:model": "node tools/models/validate-rheostat.mjs",
+    "validate:model:v3": "node tools/models/validate-rheostat-v3.mjs",
+    "verify:lesson:rheostat": "npm run validate:model:v3 && npm run build:deliverables && node tools/lookdev/capture-v3-modes.mjs",
     "integrity:rebuild": "node tools/rebuild-integrity-manifest.mjs",
     "verify:integrity": "node tools/rebuild-integrity-manifest.mjs --check",
     "export:media": "npm run build && node tools/media/export-all.mjs",

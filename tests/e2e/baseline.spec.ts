@@ -35,112 +35,35 @@ async function guard(page: Page) {
   };
 }
 
-test('real GLB renders in WebGL2 and the teaching flow stays deterministic', async ({ page }, testInfo) => {
+test('native V3 rheostat loads by default with all six modes', async ({ page }, testInfo) => {
   const g = await guard(page);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '滑动变阻器：看见电流可走的路径' })).toBeVisible();
 
+  await expect(page.getByTestId('rheostat-v3-lesson')).toBeVisible();
+  await expect(page.getByRole('button', { name: '结构' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '组装' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '电流路径' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '电阻变化' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '等效' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '四种接法' })).toBeVisible();
+  await expect(page.getByTestId('rheostat-v3-canvas')).toBeVisible();
+
+  await page.getByRole('button', { name: '组装' }).click();
+  await expect(page.getByText(/步骤 1/)).toBeVisible();
+
+  mkdirSync(`${CAPTURE_ROOT}/T03`, { recursive: true });
+  await page.screenshot({ path: `${CAPTURE_ROOT}/T03/e2e-${testInfo.project.name}-initial.png`, fullPage: true });
+  g.assertClean();
+});
+
+test('render-only stage loads real GLB in WebGL2 cleanly', async ({ page }) => {
+  const g = await guard(page);
+  await page.goto('/?render=1&scene=rheostat');
   const host = page.getByTestId('webgl-panel');
   await expect(host).toHaveAttribute('data-renderer-backend', 'webgl2');
   await expect(host).toHaveAttribute('data-model-loaded', 'true');
   await expect(host).toHaveAttribute('data-model-name', 'Rheostat_GLB');
   await expect(host).toHaveAttribute('data-render-evidence', 'drawn');
-  const sampleCount = Number(await host.getAttribute('data-drawn-sample-count'));
-  expect(sampleCount).toBeGreaterThan(0);
-  const meshCount = Number(await host.getAttribute('data-mesh-count'));
-  expect(meshCount).toBeGreaterThan(10);
-
-  await page.getByRole('slider', { name: '滑片位置' }).fill('0.75');
-  await expect(page.getByText('15.00 Ω', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '变大' }).click();
-  await page.getByRole('button', { name: '验证我的预测' }).click();
-  await expect(page.getByText('预测正确')).toBeVisible();
-  await page.getByLabel('路径追踪进度').fill('0.5');
-  await expect(host).toHaveAttribute('data-path-progress', '0.500');
-  await page.getByLabel('追踪标记').selectOption('person');
-  await expect(host).toHaveAttribute('data-tracker-mode', 'person');
-  await page.getByLabel('透视显影').check();
-  await expect(host).toHaveAttribute('data-xray', 'true');
-  mkdirSync(`${CAPTURE_ROOT}/T04`, { recursive: true });
-  for (const position of [0, 0.25, 0.5, 0.75, 1]) {
-    await page.getByLabel('路径追踪进度').fill(String(position));
-    await expect(host).toHaveAttribute('data-path-progress', position.toFixed(3));
-    await page.screenshot({ path: `${CAPTURE_ROOT}/T04/path-${testInfo.project.name}-p${String(position).replace('.', '_')}.png`, fullPage: true });
-  }
-  await page.getByLabel('接线端子').selectOption('B+C');
-  await page.getByRole('slider', { name: '滑片位置' }).fill('0.9');
-  await page.getByLabel('显示“接通教学电源”后的电流').check();
-  await expect(page.getByText(/电流过大警示/)).toBeVisible();
-
-  const canvas = host.locator('canvas');
-  const box = await canvas.boundingBox();
-  if (!box) throw new Error('WebGL canvas has no layout box');
-  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.64, box.y + box.height * 0.38, { steps: 8 });
-  await page.mouse.up();
-
-  mkdirSync(`${CAPTURE_ROOT}/T03`, { recursive: true });
-  await page.screenshot({ path: `${CAPTURE_ROOT}/T03/e2e-${testInfo.project.name}-initial.png`, fullPage: true });
-  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.45);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.35, { steps: 10 });
-  await page.mouse.up();
-  await page.screenshot({ path: `${CAPTURE_ROOT}/T03/e2e-${testInfo.project.name}-rotated.png`, fullPage: true });
-  g.assertClean();
-});
-
-test('four-panel comparison and maximum-resistance challenge are reachable', async ({ page }, testInfo) => {
-  const g = await guard(page);
-  await page.goto('/');
-  await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
-  await page.getByRole('button', { name: /四格比较/ }).click();
-  await expect(page.locator('.compare-card')).toHaveCount(4);
-  await expect(page.getByText('滑片不起作用：没有电阻丝经过')).toBeVisible();
-  await expect(page.getByText('滑片不起作用：全段始终接入')).toBeVisible();
-
-  // The four-panel diagrams are the compact two-dimensional same-source views:
-  // per the project contract they carry no bulb and no formula line, and the
-  // terminal routing must come from the connection itself (an `includes()`
-  // sniffing bug once drew the default A+C as a C+D short circuit).
-  const compactDiagrams = page.locator('.compare-card [data-wire-mode="compact"]');
-  await expect(compactDiagrams).toHaveCount(4);
-  for (const connection of ['A+C', 'B+C', 'A+B', 'C+D']) {
-    await expect(page.locator(`.compare-card [data-testid="wire-${connection}"]`)).toHaveCount(1);
-    await expect(page.locator(`.compare-card [data-testid="active-wire-${connection}"]`)).toHaveCount(1);
-  }
-  await expect(page.locator('.compare-card [data-part="bulb"]')).toHaveCount(0);
-  await expect(page.locator('.compare-card [data-part="circuit"]')).toHaveCount(0);
-
-  await page.getByLabel('同步滑片位置').fill('0.8');
-  await expect(page.getByText('四格共用 P=0.80', { exact: false })).toBeVisible();
-  mkdirSync(`${CAPTURE_ROOT}/T06`, { recursive: true });
-  for (const position of [0, 0.25, 0.5, 0.75, 1]) {
-    await page.getByLabel('同步滑片位置').fill(String(position));
-    await page.screenshot({ path: `${CAPTURE_ROOT}/T06/compare-${testInfo.project.name}-p${position}.png`, fullPage: true });
-  }
-
-  // The observe-stage diagram keeps the full two-terminal teaching loop
-  // (battery, switch) and must show the default A+C wiring with its effective
-  // segment. It deliberately has **no bulb**: `calculateRheostat` is a pure
-  // terminal-pair model and never computes a series divider, so a bulb dimming
-  // as R changes would assert a relationship the model does not have.
-  await page.getByRole('button', { name: /观察与追踪/ }).click();
-  const observeDiagram = page.locator('[data-testid="wire-A+C"][data-wire-mode="full"]');
-  await expect(observeDiagram).toHaveCount(1);
-  await expect(observeDiagram.locator('[data-part="bulb"]')).toHaveCount(0);
-  await expect(observeDiagram.locator('[data-part="circuit"]')).toHaveCount(1);
-  await expect(page.getByText(/接法 A\+C · 有效段 AP · R ≈ /)).toBeVisible();
-
-  // Challenge answer comes from the domain state: A+C means the longest path is
-  // reached at the far end, and the feedback text must say the same thing.
-  await page.getByRole('button', { name: /迁移挑战/ }).click();
-  await page.getByRole('button', { name: '移到 B 端' }).click();
-  await page.getByRole('button', { name: '检查答案' }).click();
-  await expect(page.getByText('判断正确')).toBeVisible();
-  await page.getByRole('button', { name: '移到 A 端' }).click();
-  await page.getByRole('button', { name: '检查答案' }).click();
-  await expect(page.getByText('再想一次有效段')).toBeVisible();
   g.assertClean();
 });
 
@@ -273,15 +196,14 @@ test('DC motor preserves manual switching and B/I/F layers', async ({ page }, te
 test('built artifact issues zero external requests across load and reload', async ({ page }) => {
   const g = await guard(page);
   await page.goto('/');
-  await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
+  await expect(page.getByRole('button', { name: '结构' })).toBeVisible();
   await page.reload();
-  await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
+  await expect(page.getByRole('button', { name: '结构' })).toBeVisible();
   for (let cycle = 0; cycle < 3; cycle += 1) {
     await page.getByRole('button', { name: '焦耳热' }).click();
     await expect(page.getByRole('heading', { name: '电流热效应：热量由什么决定？' })).toBeVisible();
     await page.getByRole('button', { name: '滑动变阻器' }).click();
-    await expect(page.getByTestId('webgl-panel')).toHaveAttribute('data-model-loaded', 'true');
-    await expect(page.locator('canvas[aria-label="可旋转的滑动变阻器三维模型"]')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: '结构' })).toBeVisible();
   }
   g.assertClean();
 });
@@ -318,6 +240,7 @@ test('canonical render stage is exact 16:9 and contains no workbench controls', 
 test('watermark shows the three authored lines and can be toggled', async ({ page }) => {
   const g = await guard(page);
   await page.goto('/');
+  await page.getByRole('button', { name: '焦耳热' }).click();
   const watermark = page.getByTestId('watermark');
   await expect(watermark).toBeVisible();
   await expect(watermark).toContainText('广州番禺王耀强');
@@ -330,9 +253,10 @@ test('watermark shows the three authored lines and can be toggled', async ({ pag
   await expect(watermark).toBeHidden();
 
   // Preference is shared across topics and survives a reload.
-  await page.getByRole('button', { name: '焦耳热' }).click();
+  await page.getByRole('button', { name: '直流电动机' }).click();
   await expect(page.getByTestId('watermark')).toBeHidden();
   await page.reload();
+  await page.getByRole('button', { name: '焦耳热' }).click();
   await expect(page.getByTestId('watermark')).toBeHidden();
 
   await page.getByRole('checkbox', { name: '水印', exact: true }).check();

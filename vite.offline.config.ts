@@ -23,6 +23,7 @@ export default mergeConfig(baseConfig, {
   define: {
     __PVL_LITE__: JSON.stringify(isLite),
     __PVL_ONLY_SCENE__: JSON.stringify(onlyScene),
+    __PVL_OFFLINE__: JSON.stringify(true),
   },
   ...(useSystemFonts
     ? {

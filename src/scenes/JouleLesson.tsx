@@ -1,6 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { evaluateJoule } from '../domain/joule';
+import {
+  DRUDE_CURRENT_DEFAULT,
+  DRUDE_CURRENT_MAX,
+  DRUDE_CURRENT_MIN,
+  DRUDE_RESISTANCE_DEFAULT,
+  DRUDE_RESISTANCE_MAX,
+  DRUDE_RESISTANCE_MIN,
+} from '../domain/joule-drude';
 import { JouleCanvas } from '../render/JouleCanvas';
+import { JouleDrudeCanvas } from '../render/JouleDrudeCanvas';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import { useTeachingClock } from '../runtime/useTeachingClock';
@@ -9,6 +18,118 @@ import { useWatermark } from '../render/Watermark';
 import { JOULE_INPUTS, SHOT_SPECS, jouleManifest } from './manifest';
 
 const SPEEDS = [0.5, 1, 2] as const;
+const STANDALONE_SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
+
+function StandaloneJouleLesson() {
+  const [playing, setPlaying] = useState(true);
+  const [speed, setSpeed] = useState<number>(1);
+  const [currentA, setCurrentA] = useState<number>(DRUDE_CURRENT_DEFAULT);
+  const [resistanceOhm, setResistanceOhm] = useState<number>(DRUDE_RESISTANCE_DEFAULT);
+  const [showTracer, setShowTracer] = useState(true);
+  const [resetSignal, setResetSignal] = useState(0);
+
+  const powerW = currentA * currentA * resistanceOhm;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'Space') return;
+      const target = event.target as HTMLElement | null;
+      if (target && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(target.tagName)) return;
+      event.preventDefault();
+      setPlaying((v) => !v);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleReset = () => {
+    setCurrentA(DRUDE_CURRENT_DEFAULT);
+    setResistanceOhm(DRUDE_RESISTANCE_DEFAULT);
+    setSpeed(1);
+    setResetSignal((n) => n + 1);
+  };
+
+  return (
+    <article className="lesson-page standalone-lesson">
+      <section className="joule-layout">
+        <StageFrame watermark>
+          <div className="joule-stage standalone-stage">
+            <JouleDrudeCanvas
+              currentA={currentA}
+              resistanceOhm={resistanceOhm}
+              speed={speed}
+              playing={playing}
+              showTracer={showTracer}
+              resetSignal={resetSignal}
+              randomSeed={jouleManifest.randomSeed ?? 42}
+            />
+          </div>
+        </StageFrame>
+
+        <section className="standalone-bar" aria-label="动画控制">
+          <div className="standalone-group">
+            <button type="button" className="primary-action" onClick={() => setPlaying((v) => !v)}>
+              {playing ? '暂停' : '播放'}
+            </button>
+            <button type="button" className="secondary-action" onClick={handleReset}>
+              复位
+            </button>
+          </div>
+
+          <label className="standalone-select">
+            <span>速度</span>
+            <select aria-label="播放速度" value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+              {STANDALONE_SPEEDS.map((value) => <option key={value} value={value}>{value}×</option>)}
+            </select>
+          </label>
+
+          <label className="standalone-range">
+            <span>I</span>
+            <input
+              aria-label="电流"
+              type="range"
+              min={DRUDE_CURRENT_MIN}
+              max={DRUDE_CURRENT_MAX}
+              step={0.1}
+              value={currentA}
+              onChange={(event) => setCurrentA(Number(event.target.value))}
+            />
+            <output>{currentA.toFixed(1)} A</output>
+          </label>
+
+          <label className="standalone-range">
+            <span>R</span>
+            <input
+              aria-label="电阻"
+              type="range"
+              min={DRUDE_RESISTANCE_MIN}
+              max={DRUDE_RESISTANCE_MAX}
+              step={1}
+              value={resistanceOhm}
+              onChange={(event) => setResistanceOhm(Number(event.target.value))}
+            />
+            <output>{resistanceOhm.toFixed(0)} Ω</output>
+          </label>
+
+          <span className="standalone-power" aria-label="电热功率">
+            P = I²R = {powerW.toFixed(1)} W
+          </span>
+
+          <div className="standalone-group standalone-toggles">
+            <label>
+              <input
+                type="checkbox"
+                checked={showTracer}
+                onChange={(event) => setShowTracer(event.target.checked)}
+              />
+              示踪轨迹
+            </label>
+          </div>
+        </section>
+      </section>
+    </article>
+  );
+}
 
 /**
  * Joule-heating scene, restructured around the film stage.
@@ -25,6 +146,12 @@ const SPEEDS = [0.5, 1, 2] as const;
  * the delivered number.
  */
 export function JouleLesson() {
+  const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
+  if (isStandalone) return <StandaloneJouleLesson />;
+  return <WorkbenchJouleLesson />;
+}
+
+function WorkbenchJouleLesson() {
   const durationSeconds = SHOT_SPECS.joule.durationSeconds;
   const setup = SHOT_SPECS.joule.setup;
   const [currentOverride, setCurrentOverride] = useState<number | null>(null);

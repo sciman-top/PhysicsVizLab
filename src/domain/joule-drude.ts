@@ -1,0 +1,637 @@
+/**
+ * 2D Drude–Einstein microscopic simulation core for Joule's Law (P = I²R)
+ * with variable cylindrical conductor cross-section (R = ρL/S => D ∝ 1/√R).
+ *
+ * Pure domain module (zero DOM/Canvas/React imports).
+ *
+ * Physical design:
+ *  1. Resistance R is carried directly by conductor cross-section S ∝ 1/R
+ *     (cylindrical diameter / visible chamber height D(R) = D_max / √R) of a
+ *     uniform metal material (constant lattice spacing, constant ion radius,
+ *     constant free-electron volume density n).
+ *  2. Current continuity I = n e S v_d means that at fixed I, narrowing the
+ *     wire (increasing R) increases current density J = I/S and electric field
+ *     E = ρJ ∝ I·R, driving electrons harder through the narrower channel with
+ *     more energetic ion impacts.
+ *  3. Positive-ion thermal vibration (amplitude & frequency) and thermal colour
+ *     represent instantaneous Joule heating power P = I²R directly (brief ~0.15 s
+ *     visual smoothing, zero multi-second lag, zero time dependence).
+ *  4. An 11°-oriented hexagonal close-packed metal lattice has vertical column
+ *     step 28.2 px < collision diameter 68.4 px, mathematically eliminating open
+ *     horizontal corridors so every sharp rebound occurs visibly on an ion
+ *     surface or conductor wall (zero mid-air ghost scattering).
+ */
+
+export const DRUDE_LOGICAL_WIDTH = 1920;
+export const DRUDE_LOGICAL_HEIGHT = 1080;
+export const DRUDE_CENTER_Y = DRUDE_LOGICAL_HEIGHT * 0.5;
+export const DRUDE_WALL_HEIGHT = 56;
+export const DRUDE_MAX_CHANNEL_HEIGHT = 860;
+
+export const DRUDE_LATTICE_SPACING = 148;
+export const DRUDE_LATTICE_TILT_RAD = (11 * Math.PI) / 180;
+export const DRUDE_ION_RADIUS = 28;
+export const DRUDE_MAX_ELECTRON_COUNT = 48;
+export const DRUDE_MIN_ELECTRON_COUNT = 16;
+export const DRUDE_ELECTRON_RADIUS = 6.2;
+
+export const DRUDE_CURRENT_MIN = 0;
+export const DRUDE_CURRENT_MAX = 5;
+export const DRUDE_CURRENT_DEFAULT = 1.5;
+
+export const DRUDE_RESISTANCE_MIN = 1;
+export const DRUDE_RESISTANCE_MAX = 10;
+export const DRUDE_RESISTANCE_DEFAULT = 2;
+
+const MAX_SIM_DT = 0.05;
+const SUBSTEP_DT = 1 / 180;
+const TRACER_SAMPLE_INTERVAL = 0.024;
+const TRACER_MAX_AGE = 1.65;
+const MAX_SPARKS = 52;
+
+export type DrudeParams = {
+  currentA: number;
+  resistanceOhm: number;
+};
+
+export type DrudeIon = {
+  baseX: number;
+  baseY: number;
+  /** Total displacement from equilibrium lattice site (thermal + impact). */
+  ux: number;
+  uy: number;
+  /** Impact-induced damped harmonic displacement and velocity. */
+  impUx: number;
+  impUy: number;
+  impVx: number;
+  impVy: number;
+  /** Monotonically integrated thermal oscillator phases (never t * omega(t)). */
+  phase: number;
+  phase2: number;
+  /** 0–1 excitation flash triggered by real electron impacts. */
+  flash: number;
+  /** True when this lattice site sits inside the current conductor cross-section. */
+  active: boolean;
+  /** Smooth 0–1 visual opacity for seamless emergence/retraction when dragging R. */
+  opacity: number;
+};
+
+export type DrudeElectron = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  speedJitter: number;
+};
+
+export type DrudeSpark = {
+  x: number;
+  y: number;
+  life: number;
+  intensity: number;
+};
+
+export type DrudeTrailPoint = {
+  x: number;
+  y: number;
+  age: number;
+  /** True when the electron wrapped across the periodic horizontal boundary. */
+  breakBefore: boolean;
+};
+
+export type DrudeWorld = {
+  /** Target perceptual heat level in [0, 1], determined strictly by P = I²R. */
+  targetHeatLevel: number;
+  /** Smoothed perceptual heat level in [0, 1] (~0.15 s follow for fluid UI drags). */
+  heatLevel: number;
+  /** Instantaneous Joule heating power P = I²R in watts. */
+  powerW: number;
+  /** Constant physical ion radius for the uniform conductor material. */
+  ionRadius: number;
+  /** Current inner vertical diameter D(R) of the cylindrical conductor (px). */
+  channelHeight: number;
+  /** Current inner top/bottom boundaries derived from channelHeight. */
+  innerTop: number;
+  innerBottom: number;
+  /** Number of active free electrons matching constant material density n. */
+  activeElectronCount: number;
+  /** Cumulative electron-ion collisions since initialisation/reset. */
+  collisionCount: number;
+  /** Smoothed mean horizontal drift velocity of active electrons (logical px/s). */
+  meanDriftVx: number;
+  ions: DrudeIon[];
+  electrons: DrudeElectron[];
+  sparks: DrudeSpark[];
+  tracerTrail: DrudeTrailPoint[];
+  /** Internal PRNG state (mulberry32). */
+  rngState: number;
+  /** Accumulator for tracer sampling. */
+  tracerAccum: number;
+};
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function nextRandom(world: DrudeWorld): number {
+  world.rngState = (world.rngState + 0x6d2b79f5) | 0;
+  let t = Math.imul(world.rngState ^ (world.rngState >>> 15), 1 | world.rngState);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+/**
+ * Exact cylindrical wire diameter law: R = ρL / S = 4ρL / (πD²) => D ∝ 1/√R.
+ * At R = 1 Ω, D = 860 px; at R = 4 Ω, D = 430 px (half diameter, 1/4 area);
+ * at R = 10 Ω, D = 272 px (slim glowing resistor wire with ~2 ion rows).
+ */
+export function channelHeightForResistance(resistanceOhm: number): number {
+  const r = clamp(resistanceOhm, DRUDE_RESISTANCE_MIN, DRUDE_RESISTANCE_MAX);
+  return DRUDE_MAX_CHANNEL_HEIGHT / Math.sqrt(r);
+}
+
+/** Active free-electron count proportional to cross-section height (constant density n). */
+export function activeElectronsForChannelHeight(channelHeight: number): number {
+  const ratio = clamp(channelHeight / DRUDE_MAX_CHANNEL_HEIGHT, 0, 1);
+  return clamp(Math.round(DRUDE_MAX_ELECTRON_COUNT * ratio), DRUDE_MIN_ELECTRON_COUNT, DRUDE_MAX_ELECTRON_COUNT);
+}
+
+/**
+ * Direct steady-state mapping from Joule heating power P = I²R (watts) to
+ * perceptual thermal intensity in [0, 1].
+ */
+export function heatLevelForPower(powerW: number): number {
+  const p = Math.max(0, powerW);
+  if (p === 0) return 0;
+  return clamp(1 - Math.exp(-Math.pow(p / 24, 0.78)), 0, 1);
+}
+
+/** Base thermal speed of electrons in logical px/s as a function of heatLevel. */
+export function electronThermalSpeed(heatLevel: number): number {
+  return 215 + 85 * clamp(heatLevel, 0, 1);
+}
+
+const ION_WALL_PAD = DRUDE_ION_RADIUS + 20; // > ionRadius (28) + maxDisp (18.5) = 46.5, zero wall clip
+
+function updateActiveIons(world: DrudeWorld, dt: number): void {
+  const minY = world.innerTop + ION_WALL_PAD;
+  const maxY = world.innerBottom - ION_WALL_PAD;
+  const fadeRate = dt > 0 ? Math.min(1, dt * 14) : 1;
+  for (const ion of world.ions) {
+    ion.active = ion.baseY >= minY && ion.baseY <= maxY;
+    const targetOpacity = ion.active ? 1 : 0;
+    ion.opacity += (targetOpacity - ion.opacity) * fadeRate;
+    if (ion.opacity < 0.01) ion.opacity = 0;
+    else if (ion.opacity > 0.99) ion.opacity = 1;
+  }
+}
+
+function scatterElectronInChamber(world: DrudeWorld, e: DrudeElectron): void {
+  const minClearDist = world.ionRadius + DRUDE_ELECTRON_RADIUS + 6;
+  const marginY = DRUDE_ELECTRON_RADIUS + 14;
+  const spanY = Math.max(10, world.channelHeight - marginY * 2);
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const cx = nextRandom(world) * DRUDE_LOGICAL_WIDTH;
+    const cy = world.innerTop + marginY + nextRandom(world) * spanY;
+    let clear = true;
+    for (const ion of world.ions) {
+      if (!ion.active) continue;
+      const dx = cx - (ion.baseX + ion.ux);
+      const dy = cy - (ion.baseY + ion.uy);
+      if (dx * dx + dy * dy < minClearDist * minClearDist) {
+        clear = false;
+        break;
+      }
+    }
+    if (clear) {
+      e.x = cx;
+      e.y = cy;
+      return;
+    }
+  }
+  e.y = clamp(e.y, world.innerTop + marginY, world.innerBottom - marginY);
+}
+
+export function createDrudeWorld(
+  seed = 42,
+  initialParams: DrudeParams = {
+    currentA: DRUDE_CURRENT_DEFAULT,
+    resistanceOhm: DRUDE_RESISTANCE_DEFAULT,
+  },
+): DrudeWorld {
+  const currentA = clamp(initialParams.currentA, DRUDE_CURRENT_MIN, DRUDE_CURRENT_MAX);
+  const resistanceOhm = clamp(initialParams.resistanceOhm, DRUDE_RESISTANCE_MIN, DRUDE_RESISTANCE_MAX);
+  const initialPowerW = currentA * currentA * resistanceOhm;
+  const initialHeat = heatLevelForPower(initialPowerW);
+  const initialHeight = channelHeightForResistance(resistanceOhm);
+  const innerTop = DRUDE_CENTER_Y - initialHeight * 0.5;
+  const innerBottom = DRUDE_CENTER_Y + initialHeight * 0.5;
+
+  const world: DrudeWorld = {
+    targetHeatLevel: initialHeat,
+    heatLevel: initialHeat,
+    powerW: initialPowerW,
+    ionRadius: DRUDE_ION_RADIUS,
+    channelHeight: initialHeight,
+    innerTop,
+    innerBottom,
+    activeElectronCount: activeElectronsForChannelHeight(initialHeight),
+    collisionCount: 0,
+    meanDriftVx: 0,
+    ions: [],
+    electrons: [],
+    sparks: [],
+    tracerTrail: [],
+    rngState: (seed | 0) || 42,
+    tracerAccum: 0,
+  };
+
+  // Pre-build uniform 11°-tilted hexagonal metal lattice across the full R=1 Ω envelope.
+  // Narrowing the wire via R smoothly activates/deactivates outer lattice sites without
+  // distorting crystal spacing or ion size (same conductor material).
+  const cx = DRUDE_LOGICAL_WIDTH * 0.5;
+  const cy = DRUDE_CENTER_Y;
+  const cosT = Math.cos(DRUDE_LATTICE_TILT_RAD);
+  const sinT = Math.sin(DRUDE_LATTICE_TILT_RAD);
+  const e1x = DRUDE_LATTICE_SPACING * cosT;
+  const e1y = DRUDE_LATTICE_SPACING * sinT;
+  const cos60 = Math.cos(DRUDE_LATTICE_TILT_RAD + Math.PI / 3);
+  const sin60 = Math.sin(DRUDE_LATTICE_TILT_RAD + Math.PI / 3);
+  const e2x = DRUDE_LATTICE_SPACING * cos60;
+  const e2y = DRUDE_LATTICE_SPACING * sin60;
+
+  const fullTop = cy - DRUDE_MAX_CHANNEL_HEIGHT * 0.5;
+  const fullBottom = cy + DRUDE_MAX_CHANNEL_HEIGHT * 0.5;
+  const minX = 64;
+  const maxX = DRUDE_LOGICAL_WIDTH - 64;
+  const minY = fullTop + ION_WALL_PAD;
+  const maxY = fullBottom - ION_WALL_PAD;
+
+  for (let m = -12; m <= 12; m += 1) {
+    for (let n = -12; n <= 12; n += 1) {
+      const baseX = cx + m * e1x + n * e2x;
+      const baseY = cy + m * e1y + n * e2y;
+      if (baseX < minX || baseX > maxX || baseY < minY || baseY > maxY) continue;
+      world.ions.push({
+        baseX,
+        baseY,
+        ux: 0,
+        uy: 0,
+        impUx: 0,
+        impUy: 0,
+        impVx: 0,
+        impVy: 0,
+        phase: nextRandom(world) * Math.PI * 2,
+        phase2: nextRandom(world) * Math.PI * 2,
+        flash: 0,
+        active: false,
+        opacity: 0,
+      });
+    }
+  }
+  updateActiveIons(world, 0);
+
+  const baseSpeed = electronThermalSpeed(initialHeat);
+  const minClearDist = world.ionRadius + DRUDE_ELECTRON_RADIUS + 6;
+  const marginY = DRUDE_ELECTRON_RADIUS + 14;
+
+  for (let idx = 0; idx < DRUDE_MAX_ELECTRON_COUNT; idx += 1) {
+    let x = DRUDE_LOGICAL_WIDTH * 0.25;
+    let y = cy;
+
+    for (let attempt = 0; attempt < 28; attempt += 1) {
+      const candidateX = idx === 0 && attempt === 0
+        ? DRUDE_LOGICAL_WIDTH * 0.28
+        : nextRandom(world) * DRUDE_LOGICAL_WIDTH;
+      const candidateY = idx === 0 && attempt === 0
+        ? cy
+        : innerTop + marginY + nextRandom(world) * Math.max(10, initialHeight - marginY * 2);
+
+      let clear = true;
+      for (const ion of world.ions) {
+        if (!ion.active) continue;
+        const dx = candidateX - ion.baseX;
+        const dy = candidateY - ion.baseY;
+        if (dx * dx + dy * dy < minClearDist * minClearDist) {
+          clear = false;
+          break;
+        }
+      }
+      if (clear) {
+        x = candidateX;
+        y = candidateY;
+        break;
+      }
+    }
+
+    const angle = nextRandom(world) * Math.PI * 2;
+    const speedJitter = 0.86 + nextRandom(world) * 0.28;
+    const speed = baseSpeed * speedJitter;
+    world.electrons.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      speedJitter,
+    });
+  }
+
+  const tracer = world.electrons[0];
+  if (tracer) {
+    world.tracerTrail.push({ x: tracer.x, y: tracer.y, age: 0, breakBefore: true });
+  }
+
+  return world;
+}
+
+function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistanceOhm: number): void {
+  // Instantaneous Joule heating power P = I²R drives thermal state directly
+  const powerW = currentA * currentA * resistanceOhm;
+  world.powerW = powerW;
+  world.targetHeatLevel = heatLevelForPower(powerW);
+  world.heatLevel += (world.targetHeatLevel - world.heatLevel) * Math.min(1, dt * 6.5);
+
+  // Smoothly resize conductor cross-section D(R) = D_max / √R
+  const targetHeight = channelHeightForResistance(resistanceOhm);
+  world.channelHeight += (targetHeight - world.channelHeight) * Math.min(1, dt * 10);
+  world.innerTop = DRUDE_CENTER_Y - world.channelHeight * 0.5;
+  world.innerBottom = DRUDE_CENTER_Y + world.channelHeight * 0.5;
+  const prevActiveCount = world.activeElectronCount;
+  world.activeElectronCount = activeElectronsForChannelHeight(world.channelHeight);
+  updateActiveIons(world, dt);
+
+  if (world.activeElectronCount > prevActiveCount) {
+    for (let eIdx = prevActiveCount; eIdx < world.activeElectronCount; eIdx += 1) {
+      const e = world.electrons[eIdx];
+      if (e) scatterElectronInChamber(world, e);
+    }
+  }
+
+  const ionRadius = world.ionRadius;
+  const minDist = ionRadius + DRUDE_ELECTRON_RADIUS;
+  const minDistSq = minDist * minDist;
+
+  // 1. Positive ions: thermal vibration strictly coupled to heatLevel(P = I²R) +
+  //    damped harmonic recoil from real electron collisions.
+  const heat = world.heatLevel;
+  const omega = 13 + 38 * heat; // ~2.1 Hz cold -> ~8.1 Hz blazing hot
+  const thermalAmp = ionRadius * (0.03 + 0.48 * Math.pow(heat, 1.05));
+  const impOmegaSq = 28 * 28;
+  const impGamma = 10.5;
+  const maxDisp = 18.5;
+  const maxDispSq = maxDisp * maxDisp;
+
+  for (const ion of world.ions) {
+    ion.phase = (ion.phase + omega * dt) % (Math.PI * 2);
+    ion.phase2 = (ion.phase2 + omega * 1.43 * dt) % (Math.PI * 2);
+
+    if (!ion.active) {
+      if (ion.opacity > 0.01) {
+        const damp = Math.exp(-dt * 12);
+        ion.ux *= damp;
+        ion.uy *= damp;
+        ion.impUx *= damp;
+        ion.impUy *= damp;
+        ion.impVx *= damp;
+        ion.impVy *= damp;
+        ion.flash = Math.max(0, ion.flash - dt * 6);
+      } else {
+        ion.ux = 0;
+        ion.uy = 0;
+        ion.impUx = 0;
+        ion.impUy = 0;
+        ion.impVx = 0;
+        ion.impVy = 0;
+        ion.flash = 0;
+      }
+      continue;
+    }
+
+    const thUx = (Math.sin(ion.phase) * 0.72 + Math.cos(ion.phase2) * 0.28) * thermalAmp;
+    const thUy = (Math.cos(ion.phase + 0.8) * 0.72 + Math.sin(ion.phase2 + 0.5) * 0.28) * thermalAmp;
+
+    const impAx = -impOmegaSq * ion.impUx - impGamma * ion.impVx;
+    const impAy = -impOmegaSq * ion.impUy - impGamma * ion.impVy;
+    ion.impVx += impAx * dt;
+    ion.impVy += impAy * dt;
+    ion.impUx += ion.impVx * dt;
+    ion.impUy += ion.impVy * dt;
+
+    let ux = thUx + ion.impUx;
+    let uy = thUy + ion.impUy;
+    const dispSq = ux * ux + uy * uy;
+    if (dispSq > maxDispSq) {
+      const scale = maxDisp / Math.sqrt(dispSq);
+      ux *= scale;
+      uy *= scale;
+      ion.impUx *= 0.75;
+      ion.impUy *= 0.75;
+    }
+    ion.ux = ux;
+    ion.uy = uy;
+
+    if (ion.flash > 0) {
+      ion.flash = Math.max(0, ion.flash - dt * 4.6);
+    }
+  }
+
+  // 2. Free electrons: E = ρJ = ρ(I/S) => electric field & drift speed increase as
+  //    current I rises OR as wire narrows (R rises at constant I = n e S v_d).
+  const baseThermalSpeed = electronThermalSpeed(heat);
+  // Visual scaling of E ∝ I * R^0.52 keeps drift acceleration unmistakably clearer
+  // as the wire narrows while preserving legible rebounds even at (I = 5 A, R = 10 Ω).
+  const narrowBoost = Math.pow(DRUDE_MAX_CHANNEL_HEIGHT / Math.max(120, world.channelHeight), 1.15);
+  const electricAccelX = 96 * currentA * narrowBoost;
+  const maxDriftVx = 500;
+  const topBound = world.innerTop + DRUDE_ELECTRON_RADIUS + 3;
+  const bottomBound = world.innerBottom - DRUDE_ELECTRON_RADIUS - 3;
+
+  let vxSum = 0;
+  let tracerWrapped = false;
+  const activeCount = world.activeElectronCount;
+
+  for (let eIdx = 0; eIdx < activeCount; eIdx += 1) {
+    const e = world.electrons[eIdx]!;
+    e.vx += electricAccelX * dt;
+
+    // Cap only horizontal vx (never scale vy down, preventing horizontal lane collapse)
+    if (e.vx > maxDriftVx) {
+      e.vx = maxDriftVx;
+    } else if (e.vx < -maxDriftVx) {
+      e.vx = -maxDriftVx;
+    }
+
+    e.x += e.vx * dt;
+    e.y += e.vy * dt;
+
+    // Conductor walls: redirect inward into bulk (no wall-skimming) while preserving
+    // forward momentum bias so narrow walls do not artificially kill Drude drift v_d.
+    if (e.y < topBound) {
+      e.y = topBound;
+      const minInwardVy = baseThermalSpeed * 0.48;
+      e.vy = Math.max(minInwardVy, Math.abs(e.vy) * (0.85 + nextRandom(world) * 0.3));
+      e.vx = e.vx * 0.72 + (nextRandom(world) - 0.5) * baseThermalSpeed * 0.55;
+    } else if (e.y > bottomBound) {
+      e.y = bottomBound;
+      const minInwardVy = baseThermalSpeed * 0.48;
+      e.vy = -Math.max(minInwardVy, Math.abs(e.vy) * (0.85 + nextRandom(world) * 0.3));
+      e.vx = e.vx * 0.72 + (nextRandom(world) - 0.5) * baseThermalSpeed * 0.55;
+    }
+
+    // Periodic left/right boundaries (steady-state current continuity)
+    if (e.x > DRUDE_LOGICAL_WIDTH + DRUDE_ELECTRON_RADIUS) {
+      e.x -= DRUDE_LOGICAL_WIDTH + DRUDE_ELECTRON_RADIUS * 2;
+      if (eIdx === 0) tracerWrapped = true;
+    } else if (e.x < -DRUDE_ELECTRON_RADIUS) {
+      e.x += DRUDE_LOGICAL_WIDTH + DRUDE_ELECTRON_RADIUS * 2;
+      if (eIdx === 0) tracerWrapped = true;
+    }
+
+    // Real 2D circle-circle collisions with active in-wire lattice positive ions
+    for (const ion of world.ions) {
+      if (!ion.active) continue;
+      const ix = ion.baseX + ion.ux;
+      const iy = ion.baseY + ion.uy;
+      const dx = e.x - ix;
+      const dy = e.y - iy;
+      const distSq = dx * dx + dy * dy;
+      if (distSq >= minDistSq || distSq < 1e-6) continue;
+
+      const dist = Math.sqrt(distSq);
+      const nx = dx / dist;
+      const ny = dy / dist;
+
+      // Resolve overlap cleanly along surface normal
+      e.x = ix + nx * (minDist + 0.5);
+      e.y = iy + ny * (minDist + 0.5);
+
+      const relDot = (e.vx - ion.impVx) * nx + (e.vy - ion.impVy) * ny;
+      if (relDot < 0) {
+        world.collisionCount += 1;
+        const preSpeed = Math.hypot(e.vx, e.vy);
+        const targetSpeed = baseThermalSpeed * e.speedJitter;
+        const excessRatio = Math.max(0, (preSpeed - targetSpeed) / Math.max(1, targetSpeed));
+
+        // Isotropic outward hemisphere scattering (rebounds in all directions,
+        // including backwards against the electric field).
+        const normalAngle = Math.atan2(ny, nx);
+        const randSpread = (nextRandom(world) - 0.5) * Math.PI * 0.92;
+        const outAngle = normalAngle + randSpread;
+
+        const postSpeed = targetSpeed * (0.86 + nextRandom(world) * 0.28);
+        e.vx = Math.cos(outAngle) * postSpeed;
+        e.vy = Math.sin(outAngle) * postSpeed;
+
+        // Transfer impulse & flash to the struck ion scaled by P = I²R & impact excess
+        const hitStrength = clamp(0.18 + excessRatio * 0.8 + heat * 0.85, 0.15, 1.5);
+
+        const impulse = currentA > 0 ? 48 + 155 * hitStrength : 16;
+        ion.impVx += -nx * impulse;
+        ion.impVy += -ny * impulse;
+
+        const flashGain = currentA > 0
+          ? clamp(0.20 + 0.65 * hitStrength * (0.35 + 0.65 * heat), 0.18, 0.95)
+          : 0.0;
+        ion.flash = Math.min(1, ion.flash + flashGain);
+
+        if (currentA > 0.05 && world.sparks.length < MAX_SPARKS) {
+          world.sparks.push({
+            x: ix + nx * ionRadius,
+            y: iy + ny * ionRadius,
+            life: 1.0,
+            intensity: clamp(0.30 + 0.70 * hitStrength, 0.30, 1.0),
+          });
+        }
+      }
+    }
+
+    vxSum += e.vx;
+  }
+
+  // Keep reserve electrons gently clamped inside the current wire so widening the
+  // wire later introduces them seamlessly inside the chamber.
+  for (let eIdx = activeCount; eIdx < world.electrons.length; eIdx += 1) {
+    const e = world.electrons[eIdx]!;
+    e.y = clamp(e.y, topBound, bottomBound);
+  }
+
+  const instantMeanVx = activeCount > 0 ? vxSum / activeCount : 0;
+  world.meanDriftVx += (instantMeanVx - world.meanDriftVx) * Math.min(1, dt * 3.5);
+
+  // 3. Decay collision sparks in-place
+  for (let idx = world.sparks.length - 1; idx >= 0; idx -= 1) {
+    const spark = world.sparks[idx]!;
+    spark.life -= dt * 6.5;
+    if (spark.life <= 0) {
+      world.sparks.splice(idx, 1);
+    }
+  }
+
+  // 4. Advance tracer electron trail
+  for (const pt of world.tracerTrail) {
+    pt.age += dt;
+  }
+  while (world.tracerTrail.length > 0 && world.tracerTrail[0]!.age > TRACER_MAX_AGE) {
+    world.tracerTrail.shift();
+  }
+  world.tracerAccum += dt;
+  const tracer = world.electrons[0];
+  if (tracer && (tracerWrapped || world.tracerAccum >= TRACER_SAMPLE_INTERVAL)) {
+    world.tracerAccum = 0;
+    world.tracerTrail.push({
+      x: tracer.x,
+      y: tracer.y,
+      age: 0,
+      breakBefore: tracerWrapped,
+    });
+  }
+}
+
+/**
+ * Immediately synchronize visual geometry & thermal state (P = I²R, wire diameter,
+ * active ions, electron bounds) when sliders are adjusted while paused.
+ */
+export function syncDrudeVisualParams(world: DrudeWorld, params: DrudeParams): void {
+  const currentA = clamp(params.currentA, DRUDE_CURRENT_MIN, DRUDE_CURRENT_MAX);
+  const resistanceOhm = clamp(params.resistanceOhm, DRUDE_RESISTANCE_MIN, DRUDE_RESISTANCE_MAX);
+  const powerW = currentA * currentA * resistanceOhm;
+  world.powerW = powerW;
+  world.targetHeatLevel = heatLevelForPower(powerW);
+  world.heatLevel = world.targetHeatLevel;
+
+  const prevActiveCount = world.activeElectronCount;
+  world.channelHeight = channelHeightForResistance(resistanceOhm);
+  world.innerTop = DRUDE_CENTER_Y - world.channelHeight * 0.5;
+  world.innerBottom = DRUDE_CENTER_Y + world.channelHeight * 0.5;
+  world.activeElectronCount = activeElectronsForChannelHeight(world.channelHeight);
+  updateActiveIons(world, 0);
+
+  const topBound = world.innerTop + DRUDE_ELECTRON_RADIUS + 3;
+  const bottomBound = world.innerBottom - DRUDE_ELECTRON_RADIUS - 3;
+  for (let eIdx = 0; eIdx < world.electrons.length; eIdx += 1) {
+    const e = world.electrons[eIdx]!;
+    if (eIdx >= prevActiveCount && eIdx < world.activeElectronCount) {
+      scatterElectronInChamber(world, e);
+    } else {
+      e.y = clamp(e.y, topBound, bottomBound);
+    }
+  }
+}
+
+/**
+ * Advance the Drude simulation by `deltaSeconds` (clamped & subdivided into
+ * fixed substeps so 2× playback speed never tunnels through ions).
+ */
+export function stepDrudeWorld(world: DrudeWorld, deltaSeconds: number, params: DrudeParams): void {
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
+  const currentA = clamp(params.currentA, DRUDE_CURRENT_MIN, DRUDE_CURRENT_MAX);
+  const resistanceOhm = clamp(params.resistanceOhm, DRUDE_RESISTANCE_MIN, DRUDE_RESISTANCE_MAX);
+
+  const clampedDt = Math.min(deltaSeconds, MAX_SIM_DT);
+  const substeps = Math.max(1, Math.ceil(clampedDt / SUBSTEP_DT));
+  const subDt = clampedDt / substeps;
+
+  for (let step = 0; step < substeps; step += 1) {
+    stepSubstep(world, subDt, currentA, resistanceOhm);
+  }
+}

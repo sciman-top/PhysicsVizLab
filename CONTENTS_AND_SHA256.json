@@ -3,14 +3,14 @@
   "scope": [
     "references"
   ],
-  "generatedAt": "2026-12-04T17:53:47.669Z",
+  "generatedAt": "2026-12-05T10:57:53.618Z",
   "note": "Read-only user reference material only. Project sources and generated media are protected by Git, not by this manifest; see docs/07.",
   "numberFilesExcludingManifest": 49,
   "files": [
     {
-      "file": "references/legacy/变阻器.html",
-      "bytes": 104680,
-      "sha256": "73ae4c0f67f67c63c9fb9d3a4c6c71ddf1c495e88fc6c6b4385a03ce04bf1a20"
+      "file": "references/legacy/变阻器-滑动变阻器教学动画-最终正式版.html",
+      "bytes": 815664,
+      "sha256": "9d2667975cf58129db594dc2091ef43bee1b336c427801b9e306425625672cd7"
     },
     {
       "file": "references/legacy/电流热效应原理模拟动画.html",

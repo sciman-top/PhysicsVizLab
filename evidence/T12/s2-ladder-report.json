@@ -1,0 +1,685 @@
+{
+  "generatedAt": "2026-12-05T13:15:14.641Z",
+  "stage": "T12-S2-LOOKDEV-REVIEW-GATE",
+  "baselineCollectionHtml": {
+    "path": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
+    "sha256": "9d2667975cf58129db594dc2091ef43bee1b336c427801b9e306425625672cd7"
+  },
+  "contactSheets": {
+    "ladder": {
+      "file": "evidence/T12/S2-contact-sheet-ladder.png",
+      "sha256": "7b0595decfdd23af03e341b8030f66f634f9552f5ce72e07e6881cf3f4ac6663",
+      "width": 1880,
+      "height": 2162
+    },
+    "closeup": {
+      "file": "evidence/T12/S2-contact-sheet-closeup.png",
+      "sha256": "bfe32d39aa38227f45b3fa29ad6b2349abd2ad1f4249ca84198459cf23248d1e",
+      "width": 1880,
+      "height": 932
+    }
+  },
+  "shots": {
+    "refCurrentCollection": {
+      "file": "evidence/T12/frames/ref-current-collection.png",
+      "source": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
+      "sourceSha256": "9d2667975cf58129db594dc2091ef43bee1b336c427801b9e306425625672cd7",
+      "sha256": "ad5cea1f4bb6e9b9faee88abd1f6b9d0f4277d4ee3a76fe6dfe0df3dfbfba0d2"
+    },
+    "refLegacyOblique": {
+      "file": "evidence/T12/frames/ref-legacy-glb-oblique.png",
+      "query": "model=legacy&mat=override&ao=0&ibl=0&ground=none&tm=aces&exp=1.08&shot=oblique&p=0.5&conn=A+C",
+      "sha256": "8864d2e52b5dc43242f94679b3dfd37bbf79511ab3cef301b603d965f24bb049",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 20168,
+        "drawCalls": 20,
+        "geometries": 20,
+        "textures": 1,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "refLegacyCloseup": {
+      "file": "evidence/T12/frames/ref-legacy-glb-closeup.png",
+      "query": "model=legacy&mat=override&ao=0&ibl=0&ground=none&tm=aces&exp=1.08&shot=closeup&p=0.5&conn=A+C",
+      "sha256": "80b74c6dd2a0a7e7d32cfd244467a6fac00afe8918457e582c06bb1aed02f3b9",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 18700,
+        "drawCalls": 15,
+        "geometries": 15,
+        "textures": 1,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "A1_geometry": {
+      "file": "evidence/T12/frames/A1-geometry.png",
+      "query": "model=v3&mat=override&ao=0&ibl=0&ground=none&tm=aces&exp=1.0&shot=oblique&p=0.5&conn=A+C",
+      "sha256": "c96f6d75448869233e0d3769b993984d513aaabec1de9a2372747f0bc526ba27",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 48344,
+        "drawCalls": 53,
+        "geometries": 53,
+        "textures": 2,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "A2_material": {
+      "file": "evidence/T12/frames/A2-material-ownership.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=0&ground=none&tm=aces&exp=1.0&shot=oblique&p=0.5&conn=A+C",
+      "sha256": "62be297ed21fb113cc41e4f5ce832ef410d5ae0b6db67010814a2ab698f11029",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 48344,
+        "drawCalls": 53,
+        "geometries": 53,
+        "textures": 3,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "B1_ibl": {
+      "file": "evidence/T12/frames/B1-studio-ibl.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=none&tm=aces&exp=1.0&shot=oblique&p=0.5&conn=A+C",
+      "sha256": "b0f382d9cc73d0525fef806159731264d842294ecf8698dac325e4beab5fd106",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 48344,
+        "drawCalls": 53,
+        "geometries": 54,
+        "textures": 5,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "B2_plane_noshadow": {
+      "file": "evidence/T12/frames/B2-ground-noshadow.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=plane&tm=aces&exp=1.0&shot=oblique&p=0.5&conn=A+C",
+      "sha256": "1601ca454f58ad083f686761b455b29a589153c40762e4b2a302edeb4131376b",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 48408,
+        "drawCalls": 54,
+        "geometries": 55,
+        "textures": 5,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "B2_plane_shadow": {
+      "file": "evidence/T12/frames/B2-ground-shadow.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=aces&exp=1.0&shot=oblique&p=0.5&conn=A+C",
+      "sha256": "1cd37ef7b5807354fe282c05b1e760335d508f0e604c3e675e4af5f76e5128e6",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 90112,
+        "drawCalls": 107,
+        "geometries": 56,
+        "textures": 7,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "C1_tm_none": {
+      "file": "evidence/T12/frames/C1-tm-none.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=none&exp=1.0&shot=oblique&p=0.5&conn=A+C",
+      "sha256": "e95f92de4b5f1a8e3221eb8ee024b64303dfa72b046bc7505c1c5d38915186c7",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 90112,
+        "drawCalls": 107,
+        "geometries": 56,
+        "textures": 7,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "C2_tm_aces": {
+      "file": "evidence/T12/frames/C2-tm-aces.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=aces&exp=1.0&shot=oblique&p=0.5&conn=A+C",
+      "sha256": "1cd37ef7b5807354fe282c05b1e760335d508f0e604c3e675e4af5f76e5128e6",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 90112,
+        "drawCalls": 107,
+        "geometries": 56,
+        "textures": 7,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "C3_tm_neutral": {
+      "file": "evidence/T12/frames/C3-tm-neutral.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=neutral&exp=1.0&shot=oblique&p=0.5&conn=A+C",
+      "sha256": "db47cbdfc094bd0df3873f0019dd70df07e77ad04e8cf936d5a39351d7a7ea69",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 90112,
+        "drawCalls": 107,
+        "geometries": 56,
+        "textures": 7,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "C4_tm_agx": {
+      "file": "evidence/T12/frames/C4-tm-agx.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=agx&exp=1.0&shot=oblique&p=0.5&conn=A+C",
+      "sha256": "4c819e05720b9b732f034d8741a61539e434b4f07489ffc76c1743d634130269",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 90112,
+        "drawCalls": 107,
+        "geometries": 56,
+        "textures": 7,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "C_ref_aces_108": {
+      "file": "evidence/T12/frames/C-ref-aces-108.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=aces&exp=1.08&shot=oblique&p=0.5&conn=A+C",
+      "sha256": "cc4af56b70e07979626020b9f5b5a8f406d246d56927937e57a956ccd6d6f2d3",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 90112,
+        "drawCalls": 107,
+        "geometries": 56,
+        "textures": 7,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "D4_gtao": {
+      "file": "evidence/T12/frames/D4-gtao-oblique.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=agx&exp=1.0&gtao=1&shot=oblique&p=0.5&conn=A+C",
+      "sha256": "915d44ce8d6b0f475050ec32e115ca7978207558254744b30c636deb4e465ecc",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 1,
+        "drawCalls": 1,
+        "geometries": 57,
+        "textures": 15,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "closeupLeft": {
+      "file": "evidence/T12/frames/closeup-left-p008.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=agx&exp=1.0&shot=closeup&p=0.08&conn=A+C",
+      "sha256": "cb7ae3bbad8f317e9ace79cd4438cd3df0327484b45326bf07d046448c26a089",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 74100,
+        "drawCalls": 77,
+        "geometries": 56,
+        "textures": 7,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": -2.6029,
+        "effectiveResistanceOhm": 1.6
+      },
+      "errors": []
+    },
+    "closeupMid": {
+      "file": "evidence/T12/frames/closeup-mid-p050.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=agx&exp=1.0&shot=closeup&p=0.5&conn=A+C",
+      "sha256": "d3b56d0d5c1926b196f34ac7451e201d4f146359c61ad3cf602f8287ffcdaa6e",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 80936,
+        "drawCalls": 78,
+        "geometries": 56,
+        "textures": 7,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      "errors": []
+    },
+    "closeupRight": {
+      "file": "evidence/T12/frames/closeup-right-p092.png",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=agx&exp=1.0&shot=closeup&p=0.92&conn=A+C",
+      "sha256": "6672f5297752faa9a2839b48f9e8c925aea96f045017cd4fee419aa9e54ef457",
+      "stats": {
+        "ready": true,
+        "error": null,
+        "triangles": 87668,
+        "drawCalls": 79,
+        "geometries": 56,
+        "textures": 7,
+        "drawingBuffer": {
+          "width": 1920,
+          "height": 1080
+        },
+        "contextLost": false,
+        "contextRestoredCount": 0,
+        "sliderX": 2.5147,
+        "effectiveResistanceOhm": 18.4
+      },
+      "errors": []
+    }
+  },
+  "continuousDrag": {
+    "monotonic": true,
+    "samples": [
+      {
+        "p": 0.05,
+        "sliderX": -2.7794,
+        "effectiveResistanceOhm": 1
+      },
+      {
+        "p": 0.18,
+        "sliderX": -1.8971,
+        "effectiveResistanceOhm": 3.6
+      },
+      {
+        "p": 0.32,
+        "sliderX": -1.0147,
+        "effectiveResistanceOhm": 6.4
+      },
+      {
+        "p": 0.5,
+        "sliderX": 0.0441,
+        "effectiveResistanceOhm": 10
+      },
+      {
+        "p": 0.68,
+        "sliderX": 1.1029,
+        "effectiveResistanceOhm": 13.6
+      },
+      {
+        "p": 0.82,
+        "sliderX": 1.9853,
+        "effectiveResistanceOhm": 16.4
+      },
+      {
+        "p": 0.95,
+        "sliderX": 2.6912,
+        "effectiveResistanceOhm": 19
+      }
+    ]
+  },
+  "performance": {
+    "note": "Dynamic continuous-drag sampling: 3 runs x 4.0s per arm (real WebGL2 Chromium on local workstation; not classroom machine certification).",
+    "D1_native": {
+      "label": "D1a_native_1080p",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=agx&exp=1.0&pixelCap=0&ondemand=1",
+      "runs": [
+        {
+          "durationMs": 4018.6,
+          "frames": 241,
+          "p50Ms": 16.7,
+          "p95Ms": 16.8,
+          "p99Ms": 16.8,
+          "maxMs": 16.8,
+          "avgFps": 59.97,
+          "longFramesOver33ms": 0,
+          "drawCalls": 107,
+          "triangles": 86624,
+          "drawingBuffer": {
+            "width": 1920,
+            "height": 1080
+          }
+        },
+        {
+          "durationMs": 4016.1,
+          "frames": 241,
+          "p50Ms": 16.7,
+          "p95Ms": 16.7,
+          "p99Ms": 16.8,
+          "maxMs": 16.8,
+          "avgFps": 60.01,
+          "longFramesOver33ms": 0,
+          "drawCalls": 107,
+          "triangles": 86624,
+          "drawingBuffer": {
+            "width": 1920,
+            "height": 1080
+          }
+        },
+        {
+          "durationMs": 4013.2,
+          "frames": 241,
+          "p50Ms": 16.7,
+          "p95Ms": 16.8,
+          "p99Ms": 16.8,
+          "maxMs": 16.8,
+          "avgFps": 60.05,
+          "longFramesOver33ms": 0,
+          "drawCalls": 107,
+          "triangles": 86624,
+          "drawingBuffer": {
+            "width": 1920,
+            "height": 1080
+          }
+        }
+      ],
+      "medianP50Ms": 16.7,
+      "medianP95Ms": 16.8,
+      "medianP99Ms": 16.8,
+      "medianAvgFps": 60.01,
+      "drawingBuffer": {
+        "width": 1920,
+        "height": 1080
+      },
+      "drawCalls": 107,
+      "triangles": 86624
+    },
+    "D1_cap720": {
+      "label": "D1b_pixelCap_720p",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=agx&exp=1.0&pixelCap=720&ondemand=1",
+      "runs": [
+        {
+          "durationMs": 4016.1,
+          "frames": 241,
+          "p50Ms": 16.7,
+          "p95Ms": 16.8,
+          "p99Ms": 16.8,
+          "maxMs": 16.8,
+          "avgFps": 60.01,
+          "longFramesOver33ms": 0,
+          "drawCalls": 107,
+          "triangles": 86624,
+          "drawingBuffer": {
+            "width": 1280,
+            "height": 720
+          }
+        },
+        {
+          "durationMs": 4014.9,
+          "frames": 241,
+          "p50Ms": 16.7,
+          "p95Ms": 16.8,
+          "p99Ms": 16.8,
+          "maxMs": 16.8,
+          "avgFps": 60.03,
+          "longFramesOver33ms": 0,
+          "drawCalls": 107,
+          "triangles": 86624,
+          "drawingBuffer": {
+            "width": 1280,
+            "height": 720
+          }
+        },
+        {
+          "durationMs": 4014.8,
+          "frames": 241,
+          "p50Ms": 16.7,
+          "p95Ms": 16.7,
+          "p99Ms": 16.8,
+          "maxMs": 16.8,
+          "avgFps": 60.03,
+          "longFramesOver33ms": 0,
+          "drawCalls": 107,
+          "triangles": 86624,
+          "drawingBuffer": {
+            "width": 1280,
+            "height": 720
+          }
+        }
+      ],
+      "medianP50Ms": 16.7,
+      "medianP95Ms": 16.8,
+      "medianP99Ms": 16.8,
+      "medianAvgFps": 60.03,
+      "drawingBuffer": {
+        "width": 1280,
+        "height": 720
+      },
+      "drawCalls": 107,
+      "triangles": 86624
+    },
+    "D2_continuous_raf": {
+      "label": "D2_continuous_raf",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=agx&exp=1.0&pixelCap=0&ondemand=0",
+      "runs": [
+        {
+          "durationMs": 4018.9,
+          "frames": 241,
+          "p50Ms": 16.7,
+          "p95Ms": 16.7,
+          "p99Ms": 16.8,
+          "maxMs": 16.8,
+          "avgFps": 59.97,
+          "longFramesOver33ms": 0,
+          "drawCalls": 107,
+          "triangles": 86624,
+          "drawingBuffer": {
+            "width": 1920,
+            "height": 1080
+          }
+        },
+        {
+          "durationMs": 4013.3,
+          "frames": 241,
+          "p50Ms": 16.7,
+          "p95Ms": 16.7,
+          "p99Ms": 16.8,
+          "maxMs": 16.8,
+          "avgFps": 60.05,
+          "longFramesOver33ms": 0,
+          "drawCalls": 107,
+          "triangles": 86624,
+          "drawingBuffer": {
+            "width": 1920,
+            "height": 1080
+          }
+        },
+        {
+          "durationMs": 4015.8,
+          "frames": 241,
+          "p50Ms": 16.7,
+          "p95Ms": 16.7,
+          "p99Ms": 16.8,
+          "maxMs": 16.8,
+          "avgFps": 60.01,
+          "longFramesOver33ms": 0,
+          "drawCalls": 107,
+          "triangles": 86624,
+          "drawingBuffer": {
+            "width": 1920,
+            "height": 1080
+          }
+        }
+      ],
+      "medianP50Ms": 16.7,
+      "medianP95Ms": 16.7,
+      "medianP99Ms": 16.8,
+      "medianAvgFps": 60.01,
+      "drawingBuffer": {
+        "width": 1920,
+        "height": 1080
+      },
+      "drawCalls": 107,
+      "triangles": 86624
+    },
+    "D4_gtao_native": {
+      "label": "D4_native_GTAOPass",
+      "query": "model=v3&mat=glb&ao=1&ibl=1&ground=shadow&tm=agx&exp=1.0&pixelCap=0&ondemand=1&gtao=1",
+      "runs": [
+        {
+          "durationMs": 4009.8,
+          "frames": 241,
+          "p50Ms": 16.7,
+          "p95Ms": 16.8,
+          "p99Ms": 16.8,
+          "maxMs": 16.8,
+          "avgFps": 60.1,
+          "longFramesOver33ms": 0,
+          "drawCalls": 1,
+          "triangles": 1,
+          "drawingBuffer": {
+            "width": 1920,
+            "height": 1080
+          }
+        },
+        {
+          "durationMs": 4013.1,
+          "frames": 241,
+          "p50Ms": 16.7,
+          "p95Ms": 16.7,
+          "p99Ms": 16.8,
+          "maxMs": 16.8,
+          "avgFps": 60.05,
+          "longFramesOver33ms": 0,
+          "drawCalls": 1,
+          "triangles": 1,
+          "drawingBuffer": {
+            "width": 1920,
+            "height": 1080
+          }
+        },
+        {
+          "durationMs": 4015.3,
+          "frames": 241,
+          "p50Ms": 16.7,
+          "p95Ms": 16.7,
+          "p99Ms": 16.8,
+          "maxMs": 16.8,
+          "avgFps": 60.02,
+          "longFramesOver33ms": 0,
+          "drawCalls": 1,
+          "triangles": 1,
+          "drawingBuffer": {
+            "width": 1920,
+            "height": 1080
+          }
+        }
+      ],
+      "medianP50Ms": 16.7,
+      "medianP95Ms": 16.7,
+      "medianP99Ms": 16.8,
+      "medianAvgFps": 60.05,
+      "drawingBuffer": {
+        "width": 1920,
+        "height": 1080
+      },
+      "drawCalls": 1,
+      "triangles": 1
+    }
+  },
+  "contextLossRecovery": {
+    "lost": true,
+    "restored": true
+  }
+}

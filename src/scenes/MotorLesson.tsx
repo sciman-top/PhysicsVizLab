@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MotorCanvas } from '../render/MotorCanvas';
 import { evaluateMotor, type MotorMode } from '../domain/dc-motor';
 import { useSceneDirector } from '../runtime/useSceneDirector';
@@ -15,6 +15,7 @@ const MODE_LABELS: Record<MotorMode, string> = {
 };
 
 export function MotorLesson() {
+  const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
   // Transport now comes from the shared teaching clock. The previous local
   // `setInterval(50ms)` + `+0.05 * speed` loop made the reached teaching
   // instant depend on timer drift, so the same wall-clock second produced
@@ -60,6 +61,19 @@ export function MotorLesson() {
     apply();
     clock.reset();
   };
+
+  useEffect(() => {
+    if (!isStandalone) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'Space') return;
+      const target = event.target as HTMLElement | null;
+      if (target && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(target.tagName)) return;
+      event.preventDefault();
+      clock.toggle();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [clock, isStandalone]);
 
   useSceneDirector('dc-motor', {
     getState: () => ({
@@ -107,6 +121,69 @@ export function MotorLesson() {
     togglePlay: () => clock.toggle(),
     stepClock: (deltaSeconds) => clock.step(deltaSeconds),
   });
+
+  if (isStandalone) {
+    return (
+      <article className="lesson-page standalone-lesson">
+        <section className="lesson-grid motor-layout">
+          <StageFrame watermark>
+            <div className="motor-stage">
+              <MotorCanvas
+                timeSeconds={clock.state.t}
+                mode={mode}
+                reverseMagnetic={reverseMagnetic}
+                reversePower={reversePower}
+                manualSwap={manualSwap}
+                showB={showB}
+                showI={showI}
+                showF={showF}
+                minimal
+              />
+            </div>
+          </StageFrame>
+
+          <section className="standalone-bar" aria-label="动画控制">
+            <div className="standalone-group">
+              <button type="button" className="primary-action" onClick={clock.toggle}>{clock.state.playing ? '暂停' : '运行'}</button>
+              <button type="button" className="secondary-action" onClick={reset}>复位</button>
+              <select aria-label="电动机播放速度" value={clock.state.speed} onChange={(event) => clock.setSpeed(Number(event.target.value))}>
+                <option value="0.5">0.5×</option>
+                <option value="1">1×</option>
+                <option value="2">2×</option>
+              </select>
+            </div>
+
+            <div className="standalone-group">
+              {(Object.keys(MODE_LABELS) as MotorMode[]).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={mode === value ? 'choice selected' : 'choice'}
+                  aria-pressed={mode === value}
+                  onClick={() => changeSetup(() => { setMode(value); setManualSwap(false); })}
+                >
+                  {MODE_LABELS[value]}
+                </button>
+              ))}
+              {mode === 'manual_swap' && (
+                <button type="button" className="manual-swap" onClick={() => setManualSwap((value) => !value)} aria-pressed={manualSwap}>
+                  {manualSwap ? '恢复方向' : '手动换接'}
+                </button>
+              )}
+            </div>
+
+            <div className="standalone-group standalone-toggles">
+              <label><input type="checkbox" checked={showB} onChange={(event) => setShowB(event.target.checked)} />B</label>
+              <label><input type="checkbox" checked={showI} onChange={(event) => setShowI(event.target.checked)} />I</label>
+              <label><input type="checkbox" checked={showF} onChange={(event) => setShowF(event.target.checked)} />F</label>
+              <label><input type="checkbox" checked={reverseMagnetic} onChange={(event) => changeSetup(() => setReverseMagnetic(event.target.checked))} />反转磁极</label>
+              <label><input type="checkbox" checked={reversePower} onChange={(event) => changeSetup(() => setReversePower(event.target.checked))} />反转电源</label>
+            </div>
+          </section>
+        </section>
+      </article>
+    );
+  }
 
   return (
     <article className="lesson-page">

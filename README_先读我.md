@@ -54,10 +54,8 @@ corepack pnpm typecheck
 corepack pnpm test
 corepack pnpm deadcode          # knip：未被引用的文件 / 导出 / 依赖
 corepack pnpm build
-corepack pnpm build:offline            # 同源内联单文件离线 HTML（含 3D，ADR-041）
-corepack pnpm build:offline:lite       # 轻量无 3D 离线单文件（零 Three.js/GLB + 自托管字体，ADR-043）
-corepack pnpm build:offline:ultra-lite # 极简无 3D 离线单文件（~317 KiB，零 3D/GLB/WOFF2，ADR-043）
-# 单场景定向离线构建示例：node tools/media/build-offline-html.mjs --scene joule --ultra-lite
+corepack pnpm build:deliverables # 一键生成 3 个独立单课离线 HTML + 离线目录包（ADR-044）
+corepack pnpm build:catalog      # 单独重建离线目录包（deliverables/PhysicsVizLab离线目录包/）
 corepack pnpm test:e2e
 corepack pnpm validate:model
 corepack pnpm verify:integrity  # 校验 references/ 只读原始资料 SHA256

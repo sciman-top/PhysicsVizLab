@@ -24,6 +24,16 @@ export type ManifestInput = {
   enum?: Array<string | number>;
 };
 
+export type SceneCatalogMeta = {
+  topic: string;
+  topicLabel: string;
+  label?: string;
+  chapter: string;
+  summary: string;
+  tags: string[];
+  renderEngine: '2d' | '2.5d' | '3d';
+};
+
 export type SceneManifest = {
   schemaVersion: string;
   id: string;
@@ -47,6 +57,7 @@ export type SceneManifest = {
   license?: string;
   randomSeed?: number;
   version?: string;
+  catalog?: SceneCatalogMeta;
 };
 
 export const rheostatManifest = rheostatScene as SceneManifest;

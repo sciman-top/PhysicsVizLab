@@ -94,6 +94,12 @@ export const COLORS = {
   success: '#7ee8c5',
   warning: '#fbbf24',
   danger: '#f87171',
+
+  /** Drude interactive Joule simulation palette (ADR-045 standalone). */
+  drudeBg: '#060b14',
+  drudeElectron: '#22f3ff',
+  drudeTracer: '#fde047',
+  drudeSpark: '#fff7ed',
 } as const;
 
 export type ColorName = keyof typeof COLORS;
@@ -172,4 +178,99 @@ export function heatIonRgb(level: number): { r: number; g: number; b: number } {
     a: ION_COLD_LAB.a + (ION_HOT_LAB.a - ION_COLD_LAB.a) * clamped,
     b: ION_COLD_LAB.b + (ION_HOT_LAB.b - ION_COLD_LAB.b) * clamped,
   });
+}
+
+type Rgb255 = { r: number; g: number; b: number };
+type Oklab = { L: number; a: number; b: number };
+
+export type DrudeIonColors = {
+  core: Rgb255;
+  dark: Rgb255;
+  highlight: Rgb255;
+  glow: Rgb255;
+};
+
+type DrudeRampAnchor = {
+  t: number;
+  core: Oklab;
+  dark: Oklab;
+  highlight: Oklab;
+  glow: Oklab;
+};
+
+const DRUDE_RAMP_ANCHORS: readonly DrudeRampAnchor[] = [
+  {
+    t: 0.0,
+    core: srgbToOklab(rgb('#2563eb')),
+    dark: srgbToOklab(rgb('#0f1d4a')),
+    highlight: srgbToOklab(rgb('#bfdbfe')),
+    glow: srgbToOklab(rgb('#3b82f6')),
+  },
+  {
+    t: 0.30,
+    core: srgbToOklab(rgb('#6d28d9')),
+    dark: srgbToOklab(rgb('#2e1065')),
+    highlight: srgbToOklab(rgb('#ddd6fe')),
+    glow: srgbToOklab(rgb('#8b5cf6')),
+  },
+  {
+    t: 0.55,
+    core: srgbToOklab(rgb('#db2777')),
+    dark: srgbToOklab(rgb('#500724')),
+    highlight: srgbToOklab(rgb('#fbcfe8')),
+    glow: srgbToOklab(rgb('#f43f5e')),
+  },
+  {
+    t: 0.80,
+    core: srgbToOklab(rgb('#ef233c')),
+    dark: srgbToOklab(rgb('#7f0c1d')),
+    highlight: srgbToOklab(rgb('#ffd6d6')),
+    glow: srgbToOklab(rgb('#ff3b30')),
+  },
+  {
+    t: 1.0,
+    core: srgbToOklab(rgb('#ff2222')),
+    dark: srgbToOklab(rgb('#7a0912')),
+    highlight: srgbToOklab(rgb('#fff3c4')),
+    glow: srgbToOklab(rgb('#ff4d1a')),
+  },
+];
+
+function lerpOklab(a: Oklab, b: Oklab, u: number): Rgb255 {
+  return oklabToSrgb255({
+    L: a.L + (b.L - a.L) * u,
+    a: a.a + (b.a - a.a) * u,
+    b: a.b + (b.b - a.b) * u,
+  });
+}
+
+/**
+ * High-saturation 5-anchor thermal palette for the standalone Drude Joule
+ * simulation: deep cobalt blue (cold) -> electric violet -> vivid magenta ->
+ * bright crimson -> blazing red with warm gold highlight and deep crimson shade.
+ */
+export function drudeIonPalette(level: number): DrudeIonColors {
+  if (!Number.isFinite(level)) throw new RangeError('heat level must be finite');
+  const clamped = Math.min(1, Math.max(0, level));
+
+  let left = DRUDE_RAMP_ANCHORS[0]!;
+  let right = DRUDE_RAMP_ANCHORS[DRUDE_RAMP_ANCHORS.length - 1]!;
+  for (let i = 0; i < DRUDE_RAMP_ANCHORS.length - 1; i += 1) {
+    const a = DRUDE_RAMP_ANCHORS[i]!;
+    const b = DRUDE_RAMP_ANCHORS[i + 1]!;
+    if (clamped >= a.t && clamped <= b.t) {
+      left = a;
+      right = b;
+      break;
+    }
+  }
+  const span = right.t - left.t;
+  const u = span > 0 ? (clamped - left.t) / span : 0;
+
+  return {
+    core: lerpOklab(left.core, right.core, u),
+    dark: lerpOklab(left.dark, right.dark, u),
+    highlight: lerpOklab(left.highlight, right.highlight, u),
+    glow: lerpOklab(left.glow, right.glow, u),
+  };
 }

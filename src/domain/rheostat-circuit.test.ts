@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { calculateRheostat, RHEOSTAT_CONNECTIONS } from './rheostat';
-import { DEFAULT_ROD_OHM, evaluateRheostatCircuit } from './rheostat-circuit';
+import {
+  DEFAULT_CLASSROOM_BULB_OHM,
+  DEFAULT_CLASSROOM_BULB_SUPPLY_V,
+  DEFAULT_ROD_OHM,
+  evaluateRheostatBulbCircuit,
+  evaluateRheostatCircuit,
+} from './rheostat-circuit';
 
 describe('one topology source for the ideal and the powered model', () => {
   // Before this guard, `rheostat.ts` and `rheostat-circuit.ts` each derived the
@@ -96,5 +102,40 @@ describe('ideal rheostat terminal-pair circuit', () => {
     const state = evaluateRheostatCircuit('B+C', 0.9, 20);
     expect(state.currentA).toBeCloseTo(6 / (2.025));
     expect(state.overCurrent).toBe(true);
+  });
+});
+
+describe('classroom series bulb circuit (Ohm law + P = I²R + visible glow threshold)', () => {
+  it('keeps real Ohm current flowing at large resistance (A+B = 20 Ω) while bulb stays visually unlit below glow threshold', () => {
+    const ab = evaluateRheostatBulbCircuit('A+B', 0.5, 20);
+    const expectedR = DEFAULT_CLASSROOM_BULB_OHM + 20;
+    const expectedI = DEFAULT_CLASSROOM_BULB_SUPPLY_V / expectedR;
+    expect(ab.totalResistanceOhm).toBeCloseTo(expectedR, 8);
+    expect(ab.currentA).toBeCloseTo(expectedI, 8);
+    expect(ab.bulbPowerW).toBeCloseTo(expectedI * expectedI * DEFAULT_CLASSROOM_BULB_OHM, 8);
+    expect(ab.brightness).toBe(0);
+
+    const highAd = evaluateRheostatBulbCircuit('A+D', 0.85, 20); // 17 Ω
+    expect(highAd.currentA).toBeGreaterThan(0);
+    expect(highAd.brightness).toBe(0);
+  });
+
+  it('produces maximum brightness when C+D shorts only the rheostat in series with the bulb', () => {
+    const cd = evaluateRheostatBulbCircuit('C+D', 0.5, 20);
+    expect(cd.wireResistanceOhm).toBe(0);
+    expect(cd.brightness).toBeCloseTo(1.0, 8);
+  });
+
+  it('strictly decreases bulb power and brightness as A+D slider moves right (increasing R)', () => {
+    const lowR = evaluateRheostatBulbCircuit('A+D', 0.1, 20);
+    const midR = evaluateRheostatBulbCircuit('A+D', 0.5, 20);
+    const highR = evaluateRheostatBulbCircuit('A+D', 0.9, 20);
+    expect(lowR.currentA).toBeGreaterThan(midR.currentA);
+    expect(midR.currentA).toBeGreaterThan(highR.currentA);
+    expect(lowR.bulbPowerW).toBeGreaterThan(midR.bulbPowerW);
+    expect(midR.bulbPowerW).toBeGreaterThan(highR.bulbPowerW);
+    expect(lowR.brightness).toBeGreaterThan(midR.brightness);
+    expect(midR.brightness).toBeGreaterThan(highR.brightness);
+    expect(highR.brightness).toBe(0);
   });
 });

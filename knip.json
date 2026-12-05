@@ -3,9 +3,13 @@
   "entry": [
     "index.html",
     "tests/e2e/**/*.spec.ts",
+    "tools/lookdev/capture-v3-ladder.mjs",
+    "tools/lookdev/capture-v3-modes.mjs",
+    "tools/media/build-catalog-pack.mjs",
     "tools/media/build-offline-html.mjs",
     "tools/media/export-all.mjs",
     "tools/models/validate-rheostat.mjs",
+    "tools/models/validate-rheostat-v3.mjs",
     "tools/rebuild-integrity-manifest.mjs",
     "tools/storyboard/animatic.mjs",
     "tools/storyboard/approve.mjs",

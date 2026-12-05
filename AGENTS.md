@@ -1,13 +1,13 @@
 # AGENTS.md — PhysicsVizLab
 **项目契约**: 2.0
 **全局规则复核**: 9.95
-**最后更新**: 2026-12-04
+**最后更新**: 2026-12-05
 
 本文件适用于仓库根目录及其所有子目录；子目录局部规范只可收紧、不得放松安全与验收要求。
 
 ## 1. 当前落点与目标归宿
 - source of truth：`docs/00~11`、`tasks/T00~T11`、`schemas/scene.schema.json`、`examples/rheostat_golden_cases.json`、`scenes/electricity/{rheostat,joule,dc-motor}/scene.json`、`storyboard/shots.json`、`storyboard/*.keyframes.json`、`assets/models/rheostat.source.json`。
-- entrypoint：`package.json` 脚本（`dev/build/build:offline/typecheck/test/test:e2e/validate:model/storyboard:render/storyboard:check/storyboard:list/storyboard:approve/storyboard:animatic/storyboard:animatic:check/storyboard:animatic:approve/export:media`，非穷举，完整清单以 `package.json` 为准）；正式交付为双形态 HTML（多文件 `dist/` 与同源内联单文件离线版，ADR-041）；课堂交互课件按 ADR-042 走独立发布轨道（独立验收，不阻断媒体主链）。每项工作先读 `README_先读我.md`、`docs/00_项目章程.md`、`docs/02_工程架构.md`、`docs/05_验收发布标准.md` 与当前任务书。
+- entrypoint：`package.json` 脚本（`dev/build/build:deliverables/build:catalog/typecheck/test/test:e2e/validate:model/storyboard:render/storyboard:check/storyboard:list/storyboard:approve/storyboard:animatic/storyboard:animatic:check/storyboard:animatic:approve/export:media`，非穷举，完整清单以 `package.json` 为准）；正式离线交付按 ADR-044/045/046 收口至 `deliverables/PhysicsVizLab合集/`（轻量目录壳 `index.html` + `<专题>/<中文名>.html` 16:9 极简独立单课文件）。其中 `references/legacy/` 仅作首次初始起点与完整性校验只读基线，后续迭代以 `deliverables/PhysicsVizLab合集/` 中最新成稿为基线，中间版本固定归档至 `_external/versions/<专题>/<动画名>/`。每项工作先读 `README_先读我.md`、`docs/00_项目章程.md`、`docs/02_工程架构.md`、`docs/05_验收发布标准.md` 与当前任务书。
 - 目标归宿：初中物理动画设计、制作、渲染与优化工具；主线是“动画设计 → 参数化制作 → 运动与镜头优化 → 逐帧渲染 → 媒体导出”，不自建 WebGL/物理引擎、Blender 或通用视频编辑器（非目标见 `docs/00_项目章程.md`）。
 
 ## A. 仓库事实与模块边界

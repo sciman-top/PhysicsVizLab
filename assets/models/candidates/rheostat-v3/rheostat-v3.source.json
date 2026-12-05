@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "candidate": true,
+  "source": "tools/blender/build_rheostat_v3.py",
+  "status": "illustrative-parametric-not-metrology-grade",
+  "units": "scene-unit=teaching-unit",
+  "axis": "x",
+  "length": 6.0,
+  "ceramicLength": 7.28,
+  "ceramicRadius": 1.18,
+  "wireRadius": 1.245,
+  "wireThickness": 0.05,
+  "turns": 22,
+  "rodHeight": 1.78,
+  "rodRadius": 0.115,
+  "rodSpan": 7.9,
+  "collarInnerRadius": 0.14,
+  "footBottomY": -1.96,
+  "contactMode": "front-midline-scratch-track",
+  "sliderPConvention": "three slider assembly x = (p - 0.5) * length",
+  "stableNodeNames": {
+    "wire": "ResistanceWire_Continuous",
+    "scratchTrack": "Contact_Scratch_Track",
+    "slider": "Slider_Assembly",
+    "sliderCollar": "Slider_Rod_Collar",
+    "sliderContact": "Slider_Contact",
+    "ceramic": "Ceramic_Core",
+    "rod": "Upper_Rod",
+    "rodNodes": [
+      "Upper_Rod"
+    ],
+    "brackets": [
+      "Bracket_Left",
+      "Bracket_Right"
+    ],
+    "endRings": [
+      "Wire_End_Ring_Left",
+      "Wire_End_Ring_Right"
+    ],
+    "terminals": [
+      "Terminal_A",
+      "Terminal_B",
+      "Terminal_C",
+      "Terminal_D"
+    ]
+  },
+  "blend": "assets/models/candidates/rheostat-v3/rheostat-v3.blend",
+  "glb": "assets/models/candidates/rheostat-v3/rheostat-v3.glb"
+}

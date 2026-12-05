@@ -11,6 +11,8 @@ type Props = {
   constantResistanceOhm?: number;
   durationSeconds?: number;
   randomSeed: number;
+  /** Hide formula/chart/caption overlays so the particle animation fills the stage. */
+  minimal?: boolean;
 };
 
 /**
@@ -99,6 +101,7 @@ export function JouleCanvas({
   constantResistanceOhm,
   durationSeconds = 12,
   randomSeed,
+  minimal = false,
 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   // One evaluation per render, shared by the drawing effect and the data
@@ -145,42 +148,44 @@ export function JouleCanvas({
       context.fillRect(0, 0, width, height);
 
       // Reserved bands: text lives here, particles never enter.
-      const headerHeight = height * 0.26;
-      const footerHeight = height * 0.1;
+      const headerHeight = minimal ? height * 0.04 : height * 0.26;
+      const footerHeight = minimal ? height * 0.04 : height * 0.1;
       const plotTop = headerHeight;
       const plotBottom = height - footerHeight;
 
       const titleSize = Math.max(16, height * 0.072);
       const subSize = Math.max(11, height * 0.032);
 
-      // Header: the headline number, then the exact arithmetic that produced it.
-      context.textBaseline = 'alphabetic';
-      context.fillStyle = COLORS.textPrimary;
-      context.font = canvasFont(titleSize, 700);
-      // Printed from the same sum the formula line is built from, so the two can
-      // never disagree (see `printedEnergyTerms`).
-      context.fillText(`Q = ${printed.sumJ.toFixed(1)} J`, width * 0.035, height * 0.075);
+      if (!minimal) {
+        // Header: the headline number, then the exact arithmetic that produced it.
+        context.textBaseline = 'alphabetic';
+        context.fillStyle = COLORS.textPrimary;
+        context.font = canvasFont(titleSize, 700);
+        // Printed from the same sum the formula line is built from, so the two can
+        // never disagree (see `printedEnergyTerms`).
+        context.fillText(`Q = ${printed.sumJ.toFixed(1)} J`, width * 0.035, height * 0.075);
 
-      // The formula line is a sum of the phases' own I²RΔt terms, so it can
-      // never contradict the number above it. Inside a phase the energy is still
-      // accruing, so the running term is `elapsed`, not the phase's full span:
-      // printing `4.0` from Q = 6.0 J would show arithmetic that does not
-      // evaluate to the headline (the same class of defect as the old
-      // instantaneous-I × total-t line, only half as far into the shot).
-      const formulaText = `Q = I²Rt = ${printed.text} = ${printed.sumJ.toFixed(1)} J`;
-      context.fillStyle = COLORS.textSecondary;
-      context.font = canvasFont(subSize, 400);
-      context.fillText(formulaText, width * 0.035, height * 0.117);
+        // The formula line is a sum of the phases' own I²RΔt terms, so it can
+        // never contradict the number above it. Inside a phase the energy is still
+        // accruing, so the running term is `elapsed`, not the phase's full span:
+        // printing `4.0` from Q = 6.0 J would show arithmetic that does not
+        // evaluate to the headline (the same class of defect as the old
+        // instantaneous-I × total-t line, only half as far into the shot).
+        const formulaText = `Q = I²Rt = ${printed.text} = ${printed.sumJ.toFixed(1)} J`;
+        context.fillStyle = COLORS.textSecondary;
+        context.font = canvasFont(subSize, 400);
+        context.fillText(formulaText, width * 0.035, height * 0.117);
 
-      // Which inputs are active right now — this is what the viewer compares
-      // across the slope changes.
-      context.fillStyle = COLORS.textTertiary;
-      context.font = canvasFont(subSize * 0.95, 400);
-      context.fillText(
-        `当前 I = ${state.currentA} A · R = ${state.resistanceOhm} Ω · P = I²R = ${state.powerW.toFixed(0)} W`,
-        width * 0.035,
-        height * 0.152,
-      );
+        // Which inputs are active right now — this is what the viewer compares
+        // across the slope changes.
+        context.fillStyle = COLORS.textTertiary;
+        context.font = canvasFont(subSize * 0.95, 400);
+        context.fillText(
+          `当前 I = ${state.currentA} A · R = ${state.resistanceOhm} Ω · P = I²R = ${state.powerW.toFixed(0)} W`,
+          width * 0.035,
+          height * 0.152,
+        );
+      }
 
       // --- plot band ---
       context.save();
@@ -349,6 +354,8 @@ export function JouleCanvas({
       }
       context.restore();
 
+      if (minimal) return;
+
       // Q(t) trace, in the empty right half of the header band.
       //
       // This is the shot's actual subject. Without it the film asks the viewer
@@ -473,7 +480,7 @@ export function JouleCanvas({
     // depending on the props (not the freshly-allocated object) is the correct
     // granularity: it redraws when an input changes and never on identity churn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeSeconds, constantCurrentA, constantResistanceOhm, durationSeconds, randomSeed]);
+  }, [timeSeconds, constantCurrentA, constantResistanceOhm, durationSeconds, randomSeed, minimal]);
 
   return (
     <canvas

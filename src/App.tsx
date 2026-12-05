@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import './styles.css';
 import {
   SCENE_LABELS,
@@ -9,6 +9,7 @@ import {
   AVAILABLE_SCENE_IDS,
   DEFAULT_SCENE_ID,
   IS_LITE_BUILD,
+  SCENE_REGISTRY,
   getRegisteredScene,
 } from './scenes/registry';
 import { getSceneDirector } from './runtime/sceneDirector';
@@ -21,11 +22,17 @@ function isAvailableSceneId(value: string | null): value is SceneId {
   return value !== null && (AVAILABLE_SCENE_IDS as readonly string[]).includes(value);
 }
 
+function readHashParams(): URLSearchParams {
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  return new URLSearchParams(raw);
+}
+
 function readShellRequest() {
   const params = new URLSearchParams(window.location.search);
-  const requestedScene = params.get('scene');
-  const rawMode = params.get('mode');
-  const renderMode = params.get('render') === '1' || rawMode === 'render';
+  const hashParams = readHashParams();
+  const requestedScene = params.get('scene') ?? hashParams.get('scene');
+  const rawMode = params.get('mode') ?? hashParams.get('mode');
+  const renderMode = params.get('render') === '1' || params.get('mode') === 'render';
   const mode: ShellMode = renderMode
     ? 'render'
     : rawMode === 'classroom'
@@ -59,26 +66,108 @@ function readShellRequest() {
  *      stage-focused layout, collapsible control drawer, fullscreen and keyboard
  *      playback shortcuts (`Space`, `ArrowLeft`/`ArrowRight`).
  */
+const STANDALONE_TITLES: Record<SceneId, string> = {
+  rheostat: '滑动变阻器',
+  joule: '焦耳定律',
+  'dc-motor': '直流电动机',
+};
+
+const LazyRheostatLookDev = typeof __PVL_OFFLINE__ === 'undefined' || !__PVL_OFFLINE__
+  ? lazy(() => import('./lookdev/RheostatLookDev').then((m) => ({ default: m.RheostatLookDev })))
+  : null;
+
 export function App() {
+  if (
+    LazyRheostatLookDev
+    && new URLSearchParams(window.location.search).get('lookdev') === 'rheostat-v3'
+  ) {
+    return (
+      <ErrorBoundary label="V3 Look-Dev">
+        <Suspense fallback={<div className="scene-loading" role="status">正在加载 Look-Dev 样板…</div>}>
+          <LazyRheostatLookDev />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+  return <AppShell />;
+}
+
+function AppShell() {
   const request = readShellRequest();
   const [sceneId, setSceneId] = useState<SceneId>(request.initialScene);
   const [shellMode, setShellMode] = useState<'studio' | 'classroom'>(
-    request.mode === 'classroom' ? 'classroom' : 'studio',
+    request.mode === 'studio' ? 'studio' : 'classroom',
   );
   const [controlsCollapsed, setControlsCollapsed] = useState(false);
   const [showSafeArea, setShowSafeArea] = useState(false);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [snapshotText, setSnapshotText] = useState('');
   const [snapshotStatus, setSnapshotStatus] = useState<string | null>(null);
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogQuery, setCatalogQuery] = useState('');
+  const [catalogTopic, setCatalogTopic] = useState<string>('all');
   const watermark = useWatermark();
 
   const registered = getRegisteredScene(sceneId);
   const SceneComponent = registered.Component;
   const lesson = <SceneComponent />;
+  const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
+  const isEmbedded = isStandalone && readHashParams().get('embed') === '1';
 
   useEffect(() => {
-    if (request.renderMode || shellMode !== 'classroom') return;
+    if (request.renderMode) return;
+    document.title = isStandalone ? STANDALONE_TITLES[sceneId] : `${SCENE_LABELS[sceneId]} — PhysicsVizLab`;
+  }, [isStandalone, request.renderMode, sceneId]);
+
+  const selectScene = (id: SceneId) => {
+    setSceneId(id);
+    setSnapshotOpen(false);
+    setCatalogOpen(false);
+  };
+
+  // Keep URL hash synchronized so file:// offline sessions support deep-links and history.
+  useEffect(() => {
+    if (request.renderMode || AVAILABLE_SCENE_IDS.length <= 1) return;
+    const next = new URLSearchParams();
+    next.set('scene', sceneId);
+    if (shellMode === 'classroom') next.set('mode', 'classroom');
+    const nextHash = `#${next.toString()}`;
+    if (window.location.hash !== nextHash) {
+      try {
+        window.history.replaceState(null, '', nextHash);
+      } catch {
+        // Ignore restricted history mutations in sandboxed frames.
+      }
+    }
+  }, [request.renderMode, sceneId, shellMode]);
+
+  useEffect(() => {
+    if (request.renderMode || AVAILABLE_SCENE_IDS.length <= 1) return;
+    const onHashChange = () => {
+      const hashParams = readHashParams();
+      const nextScene = hashParams.get('scene');
+      if (isAvailableSceneId(nextScene)) setSceneId(nextScene);
+      const nextMode = hashParams.get('mode');
+      if (nextMode === 'classroom' || nextMode === 'studio') setShellMode(nextMode);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [request.renderMode]);
+
+  useEffect(() => {
+    if (request.renderMode) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && AVAILABLE_SCENE_IDS.length > 1) {
+        event.preventDefault();
+        setCatalogOpen((open) => !open);
+        return;
+      }
+      if (event.key === 'Escape' && catalogOpen) {
+        event.preventDefault();
+        setCatalogOpen(false);
+        return;
+      }
+      if (shellMode !== 'classroom' || catalogOpen) return;
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return;
       const director = getSceneDirector();
@@ -92,7 +181,32 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [request.renderMode, sceneId, shellMode]);
+  }, [catalogOpen, request.renderMode, sceneId, shellMode]);
+
+  const topics = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const entry of SCENE_REGISTRY) {
+      map.set(entry.catalog.topic, entry.catalog.topicLabel);
+    }
+    return [...map.entries()];
+  }, []);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogQuery.trim().toLowerCase();
+    return SCENE_REGISTRY.filter((entry) => {
+      if (catalogTopic !== 'all' && entry.catalog.topic !== catalogTopic) return false;
+      if (!q) return true;
+      const haystack = [
+        entry.label,
+        entry.title,
+        entry.catalog.topicLabel,
+        entry.catalog.chapter,
+        entry.catalog.summary,
+        ...entry.catalog.tags,
+      ].join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [catalogQuery, catalogTopic]);
 
   const toggleFullscreen = async () => {
     const doc = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => Promise<void> };
@@ -153,65 +267,90 @@ export function App() {
     );
   }
 
+  const isImmersive = registered.immersive;
+  const supportsShellTools = registered.supportsShellTools;
   const shellClasses = [
     'app-shell',
-    shellMode === 'classroom' ? 'classroom-shell' : 'studio-shell',
-    shellMode === 'classroom' && controlsCollapsed ? 'controls-collapsed' : '',
-    shellMode === 'studio' && showSafeArea ? 'show-safe-area' : '',
+    isStandalone
+      ? 'standalone-shell'
+      : isImmersive
+        ? 'immersive-shell'
+        : shellMode === 'classroom'
+          ? 'classroom-shell'
+          : 'studio-shell',
+    isEmbedded ? 'embedded-shell' : '',
+    !isStandalone && shellMode === 'classroom' && controlsCollapsed ? 'controls-collapsed' : '',
+    !isStandalone && shellMode === 'studio' && showSafeArea ? 'show-safe-area' : '',
   ].filter(Boolean).join(' ');
 
   return (
-    <main className={shellClasses} data-shell-mode={shellMode} data-build-variant={IS_LITE_BUILD ? 'lite-2d' : 'full'}>
+    <main className={shellClasses} data-shell-mode={isStandalone ? 'standalone' : shellMode} data-build-variant={IS_LITE_BUILD ? 'lite-2d' : 'full'}>
+      {!isEmbedded && (
       <header className="topbar">
-        <span className="brand">
-          <span className="brand-mark" aria-hidden="true">∿</span>
-          <span>PhysicsVizLab</span>
-        </span>
-        {AVAILABLE_SCENE_IDS.length > 1 && (
-          <nav className="scene-tabs" aria-label="动画场景">
-            {AVAILABLE_SCENE_IDS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                className={sceneId === id ? 'active' : ''}
-                aria-pressed={sceneId === id}
-                onClick={() => {
-                  setSceneId(id);
-                  setSnapshotOpen(false);
-                }}
-              >
-                {SCENE_LABELS[id]}
-              </button>
-            ))}
-          </nav>
+        {isStandalone ? (
+          <h1 className="standalone-title">{STANDALONE_TITLES[sceneId]}</h1>
+        ) : (
+          <span className="brand">
+            <span className="brand-mark" aria-hidden="true">∿</span>
+            <span>PhysicsVizLab</span>
+          </span>
+        )}
+        {!isStandalone && AVAILABLE_SCENE_IDS.length > 1 && (
+          <div className="topbar-nav">
+            <nav className="scene-tabs" aria-label="动画场景">
+              {AVAILABLE_SCENE_IDS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={sceneId === id ? 'active' : ''}
+                  aria-pressed={sceneId === id}
+                  onClick={() => selectScene(id)}
+                >
+                  {SCENE_LABELS[id]}
+                </button>
+              ))}
+            </nav>
+            <button
+              type="button"
+              className="shell-btn catalog-trigger"
+              aria-expanded={catalogOpen}
+              title="浏览全部动画目录 (Ctrl+K)"
+              onClick={() => setCatalogOpen((open) => !open)}
+            >
+              目录
+            </button>
+          </div>
         )}
         <div className="topbar-actions">
-          <button
-            type="button"
-            className="shell-btn"
-            aria-pressed={shellMode === 'classroom'}
-            onClick={() => {
-              setShellMode((mode) => (mode === 'classroom' ? 'studio' : 'classroom'));
-              setControlsCollapsed(false);
-            }}
-          >
-            {shellMode === 'classroom' ? '返回工作台' : '课堂模式'}
-          </button>
-          {shellMode === 'classroom' ? (
-            <>
-              <button
-                type="button"
-                className="shell-btn"
-                aria-pressed={controlsCollapsed}
-                onClick={() => setControlsCollapsed((value) => !value)}
-              >
-                {controlsCollapsed ? '展开控制' : '收起控制'}
-              </button>
-              <button type="button" className="shell-btn" onClick={toggleFullscreen}>
-                全屏演示
-              </button>
-            </>
-          ) : (
+          {!isStandalone && supportsShellTools && (
+            <button
+              type="button"
+              className="shell-btn"
+              aria-pressed={shellMode === 'classroom'}
+              onClick={() => {
+                setShellMode((mode) => (mode === 'classroom' ? 'studio' : 'classroom'));
+                setControlsCollapsed(false);
+              }}
+            >
+              {shellMode === 'classroom' ? '返回工作台' : '课堂模式'}
+            </button>
+          )}
+          {!isStandalone && supportsShellTools && shellMode === 'classroom' && (
+            <button
+              type="button"
+              className="shell-btn"
+              aria-pressed={controlsCollapsed}
+              onClick={() => setControlsCollapsed((value) => !value)}
+            >
+              {controlsCollapsed ? '展开控制' : '收起控制'}
+            </button>
+          )}
+          {!isStandalone && (
+            <button type="button" className="shell-btn" onClick={toggleFullscreen}>
+              全屏
+            </button>
+          )}
+          {!isStandalone && supportsShellTools && shellMode !== 'classroom' && (
             <>
               <label className="switch-row watermark-toggle">
                 <input
@@ -226,37 +365,111 @@ export function App() {
               </button>
             </>
           )}
-          <label className="switch-row watermark-toggle">
-            <input type="checkbox" checked={watermark.visible} onChange={watermark.toggle} />
-            <span>水印</span>
-          </label>
-          <span className="release-badge">
-            {IS_LITE_BUILD ? '轻量无3D版' : shellMode === 'classroom' ? '课堂交互轨' : '动画工作台'}
-          </span>
+          {!isStandalone && supportsShellTools && (
+            <label className="switch-row watermark-toggle">
+              <input type="checkbox" checked={watermark.visible} onChange={watermark.toggle} />
+              <span>水印</span>
+            </label>
+          )}
         </div>
       </header>
-
-      {snapshotOpen && (
-        <section className="snapshot-panel" aria-label="可序列化状态快照">
-          <div className="snapshot-header">
-            <strong>可序列化场景状态（{SCENE_LABELS[sceneId]}）</strong>
-            <div className="snapshot-actions">
-              <button type="button" className="secondary-action" onClick={openSnapshotPanel}>刷新当前状态</button>
-              <button type="button" className="secondary-action" onClick={applySnapshot}>导入并恢复</button>
-              <button type="button" className="secondary-action" onClick={() => setSnapshotOpen(false)}>关闭</button>
-            </div>
-          </div>
-          <textarea
-            aria-label="场景状态 JSON"
-            value={snapshotText}
-            onChange={(event) => setSnapshotText(event.target.value)}
-            rows={7}
-          />
-          {snapshotStatus && <p className="snapshot-status" role="status">{snapshotStatus}</p>}
-        </section>
       )}
 
-      <div id="main-content" tabIndex={-1}>
+      {catalogOpen && AVAILABLE_SCENE_IDS.length > 1 && (
+        <div
+          className="catalog-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="动画目录与快速检索"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setCatalogOpen(false);
+          }}
+        >
+          <section className="catalog-modal">
+            <header className="catalog-header">
+              <div>
+                <h2>动画目录</h2>
+                <p>按专题筛选或输入关键词快速切换（快捷键 Ctrl+K）</p>
+              </div>
+              <button type="button" className="shell-btn" onClick={() => setCatalogOpen(false)}>
+                关闭
+              </button>
+            </header>
+            <div className="catalog-toolbar">
+              <input
+                type="search"
+                className="catalog-search"
+                placeholder="搜索动画名称、章节或知识点…"
+                aria-label="搜索动画"
+                value={catalogQuery}
+                onChange={(event) => setCatalogQuery(event.target.value)}
+                autoFocus
+              />
+              <div className="catalog-topics" role="group" aria-label="按专题筛选">
+                <button
+                  type="button"
+                  className={catalogTopic === 'all' ? 'active' : ''}
+                  onClick={() => setCatalogTopic('all')}
+                >
+                  全部 ({SCENE_REGISTRY.length})
+                </button>
+                {topics.map(([topic, label]) => (
+                  <button
+                    key={topic}
+                    type="button"
+                    className={catalogTopic === topic ? 'active' : ''}
+                    onClick={() => setCatalogTopic(topic)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="catalog-grid">
+              {filteredCatalog.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  className={sceneId === entry.id ? 'catalog-card active' : 'catalog-card'}
+                  onClick={() => selectScene(entry.id)}
+                >
+                  <div className="catalog-card-top">
+                    <span className="catalog-badge">{entry.catalog.topicLabel} · {entry.catalog.chapter}</span>
+                    <span className="catalog-engine">{entry.catalog.renderEngine.toUpperCase()}</span>
+                  </div>
+                  <strong>{entry.label}</strong>
+                  <p>{entry.catalog.summary}</p>
+                </button>
+              ))}
+              {filteredCatalog.length === 0 && (
+                <p className="catalog-empty">未找到匹配的动画，请尝试其他关键词。</p>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      <div id="main-content" className={isImmersive ? 'shell-content immersive-content' : 'shell-content standard-content'} tabIndex={-1}>
+        {snapshotOpen && (
+          <section className="snapshot-panel" aria-label="可序列化状态快照">
+            <div className="snapshot-header">
+              <strong>可序列化场景状态（{SCENE_LABELS[sceneId]}）</strong>
+              <div className="snapshot-actions">
+                <button type="button" className="secondary-action" onClick={openSnapshotPanel}>刷新当前状态</button>
+                <button type="button" className="secondary-action" onClick={applySnapshot}>导入并恢复</button>
+                <button type="button" className="secondary-action" onClick={() => setSnapshotOpen(false)}>关闭</button>
+              </div>
+            </div>
+            <textarea
+              aria-label="场景状态 JSON"
+              value={snapshotText}
+              onChange={(event) => setSnapshotText(event.target.value)}
+              rows={7}
+            />
+            {snapshotStatus && <p className="snapshot-status" role="status">{snapshotStatus}</p>}
+          </section>
+        )}
+
         <ErrorBoundary key={sceneId} label={SCENE_LABELS[sceneId]}>
           <Suspense fallback={<div className="scene-loading" role="status">正在装载场景…</div>}>
             {lesson}

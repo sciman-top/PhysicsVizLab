@@ -209,6 +209,43 @@
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$",
       "description": "场景内容版本（semver），独立于 schemaVersion"
+    },
+    "catalog": {
+      "type": "object",
+      "description": "合集与离线目录页使用的分组、检索与渲染引擎元数据（可选，向后兼容 v1.1）。",
+      "additionalProperties": false,
+      "properties": {
+        "topic": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]+$"
+        },
+        "topicLabel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "chapter": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "renderEngine": {
+          "enum": ["2d", "2.5d", "3d"]
+        }
+      }
     }
   }
 }

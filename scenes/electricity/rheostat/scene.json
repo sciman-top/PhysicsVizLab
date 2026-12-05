@@ -72,5 +72,13 @@
     "references/rheostat-v2-full/04_用户实物与视频参考/原始实物照片.png"
   ],
   "license": "Project-authored source; reference photos are not redistributable without separate review",
-  "version": "0.2.0"
+  "version": "0.2.0",
+  "catalog": {
+    "topic": "electricity",
+    "topicLabel": "电学",
+    "chapter": "欧姆定律与变阻器",
+    "summary": "3D 交互演示滑动变阻器的结构、组装、电流路径、阻值变化与一上一下四种有效接法。",
+    "tags": ["变阻器", "电阻", "电路", "一上一下", "3D"],
+    "renderEngine": "3d"
+  }
 }

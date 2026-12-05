@@ -1,9 +1,24 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
-import { SCENE_LABELS, type SceneId } from './manifest';
+import {
+  SCENE_LABELS,
+  dcMotorManifest,
+  jouleManifest,
+  rheostatManifest,
+  type SceneCatalogMeta,
+  type SceneId,
+  type SceneManifest,
+} from './manifest';
 
 export type RegisteredScene = {
   id: SceneId;
   label: string;
+  title: string;
+  grade: string;
+  catalog: SceneCatalogMeta;
+  /** Whether the scene fills the full viewport below the unified topbar. */
+  immersive: boolean;
+  /** Whether the scene exposes standard classroom mode / studio tools in the shell. */
+  supportsShellTools: boolean;
   Component: LazyExoticComponent<ComponentType>;
 };
 
@@ -11,6 +26,17 @@ export const IS_LITE_BUILD: boolean = typeof __PVL_LITE__ !== 'undefined' && __P
 export const ONLY_SCENE_BUILD: SceneId | null = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__
   ? (__PVL_ONLY_SCENE__ as SceneId)
   : null;
+
+function catalogOf(manifest: SceneManifest): SceneCatalogMeta {
+  return manifest.catalog ?? {
+    topic: 'general',
+    topicLabel: '物理',
+    chapter: manifest.grade,
+    summary: manifest.title,
+    tags: [],
+    renderEngine: '2d',
+  };
+}
 
 /**
  * Compile-time tree-shakeable scene registry (ADR-043).
@@ -30,6 +56,11 @@ function buildRegistry(): RegisteredScene[] {
     entries.push({
       id: 'rheostat',
       label: SCENE_LABELS.rheostat,
+      title: rheostatManifest.title,
+      grade: rheostatManifest.grade,
+      catalog: catalogOf(rheostatManifest),
+      immersive: !IS_LITE_BUILD,
+      supportsShellTools: IS_LITE_BUILD,
       Component: RheostatComponent,
     });
   }
@@ -38,6 +69,11 @@ function buildRegistry(): RegisteredScene[] {
     entries.push({
       id: 'joule',
       label: SCENE_LABELS.joule,
+      title: jouleManifest.title,
+      grade: jouleManifest.grade,
+      catalog: catalogOf(jouleManifest),
+      immersive: false,
+      supportsShellTools: true,
       Component: lazy(() => import('./JouleLesson').then((m) => ({ default: m.JouleLesson }))),
     });
   }
@@ -46,6 +82,11 @@ function buildRegistry(): RegisteredScene[] {
     entries.push({
       id: 'dc-motor',
       label: SCENE_LABELS['dc-motor'],
+      title: dcMotorManifest.title,
+      grade: dcMotorManifest.grade,
+      catalog: catalogOf(dcMotorManifest),
+      immersive: false,
+      supportsShellTools: true,
       Component: lazy(() => import('./MotorLesson').then((m) => ({ default: m.MotorLesson }))),
     });
   }

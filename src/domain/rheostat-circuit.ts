@@ -98,3 +98,86 @@ export function evaluateRheostatCircuit(
     shortCircuit,
   };
 }
+
+/**
+ * Classroom series-bulb circuit model powered by two 1.5V AA cells (U = 3.0 V)
+ * in series with a standard junior-high 2.5V / 0.3A incandescent bulb (R_L ≈ 8.333 Ω)
+ * and the sliding rheostat.
+ *
+ * Uses strict Ohm's law I = U / (R_L + R_eff + r_rod) and Joule power P_L = I² R_L,
+ * plus the physical tungsten visible-incandescence threshold (Draper point): when R_eff
+ * is large (e.g. >= 15 Ω including A+B at 20 Ω), real current still flows (I > 0) but
+ * filament power falls below the visible-glow threshold so the bulb stays visually dark.
+ */
+export const DEFAULT_CLASSROOM_BULB_SUPPLY_V = 3.0;
+export const DEFAULT_CLASSROOM_BULB_OHM = 2.5 / 0.3; // 8.333... Ω (2.5V, 0.3A)
+/** Below ~13% of max power (R_eff >= ~14.8 Ω), filament temperature stays below visible glow. */
+export const BULB_VISIBLE_POWER_THRESHOLD = 0.13;
+
+export type RheostatBulbCircuitState = {
+  terminalConnection: RheostatConnection;
+  activeWireSegment: 'AP' | 'BP' | 'AB' | 'NONE';
+  wireResistanceOhm: number;
+  bulbResistanceOhm: number;
+  totalResistanceOhm: number;
+  supplyVoltageV: number;
+  currentA: number;
+  bulbVoltageV: number;
+  bulbPowerW: number;
+  maxBulbPowerW: number;
+  /** Visible luminous intensity in [0, 1]; 0 below incandescent Draper-point threshold. */
+  brightness: number;
+};
+
+export function evaluateRheostatBulbCircuit(
+  terminalConnection: RheostatConnection,
+  sliderP: number,
+  rMaxOhm: number,
+  supplyVoltageV = DEFAULT_CLASSROOM_BULB_SUPPLY_V,
+  bulbResistanceOhm = DEFAULT_CLASSROOM_BULB_OHM,
+  rodResistanceOhm = DEFAULT_ROD_OHM,
+): RheostatBulbCircuitState {
+  validateRheostatInputs(terminalConnection, sliderP, rMaxOhm);
+  if (!Number.isFinite(supplyVoltageV) || supplyVoltageV <= 0) {
+    throw new RangeError('supplyVoltageV must be positive');
+  }
+  if (!Number.isFinite(bulbResistanceOhm) || bulbResistanceOhm <= 0) {
+    throw new RangeError('bulbResistanceOhm must be positive');
+  }
+  if (!Number.isFinite(rodResistanceOhm) || rodResistanceOhm < 0) {
+    throw new RangeError('rodResistanceOhm must be non-negative');
+  }
+
+  const topology = rheostatTopology(terminalConnection);
+  const ideal = calculateRheostat(terminalConnection, sliderP, rMaxOhm);
+  const wireResistanceOhm = ideal.effectiveResistanceOhm;
+  const rodLoss = topology.rodInCircuit ? rodResistanceOhm : 0;
+  const totalResistanceOhm = bulbResistanceOhm + wireResistanceOhm + rodLoss;
+
+  const currentA = supplyVoltageV / totalResistanceOhm;
+  const bulbVoltageV = currentA * bulbResistanceOhm;
+  const bulbPowerW = currentA * currentA * bulbResistanceOhm;
+
+  const maxCurrentA = supplyVoltageV / (bulbResistanceOhm + rodResistanceOhm);
+  const maxBulbPowerW = maxCurrentA * maxCurrentA * bulbResistanceOhm;
+  const powerRatio = Math.max(0, Math.min(1, bulbPowerW / maxBulbPowerW));
+
+  // Real incandescent bulb remains visually unlit when power is below Draper visible threshold
+  const brightness = powerRatio <= BULB_VISIBLE_POWER_THRESHOLD
+    ? 0
+    : Math.pow((powerRatio - BULB_VISIBLE_POWER_THRESHOLD) / (1 - BULB_VISIBLE_POWER_THRESHOLD), 0.62);
+
+  return {
+    terminalConnection,
+    activeWireSegment: topology.activeSegment,
+    wireResistanceOhm,
+    bulbResistanceOhm,
+    totalResistanceOhm,
+    supplyVoltageV,
+    currentA,
+    bulbVoltageV,
+    bulbPowerW,
+    maxBulbPowerW,
+    brightness,
+  };
+}

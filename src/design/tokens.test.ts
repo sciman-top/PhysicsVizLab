@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { canvasFont, COLORS, FONT_STACK, heatIonRgb, rgb, rgba } from './tokens';
+import { canvasFont, COLORS, drudeIonPalette, FONT_STACK, heatIonRgb, rgb, rgba } from './tokens';
 
 /**
  * tokens.ts claims to be the single source for colours and type in the film.
@@ -82,5 +82,24 @@ describe('heatIonRgb (OKLab heat ramp)', () => {
         relativeLuminance(heatIonRgb(0)) - 1e-9,
       );
     }
+  });
+});
+
+describe('drudeIonPalette (standalone high-saturation thermal ramp)', () => {
+  it('transitions from cool cobalt blue to vivid blazing red without muddy grey midtones', () => {
+    const cold = drudeIonPalette(0);
+    const hot = drudeIonPalette(1);
+    expect(cold.core.b).toBeGreaterThan(cold.core.r * 2);
+    expect(hot.core.r).toBeGreaterThan(240);
+    expect(hot.core.g).toBeLessThan(60);
+    expect(hot.core.b).toBeLessThan(60);
+    expect(hot.highlight.r).toBeGreaterThan(245);
+    expect(hot.highlight.g).toBeGreaterThan(230);
+  });
+
+  it('clamps out-of-range levels and rejects non-finite values', () => {
+    expect(drudeIonPalette(-1)).toEqual(drudeIonPalette(0));
+    expect(drudeIonPalette(3)).toEqual(drudeIonPalette(1));
+    expect(() => drudeIonPalette(Number.NaN)).toThrow(RangeError);
   });
 });

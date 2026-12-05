@@ -1,28 +1,29 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 /**
- * Offline single-file HTML gates (ADR-041 / ADR-043).
+ * Unified offline collection & standalone lesson gates (ADR-041 / ADR-044).
  *
- * Verifies all same-source offline deliverables from file:// with zero network:
- *   1. Full 3-scene offline HTML (with real WebGL2 GLB).
- *   2. Lightweight no-3D offline HTML (`--lite`: zero Three.js/GLB, bundled fonts).
- *   3. Ultra-light no-3D offline HTML (`--ultra-lite`: ~320 KiB, zero Three.js/GLB/WOFF2).
- *   4. Independent classroom shell & serializable state snapshot controls.
+ * Verifies from file:// with zero network:
+ *   1. `deliverables/PhysicsVizLab合集/index.html` (lightweight catalog shell + on-demand iframe)
+ *   2. `deliverables/PhysicsVizLab合集/电学/滑动变阻器.html` (standalone 3D V3 lesson, ADR-042 / T12)
+ *   3. `deliverables/PhysicsVizLab合集/电学/焦耳定律.html` (standalone 2D, zero Three.js/GLB)
+ *   4. `deliverables/PhysicsVizLab合集/电学/直流电动机.html` (standalone 2.5D, zero Three.js/GLB)
+ *   5. Zero duplicate `.html` files left in `deliverables/` root.
  */
-const ARTIFACT_FULL = resolve('deliverables/物理动画-离线单文件.html');
-const ARTIFACT_LITE = resolve('deliverables/物理动画-轻量无3D离线版.html');
-const ARTIFACT_ULTRA_LITE = resolve('deliverables/物理动画-极简无3D离线版.html');
+const CATALOG_INDEX = resolve('deliverables/PhysicsVizLab合集/index.html');
+const ARTIFACT_RHEOSTAT = resolve('deliverables/PhysicsVizLab合集/电学/滑动变阻器.html');
+const ARTIFACT_JOULE = resolve('deliverables/PhysicsVizLab合集/电学/焦耳定律.html');
+const ARTIFACT_MOTOR = resolve('deliverables/PhysicsVizLab合集/电学/直流电动机.html');
+const REMOVED_BUNDLE = resolve('deliverables/PhysicsVizLab动画合集.html');
 
 test.beforeAll(() => {
-  execFileSync('node', ['tools/media/build-offline-html.mjs'], { stdio: 'inherit', timeout: 300_000 });
-  execFileSync('node', ['tools/media/build-offline-html.mjs', '--lite'], { stdio: 'inherit', timeout: 300_000 });
-  execFileSync('node', ['tools/media/build-offline-html.mjs', '--ultra-lite'], { stdio: 'inherit', timeout: 300_000 });
+  execFileSync('node', ['tools/media/build-offline-html.mjs', '--matrix'], { stdio: 'inherit', timeout: 300_000 });
+  execFileSync('node', ['tools/media/build-catalog-pack.mjs'], { stdio: 'inherit', timeout: 120_000 });
 });
 
-/** Collect page faults and abort/count every http(s) request (offline invariant). */
 async function offlineGuard(page: Page) {
   const errors: string[] = [];
   const external: string[] = [];
@@ -46,68 +47,152 @@ async function offlineGuard(page: Page) {
   };
 }
 
-test('full offline single-file HTML runs from file:// with zero network and a drawn GLB', async ({ page }) => {
+test('offline catalog pack opens from file:// with zero network and loads standalone scenes on demand', async ({ page }) => {
+  expect(existsSync(REMOVED_BUNDLE)).toBe(false);
+  const rootHtmls = readdirSync(resolve('deliverables')).filter((name) => name.endsWith('.html'));
+  expect(rootHtmls).toEqual([]);
   const g = await offlineGuard(page);
-  await page.goto(`file:///${ARTIFACT_FULL.replace(/\\/g, '/')}`);
+  await page.goto(`file:///${CATALOG_INDEX.replace(/\\/g, '/')}`);
 
   const html = await page.content();
   expect(html).toContain('<meta name="renderer" content="webkit">');
   expect(html).toContain('<meta name="force-rendering" content="webkit">');
 
-  const host = page.getByTestId('webgl-panel');
-  await expect(host).toHaveAttribute('data-renderer-backend', 'webgl2');
-  await expect(host).toHaveAttribute('data-model-loaded', 'true');
-  await expect(host).toHaveAttribute('data-model-name', 'Rheostat_GLB');
-  await expect(host).toHaveAttribute('data-render-evidence', 'drawn');
+  await expect(page.locator('.card')).toHaveCount(3);
+  await page.locator('.card', { hasText: '滑动变阻器' }).getByRole('button', { name: '打开动画' }).click();
 
-  // Verify classroom presentation shell toggle & control drawer collapse (ADR-042/043).
-  await page.getByRole('button', { name: '课堂模式' }).click();
-  await expect(page.locator('main')).toHaveAttribute('data-shell-mode', 'classroom');
-  await page.getByRole('button', { name: '收起控制' }).click();
-  await expect(page.locator('main')).toHaveClass(/controls-collapsed/);
-  await page.getByRole('button', { name: '返回工作台' }).click();
-  await expect(page.locator('main')).toHaveAttribute('data-shell-mode', 'studio');
+  const frame = page.frameLocator('iframe');
+  await expect(frame.getByRole('button', { name: '结构' })).toBeVisible();
+  await expect(frame.getByRole('button', { name: '四种接法' })).toBeVisible();
+  await expect(frame.locator('canvas').first()).toBeVisible();
 
-  // Verify serializable state snapshot export/import (docs/10).
-  await page.getByRole('button', { name: '状态快照' }).click();
-  const snapshotArea = page.getByLabel('场景状态 JSON');
-  await expect(snapshotArea).toBeVisible();
-  expect(await snapshotArea.inputValue()).toContain('"sceneId": "rheostat"');
-  await page.getByRole('button', { name: '关闭' }).click();
-
-  await page.getByRole('button', { name: '焦耳热' }).click();
-  await expect(page.getByRole('heading', { name: '电流热效应：热量由什么决定？' })).toBeVisible();
-  await page.getByRole('button', { name: '直流电动机' }).click();
-  await expect(page.getByRole('heading', { name: /直流电动机/ })).toBeVisible();
+  // Exit back to catalog and open Joule (embedded mode hides duplicate inner topbar)
+  await page.getByRole('button', { name: /返回目录/ }).click();
+  await expect(page.locator('iframe')).toHaveCount(0);
+  await page.locator('.card', { hasText: '焦耳定律' }).getByRole('button', { name: '打开动画' }).click();
+  await expect(frame.locator('header.topbar')).toHaveCount(0);
+  await expect(frame.getByTestId('joule-drude-canvas')).toBeVisible();
+  const embedBarClipped = await frame.locator('.standalone-bar').evaluate((el) => el.getBoundingClientRect().bottom - window.innerHeight);
+  expect(embedBarClipped).toBeLessThanOrEqual(0);
 
   g.assertClean();
 });
 
-test('lightweight and ultra-light no-3D offline HTMLs run from file:// with zero Three.js/GLB', async ({ page }) => {
-  const ultraRaw = readFileSync(ARTIFACT_ULTRA_LITE, 'utf8');
-  expect(ultraRaw).not.toContain('WebGLRenderer');
-  expect(ultraRaw).not.toContain('Rheostat_GLB');
-  expect(ultraRaw).not.toContain('data:font/woff2');
-  expect(Buffer.byteLength(ultraRaw, 'utf8')).toBeLessThan(450 * 1024);
+test('three standalone offline HTML deliverables run from file:// with zero external requests', async ({ page }) => {
+  expect(existsSync(ARTIFACT_RHEOSTAT)).toBe(true);
+  expect(readFileSync(ARTIFACT_RHEOSTAT, 'utf8')).not.toMatch(/=\s*["']https?:\/\//i);
 
-  for (const artifactPath of [ARTIFACT_LITE, ARTIFACT_ULTRA_LITE]) {
+  for (const no3dPath of [ARTIFACT_JOULE, ARTIFACT_MOTOR]) {
+    const raw = readFileSync(no3dPath, 'utf8');
+    expect(raw).not.toContain('WebGLRenderer');
+    expect(raw).not.toContain('Rheostat_GLB');
+  }
+
+  // Standalone V3 Rheostat (in-repo same-source build, ADR-042 / T12)
+  {
     const g = await offlineGuard(page);
-    await page.goto(`file:///${artifactPath.replace(/\\/g, '/')}`);
+    await page.goto(`file:///${ARTIFACT_RHEOSTAT.replace(/\\/g, '/')}`);
+    await expect(page).toHaveTitle('滑动变阻器');
+    await expect(page.getByTestId('rheostat-v3-lesson')).toBeVisible();
+    await expect(page.getByTestId('rheostat-v3-canvas')).toBeVisible();
 
-    await expect(page.locator('main')).toHaveAttribute('data-build-variant', 'lite-2d');
-    const litePanel = page.getByTestId('rheostat-lite-panel');
-    await expect(litePanel).toHaveAttribute('data-renderer-backend', 'canvas2d-lite');
-    await expect(page.getByTestId('webgl-panel')).toHaveCount(0);
+    await page.getByRole('button', { name: /视角: 正视/ }).click();
+    await expect(page.getByRole('button', { name: /视角: 俯视/ })).toBeVisible();
 
-    // Same-source physics still works identically in lite mode.
-    await page.getByRole('slider', { name: '滑片位置' }).fill('0.5');
-    await expect(page.getByText('10.00 Ω', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '组装' }).click();
+    await expect(page.getByText(/步骤 1: 绝缘圆柱白瓷筒引入/)).toBeVisible();
+    await page.getByRole('button', { name: '下一步 ▶' }).click();
+    await expect(page.getByText(/步骤 2: 沿瓷筒外壁密绕漆包电阻线圈/)).toBeVisible();
 
-    // All three scenes switch cleanly with zero network.
-    await page.getByRole('button', { name: '焦耳热' }).click();
-    await expect(page.getByRole('heading', { name: '电流热效应：热量由什么决定？' })).toBeVisible();
-    await page.getByRole('button', { name: '直流电动机' }).click();
-    await expect(page.getByRole('heading', { name: /直流电动机/ })).toBeVisible();
+    await page.getByRole('button', { name: '电流路径' }).click();
+    await expect(page.getByText(/圈数:/)).toBeVisible();
+
+    await page.getByRole('button', { name: '电阻变化' }).click();
+    await page.getByRole('button', { name: /显示有效电阻及阻值/ }).click();
+    await expect(page.getByText(/有效电阻：10\.0 Ω/)).toBeVisible();
+
+    await page.getByRole('button', { name: '等效' }).click();
+    await expect(page.getByTestId('rheostat-equiv-canvas')).toBeVisible();
+
+    await page.getByRole('button', { name: '四种接法' }).click();
+    await expect(page.getByTestId('rheostat-quad-canvas')).toBeVisible();
+
+    // Persistent 3D keep-alive: switching back from 2D quad -> 3D assembly keeps canvas mounted & state synced
+    await page.getByRole('button', { name: '组装' }).click();
+    await expect(page.getByTestId('rheostat-v3-canvas')).toBeVisible();
+
+    g.assertClean();
+  }
+
+  // Standalone Joule
+  {
+    const g = await offlineGuard(page);
+    await page.goto(`file:///${ARTIFACT_JOULE.replace(/\\/g, '/')}`);
+    await expect(page).toHaveTitle('焦耳定律');
+    await expect(page.getByRole('heading', { name: '焦耳定律' })).toBeVisible();
+    await expect(page.locator('.scene-tabs')).toHaveCount(0);
+    await expect(page.locator('.control-card')).toHaveCount(0);
+    await expect(page.locator('.lesson-hero')).toHaveCount(0);
+    await expect(page.getByTestId('stage-frame')).toHaveAttribute('data-stage-contract', '16:9');
+
+    const ratio = await page.getByTestId('stage-frame').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width / Math.max(1, r.height);
+    });
+    expect(Math.abs(ratio - 16 / 9)).toBeLessThan(0.015);
+
+    // Paused drag updates canvas immediately AND paused state burns 0 idle redraws
+    await page.getByLabel('电流').fill('5');
+    await page.getByLabel('电阻').fill('10');
+    await page.getByRole('button', { name: '暂停' }).click();
+    await page.waitForTimeout(100);
+    const before = await page.getByTestId('joule-drude-canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    const idleRedraws = await page.evaluate(() => new Promise<number>((res) => {
+      let count = 0;
+      const c = document.querySelector('canvas');
+      const ctx = c?.getContext('2d');
+      if (!ctx) return res(0);
+      const orig = ctx.fillRect.bind(ctx);
+      ctx.fillRect = (...args: Parameters<CanvasRenderingContext2D['fillRect']>) => {
+        count += 1;
+        return orig(...args);
+      };
+      setTimeout(() => {
+        ctx.fillRect = orig;
+        res(count);
+      }, 300);
+    }));
+    expect(idleRedraws).toBe(0);
+    await page.getByLabel('电流').fill('0');
+    await page.getByLabel('电阻').fill('1');
+    await page.waitForTimeout(120);
+    const after = await page.getByTestId('joule-drude-canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
+    expect(after).not.toBe(before);
+
+    g.assertClean();
+  }
+
+  // Standalone DC Motor
+  {
+    const g = await offlineGuard(page);
+    await page.goto(`file:///${ARTIFACT_MOTOR.replace(/\\/g, '/')}`);
+    await expect(page).toHaveTitle('直流电动机');
+    await expect(page.getByRole('heading', { name: '直流电动机' })).toBeVisible();
+    await expect(page.locator('.scene-tabs')).toHaveCount(0);
+    await expect(page.locator('.control-card')).toHaveCount(0);
+    await expect(page.locator('.lesson-hero')).toHaveCount(0);
+    await expect(page.getByTestId('stage-frame')).toHaveAttribute('data-stage-contract', '16:9');
+
+    const ratio = await page.getByTestId('stage-frame').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width / Math.max(1, r.height);
+    });
+    expect(Math.abs(ratio - 16 / 9)).toBeLessThan(0.015);
+
+    // Manual-swap button must stay compact inline without overflowing viewport
+    await page.getByRole('button', { name: '手动换接' }).click();
+    const barClipped = await page.locator('.standalone-bar').evaluate((el) => el.getBoundingClientRect().bottom - window.innerHeight);
+    expect(barClipped).toBeLessThanOrEqual(0);
 
     g.assertClean();
   }
