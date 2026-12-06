@@ -10,6 +10,7 @@ import {
   type DrudeWorld,
 } from '../domain/joule-drude';
 import { COLORS, canvasFont, canvasMathFont, drudeIonPalette, rgba } from '../design/tokens';
+import { bindPageVisibilityPause, computeCappedPixelRatio } from './qualityGovernor';
 
 type Props = {
   currentA: number;
@@ -422,11 +423,13 @@ export function JouleDrudeCanvas({
     let lastHeight = 0;
     let lastDpr = 0;
 
+    let pageHidden = typeof document !== 'undefined' && document.hidden;
+
     const syncBackingSize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.round(rect.width));
       const height = Math.max(1, Math.round(rect.height));
+      const dpr = computeCappedPixelRatio(height, window.devicePixelRatio || 1, 'balanced');
       const backingWidth = Math.round(width * dpr);
       const backingHeight = Math.round(height * dpr);
       if (backingWidth !== lastWidth || backingHeight !== lastHeight || dpr !== lastDpr) {
@@ -450,7 +453,10 @@ export function JouleDrudeCanvas({
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed) return;
+      if (disposed || pageHidden) {
+        lastNow = null;
+        return;
+      }
       const world = worldRef.current;
       const { currentA: c, resistanceOhm: r, speed: spd, playing: isPlaying, showTracer: tracer } = paramsRef.current;
 
@@ -463,7 +469,7 @@ export function JouleDrudeCanvas({
         drawWorld(context, world, tracer, spriteCacheRef);
       }
 
-      if (isPlaying) {
+      if (isPlaying && !pageHidden) {
         lastNow = now;
         rafId = requestAnimationFrame(tick);
       } else {
@@ -473,7 +479,7 @@ export function JouleDrudeCanvas({
 
     const kick = () => {
       if (disposed) return;
-      if (paramsRef.current.playing) {
+      if (paramsRef.current.playing && !pageHidden) {
         if (rafId === 0) {
           lastNow = null;
           rafId = requestAnimationFrame(tick);
@@ -484,20 +490,36 @@ export function JouleDrudeCanvas({
           rafId = 0;
         }
         lastNow = null;
-        renderNow();
+        if (!pageHidden) renderNow();
       }
     };
 
     kickRef.current = kick;
 
+    const unbindVisibility = bindPageVisibilityPause(
+      () => {
+        pageHidden = true;
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        lastNow = null;
+      },
+      () => {
+        pageHidden = false;
+        kick();
+      },
+    );
+
     const observer = new ResizeObserver(() => {
-      renderNow();
+      if (!pageHidden) renderNow();
     });
     observer.observe(canvas);
 
     kick();
     return () => {
       disposed = true;
+      unbindVisibility();
       kickRef.current = null;
       if (rafId !== 0) cancelAnimationFrame(rafId);
       observer.disconnect();

@@ -12,6 +12,7 @@ import {
   MOTOR_LOGICAL_HEIGHT,
   MOTOR_LOGICAL_WIDTH,
 } from './MotorCanvas';
+import { bindPageVisibilityPause, computeCappedPixelRatio } from './qualityGovernor';
 
 type MotorLiveCanvasProps = {
   mode: MotorMode;
@@ -93,11 +94,13 @@ export function MotorLiveCanvas({
     let lastHeight = 0;
     let lastDpr = 0;
 
+    let pageHidden = typeof document !== 'undefined' && document.hidden;
+
     const syncBackingSize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const displayWidth = Math.max(1, Math.round(rect.width));
       const displayHeight = Math.max(1, Math.round(rect.height));
+      const dpr = computeCappedPixelRatio(displayHeight, window.devicePixelRatio || 1, 'balanced');
       const backingWidth = Math.round(displayWidth * dpr);
       const backingHeight = Math.round(displayHeight * dpr);
       if (backingWidth !== lastWidth || backingHeight !== lastHeight || dpr !== lastDpr) {
@@ -144,7 +147,10 @@ export function MotorLiveCanvas({
 
     const tick = (now: number) => {
       rafId = 0;
-      if (disposed) return;
+      if (disposed || pageHidden) {
+        lastNow = null;
+        return;
+      }
       const p = paramsRef.current;
       const dtReal = lastNow !== null && now > lastNow
         ? Math.min((now - lastNow) / 1000, 0.05)
@@ -166,7 +172,7 @@ export function MotorLiveCanvas({
       drawMotor25D(context, state, p.showB, p.showI, p.showF, true);
       syncMetrics(state);
 
-      if (p.playing) {
+      if (p.playing && !pageHidden) {
         lastNow = now;
         rafId = requestAnimationFrame(tick);
       } else {
@@ -176,7 +182,7 @@ export function MotorLiveCanvas({
 
     const kick = () => {
       if (disposed) return;
-      if (paramsRef.current.playing) {
+      if (paramsRef.current.playing && !pageHidden) {
         if (rafId === 0) {
           lastNow = null;
           rafId = requestAnimationFrame(tick);
@@ -187,17 +193,34 @@ export function MotorLiveCanvas({
           rafId = 0;
         }
         lastNow = null;
-        renderSnapshot();
+        if (!pageHidden) renderSnapshot();
       }
     };
 
     kickRef.current = kick;
-    const observer = new ResizeObserver(() => renderSnapshot());
+    const unbindVisibility = bindPageVisibilityPause(
+      () => {
+        pageHidden = true;
+        if (rafId !== 0) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        lastNow = null;
+      },
+      () => {
+        pageHidden = false;
+        kick();
+      },
+    );
+    const observer = new ResizeObserver(() => {
+      if (!pageHidden) renderSnapshot();
+    });
     observer.observe(canvas);
     kick();
 
     return () => {
       disposed = true;
+      unbindVisibility();
       kickRef.current = null;
       if (rafId !== 0) cancelAnimationFrame(rafId);
       observer.disconnect();

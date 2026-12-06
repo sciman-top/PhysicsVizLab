@@ -11,7 +11,7 @@ description: >-
 
 本技能把本仓经《焦耳定律》（2D 微观粒子，ADR-047）、《滑动变阻器 V3》（3D Blender/Three.js 工业实物 + 2D 混合电路，ADR-042）与离线合集（ADR-044/045/046）验证的**物理建模、2D/3D 实时渲染、防踩坑教训、自动化测试与瘦身离线交付**固化为可复用的 6 步工作流。
 
-遇到数值仿真、粒子碰撞、3D rAF 卡顿、Blender 坐标映射、角色贴地运动学或大屏教学视觉问题时，先按需阅读 [物理与视觉经验教训清单](./references/physics-pitfalls.md)。
+遇到数值仿真、粒子碰撞、3D rAF 卡顿、Blender 坐标映射、角色贴地运动学或大屏教学视觉问题时，先按需阅读 [物理与视觉经验教训清单](./references/physics-pitfalls.md)；启动新课题前，按 [教学分镜前置卡](./references/pedagogical-shot-brief.md) 锁定认知误区、临界磁吸与同色公式映射；涉及 Blender 4.x+ 建模或电影级离线渲染时，协同加载仓内技能 `.agents/skills/blender-physics-studio/SKILL.md`。
 
 ---
 
@@ -52,13 +52,15 @@ description: >-
 1. **设计令牌单一真源与复用库**：
    - 新增色值与色带函数放入 `src/design/tokens.ts`（6 位 hex，补 `tokens.test.ts`）；Canvas 物理量符号统一经 `canvasMathFont()` 以数学衬线斜体（标量）或粗斜体（矢量）绘制，并与无衬线中文测宽混排，消灭无衬线竖杠 `I`；
    - 2D 实物电学元件（电池盒、铜刀闸开关、物理色温小灯泡、黄铜端子）统一复用 `src/render/circuit2d/components.ts`，避免跨课重复手绘。
-2. **独立 60fps `rAF` 闭环 + 防重入调度锁（红线）**：
-   - 动画运行、骨骼步态、SVG 标注投影、滑片 3D 拖拽必须留在原生 `rAF` 与 DOM `ref` 中，**0 次每帧 React `setState`**；
+2. **独立 60fps `rAF` 闭环、后台休眠与教室一体机画质护航（ADR-050 红线）**：
+   - 动画运行、骨骼步态、SVG 标注投影、滑片 3D 拖拽必须留在原生 `rAF` 与 DOM `ref` 中，**0 次每帧 React `setState`**，主循环内严禁 `new Vector3/Matrix4` 产生 GC 抖动；
+   - 所有 2D/2.5D/3D 独立单课统一复用 `src/render/qualityGovernor.ts` 的 `computeCappedPixelRatio`（封顶 4K 核显像素填充率）与 `bindPageVisibilityPause`（切回 PPT 时后台零功耗休眠）；3D 场景接入 `createQualityGovernor` 实现持续超帧时自动降档与手动画质档位切换；
    - 凡结合 `OrbitControls` 按需渲染的 3D 场景，**必须使用 `src/render/frameScheduler.ts`（`createSafeFrameLoop`）的 `inTick` 防重入锁**，彻底杜绝 `controls.update()` 触发 `'change'` 引发的 $2^N$ rAF 分裂风暴。
-3. **3D 资产、同源数学与零滑步运动学**：
-   - Blender 参数化脚本（`tools/blender/`）须配套领域专项结构校验器（如 `validate-rheostat-v3.mjs`：整杆连续切片、套筒净空、中线触点、100% UV 与实绑贴图），不只满足 `gltf-validator` 0 错；
+3. **3D 教具棚拍 LookDev、同源数学与零滑步运动学**：
+   - 3D 交互单课统一复用 `src/render/studioLookDev.ts`（定制教学柔光箱 IBL `createTeachingStudioEnv` + 零 `shadowMap` 开销的接地接触软阴影 `createLabBenchContactShadow` + `tunePhysicalLabMaterials`），并在有交互微反馈需求时复用默认静音的 `src/render/labAudio.ts`；凡涉及 3D 旋转遮挡的新机电课题优先采用轻量正交 Three.js 而非手工 2.5D 深度偏置排序；
+   - Blender 参数化脚本（`tools/blender/`）须配套领域专项结构校验器（如 `validate-rheostat-v3.mjs`：整杆连续切片、套筒净空、中线触点、100% UV 与实绑贴图），并用 `tools/models/optimize-glb.mjs` 定期做网格体量预算审计（保护 100% UV `keepAttributes: true`）；
    - Blender（Z-up）与 Three.js（Y-up）共享同一套绕线、端引线弧段与表面接触高度公式；动态高亮用预构建几何体 + `O(1)` `setDrawRange()`，严禁帧内重建 `TubeGeometry`；
-   - 3D 角色运动采用**真实外表面 3D 弧长分速 + 累计弧长步态 + 正向运动学解析贴地**，并拆分为独立可单测模块（避免单文件超 600 行巨石化）。
+   - 3D 角色运动采用**真实外表面 3D 弧长分速 + 累计弧长步态 + 正向运动学解析贴地**，并拆分为独立可单测模块（避免单文件超 600 行巨石化）；如需电影级离线播片，经 `tools/blender/export-physics-trajectory.mjs` 从 `src/domain/` 导出确定性 24fps 轨迹 JSON 驱动 `render_cinema_shot.py`。
 4. **2D 离屏精灵缓存与轨迹降噪**：对高频径向渐变球体/光晕按状态分桶做 2× 超采样离屏 `<canvas>` 缓存；粒子动画用纯净发光微粒 + 可开关的单颗高对比示踪轨迹。
 
 ---
@@ -69,7 +71,7 @@ description: >-
 - **大字号与极简文案**：单屏主读数 ≥ `36 px` 粗体、四格核心读数 ≥ `26 px` 粗体、3D 标注 ≥ `22 px` 粗体；去掉冗余解释副句与遮挡气泡，空间完全让给物理主体，右下角保留作者水印；
 - **构图与交互**：初始默认正中摆正视角；点击部件标签执行原地高亮脉冲，不强行放大或拉偏相机；外接箭头内收安全区；凡展示滑片 `P` 的 3D/2D 页面均支持鼠标直接拖动滑片；
 - 舞台锁定 `16:9` 且视口零垂直滚动条，下方仅保留单行紧凑控制栏（含倍速与核心参数）；
-- **按需弹出式科学说明弹窗（ADR-047 补全 ADR-045）**：所有独立单课统一复用 `src/ui/LessonNotesModal.tsx` 与 `src/ui/PhysMath.tsx`（遵循 GB/T 3100–3102：标量物理量衬线斜体、矢量粗斜体，单位/粒子/几何点/说明下标一律正体；Canvas 物理量经 `canvasMathFont()` 绘制），主画面默认零文字干扰，栏位提供轻量 `原理说明` 按钮（`role="dialog"`，支持遮罩/`Esc` 关闭且打开时屏蔽 `Space` 快捷键），以精简三段式呈现：① 易产生认知困惑现象的宏观+微观/核心机制释疑；② 核心物理公式与视觉编码；③ 面向初中教学的模型简化与科学边界（须通过 `docs/03` **“三不混”审校**：不把伪彩色/功率视觉编码写成物理色温或温度、不把视觉夸张写成物理原理、不把量子/经典概念或电子/电流方向混用）。
+- **按需弹出式科学说明弹窗（ADR-047 补全 ADR-045）**：所有独立单课统一复用 `src/ui/LessonNotesModal.tsx` 与 `src/ui/PhysMath.tsx`（遵循 GB/T 3100–3102：标量物理量衬线斜体、矢量粗斜体，单位/粒子/几何点/说明下标一律正体；核心物理量通过 `tone` 与 `src/design/tokens.ts` 画面语义色保持**同色公式映射**；Canvas 物理量经 `canvasMathFont()` 绘制），主画面默认零文字干扰，栏位提供轻量 `原理说明` 按钮（`role="dialog"`，支持遮罩/`Esc` 关闭且打开时屏蔽 `Space` 快捷键），以精简三段式呈现：① 易产生认知困惑现象的宏观+微观/核心机制释疑；② 核心物理公式与视觉编码；③ 面向初中教学的模型简化与科学边界（须通过 `docs/03` **“三不混”审校**：不把伪彩色/功率视觉编码写成物理色温或温度、不把视觉夸张写成物理原理、不把量子/经典概念或电子/电流方向混用）。
 
 ---
 

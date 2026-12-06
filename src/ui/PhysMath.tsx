@@ -1,4 +1,24 @@
 import type { ReactNode } from 'react';
+import { COLORS } from '../design/tokens';
+
+/**
+ * Semantic colour tones for 3Blue1Brown-style formula-to-canvas correspondence.
+ * Every tone maps directly to a single source-of-truth token in `src/design/tokens.ts`.
+ */
+export type PhysTone = 'current' | 'field' | 'force' | 'resistance' | 'heat' | 'electron';
+
+const TONE_COLOR: Record<PhysTone, string> = {
+  current: COLORS.vectorI,
+  field: COLORS.vectorB,
+  force: COLORS.vectorF,
+  resistance: COLORS.danger,
+  heat: COLORS.ionHot,
+  electron: COLORS.electron,
+};
+
+function toneStyle(tone?: PhysTone): { color: string } | undefined {
+  return tone ? { color: TONE_COLOR[tone] } : undefined;
+}
 
 type VarProps = {
   children: ReactNode;
@@ -6,12 +26,14 @@ type VarProps = {
   sub?: ReactNode;
   /** Upright exponent or charge superscript (e.g. 2). */
   sup?: ReactNode;
+  /** Optional semantic colour matching the same physical quantity on the canvas. */
+  tone?: PhysTone;
 };
 
 /** Scalar physical quantity / variable in italic mathematical serif (e.g. I, R, P, U, v_d). */
-export function Var({ children, sub, sup }: VarProps) {
+export function Var({ children, sub, sup, tone }: VarProps) {
   return (
-    <span className="phys-term">
+    <span className="phys-term" style={toneStyle(tone)} data-phys-tone={tone}>
       <var className="phys-var">{children}</var>
       {sub !== undefined && <sub className="phys-sub">{sub}</sub>}
       {sup !== undefined && <sup className="phys-sup">{sup}</sup>}
@@ -19,20 +41,30 @@ export function Var({ children, sub, sup }: VarProps) {
   );
 }
 
+type VecProps = {
+  children: ReactNode;
+  tone?: PhysTone;
+};
+
 /** Vector physical quantity in bold italic mathematical serif (e.g. B, F, E). */
-export function Vec({ children }: { children: ReactNode }) {
-  return <var className="phys-vec">{children}</var>;
+export function Vec({ children, tone }: VecProps) {
+  return (
+    <var className="phys-vec" style={toneStyle(tone)} data-phys-tone={tone}>
+      {children}
+    </var>
+  );
 }
 
 type SymProps = {
   children: ReactNode;
   sup?: ReactNode;
+  tone?: PhysTone;
 };
 
 /** Upright mathematical/particle/function symbol (e.g. e⁻, Δ, sin). */
-export function Sym({ children, sup }: SymProps) {
+export function Sym({ children, sup, tone }: SymProps) {
   return (
-    <span className="phys-term">
+    <span className="phys-term" style={toneStyle(tone)} data-phys-tone={tone}>
       <span className="phys-sym">{children}</span>
       {sup !== undefined && <sup className="phys-sup">{sup}</sup>}
     </span>

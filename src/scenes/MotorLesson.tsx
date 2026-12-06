@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MotorCanvas } from '../render/MotorCanvas';
 import { MotorLiveCanvas } from '../render/MotorLiveCanvas';
+import { createLabAudioController } from '../render/labAudio';
 import { evaluateMotor, type MotorMode } from '../domain/dc-motor';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
@@ -30,14 +31,36 @@ function StandaloneMotorLesson() {
   const [showF, setShowF] = useState(setup.showF !== false);
   const [showNotes, setShowNotes] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const audioRef = useRef<ReturnType<typeof createLabAudioController> | null>(null);
+
+  useEffect(() => {
+    const controller = createLabAudioController(false);
+    audioRef.current = controller;
+    return () => {
+      controller.dispose();
+      audioRef.current = null;
+    };
+  }, []);
+
+  const toggleSound = () => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      audioRef.current?.setEnabled(next);
+      if (next) audioRef.current?.playSwitchClick();
+      return next;
+    });
+  };
 
   const reset = () => {
+    audioRef.current?.playSwitchClick();
     setPlaying(false);
     setManualSwap(false);
     setResetSignal((n) => n + 1);
   };
 
   const switchMode = (nextMode: MotorMode) => {
+    audioRef.current?.playSwitchClick();
     setMode(nextMode);
     setManualSwap(false);
     setResetSignal((n) => n + 1);
@@ -101,18 +124,61 @@ function StandaloneMotorLesson() {
               </button>
             ))}
             {mode === 'manual_swap' && (
-              <button type="button" className="manual-swap" onClick={() => setManualSwap((value) => !value)} aria-pressed={manualSwap}>
+              <button
+                type="button"
+                className="manual-swap"
+                onClick={() => {
+                  setManualSwap((value) => {
+                    const next = !value;
+                    audioRef.current?.playPolarityToggle(next);
+                    return next;
+                  });
+                }}
+                aria-pressed={manualSwap}
+              >
                 {manualSwap ? '恢复方向' : '手动换接'}
               </button>
             )}
           </div>
 
           <div className="standalone-group standalone-toggles">
-            <label><input type="checkbox" checked={showB} onChange={(event) => setShowB(event.target.checked)} /><Vec>B</Vec></label>
-            <label><input type="checkbox" checked={showI} onChange={(event) => setShowI(event.target.checked)} /><Var>I</Var></label>
-            <label><input type="checkbox" checked={showF} onChange={(event) => setShowF(event.target.checked)} /><Vec>F</Vec></label>
-            <label><input type="checkbox" checked={reverseMagnetic} onChange={(event) => setReverseMagnetic(event.target.checked)} />反转磁极</label>
-            <label><input type="checkbox" checked={reversePower} onChange={(event) => setReversePower(event.target.checked)} />反转电源</label>
+            <label><input type="checkbox" checked={showB} onChange={(event) => setShowB(event.target.checked)} /><Vec tone="field">B</Vec></label>
+            <label><input type="checkbox" checked={showI} onChange={(event) => setShowI(event.target.checked)} /><Var tone="current">I</Var></label>
+            <label><input type="checkbox" checked={showF} onChange={(event) => setShowF(event.target.checked)} /><Vec tone="force">F</Vec></label>
+            <label>
+              <input
+                type="checkbox"
+                checked={reverseMagnetic}
+                onChange={(event) => {
+                  const next = event.target.checked;
+                  setReverseMagnetic(next);
+                  audioRef.current?.playPolarityToggle(next);
+                }}
+              />
+              反转磁极
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={reversePower}
+                onChange={(event) => {
+                  const next = event.target.checked;
+                  setReversePower(next);
+                  audioRef.current?.playPolarityToggle(next);
+                }}
+              />
+              反转电源
+            </label>
+            <button
+              type="button"
+              className="standalone-icon-btn"
+              title={soundEnabled ? '关闭换向与极性切换音效' : '开启换向与极性切换音效（课堂默认静音）'}
+              aria-label="音效开关"
+              aria-pressed={soundEnabled}
+              onClick={toggleSound}
+            >
+              {soundEnabled ? '🔊' : '🔇'}
+            </button>
             <button
               type="button"
               className="standalone-info-btn"
@@ -150,7 +216,7 @@ function StandaloneMotorLesson() {
           <h3>二、本动画依据的物理原理与视觉映射</h3>
           <ul>
             <li>
-              <strong><Vec>B</Vec> / <Var>I</Var> / <Vec>F</Vec> 分层矢量</strong>：以 2.5D 投影同源展示磁感应强度 <Vec>B</Vec>、线圈电流 <Var>I</Var> 与安培力 <Vec>F</Vec>（符合左手定则），可独立开关各图层拆解受力方向；竖直虚线标示平衡位置（线圈接近时泛琥珀微光）。
+              <strong><Vec tone="field">B</Vec> / <Var tone="current">I</Var> / <Vec tone="force">F</Vec> 分层矢量</strong>：以 2.5D 投影同源展示磁感应强度 <Vec tone="field">B</Vec>、线圈电流 <Var tone="current">I</Var> 与安培力 <Vec tone="force">F</Vec>（符合左手定则），可独立开关各图层拆解受力方向；竖直虚线标示平衡位置（线圈接近时泛琥珀微光）。
             </li>
             <li>
               <strong>实时连续机电动力学</strong>：转动按驱动磁力矩（<Formula><Op>∝</Op><Sym>sin</Sym><Var>θ</Var></Formula>）、换向器绝缘死区、简化反电动势、粘滞阻尼与库仑摩擦连续积分；在“手动换接”模式下保留线圈惯性，看准越过平衡位置时机点击即可体验人工换向连续转动。
@@ -165,7 +231,7 @@ function StandaloneMotorLesson() {
               <strong>等效结构近似</strong>：采用单匝等效线圈与匀强磁场，忽略真实多匝绕组、边缘漏磁、电感暂态及工业换向器机械结构细节；2.5D 投影用于看清空间方向关系，不代表真实机械尺寸比例。
             </li>
             <li>
-              <strong>定性箭头与教学参数（S2）</strong>：画面中 <Vec>B</Vec> / <Var>I</Var> / <Vec>F</Vec> 箭头长度仅用于清晰指示方向，<strong>不能推断</strong>真实安培力大小；线圈角速度与停转时间由教学可视化参数选取，<strong>不能推断</strong>真实电动机的额定转速。
+              <strong>定性箭头与教学参数（S2）</strong>：画面中 <Vec tone="field">B</Vec> / <Var tone="current">I</Var> / <Vec tone="force">F</Vec> 箭头长度仅用于清晰指示方向，<strong>不能推断</strong>真实安培力大小；线圈角速度与停转时间由教学可视化参数选取，<strong>不能推断</strong>真实电动机的额定转速。
             </li>
           </ul>
         </div>

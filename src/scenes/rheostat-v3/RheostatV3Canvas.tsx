@@ -10,7 +10,6 @@ import {
   NeutralToneMapping,
   PerspectiveCamera,
   Plane,
-  PMREMGenerator,
   Raycaster,
   Scene,
   SRGBColorSpace,
@@ -21,11 +20,22 @@ import {
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import v3ModelUrl from '../../../assets/models/candidates/rheostat-v3/rheostat-v3.glb?url';
 import v3Spec from '../../../assets/models/candidates/rheostat-v3/rheostat-v3.source.json';
 import { disposeObject } from '../../render/helix';
 import { createSafeFrameLoop } from '../../render/frameScheduler';
+import {
+  bindPageVisibilityPause,
+  computeCappedPixelRatio,
+  createQualityGovernor,
+  type QualityMode,
+  type QualityTier,
+} from '../../render/qualityGovernor';
+import {
+  createLabBenchContactShadow,
+  createTeachingStudioEnv,
+  tunePhysicalLabMaterials,
+} from '../../render/studioLookDev';
 import {
   ASSEMBLY_STEPS,
   evaluateLegacyConn,
@@ -70,6 +80,8 @@ export type Props = {
   onSliderChange?: (p: number) => void;
   showAnalysisHighlight: boolean;
   onWebGLStatus?: (ready: boolean) => void;
+  qualityMode?: QualityMode;
+  onQualityTierChange?: (tier: QualityTier) => void;
 };
 
 type CalloutDef = {
@@ -178,6 +190,7 @@ type RuntimeRef = {
   requestRender: () => void;
   cancelFrame: () => void;
   resizeAndRender: () => void;
+  setQualityMode: (mode: QualityMode) => void;
 };
 
 export function RheostatV3Canvas(props: Props) {
@@ -211,15 +224,20 @@ export function RheostatV3Canvas(props: Props) {
 
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = NeutralToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = 1.06;
     renderer.shadowMap.enabled = false;
+
+    const BASE_ENV_INTENSITY = 0.48;
+    let currentTier: QualityTier =
+      propsRef.current.qualityMode && propsRef.current.qualityMode !== 'auto'
+        ? propsRef.current.qualityMode
+        : 'balanced';
 
     const applySize = () => {
       const w = host.clientWidth || 1280;
       const h = host.clientHeight || 720;
-      const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
-      const cappedDpr = Math.min(baseDpr, 1080 / Math.max(1, h));
-      renderer.setPixelRatio(Math.max(0.75, Math.min(baseDpr, cappedDpr)));
+      const dpr = computeCappedPixelRatio(h, window.devicePixelRatio || 1, currentTier);
+      renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
       return { w, h };
     };
@@ -230,6 +248,7 @@ export function RheostatV3Canvas(props: Props) {
     canvas.style.height = '100%';
     canvas.style.display = 'block';
     canvas.dataset.testid = 'rheostat-v3-canvas';
+    canvas.dataset.qualityTier = currentTier;
     host.replaceChildren(canvas);
 
     const scene = new Scene();
@@ -245,21 +264,51 @@ export function RheostatV3Canvas(props: Props) {
     controls.target.set(...DEFAULT_VIEW.target);
     controls.update();
 
-    const hemi = new HemisphereLight(0xe0f2fe, 0x0f172a, 0.72);
-    const key = new DirectionalLight(0xfffaf0, 1.75);
+    const hemi = new HemisphereLight(0xe0f2fe, 0x0f172a, 0.68);
+    const key = new DirectionalLight(0xfffaf0, 1.72);
     key.position.set(5.2, 7.5, 6.8);
-    const fill = new DirectionalLight(0x93c5fd, 0.65);
+    const fill = new DirectionalLight(0x93c5fd, 0.62);
     fill.position.set(-6.0, 3.2, 3.5);
-    const rim = new DirectionalLight(0xe0f2fe, 0.72);
+    const rim = new DirectionalLight(0xe0f2fe, 0.78);
     rim.position.set(0.5, 4.2, -7.0);
     scene.add(hemi, key, fill, rim);
 
-    const pmrem = new PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    const envTarget = pmrem.fromScene(room, 0.04);
-    scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.30;
-    room.dispose();
+    const studioEnv = createTeachingStudioEnv(renderer);
+    scene.environment = studioEnv.texture;
+    scene.environmentIntensity = BASE_ENV_INTENSITY;
+
+    const contactShadow = createLabBenchContactShadow({
+      width: 11.4,
+      depth: 5.4,
+      y: v3Spec.footBottomY - 0.01,
+      footSpanRatio: 0.30,
+      opacity: 0.80,
+    });
+    scene.add(contactShadow.mesh);
+
+    const applyQualityProfile = (tier: QualityTier) => {
+      currentTier = tier;
+      const profile = qualityGov.getProfile();
+      scene.environmentIntensity = BASE_ENV_INTENSITY * profile.envIntensityScale;
+      const p = propsRef.current;
+      const showShadowInStep = p.mode !== 'assembly' || p.assemblyStep >= 2;
+      contactShadow.mesh.visible = profile.contactShadow && showShadowInStep;
+      canvas.dataset.qualityTier = tier;
+      const { w, h } = applySize();
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      propsRef.current.onQualityTierChange?.(tier);
+    };
+
+    const qualityGov = createQualityGovernor({
+      initialMode: propsRef.current.qualityMode ?? 'auto',
+      autoStartTier: 'balanced',
+      onTierChange: (nextTier) => {
+        applyQualityProfile(nextTier);
+      },
+    });
+    currentTier = qualityGov.getTier();
+    applyQualityProfile(currentTier);
 
     const activeRed = createFullV3RedCoil();
     scene.add(activeRed.root);
@@ -284,6 +333,9 @@ export function RheostatV3Canvas(props: Props) {
     const dragPlane = new Plane(new Vector3(0, 0, 1), 0);
     const dragHit = new Vector3();
     const projVec = new Vector3();
+    const camDirVec = new Vector3();
+    let pageHidden = typeof document !== 'undefined' && document.hidden;
+    let lastActiveFrameTs = 0;
 
     const applyRunnerFrame = (): boolean => {
       const p = propsRef.current;
@@ -391,7 +443,15 @@ export function RheostatV3Canvas(props: Props) {
     };
 
     const frameLoop = createSafeFrameLoop((now: number) => {
-      if (cancelled) return false;
+      if (cancelled || pageHidden) {
+        lastActiveFrameTs = 0;
+        return false;
+      }
+
+      if (lastActiveFrameTs > 0) {
+        qualityGov.recordFrameDuration(now - lastActiveFrameTs);
+      }
+      lastActiveFrameTs = now;
 
       const p = propsRef.current;
       let pathActive = false;
@@ -484,6 +544,7 @@ export function RheostatV3Canvas(props: Props) {
 
       if (propsRef.current.active === false) {
         dampingFrames = 0;
+        lastActiveFrameTs = 0;
         return false;
       }
       if (draggingOrbit || draggingSlider || camAnimating || pathActive || pulseActive || assemblyAnimating) {
@@ -495,15 +556,17 @@ export function RheostatV3Canvas(props: Props) {
         return true;
       }
       dampingFrames = 0;
+      lastActiveFrameTs = 0;
       return false;
     });
 
     const requestRender = () => {
-      if (!cancelled && propsRef.current.active !== false) frameLoop.requestFrame();
+      if (!cancelled && !pageHidden && propsRef.current.active !== false) frameLoop.requestFrame();
     };
 
     const cancelFrame = () => {
       runtime.lastPathFrameTs = 0;
+      lastActiveFrameTs = 0;
     };
 
     const syncModelToProps = () => {
@@ -552,6 +615,9 @@ export function RheostatV3Canvas(props: Props) {
           ceramic.material.needsUpdate = true;
         }
       }
+
+      contactShadow.mesh.visible =
+        qualityGov.getProfile().contactShadow && (p.mode !== 'assembly' || p.assemblyStep >= 2);
 
       const { inTerm, outTerm } = getConnTerminals(p.conn);
       const showLeads = p.mode === 'path' || p.mode === 'analysis';
@@ -620,6 +686,11 @@ export function RheostatV3Canvas(props: Props) {
       requestRender,
       cancelFrame,
       resizeAndRender,
+      setQualityMode: (mode: QualityMode) => {
+        const nextTier = qualityGov.setMode(mode);
+        applyQualityProfile(nextTier);
+        requestRender();
+      },
     };
     runtimeRef.current = runtime;
 
@@ -663,12 +734,11 @@ export function RheostatV3Canvas(props: Props) {
       controls.enabled = false;
       setCursor('grabbing');
       canvas.setPointerCapture(e.pointerId);
-      const camDir = new Vector3();
-      camera.getWorldDirection(camDir);
-      camDir.y = 0;
-      if (camDir.lengthSq() < 1e-4) camDir.set(0, 0, -1);
-      camDir.normalize();
-      dragPlane.setFromNormalAndCoplanarPoint(camDir, runtime.slider.position);
+      camera.getWorldDirection(camDirVec);
+      camDirVec.y = 0;
+      if (camDirVec.lengthSq() < 1e-4) camDirVec.set(0, 0, -1);
+      camDirVec.normalize();
+      dragPlane.setFromNormalAndCoplanarPoint(camDirVec, runtime.slider.position);
       if (raycaster.ray.intersectPlane(dragPlane, dragHit)) {
         sliderDragOffsetX = runtime.slider.position.x - dragHit.x;
       } else {
@@ -767,6 +837,19 @@ export function RheostatV3Canvas(props: Props) {
     });
     resizeObs.observe(host);
 
+    const unbindVisibility = bindPageVisibilityPause(
+      () => {
+        pageHidden = true;
+        cancelFrame();
+      },
+      () => {
+        pageHidden = false;
+        runtime.lastPathFrameTs = 0;
+        lastActiveFrameTs = 0;
+        requestRender();
+      },
+    );
+
     const loader = new GLTFLoader();
     loader.load(
       v3ModelUrl,
@@ -778,6 +861,7 @@ export function RheostatV3Canvas(props: Props) {
         gltf.scene.traverse((obj) => {
           if (obj.name) runtime.originalPos.set(obj.name, obj.position.clone());
         });
+        tunePhysicalLabMaterials(gltf.scene);
         runtime.model = gltf.scene;
         runtime.slider = gltf.scene.getObjectByName(v3Spec.stableNodeNames.slider) ?? null;
         if (runtime.slider) {
@@ -804,6 +888,7 @@ export function RheostatV3Canvas(props: Props) {
 
     return () => {
       cancelled = true;
+      unbindVisibility();
       frameLoop.dispose();
       resizeObs.disconnect();
       controls.removeEventListener('start', onStart);
@@ -820,12 +905,19 @@ export function RheostatV3Canvas(props: Props) {
       disposeObject(externalLeads.root);
       if (runtime.model) disposeObject(runtime.model);
       disposeObject(runner.root);
-      envTarget.dispose();
-      pmrem.dispose();
+      contactShadow.dispose();
+      studioEnv.dispose();
       renderer.dispose();
       runtimeRef.current = null;
     };
   }, []);
+
+  // 1b. Sync explicit quality mode changes from classroom toolbar
+  useEffect(() => {
+    const rt = runtimeRef.current;
+    if (!rt || !props.qualityMode) return;
+    rt.setQualityMode(props.qualityMode);
+  }, [props.qualityMode]);
 
   // 2. Geometry / material / external leads effect
   useEffect(() => {

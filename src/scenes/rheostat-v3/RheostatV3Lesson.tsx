@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ASSEMBLY_SPEEDS,
   ASSEMBLY_STEPS,
@@ -17,6 +17,12 @@ import { RheostatV3Canvas, type ViewPreset } from './RheostatV3Canvas';
 import { RheostatQuad2D } from './RheostatQuad2D';
 import { LessonNotesModal } from '../../ui/LessonNotesModal';
 import { Formula, Frac, Op, Unit, Var } from '../../ui/PhysMath';
+import {
+  QUALITY_PROFILES,
+  type QualityMode,
+  type QualityTier,
+} from '../../render/qualityGovernor';
+import { createLabAudioController } from '../../render/labAudio';
 
 type EquivLinkMode = 'pair' | 'all' | 'free';
 type QuadLinkMode = 'sync' | 'free';
@@ -68,6 +74,36 @@ export function RheostatV3Lesson() {
   const [viewPreset, setViewPreset] = useState<ViewPreset>('front');
   const [viewPresetSignal, setViewPresetSignal] = useState(0);
   const [showNotes, setShowNotes] = useState(false);
+  const [qualityMode, setQualityMode] = useState<QualityMode>('auto');
+  const [activeTier, setActiveTier] = useState<QualityTier>('balanced');
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const audioRef = useRef<ReturnType<typeof createLabAudioController> | null>(null);
+
+  useEffect(() => {
+    const controller = createLabAudioController(false);
+    audioRef.current = controller;
+    return () => {
+      controller.dispose();
+      audioRef.current = null;
+    };
+  }, []);
+
+  const cycleQualityMode = () => {
+    const order: readonly QualityMode[] = ['auto', 'high', 'balanced', 'safe'];
+    const idx = order.indexOf(qualityMode);
+    const next = order[(idx + 1) % order.length]!;
+    setQualityMode(next);
+    audioRef.current?.playSwitchClick();
+  };
+
+  const toggleSound = () => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      audioRef.current?.setEnabled(next);
+      if (next) audioRef.current?.playSwitchClick();
+      return next;
+    });
+  };
 
   // Mode 1: Structure
   const [showLabels, setShowLabels] = useState(true);
@@ -143,6 +179,7 @@ export function RheostatV3Lesson() {
   const pathEval = evaluateLegacyConn(pathConn, pathSliderP);
 
   const handle3DSliderDrag = (nextP: number) => {
+    audioRef.current?.playSliderStep(nextP);
     if (mode === 'structure') setStructureSliderP(nextP);
     else if (mode === 'analysis') setAnalysisSliderP(nextP);
     else if (mode === 'path') setPathSliderP(nextP);
@@ -214,6 +251,7 @@ export function RheostatV3Lesson() {
             aria-pressed={mode === m.id}
             style={mode === m.id ? ACTIVE_BTN_STYLE : BTN_STYLE}
             onClick={() => {
+              audioRef.current?.playSwitchClick();
               setMode(m.id);
               setAssemblyPlaying(false);
               setPathPlaying(false);
@@ -258,6 +296,25 @@ export function RheostatV3Lesson() {
             >
               🔄 复位
             </button>
+            <button
+              type="button"
+              title="切换画质档位（自动模式在老旧教室一体机上自动降档保流畅）"
+              style={BTN_STYLE}
+              onClick={cycleQualityMode}
+            >
+              {qualityMode === 'auto'
+                ? `🎨 画质: 自动(${QUALITY_PROFILES[activeTier].label})`
+                : `🎨 画质: ${QUALITY_PROFILES[qualityMode].label}`}
+            </button>
+            <button
+              type="button"
+              title={soundEnabled ? '关闭实验室触感音效' : '开启实验室触感音效（课堂默认静音）'}
+              aria-pressed={soundEnabled}
+              style={soundEnabled ? ACTIVE_BTN_STYLE : BTN_STYLE}
+              onClick={toggleSound}
+            >
+              {soundEnabled ? '🔊' : '🔇'}
+            </button>
           </div>
         )}
 
@@ -295,6 +352,8 @@ export function RheostatV3Lesson() {
             onPathFinish={() => setPathPlaying(false)}
             onSliderChange={handle3DSliderDrag}
             showAnalysisHighlight={showAnalysisHighlight}
+            qualityMode={qualityMode}
+            onQualityTierChange={setActiveTier}
           />
         </div>
         {mode === 'equiv' && (
@@ -682,7 +741,7 @@ export function RheostatV3Lesson() {
           <h3>一、为何“一上一下”才能变阻？滑片右移为何结果可能相反？</h3>
           <ul>
             <li>
-              <strong>变阻原理（<Formula><Var>R</Var><Op>=</Op><Var>ρ</Var><Frac num={<Var>L</Var>} den={<Var>S</Var>} /></Formula>）</strong>：滑动变阻器通过改变接入电路的<strong>有效电阻丝长度 <Var>L</Var></strong> 来调节阻值。白瓷筒绝缘、线圈表面涂有绝缘漆（仅滑片接触轨迹刮漆导电），金属杆电阻极小可忽略。
+              <strong>变阻原理（<Formula><Var tone="resistance">R</Var><Op>=</Op><Var>ρ</Var><Frac num={<Var tone="resistance">L</Var>} den={<Var>S</Var>} /></Formula>）</strong>：滑动变阻器通过改变接入电路的<strong>有效电阻丝长度 <Var tone="resistance">L</Var></strong> 来调节阻值。白瓷筒绝缘、线圈表面涂有绝缘漆（仅滑片接触轨迹刮漆导电），金属杆电阻极小可忽略。
             </li>
             <li>
               <strong>下端决定有效段</strong>：“一上一下”接入时，电流经滑片 P 在电阻丝与金属杆间切换，有效段取决于所接的下端接线柱——接左下端 A（A-D、C-A）接入 AP 段，滑片右移阻值变大；接右下端 B（B-C、D-B）接入 BP 段，滑片右移阻值变小。
@@ -700,7 +759,7 @@ export function RheostatV3Lesson() {
               <strong>立体拓扑与高亮编码</strong>：3D 线圈按真实前后螺旋绕制，红色高亮仅标示<strong>当前接入电路的有效电阻丝段</strong>（不代表电阻丝发热）。
             </li>
             <li>
-              <strong>串联灯泡电路模型（等效 / 四种接法）</strong>：按两节干电池 <Formula><Var>U</Var><Op>=</Op>3.0<Unit>V</Unit></Formula> 串联 <Formula>2.5<Unit>V</Unit></Formula> / <Formula>0.3<Unit>A</Unit></Formula> 小灯泡（<Formula><Var sub="L">R</Var><Op>≈</Op>8.33<Unit>Ω</Unit></Formula>）与 <Formula>0–20<Unit>Ω</Unit></Formula> 变阻器，严格依欧姆定律 <Formula><Var>I</Var><Op>=</Op><Frac num={<Var>U</Var>} den={<><Var sub="L">R</Var><Op>+</Op><Var sub="eff">R</Var><Op>+</Op><Var sub="rod">r</Var></>} /></Formula>、电功率 <Formula><Var sub="L">P</Var><Op>=</Op><Var sup="2">I</Var><Var sub="L">R</Var></Formula> 与白炽钨丝可见光起辉阈值计算——当接入阻值较大（<Formula><Var sub="eff">R</Var><Op>≥</Op>15<Unit>Ω</Unit></Formula>，含 A-B <Formula>20<Unit>Ω</Unit></Formula>）时仍有微弱电流，但灯丝功率低于起辉阈值，人眼表现为不亮；C-D 仅短接变阻器自身、回路仍串联灯泡故最亮（若不串用电器直接将 C-D 接电源，则会引发电源短路危险）。
+              <strong>串联灯泡电路模型（等效 / 四种接法）</strong>：按两节干电池 <Formula><Var>U</Var><Op>=</Op>3.0<Unit>V</Unit></Formula> 串联 <Formula>2.5<Unit>V</Unit></Formula> / <Formula>0.3<Unit>A</Unit></Formula> 小灯泡（<Formula><Var sub="L">R</Var><Op>≈</Op>8.33<Unit>Ω</Unit></Formula>）与 <Formula>0–20<Unit>Ω</Unit></Formula> 变阻器，严格依欧姆定律 <Formula><Var tone="current">I</Var><Op>=</Op><Frac num={<Var>U</Var>} den={<><Var sub="L">R</Var><Op>+</Op><Var tone="resistance" sub="eff">R</Var><Op>+</Op><Var sub="rod">r</Var></>} /></Formula>、电功率 <Formula><Var tone="heat" sub="L">P</Var><Op>=</Op><Var tone="current" sup="2">I</Var><Var sub="L">R</Var></Formula> 与白炽钨丝可见光起辉阈值计算——当接入阻值较大（<Formula><Var tone="resistance" sub="eff">R</Var><Op>≥</Op>15<Unit>Ω</Unit></Formula>，含 A-B <Formula>20<Unit>Ω</Unit></Formula>）时仍有微弱电流，但灯丝功率低于起辉阈值，人眼表现为不亮；C-D 仅短接变阻器自身、回路仍串联灯泡故最亮（若不串用电器直接将 C-D 接电源，则会引发电源短路危险）。
             </li>
           </ul>
         </div>
@@ -709,7 +768,7 @@ export function RheostatV3Lesson() {
           <h3>三、面向初中教学的简化与科学边界</h3>
           <ul>
             <li>
-              <strong>小人分速是概念隐喻（S1）</strong>：稳恒串联电路中各处电流 <Var>I</Var> 处处相等；“电流路径”模式中小人在电阻丝上慢、在金属杆上快，仅用于隐喻单位长度电阻与电势降落差异，<strong>不能推断</strong>金属杆内电流大于电阻丝，也不可将小人速度等同于电子漂移速度。
+              <strong>小人分速是概念隐喻（S1）</strong>：稳恒串联电路中各处电流 <Var tone="current">I</Var> 处处相等；“电流路径”模式中小人在电阻丝上慢、在金属杆上快，仅用于隐喻单位长度电阻与电势降落差异，<strong>不能推断</strong>金属杆内电流大于电阻丝，也不可将小人速度等同于电子漂移速度。
             </li>
             <li>
               <strong>连续调阻与理想参数假设</strong>：为使每匝线圈清晰可数，3D 画面采用 22 匝密绕结构，阻值按轴向连续线性近似，并忽略接触电阻、温升引起的灯丝/电阻丝阻值变化与电源内阻；<Formula>20<Unit>Ω</Unit></Formula> / <Formula>2<Unit>A</Unit></Formula> 为教学示例铭牌，真实器材以实物标注和测量为准。

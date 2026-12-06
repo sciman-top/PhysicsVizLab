@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { evaluateJoule } from '../domain/joule';
 import {
   DRUDE_CURRENT_DEFAULT,
@@ -10,6 +10,7 @@ import {
 } from '../domain/joule-drude';
 import { JouleCanvas } from '../render/JouleCanvas';
 import { JouleDrudeCanvas } from '../render/JouleDrudeCanvas';
+import { createLabAudioController } from '../render/labAudio';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import { useTeachingClock } from '../runtime/useTeachingClock';
@@ -30,6 +31,26 @@ function StandaloneJouleLesson() {
   const [showTracer, setShowTracer] = useState(true);
   const [showNotes, setShowNotes] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const audioRef = useRef<ReturnType<typeof createLabAudioController> | null>(null);
+
+  useEffect(() => {
+    const controller = createLabAudioController(false);
+    audioRef.current = controller;
+    return () => {
+      controller.dispose();
+      audioRef.current = null;
+    };
+  }, []);
+
+  const toggleSound = () => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      audioRef.current?.setEnabled(next);
+      if (next) audioRef.current?.playSwitchClick();
+      return next;
+    });
+  };
 
   const powerW = currentA * currentA * resistanceOhm;
 
@@ -87,7 +108,7 @@ function StandaloneJouleLesson() {
           </label>
 
           <label className="standalone-range">
-            <Var>I</Var>
+            <Var tone="current">I</Var>
             <input
               aria-label="电流"
               type="range"
@@ -95,13 +116,17 @@ function StandaloneJouleLesson() {
               max={DRUDE_CURRENT_MAX}
               step={0.1}
               value={currentA}
-              onChange={(event) => setCurrentA(Number(event.target.value))}
+              onChange={(event) => {
+                const nextI = Number(event.target.value);
+                setCurrentA(nextI);
+                audioRef.current?.playPowerPulse(Math.min(1, (nextI * nextI * resistanceOhm) / 250));
+              }}
             />
             <output>{currentA.toFixed(1)}<Unit>A</Unit></output>
           </label>
 
           <label className="standalone-range">
-            <Var>R</Var>
+            <Var tone="resistance">R</Var>
             <input
               aria-label="电阻"
               type="range"
@@ -109,14 +134,18 @@ function StandaloneJouleLesson() {
               max={DRUDE_RESISTANCE_MAX}
               step={1}
               value={resistanceOhm}
-              onChange={(event) => setResistanceOhm(Number(event.target.value))}
+              onChange={(event) => {
+                const nextR = Number(event.target.value);
+                setResistanceOhm(nextR);
+                audioRef.current?.playPowerPulse(Math.min(1, (currentA * currentA * nextR) / 250));
+              }}
             />
             <output>{resistanceOhm.toFixed(0)}<Unit>Ω</Unit></output>
           </label>
 
           <span className="standalone-power" aria-label="电热功率">
             <Formula>
-              <Var>P</Var><Op>=</Op><Var sup="2">I</Var><Var>R</Var><Op>=</Op>
+              <Var tone="heat">P</Var><Op>=</Op><Var tone="current" sup="2">I</Var><Var tone="resistance">R</Var><Op>=</Op>
               <span>{powerW.toFixed(1)}</span><Unit>W</Unit>
             </Formula>
           </span>
@@ -130,6 +159,16 @@ function StandaloneJouleLesson() {
               />
               示踪轨迹
             </label>
+            <button
+              type="button"
+              className="standalone-icon-btn"
+              title={soundEnabled ? '关闭功率声音化提示' : '开启功率声音化提示（课堂默认静音）'}
+              aria-label="音效开关"
+              aria-pressed={soundEnabled}
+              onClick={toggleSound}
+            >
+              {soundEnabled ? '🔊' : '🔇'}
+            </button>
             <button
               type="button"
               className="standalone-info-btn"
@@ -149,7 +188,7 @@ function StandaloneJouleLesson() {
         titleId="joule-notes-title"
       >
         <div className="standalone-note-block">
-          <h3>一、为何电流 <Var>I</Var> 不变、增大电阻 <Var>R</Var>（导线变细）时自由电子定向漂移反而变快？</h3>
+          <h3>一、为何电流 <Var tone="current">I</Var> 不变、增大电阻 <Var tone="resistance">R</Var>（导线变细）时自由电子定向漂移反而变快？</h3>
           <ul>
             <li>
               <strong>宏观解释（欧姆定律与电场）</strong>：同种材料（平均碰撞间隔不变）、等长导线靠变细增大 <Var>R</Var> 且保持 <Var>I</Var> 不变时，由 <Formula><Var>U</Var><Op>=</Op><Var>I</Var><Var>R</Var></Formula> 知电压 <Var>U</Var> 增大、内部电场 <Formula><Var>E</Var><Op>=</Op><Frac num={<Var>U</Var>} den={<Var>L</Var>} /></Formula> 增强，电子所受电场力 <Formula><Var>F</Var><Op>=</Op><Var>e</Var><Var>E</Var></Formula> 变大，两次碰撞间加速更猛，定向漂移速度加快。
@@ -167,10 +206,10 @@ function StandaloneJouleLesson() {
               <strong>电阻与几何关系（<Formula><Var>R</Var><Op>=</Op><Var>ρ</Var><Frac num={<Var>L</Var>} den={<Var>S</Var>} /></Formula>）</strong>：同材料、等长圆柱导线横截面积 <Formula><Var>S</Var><Op>∝</Op><Frac num="1" den={<Var>R</Var>} /></Formula>，管径按 <Formula><Var>D</Var><Op>∝</Op><Frac num="1" den={<Sqrt><Var>R</Var></Sqrt>} /></Formula> 缩放，直观体现粗导线阻值小、细电阻丝阻值大。
             </li>
             <li>
-              <strong>德鲁德（Drude）导电散射</strong>：自由电子（<Sym sup="−">e</Sym>）始终做无规运动（<Formula><Var>I</Var><Op>=</Op>0</Formula> 时净漂移为 0）；通电后带负电的电子在左负右正的电场中向右弯曲加速（与规定电流方向向左相反），撞击晶格正离子后向各方向散射（含反向弹回），将获得的超额动能 <Formula><Sym>Δ</Sym><Var sub="k">E</Var></Formula> 传递给晶格激发回弹与火花并转化为内能。
+              <strong>德鲁德（Drude）导电散射</strong>：自由电子（<Sym tone="electron" sup="−">e</Sym>）始终做无规运动（<Formula><Var tone="current">I</Var><Op>=</Op>0</Formula> 时净漂移为 0）；通电后带负电的电子在左负右正的电场中向右弯曲加速（与规定电流方向向左相反），撞击晶格正离子后向各方向散射（含反向弹回），将获得的超额动能 <Formula><Sym>Δ</Sym><Var sub="k">E</Var></Formula> 传递给晶格激发回弹与火花并转化为内能。
             </li>
             <li>
-              <strong>电热功率可视化编码（<Formula><Var>P</Var><Op>=</Op><Var sup="2">I</Var><Var>R</Var></Formula>）</strong>：简谐晶格以恒定固有频率振动，正离子的伪彩色热度编码（冷蓝 → 鲜红，非物理黑体色温）与振动幅度直接编码当前<strong>总电热功率 <Formula><Var>P</Var><Op>=</Op><Var sup="2">I</Var><Var>R</Var></Formula></strong>；任意等 <Formula><Var sup="2">I</Var><Var>R</Var></Formula> 组合视觉强度相同，便于控制变量对照。
+              <strong>电热功率可视化编码（<Formula><Var tone="heat">P</Var><Op>=</Op><Var tone="current" sup="2">I</Var><Var tone="resistance">R</Var></Formula>）</strong>：简谐晶格以恒定固有频率振动，正离子的伪彩色热度编码（冷蓝 → 鲜红，非物理黑体色温）与振动幅度直接编码当前<strong>总电热功率 <Formula><Var tone="heat">P</Var><Op>=</Op><Var tone="current" sup="2">I</Var><Var tone="resistance">R</Var></Formula></strong>；任意等 <Formula><Var tone="current" sup="2">I</Var><Var tone="resistance">R</Var></Formula> 组合视觉强度相同，便于控制变量对照。
             </li>
           </ul>
         </div>
