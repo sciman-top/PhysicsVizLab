@@ -283,9 +283,9 @@ function WorkbenchJouleLesson() {
     <article className="lesson-page">
       <header className="lesson-hero">
         <div>
-          <p className="eyebrow">初中物理 · 电热</p>
+          <p className="eyebrow">初中物理 · 电热（工作台 / 视频成片轨）</p>
           <h1>{jouleManifest.title}</h1>
-          <p>Q = I²Rt 的定量关系与微观粒子隐喻分层呈现。</p>
+          <p>Q = I²Rt 三段确定性程序与微观粒子隐喻分层呈现（独立离线课堂版采用实时德鲁德 P = I²R 模型）。</p>
         </div>
       </header>
 

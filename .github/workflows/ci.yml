@@ -42,17 +42,14 @@ jobs:
       - name: Verify references integrity manifest
         run: pnpm verify:integrity
 
-      - name: Validate GLB asset & geometry bounds
+      - name: Validate GLB asset & geometry bounds (media baseline)
         run: pnpm validate:model
+
+      - name: Validate V3 rheostat GLB asset & geometry bounds
+        run: pnpm validate:model:v3
 
       - name: Build multi-file web bundle
         run: pnpm build
 
-      - name: Build full offline single-file HTML
-        run: pnpm build:offline
-
-      - name: Build lightweight no-3D offline HTML
-        run: pnpm build:offline:lite
-
-      - name: Build ultra-light no-3D offline HTML
-        run: pnpm build:offline:ultra-lite
+      - name: Build standalone offline deliverables & catalog pack
+        run: pnpm build:deliverables

@@ -5,7 +5,7 @@ import {
   type RheostatState,
 } from '../domain/rheostat';
 import { evaluateRheostatCircuit } from '../domain/rheostat-circuit';
-import type { RheostatStageProps } from '../render/RheostatLiteCanvas';
+import type { RheostatStageProps } from '../render/HelixCanvas';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import { useTeachingClock } from '../runtime/useTeachingClock';
@@ -51,21 +51,19 @@ function ObserveStage({
   setConnection,
   setSliderP,
   VisualStage,
-  isLite,
 }: {
   connection: RheostatConnection;
   sliderP: number;
   setConnection: (connection: RheostatConnection) => void;
   setSliderP: (value: number) => void;
   VisualStage: ComponentType<RheostatStageProps>;
-  isLite: boolean;
 }) {
   const state = calculateRheostat(connection, sliderP, R_MAX);
   const circuit = evaluateRheostatCircuit(connection, sliderP, R_MAX);
   const [prediction, setPrediction] = useState<Prediction | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [powered, setPowered] = useState(Boolean(SHOT_SPECS.rheostat.setup.powered));
-  const [renderStatus, setRenderStatus] = useState(isLite ? '2D LITE READY · 无 3D 引擎' : 'WebGL2 检测中');
+  const [renderStatus, setRenderStatus] = useState('WebGL2 检测中');
   const [trackerMode, setTrackerMode] = useState<'point' | 'person'>('person');
   const [xray, setXray] = useState(false);
   const onRenderStatus = useCallback((status: string) => setRenderStatus(status), []);
@@ -134,7 +132,6 @@ function ObserveStage({
       trace.seek(progress * TRACE_DURATION_SECONDS);
     },
     getReadyStatus: () => {
-      if (isLite) return { ready: true, detail: 'canvas2d-lite-ready' };
       const panel = typeof document !== 'undefined' ? document.querySelector('[data-testid="webgl-panel"]') : null;
       const evidence = panel?.getAttribute('data-render-evidence');
       if (evidence === 'drawn') return { ready: true, detail: renderStatus };
@@ -448,10 +445,8 @@ function ChallengeStage({ connection, sliderP }: { connection: RheostatConnectio
 
 export function RheostatLessonCore({
   VisualStage,
-  isLite = false,
 }: {
   VisualStage: ComponentType<RheostatStageProps>;
-  isLite?: boolean;
 }) {
   const [stage, setStage] = useState<LessonStage>('observe');
   const setup = SHOT_SPECS.rheostat.setup;
@@ -497,7 +492,6 @@ export function RheostatLessonCore({
           setConnection={setConnection}
           setSliderP={setSliderP}
           VisualStage={VisualStage}
-          isLite={isLite}
         />
       )}
       {stage === 'compare' && <CompareStage sliderP={sliderP} setSliderP={setSliderP} />}
@@ -506,9 +500,7 @@ export function RheostatLessonCore({
       <footer className="lesson-footer">
         当前状态：{connection} · P={sliderP.toFixed(2)} · {state.effectiveResistanceOhm.toFixed(2)} Ω
         <span>
-          {isLite
-            ? `2D 轻量示意版（无 3D 引擎）· 教学示例 Rmax=${R_MAX} Ω`
-            : `教学示例 Rmax=${R_MAX} Ω（取自场景合同）；真实器材参数以铭牌和测量为准。`}
+          教学示例 Rmax={R_MAX} Ω（取自场景合同）；真实器材参数以铭牌和测量为准。
         </span>
       </footer>
     </article>

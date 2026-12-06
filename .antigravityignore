@@ -19,10 +19,12 @@ coverage/
 storyboard/animatics/
 storyboard/diffs/
 storyboard/filmstrips/
+evidence/T12/frames/
+evidence/T12/modes/
 deliverables/electricity/**/*.mp4
 deliverables/electricity/**/*.gif
-deliverables/物理动画-离线单文件.html
-deliverables/变阻器-*.html
+deliverables/*.html
+deliverables/PhysicsVizLab合集/
 *.blend1
 
 # Python caches, logs & env

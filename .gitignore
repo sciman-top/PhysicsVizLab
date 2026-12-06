@@ -50,6 +50,12 @@ storyboard/filmstrips/
 # (evidence/storyboard/keyframe-render.json); the 19 PNGs are ~7 MB.
 storyboard/diffs/
 
+# T12 look-dev & mode raw frames are intermediate capture outputs; keep only
+# JSON receipts and self-contained contact sheets in Git (originals archived
+# under _external/evidence-archive-20261206/T12/).
+evidence/T12/frames/
+evidence/T12/modes/
+
 # Local archive for material that must leave the repository but not the machine:
 # unmatchable reference loops and superseded one-off deliverables. Keeping it
 # inside the workspace and out of Git means "remove from the tree" never means

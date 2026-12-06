@@ -1,8 +1,8 @@
 # PhysicsVizLab · 物理动画设计制作实验室
 
-当前版本：`0.9.2`（2026-12-05）
+当前版本：`0.9.3`（2026-12-06）
 
-**核心定位**：面向物理内容作者与技术型动画制作者的代码/合同驱动初中物理动画设计、制作、渲染与优化管线；教师和学科专家参与科学与视觉评审。正式交付采用同源多形态 HTML（多文件 `dist/` + 离线单文件四变体：全量 3D / 轻量无 3D / 极简无 3D / 单场景定向，ADR-041/043）与独立课堂交互发布轨道（ADR-042，课堂设备实测独立验收、不阻断媒体制作主链）。
+**核心定位**：面向物理内容作者与技术型动画制作者的代码/合同驱动初中物理动画设计、制作、渲染与优化管线；教师和学科专家参与科学与视觉评审。正式交付采用同源双形态 HTML（多文件 `dist/` + 统一离线合集 `deliverables/PhysicsVizLab合集/`：轻量按需目录壳 `index.html` + 独立单课离线 HTML，ADR-041/044/045/047/048）与独立课堂交互发布轨道（ADR-042，课堂设备实测独立验收、不阻断媒体制作主链）。
 
 ## 当前动画资产
 
@@ -54,12 +54,15 @@ corepack pnpm typecheck
 corepack pnpm test
 corepack pnpm deadcode          # knip：未被引用的文件 / 导出 / 依赖
 corepack pnpm build
-corepack pnpm build:deliverables # 一键生成 3 个独立单课离线 HTML + 离线目录包（ADR-044）
-corepack pnpm build:catalog      # 单独重建离线目录包（deliverables/PhysicsVizLab离线目录包/）
+corepack pnpm build:deliverables  # 一键生成统一离线合集（deliverables/PhysicsVizLab合集/，ADR-044/045）
+corepack pnpm build:catalog       # 单独重建合集目录壳（deliverables/PhysicsVizLab合集/index.html）
 corepack pnpm test:e2e
-corepack pnpm validate:model
-corepack pnpm verify:integrity  # 校验 references/ 只读原始资料 SHA256
-corepack pnpm fonts:check      # 画面文案变化后必须通过（字体子集覆盖当前语料）
+corepack pnpm validate:model      # 校验媒体轨正式 rheostat.glb
+corepack pnpm validate:model:v3   # 校验课堂轨 V3 候选 rheostat-v3.glb
+corepack pnpm verify:lesson:rheostat # 校验 V3 模型 + 重建交付 + 捕获 6 模式实测 Contact Sheet
+corepack pnpm verify:integrity    # 校验 references/ 只读原始资料 SHA256
+corepack pnpm fonts:build         # 画布文案变更后重建自托管字体子集
+corepack pnpm fonts:check         # 画面文案变化后必须通过（字体子集覆盖当前语料）
 corepack pnpm storyboard:render
 corepack pnpm storyboard:list
 corepack pnpm storyboard:approve approve <scene> <frame-id> --by "作者"
@@ -100,4 +103,4 @@ corepack pnpm export:media
 - `deliverables/electricity/`：候选媒体；只有关键帧、Animatic 两级批准后通过 `export:media` 生成并有 `release.json`=`RELEASED` 标记的文件才可称为定版媒体。
 - `references/`：用户原始资料，只读。
 
-主线只关注动画设计、关键帧、资产、运动、镜头和媒体质量。离线单 HTML 是正式交付形态之一（ADR-041，`pnpm build:offline`）；课堂触控、投影、指定主机与真实课堂学习效果不是媒体制作主链的阻断项，自 ADR-042 起作为**独立课堂交互轨道**另立任务书、单独取证与声明（无真机实测只阻断对应机型声明）。历史证据只作背景，不代表当前版本的完成状态。人工批准必须由真实作者完成，自动化只能校验哈希和门禁，不能代签。
+主线只关注动画设计、关键帧、资产、运动、镜头和媒体质量。统一离线合集与独立单课 HTML 是正式交付形态之一（ADR-041/044/045，`corepack pnpm build:deliverables`）；课堂触控、投影、指定主机与真实课堂学习效果不是媒体制作主链的阻断项，自 ADR-042 起作为**独立课堂交互轨道**另立任务书、单独取证与声明（无真机实测只阻断对应机型声明）。历史证据只作背景，不代表当前版本的完成状态。人工批准必须由真实作者完成，自动化只能校验哈希和门禁，不能代签。

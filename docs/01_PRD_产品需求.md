@@ -65,4 +65,4 @@
 - 场景可由代码、Blender 源和版本化场景合同重建。
 - 物理公式只有一个实现源；UI 和 shader 不重复计算。
 - 动画预览在开发机保持流畅即可；不承诺特定教室硬件。
-- 离线单 HTML 是正式交付形态之一（ADR-041：`pnpm build:offline` + `offline-file` E2E）；课堂设备与主机验收属独立课堂交互轨道（ADR-042），无真机实测时标 `PARTIAL`/`BLOCKED`，不阻断媒体主链。
+- 统一离线合集与独立单课 HTML 是正式交付形态之一（ADR-041/044/045：`pnpm build:deliverables` + `offline-file` E2E）；课堂设备与主机验收属独立课堂交互轨道（ADR-042），无真机实测时标 `PARTIAL`/`BLOCKED`，不阻断媒体主链。

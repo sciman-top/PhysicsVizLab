@@ -17,7 +17,8 @@
 - 实际 GPU / 浏览器型号和版本（仅 G2/G6 适用）：
 - 浏览器截图 / 视频（实际渲染，不能 AI 生成；Stage 画面不得叠加设备/GPU/时间等环境信息；另附 render receipt，记录渲染器版本、环境字段、console 状态和文件 SHA256 供 QA 核验）：
 - 媒体输出（PNG/MP4/GIF：帧数/分辨率/帧率/时长/SHA256）：
-- 离线单文件交付（ADR-041，`pnpm build:offline`）：PASS/FAIL/N/A + SHA256 + e2e 离线验证结果
+- 离线合集与单课交付（ADR-041 / ADR-044，`pnpm build:deliverables`）：PASS/FAIL/N/A + 产物路径/SHA256 + e2e 离线验证结果
+- 课堂轨 V3 模型校验（仅涉 V3 资产时，`pnpm validate:model:v3`）：PASS/FAIL/N/A + 回执路径
 - 独立课堂交互轨（ADR-042，设备矩阵/一体机实测）：N/A（媒体主链不阻断；课堂轨任务另行实测与声明）
 - 预览性能诊断（G6：帧率/内存/context loss；不要求特定 GPU）：
 - KF0（关键帧批准门禁）：NOT STARTED

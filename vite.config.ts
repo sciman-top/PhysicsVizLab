@@ -8,7 +8,7 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   define: {
-    __PVL_LITE__: JSON.stringify(false),
     __PVL_ONLY_SCENE__: JSON.stringify(null),
+    __PVL_OFFLINE__: JSON.stringify(false),
   },
 });

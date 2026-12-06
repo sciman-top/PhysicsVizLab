@@ -8,7 +8,6 @@ import {
 import {
   AVAILABLE_SCENE_IDS,
   DEFAULT_SCENE_ID,
-  IS_LITE_BUILD,
   SCENE_REGISTRY,
   getRegisteredScene,
 } from './scenes/registry';
@@ -72,7 +71,9 @@ const STANDALONE_TITLES: Record<SceneId, string> = {
   'dc-motor': '直流电动机',
 };
 
-const LazyRheostatLookDev = typeof __PVL_OFFLINE__ === 'undefined' || !__PVL_OFFLINE__
+// Look-Dev bench is strictly dev-only so production web & offline bundles never
+// ship duplicate Three.js post-processing passes or development harnesses.
+const LazyRheostatLookDev = import.meta.env.DEV && !__PVL_OFFLINE__
   ? lazy(() => import('./lookdev/RheostatLookDev').then((m) => ({ default: m.RheostatLookDev })))
   : null;
 
@@ -284,7 +285,7 @@ function AppShell() {
   ].filter(Boolean).join(' ');
 
   return (
-    <main className={shellClasses} data-shell-mode={isStandalone ? 'standalone' : shellMode} data-build-variant={IS_LITE_BUILD ? 'lite-2d' : 'full'}>
+    <main className={shellClasses} data-shell-mode={isStandalone ? 'standalone' : shellMode} data-build-variant="full">
       {!isEmbedded && (
       <header className="topbar">
         {isStandalone ? (

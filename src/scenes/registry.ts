@@ -22,7 +22,6 @@ export type RegisteredScene = {
   Component: LazyExoticComponent<ComponentType>;
 };
 
-export const IS_LITE_BUILD: boolean = typeof __PVL_LITE__ !== 'undefined' && __PVL_LITE__ === true;
 export const ONLY_SCENE_BUILD: SceneId | null = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__
   ? (__PVL_ONLY_SCENE__ as SceneId)
   : null;
@@ -39,29 +38,26 @@ function catalogOf(manifest: SceneManifest): SceneCatalogMeta {
 }
 
 /**
- * Compile-time tree-shakeable scene registry (ADR-043).
+ * Compile-time tree-shakeable scene registry (ADR-043 / ADR-044).
  *
- * `vite.offline.config.ts` defines `__PVL_LITE__` and `__PVL_ONLY_SCENE__` as
- * static literals so Rolldown eliminates unused scene imports (including the
- * entire `three` runtime and `rheostat.glb`) when building lite or single-scene
- * offline HTML deliverables.
+ * `vite.offline.config.ts` defines `__PVL_ONLY_SCENE__` as a static literal so
+ * Rolldown eliminates unused scene imports (including the entire `three`
+ * runtime and `rheostat-v3.glb`) when building standalone 2D/2.5D offline HTML
+ * deliverables.
  */
 function buildRegistry(): RegisteredScene[] {
   const entries: RegisteredScene[] = [];
 
   if (ONLY_SCENE_BUILD === null || ONLY_SCENE_BUILD === 'rheostat') {
-    const RheostatComponent = IS_LITE_BUILD
-      ? lazy(() => import('./RheostatLiteLesson').then((m) => ({ default: m.RheostatLiteLesson })))
-      : lazy(() => import('./RheostatLesson').then((m) => ({ default: m.RheostatLesson })));
     entries.push({
       id: 'rheostat',
       label: SCENE_LABELS.rheostat,
       title: rheostatManifest.title,
       grade: rheostatManifest.grade,
       catalog: catalogOf(rheostatManifest),
-      immersive: !IS_LITE_BUILD,
-      supportsShellTools: IS_LITE_BUILD,
-      Component: RheostatComponent,
+      immersive: true,
+      supportsShellTools: false,
+      Component: lazy(() => import('./RheostatLesson').then((m) => ({ default: m.RheostatLesson }))),
     });
   }
 

@@ -9,55 +9,10 @@
  * demand into a single active iframe; returning or switching destroys the
  * previous iframe (`about:blank` + remove) to release RAM and WebGL contexts.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-
-const PACK_DIR = join('deliverables', 'PhysicsVizLab合集');
-
-function discoverCatalogEntries() {
-  const shotsRaw = JSON.parse(readFileSync(join('storyboard', 'shots.json'), 'utf-8'));
-  const shotsScenes = shotsRaw.scenes ?? {};
-  const scenesRoot = 'scenes';
-  const map = new Map();
-
-  for (const topicDir of readdirSync(scenesRoot, { withFileTypes: true })) {
-    if (!topicDir.isDirectory()) continue;
-    const topicPath = join(scenesRoot, topicDir.name);
-    for (const sceneDir of readdirSync(topicPath, { withFileTypes: true })) {
-      if (!sceneDir.isDirectory()) continue;
-      const manifestPath = join(topicPath, sceneDir.name, 'scene.json');
-      if (!existsSync(manifestPath)) continue;
-      const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
-      const slug = sceneDir.name;
-      const catalog = manifest.catalog ?? {};
-      const label = catalog.label ?? shotsScenes[slug]?.label ?? manifest.title ?? slug;
-      map.set(slug, {
-        id: slug,
-        label,
-        title: manifest.title ?? label,
-        grade: manifest.grade ?? '初中',
-        topic: catalog.topic ?? topicDir.name,
-        topicLabel: catalog.topicLabel ?? topicDir.name,
-        chapter: catalog.chapter ?? '',
-        summary: catalog.summary ?? manifest.title ?? '',
-        tags: Array.isArray(catalog.tags) ? catalog.tags : [],
-        renderEngine: catalog.renderEngine ?? '2d',
-        version: manifest.version ?? '1.0.0',
-      });
-    }
-  }
-
-  const ordered = [];
-  for (const slug of Object.keys(shotsScenes)) {
-    if (map.has(slug)) {
-      ordered.push(map.get(slug));
-      map.delete(slug);
-    }
-  }
-  for (const entry of map.values()) ordered.push(entry);
-  return ordered;
-}
+import { COLLECTION_DIR as PACK_DIR, discoverScenes } from './discover-scenes.mjs';
 
 function renderCatalogHtml(items) {
   const safeJson = JSON.stringify(items).replace(/<\/script/gi, '<\\/script');
@@ -320,7 +275,7 @@ function renderCatalogHtml(items) {
 
 function main() {
   const startedAt = Date.now();
-  const entries = discoverCatalogEntries();
+  const entries = discoverScenes();
 
   mkdirSync(PACK_DIR, { recursive: true });
 

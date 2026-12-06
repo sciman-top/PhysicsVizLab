@@ -12,5 +12,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\blender\precheck.ps1
 - 推荐版本：Blender 4.5 LTS（API 稳定，支持期至 2027）。其他 4.x 可用但版本号须记入证据；V3 资产切片（T12 起）按 ADR-042 锁定仓内便携版 `.tools/blender/4.5.9/`。
 
 ## 约定
-- 正式建模/导出脚本位于本目录，命名 `build_rheostat.py`（配合 `build_rheostat.ps1`），可从命令行复现（.blend → .glb）。
-- 本目录脚本不得依赖网络；导出 GLB 的 Validator 正式结果以 glTF Validator CLI 或三点验收 harness 记录。
+- **媒体轨正式建模脚本**：`build_rheostat.py`（配合 `build_rheostat.ps1`），产物落 `assets/models/rheostat.{blend,glb,source.json}`，由 `corepack pnpm validate:model` 校验。
+- **课堂轨 V3 高保真建模脚本（ADR-042 / T12）**：`build_rheostat_v3.py`（锁定 `.tools/blender/4.5.9/blender.exe -b --python tools/blender/build_rheostat_v3.py`），产物落 `assets/models/candidates/rheostat-v3/rheostat-v3.{blend,glb,source.json}`，由 `corepack pnpm validate:model:v3` 校验。
+- 本目录脚本不得依赖网络；导出 GLB 的 Validator 正式结果以 glTF Validator CLI 及专项几何审计回执记录。

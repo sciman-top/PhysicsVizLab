@@ -33,6 +33,6 @@
 - [ ] 首帧、中间帧、末帧可读。
 - [ ] 视频和图片附颜色图例与必要说明。
 
-## F. 双形态 HTML 交付与独立课堂轨（ADR-041 / ADR-042）
-- [ ] 多文件 `dist/` 与同源离线单文件（`pnpm build:offline`）资源完整、零外网 CDN、`file://` 直开可见、WebGL 故障可诊断。
+## F. 双形态 HTML 交付与独立课堂轨（ADR-041 / ADR-042 / ADR-044）
+- [ ] 多文件 `dist/` 与统一离线合集（`pnpm build:deliverables` → `deliverables/PhysicsVizLab合集/`）资源完整、零外网 CDN、`file://` 直开可见、WebGL 故障可诊断。
 - [ ] 独立课堂交互轨（ADR-042）按独立任务书与设备矩阵单独验收声明，不阻断媒体制作主链。

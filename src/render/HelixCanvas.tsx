@@ -30,7 +30,7 @@ import { evaluatePixelEvidence, type RenderEvidence } from './renderEvidence';
 /** The stage background as a number, for three.js clear colour and fog (tokens is the single source). */
 const STAGE_BG_NUMBER = Number.parseInt(COLORS.stageBg.slice(1), 16);
 
-type Props = {
+export type RheostatStageProps = {
   sliderP: number;
   activeSegment: 'AP' | 'BP' | 'AB' | 'NONE';
   pathProgress: number;
@@ -38,6 +38,8 @@ type Props = {
   xray: boolean;
   onStatus: (status: string) => void;
 };
+
+type Props = RheostatStageProps;
 
 type Runtime = {
   scene: Scene;

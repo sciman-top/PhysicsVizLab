@@ -27,7 +27,7 @@
   "mediaOutputs": [
     { "path": "", "frames": null, "resolution": "", "fps": null, "durationSeconds": null, "sha256": "" }
   ],
-  "offlineHtmlCheck": { "verified": null, "sha256": "", "notes": "ADR-041 build:offline dual-form delivery; set N/A with reason if task does not touch delivery" },
+  "offlineHtmlCheck": { "verified": null, "sha256": "", "notes": "ADR-041/044 build:deliverables unified offline collection; set N/A with reason if task does not touch delivery" },
   "classroomTrackCheck": { "verified": null, "notes": "N/A: ADR-042 independent classroom track; does not block media pipeline" },
   "performance": { "applicable": false, "fps1080p": null, "memoryMB": null, "vramMB": null, "contextLossHandled": null, "hardware": "" },
   "gates": {

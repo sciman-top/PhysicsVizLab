@@ -6,6 +6,7 @@
  * This adapter only preserves legacy terminal order (`CA`, `DB`, `DC`) for
  * directional path animation and maps frozen Chinese copy.
  */
+import v3Spec from '../../../assets/models/candidates/rheostat-v3/rheostat-v3.source.json';
 import {
   calculateRheostat,
   rheostatTopology,
@@ -13,6 +14,7 @@ import {
   type RheostatState,
 } from '../../domain/rheostat';
 import { WATERMARK_LINES as SHARED_WATERMARK_LINES } from '../../runtime/watermarkStore';
+import { RHEOSTAT_INPUTS } from '../manifest';
 
 export type V3Mode = 'structure' | 'assembly' | 'path' | 'analysis' | 'equiv' | 'quad';
 
@@ -67,8 +69,8 @@ export function getConnAdapter(code: LegacyConnCode): ConnAdapterInfo {
 export const EQUIV_QUAD_CODES: ReadonlyArray<LegacyConnCode> = ['AD', 'CA', 'BC', 'DB'];
 export const FOUR_CONN_QUAD_CODES: ReadonlyArray<LegacyConnCode> = ['AD', 'BC', 'AB', 'CD'];
 
-export const R_MAX_OHM = 20;
-export const V3_WIRE_TURNS = 22;
+export const R_MAX_OHM = RHEOSTAT_INPUTS.nominalResistance.default;
+export const V3_WIRE_TURNS = v3Spec.turns;
 
 export function evaluateLegacyConn(code: LegacyConnCode, sliderP: number): {
   adapter: ConnAdapterInfo;

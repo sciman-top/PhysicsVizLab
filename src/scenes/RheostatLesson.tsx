@@ -20,7 +20,7 @@ const IS_OFFLINE_BUILD = typeof __PVL_OFFLINE__ !== 'undefined' && __PVL_OFFLINE
  */
 export function RheostatLesson() {
   if (!IS_OFFLINE_BUILD && isRenderOnlyRequest()) {
-    return <RheostatLessonCore VisualStage={HelixCanvas} isLite={false} />;
+    return <RheostatLessonCore VisualStage={HelixCanvas} />;
   }
   return <RheostatV3Lesson />;
 }

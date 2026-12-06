@@ -82,11 +82,15 @@ NOTO_WEIGHTS = (400, 600, 700, 800)
 # a glyph for DOM-only text would make the subset chase the browser's job.
 CANVAS_TEXT_FILES = (
     "src/render/JouleCanvas.tsx",
+    "src/render/JouleDrudeCanvas.tsx",
     "src/render/MotorCanvas.tsx",
+    "src/render/MotorLiveCanvas.tsx",
     "src/render/HelixCanvas.tsx",
-    "src/render/RheostatLiteCanvas.tsx",
     "src/render/helix.ts",
+    "src/scenes/rheostat-v3/RheostatV3Canvas.tsx",
+    "src/scenes/rheostat-v3/RheostatQuad2D.tsx",
     "src/domain/joule.ts",
+    "src/domain/joule-drude.ts",
     "src/domain/rheostat.ts",
     "src/domain/rheostat-circuit.ts",
     "src/domain/dc-motor.ts",

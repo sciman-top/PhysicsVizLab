@@ -14,5 +14,5 @@
 - `export:media` 在门禁失败时不覆盖正式媒体。
 
 ## 状态
-- STATUS: VERIFIED（工具链）
+- STATUS: VERIFIED（工具链已完成基线，门禁持续维护）
 - 证据: `tools/storyboard/render-keyframes.mjs`、`animatic.mjs`、`approve*.mjs`、`tools/media/export-all.mjs`。

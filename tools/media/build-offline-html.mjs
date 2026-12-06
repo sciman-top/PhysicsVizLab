@@ -1,11 +1,10 @@
 /**
- * Build offline single-file HTML deliverables (ADR-041 / ADR-043 / ADR-044).
+ * Build standalone single-file offline HTML deliverables (ADR-041 / ADR-044 / ADR-045).
  *
  * Scene metadata is auto-discovered from `scenes/<topic>/<scene>/scene.json`
- * and `storyboard/shots.json` so adding new lessons does not require editing
- * hardcoded scene lists.
+ * and `storyboard/shots.json` via `./discover-scenes.mjs`.
  *
- * Canonical deliverable structure (`npm run build:deliverables`):
+ * Canonical deliverable structure (`corepack pnpm build:deliverables`):
  *   `deliverables/PhysicsVizLab合集/`
  *     ├── `index.html` — lightweight (~13 KiB) on-demand offline catalog entry
  *     └── `<专题>/` (e.g. `电学/`)
@@ -19,9 +18,8 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { build } from 'vite';
 import { parseArgv } from '../storyboard/lib/cli.mjs';
+import { COLLECTION_DIR, discoverScenes } from './discover-scenes.mjs';
 
-const COLLECTION_DIR = join('deliverables', 'PhysicsVizLab合集');
-const LEGACY_CATALOG_DIR = join('deliverables', 'PhysicsVizLab离线目录包');
 const VERSIONS_DIR = join('_external', 'versions');
 const SINGLE_FILE_WARN_BYTES = 8 * 1024 * 1024;
 
@@ -39,42 +37,6 @@ function archiveIfChanged(topicLabel, label, previousHtml, nextHtml) {
   console.log(`[ARCHIVE] ${archivePath}`);
 }
 
-function discoverScenes() {
-  const shotsRaw = JSON.parse(readFileSync(join('storyboard', 'shots.json'), 'utf-8'));
-  const shotsScenes = shotsRaw.scenes ?? {};
-  const scenesRoot = 'scenes';
-  const discovered = new Map();
-
-  for (const topicDir of readdirSync(scenesRoot, { withFileTypes: true })) {
-    if (!topicDir.isDirectory()) continue;
-    const topicPath = join(scenesRoot, topicDir.name);
-    for (const sceneDir of readdirSync(topicPath, { withFileTypes: true })) {
-      if (!sceneDir.isDirectory()) continue;
-      const manifestPath = join(topicPath, sceneDir.name, 'scene.json');
-      if (!existsSync(manifestPath)) continue;
-      const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
-      const slug = sceneDir.name;
-      const label = manifest.catalog?.label ?? shotsScenes[slug]?.label ?? manifest.title ?? slug;
-      discovered.set(slug, {
-        slug,
-        label,
-        topic: manifest.catalog?.topic ?? topicDir.name,
-        topicLabel: manifest.catalog?.topicLabel ?? topicDir.name,
-      });
-    }
-  }
-
-  const ordered = [];
-  for (const slug of Object.keys(shotsScenes)) {
-    if (discovered.has(slug)) {
-      ordered.push(discovered.get(slug));
-      discovered.delete(slug);
-    }
-  }
-  for (const entry of discovered.values()) ordered.push(entry);
-  return ordered;
-}
-
 const DISCOVERED_SCENES = discoverScenes();
 const SCENE_BY_SLUG = new Map(DISCOVERED_SCENES.map((s) => [s.slug, s]));
 const VALID_SCENES = new Set(DISCOVERED_SCENES.map((s) => s.slug));
@@ -86,37 +48,28 @@ async function cleanDeliverables() {
       await rm(join('deliverables', name), { force: true });
     }
   }
-  await rm(LEGACY_CATALOG_DIR, { recursive: true, force: true });
   await rm(COLLECTION_DIR, { recursive: true, force: true });
 }
 
-async function buildVariant({
-  onlyScene = '',
-  isLite = false,
-  isUltraLite = false,
-  useSystemFonts = false,
+async function buildLesson({
+  onlyScene,
+  useSystemFonts = true,
   outOverride = '',
   previousArtifacts = new Map(),
 }) {
-  if (onlyScene && !VALID_SCENES.has(onlyScene)) {
-    console.error(`[OFFLINE] Unsupported --scene "${onlyScene}". Expected one of: ${[...VALID_SCENES].join(', ')}`);
+  if (!onlyScene || !VALID_SCENES.has(onlyScene)) {
+    console.error(`[OFFLINE] Unsupported --scene "${onlyScene || ''}". Expected one of: ${[...VALID_SCENES].join(', ')}`);
     process.exit(1);
   }
 
-  const variantSlug = [onlyScene || 'all', isUltraLite ? 'ultra-lite' : isLite ? 'lite' : 'full'].join('-');
-  const OUT_DIR = join('dist-offline', variantSlug);
-  const suffix = isUltraLite ? '-极简无3D' : isLite ? '-轻量无3D' : '';
-  const sceneMeta = onlyScene ? SCENE_BY_SLUG.get(onlyScene) : null;
-  const defaultArtifactPath = sceneMeta
-    ? join(COLLECTION_DIR, sceneMeta.topicLabel, `${sceneMeta.label}${suffix}.html`)
-    : join('deliverables', `PhysicsVizLab动画合集${suffix}.html`);
-  const ARTIFACT = outOverride || defaultArtifactPath;
+  const sceneMeta = SCENE_BY_SLUG.get(onlyScene);
+  const OUT_DIR = join('dist-offline', onlyScene);
+  const ARTIFACT = outOverride || join(COLLECTION_DIR, sceneMeta.topicLabel, `${sceneMeta.label}.html`);
 
   const startedAt = Date.now();
 
   rmSync(OUT_DIR, { recursive: true, force: true });
 
-  process.env.PVL_LITE = isLite ? '1' : '0';
   process.env.PVL_SYSTEM_FONTS = useSystemFonts ? '1' : '0';
   process.env.PVL_ONLY_SCENE = onlyScene;
   process.env.PVL_OFFLINE_OUT_DIR = OUT_DIR;
@@ -168,7 +121,7 @@ async function buildVariant({
     process.exit(1);
   }
 
-  const expectsNo3D = isLite || onlyScene === 'joule' || onlyScene === 'dc-motor';
+  const expectsNo3D = sceneMeta.renderEngine !== '3d';
   if (expectsNo3D) {
     if (
       html.includes('WebGLRenderer')
@@ -176,18 +129,18 @@ async function buildVariant({
       || html.includes('data:model/gltf-binary')
       || html.includes('data:application/octet-stream')
     ) {
-      console.error('[OFFLINE] self-check failed: no-3D lite/2D artifact unexpectedly bundled Three.js or GLB bytes.');
+      console.error('[OFFLINE] self-check failed: 2D/2.5D artifact unexpectedly bundled Three.js or GLB bytes.');
       process.exit(1);
     }
   }
   if (useSystemFonts && html.includes('data:font/woff2')) {
-    console.error('[OFFLINE] self-check failed: --ultra-lite / --system-fonts artifact unexpectedly inlined WOFF2 fonts.');
+    console.error('[OFFLINE] self-check failed: system-fonts artifact unexpectedly inlined WOFF2 fonts.');
     process.exit(1);
   }
 
   const previousHtml = previousArtifacts.get(ARTIFACT)
     ?? (existsSync(ARTIFACT) ? readFileSync(ARTIFACT, 'utf-8') : null);
-  if (sceneMeta && previousHtml) {
+  if (previousHtml) {
     archiveIfChanged(sceneMeta.topicLabel, sceneMeta.label, previousHtml, html);
   }
   mkdirSync(join(ARTIFACT, '..'), { recursive: true });
@@ -196,13 +149,13 @@ async function buildVariant({
   const sha256 = createHash('sha256').update(html, 'utf-8').digest('hex');
   console.log(`[OFFLINE] ${ARTIFACT}`);
   console.log(
-    `[OFFLINE] variant=${variantSlug} · ${(bytes / 1024 / 1024).toFixed(2)} MB (${Math.round(bytes / 1024)} KiB) · `
+    `[OFFLINE] scene=${onlyScene} · ${(bytes / 1024 / 1024).toFixed(2)} MB (${Math.round(bytes / 1024)} KiB) · `
     + `sha256 ${sha256.slice(0, 16)}… · built in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`,
   );
   if (bytes > SINGLE_FILE_WARN_BYTES) {
     console.warn(
       `[OFFLINE] WARNING: ${ARTIFACT} exceeds ${(SINGLE_FILE_WARN_BYTES / 1024 / 1024).toFixed(0)} MB `
-      + `(${(bytes / 1024 / 1024).toFixed(2)} MB). Prefer \`deliverables/PhysicsVizLab合集/\` for large collections.`,
+      + `(${(bytes / 1024 / 1024).toFixed(2)} MB).`,
     );
   }
 }
@@ -213,7 +166,16 @@ if (process.argv.includes('--clean')) {
   process.exit(0);
 }
 
-if (process.argv.includes('--matrix')) {
+const { hasFlag, flagValue } = parseArgv(process.argv.slice(2), {
+  flagsWithValue: ['--scene', '--out'],
+});
+const onlyScene = flagValue('--scene', '');
+const outOverride = flagValue('--out', '');
+const embedFonts = hasFlag('--embed-fonts');
+
+if (onlyScene) {
+  await buildLesson({ onlyScene, useSystemFonts: !embedFonts, outOverride });
+} else {
   const previousArtifacts = new Map();
   for (const scene of DISCOVERED_SCENES) {
     const artifactPath = join(COLLECTION_DIR, scene.topicLabel, `${scene.label}.html`);
@@ -222,21 +184,11 @@ if (process.argv.includes('--matrix')) {
     }
   }
   await cleanDeliverables();
-  for (const onlyScene of DISCOVERED_SCENES.map((s) => s.slug)) {
+  for (const scene of DISCOVERED_SCENES) {
     // Standalone classroom lessons (ADR-045/ADR-047) use minimal DOM chrome with zero
     // Chinese canvas text; omit the ~1 MB film-reproducibility WOFF2 corpus to cut
     // standalone 2D HTML size by ~78% (~270 KB vs 1.23 MB). The `?render=1` media
     // capture pipeline still bundles self-hosted fonts via `vite.config.ts`.
-    await buildVariant({ onlyScene, useSystemFonts: true, previousArtifacts });
+    await buildLesson({ onlyScene: scene.slug, useSystemFonts: !embedFonts, previousArtifacts });
   }
-} else {
-  const { hasFlag, flagValue } = parseArgv(process.argv.slice(2), {
-    flagsWithValue: ['--scene', '--out'],
-  });
-  const isUltraLite = hasFlag('--ultra-lite');
-  const isLite = isUltraLite || hasFlag('--lite');
-  const useSystemFonts = isUltraLite || hasFlag('--system-fonts');
-  const onlyScene = flagValue('--scene', '');
-  const outOverride = flagValue('--out', '');
-  await buildVariant({ onlyScene, isLite, isUltraLite, useSystemFonts, outOverride });
 }
