@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ASSEMBLY_SPEEDS,
   ASSEMBLY_STEPS,
@@ -13,7 +13,7 @@ import {
   type LegacyConnCode,
   type V3Mode,
 } from './legacyAdapter';
-import { RheostatV3Canvas, type ViewPreset } from './RheostatV3Canvas';
+import { RheostatV3Canvas } from './RheostatV3Canvas';
 import { RheostatQuad2D } from './RheostatQuad2D';
 import { LessonNotesModal } from '../../ui/LessonNotesModal';
 import { Formula, Frac, Op, Unit, Var } from '../../ui/PhysMath';
@@ -22,7 +22,6 @@ import {
   type QualityMode,
   type QualityTier,
 } from '../../render/qualityGovernor';
-import { createLabAudioController } from '../../render/labAudio';
 
 type EquivLinkMode = 'pair' | 'all' | 'free';
 type QuadLinkMode = 'sync' | 'free';
@@ -71,38 +70,14 @@ export function RheostatV3Lesson() {
   const [mode, setMode] = useState<V3Mode>('structure');
   const [xray, setXray] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
-  const [viewPreset, setViewPreset] = useState<ViewPreset>('front');
-  const [viewPresetSignal, setViewPresetSignal] = useState(0);
   const [showNotes, setShowNotes] = useState(false);
   const [qualityMode, setQualityMode] = useState<QualityMode>('auto');
   const [activeTier, setActiveTier] = useState<QualityTier>('balanced');
-  const [soundEnabled, setSoundEnabled] = useState(false);
-  const audioRef = useRef<ReturnType<typeof createLabAudioController> | null>(null);
-
-  useEffect(() => {
-    const controller = createLabAudioController(false);
-    audioRef.current = controller;
-    return () => {
-      controller.dispose();
-      audioRef.current = null;
-    };
-  }, []);
 
   const cycleQualityMode = () => {
     const order: readonly QualityMode[] = ['auto', 'high', 'balanced', 'safe'];
     const idx = order.indexOf(qualityMode);
-    const next = order[(idx + 1) % order.length]!;
-    setQualityMode(next);
-    audioRef.current?.playSwitchClick();
-  };
-
-  const toggleSound = () => {
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      audioRef.current?.setEnabled(next);
-      if (next) audioRef.current?.playSwitchClick();
-      return next;
-    });
+    setQualityMode(order[(idx + 1) % order.length]!);
   };
 
   // Mode 1: Structure
@@ -179,7 +154,6 @@ export function RheostatV3Lesson() {
   const pathEval = evaluateLegacyConn(pathConn, pathSliderP);
 
   const handle3DSliderDrag = (nextP: number) => {
-    audioRef.current?.playSliderStep(nextP);
     if (mode === 'structure') setStructureSliderP(nextP);
     else if (mode === 'analysis') setAnalysisSliderP(nextP);
     else if (mode === 'path') setPathSliderP(nextP);
@@ -226,16 +200,18 @@ export function RheostatV3Lesson() {
         color: '#eef4fb',
         fontFamily: '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif',
         overflow: 'hidden',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
       }}
     >
-      {/* Top 6-mode Navigation Bar */}
+      {/* Top 6-mode Navigation Bar: left mode tabs & rightmost notes button stay fixed across all modes */}
       <nav
         aria-label="滑动变阻器教学模式"
         style={{
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
-          justifyContent: 'center',
+          justifyContent: 'space-between',
           gap: 8,
           padding: '8px 14px',
           background: 'rgba(11, 21, 36, 0.96)',
@@ -243,90 +219,68 @@ export function RheostatV3Lesson() {
           flexShrink: 0,
         }}
       >
-        {V3_MODES.map((m) => (
+        <div style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          {V3_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              data-mode={m.id}
+              aria-pressed={mode === m.id}
+              style={mode === m.id ? ACTIVE_BTN_STYLE : BTN_STYLE}
+              onClick={() => {
+                setMode(m.id);
+                setAssemblyPlaying(false);
+                setPathPlaying(false);
+              }}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
+          {is3DMode && (
+            <>
+              <button
+                type="button"
+                aria-pressed={xray}
+                style={xray ? ACTIVE_BTN_STYLE : BTN_STYLE}
+                onClick={() => setXray((v) => !v)}
+              >
+                {xray ? '透视: 开' : '透视: 关'}
+              </button>
+              <button
+                type="button"
+                style={BTN_STYLE}
+                onClick={() => {
+                  setFocusPart(null);
+                  setResetSignal((n) => n + 1);
+                }}
+              >
+                复位
+              </button>
+              <button
+                type="button"
+                style={BTN_STYLE}
+                onClick={cycleQualityMode}
+              >
+                {qualityMode === 'auto'
+                  ? `画质: 自动(${QUALITY_PROFILES[activeTier].label})`
+                  : `画质: ${QUALITY_PROFILES[qualityMode].label}`}
+              </button>
+            </>
+          )}
+
           <button
-            key={m.id}
             type="button"
-            data-mode={m.id}
-            aria-pressed={mode === m.id}
-            style={mode === m.id ? ACTIVE_BTN_STYLE : BTN_STYLE}
-            onClick={() => {
-              audioRef.current?.playSwitchClick();
-              setMode(m.id);
-              setAssemblyPlaying(false);
-              setPathPlaying(false);
-            }}
+            aria-haspopup="dialog"
+            aria-expanded={showNotes}
+            style={INFO_BTN_STYLE}
+            onClick={() => setShowNotes(true)}
           >
-            {m.label}
+            原理说明
           </button>
-        ))}
-
-        {is3DMode && (
-          <div style={{ display: 'inline-flex', gap: 8, marginLeft: 8 }}>
-            <button
-              type="button"
-              title="切换透视模式"
-              aria-pressed={xray}
-              style={xray ? ACTIVE_BTN_STYLE : BTN_STYLE}
-              onClick={() => setXray((v) => !v)}
-            >
-              {xray ? '👁️ 透视: 开' : '👁️ 透视: 关'}
-            </button>
-            <button
-              type="button"
-              title="切换正视与俯视视角（查看 20Ω 2A 铭牌）"
-              aria-pressed={viewPreset === 'top'}
-              style={viewPreset === 'top' ? ACTIVE_BTN_STYLE : BTN_STYLE}
-              onClick={() => {
-                setViewPreset((prev) => (prev === 'front' ? 'top' : 'front'));
-                setViewPresetSignal((n) => n + 1);
-              }}
-            >
-              {viewPreset === 'top' ? '📐 视角: 俯视' : '📐 视角: 正视'}
-            </button>
-            <button
-              type="button"
-              title="视角复位"
-              style={BTN_STYLE}
-              onClick={() => {
-                setFocusPart(null);
-                setViewPreset('front');
-                setResetSignal((n) => n + 1);
-              }}
-            >
-              🔄 复位
-            </button>
-            <button
-              type="button"
-              title="切换画质档位（自动模式在老旧教室一体机上自动降档保流畅）"
-              style={BTN_STYLE}
-              onClick={cycleQualityMode}
-            >
-              {qualityMode === 'auto'
-                ? `🎨 画质: 自动(${QUALITY_PROFILES[activeTier].label})`
-                : `🎨 画质: ${QUALITY_PROFILES[qualityMode].label}`}
-            </button>
-            <button
-              type="button"
-              title={soundEnabled ? '关闭实验室触感音效' : '开启实验室触感音效（课堂默认静音）'}
-              aria-pressed={soundEnabled}
-              style={soundEnabled ? ACTIVE_BTN_STYLE : BTN_STYLE}
-              onClick={toggleSound}
-            >
-              {soundEnabled ? '🔊' : '🔇'}
-            </button>
-          </div>
-        )}
-
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={showNotes}
-          style={INFO_BTN_STYLE}
-          onClick={() => setShowNotes(true)}
-        >
-          原理说明
-        </button>
+        </div>
       </nav>
 
       {/* Main Visual Stage (Persistent WebGL Context kept alive across Modes 1-6 for 0ms switching) */}
@@ -342,8 +296,6 @@ export function RheostatV3Lesson() {
             focusPart={focusPart}
             focusPulseSignal={focusPulseSignal}
             resetSignal={resetSignal}
-            viewPreset={viewPreset}
-            viewPresetSignal={viewPresetSignal}
             assemblyStep={assemblyStep}
             showAssemblyLabels={showAssemblyLabels}
             pathPlaying={pathPlaying}
@@ -413,13 +365,12 @@ export function RheostatV3Lesson() {
       >
         {mode === 'structure' && (
           <>
-            <span style={{ color: '#94a3b8' }}>标注控制:</span>
             <button
               type="button"
               style={showLabels ? ACTIVE_BTN_STYLE : BTN_STYLE}
               onClick={() => setShowLabels((v) => !v)}
             >
-              {showLabels ? '🏷️ 标注: 全部显示' : '🏷️ 标注: 全部隐藏'}
+              {showLabels ? '标注: 开' : '标注: 关'}
             </button>
             {FOCUS_PARTS.map((part) => (
               <button
@@ -447,7 +398,7 @@ export function RheostatV3Lesson() {
                 setAssemblyPlaying((v) => !v);
               }}
             >
-              {assemblyPlaying ? '❚❚ 暂停' : '▶ 播放工序'}
+              {assemblyPlaying ? '暂停' : '播放'}
             </button>
             <button
               type="button"
@@ -457,7 +408,7 @@ export function RheostatV3Lesson() {
                 setAssemblyStep(0);
               }}
             >
-              ↺ 重置
+              重置
             </button>
             <button
               type="button"
@@ -468,7 +419,7 @@ export function RheostatV3Lesson() {
                 setAssemblyStep((s) => Math.max(0, s - 1));
               }}
             >
-              ◀ 上一步
+              上一步
             </button>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <span style={FIELD_LABEL_STYLE}>速度:</span>
@@ -507,14 +458,14 @@ export function RheostatV3Lesson() {
                 setAssemblyStep((s) => Math.min(ASSEMBLY_STEPS.length - 1, s + 1));
               }}
             >
-              下一步 ▶
+              下一步
             </button>
             <button
               type="button"
               style={showAssemblyLabels ? ACTIVE_BTN_STYLE : BTN_STYLE}
               onClick={() => setShowAssemblyLabels((v) => !v)}
             >
-              {showAssemblyLabels ? '🏷️ 零件标签: 显示' : '🏷️ 零件标签: 隐藏'}
+              {showAssemblyLabels ? '零件标签: 开' : '零件标签: 关'}
             </button>
           </>
         )}
@@ -526,7 +477,7 @@ export function RheostatV3Lesson() {
               style={pathPlaying ? ACTIVE_BTN_STYLE : BTN_STYLE}
               onClick={() => setPathPlaying((v) => !v)}
             >
-              {pathPlaying ? '❚❚ 暂停' : '▶ 播放'}
+              {pathPlaying ? '暂停' : '播放'}
             </button>
             <button
               type="button"
@@ -536,7 +487,7 @@ export function RheostatV3Lesson() {
                 setPathResetSignal((n) => n + 1);
               }}
             >
-              ↺ 重置
+              重置
             </button>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <span style={FIELD_LABEL_STYLE}>接法:</span>
@@ -558,7 +509,7 @@ export function RheostatV3Lesson() {
               </select>
             </label>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={FIELD_LABEL_STYLE}>✋ 拖动滑片P:</span>
+              <span style={FIELD_LABEL_STYLE}>滑片 P:</span>
               <input
                 type="range"
                 min={0}
@@ -608,7 +559,7 @@ export function RheostatV3Lesson() {
               </select>
             </label>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span style={FIELD_LABEL_STYLE}>✋ 拖动滑片P:</span>
+              <span style={FIELD_LABEL_STYLE}>滑片 P:</span>
               <input
                 type="range"
                 min={0}
@@ -624,7 +575,7 @@ export function RheostatV3Lesson() {
               style={showAnalysisHighlight ? ACTIVE_BTN_STYLE : BTN_STYLE}
               onClick={() => setShowAnalysisHighlight((v) => !v)}
             >
-              {showAnalysisHighlight ? '⚪ 隐藏有效电阻及阻值' : '🔴 显示有效电阻及阻值'}
+              {showAnalysisHighlight ? '隐藏有效电阻' : '显示有效电阻'}
             </button>
           </>
         )}
@@ -633,10 +584,10 @@ export function RheostatV3Lesson() {
           <>
             <button type="button" style={ACTIVE_BTN_STYLE} onClick={cycleEquivLink}>
               {equivLink === 'pair'
-                ? '🔄 A-D/C-A与B-C/D-B成对联动'
+                ? '成对联动'
                 : equivLink === 'all'
-                  ? '🔄 四种接法联动'
-                  : '🖐️ 独立拖动'}
+                  ? '四格联动'
+                  : '独立拖动'}
             </button>
             {equivLink === 'pair' && (
               <>
@@ -707,7 +658,7 @@ export function RheostatV3Lesson() {
               style={ACTIVE_BTN_STYLE}
               onClick={() => setQuadLink((v) => (v === 'sync' ? 'free' : 'sync'))}
             >
-              {quadLink === 'sync' ? '🔄 四种接法联动' : '🖐️ 独立拖动'}
+              {quadLink === 'sync' ? '四格联动' : '独立拖动'}
             </button>
             {quadLink === 'sync' ? (
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

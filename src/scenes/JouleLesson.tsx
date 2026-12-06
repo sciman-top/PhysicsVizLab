@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { evaluateJoule } from '../domain/joule';
 import {
   DRUDE_CURRENT_DEFAULT,
@@ -10,7 +10,6 @@ import {
 } from '../domain/joule-drude';
 import { JouleCanvas } from '../render/JouleCanvas';
 import { JouleDrudeCanvas } from '../render/JouleDrudeCanvas';
-import { createLabAudioController } from '../render/labAudio';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import { useTeachingClock } from '../runtime/useTeachingClock';
@@ -31,26 +30,6 @@ function StandaloneJouleLesson() {
   const [showTracer, setShowTracer] = useState(true);
   const [showNotes, setShowNotes] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
-  const [soundEnabled, setSoundEnabled] = useState(false);
-  const audioRef = useRef<ReturnType<typeof createLabAudioController> | null>(null);
-
-  useEffect(() => {
-    const controller = createLabAudioController(false);
-    audioRef.current = controller;
-    return () => {
-      controller.dispose();
-      audioRef.current = null;
-    };
-  }, []);
-
-  const toggleSound = () => {
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      audioRef.current?.setEnabled(next);
-      if (next) audioRef.current?.playSwitchClick();
-      return next;
-    });
-  };
 
   const powerW = currentA * currentA * resistanceOhm;
 
@@ -116,11 +95,7 @@ function StandaloneJouleLesson() {
               max={DRUDE_CURRENT_MAX}
               step={0.1}
               value={currentA}
-              onChange={(event) => {
-                const nextI = Number(event.target.value);
-                setCurrentA(nextI);
-                audioRef.current?.playPowerPulse(Math.min(1, (nextI * nextI * resistanceOhm) / 250));
-              }}
+              onChange={(event) => setCurrentA(Number(event.target.value))}
             />
             <output>{currentA.toFixed(1)}<Unit>A</Unit></output>
           </label>
@@ -134,11 +109,7 @@ function StandaloneJouleLesson() {
               max={DRUDE_RESISTANCE_MAX}
               step={1}
               value={resistanceOhm}
-              onChange={(event) => {
-                const nextR = Number(event.target.value);
-                setResistanceOhm(nextR);
-                audioRef.current?.playPowerPulse(Math.min(1, (currentA * currentA * nextR) / 250));
-              }}
+              onChange={(event) => setResistanceOhm(Number(event.target.value))}
             />
             <output>{resistanceOhm.toFixed(0)}<Unit>Ω</Unit></output>
           </label>
@@ -159,16 +130,6 @@ function StandaloneJouleLesson() {
               />
               示踪轨迹
             </label>
-            <button
-              type="button"
-              className="standalone-icon-btn"
-              title={soundEnabled ? '关闭功率声音化提示' : '开启功率声音化提示（课堂默认静音）'}
-              aria-label="音效开关"
-              aria-pressed={soundEnabled}
-              onClick={toggleSound}
-            >
-              {soundEnabled ? '🔊' : '🔇'}
-            </button>
             <button
               type="button"
               className="standalone-info-btn"

@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import v3Spec from '../../../assets/models/candidates/rheostat-v3/rheostat-v3.source.json';
+import { smoothstep } from '../../domain/dynamics';
 import { evaluateLegacyConn, type LegacyConnCode } from './legacyAdapter';
 import {
   FULL_HELIX_ARC_LEN,
@@ -23,9 +24,41 @@ export type RunnerPose = {
   redRange: [number, number] | null;
   gaitPhase: number;
   isFast: boolean;
+  /** Continuous speed blend in [0, 1] (0 = resistor slow, 1 = conductor fast). */
+  speedRatio: number;
   totalDuration: number;
   finished: boolean;
 };
+
+/** Half-window (s) around segment junctions for C1 orientation & gait blending. */
+const CORNER_BLEND_HALF_S = 0.075;
+
+/**
+ * Smooth C1 raised plateau function in [0, 1]:
+ *   - ramps from 0 -> 1 over [0, shoulder] with zero derivative at both ends
+ *   - holds 1 over [shoulder, 1 - shoulder]
+ *   - ramps from 1 -> 0 over [1 - shoulder, 1] with zero derivative at both ends
+ */
+function smoothPlateau(u: number, shoulder = 0.18): { val: number; deriv: number } {
+  if (u <= 0 || u >= 1) return { val: 0, deriv: 0 };
+  if (u < shoulder) {
+    const t = u / shoulder;
+    return { val: t * t * (3 - 2 * t), deriv: (6 * t * (1 - t)) / shoulder };
+  }
+  if (u > 1 - shoulder) {
+    const t = (1 - u) / shoulder;
+    return { val: t * t * (3 - 2 * t), deriv: -(6 * t * (1 - t)) / shoulder };
+  }
+  return { val: 1, deriv: 0 };
+}
+
+function blendUnitVec(a: Vector3, b: Vector3, t: number): Vector3 {
+  const out = a.clone().lerp(b, t);
+  if (out.lengthSq() < 1e-6) {
+    return (t < 0.5 ? a : b).clone().normalize();
+  }
+  return out.normalize();
+}
 
 type PathSegment = {
   length: number;
@@ -101,50 +134,66 @@ export function evaluateRunnerPoseByTime(
 
   // Horizontal clearance half-width around Slider_Carriage/Yoke/Collar (knob half-width = 0.43)
   const knobClearHalfX = 0.48;
+  // Smooth curved rod-bypass half-width (gives gentle C1 S-curve + full clearance around knob)
+  const detourHalfX = 0.94;
   // Front-of-knob clearance Z (knob front edge = +0.34)
-  const knobClearZ = 0.40;
+  const knobClearZ = 0.42;
 
   const pushRod = (x0: number, x1: number, redRange: [number, number] | null, bypassSlider = false) => {
     const dirX = Math.sign(x1 - x0) || 1;
     if (bypassSlider) {
-      const enterX = sx - dirX * knobClearHalfX;
-      const exitX = sx + dirX * knobClearHalfX;
+      const enterX = sx - dirX * detourHalfX;
+      const exitX = sx + dirX * detourHalfX;
       const crossesSlider = dirX > 0 ? (x0 < enterX && x1 > exitX) : (x0 > enterX && x1 < exitX);
       if (crossesSlider) {
         pushRod(x0, enterX, redRange, false);
-        // Clean 3-segment front-side detour around Slider_Carriage/Collar at exact constant speed
+        // Arc-length-parameterized C1 smooth curved detour around Slider_Carriage/Collar
+        // (constant true 3D speed V_CONDUCTOR_SPEED + gentle tangent curvature, zero 90° snap!)
+        const spanX = exitX - enterX;
+        const shoulder = 0.22;
+        const samples = 48;
+        const cumArc = new Float64Array(samples + 1);
+        let prevX = enterX;
+        let prevZ = 0;
+        for (let k = 1; k <= samples; k += 1) {
+          const u = k / samples;
+          const cx = enterX + spanX * u;
+          const cz = knobClearZ * smoothPlateau(u, shoulder).val;
+          cumArc[k] = cumArc[k - 1]! + Math.hypot(cx - prevX, cz - prevZ);
+          prevX = cx;
+          prevZ = cz;
+        }
+        const totalArc = Math.max(Math.abs(spanX), cumArc[samples]!);
+        const arcToParamU = (frac: number): number => {
+          const targetS = Math.max(0, Math.min(1, frac)) * totalArc;
+          let lo = 0;
+          let hi = samples;
+          while (lo < hi - 1) {
+            const mid = (lo + hi) >> 1;
+            if (cumArc[mid]! <= targetS) lo = mid;
+            else hi = mid;
+          }
+          const s0 = cumArc[lo]!;
+          const s1 = cumArc[hi]!;
+          const local = s1 > s0 ? (targetS - s0) / (s1 - s0) : 0;
+          return (lo + local) / samples;
+        };
         segments.push({
-          length: knobClearZ,
+          length: totalArc,
           speed: V_CONDUCTOR_SPEED,
           isFast: true,
-          sample: (u) => ({
-            pos: new Vector3(enterX, rodTopY, knobClearZ * u),
-            fwd: new Vector3(0, 0, 1),
-            up: worldUp,
-            redRange,
-          }),
-        });
-        segments.push({
-          length: Math.abs(exitX - enterX),
-          speed: V_CONDUCTOR_SPEED,
-          isFast: true,
-          sample: (u) => ({
-            pos: new Vector3(enterX + (exitX - enterX) * u, rodTopY, knobClearZ),
-            fwd: new Vector3(dirX, 0, 0),
-            up: worldUp,
-            redRange,
-          }),
-        });
-        segments.push({
-          length: knobClearZ,
-          speed: V_CONDUCTOR_SPEED,
-          isFast: true,
-          sample: (u) => ({
-            pos: new Vector3(exitX, rodTopY, knobClearZ * (1 - u)),
-            fwd: new Vector3(0, 0, -1),
-            up: worldUp,
-            redRange,
-          }),
+          sample: (arcFrac) => {
+            const u = arcToParamU(arcFrac);
+            const p = smoothPlateau(u, shoulder);
+            const pos = new Vector3(enterX + spanX * u, rodTopY, knobClearZ * p.val);
+            const fwd = new Vector3(spanX, 0, knobClearZ * p.deriv).normalize();
+            return {
+              pos,
+              fwd,
+              up: worldUp,
+              redRange,
+            };
+          },
         });
         pushRod(exitX, x1, redRange, false);
         return;
@@ -346,14 +395,41 @@ export function evaluateRunnerPoseByTime(
     const isLast = i === segments.length - 1;
 
     if (clampedTime <= tAcc + segDur || isLast) {
-      const localU = segDur > 1e-6 ? Math.max(0, Math.min(1, (clampedTime - tAcc) / segDur)) : 1;
+      const localTime = Math.max(0, clampedTime - tAcc);
+      const localU = segDur > 1e-6 ? Math.max(0, Math.min(1, localTime / segDur)) : 1;
       const localArc = localU * seg.length;
       const gaitPhase = phaseAcc + (localArc / cycleLen) * Math.PI * 2;
       const sample = seg.sample(localU);
+      let fwd = sample.fwd;
+      let up = sample.up;
+      let speedRatio = seg.isFast ? 1 : 0;
+
+      // Smooth C1 orientation & gait transition near segment junctions (eliminates 90° snaps)
+      const halfWindow = Math.min(CORNER_BLEND_HALF_S, segDur * 0.45);
+      if (i > 0 && localTime < halfWindow && halfWindow > 1e-5) {
+        const prevSeg = segments[i - 1]!;
+        const prevEnd = prevSeg.sample(1);
+        const w = 0.5 * (1 - smoothstep(0, halfWindow, localTime));
+        fwd = blendUnitVec(fwd, prevEnd.fwd, w);
+        up = blendUnitVec(up, prevEnd.up, w);
+        speedRatio = speedRatio * (1 - w) + (prevSeg.isFast ? 1 : 0) * w;
+      } else if (i < segments.length - 1 && segDur - localTime < halfWindow && halfWindow > 1e-5) {
+        const nextSeg = segments[i + 1]!;
+        const nextStart = nextSeg.sample(0);
+        const w = 0.5 * (1 - smoothstep(0, halfWindow, segDur - localTime));
+        fwd = blendUnitVec(fwd, nextStart.fwd, w);
+        up = blendUnitVec(up, nextStart.up, w);
+        speedRatio = speedRatio * (1 - w) + (nextSeg.isFast ? 1 : 0) * w;
+      }
+
       return {
-        ...sample,
+        pos: sample.pos,
+        fwd,
+        up,
+        redRange: sample.redRange,
         gaitPhase,
         isFast: seg.isFast,
+        speedRatio,
         totalDuration,
         finished: pathTime >= totalDuration,
       };
@@ -368,6 +444,7 @@ export function evaluateRunnerPoseByTime(
     ...fallback,
     gaitPhase: 0,
     isFast: true,
+    speedRatio: 1,
     totalDuration,
     finished: false,
   };

@@ -22,6 +22,8 @@
  *     surface or conductor wall (zero mid-air ghost scattering).
  */
 
+import { stepFirstOrderRelaxation } from './dynamics';
+
 export const DRUDE_LOGICAL_WIDTH = 1920;
 export const DRUDE_LOGICAL_HEIGHT = 1080;
 export const DRUDE_CENTER_Y = DRUDE_LOGICAL_HEIGHT * 0.5;
@@ -67,6 +69,11 @@ export type DrudeIon = {
   impUy: number;
   impVx: number;
   impVy: number;
+  /** Snapshot of impact displacement before coupled lattice force pass (zero-GC). */
+  prevImpUx: number;
+  prevImpUy: number;
+  /** Precomputed indices of nearest-neighbor lattice ions (acoustic phonon coupling). */
+  neighbors: number[];
   /** Monotonically integrated thermal oscillator phases (never t * omega(t)). */
   phase: number;
   phase2: number;
@@ -286,12 +293,30 @@ export function createDrudeWorld(
         impUy: 0,
         impVx: 0,
         impVy: 0,
+        prevImpUx: 0,
+        prevImpUy: 0,
+        neighbors: [],
         phase: nextRandom(world) * Math.PI * 2,
         phase2: nextRandom(world) * Math.PI * 2,
         flash: 0,
         active: false,
         opacity: 0,
       });
+    }
+  }
+  // Precompute 6-way nearest-neighbor indices in the hexagonal lattice so electron
+  // impact impulses propagate realistic acoustic phonon ripples across neighboring ions.
+  const neighborMaxDistSq = (DRUDE_LATTICE_SPACING * 1.16) ** 2;
+  for (let i = 0; i < world.ions.length; i += 1) {
+    const a = world.ions[i]!;
+    for (let j = i + 1; j < world.ions.length; j += 1) {
+      const b = world.ions[j]!;
+      const dx = a.baseX - b.baseX;
+      const dy = a.baseY - b.baseY;
+      if (dx * dx + dy * dy <= neighborMaxDistSq) {
+        a.neighbors.push(j);
+        b.neighbors.push(i);
+      }
     }
   }
   updateActiveIons(world, 0);
@@ -355,11 +380,11 @@ function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistance
   world.currentA = currentA;
   world.powerW = powerW;
   world.targetHeatLevel = heatLevelForPower(powerW);
-  world.heatLevel += (world.targetHeatLevel - world.heatLevel) * Math.min(1, dt * 6.5);
+  world.heatLevel = stepFirstOrderRelaxation(world.heatLevel, world.targetHeatLevel, 1 / 6.5, dt);
 
   // Smoothly resize conductor cross-section D(R) = D_max / √R
   const targetHeight = channelHeightForResistance(resistanceOhm);
-  world.channelHeight += (targetHeight - world.channelHeight) * Math.min(1, dt * 10);
+  world.channelHeight = stepFirstOrderRelaxation(world.channelHeight, targetHeight, 0.1, dt);
   world.innerTop = DRUDE_CENTER_Y - world.channelHeight * 0.5;
   world.innerBottom = DRUDE_CENTER_Y + world.channelHeight * 0.5;
   const prevActiveCount = world.activeElectronCount;
@@ -385,8 +410,15 @@ function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistance
   const thermalAmp = ionRadius * (0.03 + 0.50 * Math.pow(heat, 1.02));
   const impOmegaSq = 28 * 28;
   const impGamma = 10.5;
+  const phononCouplingK = 128;
   const maxDisp = 18.5;
   const maxDispSq = maxDisp * maxDisp;
+
+  // Snapshot impact displacements before computing symmetric nearest-neighbor phonon forces
+  for (const ion of world.ions) {
+    ion.prevImpUx = ion.active ? ion.impUx : 0;
+    ion.prevImpUy = ion.active ? ion.impUy : 0;
+  }
 
   for (const ion of world.ions) {
     ion.phase = (ion.phase + omega * dt) % (Math.PI * 2);
@@ -417,8 +449,21 @@ function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistance
     const thUx = (Math.sin(ion.phase) * 0.72 + Math.cos(ion.phase2) * 0.28) * thermalAmp;
     const thUy = (Math.cos(ion.phase + 0.8) * 0.72 + Math.sin(ion.phase2 + 0.5) * 0.28) * thermalAmp;
 
-    const impAx = -impOmegaSq * ion.impUx - impGamma * ion.impVx;
-    const impAy = -impOmegaSq * ion.impUy - impGamma * ion.impVy;
+    // Nearest-neighbor elastic spring coupling (acoustic phonon wave propagation)
+    let coupleFx = 0;
+    let coupleFy = 0;
+    const curPrevX = ion.prevImpUx;
+    const curPrevY = ion.prevImpUy;
+    for (let nIdx = 0; nIdx < ion.neighbors.length; nIdx += 1) {
+      const nb = world.ions[ion.neighbors[nIdx]!]!;
+      if (!nb.active) continue;
+      coupleFx += nb.prevImpUx - curPrevX;
+      coupleFy += nb.prevImpUy - curPrevY;
+    }
+
+    const impAx = -impOmegaSq * curPrevX - impGamma * ion.impVx + phononCouplingK * coupleFx;
+    const impAy = -impOmegaSq * curPrevY - impGamma * ion.impVy + phononCouplingK * coupleFy;
+    // Symplectic Euler update preserves coupled harmonic lattice stability
     ion.impVx += impAx * dt;
     ion.impVy += impAy * dt;
     ion.impUx += ion.impVx * dt;
@@ -544,6 +589,14 @@ function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistance
         if (currentA > 0 && excessEnergy > 0.08) {
           const flashGain = clamp(0.16 + 0.62 * energyTransfer, 0.16, 0.92);
           ion.flash = Math.min(1, ion.flash + flashGain);
+          // Subtle acoustic phonon glow ripple to immediate active neighbors on strong impacts
+          const neighborFlash = flashGain * 0.22;
+          for (let nIdx = 0; nIdx < ion.neighbors.length; nIdx += 1) {
+            const nb = world.ions[ion.neighbors[nIdx]!]!;
+            if (nb.active) {
+              nb.flash = Math.min(1, nb.flash + neighborFlash);
+            }
+          }
 
           if (world.sparks.length < MAX_SPARKS) {
             world.sparks.push({
@@ -617,6 +670,21 @@ export function syncDrudeVisualParams(world: DrudeWorld, params: DrudeParams): v
   world.innerTop = DRUDE_CENTER_Y - world.channelHeight * 0.5;
   world.innerBottom = DRUDE_CENTER_Y + world.channelHeight * 0.5;
   world.activeElectronCount = activeElectronsForChannelHeight(world.channelHeight);
+  // Precompute 6-way nearest-neighbor indices in the hexagonal lattice so electron
+  // impact impulses propagate realistic acoustic phonon ripples across neighboring ions.
+  const neighborMaxDistSq = (DRUDE_LATTICE_SPACING * 1.16) ** 2;
+  for (let i = 0; i < world.ions.length; i += 1) {
+    const a = world.ions[i]!;
+    for (let j = i + 1; j < world.ions.length; j += 1) {
+      const b = world.ions[j]!;
+      const dx = a.baseX - b.baseX;
+      const dy = a.baseY - b.baseY;
+      if (dx * dx + dy * dy <= neighborMaxDistSq) {
+        a.neighbors.push(j);
+        b.neighbors.push(i);
+      }
+    }
+  }
   updateActiveIons(world, 0);
 
   const topBound = world.innerTop + DRUDE_ELECTRON_RADIUS + 3;

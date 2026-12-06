@@ -115,4 +115,24 @@ describe('physical arc-length & velocity schedule (zero foot-sliding)', () => {
       prev = cur.pos;
     }
   });
+
+  it('blends orientation and speedRatio smoothly across segment junctions without 90° single-frame snaps', () => {
+    // DC detour around slider knob must enter and exit tangentially (smooth C1 curve, no 90° jump)
+    const dcStart = evaluateRunnerPoseByTime('DC', 0.5, 0, leads);
+    const dt = 0.01;
+    let maxFwdJumpRad = 0;
+    let prevFwd = dcStart.fwd.clone().normalize();
+    for (let t = dt; t <= dcStart.totalDuration; t += dt) {
+      const cur = evaluateRunnerPoseByTime('DC', 0.5, t, leads);
+      const curFwd = cur.fwd.clone().normalize();
+      const dot = Math.max(-1, Math.min(1, prevFwd.dot(curFwd)));
+      const angle = Math.acos(dot);
+      if (angle > maxFwdJumpRad) maxFwdJumpRad = angle;
+      expect(cur.speedRatio).toBeGreaterThanOrEqual(0);
+      expect(cur.speedRatio).toBeLessThanOrEqual(1);
+      prevFwd = curFwd;
+    }
+    // Previously an abrupt 90° (1.57 rad) single-frame snap; smooth curve & corner blend keeps it far lower
+    expect(maxFwdJumpRad).toBeLessThan(0.65);
+  });
 });

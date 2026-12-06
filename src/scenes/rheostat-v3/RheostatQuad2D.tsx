@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { stepThermalRelaxation } from '../../domain/dynamics';
 import { evaluateRheostatBulbCircuit } from '../../domain/rheostat-circuit';
 import {
   drawBrassLug,
@@ -6,7 +7,7 @@ import {
   drawRealisticBulb,
   drawRealisticSwitch,
 } from '../../render/circuit2d/components';
-import { computeCappedPixelRatio } from '../../render/qualityGovernor';
+import { bindPageVisibilityPause, computeCappedPixelRatio } from '../../render/qualityGovernor';
 import {
   EQUIV_QUAD_CODES,
   FOUR_CONN_QUAD_CODES,
@@ -304,6 +305,7 @@ function drawCircuitPanel(
   by: number,
   bw: number,
   bh: number,
+  displayBrightness?: number,
 ): PanelHitRect {
   const { adapter, state } = evaluateLegacyConn(code, sliderP);
   const copy = getAnalysisCopy(code, sliderP);
@@ -348,8 +350,9 @@ function drawCircuitPanel(
   const rheoW = bw * 0.47;
   const rheoH = Math.max(36, Math.min(54, bh * 0.17));
 
-  // Brightness strictly derived from single-source Ohm's law & Joule power (I = U/(R_L+R_eff), P = I²R_L)
-  const { brightness } = bulbState;
+  // Brightness strictly derived from single-source Ohm's law & Joule power (I = U/(R_L+R_eff), P = I²R_L),
+  // optionally filtered through realistic tungsten filament thermal inertia (heat ~75 ms, cool ~145 ms).
+  const brightness = displayBrightness ?? bulbState.brightness;
 
   // Wire anchor points
   const batNegX = batX - 62 * s;
@@ -483,12 +486,31 @@ function drawCircuitPanel(
   };
 }
 
+/** Asymmetric incandescent tungsten filament time constants (radiative cooling > resistive heating). */
+const BULB_THERMAL_TAU_RISE_S = 0.075;
+const BULB_THERMAL_TAU_FALL_S = 0.145;
+
 export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosition }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hitRectsRef = useRef<PanelHitRect[]>([]);
   const draggingPanelRef = useRef<number | null>(null);
+  const displayedBrightnessRef = useRef<[number, number, number, number] | null>(null);
+  const targetBrightnessRef = useRef<[number, number, number, number]>([0, 0, 0, 0]);
+  const positionsRef = useRef(positions);
+  const codesRef = useRef(variant === 'equiv' ? EQUIV_QUAD_CODES : FOUR_CONN_QUAD_CODES);
+  const variantRef = useRef(variant);
 
   const codes = variant === 'equiv' ? EQUIV_QUAD_CODES : FOUR_CONN_QUAD_CODES;
+
+  const computeTargets = useCallback(
+    (activeCodes: readonly LegacyConnCode[], activePositions: readonly [number, number, number, number]): [number, number, number, number] => [
+      evaluateRheostatBulbCircuit(evaluateLegacyConn(activeCodes[0]!, activePositions[0]).adapter.canonical, activePositions[0], R_MAX_OHM).brightness,
+      evaluateRheostatBulbCircuit(evaluateLegacyConn(activeCodes[1]!, activePositions[1]).adapter.canonical, activePositions[1], R_MAX_OHM).brightness,
+      evaluateRheostatBulbCircuit(evaluateLegacyConn(activeCodes[2]!, activePositions[2]).adapter.canonical, activePositions[2], R_MAX_OHM).brightness,
+      evaluateRheostatBulbCircuit(evaluateLegacyConn(activeCodes[3]!, activePositions[3]).adapter.canonical, activePositions[3], R_MAX_OHM).brightness,
+    ],
+    [],
+  );
 
   const drawAll = useCallback(() => {
     const canvas = canvasRef.current;
@@ -509,6 +531,15 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
     ctx.fillStyle = '#0a1526';
     ctx.fillRect(0, 0, cssW, cssH);
 
+    const activeCodes = codesRef.current;
+    const activePositions = positionsRef.current;
+    const targets = computeTargets(activeCodes, activePositions);
+    targetBrightnessRef.current = targets;
+    if (!displayedBrightnessRef.current) {
+      displayedBrightnessRef.current = [...targets];
+    }
+    const displayed = displayedBrightnessRef.current;
+
     const pad = 12;
     const gap = 12;
     const cellW = (cssW - pad * 2 - gap) / 2;
@@ -520,14 +551,97 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
       const row = Math.floor(i / 2);
       const px = pad + col * (cellW + gap);
       const py = pad + row * (cellH + gap);
-      const hr = drawCircuitPanel(ctx, codes[i]!, positions[i] ?? 0.5, px, py, cellW, cellH);
+      const hr = drawCircuitPanel(ctx, activeCodes[i]!, activePositions[i] ?? 0.5, px, py, cellW, cellH, displayed[i]);
       rects.push(hr);
     }
     hitRectsRef.current = rects;
-  }, [codes, positions]);
+  }, [computeTargets]);
 
   useEffect(() => {
+    positionsRef.current = positions;
+    codesRef.current = codes;
+    const targets = computeTargets(codes, positions);
+    targetBrightnessRef.current = targets;
+    if (!displayedBrightnessRef.current || variantRef.current !== variant) {
+      // Snap immediately on mount or variant switch so initial frame is steady-state exact
+      variantRef.current = variant;
+      displayedBrightnessRef.current = [...targets];
+      drawAll();
+      return;
+    }
+
+    let rafId = 0;
+    let lastTs = 0;
+    let disposed = false;
+    let hidden = typeof document !== 'undefined' && document.hidden;
+
+    const stepThermal = (now: number) => {
+      rafId = 0;
+      if (disposed || hidden) {
+        lastTs = 0;
+        return;
+      }
+      const dt = lastTs > 0 ? Math.min(0.05, Math.max(0, (now - lastTs) / 1000)) : 1 / 60;
+      lastTs = now;
+      const displayed = displayedBrightnessRef.current!;
+      const curTargets = targetBrightnessRef.current;
+      let stillMoving = false;
+      for (let i = 0; i < 4; i += 1) {
+        const nextVal = stepThermalRelaxation(
+          displayed[i]!,
+          curTargets[i]!,
+          BULB_THERMAL_TAU_RISE_S,
+          BULB_THERMAL_TAU_FALL_S,
+          dt,
+        );
+        if (Math.abs(nextVal - curTargets[i]!) < 0.0012) {
+          displayed[i] = curTargets[i]!;
+        } else {
+          displayed[i] = nextVal;
+          stillMoving = true;
+        }
+      }
+      drawAll();
+      if (stillMoving) {
+        rafId = window.requestAnimationFrame(stepThermal);
+      }
+    };
+
     drawAll();
+    const needsSettle = displayedBrightnessRef.current.some(
+      (val, idx) => Math.abs(val - targets[idx]!) >= 0.0012,
+    );
+    if (needsSettle && !hidden) {
+      rafId = window.requestAnimationFrame(stepThermal);
+    }
+
+    const unbindVisibility = bindPageVisibilityPause(
+      () => {
+        hidden = true;
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        lastTs = 0;
+      },
+      () => {
+        hidden = false;
+        const cur = displayedBrightnessRef.current;
+        const curTargets = targetBrightnessRef.current;
+        if (cur && cur.some((val, idx) => Math.abs(val - curTargets[idx]!) >= 0.0012)) {
+          rafId = window.requestAnimationFrame(stepThermal);
+        }
+      },
+    );
+
+    return () => {
+      disposed = true;
+      unbindVisibility();
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [codes, computeTargets, drawAll, positions, variant]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const obs = new ResizeObserver(() => drawAll());
@@ -546,6 +660,7 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    window.getSelection()?.removeAllRanges();
     if (!independentDrag) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -559,6 +674,7 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
       (hr) => x >= hr.x0 - padX && x <= hr.x1 + padX && y >= hr.y0 - padY && y <= hr.y1 + padY,
     );
     if (idx >= 0) {
+      e.preventDefault();
       draggingPanelRef.current = idx;
       canvas.setPointerCapture(e.pointerId);
       updateFromClientX(idx, e.clientX);
@@ -588,10 +704,13 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      onDragStart={(e) => e.preventDefault()}
       style={{
         width: '100%',
         height: '100%',
         display: 'block',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
         cursor: independentDrag ? 'ew-resize' : 'default',
         touchAction: independentDrag ? 'none' : 'auto',
       }}

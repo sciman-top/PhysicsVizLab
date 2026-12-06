@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MotorCanvas } from '../render/MotorCanvas';
 import { MotorLiveCanvas } from '../render/MotorLiveCanvas';
-import { createLabAudioController } from '../render/labAudio';
 import { evaluateMotor, type MotorMode } from '../domain/dc-motor';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
@@ -31,36 +30,14 @@ function StandaloneMotorLesson() {
   const [showF, setShowF] = useState(setup.showF !== false);
   const [showNotes, setShowNotes] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
-  const [soundEnabled, setSoundEnabled] = useState(false);
-  const audioRef = useRef<ReturnType<typeof createLabAudioController> | null>(null);
-
-  useEffect(() => {
-    const controller = createLabAudioController(false);
-    audioRef.current = controller;
-    return () => {
-      controller.dispose();
-      audioRef.current = null;
-    };
-  }, []);
-
-  const toggleSound = () => {
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      audioRef.current?.setEnabled(next);
-      if (next) audioRef.current?.playSwitchClick();
-      return next;
-    });
-  };
 
   const reset = () => {
-    audioRef.current?.playSwitchClick();
     setPlaying(false);
     setManualSwap(false);
     setResetSignal((n) => n + 1);
   };
 
   const switchMode = (nextMode: MotorMode) => {
-    audioRef.current?.playSwitchClick();
     setMode(nextMode);
     setManualSwap(false);
     setResetSignal((n) => n + 1);
@@ -127,13 +104,7 @@ function StandaloneMotorLesson() {
               <button
                 type="button"
                 className="manual-swap"
-                onClick={() => {
-                  setManualSwap((value) => {
-                    const next = !value;
-                    audioRef.current?.playPolarityToggle(next);
-                    return next;
-                  });
-                }}
+                onClick={() => setManualSwap((value) => !value)}
                 aria-pressed={manualSwap}
               >
                 {manualSwap ? '恢复方向' : '手动换接'}
@@ -149,11 +120,7 @@ function StandaloneMotorLesson() {
               <input
                 type="checkbox"
                 checked={reverseMagnetic}
-                onChange={(event) => {
-                  const next = event.target.checked;
-                  setReverseMagnetic(next);
-                  audioRef.current?.playPolarityToggle(next);
-                }}
+                onChange={(event) => setReverseMagnetic(event.target.checked)}
               />
               反转磁极
             </label>
@@ -161,24 +128,10 @@ function StandaloneMotorLesson() {
               <input
                 type="checkbox"
                 checked={reversePower}
-                onChange={(event) => {
-                  const next = event.target.checked;
-                  setReversePower(next);
-                  audioRef.current?.playPolarityToggle(next);
-                }}
+                onChange={(event) => setReversePower(event.target.checked)}
               />
               反转电源
             </label>
-            <button
-              type="button"
-              className="standalone-icon-btn"
-              title={soundEnabled ? '关闭换向与极性切换音效' : '开启换向与极性切换音效（课堂默认静音）'}
-              aria-label="音效开关"
-              aria-pressed={soundEnabled}
-              onClick={toggleSound}
-            >
-              {soundEnabled ? '🔊' : '🔇'}
-            </button>
             <button
               type="button"
               className="standalone-info-btn"

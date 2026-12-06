@@ -100,28 +100,28 @@ export function getAnalysisCopy(code: LegacyConnCode, sliderP: number): {
   if (state.activeSegment === 'AP') {
     return {
       segmentLine: `(AP段 · 占全长 ${pct}%)`,
-      ruleLine: '👉 滑片向右移：AP变长 → 电阻变大',
+      ruleLine: '滑片右移：AP 变长 → 电阻变大',
       cardValue: `AP: ${state.effectiveResistanceOhm.toFixed(1)} Ω`,
     };
   }
   if (state.activeSegment === 'BP') {
     return {
       segmentLine: `(BP段 · 占全长 ${invPct}%)`,
-      ruleLine: '👉 滑片向右移：BP变短 → 电阻变小',
+      ruleLine: '滑片右移：BP 变短 → 电阻变小',
       cardValue: `BP: ${state.effectiveResistanceOhm.toFixed(1)} Ω`,
     };
   }
   if (state.activeSegment === 'AB') {
     return {
-      segmentLine: '(AB全段电阻丝 · 定值 100%)',
-      ruleLine: '👉 滑片移动：有效长度始终为全段，阻值恒为 20.0 Ω 不变',
-      cardValue: 'AB全段: 20.0 Ω · 滑片无效',
+      segmentLine: '(AB全段电阻丝 · 100%)',
+      ruleLine: '有效长度恒为全段，阻值恒为 20.0 Ω',
+      cardValue: 'AB: 20.0 Ω',
     };
   }
   return {
-    segmentLine: '(仅经过金属滑杆 · 电阻丝未接入)',
-    ruleLine: '👉 滑片移动：仅经金属杆，电阻恒为 0.0 Ω',
-    cardValue: '短接变阻器: 0.0 Ω · 滑片无效',
+    segmentLine: '(仅经金属杆 · 电阻丝未接入)',
+    ruleLine: '仅经金属杆，阻值恒为 0.0 Ω',
+    cardValue: 'CD: 0.0 Ω',
   };
 }
 

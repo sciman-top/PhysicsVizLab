@@ -38,8 +38,8 @@ description: >-
 
 遵守 `eslint.config.js` 分层约束：**`src/domain/` 零 DOM / Canvas / React / `design/` 依赖**。
 
-1. **确定性双 API 与固定子步进**：使用 seeded PRNG（如 `mulberry32`，禁止 `Math.random()`），通过固定时间子步进（如 `SUBSTEP_DT = 1 / 180` 或 `1 / 240`）保证 `2×` 播放速度下粒子不穿透、积分不发散。同时须区分两类驱动：**成片/工作台轨**提供纯函数 `evaluate(t)` 确保任意时间点可重建；**独立单课交互轨**须导出连续状态机（`create*SimState` / `step*SimState` / `snapshot*SimState`），确保中途手动换向或反转极性时保留惯性、绝不从 `t = 0` 重算发生时空瞬移。
-2. **物理方程与像素映射分层（半涌现混合模型）**：先按严格物理公式求解（守恒、比例、几何关系；微观瞬态回弹与火花严格由真实超额动能 $\Delta E_{\mathrm{k}}$ 驱动，简谐晶格保持恒定固有频率 $\omega_0$），只在最终输出给渲染层时做有界单调饱和压缩（如色带 `[0, 1]`、防穿模最大振幅）。
+1. **确定性双 API、高精度积分与公共动力学底座（`src/domain/dynamics.ts`）**：使用 seeded PRNG（如 `mulberry32`，禁止 `Math.random()`），优先复用 `src/domain/dynamics.ts` 的零 GC 原语——转动/振子/力学微分方程使用 **RK4（`stepRK4Pair`）** 或辛欧拉，热/电弛豫使用解析精确的**一阶指数/非对称热弛豫（`stepFirstOrderRelaxation` / `stepThermalRelaxation`）**，高刷实时交互画布使用 **Glenn Fiedler 固定步长累加与状态插值（`createFixedTimestepAccumulator` / `consumeFixedTimestep` / `lerpAngle`）**，保证 `2×` 播放速度不穿透、120/144Hz 屏幕无微抖。同时区分两类驱动：**成片/工作台轨**提供纯函数 `evaluate(t)` 确保任意时间点可重建；**独立单课交互轨**须导出连续状态机（`create*SimState` / `step*SimState` / `snapshot*SimState`），确保中途手动换向或反转极性时保留惯性、绝不从 `t = 0` 重算发生时空瞬移。
+2. **物理方程与像素映射分层（半涌现混合模型 + 物理因果联动）**：先按严格物理公式求解（守恒、比例、几何关系；微观瞬态回弹与火花严格由真实超额动能 $\Delta E_{\mathrm{k}}$ 驱动，简谐晶格保持恒定固有频率 $\omega_0$ 并引入最近邻弹性声子耦合；电动机同步输出有效力臂 `leverArmFactor`、反电动势电流衰减 `effectiveCurrentRatio` 与换向缝隙电刷微火花 `commutationSpark`），只在最终输出给渲染层时做有界单调饱和压缩（如色带 `[0, 1]`、防穿模最大振幅）。
 3. **强制过一遍防踩坑红线**（详见 [physics-pitfalls.md](./references/physics-pitfalls.md)）：
    - 变频率振动**只累加相角** `phase += omega * dt`，严禁 `sin(t * omega(t))`；
    - 受单向场加速的粒子**严禁径向等比限速**（会压死垂直速度分量退化成直线）；
@@ -57,10 +57,11 @@ description: >-
    - 所有 2D/2.5D/3D 独立单课统一复用 `src/render/qualityGovernor.ts` 的 `computeCappedPixelRatio`（封顶 4K 核显像素填充率）与 `bindPageVisibilityPause`（切回 PPT 时后台零功耗休眠）；3D 场景接入 `createQualityGovernor` 实现持续超帧时自动降档与手动画质档位切换；
    - 凡结合 `OrbitControls` 按需渲染的 3D 场景，**必须使用 `src/render/frameScheduler.ts`（`createSafeFrameLoop`）的 `inTick` 防重入锁**，彻底杜绝 `controls.update()` 触发 `'change'` 引发的 $2^N$ rAF 分裂风暴。
 3. **3D 教具棚拍 LookDev、同源数学与零滑步运动学**：
-   - 3D 交互单课统一复用 `src/render/studioLookDev.ts`（定制教学柔光箱 IBL `createTeachingStudioEnv` + 零 `shadowMap` 开销的接地接触软阴影 `createLabBenchContactShadow` + `tunePhysicalLabMaterials`），并在有交互微反馈需求时复用默认静音的 `src/render/labAudio.ts`；凡涉及 3D 旋转遮挡的新机电课题优先采用轻量正交 Three.js 而非手工 2.5D 深度偏置排序；
+   - 3D 交互单课统一复用 `src/render/studioLookDev.ts`（定制教学柔光箱 IBL `createTeachingStudioEnv` + 零 `shadowMap` 开销的接地接触软阴影 `createLabBenchContactShadow` + `tunePhysicalLabMaterials`）；凡涉及 3D 旋转遮挡的新机电课题优先采用轻量正交 Three.js 而非手工 2.5D 深度偏置排序；
    - Blender 参数化脚本（`tools/blender/`）须配套领域专项结构校验器（如 `validate-rheostat-v3.mjs`：整杆连续切片、套筒净空、中线触点、100% UV 与实绑贴图），并用 `tools/models/optimize-glb.mjs` 定期做网格体量预算审计（保护 100% UV `keepAttributes: true`）；
    - Blender（Z-up）与 Three.js（Y-up）共享同一套绕线、端引线弧段与表面接触高度公式；动态高亮用预构建几何体 + `O(1)` `setDrawRange()`，严禁帧内重建 `TubeGeometry`；
-   - 3D 角色运动采用**真实外表面 3D 弧长分速 + 累计弧长步态 + 正向运动学解析贴地**，并拆分为独立可单测模块（避免单文件超 600 行巨石化）；如需电影级离线播片，经 `tools/blender/export-physics-trajectory.mjs` 从 `src/domain/` 导出确定性 24fps 轨迹 JSON 驱动 `render_cinema_shot.py`。
+   - 3D 角色运动与镜头采用**弧长参数化 $C^1$ 曲线 + 拐点平滑过渡 + 四元数 `slerp` + 累计弧长步态 + 正向运动学解析贴地**，3D 机位预设过渡统一采用 `src/domain/dynamics.ts` 的 **t3ssel8r 二阶弹簧阻尼动力学（`createSecondOrderVec3` / `stepSecondOrderVec3`）** 以保证不同刷新率下手感一致，并拆分为独立可单测模块（避免单文件超 600 行巨石化）；如需电影级离线播片，经 `tools/blender/export-physics-trajectory.mjs` 从 `src/domain/` 导出确定性 24fps 轨迹 JSON 驱动 `render_cinema_shot.py`。
+   - 2D 实物元件动态响应须符合真实物理时间常数（如白炽钨丝采用 `stepThermalRelaxation` 的非对称升温 `~75 ms` / 冷却余晖 `~145 ms`，并在收敛后自动休眠零 CPU 占用）。
 4. **2D 离屏精灵缓存与轨迹降噪**：对高频径向渐变球体/光晕按状态分桶做 2× 超采样离屏 `<canvas>` 缓存；粒子动画用纯净发光微粒 + 可开关的单颗高对比示踪轨迹。
 
 ---
@@ -68,7 +69,8 @@ description: >-
 ## Step 4｜教室大屏极简 16:9 独立单课外壳（`src/scenes/` + `src/styles.css`）
 
 严格遵守 **ADR-045** 与教室后排可读性规范：
-- **大字号与极简文案**：单屏主读数 ≥ `36 px` 粗体、四格核心读数 ≥ `26 px` 粗体、3D 标注 ≥ `22 px` 粗体；去掉冗余解释副句与遮挡气泡，空间完全让给物理主体，右下角保留作者水印；
+- **大字号与极简克制红线**：单屏主读数 ≥ `36 px` 粗体、四格核心读数 ≥ `26 px` 粗体、3D 标注 ≥ `22 px` 粗体；**宁少勿多**——无真实声学教学需求不加喇叭/音效按钮，支持鼠标自由旋转的 3D 画布不加冗余“视角”切换，去掉装饰性 Emoji 与重复提示词（如四格卡片直接写 `AP: 10.0 Ω` / `AB: 20.0 Ω` / `CD: 0.0 Ω`），空间完全让给物理主体，右下角保留作者水印；
+- **固定导航位与全链路防误选拖动**：顶部公共模式标签须固定左对齐、模式专属工具与最右侧常驻按钮（如 `原理说明`）固定右对齐，确保切换任意模式公共标签 **0 px 位移**；合集目录壳、单课根容器与 Canvas 必须默认全链路 `user-select: none`、拦截 `dragstart` 并在画布 `pointerdown` 时清除选区（仅搜索框与说明弹窗正文保留 `user-select: text`），彻底杜绝“鼠标拖动变拖选网页文字”；
 - **构图与交互**：初始默认正中摆正视角；点击部件标签执行原地高亮脉冲，不强行放大或拉偏相机；外接箭头内收安全区；凡展示滑片 `P` 的 3D/2D 页面均支持鼠标直接拖动滑片；
 - 舞台锁定 `16:9` 且视口零垂直滚动条，下方仅保留单行紧凑控制栏（含倍速与核心参数）；
 - **按需弹出式科学说明弹窗（ADR-047 补全 ADR-045）**：所有独立单课统一复用 `src/ui/LessonNotesModal.tsx` 与 `src/ui/PhysMath.tsx`（遵循 GB/T 3100–3102：标量物理量衬线斜体、矢量粗斜体，单位/粒子/几何点/说明下标一律正体；核心物理量通过 `tone` 与 `src/design/tokens.ts` 画面语义色保持**同色公式映射**；Canvas 物理量经 `canvasMathFont()` 绘制），主画面默认零文字干扰，栏位提供轻量 `原理说明` 按钮（`role="dialog"`，支持遮罩/`Esc` 关闭且打开时屏蔽 `Space` 快捷键），以精简三段式呈现：① 易产生认知困惑现象的宏观+微观/核心机制释疑；② 核心物理公式与视觉编码；③ 面向初中教学的模型简化与科学边界（须通过 `docs/03` **“三不混”审校**：不把伪彩色/功率视觉编码写成物理色温或温度、不把视觉夸张写成物理原理、不把量子/经典概念或电子/电流方向混用）。
@@ -80,7 +82,7 @@ description: >-
 除确定性与边界检查外，必须按场景类型编写行为级回归测试：
 1. **核心物理规律断言**：零输入基准、控制变量倍率关系（如 $I \times 2$ vs $R \times 2$）、恒频简谐与超额动能碰撞激发、实时中途换向/反转极性保惯性零瞬移、串联灯泡欧姆定律与白炽灯可见光起辉阈值（大阻值有电流但亮度归零）。
 2. **2D 长时统计回归（120 s）**：在极值与常规参数下连续步进 `120 s`，验证不穿模、不退化为直线、变参不冻结。
-3. **3D 运动学与调度单测**：验证螺旋绕向、鞋底解析贴地与后屈膝、全接法相位单调无跳变、外接触面真实 3D 线速度比，以及 `createSafeFrameLoop` 在 `tick` 中重入不分裂 rAF。
+3. **3D 运动学、连续性与调度单测**：验证螺旋绕向、鞋底解析贴地与后屈膝、全接法相位单调无跳变、外接触面真实 3D 线速度比、**分段拐点无 $90^\circ$ 单帧瞬跳**、RK4 能量守恒与声子近邻传递，以及 `createSafeFrameLoop` 在 `tick` 中重入不分裂 rAF。
 
 ---
 
@@ -92,5 +94,5 @@ description: >-
 2. **构建离线合集与单课 HTML**：
    - 运行 `corepack pnpm build:deliverables`（或变阻器一键质检 `corepack pnpm verify:lesson:rheostat`），旧版自动归档至 `_external/versions/<专题>/<动画名>/`。
    - 改名或增删单课须同步 `tests/e2e/offline-file.spec.ts` 与 `deliverables/README.md`，并跑通 `corepack pnpm test:e2e`。
-3. **Playwright 断网实机 + 超近景目视验收（不可跳过）**：
-   - 以 `file:///` 断网拦截外部请求打开合集与目标 `<动画名>.html`，至少抓取 **3 组典型工况**（3D 复杂单课抓全模式总览 + **关键部件/角色超近景特写**）并用 `read_file` 肉眼逐帧核验：**零报错、零外网请求、零滚动条、无头盔压眼/穿模/断头引线、60fps 无卡顿、后排字号清晰**。
+3. **Playwright 断网实机 + 超近景 + 关键转折段动态抽帧验收（不可跳过）**：
+   - 以 `file:///` 断网拦截外部请求打开合集与目标 `<动画名>.html`，至少抓取 **3 组典型工况**（3D 复杂单课抓全模式总览 + **关键部件/角色超近景特写**）以及**动态过程抽帧序列**（如换向过死区瞬间、拐点过渡帧、滑片拖拽前后热态变化），并用 `read_file` 肉眼逐帧核验：**零报错、零外网请求、零滚动条、公共标签切换 0 px 跳动、画布拖动 0 字符误选、无头盔压眼/穿模/断头引线、运动过渡自然无硬跳、60fps 无卡顿、后排字号清晰**。

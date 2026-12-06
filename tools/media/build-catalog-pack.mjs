@@ -38,7 +38,8 @@ function renderCatalogHtml(items) {
       --topbar-height: 56px;
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+    html, body { margin: 0; padding: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+    input[type="search"] { user-select: text; -webkit-user-select: text; }
     button, input { font: inherit; color: inherit; }
     button { cursor: pointer; border: 1px solid #3c5874; border-radius: 10px; background: #13243a; }
     button:hover { border-color: #74ba9e; background: #18324a; }

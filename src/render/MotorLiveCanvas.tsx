@@ -1,5 +1,10 @@
 import { useEffect, useRef } from 'react';
 import {
+  consumeFixedTimestep,
+  createFixedTimestepAccumulator,
+  lerpAngle,
+} from '../domain/dynamics';
+import {
   createMotorSimState,
   snapshotMotorSimState,
   stepMotorSimState,
@@ -49,6 +54,8 @@ export function MotorLiveCanvas({
 }: MotorLiveCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const simRef = useRef<MotorSimState>(createMotorSimState());
+  const prevSimRef = useRef<MotorSimState>(createMotorSimState());
+  const accRef = useRef(createFixedTimestepAccumulator(1 / 120, 0.05));
   const paramsRef = useRef({
     mode,
     reverseMagnetic,
@@ -79,6 +86,8 @@ export function MotorLiveCanvas({
 
   useEffect(() => {
     simRef.current = createMotorSimState();
+    prevSimRef.current = createMotorSimState();
+    accRef.current.accumulator = 0;
     kickRef.current?.();
   }, [resetSignal]);
 
@@ -155,19 +164,29 @@ export function MotorLiveCanvas({
       const dtReal = lastNow !== null && now > lastNow
         ? Math.min((now - lastNow) / 1000, 0.05)
         : 0;
-      const state = p.playing && dtReal > 0
-        ? stepMotorSimState(simRef.current, dtReal * p.speed, {
-            mode: p.mode,
-            reverseMagnetic: p.reverseMagnetic,
-            reversePower: p.reversePower,
-            manualSwap: p.manualSwap,
-          })
-        : snapshotMotorSimState(simRef.current, {
-            mode: p.mode,
-            reverseMagnetic: p.reverseMagnetic,
-            reversePower: p.reversePower,
-            manualSwap: p.manualSwap,
-          });
+      const liveOpts = {
+        mode: p.mode,
+        reverseMagnetic: p.reverseMagnetic,
+        reversePower: p.reversePower,
+        manualSwap: p.manualSwap,
+      };
+      let state: MotorState;
+      if (p.playing && dtReal > 0) {
+        const alpha = consumeFixedTimestep(accRef.current, dtReal * p.speed, (fixedDt) => {
+          prevSimRef.current.timeSeconds = simRef.current.timeSeconds;
+          prevSimRef.current.theta = simRef.current.theta;
+          prevSimRef.current.omega = simRef.current.omega;
+          stepMotorSimState(simRef.current, fixedDt, liveOpts);
+        });
+        const interpSim: MotorSimState = {
+          timeSeconds: prevSimRef.current.timeSeconds + (simRef.current.timeSeconds - prevSimRef.current.timeSeconds) * alpha,
+          theta: lerpAngle(prevSimRef.current.theta, simRef.current.theta, alpha),
+          omega: prevSimRef.current.omega + (simRef.current.omega - prevSimRef.current.omega) * alpha,
+        };
+        state = snapshotMotorSimState(interpSim, liveOpts);
+      } else {
+        state = snapshotMotorSimState(simRef.current, liveOpts);
+      }
       syncBackingSize();
       drawMotor25D(context, state, p.showB, p.showI, p.showF, true);
       syncMetrics(state);

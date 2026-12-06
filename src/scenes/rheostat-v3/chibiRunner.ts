@@ -18,7 +18,8 @@ const CHIBI_SCALE = 0.58;
 
 export type ChibiRunner = {
   root: Group;
-  updateGait: (phase: number, isFast: boolean) => void;
+  /** Updates procedural gait with continuous speedFactor in [0, 1] (or boolean isFast). */
+  updateGait: (phase: number, speedFactor: number | boolean) => void;
 };
 
 /**
@@ -376,9 +377,12 @@ export function createChibiRunner(): ChibiRunner {
 
   return {
     root: charGroup,
-    updateGait(phase: number, isFast: boolean) {
-      const strideAmp = isFast ? 1.06 : 0.92;
-      const armAmp = isFast ? 1.18 : 0.96;
+    updateGait(phase: number, speedFactor: number | boolean) {
+      const s = typeof speedFactor === 'boolean'
+        ? (speedFactor ? 1 : 0)
+        : Math.max(0, Math.min(1, speedFactor));
+      const strideAmp = 0.92 + 0.14 * s;
+      const armAmp = 0.96 + 0.22 * s;
 
       const lSin = Math.sin(phase);
       const lCos = Math.cos(phase);
@@ -402,7 +406,7 @@ export function createChibiRunner(): ChibiRunner {
         computeLegSoleMinY(lHip, lKnee),
         computeLegSoleMinY(rHip, rKnee),
       );
-      const sprintFlight = isFast ? Math.max(0, Math.abs(lSin) - 0.86) * 0.25 : 0;
+      const sprintFlight = s * Math.max(0, Math.abs(lSin) - 0.86) * 0.25;
       rigGroup.position.y = -lowestSoleY + sprintFlight;
 
       leftArm.shoulder.rotation.x = lSin * armAmp;
@@ -410,20 +414,20 @@ export function createChibiRunner(): ChibiRunner {
       leftArm.elbow.rotation.x = -0.78 - Math.max(0, -lSin) * 0.55;
       rightArm.elbow.rotation.x = -0.78 - Math.max(0, -rSin) * 0.55;
 
-      const baseLean = isFast ? 0.28 : 0.19;
+      const baseLean = 0.19 + 0.09 * s;
       bodyGroup.rotation.x = baseLean + Math.abs(lSin) * 0.05;
-      bodyGroup.rotation.y = -lSin * (isFast ? 0.14 : 0.09);
-      bodyGroup.rotation.z = lSin * (isFast ? 0.05 : 0.07);
+      bodyGroup.rotation.y = -lSin * (0.09 + 0.05 * s);
+      bodyGroup.rotation.z = lSin * (0.07 - 0.02 * s);
 
       headGroup.rotation.x = -baseLean * 0.65 + Math.cos(phase * 2) * 0.04;
       headGroup.rotation.y = lSin * 0.07;
 
-      scarfTail1.rotation.x = (isFast ? 0.18 : -0.36) + Math.sin(phase * 2) * (isFast ? 0.16 : 0.08);
-      scarfTail1.rotation.y = Math.cos(phase) * (isFast ? 0.28 : 0.14);
-      scarfTail2.rotation.x = Math.sin(phase * 2 - 0.9) * (isFast ? 0.28 : 0.14);
-      scarfTail2.rotation.y = Math.sin(phase - 0.7) * (isFast ? 0.34 : 0.16);
+      scarfTail1.rotation.x = (-0.36 + 0.54 * s) + Math.sin(phase * 2) * (0.08 + 0.08 * s);
+      scarfTail1.rotation.y = Math.cos(phase) * (0.14 + 0.14 * s);
+      scarfTail2.rotation.x = Math.sin(phase * 2 - 0.9) * (0.14 + 0.14 * s);
+      scarfTail2.rotation.y = Math.sin(phase - 0.7) * (0.16 + 0.18 * s);
 
-      lampLedMat.emissiveIntensity = isFast ? 1.85 : 1.15;
+      lampLedMat.emissiveIntensity = 1.15 + 0.7 * s;
     },
   };
 }
@@ -438,8 +442,16 @@ const _basisQuat = new Quaternion();
  * Aligns the chibi runner on any 3D surface:
  *   local +Z = forward running direction
  *   local +Y = outward surface normal (feet planted on wire/slider/rod, head outward)
+ * When `slerpAlpha < 1`, smoothly interpolates rotation via spherical slerp so
+ * tight geometric junctions never produce a single-frame orientation snap.
  */
-export function setCharacterOrientation(root: Group, pos: Vector3, fwd: Vector3, up: Vector3): void {
+export function setCharacterOrientation(
+  root: Group,
+  pos: Vector3,
+  fwd: Vector3,
+  up: Vector3,
+  slerpAlpha = 1,
+): void {
   _basisFwd.copy(fwd).normalize();
   _basisUp.copy(up).normalize();
   _basisRight.crossVectors(_basisUp, _basisFwd);
@@ -452,5 +464,9 @@ export function setCharacterOrientation(root: Group, pos: Vector3, fwd: Vector3,
   _basisMat.makeBasis(_basisRight, _basisUp, _basisFwd);
   _basisQuat.setFromRotationMatrix(_basisMat);
   root.position.copy(pos);
-  root.quaternion.copy(_basisQuat);
+  if (slerpAlpha >= 0.999) {
+    root.quaternion.copy(_basisQuat);
+  } else {
+    root.quaternion.slerp(_basisQuat, Math.max(0.05, Math.min(1, slerpAlpha)));
+  }
 }

@@ -24,10 +24,20 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  user-select: none;
+  -webkit-user-select: none;
   background:
     radial-gradient(circle at 82% -10%, rgba(45, 127, 111, 0.2), transparent 34rem),
     radial-gradient(circle at 0 30%, rgba(48, 82, 137, 0.18), transparent 30rem),
     var(--bg);
+}
+
+input[type="text"],
+input[type="search"],
+textarea,
+.lesson-notes-body {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 button,

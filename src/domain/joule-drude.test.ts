@@ -257,4 +257,36 @@ describe('joule-drude — Joule power law P = I²R & real-collision Drude transp
       expect(e.y).toBeLessThanOrEqual(world.innerBottom);
     }
   });
+
+  it('propagates elastic acoustic-phonon recoil from an impacted ion to its nearest lattice neighbors', () => {
+    const world = createDrudeWorld(42, { currentA: 0, resistanceOhm: 1 });
+    const targetIdx = world.ions.findIndex(
+      (ion) => ion.active && ion.neighbors.filter((nIdx) => world.ions[nIdx]!.active).length >= 4,
+    );
+    expect(targetIdx).toBeGreaterThanOrEqual(0);
+    for (const ion of world.ions) {
+      ion.impUx = 0;
+      ion.impUy = 0;
+      ion.impVx = 0;
+      ion.impVy = 0;
+    }
+    // Park all electrons stationary near the top-left wall so zero electron collisions occur during the phonon pulse test
+    for (const e of world.electrons) {
+      e.x = 12;
+      e.y = world.innerTop + 12;
+      e.vx = 0;
+      e.vy = 0;
+    }
+    const center = world.ions[targetIdx]!;
+    center.impVx = 240;
+
+    stepDrudeWorld(world, 0.04, { currentA: 0, resistanceOhm: 1 });
+
+    expect(world.collisionCount).toBe(0);
+    const activeNeighbors = center.neighbors.map((idx) => world.ions[idx]!).filter((n) => n.active);
+    const maxNeighborRecoil = Math.max(
+      ...activeNeighbors.map((n) => Math.hypot(n.impUx, n.impUy)),
+    );
+    expect(maxNeighborRecoil).toBeGreaterThan(0.05);
+  });
 });

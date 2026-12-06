@@ -1,3 +1,5 @@
+import { stepRK4Pair } from './dynamics';
+
 export type MotorMode = 'basic' | 'manual_swap' | 'commutator';
 
 export type MotorOptions = {
@@ -17,6 +19,12 @@ export type MotorState = {
   magneticDirection: -1 | 1;
   forceDirection: -1 | 0 | 1;
   torque: number;
+  /** Normalized torque lever arm |sin(theta)| in [0, 1] (0 at vertical equilibrium). */
+  leverArmFactor: number;
+  /** Normalized armature current magnitude in [0, 1], reflecting back-EMF drop at speed. */
+  effectiveCurrentRatio: number;
+  /** Inductive brush-gap commutation spark intensity in [0, 1] (0 outside commutator gap edge). */
+  commutationSpark: number;
   currentActive: boolean;
   reverseMagnetic: boolean;
   reversePower: boolean;
@@ -137,30 +145,61 @@ function appliedTorque(
   return torque;
 }
 
+const _rkState = { a: 0, b: 0 };
+
 function step(state: { theta: number; omega: number }, options: Required<MotorOptions>, deltaSeconds = STEP_SECONDS): void {
   const current = currentDirection(state.theta, options);
   const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
   const driveTorque = K_DRIVE * Math.sin(state.theta) * magneticDirection * current;
-  const torque = appliedTorque(state.theta, state.omega, current, options);
 
-  const nextOmega = state.omega + torque * deltaSeconds;
+  // Exact static Coulomb stick: if at rest and drive cannot overcome static friction, hold stationary
+  if (Math.abs(state.omega) < 0.0001 && Math.abs(driveTorque) <= COULOMB_FRICTION) {
+    state.omega = 0;
+    return;
+  }
+
+  const prevOmega = state.omega;
+  _rkState.a = state.theta;
+  _rkState.b = state.omega;
+  stepRK4Pair(_rkState, deltaSeconds, (th, om, out) => {
+    const cur = currentDirection(th, options);
+    out[0] = om;
+    out[1] = appliedTorque(th, om, cur, options);
+  });
+
+  const nextOmega = _rkState.b;
   // Coulomb friction must be compared against the drive torque *in the
-  // direction the rotor is already turning*. The previous test compared the raw
-  // signed drive torque with the friction magnitude, so reversing the supply
-  // (`reversePower`, or a manual swap) made the drive torque negative and
-  // `|drive| <= friction` stopped the rotor at every crossing of zero speed —
-  // i.e. the teaching claim "reversing the supply reverses the rotation"
-  // silently degraded into "the rotor stops".
-  const driveAlongRotation = Math.sign(state.omega) === 0 ? Math.abs(driveTorque) : Math.sign(state.omega) * driveTorque;
-  const stopped = state.omega !== 0 && Math.sign(nextOmega) !== Math.sign(state.omega) && driveAlongRotation <= COULOMB_FRICTION;
-  state.omega = stopped ? 0 : nextOmega;
-  // omega === 0 contributes a zero increment; integrating it would be a no-op.
-  if (state.omega !== 0) state.theta = normalizeAngle(state.theta + state.omega * deltaSeconds);
+  // direction the rotor is already turning*.
+  const driveAlongRotation = Math.sign(prevOmega) === 0 ? Math.abs(driveTorque) : Math.sign(prevOmega) * driveTorque;
+  const stopped = prevOmega !== 0 && Math.sign(nextOmega) !== Math.sign(prevOmega) && driveAlongRotation <= COULOMB_FRICTION;
+  if (stopped) {
+    state.omega = 0;
+    return;
+  }
+  state.omega = nextOmega;
+  if (state.omega !== 0) state.theta = normalizeAngle(_rkState.a);
+}
+
+function computeCommutationSpark(theta: number, omega: number, mode: MotorMode): number {
+  if (mode !== 'commutator') return 0;
+  const absOmega = Math.abs(omega);
+  if (absOmega < 0.45) return 0;
+  const absSin = Math.abs(Math.sin(theta));
+  const distFromEdge = Math.abs(absSin - COMMUTATOR_DEAD_ZONE);
+  const halfWidth = 0.095;
+  if (distFromEdge >= halfWidth) return 0;
+  const bell = Math.cos((distFromEdge / halfWidth) * (Math.PI * 0.5));
+  const speedScale = Math.min(1, (absOmega - 0.45) / 4.2);
+  return bell * bell * speedScale;
 }
 
 function snapshot(state: { theta: number; omega: number }, options: Required<MotorOptions>): MotorState {
   const current = currentDirection(state.theta, options);
   const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
+  const leverArmFactor = Math.abs(Math.sin(state.theta));
+  const effectiveCurrentRatio = current === 0
+    ? 0
+    : Math.max(0.24, Math.min(1, 1 - 0.045 * Math.abs(state.omega) * leverArmFactor));
   return {
     timeSeconds: 0,
     mode: options.mode,
@@ -170,6 +209,9 @@ function snapshot(state: { theta: number; omega: number }, options: Required<Mot
     magneticDirection,
     forceDirection: direction(-(magneticDirection * current)),
     torque: appliedTorque(state.theta, state.omega, current, options),
+    leverArmFactor,
+    effectiveCurrentRatio,
+    commutationSpark: computeCommutationSpark(state.theta, state.omega, options.mode),
     currentActive: current !== 0,
     reverseMagnetic: options.reverseMagnetic,
     reversePower: options.reversePower,

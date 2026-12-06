@@ -66,6 +66,27 @@ test('offline catalog pack opens from file:// with zero network and loads standa
   await expect(frame.getByRole('button', { name: '四种接法' })).toBeVisible();
   await expect(frame.locator('canvas').first()).toBeVisible();
 
+  // Regression guard (Pitfall 17 & 18): common mode tabs never shift across 3D/2D switches,
+  // and dragging on the canvas inside the catalog shell selects 0 characters.
+  await frame.locator('button[data-mode="path"]').click();
+  const pathTabLefts = await frame.locator('button[data-mode]').evaluateAll((els) =>
+    els.map((el) => Math.round(el.getBoundingClientRect().left)),
+  );
+  await page.mouse.move(640, 360);
+  await page.mouse.down();
+  await page.mouse.move(500, 320, { steps: 6 });
+  await page.mouse.up();
+  const outerSel = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+  const innerSel = await frame.locator('body').evaluate(() => window.getSelection()?.toString() ?? '');
+  expect(outerSel).toBe('');
+  expect(innerSel).toBe('');
+
+  await frame.locator('button[data-mode="quad"]').click();
+  const quadTabLefts = await frame.locator('button[data-mode]').evaluateAll((els) =>
+    els.map((el) => Math.round(el.getBoundingClientRect().left)),
+  );
+  expect(quadTabLefts).toEqual(pathTabLefts);
+
   // Exit back to catalog and open Joule (embedded mode hides duplicate inner topbar)
   await page.getByRole('button', { name: /返回目录/ }).click();
   await expect(page.locator('iframe')).toHaveCount(0);
@@ -96,19 +117,19 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     await expect(page.getByTestId('rheostat-v3-lesson')).toBeVisible();
     await expect(page.getByTestId('rheostat-v3-canvas')).toBeVisible();
 
-    await page.getByRole('button', { name: /视角: 正视/ }).click();
-    await expect(page.getByRole('button', { name: /视角: 俯视/ })).toBeVisible();
+    // Minimalist guard (Pitfall 19): no redundant audio speaker or view-preset buttons
+    await expect(page.getByRole('button', { name: /视角|音效|🔊|🔇/ })).toHaveCount(0);
 
     await page.getByRole('button', { name: '组装' }).click();
     await expect(page.getByText(/步骤 1: 绝缘圆柱白瓷筒引入/)).toBeVisible();
-    await page.getByRole('button', { name: '下一步 ▶' }).click();
+    await page.getByRole('button', { name: '下一步' }).click();
     await expect(page.getByText(/步骤 2: 沿瓷筒外壁密绕漆包电阻线圈/)).toBeVisible();
 
     await page.getByRole('button', { name: '电流路径' }).click();
     await expect(page.getByText(/圈数:/)).toBeVisible();
 
     await page.getByRole('button', { name: '电阻变化' }).click();
-    await page.getByRole('button', { name: /显示有效电阻及阻值/ }).click();
+    await page.getByRole('button', { name: '显示有效电阻' }).click();
     await expect(page.getByText(/有效电阻：10\.0 Ω/)).toBeVisible();
 
     await page.getByRole('button', { name: '等效' }).click();
@@ -141,6 +162,7 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     await expect(page.locator('.control-card')).toHaveCount(0);
     await expect(page.locator('.lesson-hero')).toHaveCount(0);
     await expect(page.getByTestId('stage-frame')).toHaveAttribute('data-stage-contract', '16:9');
+    await expect(page.getByRole('button', { name: /音效|🔊|🔇/ })).toHaveCount(0);
 
     const ratio = await page.getByTestId('stage-frame').evaluate((el) => {
       const r = el.getBoundingClientRect();
@@ -201,6 +223,7 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     await expect(page.locator('.control-card')).toHaveCount(0);
     await expect(page.locator('.lesson-hero')).toHaveCount(0);
     await expect(page.getByTestId('stage-frame')).toHaveAttribute('data-stage-contract', '16:9');
+    await expect(page.getByRole('button', { name: /音效|🔊|🔇/ })).toHaveCount(0);
 
     const ratio = await page.getByTestId('stage-frame').evaluate((el) => {
       const r = el.getBoundingClientRect();

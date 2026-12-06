@@ -25,6 +25,12 @@ import v3Spec from '../../../assets/models/candidates/rheostat-v3/rheostat-v3.so
 import { disposeObject } from '../../render/helix';
 import { createSafeFrameLoop } from '../../render/frameScheduler';
 import {
+  createSecondOrderVec3,
+  resetSecondOrderVec3,
+  stepSecondOrderVec3,
+  type SecondOrderVec3State,
+} from '../../domain/dynamics';
+import {
   bindPageVisibilityPause,
   computeCappedPixelRatio,
   createQualityGovernor,
@@ -58,8 +64,6 @@ import {
 } from './chibiRunner';
 import { evaluateRunnerPoseByTime, getConnTerminals } from './physicalSchedule';
 
-export type ViewPreset = 'front' | 'top';
-
 export type Props = {
   active?: boolean;
   mode: V3Mode;
@@ -70,8 +74,6 @@ export type Props = {
   focusPart: FocusPartId | null;
   focusPulseSignal: number;
   resetSignal: number;
-  viewPreset?: ViewPreset;
-  viewPresetSignal?: number;
   assemblyStep: number;
   showAssemblyLabels: boolean;
   pathPlaying: boolean;
@@ -117,18 +119,11 @@ const PART_PULSE_NODES: Record<FocusPartId, ReadonlyArray<string>> = {
   terminals: v3Spec.stableNodeNames.terminals,
 };
 
-// Centered, symmetric front-facing default view & elevated nameplate inspection view
-const VIEW_PRESETS: Record<ViewPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
-  front: {
-    pos: [0, 0.85, 10.6],
-    target: [0, 0.08, 0],
-  },
-  top: {
-    pos: [0, 7.6, 5.2],
-    target: [0, 0.65, 0],
-  },
+// Centered, symmetric front-facing default view
+const DEFAULT_VIEW = {
+  pos: [0, 0.85, 10.6] as [number, number, number],
+  target: [0, 0.08, 0] as [number, number, number],
 };
-const DEFAULT_VIEW = VIEW_PRESETS.front;
 
 // Directional entrance offsets (Three.js Y-up) for 8-step assembly animation
 const ASSEMBLY_NODE_OFFSET: Record<string, [number, number, number]> = {
@@ -175,6 +170,8 @@ type RuntimeRef = {
   originalPos: Map<string, Vector3>;
   cameraTargetPos: Vector3 | null;
   cameraTargetLook: Vector3 | null;
+  cameraPosDyn: SecondOrderVec3State;
+  cameraLookDyn: SecondOrderVec3State;
   pulsePart: FocusPartId | null;
   pulseStartTs: number;
   pulseEntries: PulseEntry[];
@@ -185,7 +182,7 @@ type RuntimeRef = {
   pathTotalDuration: number;
   lastPathFrameTs: number;
   liveSliderP: number;
-  applyRunnerFrame: () => boolean;
+  applyRunnerFrame: (slerpAlpha?: number) => boolean;
   syncModelToProps: () => void;
   startPartPulse: (part: FocusPartId) => void;
   requestRender: () => void;
@@ -248,6 +245,8 @@ export function RheostatV3Canvas(props: Props) {
     canvas.style.width = '100%';
     canvas.style.height = '100%';
     canvas.style.display = 'block';
+    canvas.style.userSelect = 'none';
+    canvas.style.touchAction = 'none';
     canvas.dataset.testid = 'rheostat-v3-canvas';
     canvas.dataset.qualityTier = currentTier;
     host.replaceChildren(canvas);
@@ -341,14 +340,14 @@ export function RheostatV3Canvas(props: Props) {
     let pageHidden = typeof document !== 'undefined' && document.hidden;
     let lastActiveFrameTs = 0;
 
-    const applyRunnerFrame = (): boolean => {
+    const applyRunnerFrame = (slerpAlpha = 1): boolean => {
       const p = propsRef.current;
       if (p.mode === 'path') {
         runner.root.visible = true;
         const pose = evaluateRunnerPoseByTime(p.conn, runtime.liveSliderP, runtime.pathTime, externalLeads.leads);
         runtime.pathTotalDuration = pose.totalDuration;
-        setCharacterOrientation(runner.root, pose.pos, pose.fwd, pose.up);
-        runner.updateGait(pose.gaitPhase, pose.isFast);
+        setCharacterOrientation(runner.root, pose.pos, pose.fwd, pose.up, slerpAlpha);
+        runner.updateGait(pose.gaitPhase, pose.speedRatio);
         applyRedCoilRange(activeRed, pose.redRange);
         return pose.finished;
       }
@@ -452,6 +451,9 @@ export function RheostatV3Canvas(props: Props) {
         return false;
       }
 
+      const frameDt = lastActiveFrameTs > 0
+        ? Math.min(0.05, Math.max(1 / 240, (now - lastActiveFrameTs) / 1000))
+        : 1 / 60;
       if (lastActiveFrameTs > 0) {
         qualityGov.recordFrameDuration(now - lastActiveFrameTs);
       }
@@ -463,7 +465,8 @@ export function RheostatV3Canvas(props: Props) {
         const dt = runtime.lastPathFrameTs > 0 ? Math.min(0.08, Math.max(0, (now - runtime.lastPathFrameTs) / 1000)) : 0;
         runtime.lastPathFrameTs = now;
         runtime.pathTime += dt * p.pathSpeed;
-        const finished = applyRunnerFrame();
+        const slerpAlpha = dt > 0 ? 1 - Math.exp(-dt * 26) : 1;
+        const finished = applyRunnerFrame(slerpAlpha);
         if (finished) {
           runtime.pathTime = runtime.pathTotalDuration;
           runtime.lastPathFrameTs = 0;
@@ -477,11 +480,30 @@ export function RheostatV3Canvas(props: Props) {
 
       let camAnimating = false;
       if (runtime.cameraTargetPos && runtime.cameraTargetLook) {
-        camera.position.lerp(runtime.cameraTargetPos, 0.16);
-        controls.target.lerp(runtime.cameraTargetLook, 0.16);
+        const nextPos = stepSecondOrderVec3(
+          runtime.cameraPosDyn,
+          frameDt,
+          runtime.cameraTargetPos.x,
+          runtime.cameraTargetPos.y,
+          runtime.cameraTargetPos.z,
+        );
+        const nextLook = stepSecondOrderVec3(
+          runtime.cameraLookDyn,
+          frameDt,
+          runtime.cameraTargetLook.x,
+          runtime.cameraTargetLook.y,
+          runtime.cameraTargetLook.z,
+        );
+        camera.position.set(nextPos[0], nextPos[1], nextPos[2]);
+        controls.target.set(nextLook[0], nextLook[1], nextLook[2]);
+        const posVelSq =
+          runtime.cameraPosDyn.yd[0] ** 2
+          + runtime.cameraPosDyn.yd[1] ** 2
+          + runtime.cameraPosDyn.yd[2] ** 2;
         if (
-          camera.position.distanceTo(runtime.cameraTargetPos) < 0.02
-          && controls.target.distanceTo(runtime.cameraTargetLook) < 0.02
+          camera.position.distanceTo(runtime.cameraTargetPos) < 0.015
+          && controls.target.distanceTo(runtime.cameraTargetLook) < 0.015
+          && posVelSq < 0.01
         ) {
           camera.position.copy(runtime.cameraTargetPos);
           controls.target.copy(runtime.cameraTargetLook);
@@ -674,6 +696,18 @@ export function RheostatV3Canvas(props: Props) {
       originalPos: new Map(),
       cameraTargetPos: null,
       cameraTargetLook: null,
+      cameraPosDyn: createSecondOrderVec3(
+        { f: 2.6, zeta: 0.94, r: 0 },
+        DEFAULT_VIEW.pos[0],
+        DEFAULT_VIEW.pos[1],
+        DEFAULT_VIEW.pos[2],
+      ),
+      cameraLookDyn: createSecondOrderVec3(
+        { f: 2.6, zeta: 0.94, r: 0 },
+        DEFAULT_VIEW.target[0],
+        DEFAULT_VIEW.target[1],
+        DEFAULT_VIEW.target[2],
+      ),
       pulsePart: null,
       pulseStartTs: 0,
       pulseEntries: [],
@@ -731,9 +765,15 @@ export function RheostatV3Canvas(props: Props) {
       }
     };
 
+    const onDragStart = (e: Event) => {
+      e.preventDefault();
+    };
+
     const onPointerDown = (e: PointerEvent) => {
+      window.getSelection()?.removeAllRanges();
       cachedRect = canvas.getBoundingClientRect();
       if (e.button !== 0 || !hitSlider(e) || !runtime.slider) return;
+      e.preventDefault();
       draggingSlider = true;
       controls.enabled = false;
       setCursor('grabbing');
@@ -804,6 +844,7 @@ export function RheostatV3Canvas(props: Props) {
       requestRender();
     };
 
+    canvas.addEventListener('dragstart', onDragStart);
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
@@ -898,6 +939,7 @@ export function RheostatV3Canvas(props: Props) {
       controls.removeEventListener('start', onStart);
       controls.removeEventListener('end', onEnd);
       controls.removeEventListener('change', requestRender);
+      canvas.removeEventListener('dragstart', onDragStart);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
@@ -986,19 +1028,12 @@ export function RheostatV3Canvas(props: Props) {
   useEffect(() => {
     const rt = runtimeRef.current;
     if (!rt || props.resetSignal === 0) return;
+    resetSecondOrderVec3(rt.cameraPosDyn, rt.camera.position.x, rt.camera.position.y, rt.camera.position.z);
+    resetSecondOrderVec3(rt.cameraLookDyn, rt.controls.target.x, rt.controls.target.y, rt.controls.target.z);
     rt.cameraTargetPos = new Vector3(...DEFAULT_VIEW.pos);
     rt.cameraTargetLook = new Vector3(...DEFAULT_VIEW.target);
     rt.requestRender();
   }, [props.resetSignal]);
-
-  useEffect(() => {
-    const rt = runtimeRef.current;
-    if (!rt || !props.viewPresetSignal || !props.viewPreset) return;
-    const preset = VIEW_PRESETS[props.viewPreset];
-    rt.cameraTargetPos = new Vector3(...preset.pos);
-    rt.cameraTargetLook = new Vector3(...preset.target);
-    rt.requestRender();
-  }, [props.viewPreset, props.viewPresetSignal]);
 
   if (webglError) {
     return (

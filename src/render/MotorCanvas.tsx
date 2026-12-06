@@ -691,12 +691,96 @@ export function drawMotor25D(
   if (showI && iDir !== 0) {
     drawArrow(ctx, project(rx, -20 * iDir, rz), project(rx, 20 * iDir, rz), COLORS.vectorI, 'I', 'side', scalarFont);
     drawArrow(ctx, project(bx, 20 * iDir, bz), project(bx, -20 * iDir, bz), COLORS.vectorI, 'I', 'side', scalarFont);
+
+    if (minimal) {
+      // Animated current-flow beads gliding along active coil arms at back-EMF modulated speed
+      const flowSpeed = 1.6 + 2.4 * state.effectiveCurrentRatio;
+      const basePhase = ((state.timeSeconds * flowSpeed) % 1 + 1) % 1;
+      const drawBeads = (x: number, z: number, dirY: number) => {
+        for (let k = 0; k < 3; k += 1) {
+          const frac = (basePhase + k / 3) % 1;
+          const yVal = dirY > 0
+            ? yFront + (yBack - yFront) * frac
+            : yBack - (yBack - yFront) * frac;
+          const pt = project(x, yVal, z);
+          ctx.save();
+          ctx.fillStyle = '#fef08a';
+          ctx.shadowColor = COLORS.vectorI;
+          ctx.shadowBlur = 7;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      };
+      drawBeads(rx, rz, iDir);
+      drawBeads(bx, bz, -iDir);
+    }
   }
 
   if (showF && state.forceDirection !== 0) {
-    const fMag = 40 * state.forceDirection;
+    const fScale = minimal ? 0.78 + 0.28 * state.effectiveCurrentRatio : 1;
+    const fMag = 40 * fScale * state.forceDirection;
     drawArrow(ctx, project(rx, 0, rz), project(rx, 0, rz + fMag), COLORS.vectorF, 'F', 'side', vecFont);
     drawArrow(ctx, project(bx, 0, bz), project(bx, 0, bz - fMag), COLORS.vectorF, 'F', 'side', vecFont);
+
+    if (minimal && state.leverArmFactor > 0.08) {
+      // Visualise the instantaneous perpendicular torque lever arm (r · sin θ) from shaft axis
+      const axisPt = project(0, 0, 0);
+      const armFoot = project(rx, 0, 0);
+      const coilMid = project(rx, 0, rz);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(axisPt.x, axisPt.y);
+      ctx.lineTo(armFoot.x, armFoot.y);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.42)';
+      ctx.beginPath();
+      ctx.moveTo(armFoot.x, armFoot.y);
+      ctx.lineTo(coilMid.x, coilMid.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.beginPath();
+      ctx.arc(armFoot.x, armFoot.y, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Inductive brush-break micro-sparks at the commutator gap edge (standalone classroom mode)
+  if (minimal && state.mode === 'commutator' && state.commutationSpark > 0.04) {
+    const spark = state.commutationSpark;
+    const drawBrushSpark = (cx: number) => {
+      const pt = project(cx, commY - commDepth / 2, 0);
+      ctx.save();
+      const grad = ctx.createRadialGradient(pt.x, pt.y, 1, pt.x, pt.y, 14 * spark + 6);
+      grad.addColorStop(0, `rgba(255, 255, 255, ${0.95 * spark})`);
+      grad.addColorStop(0.35, `rgba(125, 211, 252, ${0.85 * spark})`);
+      grad.addColorStop(0.7, `rgba(250, 204, 21, ${0.45 * spark})`);
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 14 * spark + 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(224, 242, 254, ${0.9 * spark})`;
+      ctx.lineWidth = 1.4;
+      for (let ray = 0; ray < 5; ray += 1) {
+        const ang = (ray / 5) * Math.PI * 2 + state.timeSeconds * 17;
+        const rLen = (5 + 9 * spark) * (ray % 2 === 0 ? 1 : 0.65);
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y);
+        ctx.lineTo(pt.x + Math.cos(ang) * rLen, pt.y + Math.sin(ang) * rLen);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+    drawBrushSpark(-(commR + 1));
+    drawBrushSpark(commR + 1);
   }
 
   if (!minimal) {

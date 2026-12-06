@@ -172,4 +172,27 @@ describe('live continuous motor simulation (standalone classroom track)', () => 
     expect(Math.sign(sim.omega)).toBe(-initialSign);
     expect(Math.abs(sim.omega)).toBeGreaterThan(0.5);
   });
+
+  it('reports physically consistent leverArmFactor, back-EMF current reduction, and brush-gap commutation sparks', () => {
+    // At startup (theta = -pi/2, omega = 0): full lever arm, peak stall current, zero spark
+    const stall = evaluateMotor({ timeSeconds: 0, mode: 'commutator' });
+    expect(stall.leverArmFactor).toBeCloseTo(1, 5);
+    expect(stall.effectiveCurrentRatio).toBeCloseTo(1, 5);
+    expect(stall.commutationSpark).toBe(0);
+
+    // At cruise speed: current drops due to back-EMF when active, and sparks occur at gap edges
+    let sawReducedCurrent = false;
+    let sawGapSpark = false;
+    for (let t = 4; t <= 10; t += 1 / 120) {
+      const s = evaluateMotor({ timeSeconds: t, mode: 'commutator' });
+      if (s.currentActive && s.leverArmFactor > 0.85 && s.effectiveCurrentRatio < 0.92) {
+        sawReducedCurrent = true;
+      }
+      if (s.commutationSpark > 0.25) {
+        sawGapSpark = true;
+      }
+    }
+    expect(sawReducedCurrent).toBe(true);
+    expect(sawGapSpark).toBe(true);
+  });
 });
