@@ -29,7 +29,7 @@
 
 保留它等于在"成品位"放一份无法追溯、且与当前模型数值不一致的副本。历史内容仍在 Git 与归档目录里，恢复入口明确。
 
-**2026-12-04 核对（ADR-042）**：上文描述的是 2026-11-08 移除的版本（175,146 B，SHA-256 `3cae9117…`，归档于 `_external/deliverables-archive/rejected-standalone-html/`）。本机 `deliverables/` 现存的同名文件是作者其后的离线版（815,664 B，SHA-256 `9D266797…672CD7`，与归档的 `变阻器-最终交付-13-等效文案精简.html` 字节一致）：three r128 与 OrbitControls 已内联、全文件无外链，并自带 `renderer` / `force-rendering` metas 与 WebGL 中文排查指引——第 3 条对现存版本不成立，第 1、2、4 条仍然成立。自 ADR-042 起，该文件是滑动变阻器 V3 重构的**内容与交互冻结基准**（不是交付物、不入库，被 `.gitignore` 忽略）。
+**2026-12-04 核对（ADR-042）与 2026-12-06 收口（ADR-046）**：上文描述的是 2026-11-08 移除的版本（175,146 B，SHA-256 `3cae9117…`，归档于 `_external/deliverables-archive/rejected-standalone-html/`）。作者其后的离线版（815,664 B，SHA-256 `9D266797…672CD7`）曾作为滑动变阻器 V3 重构的**内容与交互冻结基准**，现已统一收拢至只读目录 `references/legacy/` 并受 `CONTENTS_AND_SHA256.json` 校验保护，`deliverables/` 下不再留存任何手工旧版单文件。
 
 ## 离线交付形态与强制要求（ADR-041 / ADR-044 / ADR-045）
 

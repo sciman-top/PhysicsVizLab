@@ -74,4 +74,4 @@ description: >-
 
 - 修改 `.blend` 或覆盖 GLB 前，先备份原件到 `_external/versions/models/`；
 - 绝不覆盖受保护正式资产 `assets/models/rheostat.{blend,glb}` 与 `references/`；
-- 引入外部 CC0 贴图/HDRI（Poly Haven / ambientCG）时，即时登记来源、许可证与修改说明至 `assets/SOURCES.md`。
+- 引入外部 CC0 贴图/HDRI（Poly Haven / ambientCG）时，即时登记来源、许可证与修改说明至 `THIRD_PARTY_NOTICES.md`（并按需在 `assets/` 下建 `SOURCES.md` 台账）。

@@ -1,3 +1,6 @@
+# Editor/agent index filter only — .gitignore is the authoritative ignore list.
+# Keep guard patterns aligned with .gitignore.
+
 # Local tools, archives & runtime caches
 .tools/
 .zcode/
@@ -34,3 +37,8 @@ __pycache__/
 *.tsbuildinfo
 .env
 .env.local
+
+# Guard patterns aligned with .gitignore (stale artifacts must not re-enter the index)
+deliverables/qa/
+deliverables/releases/*/
+.dsh-acl-recovery/

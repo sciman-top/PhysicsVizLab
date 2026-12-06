@@ -30,8 +30,8 @@ storyboard/animatics/*.mp4
 *.blend1
 
 # Historical preview packages are an optional by-product of animation work, not
-# a current product line. Existing ZIPs remain background evidence; no current
-# package/test command is provided.
+# a current product line. The last ZIPs were archived to _external/releases-archive/
+# on 2026-12-05 (T08); the patterns stay as guards. No current package/test command.
 #
 # Extracted trees are scratch and are never part of the current integrity or
 # release contract; the ignores below stop an editor or agent from re-adding
@@ -62,9 +62,9 @@ evidence/T12/modes/
 # "delete the user's files" (AGENTS.md D: user originals are never destroyed).
 _external/
 
-# Legacy single-file teaching HTML is outside this project's delivery contract
-# (ADR-039; ADR-042 designates the local offline revision as V3 content baseline
-# only, not a deliverable or versioned asset).
+# The legacy single-file teaching HTML moved to references/legacy/ on 2026-12-06
+# (ADR-046, integrity-checked via CONTENTS_AND_SHA256.json). This pattern stays
+# as a guard so a stray copy under deliverables/ never re-enters Git.
 deliverables/变阻器-*.html
 
 # The in-contract offline single-file HTML deliverables are *generated* from the

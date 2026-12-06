@@ -66,10 +66,36 @@ export default tseslint.config(
   // also the scope of the blocks below, so deleting it removes a rule that could
   // not fail rather than a rule that protected anything. The layers that must
   // stay out of `ui/` are enumerated explicitly below.)
-  // Lower layers & lookdev harness: no dependency on the UI shell or scenes,
-  // and production layers must not import the dev-only lookdev harness.
+  // Lower layers & lookdev harness: each layer owns a single mutually-exclusive
+  // `no-restricted-imports` block because ESLint flat config overrides (rather
+  // than merges) duplicate rule entries across matching config objects.
   {
-    files: ['src/render/**/*.{ts,tsx}', 'src/domain/**/*.{ts,tsx}', 'src/runtime/**/*.{ts,tsx}', 'src/design/**/*.{ts,tsx}', 'src/lookdev/**/*.{ts,tsx}'],
+    files: ['src/ui/**/*.{ts,tsx}', 'src/scenes/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/lookdev/**', '../lookdev/**', '../../lookdev/**'],
+          message: 'Production layers must not import dev-only src/lookdev/.',
+        }],
+      }],
+    },
+  },
+  {
+    files: ['src/lookdev/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/ui/**', '../ui/**', '../../ui/**'],
+          message: 'src/lookdev/ must not import src/ui/ (docs/02 dependency direction).',
+        }, {
+          group: ['**/scenes/**', '../scenes/**', '../../scenes/**'],
+          message: 'src/lookdev/ must not import src/scenes/ (docs/02).',
+        }],
+      }],
+    },
+  },
+  {
+    files: ['src/render/**/*.{ts,tsx}', 'src/runtime/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
@@ -78,15 +104,7 @@ export default tseslint.config(
         }, {
           group: ['**/scenes/**', '../scenes/**', '../../scenes/**'],
           message: 'This layer must not import src/scenes/ (docs/02).',
-        }],
-      }],
-    },
-  },
-  {
-    files: ['src/render/**/*.{ts,tsx}', 'src/domain/**/*.{ts,tsx}', 'src/runtime/**/*.{ts,tsx}', 'src/design/**/*.{ts,tsx}', 'src/scenes/**/*.{ts,tsx}', 'src/ui/**/*.{ts,tsx}'],
-    rules: {
-      'no-restricted-imports': ['error', {
-        patterns: [{
+        }, {
           group: ['**/lookdev/**', '../lookdev/**', '../../lookdev/**'],
           message: 'Production layers must not import dev-only src/lookdev/.',
         }],
@@ -99,8 +117,9 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
-          group: ['**/ui/**', '**/render/**', '**/scenes/**', '**/domain/**', '**/runtime/**', '**/contracts/**',
-            '../ui/**', '../render/**', '../scenes/**', '../domain/**', '../runtime/**', '../contracts/**'],
+          group: ['**/ui/**', '**/render/**', '**/scenes/**', '**/domain/**', '**/runtime/**', '**/contracts/**', '**/lookdev/**',
+            '../ui/**', '../render/**', '../scenes/**', '../domain/**', '../runtime/**', '../contracts/**', '../lookdev/**',
+            '../../ui/**', '../../render/**', '../../scenes/**', '../../domain/**', '../../runtime/**', '../../contracts/**', '../../lookdev/**'],
           message: 'src/design/ is a leaf layer (docs/02); it must not import any other src/ layer.',
         }],
       }],
@@ -112,8 +131,9 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
-          group: ['**/ui/**', '**/render/**', '**/scenes/**', '**/runtime/**', '**/design/**', '**/contracts/**',
-            '../ui/**', '../render/**', '../scenes/**', '../runtime/**', '../design/**', '../contracts/**'],
+          group: ['**/ui/**', '**/render/**', '**/scenes/**', '**/runtime/**', '**/design/**', '**/contracts/**', '**/lookdev/**',
+            '../ui/**', '../render/**', '../scenes/**', '../runtime/**', '../design/**', '../contracts/**', '../lookdev/**',
+            '../../ui/**', '../../render/**', '../../scenes/**', '../../runtime/**', '../../design/**', '../../contracts/**', '../../lookdev/**'],
           message: 'src/domain/ is the pure core; it must not import any upper layer (docs/02).',
         }],
       }],
