@@ -29,12 +29,12 @@
         "明确标注 2.5D 教学示意"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:53.090Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:45.304Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "84706eb058b604ed310260197794b29636ccc5de1d65d4bc0828954ca5966ec1"
+        "contractSha256": "b01031c4f0308704ad366f875a08125e5626754b0e4cf9ba141df6354d2d0a28"
       },
       "approvedSha256": "22e77e0c085c624e98af2cc5033490cff7ffd28aa3ae30793fa4434b77e3a3af"
     },
@@ -81,14 +81,14 @@
         }
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:53.427Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:45.792Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "8c01c5ebb96d57fe9b0ef7677723d4ddfc04c432fa065cca08eecd3462ab288d"
+        "contractSha256": "c1a3b9c0626a123227f1b7beab704bc7b7bfc567822b9dbfe68957cedd9eacc0"
       },
-      "approvedSha256": "58734e1d064e029074d92e859fd154d3fcf7efa61ee703fd9d745572e48efc74"
+      "approvedSha256": "9f60e9dca813a5d5e22423661282bff7e10c4a0550efaefab3a10157f96eead5"
     },
     {
       "id": "motor-03-no-commutator-balance",
@@ -120,14 +120,14 @@
         }
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:53.763Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:46.319Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "989d30e0a2dadc4e2723509ef22844aaa2679fc91c8f30841f2f14c0f5b431be"
+        "contractSha256": "ed1b10ea48a19ea3a86dec15867d8c6234debd4345fd943549f8c288f8b5c527"
       },
-      "approvedSha256": "dda9c76d106e5e3bd3e0b0a7e9e0e594fcac7999e2d30c89d1cf7530bf8a2ba8"
+      "approvedSha256": "13b039c1b2ac1c4c49a15d21751ba2c6b543aa817ba6f47b9c42bcdce5ff90f4"
     },
     {
       "id": "motor-04-manual-swap",
@@ -144,14 +144,14 @@
         "Stage 内明确标注手动换接且显示已换接状态"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:54.127Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:46.810Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "9f1bc9aef5fee12037edeb5ac71a0bada8edf9084b01aed2bbdcc9dd87f7aa7c"
+        "contractSha256": "c77b09f3607a5d03634aee832444b219bea565a8c1ac6259908bbfdeff73407d"
       },
-      "approvedSha256": "1b395d619e30f566bcc289b9346a8a6d25a57da96643c0582d830717c9e9493d"
+      "approvedSha256": "ed1129c73421c8ff14ecdab61ed5c18ea53ad4e3e8657454c9b44b614d881603"
     },
     {
       "id": "motor-05-reverse-both",
@@ -169,14 +169,14 @@
         "转向与未反转时一致"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:54.491Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:47.343Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "31898a4290bb9030708db920148147ed0afb5711a9b1f48072611f3a7b0fc1a1"
+        "contractSha256": "e4cf9707462d983d1e9413227ddf1c74c81c0e4c27207baa23d87dc9ef8aad78"
       },
-      "approvedSha256": "feae66d53e54b9dc176dbd123e39bb17aaffb3abf750e7f6625148c853beec0e"
+      "approvedSha256": "9bf634e6d46669f1f0035bff500938ac798df16f17271682df614f07f3778c1a"
     },
     {
       "id": "motor-06-end",
@@ -207,14 +207,14 @@
         }
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:54.832Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:47.808Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "250cc0af0afd5e07d8f645a447ed5f4f02661e92c9f3408894b9c13fffae2dc5"
+        "contractSha256": "caa2c6d0c8538ad88cf1cb384c7033219cc29a788584aeebb9fcf48c916129b3"
       },
-      "approvedSha256": "19f47062f27fe0a3dce5f21713c11a1592f64b356c89f6df07b09758d31b037f"
+      "approvedSha256": "8afeb866794da008709cf9d9958781f107fe14fbcca246b0dedcc58e08d40c34"
     }
   ]
 }

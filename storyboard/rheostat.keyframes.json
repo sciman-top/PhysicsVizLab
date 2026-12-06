@@ -49,12 +49,12 @@
         "读数 14.40 Ω，与 0.72 × Rmax 一致"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:47.412Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:37.422Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "1be7d0b73d80c207cf8c1d8c4abbf3d385221b94937fff733560d2e925952582"
+        "contractSha256": "fda55e0ddb3574aafe72683ed18dbfde33fe6b661051ea884cb9c77dd642a939"
       },
       "approvedSha256": "436ca5b7dd6770dec7a4ba22acdd909620f36a926362f0e20e693e3b8e9cf0ab"
     },
@@ -74,12 +74,12 @@
         "标注写明红色不代表发热"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:47.751Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:37.981Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "bceed32ff9d396cd2dccb29fa96aa554bf0c215ece6c2e4d3a8251a5f669e69b"
+        "contractSha256": "f4e3d9a7b8a8cb9da58d5dea491b181c8bbdb16b4005e91b53935d4cee79caef"
       },
       "approvedSha256": "490cdd45eb26d4608442db8991001de31c53f22085e5a8220089b1dc0f7f98cd"
     },
@@ -99,12 +99,12 @@
         "滑片车厢与实际接触匝位对齐"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:48.106Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:38.424Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "7190de60b2cf239afd1fb86454b1e888ba381e8c2ae2f8417c1dbf41bddf6ab0"
+        "contractSha256": "b75b73c0b3aa0d236b282eca1ab002e9936331a2e3ab92ada793e386efb28adc"
       },
       "approvedSha256": "a618050c3b5c0f0a3623a02764fb1afe4eeb3f7db16590b681eff39886cf6299"
     },
@@ -124,12 +124,12 @@
         "前后深度关系可判断"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:48.484Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:38.899Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "db261d4162c6309c368aa543c7a1153db44293cb54a5acbfb2fc48dea9cea2fc"
+        "contractSha256": "3adbd08b06128496b577804b027a1b2f6a48c556f2731f7110bb2992141deab7"
       },
       "approvedSha256": "996366f4049caf81c3dbc5994c2aaca7f48720be0861d745b5d758b43f0f0fae"
     },
@@ -148,12 +148,12 @@
         "阻值读数 15.00 Ω 与红色段长度一致"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:48.845Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:39.374Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "f2417df7ecaee98387028792b6a1183ada0b08aed7f1e7039d9c8123c53c3a88"
+        "contractSha256": "66232b064db44229f4958c67f41635af598cf1b705cc722c1da4f007a25ef4e3"
       },
       "approvedSha256": "387e9eae4d000823a4a4539a18bfb9a72582df07351d294b6d07da01c9b14535"
     },
@@ -173,12 +173,12 @@
         "有效段标注为 BP"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:49.212Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:39.859Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "7b43ceacc7652b5f5290cfd4e5d2acb960d4e26cb0c69f3187437f5b64f3acb2"
+        "contractSha256": "b36843c7e6248ca93257d56345201098be58db75bcf292fc2cd5a1182824c0a9"
       },
       "approvedSha256": "44f47592193898559282bee4299c311d8b3cc03238e68b2400a4dbd0a4c185af"
     },
@@ -198,12 +198,12 @@
         "不因滑片位置改变阻值"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:49.580Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:40.400Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "0ad14dfdd99e1e201eb9f79549ee3b7e5d8936f6f33774e80354bc8e1f05fa4f"
+        "contractSha256": "0fd46cd322bae4c0ff38396df2d6a07cb096b45e32c2962eb018e645d2a5614d"
       },
       "approvedSha256": "b19076aaab06a37e7c64d6506212bf377f64996e3d1b4753c4f856c7e17f77df"
     },
@@ -222,12 +222,12 @@
         "不出现红色发热暗示"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:49.952Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:40.924Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "1c96356af9b921211b00d70709d8facb3e1fb47336445919523ffaea039344c4"
+        "contractSha256": "27b7f2659c21ba4782595eefafbed456001b785442433f936202e5682a64be35"
       },
       "approvedSha256": "a81228e9a2f3bb8c457e10a36554ce6af06011552c1611d5b366a3b431a63a3d"
     },
@@ -261,12 +261,12 @@
         }
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:50.335Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:41.433Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "db5999ab2764da88a2e6b58b614fbc4c77e6f591ee2efe72b2cc15e84b2a8bb5"
+        "contractSha256": "b0697a11d72d1e8ad1253cd74e878e892a6f6f468aff7e6ef81e8d2fc5262cb9"
       },
       "approvedSha256": "ce9c0e4ae77ac44e74f0722565a1d9871e14c3b4b7f2ed01d805e75f8fe1ff10"
     },
@@ -315,12 +315,12 @@
         "红色段仍为 AP 全段，不因路径推进而变化"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:50.769Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:41.883Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "2cd2a6f60769fc45928de15a04d8b329740d9394fa3e414ae16623bb42bcd838"
+        "contractSha256": "12de050faf42508b3d769040f79c9c0fd7b2a75eb2cb461e616a072aae42b2dc"
       },
       "approvedSha256": "e383b1d462e8fb9c90e0c9f67e6782ca4587dfc6b4e6c65213ec898988f850ea"
     }

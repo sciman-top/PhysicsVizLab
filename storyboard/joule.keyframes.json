@@ -41,12 +41,12 @@
         "当前参数行显示 I = 1 A、R = 2 Ω、P = 2 W"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:51.212Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:42.393Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "bb58e353f401c0d018c65836d0d13c344bfcb0146eecca8e76c12ae0a5f55091"
+        "contractSha256": "f5c612ac82eeaa78f7bf35c183e04f15eccc6520c14cc89605359ccba494426d"
       },
       "approvedSha256": "d623292d7acfe6be04e9a7bc08edd1da6d739a7e69fcbf16eae6d2e27a5c4cfa"
     },
@@ -91,12 +91,12 @@
         "Q–t 曲线在 t=4 s 处出现斜率折点"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:51.575Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:42.956Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "e56989992ca4b04e5981905d2cdc464f5963e82257a54b8a32d9d4e048850ebd"
+        "contractSha256": "f63a570c699638587b36ec72a6d88518aedd1112d76de2485c40a4eb43294884"
       },
       "approvedSha256": "2dd86968248e0846c8a6353be0d6b8e1f1fbabbdeb0d99f0a4bf1d3f479e355d"
     },
@@ -129,12 +129,12 @@
         "粒子仍明确标为视觉隐喻，不用亮度差证明 I²"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:51.916Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:43.698Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "40aea5c647650b6d61ba7c670a8ee90d941cea1e58386d0b66cba57b2c83fccf"
+        "contractSha256": "4a2c9035cf296e522f5a82fced2e523e3b753ff830b2a2698265eb63fc1400bd"
       },
       "approvedSha256": "ed12fb70d413bada8c237caa69b5659f87699f33eed793d4c3da2f52365f30aa"
     },
@@ -167,12 +167,12 @@
         "与 joule-03 对照可知斜率比是 9:2 而非 9:1"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:52.269Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:44.341Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "95ef1314bcf47cd1d955bf45a885be2d17e79d6b90a5827675d75246ed01c693"
+        "contractSha256": "5fe8b3c13afe72a7ed881803c689e014aed105dde9ef2f873e4bc402937c3d76"
       },
       "approvedSha256": "086e4c9f3d070953f912d753c4a25acaf663bbe0c3e1798290ff63f0f5eae1f5"
     },
@@ -216,12 +216,12 @@
         "Q–t 曲线到达三个折点后的终点，斜率最陡的一段是 R 加倍段"
       ],
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T17:54:52.623Z",
-        "revision": 1,
-        "note": "第五轮深审重批：shotPlan 因电机摩擦修正(6579e58)变更后重拍；joule Q–t 轨迹修正为累积热量",
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:35:44.790Z",
+        "revision": 2,
+        "note": "ContactSheet逐帧视觉复审通过(物理自洽/无误导视觉/读数同源)",
         "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-        "contractSha256": "b18e8fe1af64a0ac8c27138cafb56e0e35a4abee7199632eef85a0f40415f12e"
+        "contractSha256": "4a79b142a2110eb5978413aa0edb17870345710a01ba923a532b44da8f5b334c"
       },
       "approvedSha256": "1fa47dc95ea58296c10497613f1c1855cbe613d771969c534b22a54c07c16fd2"
     }

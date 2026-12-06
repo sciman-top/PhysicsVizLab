@@ -53,22 +53,22 @@ async function main() {
     // Mode 2: Assembly (advance to step 7 — rod inserted through hollow collar)
     await page.getByRole('button', { name: '组装' }).click();
     for (let i = 0; i < 6; i += 1) {
-      await page.getByRole('button', { name: '下一步 ▶' }).click();
+      await page.getByRole('button', { name: '下一步' }).click();
     }
     await page.waitForTimeout(300);
     await shot('mode2-assembly.png');
 
     // Mode 3: Path (play briefly so runner climbs front of coil with cyan leads & progressive red highlight)
     await page.getByRole('button', { name: '电流路径' }).click();
-    await page.getByRole('button', { name: '▶ 播放' }).click();
+    await page.getByRole('button', { name: '播放' }).click();
     await page.waitForTimeout(1450);
-    await page.getByRole('button', { name: '❚❚ 暂停' }).click();
+    await page.getByRole('button', { name: '暂停' }).click();
     await page.waitForTimeout(200);
     await shot('mode3-path.png');
 
     // Mode 4: Analysis (enable red active coil + big resistance badge)
     await page.getByRole('button', { name: '电阻变化' }).click();
-    await page.getByRole('button', { name: /显示有效电阻及阻值/ }).click();
+    await page.getByRole('button', { name: /显示有效电阻/ }).click();
     await page.waitForTimeout(300);
     await shot('mode4-analysis.png');
 

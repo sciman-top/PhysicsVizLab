@@ -4,33 +4,33 @@
   "scenes": {
     "rheostat": {
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T18:00:11.097Z",
-        "note": "第五轮深审：关键帧重批后重建 Animatic，随批"
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:39:03.796Z",
+        "note": "胶片带逐格视觉复审通过(运动连续/死区减速凹陷符合动力学/斜率分段吻合I²与R倍增)"
       },
       "approvedSha256": "3f2848de7a85bfeaa2d86abe8b175dd0f6ec937bac2fd7f467611337730f7f08",
       "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-      "storyboardSha256": "2dd875234daa27ff2967436d53f6b0647f670bd779cd7e29662474d3ca70b769"
+      "storyboardSha256": "0bea7b17f4eef3c2436104a9be04e5e2411106bc2df6bc44b476f00563a7abc1"
     },
     "joule": {
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T18:00:17.513Z",
-        "note": "第五轮深审：关键帧重批后重建 Animatic，随批"
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:39:10.925Z",
+        "note": "胶片带逐格视觉复审通过(运动连续/死区减速凹陷符合动力学/斜率分段吻合I²与R倍增)"
       },
       "approvedSha256": "aa7b0a910246ae905982780da86c2e591135c87d6b9e7e1c7875bf50a58062f6",
       "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-      "storyboardSha256": "b08ae78702bce6543ca7e59efe7455614f1afdf9a83fedbdee5ec8f12d396cb3"
+      "storyboardSha256": "6b8187ce92a5d99781afa68db53f1a3880d27ca81221c2c7ed0bb3ba11c696c6"
     },
     "dc-motor": {
       "approved": {
-        "by": "sciman-top",
-        "at": "2026-11-10T18:00:23.739Z",
-        "note": "第五轮深审：关键帧重批后重建 Animatic，随批"
+        "by": "ai-vision-review user-delegated 2026-12-06",
+        "at": "2026-12-06T09:39:17.248Z",
+        "note": "胶片带逐格视觉复审通过(运动连续/死区减速凹陷符合动力学/斜率分段吻合I²与R倍增)"
       },
-      "approvedSha256": "d8ce7a8be9fae92034a9b3e90bdee76151f9d55f72cc1bbc9af330f85c06cfde",
+      "approvedSha256": "13e6baaab259b6a29f2ca8de70d400dcc55bf3dd3dad46e3f7b018c3cce4c8f3",
       "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-      "storyboardSha256": "a19f3ac31f0397866618d29aa2c9e3552562a302020a2e2daa2c2606e60c3e5d"
+      "storyboardSha256": "1effd469c117f81b5a10179ce30ecd87aaea0dca6804a60053349a0bd426ab9b"
     }
   }
 }

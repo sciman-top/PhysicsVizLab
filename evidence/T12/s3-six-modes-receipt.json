@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-06T07:22:31.778Z",
+  "generatedAt": "2026-12-06T09:49:02.450Z",
   "artifact": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
-  "artifactSha256": "b768e49f63600c4cbd0491df64fe61b0c792dbe2483e11421fbba23fc5f24ef6",
+  "artifactSha256": "a4f7f4d6e3a1aef99efd2138758fd6114e199d82848bb5f77652c30cc5513f3a",
   "contactSheet": "evidence/T12/S3-v3-six-modes-review.png",
-  "contactSheetSha256": "bf06fb82abe89ecad27fdb8963a706293a4dbfaa08a33442298c38774d47e020",
+  "contactSheetSha256": "14d801e309a9581ebe4367c70f6ae1544bf6856be21694c052786d64b4340a2d",
   "externalRequests": [],
   "errors": []
 }

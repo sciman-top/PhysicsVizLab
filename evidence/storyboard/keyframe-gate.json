@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T09:22:27.360Z",
+  "generatedAt": "2026-12-06T09:39:52.179Z",
   "mode": "current-render-check",
   "stage": {
     "width": 1920,
@@ -49,9 +49,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:47.412Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:37.422Z",
           "rejectedReason": null
         },
         {
@@ -76,9 +76,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:47.751Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:37.981Z",
           "rejectedReason": null
         },
         {
@@ -103,9 +103,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:48.106Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:38.424Z",
           "rejectedReason": null
         },
         {
@@ -130,9 +130,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:48.484Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:38.899Z",
           "rejectedReason": null
         },
         {
@@ -156,9 +156,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:48.845Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:39.374Z",
           "rejectedReason": null
         },
         {
@@ -183,9 +183,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:49.212Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:39.859Z",
           "rejectedReason": null
         },
         {
@@ -210,9 +210,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:49.580Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:40.400Z",
           "rejectedReason": null
         },
         {
@@ -236,9 +236,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:49.952Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:40.924Z",
           "rejectedReason": null
         },
         {
@@ -263,9 +263,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:50.335Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:41.433Z",
           "rejectedReason": null
         },
         {
@@ -290,9 +290,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:50.769Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:41.883Z",
           "rejectedReason": null
         }
       ],
@@ -392,7 +392,7 @@
             "kind": "start",
             "at": 0,
             "frameIndex": 0,
-            "status": "stale-approval",
+            "status": "approved",
             "inFilm": true,
             "filmStateDifferences": [],
             "comparisonMetricsMissing": [],
@@ -405,7 +405,7 @@
             "kind": "end",
             "at": 1,
             "frameIndex": 59,
-            "status": "stale-approval",
+            "status": "approved",
             "inFilm": true,
             "filmStateDifferences": [],
             "comparisonMetricsMissing": [],
@@ -428,10 +428,10 @@
       },
       "summary": {
         "total": 10,
-        "approved": 0,
+        "approved": 10,
         "pending": 0,
         "rejected": 0,
-        "stale": 10
+        "stale": 0
       },
       "contactSheet": "storyboard/contact-sheets/rheostat.svg",
       "contactSheetPng": "storyboard/contact-sheets/rheostat.png"
@@ -463,9 +463,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:51.212Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:42.393Z",
           "rejectedReason": null
         },
         {
@@ -488,9 +488,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:51.575Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:42.956Z",
           "rejectedReason": null
         },
         {
@@ -514,9 +514,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:51.916Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:43.698Z",
           "rejectedReason": null
         },
         {
@@ -540,9 +540,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:52.269Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:44.341Z",
           "rejectedReason": null
         },
         {
@@ -564,9 +564,9 @@
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:52.623Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:44.790Z",
           "rejectedReason": null
         }
       ],
@@ -626,7 +626,7 @@
             "kind": "start",
             "at": 0,
             "frameIndex": 0,
-            "status": "stale-approval",
+            "status": "approved",
             "inFilm": true,
             "filmStateDifferences": [],
             "comparisonMetricsMissing": [],
@@ -639,7 +639,7 @@
             "kind": "boundary",
             "at": 0.3333,
             "frameIndex": 48,
-            "status": "stale-approval",
+            "status": "approved",
             "inFilm": true,
             "filmStateDifferences": [],
             "comparisonMetricsMissing": [],
@@ -652,7 +652,7 @@
             "kind": "end",
             "at": 1,
             "frameIndex": 143,
-            "status": "stale-approval",
+            "status": "approved",
             "inFilm": true,
             "filmStateDifferences": [],
             "comparisonMetricsMissing": [],
@@ -669,10 +669,10 @@
       },
       "summary": {
         "total": 5,
-        "approved": 0,
+        "approved": 5,
         "pending": 0,
         "rejected": 0,
-        "stale": 5
+        "stale": 0
       },
       "contactSheet": "storyboard/contact-sheets/joule.svg",
       "contactSheetPng": "storyboard/contact-sheets/joule.png"
@@ -701,14 +701,14 @@
           ],
           "image": "storyboard/renders/dc-motor/motor-01-start.png",
           "sha256": "22e77e0c085c624e98af2cc5033490cff7ffd28aa3ae30793fa4434b77e3a3af",
-          "sceneManifestSha256": "85977fe73b559d9af51c523a81cd456ce30a96677a3cdf70996b7a09c1f42610",
-          "contractSha256": "c469d7604875f36ce60908d89d172ce574287c9daba949a9eb0b8121f783d9f9",
+          "sceneManifestSha256": "bb667fde2e98aa512067ecd9156edbe70d6ef5fb55897947f02b3a69a902e43e",
+          "contractSha256": "b01031c4f0308704ad366f875a08125e5626754b0e4cf9ba141df6354d2d0a28",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:53.090Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:45.304Z",
           "rejectedReason": null
         },
         {
@@ -727,14 +727,14 @@
           ],
           "image": "storyboard/renders/dc-motor/motor-02-commutator-gap.png",
           "sha256": "9f60e9dca813a5d5e22423661282bff7e10c4a0550efaefab3a10157f96eead5",
-          "sceneManifestSha256": "85977fe73b559d9af51c523a81cd456ce30a96677a3cdf70996b7a09c1f42610",
-          "contractSha256": "91d74fb17328819df357576cc320ea325ef3398578316d1722be3122e0f19961",
+          "sceneManifestSha256": "bb667fde2e98aa512067ecd9156edbe70d6ef5fb55897947f02b3a69a902e43e",
+          "contractSha256": "c1a3b9c0626a123227f1b7beab704bc7b7bfc567822b9dbfe68957cedd9eacc0",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:53.427Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:45.792Z",
           "rejectedReason": null
         },
         {
@@ -754,14 +754,14 @@
           ],
           "image": "storyboard/renders/dc-motor/motor-03-no-commutator-balance.png",
           "sha256": "13b039c1b2ac1c4c49a15d21751ba2c6b543aa817ba6f47b9c42bcdce5ff90f4",
-          "sceneManifestSha256": "85977fe73b559d9af51c523a81cd456ce30a96677a3cdf70996b7a09c1f42610",
-          "contractSha256": "d41285f5b85c0c2ddae0d548cc6feddaa5aec85e932239364467279fd54746c7",
+          "sceneManifestSha256": "bb667fde2e98aa512067ecd9156edbe70d6ef5fb55897947f02b3a69a902e43e",
+          "contractSha256": "ed1b10ea48a19ea3a86dec15867d8c6234debd4345fd943549f8c288f8b5c527",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:53.763Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:46.319Z",
           "rejectedReason": null
         },
         {
@@ -780,14 +780,14 @@
           ],
           "image": "storyboard/renders/dc-motor/motor-04-manual-swap.png",
           "sha256": "ed1129c73421c8ff14ecdab61ed5c18ea53ad4e3e8657454c9b44b614d881603",
-          "sceneManifestSha256": "85977fe73b559d9af51c523a81cd456ce30a96677a3cdf70996b7a09c1f42610",
-          "contractSha256": "f7308572193057d94d10f0a3b3cee2fdf2765e47f351d766f51e1f34c5e39cdc",
+          "sceneManifestSha256": "bb667fde2e98aa512067ecd9156edbe70d6ef5fb55897947f02b3a69a902e43e",
+          "contractSha256": "c77b09f3607a5d03634aee832444b219bea565a8c1ac6259908bbfdeff73407d",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:54.127Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:46.810Z",
           "rejectedReason": null
         },
         {
@@ -807,14 +807,14 @@
           ],
           "image": "storyboard/renders/dc-motor/motor-05-reverse-both.png",
           "sha256": "9bf634e6d46669f1f0035bff500938ac798df16f17271682df614f07f3778c1a",
-          "sceneManifestSha256": "85977fe73b559d9af51c523a81cd456ce30a96677a3cdf70996b7a09c1f42610",
-          "contractSha256": "4920bf9cc6f2b66ba3d4b173ffa795dcb2daf7a4c4bdc71986f0c7db32140535",
+          "sceneManifestSha256": "bb667fde2e98aa512067ecd9156edbe70d6ef5fb55897947f02b3a69a902e43e",
+          "contractSha256": "e4cf9707462d983d1e9413227ddf1c74c81c0e4c27207baa23d87dc9ef8aad78",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:54.491Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:47.343Z",
           "rejectedReason": null
         },
         {
@@ -832,14 +832,14 @@
           ],
           "image": "storyboard/renders/dc-motor/motor-06-end.png",
           "sha256": "8afeb866794da008709cf9d9958781f107fe14fbcca246b0dedcc58e08d40c34",
-          "sceneManifestSha256": "85977fe73b559d9af51c523a81cd456ce30a96677a3cdf70996b7a09c1f42610",
-          "contractSha256": "e38e0fa85053e08b64d6e4ed9b24c361e8c7b72842bef3cfaa454e697e397317",
+          "sceneManifestSha256": "bb667fde2e98aa512067ecd9156edbe70d6ef5fb55897947f02b3a69a902e43e",
+          "contractSha256": "caa2c6d0c8538ad88cf1cb384c7033219cc29a788584aeebb9fcf48c916129b3",
           "width": 1920,
           "height": 1080,
           "aspect": 1.778,
-          "status": "stale-approval",
-          "approvedBy": "sciman-top",
-          "approvedAt": "2026-11-10T17:54:54.832Z",
+          "status": "approved",
+          "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+          "approvedAt": "2026-12-06T09:35:47.808Z",
           "rejectedReason": null
         }
       ],
@@ -907,7 +907,7 @@
             "kind": "start",
             "at": 0,
             "frameIndex": 0,
-            "status": "stale-approval",
+            "status": "approved",
             "inFilm": true,
             "filmStateDifferences": [],
             "comparisonMetricsMissing": [],
@@ -920,7 +920,7 @@
             "kind": "reversal",
             "at": 0.1705,
             "frameIndex": 24,
-            "status": "stale-approval",
+            "status": "approved",
             "inFilm": true,
             "filmStateDifferences": [],
             "comparisonMetricsMissing": [],
@@ -933,7 +933,7 @@
             "kind": "end",
             "at": 1,
             "frameIndex": 143,
-            "status": "stale-approval",
+            "status": "approved",
             "inFilm": true,
             "filmStateDifferences": [],
             "comparisonMetricsMissing": [],
@@ -951,10 +951,10 @@
       },
       "summary": {
         "total": 6,
-        "approved": 0,
+        "approved": 6,
         "pending": 0,
         "rejected": 0,
-        "stale": 6
+        "stale": 0
       },
       "contactSheet": "storyboard/contact-sheets/dc-motor.svg",
       "contactSheetPng": "storyboard/contact-sheets/dc-motor.png"

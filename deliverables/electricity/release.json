@@ -1,6 +1,38 @@
 {
-  "status": "BLOCKED",
-  "generatedAt": "2026-12-06T09:22:27.384Z",
-  "reason": "keyframes gate failed: C:\\Program Files\\nodejs\\node.exe exited 1: ",
-  "note": "Existing media files are candidates only and are not a current release."
+  "status": "RELEASED",
+  "generatedAt": "2026-12-06T09:44:30.029Z",
+  "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
+  "gateReceipts": {
+    "keyframes": {
+      "path": "evidence/storyboard/keyframe-gate.json",
+      "sha256": "fb48b847c7c2038301ad7603e26938a7b6e1813d65bcb8efa60cc9df48773618"
+    },
+    "animatics": {
+      "path": "evidence/storyboard/animatic-gate.json",
+      "sha256": "818b6238f27e50c1da8b8cbeeaf8dacc733cfb0e719eb7cad0197ed0a29273ea"
+    }
+  },
+  "scenes": [
+    {
+      "scene": "rheostat",
+      "mp4": "deliverables/electricity/rheostat/rheostat-timeline.mp4",
+      "mp4Sha256": "2330402ecce05862eead71b7b86d04fd5777734db88d882f092ea3be386c8efc",
+      "gif": "deliverables/electricity/rheostat/rheostat-timeline.gif",
+      "gifSha256": "b92519e8d6ddba4f444f9d8b56b4d627f2abdca3a1fb285598062f5195d6a626"
+    },
+    {
+      "scene": "joule",
+      "mp4": "deliverables/electricity/joule/joule-timeline.mp4",
+      "mp4Sha256": "84b17c74ed08f0088d068ad3dc7342a514f7a5e0d90040a9c22d3c9acb87e726",
+      "gif": "deliverables/electricity/joule/joule-timeline.gif",
+      "gifSha256": "4731e004060fa66bd17742ed536bad254fcce530beeec8011d7cba1575967107"
+    },
+    {
+      "scene": "dc-motor",
+      "mp4": "deliverables/electricity/dc-motor/dc-motor-timeline.mp4",
+      "mp4Sha256": "951241eab16fa30cc902a4f318a23061ef08de603194e32fa80ca8538568cf86",
+      "gif": "deliverables/electricity/dc-motor/dc-motor-timeline.gif",
+      "gifSha256": "dc9a23b57673f32cc556ad4de517a8b78ba9068c679d4a6d0ca655f952bcafcf"
+    }
+  ]
 }

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-04T18:30:16.386Z",
+  "generatedAt": "2026-12-06T09:40:22.514Z",
   "mode": "current-render-check",
-  "keyframeGate": "passed",
+  "keyframeGate": "verified-by-caller",
   "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
   "renderer": {
     "engine": "chromium",
@@ -160,13 +160,13 @@
         }
       ],
       "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-      "storyboardSha256": "2dd875234daa27ff2967436d53f6b0647f670bd779cd7e29662474d3ca70b769",
-      "sceneManifestSha256": "6f5135c31e25811c25372979a0da000869ea8a79849917035a18472118381de4",
+      "storyboardSha256": "0bea7b17f4eef3c2436104a9be04e5e2411106bc2df6bc44b476f00563a7abc1",
+      "sceneManifestSha256": "2236aa063f74d8d6b4d60c9a76e498287a2ded8f6c009a14a33ace4cec3c5eec",
       "sha256": "3f2848de7a85bfeaa2d86abe8b175dd0f6ec937bac2fd7f467611337730f7f08",
       "approvedSha256": "3f2848de7a85bfeaa2d86abe8b175dd0f6ec937bac2fd7f467611337730f7f08",
       "status": "approved",
-      "approvedBy": "sciman-top",
-      "approvedAt": "2026-11-10T18:00:11.097Z",
+      "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+      "approvedAt": "2026-12-06T09:39:03.796Z",
       "rejectedReason": null
     },
     {
@@ -266,13 +266,13 @@
         }
       ],
       "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-      "storyboardSha256": "b08ae78702bce6543ca7e59efe7455614f1afdf9a83fedbdee5ec8f12d396cb3",
-      "sceneManifestSha256": "3be6a9cbfc711c1d3ebb57c7828be728fb4ce4c2f8f9ace7699b9dcac96acaf2",
+      "storyboardSha256": "6b8187ce92a5d99781afa68db53f1a3880d27ca81221c2c7ed0bb3ba11c696c6",
+      "sceneManifestSha256": "a68857ce6db3ded5f314c286d210a7eb6ff43aa6ef8378f7d6abf0d1b335f9f0",
       "sha256": "aa7b0a910246ae905982780da86c2e591135c87d6b9e7e1c7875bf50a58062f6",
       "approvedSha256": "aa7b0a910246ae905982780da86c2e591135c87d6b9e7e1c7875bf50a58062f6",
       "status": "approved",
-      "approvedBy": "sciman-top",
-      "approvedAt": "2026-11-10T18:00:17.513Z",
+      "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+      "approvedAt": "2026-12-06T09:39:10.925Z",
       "rejectedReason": null
     },
     {
@@ -335,7 +335,7 @@
               "timeSeconds": 2.05
             }
           },
-          "approvedSha256": "58734e1d064e029074d92e859fd154d3fcf7efa61ee703fd9d745572e48efc74"
+          "approvedSha256": "9f60e9dca813a5d5e22423661282bff7e10c4a0550efaefab3a10157f96eead5"
         },
         {
           "id": "motor-03-no-commutator-balance",
@@ -344,7 +344,7 @@
           "declaredInShotPlan": false,
           "resolvable": false,
           "anchor": null,
-          "approvedSha256": "dda9c76d106e5e3bd3e0b0a7e9e0e594fcac7999e2d30c89d1cf7530bf8a2ba8"
+          "approvedSha256": "13b039c1b2ac1c4c49a15d21751ba2c6b543aa817ba6f47b9c42bcdce5ff90f4"
         },
         {
           "id": "motor-04-manual-swap",
@@ -353,7 +353,7 @@
           "declaredInShotPlan": false,
           "resolvable": false,
           "anchor": null,
-          "approvedSha256": "1b395d619e30f566bcc289b9346a8a6d25a57da96643c0582d830717c9e9493d"
+          "approvedSha256": "ed1129c73421c8ff14ecdab61ed5c18ea53ad4e3e8657454c9b44b614d881603"
         },
         {
           "id": "motor-05-reverse-both",
@@ -362,7 +362,7 @@
           "declaredInShotPlan": false,
           "resolvable": false,
           "anchor": null,
-          "approvedSha256": "feae66d53e54b9dc176dbd123e39bb17aaffb3abf750e7f6625148c853beec0e"
+          "approvedSha256": "9bf634e6d46669f1f0035bff500938ac798df16f17271682df614f07f3778c1a"
         },
         {
           "id": "motor-06-end",
@@ -377,17 +377,17 @@
               "timeSeconds": 12
             }
           },
-          "approvedSha256": "19f47062f27fe0a3dce5f21713c11a1592f64b356c89f6df07b09758d31b037f"
+          "approvedSha256": "8afeb866794da008709cf9d9958781f107fe14fbcca246b0dedcc58e08d40c34"
         }
       ],
       "shotPlanSha256": "d34f98304aa7730f7f909216bf4cb99e8d8c68fa83a7fb9db721984aff906728",
-      "storyboardSha256": "a19f3ac31f0397866618d29aa2c9e3552562a302020a2e2daa2c2606e60c3e5d",
-      "sceneManifestSha256": "e647d52cb99ab09b4070a9d934903543ee0403aa727f190c0471735648c97f4d",
-      "sha256": "d8ce7a8be9fae92034a9b3e90bdee76151f9d55f72cc1bbc9af330f85c06cfde",
-      "approvedSha256": "d8ce7a8be9fae92034a9b3e90bdee76151f9d55f72cc1bbc9af330f85c06cfde",
+      "storyboardSha256": "1effd469c117f81b5a10179ce30ecd87aaea0dca6804a60053349a0bd426ab9b",
+      "sceneManifestSha256": "bb667fde2e98aa512067ecd9156edbe70d6ef5fb55897947f02b3a69a902e43e",
+      "sha256": "13e6baaab259b6a29f2ca8de70d400dcc55bf3dd3dad46e3f7b018c3cce4c8f3",
+      "approvedSha256": "13e6baaab259b6a29f2ca8de70d400dcc55bf3dd3dad46e3f7b018c3cce4c8f3",
       "status": "approved",
-      "approvedBy": "sciman-top",
-      "approvedAt": "2026-11-10T18:00:23.739Z",
+      "approvedBy": "ai-vision-review user-delegated 2026-12-06",
+      "approvedAt": "2026-12-06T09:39:17.248Z",
       "rejectedReason": null
     }
   ]

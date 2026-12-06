@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.4 — 2026-12-06 · 二轮审计收口：矛盾修复、媒体证据链重批核清与 0.9.3 残留入库
+
+- **文档矛盾与引用失真修复（三路只读审计 + 逐项亲核）**：`tasks/T12` 冻结基准哈希 `9D266797…` 改指真实载体 `references/legacy/`（合集文件现哈希 `4cfbb798…`，改述为 V3 同源构建产物）；`docs/07` 专项授权登记更新为 `references/legacy/` 现路径（保留 2026-12-04 登记时点括注），并统一四处 `assets/SOURCES.md` 旧口径为 `THIRD_PARTY_NOTICES.md` 唯一登记载体、技能附文路径补全防与根 `references/` 混淆；`docs/02` 目录树补 `src/lookdev/`、`tools/lookdev/` 与 ADR-050 模块；`docs/09` ADR-041 补 `build:offline` 收口注记；`.gitignore` 两处过时注释更正；`.antigravityignore` 补三个守卫模式（`deliverables/qa/`、`deliverables/releases/*/`、`.dsh-acl-recovery/`）并声明以 `.gitignore` 为准。
+- **0.9.3 后未提交收尾入库**：`labAudio.ts` 微音效试点下线的文档/技能同步（ADR-050 修订口径：评估后取消，声学专项按需重评）；`eslint.config.js` flat config 重复 `no-restricted-imports` 块按层去重（ESLint 覆盖语义下重复块会相互抵消）；`knip.json` 补登 `cinema:*`/`optimize:model:v3` 入口；`export:media`/`storyboard:render`/`storyboard:animatic` 系列与 `verify:lesson:rheostat` 去 `npm run build` 间接层，改 `tsc -b && vite build` 直连。
+- **媒体证据链重批核清（fail-closed 闭环）**：`export:media` 判定 21/21 关键帧 `stale-approval`（dd3ba6c 三课运动改动后未重批，旧 `release.json` 声明的 gate 哈希与磁盘失配）→ 按制作主链重拍（重拍与已审 Contact Sheet 逐字节一致，确定性得证）→ **作者书面授权下 AI 视觉代审**：三张 Contact Sheet 与三张胶片带逐帧复审（变阻器 p=1%→100% 红段单调生长、焦耳热三段斜率 2 W→8 W→16 W 精确吻合 I²/R 倍增且 8+32+64=104 J、电动机 ω 上升与换向死区减速凹陷符合动力学）→ 21 帧与 3 Animatic 重批（批准记录 `--by` 如实标注 AI 代审身份，可随时 `reject`/`revoke` 重批）→ `export:media` 恢复 `RELEASED`，两份 gate 回执哈希（`fb48b847…`/`818b6238…`）与 `release.json` 声明逐字节闭环，rheostat MP4 与上一 RELEASED 版逐字节一致（确定性重编码）。`tools/lookdev/capture-v3-modes.mjs` 同步 dd3ba6c 精简后的按钮文案（`下一步`/`播放`/`暂停`/`显示有效电阻`），六模式 file:// 零外网实测恢复可用。
+- **文档状态同步**：`tasks/T12` S4 失配警示核清、STATUS 更新（余项仅 C3/C4 真机实测）；`docs/06` T12 行同步。
+- **验证（改动后全量实测）**：`lint` 0、`typecheck` 0、`test` 284/284（28 文件）、`deadcode` 0、`verify:integrity`（49/49）、`test:e2e` 11/11（31.8 s）、`export:media` `RELEASED` + 哈希闭环、`verify:lesson:rheostat` 整链 exit 0（`validate:model:v3` → `tsc -b` → 离线三课构建 → 合集壳 → 六模式实测，零外部请求）。
+
 ## 0.9.3 — 2026-12-06 · ADR-044~049 收口与全仓冗余清理、契约对齐
 
 - **前期演进补记（ADR-044~049，详述见 `docs/09`）**：离线交付收口至统一离线合集 `deliverables/PhysicsVizLab合集/`（轻量按需目录壳 `index.html` + 16:9 极简独立单课 HTML）与三层基线自动归档（`_external/versions/`）；《滑动变阻器》完成 T12 S1–S3 整杆工业级 V3 重构并切换为仓内同源构建；《焦耳定律》单课切为二维德鲁德散射 `P=I²R` 与圆柱截面积联动；《直流电动机》单课拆出实时连续动力学 `MotorLiveCanvas`；三课统一落地按需「原理与模型说明」弹窗、GB/T 3100–3102 国标物理排版（`PhysMath` / `canvasMathFont`）与确定性动画立项 5 步定型规范。
