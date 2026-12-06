@@ -4,6 +4,7 @@ import {
   CylinderGeometry,
   Group,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   TubeGeometry,
   Vector3,
@@ -31,22 +32,39 @@ export function createExternalLeadsSystem(): ExternalLeadsSystem {
   const root = new Group();
   root.name = 'ExternalLeadsSystem_V3';
 
-  const wireMat = new MeshStandardMaterial({
+  // Silicone-insulated laboratory test lead with soft clearcoat sheen
+  const wireMat = new MeshPhysicalMaterial({
     color: 0x0ea5e9,
-    emissive: 0x0284c7,
-    emissiveIntensity: 0.55,
-    roughness: 0.30,
-    metalness: 0.15,
+    emissive: 0x0369a1,
+    emissiveIntensity: 0.42,
+    roughness: 0.28,
+    metalness: 0.08,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.24,
   });
-  const arrowMat = new MeshStandardMaterial({
-    color: 0xff0055,
-    emissive: 0xff0055,
-    emissiveIntensity: 0.95,
-    roughness: 0.25,
-    metalness: 0.1,
+  // Crisp high-contrast directional current cone with satin enamel finish
+  const arrowMat = new MeshPhysicalMaterial({
+    color: 0xff1e56,
+    emissive: 0xe11d48,
+    emissiveIntensity: 0.85,
+    roughness: 0.22,
+    metalness: 0.12,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.16,
   });
-  const plugBootMat = new MeshStandardMaterial({ color: 0x111827, roughness: 0.45, metalness: 0.1 });
-  const plugBrassMat = new MeshStandardMaterial({ color: 0xd4af37, roughness: 0.22, metalness: 0.92 });
+  const plugBootMat = new MeshPhysicalMaterial({
+    color: 0x111827,
+    roughness: 0.42,
+    metalness: 0.08,
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.35,
+  });
+  const plugBrassMat = new MeshStandardMaterial({
+    color: 0xe0b94a,
+    roughness: 0.20,
+    metalness: 0.94,
+    envMapIntensity: 1.35,
+  });
 
   const abTermX = v3Spec.length / 2 + 0.14;
   const defs: Record<TerminalId, [Vector3, Vector3, Vector3, Vector3]> = {

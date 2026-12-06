@@ -64,15 +64,17 @@ export function createTeachingStudioEnv(renderer: WebGLRenderer): StudioEnvHandl
   materials.push(shellMat);
 
   // 1. Overhead primary warm-white softbox ribbon (gives crisp highlight along rod & porcelain)
-  addPanel(14, 4.5, 0xfff8ec, 3.1, [0, 7.6, 1.5], [Math.PI / 2, 0, 0]);
+  addPanel(16, 4.8, 0xfff8ec, 3.35, [0, 7.6, 1.8], [Math.PI / 2, 0, 0]);
   // 2. Front-upper fill strip (illuminates front coil turns & 20Ω 2A nameplate)
-  addPanel(11, 2.8, 0xe8f3ff, 1.65, [0, 3.8, 10.5], [Math.PI * 0.14, Math.PI, 0]);
+  addPanel(12, 3.0, 0xeef6ff, 1.85, [0, 3.6, 10.5], [Math.PI * 0.14, Math.PI, 0]);
+  // 2b. Subtle front-lower warm reflector card (brings out brass binding posts A/B & lower coil contour)
+  addPanel(10, 2.2, 0xffedd5, 1.25, [0, -2.6, 9.8], [-Math.PI * 0.14, Math.PI, 0]);
   // 3. Left cool rim softbox (sculpts cast-iron brackets & brass terminal chamfers)
-  addPanel(5.5, 8.0, 0xbae6fd, 1.85, [-11.5, 2.2, 2.5], [0, Math.PI / 2, 0]);
+  addPanel(5.8, 8.2, 0xbae6fd, 2.05, [-11.5, 2.2, 2.5], [0, Math.PI / 2, 0]);
   // 4. Right warm-neutral key-side bounce
-  addPanel(5.5, 8.0, 0xfef3c7, 1.55, [11.5, 2.6, 3.0], [0, -Math.PI / 2, 0]);
+  addPanel(5.8, 8.2, 0xfef3c7, 1.75, [11.5, 2.6, 3.0], [0, -Math.PI / 2, 0]);
   // 5. Rear rim accent for silhouette separation on dark classroom screens
-  addPanel(12, 3.2, 0x7dd3fc, 1.45, [0, 3.5, -11.2], [0, 0, 0]);
+  addPanel(13, 3.4, 0x7dd3fc, 1.60, [0, 3.5, -11.2], [0, 0, 0]);
   // 6. Dark matte lab bench reflection floor (prevents unnatural bright under-reflections)
   addPanel(24, 24, 0x08101e, 1.0, [0, -7.8, 0], [-Math.PI / 2, 0, 0]);
 
@@ -86,6 +88,57 @@ export function createTeachingStudioEnv(renderer: WebGLRenderer): StudioEnvHandl
     texture: envTarget.texture,
     dispose: () => {
       envTarget.dispose();
+    },
+  };
+}
+
+/**
+ * Create a zero-cost tabletop studio cyclorama gradient backdrop texture
+ * (soft overhead spotlight pool + subtle photographic vignette + satin horizon),
+ * replacing flat single-colour WebGL clears without extra geometry passes.
+ */
+export function createStudioBackdropTexture(): StudioEnvHandle {
+  const w = 512;
+  const h = 288;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  if (ctx) {
+    // Deep photographic navy base with subtle vertical bench-to-sky studio gradient
+    const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+    baseGrad.addColorStop(0, '#07101e');
+    baseGrad.addColorStop(0.54, '#0c1a30');
+    baseGrad.addColorStop(0.70, '#0e203b');
+    baseGrad.addColorStop(1, '#081222');
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Soft central studio spotlight bloom behind the apparatus
+    const spotGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 12, w * 0.5, h * 0.48, w * 0.52);
+    spotGrad.addColorStop(0, 'rgba(56, 130, 210, 0.18)');
+    spotGrad.addColorStop(0.45, 'rgba(30, 74, 130, 0.08)');
+    spotGrad.addColorStop(1, 'rgba(5, 11, 22, 0)');
+    ctx.fillStyle = spotGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle edge vignette to focus eye onto the physics apparatus
+    const vigGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.28, w * 0.5, h * 0.5, w * 0.66);
+    vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vigGrad.addColorStop(1, 'rgba(2, 6, 14, 0.48)');
+    ctx.fillStyle = vigGrad;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.needsUpdate = true;
+
+  return {
+    texture,
+    dispose: () => {
+      texture.dispose();
     },
   };
 }
@@ -126,17 +179,18 @@ export function createLabBenchContactShadow(options: ContactShadowOptions): Cont
   if (ctx) {
     ctx.clearRect(0, 0, texW, texH);
 
-    // 1. Subtle cool lab-bench ambient bounce rim (very faint grounding cue)
+    // 1. Subtle satin lab-bench light pool + horizon sheen (grounds apparatus like real tabletop photography)
     ctx.save();
     ctx.translate(texW * 0.5, texH * 0.5);
-    ctx.scale(1, 0.52);
-    const benchGrad = ctx.createRadialGradient(0, 0, texW * 0.12, 0, 0, texW * 0.48);
-    benchGrad.addColorStop(0, 'rgba(56, 189, 248, 0.08)');
-    benchGrad.addColorStop(0.55, 'rgba(15, 31, 56, 0.06)');
+    ctx.scale(1, 0.54);
+    const benchGrad = ctx.createRadialGradient(0, 0, texW * 0.08, 0, 0, texW * 0.49);
+    benchGrad.addColorStop(0, 'rgba(96, 165, 250, 0.16)');
+    benchGrad.addColorStop(0.42, 'rgba(56, 130, 210, 0.09)');
+    benchGrad.addColorStop(0.72, 'rgba(15, 31, 56, 0.04)');
     benchGrad.addColorStop(1, 'rgba(10, 21, 38, 0)');
     ctx.fillStyle = benchGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, texW * 0.48, 0, Math.PI * 2);
+    ctx.arc(0, 0, texW * 0.49, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -144,13 +198,13 @@ export function createLabBenchContactShadow(options: ContactShadowOptions): Cont
     ctx.save();
     ctx.translate(texW * 0.5, texH * 0.5);
     ctx.scale(1, 0.42);
-    const bodyGrad = ctx.createRadialGradient(0, 0, texW * 0.04, 0, 0, texW * 0.38);
-    bodyGrad.addColorStop(0, 'rgba(2, 6, 16, 0.58)');
-    bodyGrad.addColorStop(0.55, 'rgba(2, 6, 16, 0.30)');
+    const bodyGrad = ctx.createRadialGradient(0, 0, texW * 0.04, 0, 0, texW * 0.39);
+    bodyGrad.addColorStop(0, 'rgba(1, 4, 12, 0.68)');
+    bodyGrad.addColorStop(0.55, 'rgba(2, 6, 16, 0.34)');
     bodyGrad.addColorStop(1, 'rgba(2, 6, 16, 0)');
     ctx.fillStyle = bodyGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, texW * 0.38, 0, Math.PI * 2);
+    ctx.arc(0, 0, texW * 0.39, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -159,14 +213,14 @@ export function createLabBenchContactShadow(options: ContactShadowOptions): Cont
     for (const sign of [-1, 1]) {
       ctx.save();
       ctx.translate(texW * (0.5 + sign * footRatio), texH * 0.52);
-      ctx.scale(0.65, 0.95);
-      const footGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, 74);
-      footGrad.addColorStop(0, 'rgba(1, 4, 12, 0.84)');
-      footGrad.addColorStop(0.42, 'rgba(2, 6, 16, 0.48)');
+      ctx.scale(0.68, 0.96);
+      const footGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, 78);
+      footGrad.addColorStop(0, 'rgba(1, 3, 10, 0.90)');
+      footGrad.addColorStop(0.44, 'rgba(2, 6, 16, 0.52)');
       footGrad.addColorStop(1, 'rgba(2, 6, 16, 0)');
       ctx.fillStyle = footGrad;
       ctx.beginPath();
-      ctx.arc(0, 0, 74, 0, Math.PI * 2);
+      ctx.arc(0, 0, 78, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

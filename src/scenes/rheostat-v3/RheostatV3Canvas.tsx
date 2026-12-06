@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   BoxGeometry,
-  Color,
   DirectionalLight,
   HemisphereLight,
   Mesh,
@@ -16,6 +15,7 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
+  type Color,
   type Object3D,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -33,6 +33,7 @@ import {
 } from '../../render/qualityGovernor';
 import {
   createLabBenchContactShadow,
+  createStudioBackdropTexture,
   createTeachingStudioEnv,
   tunePhysicalLabMaterials,
 } from '../../render/studioLookDev';
@@ -252,7 +253,8 @@ export function RheostatV3Canvas(props: Props) {
     host.replaceChildren(canvas);
 
     const scene = new Scene();
-    scene.background = new Color(0x0a1526);
+    const studioBackdrop = createStudioBackdropTexture();
+    scene.background = studioBackdrop.texture;
 
     const camera = new PerspectiveCamera(34, initW / initH, 0.1, 100);
     camera.position.set(...DEFAULT_VIEW.pos);
@@ -264,25 +266,27 @@ export function RheostatV3Canvas(props: Props) {
     controls.target.set(...DEFAULT_VIEW.target);
     controls.update();
 
-    const hemi = new HemisphereLight(0xe0f2fe, 0x0f172a, 0.68);
-    const key = new DirectionalLight(0xfffaf0, 1.72);
-    key.position.set(5.2, 7.5, 6.8);
-    const fill = new DirectionalLight(0x93c5fd, 0.62);
+    const hemi = new HemisphereLight(0xe0f2fe, 0x0f172a, 0.72);
+    const key = new DirectionalLight(0xfffaf0, 1.82);
+    key.position.set(5.2, 7.8, 6.8);
+    const fill = new DirectionalLight(0x93c5fd, 0.68);
     fill.position.set(-6.0, 3.2, 3.5);
-    const rim = new DirectionalLight(0xe0f2fe, 0.78);
-    rim.position.set(0.5, 4.2, -7.0);
-    scene.add(hemi, key, fill, rim);
+    const frontBrassFill = new DirectionalLight(0xffeed8, 0.58);
+    frontBrassFill.position.set(0.0, -1.6, 8.5);
+    const rim = new DirectionalLight(0xe0f2fe, 0.86);
+    rim.position.set(0.5, 4.4, -7.2);
+    scene.add(hemi, key, fill, frontBrassFill, rim);
 
     const studioEnv = createTeachingStudioEnv(renderer);
     scene.environment = studioEnv.texture;
     scene.environmentIntensity = BASE_ENV_INTENSITY;
 
     const contactShadow = createLabBenchContactShadow({
-      width: 11.4,
-      depth: 5.4,
+      width: 12.2,
+      depth: 6.0,
       y: v3Spec.footBottomY - 0.01,
-      footSpanRatio: 0.30,
-      opacity: 0.80,
+      footSpanRatio: 0.285,
+      opacity: 0.86,
     });
     scene.add(contactShadow.mesh);
 
@@ -906,6 +910,7 @@ export function RheostatV3Canvas(props: Props) {
       if (runtime.model) disposeObject(runtime.model);
       disposeObject(runner.root);
       contactShadow.dispose();
+      studioBackdrop.dispose();
       studioEnv.dispose();
       renderer.dispose();
       runtimeRef.current = null;

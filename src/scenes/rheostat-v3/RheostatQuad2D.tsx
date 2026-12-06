@@ -6,6 +6,7 @@ import {
   drawRealisticBulb,
   drawRealisticSwitch,
 } from '../../render/circuit2d/components';
+import { computeCappedPixelRatio } from '../../render/qualityGovernor';
 import {
   EQUIV_QUAD_CODES,
   FOUR_CONN_QUAD_CODES,
@@ -495,7 +496,7 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
     const rect = canvas.getBoundingClientRect();
     const cssW = Math.max(320, Math.round(rect.width));
     const cssH = Math.max(240, Math.round(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = computeCappedPixelRatio(cssH, window.devicePixelRatio || 1, 'balanced');
 
     if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
       canvas.width = Math.round(cssW * dpr);

@@ -31,15 +31,98 @@ type CachedIonSprite = {
   glowHalf: number;
 };
 
+type CachedStaticAssets = {
+  backdrop: HTMLCanvasElement;
+  electronCanvas: HTMLCanvasElement;
+  electronHalf: number;
+  tracerCanvas: HTMLCanvasElement;
+  tracerHalf: number;
+};
+
 const SPRITE_OVERSAMPLE = 2;
+
+/**
+ * Pre-render static laboratory dark-field microscope backdrop & HDR electron
+ * sprites once per mount so per-frame animation incurs zero gradient allocation.
+ */
+function buildStaticAssets(): CachedStaticAssets {
+  // 1. Dark-field optical microscope backdrop with subtle vignette & faint measurement grid
+  const backdrop = document.createElement('canvas');
+  backdrop.width = DRUDE_LOGICAL_WIDTH;
+  backdrop.height = DRUDE_LOGICAL_HEIGHT;
+  const bctx = backdrop.getContext('2d');
+  if (bctx) {
+    const bgGrad = bctx.createRadialGradient(
+      DRUDE_LOGICAL_WIDTH * 0.5,
+      DRUDE_LOGICAL_HEIGHT * 0.5,
+      80,
+      DRUDE_LOGICAL_WIDTH * 0.5,
+      DRUDE_LOGICAL_HEIGHT * 0.5,
+      DRUDE_LOGICAL_WIDTH * 0.68,
+    );
+    bgGrad.addColorStop(0, '#0a1628');
+    bgGrad.addColorStop(0.58, COLORS.drudeBg);
+    bgGrad.addColorStop(1, '#02050b');
+    bctx.fillStyle = bgGrad;
+    bctx.fillRect(0, 0, DRUDE_LOGICAL_WIDTH, DRUDE_LOGICAL_HEIGHT);
+
+    // Subtle precision optical-bench grid outside & behind chamber
+    bctx.strokeStyle = 'rgba(148, 163, 184, 0.035)';
+    bctx.lineWidth = 1;
+    bctx.beginPath();
+    for (let x = 80; x < DRUDE_LOGICAL_WIDTH; x += 80) {
+      bctx.moveTo(x + 0.5, 0);
+      bctx.lineTo(x + 0.5, DRUDE_LOGICAL_HEIGHT);
+    }
+    for (let y = 80; y < DRUDE_LOGICAL_HEIGHT; y += 80) {
+      bctx.moveTo(0, y + 0.5);
+      bctx.lineTo(DRUDE_LOGICAL_WIDTH, y + 0.5);
+    }
+    bctx.stroke();
+  }
+
+  // 2. HDR free-electron sprite (soft cyan bloom + crisp white core)
+  const makeParticleSprite = (radius: number, haloColor: string, coreRatio: number) => {
+    const half = Math.ceil(radius + 3);
+    const canvas = document.createElement('canvas');
+    canvas.width = half * 2 * SPRITE_OVERSAMPLE;
+    canvas.height = half * 2 * SPRITE_OVERSAMPLE;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.scale(SPRITE_OVERSAMPLE, SPRITE_OVERSAMPLE);
+      const grad = ctx.createRadialGradient(half, half, radius * 0.05, half, half, radius);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      grad.addColorStop(coreRatio, 'rgba(255, 255, 255, 0.92)');
+      grad.addColorStop(coreRatio + 0.22, rgba(haloColor, 0.65));
+      grad.addColorStop(0.72, rgba(haloColor, 0.22));
+      grad.addColorStop(1, rgba(haloColor, 0));
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(half, half, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return { canvas, half };
+  };
+
+  const electron = makeParticleSprite(DRUDE_ELECTRON_RADIUS * 2.1, COLORS.drudeElectron, 0.26);
+  const tracer = makeParticleSprite(DRUDE_ELECTRON_RADIUS * 2.85, COLORS.drudeTracer, 0.30);
+
+  return {
+    backdrop,
+    electronCanvas: electron.canvas,
+    electronHalf: electron.half,
+    tracerCanvas: tracer.canvas,
+    tracerHalf: tracer.half,
+  };
+}
 
 function buildIonSprites(heatBucket: number, radiusKey: number): CachedIonSprite {
   const heat = heatBucket / 48;
   const radius = radiusKey * 0.5;
   const palette = drudeIonPalette(heat);
 
-  // 1. Pre-rendered 3D shaded ion sphere
-  const sphereHalf = Math.ceil(radius + 4);
+  // 1. Pre-rendered 3D shaded ion sphere (key specular + core + lower-right rim bounce + faint '+' etching)
+  const sphereHalf = Math.ceil(radius + 5);
   const sphereCanvas = document.createElement('canvas');
   sphereCanvas.width = sphereHalf * 2 * SPRITE_OVERSAMPLE;
   sphereCanvas.height = sphereHalf * 2 * SPRITE_OVERSAMPLE;
@@ -48,10 +131,12 @@ function buildIonSprites(heatBucket: number, radiusKey: number): CachedIonSprite
     sctx.scale(SPRITE_OVERSAMPLE, SPRITE_OVERSAMPLE);
     const cx = sphereHalf;
     const cy = sphereHalf;
+
+    // Primary 3D body gradient
     const grad = sctx.createRadialGradient(
       cx - radius * 0.34,
-      cy - radius * 0.34,
-      radius * 0.04,
+      cy - radius * 0.36,
+      radius * 0.05,
       cx,
       cy,
       radius,
@@ -64,18 +149,68 @@ function buildIonSprites(heatBucket: number, radiusKey: number): CachedIonSprite
     );
     grad.addColorStop(1, `rgb(${palette.dark.r}, ${palette.dark.g}, ${palette.dark.b})`);
 
-    sctx.fillStyle = grad;
+    sctx.save();
     sctx.beginPath();
     sctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    sctx.fillStyle = grad;
+    sctx.fill();
+    sctx.clip();
+
+    // Lower-right ambient bounce light (gives glass/ceramic 3D sphericity)
+    const rimGrad = sctx.createRadialGradient(
+      cx + radius * 0.46,
+      cy + radius * 0.48,
+      radius * 0.04,
+      cx + radius * 0.42,
+      cy + radius * 0.44,
+      radius * 0.72,
+    );
+    rimGrad.addColorStop(0, `rgba(${palette.highlight.r}, ${palette.highlight.g}, ${palette.highlight.b}, ${(0.28 + heat * 0.22).toFixed(3)})`);
+    rimGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    sctx.fillStyle = rimGrad;
+    sctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+    // Crisp upper-left studio specular highlight bead
+    const specGrad = sctx.createRadialGradient(
+      cx - radius * 0.36,
+      cy - radius * 0.38,
+      0.5,
+      cx - radius * 0.36,
+      cy - radius * 0.38,
+      radius * 0.34,
+    );
+    specGrad.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+    specGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.18)');
+    specGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    sctx.fillStyle = specGrad;
+    sctx.beginPath();
+    sctx.arc(cx - radius * 0.36, cy - radius * 0.38, radius * 0.34, 0, Math.PI * 2);
     sctx.fill();
 
-    sctx.strokeStyle = `rgba(${palette.highlight.r}, ${palette.highlight.g}, ${palette.highlight.b}, ${0.22 + heat * 0.25})`;
-    sctx.lineWidth = 1.6;
+    // Subtle '+' positive-ion glyph centered on sphere
+    const arm = Math.max(4, radius * 0.28);
+    sctx.strokeStyle = `rgba(255, 255, 255, ${(0.22 + heat * 0.14).toFixed(3)})`;
+    sctx.lineWidth = Math.max(1.6, radius * 0.08);
+    sctx.lineCap = 'round';
+    sctx.beginPath();
+    sctx.moveTo(cx - arm, cy);
+    sctx.lineTo(cx + arm, cy);
+    sctx.moveTo(cx, cy - arm);
+    sctx.lineTo(cx, cy + arm);
+    sctx.stroke();
+
+    sctx.restore();
+
+    // Fine Fresnel outer edge contour
+    sctx.strokeStyle = `rgba(${palette.highlight.r}, ${palette.highlight.g}, ${palette.highlight.b}, ${0.30 + heat * 0.26})`;
+    sctx.lineWidth = 1.5;
+    sctx.beginPath();
+    sctx.arc(cx, cy, radius - 0.5, 0, Math.PI * 2);
     sctx.stroke();
   }
 
-  // 2. Pre-rendered additive thermal bloom halo
-  const glowRadius = radius * (1.35 + heat * 1.65);
+  // 2. Pre-rendered additive thermal bloom halo (smooth exponential falloff)
+  const glowRadius = radius * (1.42 + heat * 1.75);
   const glowHalf = Math.ceil(glowRadius + 4);
   const glowCanvas = document.createElement('canvas');
   glowCanvas.width = glowHalf * 2 * SPRITE_OVERSAMPLE;
@@ -85,10 +220,11 @@ function buildIonSprites(heatBucket: number, radiusKey: number): CachedIonSprite
     gctx.scale(SPRITE_OVERSAMPLE, SPRITE_OVERSAMPLE);
     const cx = glowHalf;
     const cy = glowHalf;
-    const glowAlpha = 0.14 + heat * 0.56;
-    const ggrad = gctx.createRadialGradient(cx, cy, radius * 0.35, cx, cy, glowRadius);
+    const glowAlpha = 0.16 + heat * 0.58;
+    const ggrad = gctx.createRadialGradient(cx, cy, radius * 0.3, cx, cy, glowRadius);
     ggrad.addColorStop(0, `rgba(${palette.glow.r}, ${palette.glow.g}, ${palette.glow.b}, ${glowAlpha})`);
-    ggrad.addColorStop(0.55, `rgba(${palette.glow.r}, ${palette.glow.g}, ${palette.glow.b}, ${glowAlpha * 0.35})`);
+    ggrad.addColorStop(0.45, `rgba(${palette.glow.r}, ${palette.glow.g}, ${palette.glow.b}, ${glowAlpha * 0.42})`);
+    ggrad.addColorStop(0.78, `rgba(${palette.glow.r}, ${palette.glow.g}, ${palette.glow.b}, ${glowAlpha * 0.10})`);
     ggrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     gctx.fillStyle = ggrad;
     gctx.beginPath();
@@ -99,19 +235,38 @@ function buildIonSprites(heatBucket: number, radiusKey: number): CachedIonSprite
   return { heatBucket, radiusKey, sphereCanvas, glowCanvas, sphereHalf, glowHalf };
 }
 
+function drawCapsuleBadge(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  width: number,
+  height: number,
+  borderColor: string,
+) {
+  const x = centerX - width * 0.5;
+  const y = centerY - height * 0.5;
+  ctx.fillStyle = 'rgba(7, 16, 30, 0.78)';
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, height * 0.5);
+  ctx.fill();
+  ctx.stroke();
+}
+
 function drawWorld(
   context: CanvasRenderingContext2D,
   world: DrudeWorld,
   showTracer: boolean,
   spriteCache: { current: CachedIonSprite | null },
+  staticAssets: CachedStaticAssets,
 ) {
   const width = DRUDE_LOGICAL_WIDTH;
   const height = DRUDE_LOGICAL_HEIGHT;
   const heat = world.heatLevel;
 
-  // Background (dark laboratory void outside the cylindrical conductor)
-  context.fillStyle = COLORS.drudeBg;
-  context.fillRect(0, 0, width, height);
+  // Background: cached dark-field microscope backdrop
+  context.drawImage(staticAssets.backdrop, 0, 0, width, height);
 
   const innerTop = world.innerTop;
   const innerBottom = world.innerBottom;
@@ -120,63 +275,119 @@ function drawWorld(
   const bottomWallY = innerBottom;
 
   // Subtle external thermal radiation halo outside hot wire walls
-  if (heat > 0.25) {
-    const radAlpha = (heat - 0.25) * 0.22;
-    const radSpan = 90 + heat * 120;
+  if (heat > 0.20) {
+    const radAlpha = (heat - 0.20) * 0.25;
+    const radSpan = 95 + heat * 135;
     const topHalo = context.createLinearGradient(0, topWallY - radSpan, 0, topWallY);
-    topHalo.addColorStop(0, 'rgba(255, 45, 25, 0)');
-    topHalo.addColorStop(1, `rgba(255, 45, 25, ${radAlpha.toFixed(3)})`);
+    topHalo.addColorStop(0, 'rgba(255, 55, 25, 0)');
+    topHalo.addColorStop(1, `rgba(255, 55, 25, ${radAlpha.toFixed(3)})`);
     context.fillStyle = topHalo;
     context.fillRect(0, Math.max(0, topWallY - radSpan), width, radSpan);
 
     const botHalo = context.createLinearGradient(0, bottomWallY + DRUDE_WALL_HEIGHT, 0, bottomWallY + DRUDE_WALL_HEIGHT + radSpan);
-    botHalo.addColorStop(0, `rgba(255, 45, 25, ${radAlpha.toFixed(3)})`);
-    botHalo.addColorStop(1, 'rgba(255, 45, 25, 0)');
+    botHalo.addColorStop(0, `rgba(255, 55, 25, ${radAlpha.toFixed(3)})`);
+    botHalo.addColorStop(1, 'rgba(255, 55, 25, 0)');
     context.fillStyle = botHalo;
     context.fillRect(0, bottomWallY + DRUDE_WALL_HEIGHT, width, radSpan);
   }
 
-  // Conductor metallic walls (slide smoothly inward/outward as R changes cross-section S ∝ 1/R)
-  const topGrad = context.createLinearGradient(0, topWallY, 0, topWallY + DRUDE_WALL_HEIGHT);
-  topGrad.addColorStop(0, '#0f172a');
-  topGrad.addColorStop(0.32, '#475569');
-  topGrad.addColorStop(0.52, '#94a3b8');
-  topGrad.addColorStop(0.74, '#334155');
-  topGrad.addColorStop(1, '#0b1220');
-  context.fillStyle = topGrad;
-  context.fillRect(0, topWallY, width, DRUDE_WALL_HEIGHT);
+  // Precision machined metallic cylindrical walls (slide inward/outward as S ∝ 1/R)
+  const drawMetallicWall = (wallY: number, isTop: boolean) => {
+    const grad = context.createLinearGradient(0, wallY, 0, wallY + DRUDE_WALL_HEIGHT);
+    if (isTop) {
+      grad.addColorStop(0, '#0c1424');
+      grad.addColorStop(0.18, '#334155');
+      grad.addColorStop(0.42, '#94a3b8');
+      grad.addColorStop(0.50, '#e2e8f0');
+      grad.addColorStop(0.62, '#64748b');
+      grad.addColorStop(0.86, '#1e293b');
+      grad.addColorStop(1, '#09111f');
+    } else {
+      grad.addColorStop(0, '#09111f');
+      grad.addColorStop(0.14, '#1e293b');
+      grad.addColorStop(0.38, '#64748b');
+      grad.addColorStop(0.50, '#e2e8f0');
+      grad.addColorStop(0.58, '#94a3b8');
+      grad.addColorStop(0.82, '#334155');
+      grad.addColorStop(1, '#0c1424');
+    }
+    context.fillStyle = grad;
+    context.fillRect(0, wallY, width, DRUDE_WALL_HEIGHT);
 
-  const botGrad = context.createLinearGradient(0, bottomWallY, 0, bottomWallY + DRUDE_WALL_HEIGHT);
-  botGrad.addColorStop(0, '#0b1220');
-  botGrad.addColorStop(0.26, '#334155');
-  botGrad.addColorStop(0.48, '#94a3b8');
-  botGrad.addColorStop(0.68, '#475569');
-  botGrad.addColorStop(1, '#0f172a');
-  context.fillStyle = botGrad;
-  context.fillRect(0, bottomWallY, width, DRUDE_WALL_HEIGHT);
+    // Subtle horizontal brushed-metal micro-grain
+    context.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    context.fillRect(0, wallY + DRUDE_WALL_HEIGHT * 0.34, width, 1.5);
+    context.fillRect(0, wallY + DRUDE_WALL_HEIGHT * 0.64, width, 1.0);
 
-  // Inner conductor chamber shading
+    // Thermal inner-edge warm reflection along chamber boundary when hot
+    if (heat > 0.14) {
+      const innerEdgeAlpha = (heat - 0.14) * 0.45;
+      const edgeY = isTop ? wallY + DRUDE_WALL_HEIGHT - 8 : wallY;
+      const edgeGrad = context.createLinearGradient(0, edgeY, 0, edgeY + 8);
+      if (isTop) {
+        edgeGrad.addColorStop(0, 'rgba(255, 92, 48, 0)');
+        edgeGrad.addColorStop(1, `rgba(255, 92, 48, ${innerEdgeAlpha.toFixed(3)})`);
+      } else {
+        edgeGrad.addColorStop(0, `rgba(255, 92, 48, ${innerEdgeAlpha.toFixed(3)})`);
+        edgeGrad.addColorStop(1, 'rgba(255, 92, 48, 0)');
+      }
+      context.fillStyle = edgeGrad;
+      context.fillRect(0, edgeY, width, 8);
+    }
+  };
+
+  drawMetallicWall(topWallY, true);
+  drawMetallicWall(bottomWallY, false);
+
+  // Inner cylindrical chamber shading (depth concavity + subtle glass-cutaway sheen)
   const innerGrad = context.createLinearGradient(0, innerTop, 0, innerBottom);
-  innerGrad.addColorStop(0, 'rgba(3, 6, 12, 0.92)');
-  innerGrad.addColorStop(0.16, 'rgba(8, 15, 28, 0.5)');
-  innerGrad.addColorStop(0.84, 'rgba(8, 15, 28, 0.5)');
-  innerGrad.addColorStop(1, 'rgba(3, 6, 12, 0.92)');
+  innerGrad.addColorStop(0, 'rgba(2, 5, 11, 0.94)');
+  innerGrad.addColorStop(0.14, 'rgba(7, 15, 30, 0.52)');
+  innerGrad.addColorStop(0.50, 'rgba(11, 22, 42, 0.36)');
+  innerGrad.addColorStop(0.86, 'rgba(7, 15, 30, 0.52)');
+  innerGrad.addColorStop(1, 'rgba(2, 5, 11, 0.94)');
   context.fillStyle = innerGrad;
   context.fillRect(0, innerTop, width, innerH);
 
+  // Subtle horizontal cylindrical glass-cutaway highlight ribbon
+  const sheenY = innerTop + innerH * 0.10;
+  const sheenH = Math.max(14, innerH * 0.12);
+  const sheenGrad = context.createLinearGradient(0, sheenY, 0, sheenY + sheenH);
+  sheenGrad.addColorStop(0, 'rgba(226, 232, 240, 0)');
+  sheenGrad.addColorStop(0.45, 'rgba(226, 232, 240, 0.055)');
+  sheenGrad.addColorStop(1, 'rgba(226, 232, 240, 0)');
+  context.fillStyle = sheenGrad;
+  context.fillRect(0, sheenY, width, sheenH);
+
+  // Subtle electrode potential ambient edge glows when I > 0 (left negative cool cyan -> right positive warm red)
+  if (world.currentA > 0.05) {
+    const fieldStrength = Math.min(1, world.currentA / 4.5);
+    const leftGlow = context.createLinearGradient(0, 0, 170, 0);
+    leftGlow.addColorStop(0, `rgba(56, 189, 248, ${(0.12 * fieldStrength).toFixed(3)})`);
+    leftGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    context.fillStyle = leftGlow;
+    context.fillRect(0, innerTop, 170, innerH);
+
+    const rightGlow = context.createLinearGradient(width - 170, 0, width, 0);
+    rightGlow.addColorStop(0, 'rgba(248, 113, 113, 0)');
+    rightGlow.addColorStop(1, `rgba(248, 113, 113, ${(0.12 * fieldStrength).toFixed(3)})`);
+    context.fillStyle = rightGlow;
+    context.fillRect(width - 170, innerTop, 170, innerH);
+  }
+
   // Subtle ambient thermal warmth inside chamber at high heat
-  if (heat > 0.15) {
-    const warmAlpha = (heat - 0.15) * 0.16;
+  if (heat > 0.12) {
+    const warmAlpha = (heat - 0.12) * 0.19;
     const ambientGrad = context.createLinearGradient(0, innerTop, 0, innerBottom);
-    ambientGrad.addColorStop(0, 'rgba(255, 40, 20, 0)');
-    ambientGrad.addColorStop(0.5, `rgba(255, 42, 24, ${warmAlpha.toFixed(3)})`);
-    ambientGrad.addColorStop(1, 'rgba(255, 40, 20, 0)');
+    ambientGrad.addColorStop(0, 'rgba(255, 45, 20, 0)');
+    ambientGrad.addColorStop(0.5, `rgba(255, 52, 24, ${warmAlpha.toFixed(3)})`);
+    ambientGrad.addColorStop(1, 'rgba(255, 45, 20, 0)');
     context.fillStyle = ambientGrad;
     context.fillRect(0, innerTop, width, innerH);
   }
 
-  // Crisp inner wall rim lines
-  context.strokeStyle = 'rgba(148, 163, 184, 0.38)';
+  // Crisp chamfered inner wall rim lines
+  context.strokeStyle = 'rgba(203, 213, 225, 0.44)';
   context.lineWidth = 2;
   context.beginPath();
   context.moveTo(0, innerTop);
@@ -227,11 +438,11 @@ function drawWorld(
 
     if (ion.flash > 0.03) {
       context.globalCompositeOperation = 'lighter';
-      const flashAlpha = ion.flash * 0.55 * ion.opacity;
-      const flashR = world.ionRadius * (1.05 + ion.flash * 0.35);
-      const fgrad = context.createRadialGradient(ix, iy, world.ionRadius * 0.1, ix, iy, flashR);
-      fgrad.addColorStop(0, `rgba(255, 248, 225, ${flashAlpha.toFixed(3)})`);
-      fgrad.addColorStop(0.55, `rgba(255, 160, 90, ${(flashAlpha * 0.45).toFixed(3)})`);
+      const flashAlpha = ion.flash * 0.62 * ion.opacity;
+      const flashR = world.ionRadius * (1.08 + ion.flash * 0.42);
+      const fgrad = context.createRadialGradient(ix, iy, world.ionRadius * 0.08, ix, iy, flashR);
+      fgrad.addColorStop(0, `rgba(255, 252, 235, ${flashAlpha.toFixed(3)})`);
+      fgrad.addColorStop(0.52, `rgba(255, 168, 92, ${(flashAlpha * 0.50).toFixed(3)})`);
       fgrad.addColorStop(1, 'rgba(255, 80, 40, 0)');
       context.fillStyle = fgrad;
       context.beginPath();
@@ -241,20 +452,20 @@ function drawWorld(
     context.restore();
   }
 
-  // Pass 3: Subtle impact sparks at real collision contact points
+  // Pass 3: Crisp impact sparks & energy rings at real collision contact points
   if (world.sparks.length > 0) {
     context.save();
     context.globalCompositeOperation = 'lighter';
     for (const spark of world.sparks) {
-      const alpha = spark.life * spark.intensity * 0.85;
-      const r = 4 + (1 - spark.life) * 8;
+      const alpha = spark.life * spark.intensity * 0.92;
+      const r = 4.5 + (1 - spark.life) * 11;
       context.fillStyle = rgba(COLORS.drudeSpark, alpha);
       context.beginPath();
-      context.arc(spark.x, spark.y, r * 0.45, 0, Math.PI * 2);
+      context.arc(spark.x, spark.y, r * 0.42, 0, Math.PI * 2);
       context.fill();
 
-      context.strokeStyle = rgba(COLORS.drudeTracer, alpha * 0.65);
-      context.lineWidth = 1.6;
+      context.strokeStyle = rgba(COLORS.drudeTracer, alpha * 0.72);
+      context.lineWidth = 1.8;
       context.beginPath();
       context.arc(spark.x, spark.y, r, 0, Math.PI * 2);
       context.stroke();
@@ -262,18 +473,37 @@ function drawWorld(
     context.restore();
   }
 
-  // Pass 4: Optional tracer electron zigzag path (shows multi-directional rebounds)
+  // Pass 4: Optional dual-layer glowing tracer zigzag path (shows multi-directional rebounds clearly from back row)
   if (showTracer && world.tracerTrail.length > 1) {
     context.save();
     context.lineCap = 'round';
     context.lineJoin = 'round';
     const count = world.tracerTrail.length;
+
+    // Soft additive bloom under-stroke
+    context.save();
+    context.globalCompositeOperation = 'lighter';
     for (let i = 1; i < count; i += 1) {
       const prev = world.tracerTrail[i - 1]!;
       const curr = world.tracerTrail[i]!;
       if (curr.breakBefore) continue;
       const freshness = i / count;
-      context.strokeStyle = rgba(COLORS.drudeTracer, 0.08 + freshness * 0.84);
+      context.strokeStyle = rgba(COLORS.drudeTracer, 0.04 + freshness * 0.24);
+      context.lineWidth = 4.5 + freshness * 4.5;
+      context.beginPath();
+      context.moveTo(prev.x, prev.y);
+      context.lineTo(curr.x, curr.y);
+      context.stroke();
+    }
+    context.restore();
+
+    // Sharp core trajectory
+    for (let i = 1; i < count; i += 1) {
+      const prev = world.tracerTrail[i - 1]!;
+      const curr = world.tracerTrail[i]!;
+      if (curr.breakBefore) continue;
+      const freshness = i / count;
+      context.strokeStyle = rgba(COLORS.drudeTracer, 0.14 + freshness * 0.84);
       context.lineWidth = 1.6 + freshness * 2.4;
       context.beginPath();
       context.moveTo(prev.x, prev.y);
@@ -283,66 +513,71 @@ function drawWorld(
     context.restore();
   }
 
-  // Pass 5: Active free electrons (clean glowing particles, zero fixed horizontal tails)
+  // Pass 5: Active free electrons (HDR pre-baked sprites + true instantaneous velocity micro-streak)
   context.save();
   context.globalCompositeOperation = 'lighter';
-  const eCoreR = DRUDE_ELECTRON_RADIUS * 0.62;
-  const eHaloR = DRUDE_ELECTRON_RADIUS * 1.55;
+  const eHalf = staticAssets.electronHalf;
+  const eSize = eHalf * 2;
+  const tHalf = staticAssets.tracerHalf;
+  const tSize = tHalf * 2;
   const activeCount = world.activeElectronCount;
+
+  context.lineCap = 'round';
   for (let i = 0; i < activeCount; i += 1) {
     const e = world.electrons[i]!;
     const isTracer = showTracer && i === 0;
-    if (isTracer) {
-      context.fillStyle = rgba(COLORS.drudeTracer, 0.52);
+    const speedMag = Math.hypot(e.vx, e.vy);
+    // True instantaneous-velocity micro-streak (never fixed horizontal, strictly aligned with (vx, vy))
+    if (speedMag > 90) {
+      const streakLen = Math.min(13, speedMag * 0.018);
+      const inv = 1 / speedMag;
+      context.strokeStyle = isTracer
+        ? rgba(COLORS.drudeTracer, 0.42)
+        : rgba(COLORS.drudeElectron, 0.32);
+      context.lineWidth = isTracer ? 3.2 : 2.1;
       context.beginPath();
-      context.arc(e.x, e.y, DRUDE_ELECTRON_RADIUS * 2.2, 0, Math.PI * 2);
-      context.fill();
-
-      context.fillStyle = '#ffffff';
-      context.beginPath();
-      context.arc(e.x, e.y, DRUDE_ELECTRON_RADIUS * 0.9, 0, Math.PI * 2);
-      context.fill();
-      continue;
+      context.moveTo(e.x, e.y);
+      context.lineTo(e.x - e.vx * inv * streakLen, e.y - e.vy * inv * streakLen);
+      context.stroke();
     }
 
-    context.fillStyle = rgba(COLORS.drudeElectron, 0.48);
-    context.beginPath();
-    context.arc(e.x, e.y, eHaloR, 0, Math.PI * 2);
-    context.fill();
-
-    context.fillStyle = '#ffffff';
-    context.beginPath();
-    context.arc(e.x, e.y, eCoreR, 0, Math.PI * 2);
-    context.fill();
+    if (isTracer) {
+      context.drawImage(staticAssets.tracerCanvas, e.x - tHalf, e.y - tHalf, tSize, tSize);
+    } else {
+      context.drawImage(staticAssets.electronCanvas, e.x - eHalf, e.y - eHalf, eSize, eSize);
+    }
   }
   context.restore();
 
   context.restore();
 
-  // Pass 6: Minimalist polarity & direction cues outside top metallic wall when I > 0.
-  // Follows GB/T 3100–3102 typography: Chinese labels upright sans, scalar `I` italic serif,
-  // particle symbol `e⁻` upright serif.
+  // Pass 6: Refined frosted-capsule polarity & direction cues outside top metallic wall when I > 0.
+  // Follows GB/T 3100–3102 typography: Chinese upright sans, scalar `I` italic serif, `e⁻` upright serif.
   if (world.currentA > 0.05) {
-    const cueY = Math.max(28, topWallY - 22);
+    const cueY = Math.max(30, topWallY - 26);
     context.save();
     context.textBaseline = 'middle';
 
-    // Left (−) and Right (+) terminal polarity badges
-    context.font = canvasFont(28, 800);
-    context.textAlign = 'left';
-    context.fillStyle = 'rgba(125, 211, 252, 0.88)';
-    context.fillText('− 电源负极', 26, cueY);
+    // Left (−) and Right (+) electrode pills
+    drawCapsuleBadge(context, 108, cueY, 178, 38, 'rgba(56, 189, 248, 0.42)');
+    context.font = canvasFont(24, 800);
+    context.textAlign = 'center';
+    context.fillStyle = 'rgba(125, 211, 252, 0.95)';
+    context.fillText('− 电源负极', 108, cueY);
 
-    context.textAlign = 'right';
-    context.fillStyle = 'rgba(248, 113, 113, 0.88)';
-    context.fillText('电源正极 +', width - 26, cueY);
+    drawCapsuleBadge(context, width - 108, cueY, 178, 38, 'rgba(248, 113, 113, 0.42)');
+    context.fillStyle = 'rgba(248, 113, 113, 0.95)';
+    context.fillText('电源正极 +', width - 108, cueY);
 
-    // Center-left: `← 电流 ` (upright sans) + `I` (italic mathematical serif)
+    // Center-left & center-right direction capsules
     const drawMixedCenter = (
       centerX: number,
+      pillWidth: number,
+      borderColor: string,
       color: string,
       runs: ReadonlyArray<{ text: string; font: string; dy?: number }>,
     ) => {
+      drawCapsuleBadge(context, centerX, cueY, pillWidth, 38, borderColor);
       context.fillStyle = color;
       context.textAlign = 'left';
       const widths = runs.map((run) => {
@@ -359,16 +594,16 @@ function drawWorld(
       }
     };
 
-    drawMixedCenter(width * 0.5 - 115, 'rgba(251, 191, 36, 0.90)', [
-      { text: '← 电流 ', font: canvasFont(22, 700) },
-      { text: 'I', font: canvasMathFont(28, 700, 'italic'), dy: 1 },
+    drawMixedCenter(width * 0.5 - 122, 160, 'rgba(250, 204, 21, 0.42)', 'rgba(251, 191, 36, 0.96)', [
+      { text: '← 电流 ', font: canvasFont(21, 700) },
+      { text: 'I', font: canvasMathFont(27, 700, 'italic'), dy: 1 },
     ]);
 
-    drawMixedCenter(width * 0.5 + 125, 'rgba(147, 197, 253, 0.90)', [
-      { text: '自由电子 ', font: canvasFont(22, 700) },
-      { text: 'e', font: canvasMathFont(26, 700, 'normal') },
-      { text: '−', font: canvasMathFont(18, 700, 'normal'), dy: -8 },
-      { text: ' →', font: canvasFont(22, 700) },
+    drawMixedCenter(width * 0.5 + 122, 204, 'rgba(56, 189, 248, 0.42)', 'rgba(147, 197, 253, 0.96)', [
+      { text: '自由电子 ', font: canvasFont(21, 700) },
+      { text: 'e', font: canvasMathFont(25, 700, 'normal') },
+      { text: '−', font: canvasMathFont(17, 700, 'normal'), dy: -8 },
+      { text: ' →', font: canvasFont(21, 700) },
     ]);
     context.restore();
   }
@@ -387,6 +622,7 @@ export function JouleDrudeCanvas({
   const paramsRef = useRef({ currentA, resistanceOhm, speed, playing, showTracer });
   const worldRef = useRef<DrudeWorld | null>(null);
   const spriteCacheRef = useRef<CachedIonSprite | null>(null);
+  const staticAssetsRef = useRef<CachedStaticAssets | null>(null);
   const kickRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -411,6 +647,11 @@ export function JouleDrudeCanvas({
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
 
+    if (!staticAssetsRef.current) {
+      staticAssetsRef.current = buildStaticAssets();
+    }
+    const staticAssets = staticAssetsRef.current;
+
     if (!worldRef.current) {
       const { currentA: c, resistanceOhm: r } = paramsRef.current;
       worldRef.current = createDrudeWorld(randomSeed, { currentA: c, resistanceOhm: r });
@@ -422,7 +663,6 @@ export function JouleDrudeCanvas({
     let lastWidth = 0;
     let lastHeight = 0;
     let lastDpr = 0;
-
     let pageHidden = typeof document !== 'undefined' && document.hidden;
 
     const syncBackingSize = () => {
@@ -448,7 +688,7 @@ export function JouleDrudeCanvas({
       const world = worldRef.current;
       if (disposed || !world) return;
       syncBackingSize();
-      drawWorld(context, world, paramsRef.current.showTracer, spriteCacheRef);
+      drawWorld(context, world, paramsRef.current.showTracer, spriteCacheRef, staticAssets);
     };
 
     const tick = (now: number) => {
@@ -466,7 +706,7 @@ export function JouleDrudeCanvas({
           stepDrudeWorld(world, dtReal * spd, { currentA: c, resistanceOhm: r });
         }
         syncBackingSize();
-        drawWorld(context, world, tracer, spriteCacheRef);
+        drawWorld(context, world, tracer, spriteCacheRef, staticAssets);
       }
 
       if (isPlaying && !pageHidden) {

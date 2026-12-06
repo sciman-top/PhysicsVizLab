@@ -3,7 +3,7 @@ import {
   Curve,
   Group,
   Mesh,
-  MeshStandardMaterial,
+  MeshPhysicalMaterial,
   TubeGeometry,
   Vector3,
 } from 'three';
@@ -137,18 +137,23 @@ export function createFullV3RedCoil(): RedCoilBundle {
   const root = new Group();
   root.name = 'ActiveWireBundle_V3';
 
-  const mat = new MeshStandardMaterial({
-    color: 0xff2240,
-    emissive: 0xc8102e,
-    emissiveIntensity: 1.0,
-    roughness: 0.28,
-    metalness: 0.16,
+  // Enamel-coated crimson active-wire material with clearcoat specular ribbon;
+  // radius +0.023 cleanly envelops the GLB midline Contact_Scratch_Track pads
+  // so no dark blotches break up the active resistance coil highlight.
+  const mat = new MeshPhysicalMaterial({
+    color: 0xff2244,
+    emissive: 0xd11132,
+    emissiveIntensity: 0.88,
+    roughness: 0.24,
+    metalness: 0.14,
+    clearcoat: 0.48,
+    clearcoatRoughness: 0.18,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
 
-  const radius = v3Spec.wireThickness + 0.013;
+  const radius = v3Spec.wireThickness + 0.023;
   const helix = new Mesh(
     new TubeGeometry(new FullV3HelixCurve(), RED_TUBULAR_SEGS, radius, RED_RADIAL_SEGS, false),
     mat,
@@ -156,11 +161,11 @@ export function createFullV3RedCoil(): RedCoilBundle {
   helix.name = 'ActiveWireSegment_V3';
   helix.visible = false;
 
-  const leadA = new Mesh(new TubeGeometry(new TerminalArcCurve('A'), 20, radius, 10, false), mat);
+  const leadA = new Mesh(new TubeGeometry(new TerminalArcCurve('A'), 20, radius * 0.94, 10, false), mat);
   leadA.name = 'ActiveWireLeadA_V3';
   leadA.visible = false;
 
-  const leadB = new Mesh(new TubeGeometry(new TerminalArcCurve('B'), 20, radius, 10, false), mat);
+  const leadB = new Mesh(new TubeGeometry(new TerminalArcCurve('B'), 20, radius * 0.94, 10, false), mat);
   leadB.name = 'ActiveWireLeadB_V3';
   leadB.visible = false;
 
