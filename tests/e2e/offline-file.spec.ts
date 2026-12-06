@@ -52,7 +52,8 @@ test('offline catalog pack opens from file:// with zero network and loads standa
   const rootHtmls = readdirSync(resolve('deliverables')).filter((name) => name.endsWith('.html'));
   expect(rootHtmls).toEqual([]);
   for (const requiredPackFile of ['LICENSE.txt', 'CONTENT_LICENSE.md', 'THIRD_PARTY_NOTICES.md', 'BUILD_SHA256.json']) {
-    expect(existsSync(resolve('deliverables/PhysicsVizLab合集', requiredPackFile))).toBe(true);
+    expect(existsSync(resolve('deliverables/PhysicsVizLab合集/许可与校验', requiredPackFile))).toBe(true);
+    expect(existsSync(resolve('deliverables/PhysicsVizLab合集', requiredPackFile))).toBe(false);
   }
   const g = await offlineGuard(page);
   await page.goto(`file:///${CATALOG_INDEX.replace(/\\/g, '/')}`);

@@ -10,7 +10,7 @@
  * previous iframe (`about:blank` + remove) to release RAM and WebGL contexts.
  */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { COLLECTION_DIR as PACK_DIR, discoverScenes } from './discover-scenes.mjs';
@@ -359,15 +359,22 @@ function main() {
   writeFileSync(indexPath, indexHtml, 'utf-8');
   const indexBytes = Buffer.byteLength(indexHtml, 'utf-8');
 
-  // Bundle complete local license & third-party notice files alongside the offline collection
+  // Bundle complete local license & third-party notice files inside a dedicated subfolder
+  // so the collection root stays ultra-clean (only `index.html`, topic folders, and `许可与校验/`).
+  const META_SUBDIR = '许可与校验';
+  const metaDir = join(PACK_DIR, META_SUBDIR);
+  mkdirSync(metaDir, { recursive: true });
   const bundledLicenses = [
     { src: 'LICENSE', dst: 'LICENSE.txt' },
     { src: 'CONTENT_LICENSE.md', dst: 'CONTENT_LICENSE.md' },
     { src: 'THIRD_PARTY_NOTICES.md', dst: 'THIRD_PARTY_NOTICES.md' },
   ];
   for (const { src, dst } of bundledLicenses) {
-    copyFileSync(src, join(PACK_DIR, dst));
+    copyFileSync(src, join(metaDir, dst));
+    // Clean up legacy root-level copy if present from an earlier build
+    rmSync(join(PACK_DIR, dst), { force: true });
   }
+  rmSync(join(PACK_DIR, 'BUILD_SHA256.json'), { force: true });
 
   // Emit reproducible SHA-256 build receipt for all shipped offline files & bundled licenses
   const sha256Of = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -386,10 +393,10 @@ function main() {
       sha256: sha256Of(Buffer.from(indexHtml, 'utf-8')),
     },
     ...bundledLicenses.map(({ dst }) => {
-      const abs = join(PACK_DIR, dst);
+      const abs = join(metaDir, dst);
       const buf = readFileSync(abs);
       return {
-        relativePath: dst,
+        relativePath: `${META_SUBDIR}/${dst}`,
         sizeBytes: buf.byteLength,
         sha256: sha256Of(buf),
       };
@@ -407,7 +414,7 @@ function main() {
     }),
   ];
   const { sourceInputsSha256, sourceInputFileCount } = computeSourceInputsDigest();
-  const receiptPath = join(PACK_DIR, 'BUILD_SHA256.json');
+  const receiptPath = join(metaDir, 'BUILD_SHA256.json');
   writeFileSync(
     receiptPath,
     `${JSON.stringify({ builtAt: new Date().toISOString(), gitHead, gitDirty, sourceInputsSha256, sourceInputFileCount, files: receiptFiles }, null, 2)}\n`,
@@ -416,7 +423,7 @@ function main() {
 
   console.log(
     `[CATALOG] ${PACK_DIR} · index.html ${(indexBytes / 1024).toFixed(1)} KiB · `
-    + `${catalogItems.length} scenes (on-demand) · receipt BUILD_SHA256.json · built in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`,
+    + `${catalogItems.length} scenes (on-demand) · receipt ${META_SUBDIR}/BUILD_SHA256.json · built in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`,
   );
 }
 

@@ -18,7 +18,7 @@ import { chromium } from '@playwright/test';
 
 const SHOTS_OUT = resolve('_external/attribution-shots');
 const RECEIPT_PATH = resolve('evidence/attribution/offline-attribution-verification.json');
-const BUILD_MANIFEST_REL = 'deliverables/PhysicsVizLab合集/BUILD_SHA256.json';
+const BUILD_MANIFEST_REL = 'deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json';
 const HIDE_CSS = '.watermark, aside[aria-label="课程水印"] { display: none !important; }';
 
 const ARTIFACTS = {
