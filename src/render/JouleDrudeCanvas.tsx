@@ -9,7 +9,7 @@ import {
   syncDrudeVisualParams,
   type DrudeWorld,
 } from '../domain/joule-drude';
-import { COLORS, drudeIonPalette, rgba } from '../design/tokens';
+import { COLORS, canvasFont, canvasMathFont, drudeIonPalette, rgba } from '../design/tokens';
 
 type Props = {
   currentA: number;
@@ -317,6 +317,60 @@ function drawWorld(
   context.restore();
 
   context.restore();
+
+  // Pass 6: Minimalist polarity & direction cues outside top metallic wall when I > 0.
+  // Follows GB/T 3100–3102 typography: Chinese labels upright sans, scalar `I` italic serif,
+  // particle symbol `e⁻` upright serif.
+  if (world.currentA > 0.05) {
+    const cueY = Math.max(28, topWallY - 22);
+    context.save();
+    context.textBaseline = 'middle';
+
+    // Left (−) and Right (+) terminal polarity badges
+    context.font = canvasFont(28, 800);
+    context.textAlign = 'left';
+    context.fillStyle = 'rgba(125, 211, 252, 0.88)';
+    context.fillText('− 电源负极', 26, cueY);
+
+    context.textAlign = 'right';
+    context.fillStyle = 'rgba(248, 113, 113, 0.88)';
+    context.fillText('电源正极 +', width - 26, cueY);
+
+    // Center-left: `← 电流 ` (upright sans) + `I` (italic mathematical serif)
+    const drawMixedCenter = (
+      centerX: number,
+      color: string,
+      runs: ReadonlyArray<{ text: string; font: string; dy?: number }>,
+    ) => {
+      context.fillStyle = color;
+      context.textAlign = 'left';
+      const widths = runs.map((run) => {
+        context.font = run.font;
+        return context.measureText(run.text).width;
+      });
+      const totalW = widths.reduce((sum, w) => sum + w, 0);
+      let cursorX = centerX - totalW * 0.5;
+      for (let i = 0; i < runs.length; i += 1) {
+        const run = runs[i]!;
+        context.font = run.font;
+        context.fillText(run.text, cursorX, cueY + (run.dy ?? 0));
+        cursorX += widths[i]!;
+      }
+    };
+
+    drawMixedCenter(width * 0.5 - 115, 'rgba(251, 191, 36, 0.90)', [
+      { text: '← 电流 ', font: canvasFont(22, 700) },
+      { text: 'I', font: canvasMathFont(28, 700, 'italic'), dy: 1 },
+    ]);
+
+    drawMixedCenter(width * 0.5 + 125, 'rgba(147, 197, 253, 0.90)', [
+      { text: '自由电子 ', font: canvasFont(22, 700) },
+      { text: 'e', font: canvasMathFont(26, 700, 'normal') },
+      { text: '−', font: canvasMathFont(18, 700, 'normal'), dy: -8 },
+      { text: ' →', font: canvasFont(22, 700) },
+    ]);
+    context.restore();
+  }
 }
 
 export function JouleDrudeCanvas({

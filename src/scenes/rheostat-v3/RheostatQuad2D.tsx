@@ -32,6 +32,27 @@ type PanelHitRect = {
   y1: number;
 };
 
+function getRheostat2DGeometry(rx: number, ry: number, rw: number, rh: number) {
+  // Generous exposed white porcelain shoulders at both ends before the metal end clamps
+  const capW = Math.max(15, rw * 0.088);
+  const clampW = 5.5;
+  const clampLeftX = rx + capW;
+  const clampRightX = rx + rw - capW - clampW;
+  const termAY = ry + rh + 16;
+  return {
+    capW,
+    clampW,
+    clampLeftX,
+    clampRightX,
+    coilStartX: clampLeftX + clampW + 2,
+    coilEndX: clampRightX - 2,
+    termA: { x: clampLeftX + clampW / 2, y: termAY },
+    termB: { x: clampRightX + clampW / 2, y: termAY },
+    termC: { x: rx - 18, y: ry - 12 },
+    termD: { x: rx + rw + 18, y: ry - 12 },
+  };
+}
+
 function drawRealisticRheostat2D(
   ctx: CanvasRenderingContext2D,
   rx: number,
@@ -44,6 +65,7 @@ function drawRealisticRheostat2D(
   s: number,
 ) {
   ctx.save();
+  const geo = getRheostat2DGeometry(rx, ry, rw, rh);
 
   // 1. White glazed ceramic core with exposed shoulders
   const tubeGrad = ctx.createLinearGradient(0, ry, 0, ry + rh);
@@ -59,22 +81,22 @@ function drawRealisticRheostat2D(
   ctx.fill();
   ctx.stroke();
 
-  const capW = Math.max(10, rw * 0.055);
-  const clampW = 5;
-
-  // 2. Chrome end clamping rings
+  // 2. Chrome end clamping rings + lower terminal ear tabs directly at coil ends
   const clampGrad = ctx.createLinearGradient(0, ry - 2, 0, ry + rh + 2);
   clampGrad.addColorStop(0, '#cbd5e1');
   clampGrad.addColorStop(0.35, '#ffffff');
   clampGrad.addColorStop(0.75, '#94a3b8');
   clampGrad.addColorStop(1, '#475569');
   ctx.fillStyle = clampGrad;
-  ctx.fillRect(rx + capW, ry - 1, clampW, rh + 2);
-  ctx.fillRect(rx + rw - capW - clampW, ry - 1, clampW, rh + 2);
+  ctx.fillRect(geo.clampLeftX, ry - 1, geo.clampW, rh + 2);
+  ctx.fillRect(geo.clampRightX, ry - 1, geo.clampW, rh + 2);
+  // Lower ear tabs descending from end clamps to A & B terminals
+  ctx.fillRect(geo.termA.x - 3, ry + rh, 6, 14);
+  ctx.fillRect(geo.termB.x - 3, ry + rh, 6, 14);
 
   // 3. 22 crisp, sparse 3D-shaded coil turns (consistent with V3 3D GLB!)
-  const coilStartX = rx + capW + clampW + 2;
-  const coilEndX = rx + rw - capW - clampW - 2;
+  const coilStartX = geo.coilStartX;
+  const coilEndX = geo.coilEndX;
   const coilW = coilEndX - coilStartX;
   const turns = V3_WIRE_TURNS;
   const pitch = coilW / turns;
@@ -157,21 +179,21 @@ function drawRealisticRheostat2D(
     ctx.stroke();
   }
 
-  // 7. Physical leads connecting winding ends to A & B terminals
+  // 7. Physical leads connecting winding ends straight into A & B end-clamp terminals
   const isAActive = activeSegment === 'AP' || activeSegment === 'AB';
   const isBActive = activeSegment === 'BP' || activeSegment === 'AB';
   ctx.lineWidth = 2.6;
   ctx.lineCap = 'round';
   ctx.strokeStyle = isAActive ? '#ef4444' : '#334155';
   ctx.beginPath();
-  ctx.moveTo(coilStartX + 2, ry + rh - 2);
-  ctx.quadraticCurveTo(rx - 2, ry + rh + 10, rx - 12, ry + rh + 14);
+  ctx.moveTo(coilStartX + 1, ry + rh - 2);
+  ctx.lineTo(geo.termA.x, geo.termA.y);
   ctx.stroke();
 
   ctx.strokeStyle = isBActive ? '#ef4444' : '#334155';
   ctx.beginPath();
-  ctx.moveTo(coilEndX - 2, ry + rh - 2);
-  ctx.quadraticCurveTo(rx + rw + 2, ry + rh + 10, rx + rw + 12, ry + rh + 14);
+  ctx.moveTo(coilEndX - 1, ry + rh - 2);
+  ctx.lineTo(geo.termB.x, geo.termB.y);
   ctx.stroke();
 
   // 8. Sculpted Slider assembly P (ergonomic bakelite knob + chrome sleeve + beveled wiper blade + large P badge)
@@ -265,10 +287,10 @@ function drawRealisticRheostat2D(
     ctx.fillText(label, cx, cy + 0.5);
   };
 
-  drawTerm('C', rx - 18, ry - 12, code.includes('C'), false);
-  drawTerm('D', rx + rw + 18, ry - 12, code.includes('D'), false);
-  drawTerm('A', rx - 12, ry + rh + 14, code.includes('A'), true);
-  drawTerm('B', rx + rw + 12, ry + rh + 14, code.includes('B'), true);
+  drawTerm('C', geo.termC.x, geo.termC.y, code.includes('C'), false);
+  drawTerm('D', geo.termD.x, geo.termD.y, code.includes('D'), false);
+  drawTerm('A', geo.termA.x, geo.termA.y, code.includes('A'), true);
+  drawTerm('B', geo.termB.x, geo.termB.y, code.includes('B'), true);
 
   ctx.restore();
 }
@@ -342,10 +364,7 @@ function drawCircuitPanel(
   const swOutX = swX + 42 * s;
   const swOutY = swY + 2 * s;
 
-  const termA = { x: rheoX - 12, y: rheoY + rheoH + 14 };
-  const termB = { x: rheoX + rheoW + 12, y: rheoY + rheoH + 14 };
-  const termC = { x: rheoX - 18, y: rheoY - 12 };
-  const termD = { x: rheoX + rheoW + 18, y: rheoY - 12 };
+  const { termA, termB, termC, termD, coilStartX, coilEndX } = getRheostat2DGeometry(rheoX, rheoY, rheoW, rheoH);
 
   // 1. Draw yellow connecting wires FIRST (underneath rheostat terminals & resistance card -> zero letter occlusion)
   ctx.strokeStyle = '#facc15';
@@ -390,7 +409,7 @@ function drawCircuitPanel(
   const wireSwitchToB = () => {
     ctx.beginPath();
     ctx.moveTo(swOutX, swOutY);
-    ctx.bezierCurveTo(swOutX + 34 * s, swOutY, termB.x + 22 * s, termB.y + 28 * s, termB.x, termB.y);
+    ctx.bezierCurveTo(swOutX + 34 * s, swOutY, termB.x + 28 * s, termB.y + 30 * s, termB.x, termB.y);
     ctx.stroke();
   };
 
@@ -409,7 +428,7 @@ function drawCircuitPanel(
   } else if (code === 'AB') {
     ctx.beginPath();
     ctx.moveTo(bulbOutX, bulbOutY);
-    ctx.bezierCurveTo(bulbOutX + 36 * s, bulbOutY + 20 * s, termA.x - 32 * s, termA.y + 18 * s, termA.x, termA.y);
+    ctx.bezierCurveTo(bulbOutX + 36 * s, bulbOutY + 26 * s, termA.x - 36 * s, termA.y + 22 * s, termA.x, termA.y);
     ctx.stroke();
     wireSwitchToB();
   } else {
@@ -455,12 +474,11 @@ function drawCircuitPanel(
 
   ctx.restore();
 
-  const capW = Math.max(10, rheoW * 0.055);
   return {
-    x0: rheoX + capW + 7,
-    x1: rheoX + rheoW - capW - 7,
+    x0: coilStartX,
+    x1: coilEndX,
     y0: rheoY - 48,
-    y1: rheoY + rheoH + 14,
+    y1: rheoY + rheoH + 16,
   };
 }
 

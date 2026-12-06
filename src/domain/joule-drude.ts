@@ -31,6 +31,8 @@ export const DRUDE_MAX_CHANNEL_HEIGHT = 860;
 export const DRUDE_LATTICE_SPACING = 148;
 export const DRUDE_LATTICE_TILT_RAD = (11 * Math.PI) / 180;
 export const DRUDE_ION_RADIUS = 28;
+/** Constant natural angular frequency of the harmonic crystal lattice (~4.14 Hz). */
+export const DRUDE_ION_NATURAL_OMEGA = 26;
 export const DRUDE_MAX_ELECTRON_COUNT = 48;
 export const DRUDE_MIN_ELECTRON_COUNT = 16;
 export const DRUDE_ELECTRON_RADIUS = 6.2;
@@ -100,6 +102,8 @@ export type DrudeTrailPoint = {
 };
 
 export type DrudeWorld = {
+  /** Current electric current I (amperes) for direction/polarity cues. */
+  currentA: number;
   /** Target perceptual heat level in [0, 1], determined strictly by P = I²R. */
   targetHeatLevel: number;
   /** Smoothed perceptual heat level in [0, 1] (~0.15 s follow for fluid UI drags). */
@@ -228,6 +232,7 @@ export function createDrudeWorld(
   const innerBottom = DRUDE_CENTER_Y + initialHeight * 0.5;
 
   const world: DrudeWorld = {
+    currentA,
     targetHeatLevel: initialHeat,
     heatLevel: initialHeat,
     powerW: initialPowerW,
@@ -345,8 +350,9 @@ export function createDrudeWorld(
 }
 
 function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistanceOhm: number): void {
-  // Instantaneous Joule heating power P = I²R drives thermal state directly
+  // Instantaneous Joule heating power P = I²R drives steady-state visual thermal amplitude
   const powerW = currentA * currentA * resistanceOhm;
+  world.currentA = currentA;
   world.powerW = powerW;
   world.targetHeatLevel = heatLevelForPower(powerW);
   world.heatLevel += (world.targetHeatLevel - world.heatLevel) * Math.min(1, dt * 6.5);
@@ -371,11 +377,12 @@ function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistance
   const minDist = ionRadius + DRUDE_ELECTRON_RADIUS;
   const minDistSq = minDist * minDist;
 
-  // 1. Positive ions: thermal vibration strictly coupled to heatLevel(P = I²R) +
-  //    damped harmonic recoil from real electron collisions.
+  // 1. Positive ions: harmonic lattice vibrates at a constant natural frequency
+  //    (omega_0 = sqrt(k/m)); heating increases oscillation amplitude & max speed,
+  //    superposed with damped harmonic recoil from real excess-energy electron impacts.
   const heat = world.heatLevel;
-  const omega = 13 + 38 * heat; // ~2.1 Hz cold -> ~8.1 Hz blazing hot
-  const thermalAmp = ionRadius * (0.03 + 0.48 * Math.pow(heat, 1.05));
+  const omega = DRUDE_ION_NATURAL_OMEGA;
+  const thermalAmp = ionRadius * (0.03 + 0.50 * Math.pow(heat, 1.02));
   const impOmegaSq = 28 * 28;
   const impGamma = 10.5;
   const maxDisp = 18.5;
@@ -438,8 +445,9 @@ function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistance
   // 2. Free electrons: E = ρJ = ρ(I/S) => electric field & drift speed increase as
   //    current I rises OR as wire narrows (R rises at constant I = n e S v_d).
   const baseThermalSpeed = electronThermalSpeed(heat);
-  // Visual scaling of E ∝ I * R^0.52 keeps drift acceleration unmistakably clearer
-  // as the wire narrows while preserving legible rebounds even at (I = 5 A, R = 10 Ω).
+  // Visual scaling of E ∝ I * R^0.575 (via (D_max / D)^1.15 with D ∝ R^-0.5) keeps drift
+  // acceleration unmistakably clearer as the wire narrows while preserving legible rebounds
+  // even at (I = 5 A, R = 10 Ω).
   const narrowBoost = Math.pow(DRUDE_MAX_CHANNEL_HEIGHT / Math.max(120, world.channelHeight), 1.15);
   const electricAccelX = 96 * currentA * narrowBoost;
   const maxDriftVx = 500;
@@ -508,9 +516,12 @@ function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistance
       const relDot = (e.vx - ion.impVx) * nx + (e.vy - ion.impVy) * ny;
       if (relDot < 0) {
         world.collisionCount += 1;
-        const preSpeed = Math.hypot(e.vx, e.vy);
+        const preSpeedSq = e.vx * e.vx + e.vy * e.vy;
         const targetSpeed = baseThermalSpeed * e.speedJitter;
-        const excessRatio = Math.max(0, (preSpeed - targetSpeed) / Math.max(1, targetSpeed));
+        const targetSpeedSq = Math.max(1, targetSpeed * targetSpeed);
+        // Normalized excess kinetic energy ΔE_k / E_th gained from the electric field
+        // between collisions: drives collision recoil, local ion flash & contact sparks.
+        const excessEnergy = Math.max(0, (preSpeedSq - targetSpeedSq) / targetSpeedSq);
 
         // Isotropic outward hemisphere scattering (rebounds in all directions,
         // including backwards against the electric field).
@@ -522,25 +533,26 @@ function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistance
         e.vx = Math.cos(outAngle) * postSpeed;
         e.vy = Math.sin(outAngle) * postSpeed;
 
-        // Transfer impulse & flash to the struck ion scaled by P = I²R & impact excess
-        const hitStrength = clamp(0.18 + excessRatio * 0.8 + heat * 0.85, 0.15, 1.5);
+        // Transfer impulse, flash & sparks strictly from real excess kinetic energy ΔE_k
+        // (zero artificial sparks/flashes at I = 0 or when an electron arrives below thermal speed).
+        const energyTransfer = currentA > 0 ? clamp(excessEnergy * 0.62, 0, 1.45) : 0;
 
-        const impulse = currentA > 0 ? 48 + 155 * hitStrength : 16;
+        const impulse = 14 + 195 * energyTransfer;
         ion.impVx += -nx * impulse;
         ion.impVy += -ny * impulse;
 
-        const flashGain = currentA > 0
-          ? clamp(0.20 + 0.65 * hitStrength * (0.35 + 0.65 * heat), 0.18, 0.95)
-          : 0.0;
-        ion.flash = Math.min(1, ion.flash + flashGain);
+        if (currentA > 0 && excessEnergy > 0.08) {
+          const flashGain = clamp(0.16 + 0.62 * energyTransfer, 0.16, 0.92);
+          ion.flash = Math.min(1, ion.flash + flashGain);
 
-        if (currentA > 0.05 && world.sparks.length < MAX_SPARKS) {
-          world.sparks.push({
-            x: ix + nx * ionRadius,
-            y: iy + ny * ionRadius,
-            life: 1.0,
-            intensity: clamp(0.30 + 0.70 * hitStrength, 0.30, 1.0),
-          });
+          if (world.sparks.length < MAX_SPARKS) {
+            world.sparks.push({
+              x: ix + nx * ionRadius,
+              y: iy + ny * ionRadius,
+              life: 1.0,
+              intensity: clamp(0.28 + 0.58 * energyTransfer, 0.28, 1.0),
+            });
+          }
         }
       }
     }
@@ -595,6 +607,7 @@ export function syncDrudeVisualParams(world: DrudeWorld, params: DrudeParams): v
   const currentA = clamp(params.currentA, DRUDE_CURRENT_MIN, DRUDE_CURRENT_MAX);
   const resistanceOhm = clamp(params.resistanceOhm, DRUDE_RESISTANCE_MIN, DRUDE_RESISTANCE_MAX);
   const powerW = currentA * currentA * resistanceOhm;
+  world.currentA = currentA;
   world.powerW = powerW;
   world.targetHeatLevel = heatLevelForPower(powerW);
   world.heatLevel = world.targetHeatLevel;

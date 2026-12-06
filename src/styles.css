@@ -1516,3 +1516,248 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+.standalone-group .standalone-info-btn {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 10px;
+  margin: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(92, 224, 178, 0.45);
+  background: rgba(19, 36, 58, 0.85);
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.standalone-group .standalone-info-btn:hover {
+  background: rgba(92, 224, 178, 0.14);
+  border-color: var(--accent);
+}
+
+.standalone-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(8px, 1.5vh, 18px);
+  background: rgba(3, 8, 16, 0.78);
+  backdrop-filter: blur(6px);
+}
+
+.standalone-modal {
+  width: min(1760px, 96vw);
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  border: 1px solid rgba(92, 132, 172, 0.48);
+  background: rgba(10, 20, 35, 0.98);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+}
+
+.standalone-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 28px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  flex-shrink: 0;
+}
+
+.standalone-modal-header h2 {
+  margin: 0;
+  font-size: clamp(1.38rem, 2.05vw, 1.85rem);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.standalone-modal-close {
+  height: 42px;
+  min-height: 42px;
+  padding: 0 22px;
+  border-radius: 10px;
+  border: 1px solid #3c5874;
+  background: #13243a;
+  color: var(--text);
+  font-size: 1.02rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.standalone-modal-close:hover {
+  border-color: var(--accent);
+  background: #18324a;
+}
+
+.standalone-modal-body {
+  padding: 20px 28px 26px;
+  overflow-y: auto;
+  display: grid;
+  gap: 18px;
+}
+
+.standalone-note-block {
+  padding: 18px 24px;
+  border-radius: 14px;
+  background: rgba(16, 31, 52, 0.84);
+  border: 1px solid rgba(60, 88, 116, 0.48);
+}
+
+.standalone-note-block h3 {
+  margin: 0 0 12px;
+  font-size: clamp(1.16rem, 1.48vw, 1.42rem);
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.standalone-note-block ul {
+  margin: 0;
+  padding-left: 24px;
+  display: grid;
+  gap: 10px;
+}
+
+.standalone-note-block li {
+  font-size: clamp(1.06rem, 1.32vw, 1.28rem);
+  line-height: 1.7;
+  color: #e2ecf7;
+}
+
+.standalone-note-block strong {
+  color: #f4f8fd;
+}
+
+.standalone-note-boundary {
+  background: rgba(24, 30, 44, 0.82);
+  border-color: rgba(251, 191, 36, 0.32);
+}
+
+.standalone-note-boundary h3 {
+  color: #fbbf24;
+}
+
+/* GB/T 3100–3102 & ISO 80000 physics typography */
+:root {
+  --font-math: "Times New Roman", "Cambria", "STIX Two Text", "Liberation Serif", Georgia, serif;
+}
+
+.phys-formula {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-family: var(--font-math);
+  font-variant-numeric: tabular-nums;
+}
+
+.phys-term {
+  display: inline;
+  white-space: nowrap;
+}
+
+.phys-var {
+  font-family: var(--font-math);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 1.08em;
+  padding-right: 0.05em;
+}
+
+.phys-vec {
+  font-family: var(--font-math);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1.08em;
+  padding-right: 0.06em;
+}
+
+.phys-sym {
+  font-family: var(--font-math);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 1.04em;
+}
+
+.phys-sub {
+  position: relative;
+  top: 0.26em;
+  vertical-align: baseline;
+  font-family: var(--font-math);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 0.72em;
+  line-height: 0;
+  margin-left: 0.02em;
+}
+
+.phys-sup {
+  position: relative;
+  top: -0.42em;
+  vertical-align: baseline;
+  font-family: var(--font-math);
+  font-style: normal;
+  font-weight: 600;
+  font-size: 0.72em;
+  line-height: 0;
+  margin-left: 0.02em;
+}
+
+.phys-unit {
+  font-style: normal;
+  font-weight: 600;
+  margin-left: 0.2em;
+  font-family: "Inter Variable", "Noto Sans SC Variable", "Microsoft YaHei", sans-serif;
+  font-size: 0.94em;
+}
+
+.phys-op {
+  font-family: var(--font-math);
+  font-style: normal;
+  font-weight: 500;
+  padding: 0 0.22em;
+}
+
+.phys-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+  vertical-align: middle;
+  line-height: 1.1;
+  font-size: 0.88em;
+  margin: 0 0.14em;
+}
+
+.phys-frac-num {
+  padding: 0 0.22em 0.1em;
+  border-bottom: 1.25px solid currentColor;
+}
+
+.phys-frac-den {
+  padding: 0.12em 0.22em 0;
+}
+
+.phys-sqrt {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: baseline;
+}
+
+.phys-sqrt-sign {
+  font-family: var(--font-math);
+  font-style: normal;
+  line-height: 1.02;
+  margin-right: -0.02em;
+}
+
+.phys-sqrt-body {
+  border-top: 1.25px solid currentColor;
+  padding: 0.04em 0.14em 0 0.08em;
+  line-height: 1.06;
+}

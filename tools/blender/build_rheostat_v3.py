@@ -40,8 +40,8 @@ GLB_PATH = CANDIDATE_DIR / "rheostat-v3.glb"
 MANIFEST_PATH = CANDIDATE_DIR / "rheostat-v3.source.json"
 
 # Core geometric contract
-LENGTH = 6.0                 # Winding axial span: x in [-3.0, +3.0]
-CERAMIC_LENGTH = 7.28        # Generous exposed white porcelain shoulders
+LENGTH = 5.0                 # Winding axial span: x in [-2.50, +2.50]
+CERAMIC_LENGTH = 7.36        # Generous exposed white porcelain shoulders between end clamps and brackets
 CERAMIC_RADIUS = 1.18
 CERAMIC_INNER_RADIUS = 0.90
 WIRE_RADIUS = 1.245
@@ -53,6 +53,8 @@ ROD_SPAN = 7.90              # Continuous single bar from C to D
 COLLAR_INNER_RADIUS = 0.140  # Clearance = 0.025 > 0.01 (zero interpenetration)
 COLLAR_OUTER_RADIUS = 0.205
 FOOT_BOTTOM_Z = -1.96        # Ground contact plane (Three.js y = -1.96)
+END_RING_OFFSET = LENGTH / 2.0 + 0.14  # 2.64: end clamp & A/B terminal right at coil ends
+BRACKET_X = 3.54             # Cast-iron bracket at ends, leaving [2.76..3.34] pure white ceramic gap
 
 
 def reset_scene() -> None:
@@ -130,9 +132,9 @@ def make_ceramic_ao_image(size: int = 512) -> bpy.types.Image:
             world_x = (u - 0.5) * CERAMIC_LENGTH
             ax = abs(world_x)
 
-            bracket_ao = 1.0 - 0.30 * math.exp(-((ax - 3.52) / 0.14) ** 2)
-            ring_ao = 1.0 - 0.24 * math.exp(-((ax - 3.08) / 0.10) ** 2)
-            under_coil_ao = 0.84 if ax < 2.98 else 1.0
+            bracket_ao = 1.0 - 0.30 * math.exp(-((ax - BRACKET_X) / 0.14) ** 2)
+            ring_ao = 1.0 - 0.24 * math.exp(-((ax - END_RING_OFFSET) / 0.10) ** 2)
+            under_coil_ao = 0.84 if ax < (LENGTH / 2.0 - 0.02) else 1.0
             glaze_band = 0.004 * math.sin(u * math.pi * 36.0)
 
             ao = bracket_ao * ring_ao * under_coil_ao
@@ -454,8 +456,8 @@ def create_resistance_wire(wire_mat: bpy.types.Material, scratch_mat: bpy.types.
 
     points: list[Vector] = []
     lead_samples = 16
-    a_lead = Vector((-LENGTH / 2.0 - 0.16, -1.04, -1.18))
-    b_lead = Vector((LENGTH / 2.0 + 0.16, -1.04, -1.18))
+    a_lead = Vector((-END_RING_OFFSET, -1.04, -1.18))
+    b_lead = Vector((END_RING_OFFSET, -1.04, -1.18))
 
     # Smooth external arc from Terminal_A tab into coil start (angle=0 at bottom of ceramic)
     for idx in range(lead_samples):
@@ -550,12 +552,12 @@ def create_resistance_wire(wire_mat: bpy.types.Material, scratch_mat: bpy.types.
 
 def create_end_clamp_and_tab(side: int, chrome_mat: bpy.types.Material) -> bpy.types.Object:
     side_name = "Left" if side < 0 else "Right"
-    x_pos = side * (LENGTH / 2.0 + 0.16)
+    x_pos = side * END_RING_OFFSET
     ring = create_hollow_cylinder_x(
         f"Wire_End_Ring_{side_name}",
         outer_r=WIRE_RADIUS + WIRE_THICKNESS + 0.045,
         inner_r=CERAMIC_RADIUS - 0.01,
-        length=0.22,
+        length=0.24,
         location=(x_pos, 0.0, 0.0),
         mat=chrome_mat,
         segments=48,
@@ -683,7 +685,7 @@ def create_cast_iron_bracket(
     chrome_mat: bpy.types.Material,
 ) -> bpy.types.Object:
     side_name = "Left" if side < 0 else "Right"
-    x_pos = side * 3.52
+    x_pos = side * BRACKET_X
 
     bpy.ops.object.empty_add(type="PLAIN_AXES", location=(x_pos, 0.0, 0.0))
     root = bpy.context.active_object
@@ -998,17 +1000,17 @@ def create_model() -> dict:
     for side in (-1, 1):
         create_end_clamp_and_tab(side, chrome_hw_mat)
 
-    # 4. Lower binding posts A & B
+    # 4. Lower binding posts A & B mounted on the wire end clamp tabs (inward of ceramic end shoulders)
     create_knurled_terminal(
         "Terminal_A",
-        (-LENGTH / 2.0 - 0.16, -1.24, -1.24),
+        (-END_RING_OFFSET, -1.24, -1.24),
         (math.pi / 2.0, 0.0, 0.0),
         brass_mat,
         knob_mat,
     )
     create_knurled_terminal(
         "Terminal_B",
-        (LENGTH / 2.0 + 0.16, -1.24, -1.24),
+        (END_RING_OFFSET, -1.24, -1.24),
         (math.pi / 2.0, 0.0, 0.0),
         brass_mat,
         knob_mat,

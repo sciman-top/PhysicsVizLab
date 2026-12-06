@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { evaluateMotor, type MotorOptions, type MotorState } from '../domain/dc-motor';
-import { COLORS as TOKENS, canvasFont, rgb } from '../design/tokens';
+import { COLORS as TOKENS, canvasFont, canvasMathFont, rgb } from '../design/tokens';
 
 type MotorCanvasProps = Omit<MotorOptions, 'timeSeconds'> & {
   timeSeconds: number;
@@ -11,8 +11,10 @@ type MotorCanvasProps = Omit<MotorOptions, 'timeSeconds'> & {
   minimal?: boolean;
 };
 
-const WIDTH = 960;
-const HEIGHT = 540;
+export const MOTOR_LOGICAL_WIDTH = 960;
+export const MOTOR_LOGICAL_HEIGHT = 540;
+const WIDTH = MOTOR_LOGICAL_WIDTH;
+const HEIGHT = MOTOR_LOGICAL_HEIGHT;
 
 const CX = 500;
 const CY = 240;
@@ -157,6 +159,7 @@ const drawArrow = (
   color: string,
   label: string,
   labelPos: 'top' | 'bottom' | 'side' = 'side',
+  labelFont?: string,
 ) => {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
@@ -180,7 +183,7 @@ const drawArrow = (
 
   if (label) {
     ctx.save();
-    ctx.font = canvasFont(18, 700);
+    ctx.font = labelFont ?? canvasFont(18, 700);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const midX = (from.x + to.x) / 2;
@@ -211,7 +214,7 @@ type RenderFace =
   | { type: 'poly'; projs: ProjPoint[]; fill: string; stroke: string; lw: number; depth: number }
   | { type: 'line'; projs: [ProjPoint, ProjPoint]; color: string; lw: number; depth: number; isTube: boolean; dash?: number[] };
 
-function drawMotor25D(
+export function drawMotor25D(
   ctx: CanvasRenderingContext2D,
   state: MotorState,
   showB: boolean,
@@ -359,6 +362,20 @@ function drawMotor25D(
   ctx.moveTo(ax1.x, ax1.y);
   ctx.lineTo(ax2.x, ax2.y);
   ctx.stroke();
+
+  // 独立单课模式：极淡平衡位置竖直参考线（帮助看清“线圈竖直时力臂归零、过线后力矩反向”）
+  if (minimal) {
+    const nearEquilibrium = Math.abs(Math.sin(theta)) < 0.14;
+    ctx.strokeStyle = nearEquilibrium ? 'rgba(251, 191, 36, 0.52)' : 'rgba(148, 163, 184, 0.22)';
+    ctx.lineWidth = nearEquilibrium ? 1.8 : 1.1;
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath();
+    const eqTop = project(0, 0, 108);
+    const eqBot = project(0, 0, -108);
+    ctx.moveTo(eqTop.x, eqTop.y);
+    ctx.lineTo(eqBot.x, eqBot.y);
+    ctx.stroke();
+  }
   ctx.setLineDash([]);
 
   // 2. 中层：外电路（导线 + 电刷 + 直流电源）
@@ -663,20 +680,23 @@ function drawMotor25D(
   const bDir = state.magneticDirection; // 1 或 -1
   const iDir = state.currentDirection; // -1, 0, 1
 
+  const vecFont = minimal ? canvasMathFont(22, 800, 'italic') : undefined;
+  const scalarFont = minimal ? canvasMathFont(22, 700, 'italic') : undefined;
+
   if (showB) {
-    drawArrow(ctx, project(95 * -bDir, 0, 130), project(-95 * -bDir, 0, 130), COLORS.vectorB, 'B', 'top');
-    drawArrow(ctx, project(95 * -bDir, 0, -130), project(-95 * -bDir, 0, -130), COLORS.vectorB, 'B', 'bottom');
+    drawArrow(ctx, project(95 * -bDir, 0, 130), project(-95 * -bDir, 0, 130), COLORS.vectorB, 'B', 'top', vecFont);
+    drawArrow(ctx, project(95 * -bDir, 0, -130), project(-95 * -bDir, 0, -130), COLORS.vectorB, 'B', 'bottom', vecFont);
   }
 
   if (showI && iDir !== 0) {
-    drawArrow(ctx, project(rx, -20 * iDir, rz), project(rx, 20 * iDir, rz), COLORS.vectorI, 'I', 'side');
-    drawArrow(ctx, project(bx, 20 * iDir, bz), project(bx, -20 * iDir, bz), COLORS.vectorI, 'I', 'side');
+    drawArrow(ctx, project(rx, -20 * iDir, rz), project(rx, 20 * iDir, rz), COLORS.vectorI, 'I', 'side', scalarFont);
+    drawArrow(ctx, project(bx, 20 * iDir, bz), project(bx, -20 * iDir, bz), COLORS.vectorI, 'I', 'side', scalarFont);
   }
 
   if (showF && state.forceDirection !== 0) {
     const fMag = 40 * state.forceDirection;
-    drawArrow(ctx, project(rx, 0, rz), project(rx, 0, rz + fMag), COLORS.vectorF, 'F', 'side');
-    drawArrow(ctx, project(bx, 0, bz), project(bx, 0, bz - fMag), COLORS.vectorF, 'F', 'side');
+    drawArrow(ctx, project(rx, 0, rz), project(rx, 0, rz + fMag), COLORS.vectorF, 'F', 'side', vecFont);
+    drawArrow(ctx, project(bx, 0, bz), project(bx, 0, bz - fMag), COLORS.vectorF, 'F', 'side', vecFont);
   }
 
   if (!minimal) {

@@ -15,6 +15,8 @@ import {
 } from './legacyAdapter';
 import { RheostatV3Canvas, type ViewPreset } from './RheostatV3Canvas';
 import { RheostatQuad2D } from './RheostatQuad2D';
+import { LessonNotesModal } from '../../ui/LessonNotesModal';
+import { Formula, Frac, Op, Unit, Var } from '../../ui/PhysMath';
 
 type EquivLinkMode = 'pair' | 'all' | 'free';
 type QuadLinkMode = 'sync' | 'free';
@@ -39,6 +41,12 @@ const ACTIVE_BTN_STYLE: React.CSSProperties = {
   color: '#041423',
 };
 
+const INFO_BTN_STYLE: React.CSSProperties = {
+  ...BTN_STYLE,
+  borderColor: 'rgba(92, 224, 178, 0.55)',
+  color: '#5ce0b2',
+};
+
 const SELECT_STYLE: React.CSSProperties = {
   ...BTN_STYLE,
   width: 'auto',
@@ -59,6 +67,7 @@ export function RheostatV3Lesson() {
   const [resetSignal, setResetSignal] = useState(0);
   const [viewPreset, setViewPreset] = useState<ViewPreset>('front');
   const [viewPresetSignal, setViewPresetSignal] = useState(0);
+  const [showNotes, setShowNotes] = useState(false);
 
   // Mode 1: Structure
   const [showLabels, setShowLabels] = useState(true);
@@ -111,7 +120,7 @@ export function RheostatV3Lesson() {
   // Spacebar play/pause shortcut for classroom demonstrations (assembly & path modes)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'Space') return;
+      if (showNotes || event.code !== 'Space') return;
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(target.tagName)) return;
       if (mode === 'assembly') {
@@ -127,7 +136,7 @@ export function RheostatV3Lesson() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, assemblyStep]);
+  }, [mode, assemblyStep, showNotes]);
 
   const active3DConn = mode === 'analysis' ? analysisConn : pathConn;
   const active3DP = mode === 'structure' ? structureSliderP : mode === 'analysis' ? analysisSliderP : pathSliderP;
@@ -251,6 +260,16 @@ export function RheostatV3Lesson() {
             </button>
           </div>
         )}
+
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={showNotes}
+          style={INFO_BTN_STYLE}
+          onClick={() => setShowNotes(true)}
+        >
+          原理说明
+        </button>
       </nav>
 
       {/* Main Visual Stage (Persistent WebGL Context kept alive across Modes 1-6 for 0ms switching) */}
@@ -653,6 +672,54 @@ export function RheostatV3Lesson() {
           </>
         )}
       </footer>
+
+      <LessonNotesModal
+        open={showNotes}
+        onClose={() => setShowNotes(false)}
+        titleId="rheostat-notes-title"
+      >
+        <div className="standalone-note-block">
+          <h3>一、为何“一上一下”才能变阻？滑片右移为何结果可能相反？</h3>
+          <ul>
+            <li>
+              <strong>变阻原理（<Formula><Var>R</Var><Op>=</Op><Var>ρ</Var><Frac num={<Var>L</Var>} den={<Var>S</Var>} /></Formula>）</strong>：滑动变阻器通过改变接入电路的<strong>有效电阻丝长度 <Var>L</Var></strong> 来调节阻值。白瓷筒绝缘、线圈表面涂有绝缘漆（仅滑片接触轨迹刮漆导电），金属杆电阻极小可忽略。
+            </li>
+            <li>
+              <strong>下端决定有效段</strong>：“一上一下”接入时，电流经滑片 P 在电阻丝与金属杆间切换，有效段取决于所接的下端接线柱——接左下端 A（A-D、C-A）接入 AP 段，滑片右移阻值变大；接右下端 B（B-C、D-B）接入 BP 段，滑片右移阻值变小。
+            </li>
+            <li>
+              <strong>同下与同上的对照</strong>：同接下端 A-B 时全段电阻丝始终接入（恒为 <Formula>20<Unit>Ω</Unit></Formula>，滑片无效）；同接上端 C-D 时电流仅经低阻金属杆（变阻器自身阻值 <Formula><Op>≈</Op>0<Unit>Ω</Unit></Formula>，滑片无效）。
+            </li>
+          </ul>
+        </div>
+
+        <div className="standalone-note-block">
+          <h3>二、本动画依据的物理原理与视觉映射</h3>
+          <ul>
+            <li>
+              <strong>立体拓扑与高亮编码</strong>：3D 线圈按真实前后螺旋绕制，红色高亮仅标示<strong>当前接入电路的有效电阻丝段</strong>（不代表电阻丝发热）。
+            </li>
+            <li>
+              <strong>串联灯泡电路模型（等效 / 四种接法）</strong>：按两节干电池 <Formula><Var>U</Var><Op>=</Op>3.0<Unit>V</Unit></Formula> 串联 <Formula>2.5<Unit>V</Unit></Formula> / <Formula>0.3<Unit>A</Unit></Formula> 小灯泡（<Formula><Var sub="L">R</Var><Op>≈</Op>8.33<Unit>Ω</Unit></Formula>）与 <Formula>0–20<Unit>Ω</Unit></Formula> 变阻器，严格依欧姆定律 <Formula><Var>I</Var><Op>=</Op><Frac num={<Var>U</Var>} den={<><Var sub="L">R</Var><Op>+</Op><Var sub="eff">R</Var><Op>+</Op><Var sub="rod">r</Var></>} /></Formula>、电功率 <Formula><Var sub="L">P</Var><Op>=</Op><Var sup="2">I</Var><Var sub="L">R</Var></Formula> 与白炽钨丝可见光起辉阈值计算——当接入阻值较大（<Formula><Var sub="eff">R</Var><Op>≥</Op>15<Unit>Ω</Unit></Formula>，含 A-B <Formula>20<Unit>Ω</Unit></Formula>）时仍有微弱电流，但灯丝功率低于起辉阈值，人眼表现为不亮；C-D 仅短接变阻器自身、回路仍串联灯泡故最亮（若不串用电器直接将 C-D 接电源，则会引发电源短路危险）。
+            </li>
+          </ul>
+        </div>
+
+        <div className="standalone-note-block standalone-note-boundary">
+          <h3>三、面向初中教学的简化与科学边界</h3>
+          <ul>
+            <li>
+              <strong>小人分速是概念隐喻（S1）</strong>：稳恒串联电路中各处电流 <Var>I</Var> 处处相等；“电流路径”模式中小人在电阻丝上慢、在金属杆上快，仅用于隐喻单位长度电阻与电势降落差异，<strong>不能推断</strong>金属杆内电流大于电阻丝，也不可将小人速度等同于电子漂移速度。
+            </li>
+            <li>
+              <strong>连续调阻与理想参数假设</strong>：为使每匝线圈清晰可数，3D 画面采用 22 匝密绕结构，阻值按轴向连续线性近似，并忽略接触电阻、温升引起的灯丝/电阻丝阻值变化与电源内阻；<Formula>20<Unit>Ω</Unit></Formula> / <Formula>2<Unit>A</Unit></Formula> 为教学示例铭牌，真实器材以实物标注和测量为准。
+            </li>
+            <li>
+              <strong>二维四格示意属性</strong>：“等效”与“四种接法”页面为二维同源电路示意，重在同步对比有效段与灯泡亮度，不替代三维机械结构细节。
+            </li>
+          </ul>
+        </div>
+      </LessonNotesModal>
     </div>
   );
 }

@@ -8,8 +8,10 @@ import {
   V_RESISTOR_SPEED,
 } from './physicalSchedule';
 import type { LegacyConnCode } from './legacyAdapter';
+import v3Spec from '../../../assets/models/candidates/rheostat-v3/rheostat-v3.source.json';
 
 function makeMockLeads() {
+  const abTermX = v3Spec.length / 2 + 0.14;
   const mk = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => ({
     curve: new CubicBezierCurve3(
       new Vector3(x0, y0, z0),
@@ -19,8 +21,8 @@ function makeMockLeads() {
     ),
   });
   return {
-    A: mk(-3.16, -1.24, 1.48, -9.2, -3.5, 3.6),
-    B: mk(3.16, -1.24, 1.48, 9.2, -3.5, 3.6),
+    A: mk(-abTermX, -1.24, 1.48, -9.2, -3.5, 3.6),
+    B: mk(abTermX, -1.24, 1.48, 9.2, -3.5, 3.6),
     C: mk(-4.12, 1.78, 0, -9.6, 4.2, -0.9),
     D: mk(4.12, 1.78, 0, 9.6, 4.2, -0.9),
   };
@@ -99,7 +101,7 @@ describe('physical arc-length & velocity schedule (zero foot-sliding)', () => {
   it.each(codes)('%s: maintains spatial continuity without A/B terminal teleport or slider-knob clipping', (code) => {
     const start = evaluateRunnerPoseByTime(code, 0.5, 0, leads);
     const contactU = v3FrontContactU(0.5);
-    const sx = (contactU - 0.5) * 6.0;
+    const sx = (contactU - 0.5) * v3Spec.length;
     const dt = 0.02;
     let prev = start.pos;
     for (let t = dt; t <= start.totalDuration; t += dt) {

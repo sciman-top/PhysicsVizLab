@@ -23,8 +23,17 @@ export type MotorState = {
   manualSwap: boolean;
 };
 
+export type MotorSimState = {
+  timeSeconds: number;
+  theta: number;
+  omega: number;
+};
+
+export type MotorLiveOptions = Omit<MotorOptions, 'timeSeconds'>;
+
 const PI2 = Math.PI * 2;
 const STEP_SECONDS = 1 / 240;
+const MAX_LIVE_DT = 0.05;
 /**
  * Drive torque per radian of `sin(theta)`, and the back-EMF damping coefficient.
  *
@@ -184,6 +193,58 @@ export function evaluateMotor({
   if (remainder > Number.EPSILON) step(state, options, remainder);
   const result = snapshot(state, options);
   result.timeSeconds = timeSeconds;
+  return result;
+}
+
+export function createMotorSimState(): MotorSimState {
+  return { timeSeconds: 0, theta: -Math.PI / 2, omega: 0 };
+}
+
+function resolveLiveOptions(options: MotorLiveOptions = {}): Required<MotorOptions> {
+  return {
+    timeSeconds: 0,
+    mode: options.mode ?? 'commutator',
+    reverseMagnetic: options.reverseMagnetic ?? false,
+    reversePower: options.reversePower ?? false,
+    manualSwap: options.manualSwap ?? false,
+  };
+}
+
+/**
+ * Snapshot instantaneous B/I/F and torque for a live simulation state without
+ * advancing time (used when toggling switches or polarity while paused).
+ */
+export function snapshotMotorSimState(
+  sim: MotorSimState,
+  options: MotorLiveOptions = {},
+): MotorState {
+  const resolved = resolveLiveOptions(options);
+  const result = snapshot(sim, resolved);
+  result.timeSeconds = sim.timeSeconds;
+  return result;
+}
+
+/**
+ * Advance a live classroom motor state continuously by `deltaSeconds` using the
+ * exact same fixed-substep dynamics as `evaluateMotor`, preserving inertia across
+ * mid-run manual commutation or magnetic/supply reversals.
+ */
+export function stepMotorSimState(
+  sim: MotorSimState,
+  deltaSeconds: number,
+  options: MotorLiveOptions = {},
+): MotorState {
+  const resolved = resolveLiveOptions(options);
+  if (Number.isFinite(deltaSeconds) && deltaSeconds > 0) {
+    const clampedDt = Math.min(deltaSeconds, MAX_LIVE_DT);
+    const wholeSteps = Math.floor(clampedDt / STEP_SECONDS);
+    for (let index = 0; index < wholeSteps; index += 1) step(sim, resolved);
+    const remainder = clampedDt - wholeSteps * STEP_SECONDS;
+    if (remainder > Number.EPSILON) step(sim, resolved, remainder);
+    sim.timeSeconds += clampedDt;
+  }
+  const result = snapshot(sim, resolved);
+  result.timeSeconds = sim.timeSeconds;
   return result;
 }
 

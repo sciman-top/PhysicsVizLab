@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { canvasFont, COLORS, drudeIonPalette, FONT_STACK, heatIonRgb, rgb, rgba } from './tokens';
+import { canvasFont, canvasMathFont, COLORS, drudeIonPalette, FONT_STACK, heatIonRgb, MATH_FONT_STACK, rgb, rgba } from './tokens';
 
 /**
  * tokens.ts claims to be the single source for colours and type in the film.
@@ -38,6 +38,9 @@ describe('design tokens', () => {
     expect(FONT_STACK).toContain('Inter Variable');
     expect(FONT_STACK).toContain('Noto Sans SC Variable');
     expect(FONT_STACK.endsWith('sans-serif')).toBe(true);
+    expect(canvasMathFont(24)).toBe(`italic 700 24px ${MATH_FONT_STACK}`);
+    expect(canvasMathFont(24, 600, 'normal')).toBe(`600 24px ${MATH_FONT_STACK}`);
+    expect(MATH_FONT_STACK.endsWith('serif')).toBe(true);
   });
 
   it('resolves tokens and raw hex through rgb()/rgba()', () => {

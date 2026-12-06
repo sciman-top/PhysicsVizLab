@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DRUDE_ION_NATURAL_OMEGA,
   DRUDE_MAX_CHANNEL_HEIGHT,
   DRUDE_MAX_ELECTRON_COUNT,
   activeElectronsForChannelHeight,
@@ -110,7 +111,38 @@ describe('joule-drude — Joule power law P = I²R & real-collision Drude transp
     expect(world.powerW).toBe(0);
     expect(world.heatLevel).toBe(0);
     expect(world.collisionCount).toBeGreaterThan(20);
+    expect(world.sparks).toHaveLength(0);
+    expect(world.ions.every((ion) => ion.flash === 0)).toBe(true);
     expect(Math.abs(world.meanDriftVx)).toBeLessThan(45);
+  });
+
+  it('vibrates harmonic lattice ions at a constant natural frequency while scaling amplitude with P = I²R', () => {
+    const cold = createDrudeWorld(42, { currentA: 0, resistanceOhm: 2 });
+    const hot = createDrudeWorld(42, { currentA: 4, resistanceOhm: 8 });
+    const coldPhase0 = cold.ions[0]!.phase;
+    const hotPhase0 = hot.ions[0]!.phase;
+
+    stepDrudeWorld(cold, 1 / 60, { currentA: 0, resistanceOhm: 2 });
+    stepDrudeWorld(hot, 1 / 60, { currentA: 4, resistanceOhm: 8 });
+
+    const wrapDelta = (a: number, b: number) => (a - b + Math.PI * 2) % (Math.PI * 2);
+    const coldDelta = wrapDelta(cold.ions[0]!.phase, coldPhase0);
+    const hotDelta = wrapDelta(hot.ions[0]!.phase, hotPhase0);
+    expect(coldDelta).toBeCloseTo(DRUDE_ION_NATURAL_OMEGA / 60, 5);
+    expect(hotDelta).toBeCloseTo(coldDelta, 5);
+  });
+
+  it('produces real excess-energy impact flashes and sparks under electric acceleration', () => {
+    const world = createDrudeWorld(42, { currentA: 3, resistanceOhm: 4 });
+    let sawSpark = false;
+    let sawFlash = false;
+    for (let i = 0; i < 240; i += 1) {
+      stepDrudeWorld(world, 1 / 60, { currentA: 3, resistanceOhm: 4 });
+      if (world.sparks.length > 0) sawSpark = true;
+      if (world.ions.some((ion) => ion.flash > 0.1)) sawFlash = true;
+    }
+    expect(sawSpark).toBe(true);
+    expect(sawFlash).toBe(true);
   });
 
   it('produces net rightward drift while still exhibiting backward rebounds at moderate current', () => {

@@ -81,17 +81,19 @@ type CalloutDef = {
   offsetY: number;
 };
 
+const AB_TERM_X = v3Spec.length / 2 + 0.14;
+
 const STRUCTURE_CALLOUTS: ReadonlyArray<CalloutDef> = [
   { id: 'c', partGroup: 'terminals', label: '接线柱C', anchor: [-4.12, 1.78, 0], offsetX: -110, offsetY: -64 },
   { id: 'rod', partGroup: 'metalRod', label: '金属杆', anchor: [-1.55, 1.78, 0], offsetX: -36, offsetY: -82 },
   { id: 'slider', partGroup: 'sliderP', label: '滑片P', anchor: [0, 2.38, 0], offsetX: 86, offsetY: -66 },
   { id: 'd', partGroup: 'terminals', label: '接线柱D', anchor: [4.12, 1.78, 0], offsetX: 110, offsetY: -64 },
-  // Point squarely onto the exposed white glazed porcelain band between turns 1 & 2 (not the chrome end ring)
-  { id: 'ceramic', partGroup: 'porcelainTube', label: '瓷筒', anchor: [-2.52, 0.15, 1.18], offsetX: -185, offsetY: 16 },
+  // Point squarely onto the exposed white porcelain shoulder between wire end clamp & cast-iron bracket
+  { id: 'ceramic', partGroup: 'porcelainTube', label: '瓷筒', anchor: [-3.05, 0.25, 1.15], offsetX: -165, offsetY: 12 },
   // Point squarely onto a lower-front dark coil wire surface
-  { id: 'coil', partGroup: 'coil', label: '电阻线圈', anchor: [0.57, -1.01, 0.73], offsetX: 44, offsetY: 88 },
-  { id: 'a', partGroup: 'terminals', label: '接线柱A', anchor: [-3.16, -1.24, 1.48], offsetX: -112, offsetY: 66 },
-  { id: 'b', partGroup: 'terminals', label: '接线柱B', anchor: [3.16, -1.24, 1.48], offsetX: 102, offsetY: 48 },
+  { id: 'coil', partGroup: 'coil', label: '电阻线圈', anchor: [0.48, -1.01, 0.73], offsetX: 44, offsetY: 88 },
+  { id: 'a', partGroup: 'terminals', label: '接线柱A', anchor: [-AB_TERM_X, -1.24, 1.48], offsetX: -112, offsetY: 66 },
+  { id: 'b', partGroup: 'terminals', label: '接线柱B', anchor: [AB_TERM_X, -1.24, 1.48], offsetX: 102, offsetY: 48 },
 ];
 
 const PART_PULSE_NODES: Record<FocusPartId, ReadonlyArray<string>> = {

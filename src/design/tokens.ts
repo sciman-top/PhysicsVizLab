@@ -30,9 +30,21 @@
  */
 export const FONT_STACK = `"Inter Variable", "Noto Sans SC Variable", "Microsoft YaHei", sans-serif`;
 
-/** `ctx.font` shorthand builder — the only legal way to set a canvas font. */
+/**
+ * Mathematical serif stack for physics quantity symbols (GB/T 3100–3102 / ISO 80000):
+ * scalar quantities in italic serif (I, R, U, P, Q, t), vector quantities in bold italic
+ * (B, F, E), distinguishing serif italic `I` cleanly from sans-serif `|` / `l` / `1`.
+ */
+export const MATH_FONT_STACK = `"Times New Roman", "Cambria", "STIX Two Text", "Liberation Serif", Georgia, serif`;
+
+/** `ctx.font` shorthand builder — the only legal way to set a canvas sans font. */
 export function canvasFont(size: number, weight = 400, style: 'normal' | 'italic' = 'normal'): string {
   return `${style === 'italic' ? 'italic ' : ''}${weight} ${size}px ${FONT_STACK}`;
+}
+
+/** `ctx.font` builder for physics symbols/quantities in mathematical serif. */
+export function canvasMathFont(size: number, weight = 700, style: 'italic' | 'normal' = 'italic'): string {
+  return `${style === 'italic' ? 'italic ' : ''}${weight} ${size}px ${MATH_FONT_STACK}`;
 }
 
 export const COLORS = {

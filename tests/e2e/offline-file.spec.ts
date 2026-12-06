@@ -121,6 +121,13 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     await page.getByRole('button', { name: '组装' }).click();
     await expect(page.getByTestId('rheostat-v3-canvas')).toBeVisible();
 
+    // On-demand scientific notes modal (ADR-047)
+    await page.getByRole('button', { name: '原理说明' }).click();
+    await expect(page.getByRole('dialog', { name: '原理与模型说明' })).toBeVisible();
+    await expect(page.getByText(/小人分速是概念隐喻/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
     g.assertClean();
   }
 
@@ -169,6 +176,18 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     const after = await page.getByTestId('joule-drude-canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
     expect(after).not.toBe(before);
 
+    // On-demand scientific notes modal (ADR-047, three-no-mix audit)
+    await page.getByRole('button', { name: '原理说明' }).click();
+    const jouleDialog = page.getByRole('dialog', { name: '原理与模型说明' });
+    await expect(jouleDialog).toBeVisible();
+    await expect(jouleDialog).toContainText('伪彩色热度编码');
+    await expect(jouleDialog).toContainText('恒定固有频率');
+    await expect(jouleDialog).toContainText('量子费米分布');
+    await expect(jouleDialog).not.toContainText('热色温');
+    await expect(jouleDialog).not.toContainText('相同热态');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
     g.assertClean();
   }
 
@@ -193,6 +212,30 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     await page.getByRole('button', { name: '手动换接' }).click();
     const barClipped = await page.locator('.standalone-bar').evaluate((el) => el.getBoundingClientRect().bottom - window.innerHeight);
     expect(barClipped).toBeLessThanOrEqual(0);
+
+    // Live manual commutation preserves rotor angle (no teleportation back through t = 0)
+    await page.getByRole('button', { name: '运行' }).click();
+    await page.waitForTimeout(350);
+    await page.getByRole('button', { name: '暂停' }).click();
+    const motorCanvas = page.getByTestId('motor-canvas');
+    const thetaBeforeSwap = Number(await motorCanvas.getAttribute('data-theta'));
+    const currentBeforeSwap = Number(await motorCanvas.getAttribute('data-current-direction'));
+    expect(Math.abs(thetaBeforeSwap - (-Math.PI / 2))).toBeGreaterThan(0.02);
+    await page.locator('button.manual-swap').click();
+    const thetaAfterSwap = Number(await motorCanvas.getAttribute('data-theta'));
+    const currentAfterSwap = Number(await motorCanvas.getAttribute('data-current-direction'));
+    expect(thetaAfterSwap).toBeCloseTo(thetaBeforeSwap, 5);
+    expect(currentAfterSwap).toBe(-currentBeforeSwap);
+
+    // On-demand scientific notes modal (ADR-047)
+    await page.getByRole('button', { name: '原理说明' }).click();
+    const motorDialog = page.getByRole('dialog', { name: '原理与模型说明' });
+    await expect(motorDialog).toBeVisible();
+    await expect(motorDialog).toContainText('换向器自动换向');
+    await expect(motorDialog).toContainText('实时连续机电动力学');
+    await expect(motorDialog).toContainText('定性箭头与教学参数');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     g.assertClean();
   }

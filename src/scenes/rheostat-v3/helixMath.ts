@@ -22,17 +22,19 @@ export const FULL_HELIX_ARC_LEN = Math.hypot(
   2 * Math.PI * (v3Spec.wireRadius + v3Spec.wireThickness) * v3Spec.turns,
 );
 
+const AB_TERM_X = v3Spec.length / 2 + 0.14;
+
 const TERMINAL_BRIDGE_A = new CubicBezierCurve3(
-  new Vector3(-3.16, -1.18, 1.48),
-  new Vector3(-3.16, -1.12, 1.02),
-  new Vector3(-3.08, -1.26, 0.44),
+  new Vector3(-AB_TERM_X, -1.18, 1.48),
+  new Vector3(-AB_TERM_X, -1.12, 1.02),
+  new Vector3(-(v3Spec.length / 2 + 0.06), -1.26, 0.44),
   new Vector3(-v3Spec.length / 2, -(v3Spec.wireRadius + v3Spec.wireThickness), 0),
 );
 
 const TERMINAL_BRIDGE_B = new CubicBezierCurve3(
-  new Vector3(3.16, -1.18, 1.48),
-  new Vector3(3.16, -1.12, 1.02),
-  new Vector3(3.08, -1.26, 0.44),
+  new Vector3(AB_TERM_X, -1.18, 1.48),
+  new Vector3(AB_TERM_X, -1.12, 1.02),
+  new Vector3(v3Spec.length / 2 + 0.06, -1.26, 0.44),
   new Vector3(v3Spec.length / 2, -(v3Spec.wireRadius + v3Spec.wireThickness), 0),
 );
 
@@ -109,12 +111,12 @@ class TerminalArcCurve extends Curve<Vector3> {
     const R = v3Spec.wireRadius;
     if (this.side === 'A') {
       const ang = (1 - t) * (Math.PI * 0.24);
-      const x = -halfL - 0.16 + 0.16 * t;
+      const x = -AB_TERM_X + 0.14 * t;
       const r = R + (1 - t) * 0.18;
       return target.set(x, -r * Math.cos(ang), r * Math.sin(ang));
     }
     const ang = t * (Math.PI * 0.24);
-    const x = halfL + 0.16 * t;
+    const x = halfL + 0.14 * t;
     const r = R + t * 0.18;
     return target.set(x, -r * Math.cos(ang), r * Math.sin(ang));
   }

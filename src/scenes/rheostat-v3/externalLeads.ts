@@ -9,6 +9,7 @@ import {
   Vector3,
 } from 'three';
 import type { TerminalId } from './helixMath';
+import v3Spec from '../../../assets/models/candidates/rheostat-v3/rheostat-v3.source.json';
 
 export type ExternalLeadEntry = {
   group: Group;
@@ -47,17 +48,18 @@ export function createExternalLeadsSystem(): ExternalLeadsSystem {
   const plugBootMat = new MeshStandardMaterial({ color: 0x111827, roughness: 0.45, metalness: 0.1 });
   const plugBrassMat = new MeshStandardMaterial({ color: 0xd4af37, roughness: 0.22, metalness: 0.92 });
 
+  const abTermX = v3Spec.length / 2 + 0.14;
   const defs: Record<TerminalId, [Vector3, Vector3, Vector3, Vector3]> = {
     A: [
-      new Vector3(-3.16, -1.24, 1.48),
-      new Vector3(-4.25, -1.75, 2.3),
-      new Vector3(-6.2, -2.55, 3.0),
+      new Vector3(-abTermX, -1.24, 1.48),
+      new Vector3(-(abTermX + 1.15), -1.75, 2.3),
+      new Vector3(-6.0, -2.55, 3.0),
       new Vector3(-9.2, -3.5, 3.6),
     ],
     B: [
-      new Vector3(3.16, -1.24, 1.48),
-      new Vector3(4.25, -1.75, 2.3),
-      new Vector3(6.2, -2.55, 3.0),
+      new Vector3(abTermX, -1.24, 1.48),
+      new Vector3(abTermX + 1.15, -1.75, 2.3),
+      new Vector3(6.0, -2.55, 3.0),
       new Vector3(9.2, -3.5, 3.6),
     ],
     C: [
