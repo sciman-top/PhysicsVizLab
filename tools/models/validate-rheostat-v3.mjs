@@ -131,6 +131,7 @@ const requiredNodes = [
   source.stableNodeNames.slider,
   source.stableNodeNames.sliderCollar,
   source.stableNodeNames.sliderContact,
+  ...(source.stableNodeNames.sliderNameplate ? [source.stableNodeNames.sliderNameplate] : []),
   source.stableNodeNames.ceramic,
   source.stableNodeNames.rod,
   ...source.stableNodeNames.brackets,
@@ -275,6 +276,61 @@ if (!uvTexOk) {
   );
 }
 
+// 7. Author copyright & bound primary-node attribution texture audit (ADR-051)
+// Verifies actual primitive material bindings on required stable nodes AND
+// byte-exact SHA-256 match against committed source PNGs in `assets/nameplates/`,
+// so unreferenced/idle materials or swapped blank textures cannot pass.
+const assetCopyright = doc.getRoot().getAsset().copyright ?? '';
+const requiredCopyrightTokens = ['王耀强', 'sciman逸居', 'CC BY-NC-SA 4.0'];
+const missingCopyrightTokens = requiredCopyrightTokens.filter((t) => !assetCopyright.includes(t));
+const expectedNodeBindings = [
+  {
+    nodeName: source.stableNodeNames.ceramic,
+    materialName: 'Ceramic_Glaze_PBR',
+    sourcePng: 'assets/nameplates/rheostat-v3-ceramic-albedo.png',
+  },
+  {
+    nodeName: source.stableNodeNames.sliderNameplate ?? 'Slider_Nameplate',
+    materialName: 'Nameplate_Aluminum',
+    sourcePng: 'assets/nameplates/rheostat-v3-nameplate.png',
+  },
+];
+const bindingAudit = expectedNodeBindings.map(({ nodeName, materialName, sourcePng }) => {
+  const node = nodesByName.get(nodeName);
+  const mesh = node?.getMesh() ?? null;
+  const prims = mesh ? mesh.listPrimitives() : [];
+  const boundMat = prims.map((p) => p.getMaterial()).find((m) => m?.getName() === materialName) ?? null;
+  const tex = boundMat?.getBaseColorTexture() ?? null;
+  const embeddedBytes = tex?.getImage() ?? null;
+  const embeddedSha256 = embeddedBytes ? createHash('sha256').update(embeddedBytes).digest('hex') : null;
+  const expectedSha256 = createHash('sha256').update(readFileSync(resolve(ROOT, sourcePng))).digest('hex');
+  const shaMatch = Boolean(embeddedSha256 && embeddedSha256 === expectedSha256);
+  return {
+    nodeName,
+    materialName,
+    sourcePng,
+    nodePresent: Boolean(node),
+    boundOnPrimitive: Boolean(boundMat),
+    imageBytes: embeddedBytes?.byteLength ?? 0,
+    embeddedSha256,
+    expectedSha256,
+    shaMatch,
+  };
+});
+const failedBindings = bindingAudit.filter((b) => !b.nodePresent || !b.boundOnPrimitive || !b.shaMatch);
+const attributionOk = missingCopyrightTokens.length === 0 && failedBindings.length === 0;
+const attributionAudit = {
+  passed: attributionOk,
+  assetCopyright,
+  missingCopyrightTokens,
+  bindings: bindingAudit,
+};
+if (!attributionOk) {
+  failures.push(
+    `author attribution audit failed (missingCopyright=${missingCopyrightTokens.join(',') || 'none'}, badBindings=${failedBindings.map((b) => `${b.nodeName}->${b.materialName}`).join(',') || 'none'})`,
+  );
+}
+
 const receipt = {
   generatedAt: new Date().toISOString(),
   validatorVersion: validator.version,
@@ -297,6 +353,7 @@ const receipt = {
   sliderClearanceAudit,
   contactAlignmentAudit,
   uvAndTextureAudit,
+  attributionAudit,
 };
 
 mkdirSync(dirname(OUTPUT_PATH), { recursive: true });
@@ -304,7 +361,7 @@ writeFileSync(OUTPUT_PATH, JSON.stringify(receipt, null, 2) + '\n', 'utf8');
 
 console.log(`[V3-MODEL] file=${receipt.file} (${(receipt.sizeBytes / 1024).toFixed(1)} KiB) sha256=${glbSha256.slice(0, 16)}…`);
 console.log(`[V3-MODEL] gltf-validator: errors=${report.issues.numErrors} warnings=${report.issues.numWarnings} infos=${report.issues.numInfos}`);
-console.log(`[V3-MODEL] continuousRod=${continuousRodAudit.passed} | sliderClearance=${sliderClearanceAudit.passed} (gap=${sliderClearanceAudit.radialClearance}) | contact=${contactAlignmentAudit.passed} | uvTex=${uvAndTextureAudit.passed} (${primitivesWithUv}/${totalPrimitives} prims, ${assetStats.textures} textures)`);
+console.log(`[V3-MODEL] continuousRod=${continuousRodAudit.passed} | sliderClearance=${sliderClearanceAudit.passed} (gap=${sliderClearanceAudit.radialClearance}) | contact=${contactAlignmentAudit.passed} | uvTex=${uvAndTextureAudit.passed} (${primitivesWithUv}/${totalPrimitives} prims, ${assetStats.textures} textures) | attribution=${attributionAudit.passed}`);
 if (failures.length > 0) {
   for (const f of failures) console.error(`[V3-MODEL][FAIL] ${f}`);
   process.exit(1);

@@ -101,17 +101,17 @@ export function evaluateRheostatCircuit(
 
 /**
  * Classroom series-bulb circuit model powered by two 1.5V AA cells (U = 3.0 V)
- * in series with a standard junior-high 2.5V / 0.3A incandescent bulb (R_L ≈ 8.333 Ω)
+ * in series with a fixed-resistance teaching bulb (R_L ≈ 8.333 Ω, nominal 2.5V / 0.3A)
  * and the sliding rheostat.
  *
- * Uses strict Ohm's law I = U / (R_L + R_eff + r_rod) and Joule power P_L = I² R_L,
- * plus the physical tungsten visible-incandescence threshold (Draper point): when R_eff
- * is large (e.g. >= 15 Ω including A+B at 20 Ω), real current still flows (I > 0) but
- * filament power falls below the visible-glow threshold so the bulb stays visually dark.
+ * Uses the ideal series circuit equations I = U / (R_L + R_eff + r_rod) and P_L = I² R_L.
+ * Visual brightness is a qualitative teaching encoding with an empirical 13% relative-power
+ * cutoff so large series resistances show visually unlit dim power without claiming a
+ * thermally calibrated tungsten incandescence model.
  */
 export const DEFAULT_CLASSROOM_BULB_SUPPLY_V = 3.0;
 export const DEFAULT_CLASSROOM_BULB_OHM = 2.5 / 0.3; // 8.333... Ω (2.5V, 0.3A)
-/** Below ~13% of max power (R_eff >= ~14.8 Ω), filament temperature stays below visible glow. */
+/** Qualitative teaching visual cutoff: relative bulb power <= 13% renders unlit (empirical encoding). */
 export const BULB_VISIBLE_POWER_THRESHOLD = 0.13;
 
 export type RheostatBulbCircuitState = {
@@ -125,7 +125,7 @@ export type RheostatBulbCircuitState = {
   bulbVoltageV: number;
   bulbPowerW: number;
   maxBulbPowerW: number;
-  /** Visible luminous intensity in [0, 1]; 0 below incandescent Draper-point threshold. */
+  /** Qualitative visual brightness encoding in [0, 1]; 0 below empirical cutoff threshold. */
   brightness: number;
 };
 
@@ -162,7 +162,7 @@ export function evaluateRheostatBulbCircuit(
   const maxBulbPowerW = maxCurrentA * maxCurrentA * bulbResistanceOhm;
   const powerRatio = Math.max(0, Math.min(1, bulbPowerW / maxBulbPowerW));
 
-  // Real incandescent bulb remains visually unlit when power is below Draper visible threshold
+  // Qualitative brightness mapping with empirical low-power cutoff (not a calibrated thermal model)
   const brightness = powerRatio <= BULB_VISIBLE_POWER_THRESHOLD
     ? 0
     : Math.pow((powerRatio - BULB_VISIBLE_POWER_THRESHOLD) / (1 - BULB_VISIBLE_POWER_THRESHOLD), 0.62);

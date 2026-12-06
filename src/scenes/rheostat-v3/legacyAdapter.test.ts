@@ -45,10 +45,10 @@ describe('rheostat V3 legacyAdapter (single physics source contract)', () => {
     }
   });
 
-  it('produces minimal classroom resistance cards for AP, BP, AB and CD/DC', () => {
+  it('produces clear classroom resistance cards including ineffective-slider cues for AB and CD/DC', () => {
     expect(getAnalysisCopy('AD', 0.5).cardValue).toBe('AP: 10.0 Ω');
     expect(getAnalysisCopy('BC', 0.25).cardValue).toBe('BP: 15.0 Ω');
-    expect(getAnalysisCopy('AB', 0.3).cardValue).toBe('AB: 20.0 Ω');
-    expect(getAnalysisCopy('DC', 0.7).cardValue).toBe('CD: 0.0 Ω');
+    expect(getAnalysisCopy('AB', 0.3).cardValue).toBe('AB: 20.0 Ω · 滑片无效');
+    expect(getAnalysisCopy('DC', 0.7).cardValue).toBe('CD: 0.0 Ω · 滑片无效(短接)');
   });
 });

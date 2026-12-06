@@ -1,13 +1,13 @@
 import { Vector3 } from 'three';
 import v3Spec from '../../../assets/models/candidates/rheostat-v3/rheostat-v3.source.json';
 import { smoothstep } from '../../domain/dynamics';
-import { evaluateLegacyConn, type LegacyConnCode } from './legacyAdapter';
+import { evaluateLegacyConn, getConnAdapter, type LegacyConnCode } from './legacyAdapter';
 import {
   FULL_HELIX_ARC_LEN,
   TERMINAL_BRIDGE_LEN,
   type TerminalId,
   sampleTerminalBridge,
-  v3FrontContactU,
+  v3ContinuousContactU,
   v3HelixSample,
 } from './helixMath';
 import { type ExternalLeadEntry, sampleExternalLeadSurface } from './externalLeads';
@@ -73,9 +73,8 @@ type PathSegment = {
 };
 
 export function getConnTerminals(code: LegacyConnCode): { inTerm: TerminalId; outTerm: TerminalId } {
-  const inTerm = code[0] as TerminalId;
-  const outTerm = code[1] as TerminalId;
-  return { inTerm, outTerm };
+  const adapter = getConnAdapter(code);
+  return { inTerm: adapter.inTerm, outTerm: adapter.outTerm };
 }
 
 /**
@@ -92,7 +91,7 @@ export function evaluateRunnerPoseByTime(
 ): RunnerPose {
   const { state } = evaluateLegacyConn(code, sliderP);
   const { inTerm, outTerm } = getConnTerminals(code);
-  const contactU = v3FrontContactU(sliderP);
+  const contactU = v3ContinuousContactU(sliderP);
   const sx = (contactU - 0.5) * v3Spec.length;
 
   const wireSurfR = v3Spec.wireThickness;
@@ -234,6 +233,50 @@ export function evaluateRunnerPoseByTime(
     });
   };
 
+  /**
+   * Smooth outer-surface circumferential contact transfer between the continuous
+   * helix point at `u = contactU` and the front slider contact `(sx, 0, armFrontSurfZ)`,
+   * keeping continuous slider travel spatially seamless at all p in [0, 1].
+   */
+  const pushContactBridge = (toSlider: boolean, redRange: [number, number] | null) => {
+    const rCoilSurf = v3Spec.wireRadius + wireSurfR;
+    const rawPhi = (contactU * v3Spec.turns * Math.PI * 2) % (Math.PI * 2);
+    const phiCoil = rawPhi < 0 ? rawPhi + Math.PI * 2 : rawPhi;
+    const phiFront = Math.PI * 0.5;
+    let deltaPhi = phiFront - phiCoil;
+    while (deltaPhi > Math.PI) deltaPhi -= Math.PI * 2;
+    while (deltaPhi < -Math.PI) deltaPhi += Math.PI * 2;
+
+    const rMid = (rCoilSurf + armFrontSurfZ) * 0.5;
+    const arcLen = Math.hypot(Math.abs(deltaPhi) * rMid, armFrontSurfZ - rCoilSurf);
+    if (arcLen < 0.02) return;
+
+    const phiStart = toSlider ? phiCoil : phiCoil + deltaPhi;
+    const phiSpan = toSlider ? deltaPhi : -deltaPhi;
+    const rStart = toSlider ? rCoilSurf : armFrontSurfZ;
+    const rSpan = toSlider ? armFrontSurfZ - rCoilSurf : rCoilSurf - armFrontSurfZ;
+
+    segments.push({
+      length: arcLen,
+      speed: V_CONDUCTOR_SPEED,
+      isFast: true,
+      sample: (localU) => {
+        const phi = phiStart + phiSpan * localU;
+        const r = rStart + rSpan * localU;
+        const cosP = Math.cos(phi);
+        const sinP = Math.sin(phi);
+        const pos = new Vector3(sx, -cosP * r, sinP * r);
+        const up = new Vector3(0, -cosP, sinP).normalize();
+        const dy = sinP * r * phiSpan - cosP * rSpan;
+        const dz = cosP * r * phiSpan + sinP * rSpan;
+        const fwd = new Vector3(0, dy, dz);
+        if (fwd.lengthSq() < 1e-6) fwd.set(0, toSlider ? 1 : -1, 0);
+        else fwd.normalize();
+        return { pos, fwd, up, redRange };
+      },
+    });
+  };
+
   const pushSliderClimbUp = (rodSideX: number, finalRed: [number, number] | null) => {
     segments.push({
       length: shoulderTopY,
@@ -366,6 +409,7 @@ export function evaluateRunnerPoseByTime(
       pushLeadIn(inTerm);
       pushTerminalBridge(lowerSide, true, null);
       pushCoil(coilStartU, contactU);
+      pushContactBridge(true, finalRed);
       pushSliderClimbUp(rodSideX, finalRed);
       pushRod(rodSideX, rodTermX, finalRed, false);
       pushLeadOut(outTerm, finalRed);
@@ -373,6 +417,7 @@ export function evaluateRunnerPoseByTime(
       pushLeadIn(inTerm);
       pushRod(rodTermX, rodSideX, null, false);
       pushSliderClimbDown(rodSideX);
+      pushContactBridge(false, null);
       pushCoil(contactU, coilStartU);
       pushTerminalBridge(lowerSide, false, finalRed);
       pushLeadOut(outTerm, finalRed);

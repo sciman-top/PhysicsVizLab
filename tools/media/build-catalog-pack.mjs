@@ -9,10 +9,48 @@
  * demand into a single active iframe; returning or switching destroys the
  * previous iframe (`about:blank` + remove) to release RAM and WebGL contexts.
  */
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { COLLECTION_DIR as PACK_DIR, discoverScenes } from './discover-scenes.mjs';
+
+function computeSourceInputsDigest() {
+  const roots = [
+    'src',
+    'scenes',
+    'assets/models/candidates',
+    'tools/media',
+    'index.html',
+    'package.json',
+    'LICENSE',
+    'CONTENT_LICENSE.md',
+    'THIRD_PARTY_NOTICES.md',
+  ];
+  const files = [];
+  const walk = (relPath) => {
+    if (!existsSync(relPath)) return;
+    const st = statSync(relPath);
+    if (st.isDirectory()) {
+      for (const name of readdirSync(relPath).sort()) {
+        if (name.endsWith('.blend') || name.endsWith('.blend1')) continue;
+        walk(`${relPath}/${name}`);
+      }
+    } else if (st.isFile()) {
+      files.push(relPath);
+    }
+  };
+  for (const r of roots) walk(r);
+  files.sort();
+  const h = createHash('sha256');
+  for (const f of files) {
+    h.update(f);
+    h.update('\0');
+    h.update(readFileSync(f));
+    h.update('\0');
+  }
+  return { sourceInputsSha256: h.digest('hex'), sourceInputFileCount: files.length };
+}
 
 function renderCatalogHtml(items) {
   const safeJson = JSON.stringify(items).replace(/<\/script/gi, '<\\/script');
@@ -24,7 +62,10 @@ function renderCatalogHtml(items) {
   <meta name="force-rendering" content="webkit" />
   <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PhysicsVizLab 合集</title>
+  <meta name="author" content="广州番禺王耀强 (sciman逸居)" />
+  <meta name="copyright" content="© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · Code: MIT / Content &amp; 3D Assets: CC BY-NC-SA 4.0" />
+  <meta name="license" content="Code: MIT; Educational Animation Content &amp; 3D Assets: CC BY-NC-SA 4.0" />
+  <title>PhysicsVizLab 初中物理动画合集</title>
   <style>
     :root {
       color-scheme: dark;
@@ -41,7 +82,7 @@ function renderCatalogHtml(items) {
     html, body { margin: 0; padding: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
     input[type="search"] { user-select: text; -webkit-user-select: text; }
     button, input { font: inherit; color: inherit; }
-    button { cursor: pointer; border: 1px solid #3c5874; border-radius: 10px; background: #13243a; }
+    button { cursor: pointer; border: 1px solid #3c5874; border-radius: 10px; background: #13243a; touch-action: manipulation; }
     button:hover { border-color: #74ba9e; background: #18324a; }
     .app { min-height: 100vh; display: flex; flex-direction: column; }
     .topbar {
@@ -54,7 +95,7 @@ function renderCatalogHtml(items) {
     .crumb { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: var(--muted); font-size: 0.9rem; }
     .crumb strong { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .btn { min-height: 36px; padding: 0 12px; font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+    .btn { min-height: 40px; padding: 0 15px; font-size: 0.92rem; font-weight: 600; white-space: nowrap; }
     .btn.primary { border-color: var(--accent); background: var(--accent); color: #06231b; }
     .catalog-view { width: min(1320px, 100%); margin: 0 auto; padding: 28px clamp(16px, 4vw, 48px) 48px; display: grid; gap: 20px; }
     .hero h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.2rem); letter-spacing: -0.02em; }
@@ -80,6 +121,7 @@ function renderCatalogHtml(items) {
     .stage-frame { display: block; width: 100%; height: 100%; border: 0; }
     .hidden { display: none !important; }
     .empty { grid-column: 1 / -1; text-align: center; padding: 36px 0; color: var(--muted); }
+    .catalog-footer { margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(148, 163, 184, 0.16); color: var(--muted); font-size: 0.8rem; line-height: 1.6; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; }
   </style>
 </head>
 <body>
@@ -108,6 +150,10 @@ function renderCatalogHtml(items) {
         <div id="topic-pills" class="pills" role="group" aria-label="按专题筛选"></div>
       </div>
       <div id="grid" class="grid" aria-live="polite"></div>
+      <footer class="catalog-footer" aria-label="作者与许可信息">
+        <span>作者：广州番禺王耀强 · 公众号：sciman逸居 · 初中物理教研”Q群:323728546</span>
+        <span>许可：代码 MIT / 原创 3D 资产与教学动画内容 CC BY-NC-SA 4.0（非商业教学免费使用，推荐保留画面署名）</span>
+      </footer>
     </main>
 
     <section id="stage-host" class="stage-host hidden" aria-label="动画播放舞台"></section>
@@ -303,12 +349,74 @@ function main() {
     console.error('[CATALOG] self-check failed: catalog index.html contains external http(s) URL.');
     process.exit(1);
   }
+  for (const snippet of ['<meta name="author"', '广州番禺王耀强', 'sciman逸居', 'CC BY-NC-SA 4.0']) {
+    if (!indexHtml.includes(snippet)) {
+      console.error(`[CATALOG] self-check failed: missing required attribution snippet "${snippet}".`);
+      process.exit(1);
+    }
+  }
   const indexPath = join(PACK_DIR, 'index.html');
   writeFileSync(indexPath, indexHtml, 'utf-8');
   const indexBytes = Buffer.byteLength(indexHtml, 'utf-8');
+
+  // Bundle complete local license & third-party notice files alongside the offline collection
+  const bundledLicenses = [
+    { src: 'LICENSE', dst: 'LICENSE.txt' },
+    { src: 'CONTENT_LICENSE.md', dst: 'CONTENT_LICENSE.md' },
+    { src: 'THIRD_PARTY_NOTICES.md', dst: 'THIRD_PARTY_NOTICES.md' },
+  ];
+  for (const { src, dst } of bundledLicenses) {
+    copyFileSync(src, join(PACK_DIR, dst));
+  }
+
+  // Emit reproducible SHA-256 build receipt for all shipped offline files & bundled licenses
+  const sha256Of = (buf) => createHash('sha256').update(buf).digest('hex');
+  let gitHead = 'unknown';
+  let gitDirty = null;
+  try {
+    gitHead = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf-8' }).trim();
+    gitDirty = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf-8' }).trim().length > 0;
+  } catch {
+    // Non-git environment fallback
+  }
+  const receiptFiles = [
+    {
+      relativePath: 'index.html',
+      sizeBytes: indexBytes,
+      sha256: sha256Of(Buffer.from(indexHtml, 'utf-8')),
+    },
+    ...bundledLicenses.map(({ dst }) => {
+      const abs = join(PACK_DIR, dst);
+      const buf = readFileSync(abs);
+      return {
+        relativePath: dst,
+        sizeBytes: buf.byteLength,
+        sha256: sha256Of(buf),
+      };
+    }),
+    ...entries.map((entry) => {
+      const rel = `${entry.topicLabel}/${entry.label}.html`;
+      const abs = join(PACK_DIR, entry.topicLabel, `${entry.label}.html`);
+      const buf = readFileSync(abs);
+      return {
+        id: entry.id,
+        relativePath: rel,
+        sizeBytes: buf.byteLength,
+        sha256: sha256Of(buf),
+      };
+    }),
+  ];
+  const { sourceInputsSha256, sourceInputFileCount } = computeSourceInputsDigest();
+  const receiptPath = join(PACK_DIR, 'BUILD_SHA256.json');
+  writeFileSync(
+    receiptPath,
+    `${JSON.stringify({ builtAt: new Date().toISOString(), gitHead, gitDirty, sourceInputsSha256, sourceInputFileCount, files: receiptFiles }, null, 2)}\n`,
+    'utf-8',
+  );
+
   console.log(
     `[CATALOG] ${PACK_DIR} · index.html ${(indexBytes / 1024).toFixed(1)} KiB · `
-    + `${catalogItems.length} scenes (on-demand) · built in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`,
+    + `${catalogItems.length} scenes (on-demand) · receipt BUILD_SHA256.json · built in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`,
   );
 }
 

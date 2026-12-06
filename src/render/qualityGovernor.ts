@@ -67,7 +67,9 @@ export function computeCappedPixelRatio(
   const safeDpr = Math.max(1, Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1);
   const heightCapDpr = profile.maxPixelHeight / safeHeight;
   const bounded = Math.min(safeDpr, profile.maxDpr, heightCapDpr);
-  return Math.max(0.75, bounded);
+  // Honor the tier's vertical pixel budget strictly (no arbitrary 0.75 DPR floor
+  // that would double backing height on 2160px CSS viewports); only guard against <= 0.
+  return Math.max(1 / safeHeight, bounded);
 }
 
 export type QualityChangeReason = 'manual' | 'auto-downgrade';

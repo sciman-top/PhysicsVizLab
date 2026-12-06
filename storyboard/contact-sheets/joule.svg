@@ -2,19 +2,19 @@
   <rect width="100%" height="100%" fill="#07111f"/>
   <text x="22" y="42" fill="#eef4fb" font-size="28" font-weight="800">焦耳热：Q = I²Rt · 关键帧联系表</text>
   <text x="22" y="72" fill="#adc0d5" font-size="15">让观众看懂：热量是 I²R 随时间的累积。成片分三段，每段只改一个因素——电流加倍时 Q–t 斜率变 4 倍（I²），电阻加倍时斜率变 2 倍（R）——斜率本身就是这两个指数的证据。粒子只承担“离子受撞振动、电子定向漂移”的因果隐喻</text><text x="22" y="92" fill="#adc0d5" font-size="15">，不作为 I/R 的定量强度计。</text>
-  <text x="22" y="116" fill="#7ee8c5" font-size="14">5/5 approved · 0 pending · 0 rejected · 0 stale · safe area 8% (manual review)</text>
+  <text x="22" y="116" fill="#7ee8c5" font-size="14">0/5 approved · 0 pending · 0 rejected · 5 stale · safe area 8% (manual review)</text>
   
       <g>
         <rect x="22" y="160" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>
         <text x="40" y="183" fill="#eef4fb" font-size="17" font-weight="700">joule-01-start</text>
-        <text x="40" y="204" fill="#7ee8c5" font-size="13">start · approved · 1920×1080</text>
+        <text x="40" y="204" fill="#7ee8c5" font-size="13">start · stale-approval · 1920×1080</text>
         <image x="40" y="214" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/joule/joule-01-start.png"/>
         <text x="40" y="501" fill="#adc0d5" font-size="13">起点帧：t=0 时热量为零，离子不振动，电子尚未漂移；读数与公式必须同时为 </text><text x="40" y="518" fill="#adc0d5" font-size="13">0。</text>
       </g>
       <g>
         <rect x="544" y="160" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>
         <text x="562" y="183" fill="#eef4fb" font-size="17" font-weight="700">joule-02-phase1-to-phase2</text>
-        <text x="562" y="204" fill="#7ee8c5" font-size="13">boundary · approved · 1920×1080</text>
+        <text x="562" y="204" fill="#7ee8c5" font-size="13">boundary · stale-approval · 1920×1080</text>
         <image x="562" y="214" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/joule/joule-02-phase1-to-phase2.png"/>
         <text x="562" y="501" fill="#adc0d5" font-size="13">段落边界帧：t=4 s 时电流由 1 A 跳到 2 A、R 不变。这是 I² 关系的观察点——边</text><text x="562" y="518" fill="#adc0d5" font-size="13">界之后的斜率必须明显变陡。
 
@@ -23,21 +23,21 @@
       <g>
         <rect x="1066" y="160" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>
         <text x="1084" y="183" fill="#eef4fb" font-size="17" font-weight="700">joule-03-param-current</text>
-        <text x="1084" y="204" fill="#7ee8c5" font-size="13">param-change · approved · 1920×1080</text>
+        <text x="1084" y="204" fill="#7ee8c5" font-size="13">param-change · stale-approval · 1920×1080</text>
         <image x="1084" y="214" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/joule/joule-03-param-current.png"/>
         <text x="1084" y="501" fill="#adc0d5" font-size="13">参数对照帧：固定 R=2 Ω，把 I 由 1 A 提到 3 A，同一 6 s 下 Q 必须是 9 倍。它不</text><text x="1084" y="518" fill="#adc0d5" font-size="13">进入成片，但必须以单帧证明 I² 关系，供人工逐字核对。</text>
       </g>
       <g>
         <rect x="22" y="576" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>
         <text x="40" y="599" fill="#eef4fb" font-size="17" font-weight="700">joule-04-param-resistance</text>
-        <text x="40" y="620" fill="#7ee8c5" font-size="13">param-change · approved · 1920×1080</text>
+        <text x="40" y="620" fill="#7ee8c5" font-size="13">param-change · stale-approval · 1920×1080</text>
         <image x="40" y="630" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/joule/joule-04-param-resistance.png"/>
         <text x="40" y="917" fill="#adc0d5" font-size="13">参数对照帧：固定 I=1 A，把 R 由 2 Ω 加倍到 4 Ω，同一 6 s 下 Q 只线性加倍。与</text><text x="40" y="934" fill="#adc0d5" font-size="13">上一帧成对阅读，才能区分 I² 与 R 的一次方。</text>
       </g>
       <g>
         <rect x="544" y="576" width="500" height="394" rx="16" fill="#101d2e" stroke="#29425e"/>
         <text x="562" y="599" fill="#eef4fb" font-size="17" font-weight="700">joule-05-end</text>
-        <text x="562" y="620" fill="#7ee8c5" font-size="13">end · approved · 1920×1080</text>
+        <text x="562" y="620" fill="#7ee8c5" font-size="13">end · stale-approval · 1920×1080</text>
         <image x="562" y="630" width="464" height="261" preserveAspectRatio="xMidYMid meet" href="../renders/joule/joule-05-end.png"/>
         <text x="562" y="917" fill="#adc0d5" font-size="13">终点帧：教学时间耗尽，三段程序累加完毕，读数应为 8+32+64=104 J；末帧不</text><text x="562" y="934" fill="#adc0d5" font-size="13">能因时间截断而空转。</text>
       </g>

@@ -117,146 +117,40 @@ def ensure_ceramic_cylindrical_uv(obj: bpy.types.Object) -> None:
             uv_layer[loop_idx].uv = (u, w)
 
 
-def make_ceramic_ao_image(size: int = 512) -> bpy.types.Image:
-    """512x512 sRGB glazed porcelain albedo with baked static contact AO at clamps & brackets."""
-    img = bpy.data.images.new("Ceramic_Glaze_AO_Albedo", width=size, height=size, alpha=False)
+def make_ceramic_ao_image() -> bpy.types.Image:
+    """Load version-controlled 1024x1024 glazed porcelain albedo with AO & underglaze maker stamps.
+
+    Fails closed if the source texture is missing so clean-machine rebuilds can never
+    silently drop author attribution from the primary `Ceramic_Core` material.
+    """
+    baked_png = ROOT / "assets" / "nameplates" / "rheostat-v3-ceramic-albedo.png"
+    if not baked_png.exists():
+        raise FileNotFoundError(
+            f"Missing required ceramic albedo texture: {baked_png}. "
+            "Run `python tools/models/render-nameplates.py` first."
+        )
+    img = bpy.data.images.load(str(baked_png))
+    img.name = "Ceramic_Glaze_AO_Albedo"
     img.colorspace_settings.name = "sRGB"
-    pixels = [0.0] * (size * size * 4)
-    base_r, base_g, base_b = 0.945, 0.940, 0.922
-
-    for y in range(size):
-        v = y / (size - 1)
-        radial_grain = 0.005 * math.sin(v * math.pi * 14.0)
-        for x in range(size):
-            u = x / (size - 1)
-            world_x = (u - 0.5) * CERAMIC_LENGTH
-            ax = abs(world_x)
-
-            bracket_ao = 1.0 - 0.30 * math.exp(-((ax - BRACKET_X) / 0.14) ** 2)
-            ring_ao = 1.0 - 0.24 * math.exp(-((ax - END_RING_OFFSET) / 0.10) ** 2)
-            under_coil_ao = 0.84 if ax < (LENGTH / 2.0 - 0.02) else 1.0
-            glaze_band = 0.004 * math.sin(u * math.pi * 36.0)
-
-            ao = bracket_ao * ring_ao * under_coil_ao
-            r = max(0.0, min(1.0, (base_r + radial_grain + glaze_band) * ao))
-            g = max(0.0, min(1.0, (base_g + radial_grain + glaze_band) * ao))
-            b = max(0.0, min(1.0, (base_b + radial_grain + glaze_band) * ao))
-
-            idx = (y * size + x) * 4
-            pixels[idx] = r
-            pixels[idx + 1] = g
-            pixels[idx + 2] = b
-            pixels[idx + 3] = 1.0
-
-    img.pixels.foreach_set(pixels)
     img.pack()
     return img
 
 
 def make_nameplate_image() -> bpy.types.Image:
-    """256x128 etched aluminum nameplate texture displaying crisp '20Ω 2A' rating."""
-    w, h = 256, 128
-    img = bpy.data.images.new("Slider_Nameplate_20Ohm2A", width=w, height=h, alpha=False)
+    """Load version-controlled etched aluminum slider nameplate ('20Ω 2A' + maker stamp).
+
+    Fails closed if the source texture is missing so clean-machine rebuilds can never
+    silently fall back to an unsigned rating-only plate.
+    """
+    baked_png = ROOT / "assets" / "nameplates" / "rheostat-v3-nameplate.png"
+    if not baked_png.exists():
+        raise FileNotFoundError(
+            f"Missing required slider nameplate texture: {baked_png}. "
+            "Run `python tools/models/render-nameplates.py` first."
+        )
+    img = bpy.data.images.load(str(baked_png))
+    img.name = "Slider_Nameplate_20Ohm2A"
     img.colorspace_settings.name = "sRGB"
-    pixels = [0.0] * (w * h * 4)
-
-    # 5x7 crisp bitmap glyphs for '2', '0', 'Ω', 'A'
-    glyphs: dict[str, list[str]] = {
-        "2": [
-            "01110",
-            "10001",
-            "00001",
-            "00110",
-            "01000",
-            "10000",
-            "11111",
-        ],
-        "0": [
-            "01110",
-            "10001",
-            "10011",
-            "10101",
-            "11001",
-            "10001",
-            "01110",
-        ],
-        "O": [  # Omega (Ω)
-            "01110",
-            "10001",
-            "10001",
-            "10001",
-            "01010",
-            "01010",
-            "11011",
-        ],
-        "A": [
-            "00100",
-            "01010",
-            "10001",
-            "10001",
-            "11111",
-            "10001",
-            "10001",
-        ],
-        " ": [
-            "000",
-            "000",
-            "000",
-            "000",
-            "000",
-            "000",
-            "000",
-        ],
-    }
-
-    # Base dark anodized slate plate with subtle horizontal brushed sheen & silver border
-    for y in range(h):
-        brushed = 0.015 * math.sin(y * 1.3)
-        for x in range(w):
-            in_border = (8 <= x < w - 8 and 8 <= y < h - 8) and not (13 <= x < w - 13 and 13 <= y < h - 13)
-            # Corner rivets
-            rivet = False
-            for rx, ry in ((20, 20), (w - 20, 20), (20, h - 20), (w - 20, h - 20)):
-                if (x - rx) ** 2 + (y - ry) ** 2 <= 25:
-                    rivet = True
-            if in_border or rivet:
-                r, g, b = 0.78, 0.82, 0.88
-            else:
-                r, g, b = 0.09 + brushed, 0.12 + brushed, 0.17 + brushed
-            idx = (y * w + x) * 4
-            pixels[idx] = max(0.0, min(1.0, r))
-            pixels[idx + 1] = max(0.0, min(1.0, g))
-            pixels[idx + 2] = max(0.0, min(1.0, b))
-            pixels[idx + 3] = 1.0
-
-    # Render '20O 2A' centered at 6x6 pixel scale (y-flipped for Blender bottom-up texture)
-    text = "20O 2A"
-    scale = 6
-    gap = 6
-    total_w = sum(len(glyphs[ch][0]) * scale for ch in text) + gap * (len(text) - 1)
-    start_x = (w - total_w) // 2
-    start_y = (h - 7 * scale) // 2
-
-    cur_x = start_x
-    for ch in text:
-        rows = glyphs[ch]
-        cols = len(rows[0])
-        for ry, row in enumerate(rows):
-            for rx, bit in enumerate(row):
-                if bit != "1":
-                    continue
-                for dy in range(scale):
-                    py = h - 1 - (start_y + ry * scale + dy)
-                    for dx in range(scale):
-                        px = cur_x + rx * scale + dx
-                        if 0 <= px < w and 0 <= py < h:
-                            idx = (py * w + px) * 4
-                            pixels[idx] = 0.94
-                            pixels[idx + 1] = 0.96
-                            pixels[idx + 2] = 0.99
-        cur_x += cols * scale + gap
-
-    img.pixels.foreach_set(pixels)
     img.pack()
     return img
 
@@ -907,7 +801,7 @@ def create_slider_assembly(
 
 
 def create_model() -> dict:
-    ceramic_img = make_ceramic_ao_image(512)
+    ceramic_img = make_ceramic_ao_image()
     iron_mr_img = make_cast_iron_mr_image(256)
     nameplate_img = make_nameplate_image()
 
@@ -1079,6 +973,7 @@ def create_model() -> dict:
             "slider": "Slider_Assembly",
             "sliderCollar": "Slider_Rod_Collar",
             "sliderContact": "Slider_Contact",
+            "sliderNameplate": "Slider_Nameplate",
             "ceramic": "Ceramic_Core",
             "rod": "Upper_Rod",
             "rodNodes": ["Upper_Rod"],
@@ -1105,7 +1000,14 @@ def export_candidate(manifest: dict) -> None:
         export_materials="EXPORT",
         export_image_format="AUTO",
         export_yup=True,
+        export_copyright="© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
     )
+    manifest["copyright"] = "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0"
+    manifest["attributionMaterials"] = ["Ceramic_Glaze_PBR", "Nameplate_Aluminum"]
+    manifest["nameplateSources"] = [
+        "assets/nameplates/rheostat-v3-ceramic-albedo.png",
+        "assets/nameplates/rheostat-v3-nameplate.png",
+    ]
     manifest["blend"] = BLEND_PATH.relative_to(ROOT).as_posix()
     manifest["glb"] = GLB_PATH.relative_to(ROOT).as_posix()
     MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

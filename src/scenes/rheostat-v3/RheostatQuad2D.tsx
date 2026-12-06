@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { canvasFont } from '../../design/tokens';
 import { stepThermalRelaxation } from '../../domain/dynamics';
 import { evaluateRheostatBulbCircuit } from '../../domain/rheostat-circuit';
 import {
@@ -388,61 +389,48 @@ function drawCircuitPanel(
   ctx.bezierCurveTo(batPosX + 40 * s, batPosY, swInX - 40 * s, swInY, swInX, swInY);
   ctx.stroke();
 
-  // Wire 3 & 4: Route cleanly ABOVE P badge (ceiling by + 8) or BELOW resistance card (by + bh * 0.74)
-  const wireToTopD = () => {
-    const ceilY = by + 7;
-    ctx.beginPath();
-    ctx.moveTo(bulbOutX, bulbOutY);
-    ctx.bezierCurveTo(bulbOutX + 56 * s, ceilY, rheoX + rheoW * 0.55, ceilY, termD.x, termD.y);
-    ctx.stroke();
-  };
-  const wireToTopC = () => {
-    ctx.beginPath();
-    ctx.moveTo(bulbOutX, bulbOutY);
-    ctx.bezierCurveTo(bulbOutX + 35 * s, bulbOutY - 20 * s, termC.x - 36 * s, termC.y - 14 * s, termC.x, termC.y);
-    ctx.stroke();
-  };
-  const wireSwitchToA = () => {
-    const underCardY = by + bh * 0.74;
+  // Wire 3 & 4: Unified supply polarity across 2D & 3D via adapter.inTerm / adapter.outTerm:
+  // Battery (+) -> Switch -> inTerm -> [Rheostat] -> outTerm -> Bulb -> Battery (-).
+  const underCardY = by + bh * 0.74;
+  const ceilY = by + 7;
+
+  const wireSwitchToTerm = (term: 'A' | 'B' | 'C' | 'D') => {
     ctx.beginPath();
     ctx.moveTo(swOutX, swOutY);
-    ctx.bezierCurveTo(swOutX + 24 * s, swOutY, swOutX + 22 * s, underCardY, swX, underCardY);
-    ctx.bezierCurveTo(rheoX - 24 * s, underCardY, termA.x - 24 * s, termA.y + 22 * s, termA.x, termA.y);
-    ctx.stroke();
-  };
-  const wireSwitchToB = () => {
-    ctx.beginPath();
-    ctx.moveTo(swOutX, swOutY);
-    ctx.bezierCurveTo(swOutX + 34 * s, swOutY, termB.x + 28 * s, termB.y + 30 * s, termB.x, termB.y);
+    if (term === 'A') {
+      ctx.bezierCurveTo(swOutX + 24 * s, swOutY, swOutX + 22 * s, underCardY, swX, underCardY);
+      ctx.bezierCurveTo(rheoX - 24 * s, underCardY, termA.x - 24 * s, termA.y + 22 * s, termA.x, termA.y);
+    } else if (term === 'B') {
+      ctx.bezierCurveTo(swOutX + 34 * s, swOutY, termB.x + 28 * s, termB.y + 30 * s, termB.x, termB.y);
+    } else if (term === 'D') {
+      ctx.bezierCurveTo(swOutX + 44 * s, swOutY, termD.x + 34 * s, termD.y + 38 * s, termD.x, termD.y);
+    } else {
+      // Switch -> C: route below resistance card then up the left side of rheostat (avoids bulb & card)
+      const leftLaneX = rheoX - 28 * s;
+      ctx.bezierCurveTo(swOutX + 24 * s, swOutY, swOutX + 22 * s, underCardY, swX, underCardY);
+      ctx.bezierCurveTo(leftLaneX, underCardY, leftLaneX - 10 * s, termC.y + 18 * s, termC.x, termC.y);
+    }
     ctx.stroke();
   };
 
-  if (code === 'AD') {
-    wireToTopD();
-    wireSwitchToA();
-  } else if (code === 'CA') {
-    wireToTopC();
-    wireSwitchToA();
-  } else if (code === 'BC') {
-    wireToTopC();
-    wireSwitchToB();
-  } else if (code === 'DB') {
-    wireToTopD();
-    wireSwitchToB();
-  } else if (code === 'AB') {
+  const wireBulbToTerm = (term: 'A' | 'B' | 'C' | 'D') => {
     ctx.beginPath();
     ctx.moveTo(bulbOutX, bulbOutY);
-    ctx.bezierCurveTo(bulbOutX + 36 * s, bulbOutY + 26 * s, termA.x - 36 * s, termA.y + 22 * s, termA.x, termA.y);
+    if (term === 'D') {
+      ctx.bezierCurveTo(bulbOutX + 56 * s, ceilY, rheoX + rheoW * 0.55, ceilY, termD.x, termD.y);
+    } else if (term === 'C') {
+      ctx.bezierCurveTo(bulbOutX + 35 * s, bulbOutY - 20 * s, termC.x - 36 * s, termC.y - 14 * s, termC.x, termC.y);
+    } else if (term === 'A') {
+      ctx.bezierCurveTo(bulbOutX + 36 * s, bulbOutY + 26 * s, termA.x - 36 * s, termA.y + 22 * s, termA.x, termA.y);
+    } else {
+      // Bulb -> B: route cleanly below resistance card (underCardY) so wire never cuts behind the card
+      ctx.bezierCurveTo(bulbOutX + 36 * s, underCardY + 6 * s, rheoX + rheoW * 0.72, underCardY + 6 * s, termB.x, termB.y);
+    }
     ctx.stroke();
-    wireSwitchToB();
-  } else {
-    // CD / DC
-    wireToTopC();
-    ctx.beginPath();
-    ctx.moveTo(swOutX, swOutY);
-    ctx.bezierCurveTo(swOutX + 42 * s, swOutY, termD.x + 30 * s, termD.y + 38 * s, termD.x, termD.y);
-    ctx.stroke();
-  }
+  };
+
+  wireSwitchToTerm(adapter.inTerm);
+  wireBulbToTerm(adapter.outTerm);
 
   // 2. Draw physical components & rheostat ON TOP of wires (A/B/C/D badges stay 100% legible)
   drawRealisticBulb(ctx, bulbX, bulbY, brightness, s);
@@ -554,6 +542,22 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
       const hr = drawCircuitPanel(ctx, activeCodes[i]!, activePositions[i] ?? 0.5, px, py, cellW, cellH, displayed[i]);
       rects.push(hr);
     }
+
+    // Native in-canvas maker stamp on bottom-left panel margin (opposite bottom-right corner
+    // watermark; keeps 2D equiv/quad views attributed even if DOM overlay is hidden, ADR-051).
+    ctx.save();
+    const stampFontSize = Math.max(12, Math.min(15, Math.round(cssH * 0.017)));
+    ctx.font = canvasFont(stampFontSize, 700);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    const stampX = pad + 18;
+    const stampY = cssH - pad - 10;
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+    ctx.fillText('sciman逸居 · 广州番禺王耀强', stampX + 1, stampY + 1);
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.80)';
+    ctx.fillText('sciman逸居 · 广州番禺王耀强', stampX, stampY);
+    ctx.restore();
+
     hitRectsRef.current = rects;
   }, [computeTargets]);
 

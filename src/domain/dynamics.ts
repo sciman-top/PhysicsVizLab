@@ -201,6 +201,22 @@ export type FixedTimestepAccumulator = {
 };
 
 /**
+ * Clamp a wall-clock frame interval against abnormal stalls (tab switch / GC pause)
+ * BEFORE multiplying by playback speed, so high playback rates (e.g. 2× / 2.5×)
+ * remain consistent across 60 / 30 / 20 FPS displays without double-clamping.
+ */
+export function scaleFrameDelta(
+  realDeltaSeconds: number,
+  speedMultiplier: number,
+  maxRealFrameDt = 0.05,
+): number {
+  if (!Number.isFinite(realDeltaSeconds) || realDeltaSeconds <= 0) return 0;
+  if (!Number.isFinite(speedMultiplier) || speedMultiplier <= 0) return 0;
+  const clampedReal = Math.min(realDeltaSeconds, Math.max(0.001, maxRealFrameDt));
+  return clampedReal * speedMultiplier;
+}
+
+/**
  * Creates a Glenn Fiedler fixed-timestep accumulator with spiral-of-death guard.
  */
 export function createFixedTimestepAccumulator(

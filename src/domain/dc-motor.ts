@@ -21,9 +21,11 @@ export type MotorState = {
   torque: number;
   /** Normalized torque lever arm |sin(theta)| in [0, 1] (0 at vertical equilibrium). */
   leverArmFactor: number;
-  /** Normalized armature current magnitude in [0, 1], reflecting back-EMF drop at speed. */
+  /** Signed normalized armature current I(theta, omega) = polarity - (K_EMF/K_DRIVE)*B*omega*sin(theta). */
+  armatureCurrent: number;
+  /** Magnitude |armatureCurrent| (0 in dead zone, <1 under forward back-EMF, >1 during reverse braking). */
   effectiveCurrentRatio: number;
-  /** Inductive brush-gap commutation spark intensity in [0, 1] (0 outside commutator gap edge). */
+  /** Visual commutation-gap event indicator in [0, 1] (illustrative only; no inductance model). */
   commutationSpark: number;
   currentActive: boolean;
   reverseMagnetic: boolean;
@@ -37,11 +39,23 @@ export type MotorSimState = {
   omega: number;
 };
 
-export type MotorLiveOptions = Omit<MotorOptions, 'timeSeconds'>;
+export type MotorLiveOptions = Omit<MotorOptions, 'timeSeconds'> & {
+  /**
+   * When true in `manual_swap` mode (original legacy pedagogy), the animation
+   * automatically swaps the external leads each time the coil crosses vertical
+   * equilibrium (`sin(theta)` sign flip) with zero dead-zone, demonstrating
+   * why half-turn polarity reversal sustains rotation before introducing a commutator.
+   */
+  autoSwapOnCross?: boolean;
+};
+
+type ResolvedMotorOptions = Required<MotorOptions> & {
+  autoSwapOnCross: boolean;
+};
 
 const PI2 = Math.PI * 2;
 const STEP_SECONDS = 1 / 240;
-const MAX_LIVE_DT = 0.05;
+const MAX_LIVE_DT = 0.25;
 /**
  * Drive torque per radian of `sin(theta)`, and the back-EMF damping coefficient.
  *
@@ -67,32 +81,45 @@ const MAX_LIVE_DT = 0.05;
  * lesson claims — sustained rotation with periodic commutation — is what the
  * frames actually show.
  */
-const K_DRIVE = 1.2;
-const K_EMF = 0.02;
-const VISCOUS_DAMPING = 0.01;
+type MotorDynamicsProfile = {
+  readonly kDrive: number;
+  readonly kEmf: number;
+  readonly viscousDamping: number;
+  readonly coulombFriction: number;
+  readonly mode: 'media' | 'live';
+};
+
 /**
- * Coulomb friction, and why it is 0.4 rather than 0.002.
- *
- * docs/03 and the workbench's own "模型边界" text both say **无换向器会在某一姿态
- * 停转**. With 0.002 that sentence was false: measured 2026-11-08, the basic
- * (no-commutator) mode crosses zero angular speed 5 times in the 12 s shot,
- * oscillates between −1.48 and +1.53 rad/s, and is still moving at
- * ω = −1.28 rad/s on the last frame. At 60 s it is still swinging. It never
- * rests, so the one thing the mode exists to show never appears on screen.
- *
- * The old behaviour test could not catch this: it asserted only
- * `|basic rotation| < commutated / 4`, and a slow oscillation satisfies that
- * while never stopping.
- *
- * Raising friction to 0.4 makes the claim literally true — the rotor comes to
- * rest at 3.30 s and stays at θ = 0.018 rad through the end of the shot — while
- * the commutated machine still turns 4.2 revolutions with periodic commutation,
- * which is what the other mode has to show. The value is a *teaching* constant
- * chosen so both claims are visible inside 12 s, not a calibrated machine
- * (docs/03 requires the approximation to be declared; the on-screen caption says
- * 运动采用近似转动模型).
+ * Frozen media-track dynamics (ADR-051 / ADR-052 intentional track isolation):
+ * shares the same equation structure as `LIVE_DYNAMICS` while keeping separate
+ * teaching constants to preserve byte-identical 12 s film trajectories
+ * (`evaluateMotor`) and approved storyboard/release hashes. The two profiles
+ * preserve shared qualitative teaching laws rather than identical trajectories.
  */
-const COULOMB_FRICTION = 0.4;
+const MEDIA_DYNAMICS: MotorDynamicsProfile = {
+  kDrive: 1.2,
+  kEmf: 0.02,
+  viscousDamping: 0.01,
+  coulombFriction: 0.4,
+  mode: 'media',
+};
+
+/**
+ * Classroom 3D live-simulation dynamics: unified low-friction bearing model
+ * (`0.22 => ±6.3°`, inside the `±6.9°` commutator gap) eliminating the former
+ * ±19.5° non-gap static stall band so +15° starts accelerate cleanly and
+ * mid-run reversals brake/reverse reliably outside the open-circuit commutator
+ * gap (stopping to zero strictly inside the insulating gap remains a legitimate
+ * single-coil dead point, as documented in the lesson notes).
+ */
+const LIVE_DYNAMICS: MotorDynamicsProfile = {
+  kDrive: 2.0,
+  kEmf: 0.16,
+  viscousDamping: 0.5,
+  coulombFriction: 0.22,
+  mode: 'live',
+};
+
 const COMMUTATOR_DEAD_ZONE = 0.12;
 
 function normalizeAngle(angle: number): number {
@@ -106,54 +133,91 @@ function direction(value: number): -1 | 0 | 1 {
   return value < 0 ? -1 : value > 0 ? 1 : 0;
 }
 
-function currentDirection(theta: number, options: Required<MotorOptions>): -1 | 0 | 1 {
+function currentDirection(theta: number, options: ResolvedMotorOptions): -1 | 0 | 1 {
   const powerDirection = options.reversePower ? -1 : 1;
   if (options.mode === 'commutator') {
     const sine = Math.sin(theta);
     if (Math.abs(sine) < COMMUTATOR_DEAD_ZONE) return 0;
     return direction(-Math.sign(sine) * powerDirection);
   }
-  if (options.mode === 'manual_swap') return options.manualSwap ? (powerDirection === 1 ? -1 : 1) : powerDirection;
+  if (options.mode === 'manual_swap') {
+    if (options.autoSwapOnCross) {
+      const sine = Math.sin(theta);
+      return direction((sine === 0 ? 1 : -Math.sign(sine)) * powerDirection);
+    }
+    return options.manualSwap ? (powerDirection === 1 ? -1 : 1) : powerDirection;
+  }
   return powerDirection;
 }
 
 /**
- * Torque actually applied at `(theta, omega)` for the given current direction:
- * drive + back-EMF + viscous, then Coulomb friction exactly as `step` applies
- * it. `snapshot` reports this same value, so the on-screen τ readout is the
- * torque that drives the rotor — not a different formula (docs/05 G8: a readout
- * that disagrees with its own model is a blocking defect).
+ * Single signed electromechanical armature current approximation:
+ *   I(theta, omega) = polarity - (K_EMF / K_DRIVE) * B * omega * sin(theta)
+ * Returns 0 when the circuit is open (commutator dead zone).
+ * Under forward spin back-EMF reduces |I| below 1; during reverse braking
+ * back-EMF aids the reversed supply so |I| exceeds 1, keeping current,
+ * Ampere force, and electromagnetic torque strictly consistent.
+ */
+function computeArmatureCurrent(
+  theta: number,
+  omega: number,
+  polarity: -1 | 0 | 1,
+  magneticDirection: -1 | 1,
+  profile: MotorDynamicsProfile,
+): number {
+  if (polarity === 0) return 0;
+  return polarity - (profile.kEmf / profile.kDrive) * magneticDirection * omega * Math.sin(theta);
+}
+
+/**
+ * Torque actually applied at `(theta, omega)` for the given supply polarity:
+ * electromagnetic torque + viscous and Coulomb friction. `snapshot` reports
+ * this same value so the on-screen τ readout agrees with its own model (docs/05 G8).
  */
 function appliedTorque(
   theta: number,
   omega: number,
   current: -1 | 0 | 1,
-  options: Required<MotorOptions>,
+  options: ResolvedMotorOptions,
+  profile: MotorDynamicsProfile,
 ): number {
   const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
-  const driveTorque = K_DRIVE * Math.sin(theta) * magneticDirection * current;
-  const emfTorque = current === 0 ? 0 : -K_EMF * omega * Math.sin(theta) ** 2;
-  const viscousTorque = -VISCOUS_DAMPING * omega;
-  let torque = driveTorque + emfTorque + viscousTorque;
+  let torque: number;
+  if (profile.mode === 'media') {
+    const driveTorque = profile.kDrive * Math.sin(theta) * magneticDirection * current;
+    const emfTorque = current === 0 ? 0 : -profile.kEmf * omega * Math.sin(theta) ** 2;
+    const viscousTorque = -profile.viscousDamping * omega;
+    torque = driveTorque + emfTorque + viscousTorque;
+  } else {
+    const armatureCurrent = computeArmatureCurrent(theta, omega, current, magneticDirection, profile);
+    const emTorque = profile.kDrive * Math.sin(theta) * magneticDirection * armatureCurrent;
+    const viscousTorque = -profile.viscousDamping * omega;
+    torque = emTorque + viscousTorque;
+  }
 
   if (Math.abs(omega) < 0.0001) {
-    if (Math.abs(torque) <= COULOMB_FRICTION) torque = 0;
-    else torque -= Math.sign(torque) * COULOMB_FRICTION;
+    if (Math.abs(torque) <= profile.coulombFriction) torque = 0;
+    else torque -= Math.sign(torque) * profile.coulombFriction;
   } else {
-    torque -= Math.sign(omega) * COULOMB_FRICTION;
+    torque -= Math.sign(omega) * profile.coulombFriction;
   }
   return torque;
 }
 
 const _rkState = { a: 0, b: 0 };
 
-function step(state: { theta: number; omega: number }, options: Required<MotorOptions>, deltaSeconds = STEP_SECONDS): void {
+function step(
+  state: { theta: number; omega: number },
+  options: ResolvedMotorOptions,
+  profile: MotorDynamicsProfile,
+  deltaSeconds = STEP_SECONDS,
+): void {
   const current = currentDirection(state.theta, options);
   const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
-  const driveTorque = K_DRIVE * Math.sin(state.theta) * magneticDirection * current;
+  const driveTorque = profile.kDrive * Math.sin(state.theta) * magneticDirection * current;
 
   // Exact static Coulomb stick: if at rest and drive cannot overcome static friction, hold stationary
-  if (Math.abs(state.omega) < 0.0001 && Math.abs(driveTorque) <= COULOMB_FRICTION) {
+  if (Math.abs(state.omega) < 0.0001 && Math.abs(driveTorque) <= profile.coulombFriction) {
     state.omega = 0;
     return;
   }
@@ -164,14 +228,14 @@ function step(state: { theta: number; omega: number }, options: Required<MotorOp
   stepRK4Pair(_rkState, deltaSeconds, (th, om, out) => {
     const cur = currentDirection(th, options);
     out[0] = om;
-    out[1] = appliedTorque(th, om, cur, options);
+    out[1] = appliedTorque(th, om, cur, options, profile);
   });
 
   const nextOmega = _rkState.b;
   // Coulomb friction must be compared against the drive torque *in the
   // direction the rotor is already turning*.
   const driveAlongRotation = Math.sign(prevOmega) === 0 ? Math.abs(driveTorque) : Math.sign(prevOmega) * driveTorque;
-  const stopped = prevOmega !== 0 && Math.sign(nextOmega) !== Math.sign(prevOmega) && driveAlongRotation <= COULOMB_FRICTION;
+  const stopped = prevOmega !== 0 && Math.sign(nextOmega) !== Math.sign(prevOmega) && driveAlongRotation <= profile.coulombFriction;
   if (stopped) {
     state.omega = 0;
     return;
@@ -193,26 +257,54 @@ function computeCommutationSpark(theta: number, omega: number, mode: MotorMode):
   return bell * bell * speedScale;
 }
 
-function snapshot(state: { theta: number; omega: number }, options: Required<MotorOptions>): MotorState {
-  const current = currentDirection(state.theta, options);
+function snapshot(
+  state: { theta: number; omega: number },
+  options: ResolvedMotorOptions,
+  profile: MotorDynamicsProfile,
+): MotorState {
+  const polarity = currentDirection(state.theta, options);
   const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
   const leverArmFactor = Math.abs(Math.sin(state.theta));
-  const effectiveCurrentRatio = current === 0
-    ? 0
-    : Math.max(0.24, Math.min(1, 1 - 0.045 * Math.abs(state.omega) * leverArmFactor));
+  if (profile.mode === 'media') {
+    const effectiveCurrentRatio = polarity === 0
+      ? 0
+      : Math.max(0.24, Math.min(1, 1 - 0.045 * Math.abs(state.omega) * leverArmFactor));
+    return {
+      timeSeconds: 0,
+      mode: options.mode,
+      theta: state.theta,
+      omega: state.omega,
+      currentDirection: polarity,
+      magneticDirection,
+      forceDirection: direction(-(magneticDirection * polarity)),
+      torque: appliedTorque(state.theta, state.omega, polarity, options, profile),
+      leverArmFactor,
+      armatureCurrent: polarity * effectiveCurrentRatio,
+      effectiveCurrentRatio,
+      commutationSpark: computeCommutationSpark(state.theta, state.omega, options.mode),
+      currentActive: polarity !== 0,
+      reverseMagnetic: options.reverseMagnetic,
+      reversePower: options.reversePower,
+      manualSwap: options.manualSwap,
+    };
+  }
+  const armatureCurrent = computeArmatureCurrent(state.theta, state.omega, polarity, magneticDirection, profile);
+  const effectiveCurrent = Math.abs(armatureCurrent) < 1e-6 ? 0 : armatureCurrent;
+  const signedCurrentDir = direction(effectiveCurrent);
   return {
     timeSeconds: 0,
     mode: options.mode,
     theta: state.theta,
     omega: state.omega,
-    currentDirection: current,
+    currentDirection: signedCurrentDir,
     magneticDirection,
-    forceDirection: direction(-(magneticDirection * current)),
-    torque: appliedTorque(state.theta, state.omega, current, options),
+    forceDirection: direction(-(magneticDirection * effectiveCurrent)),
+    torque: appliedTorque(state.theta, state.omega, polarity, options, profile),
     leverArmFactor,
-    effectiveCurrentRatio,
+    armatureCurrent: effectiveCurrent,
+    effectiveCurrentRatio: Math.abs(effectiveCurrent),
     commutationSpark: computeCommutationSpark(state.theta, state.omega, options.mode),
-    currentActive: current !== 0,
+    currentActive: signedCurrentDir !== 0,
     reverseMagnetic: options.reverseMagnetic,
     reversePower: options.reversePower,
     manualSwap: options.manualSwap,
@@ -227,13 +319,20 @@ export function evaluateMotor({
   manualSwap = false,
 }: MotorOptions = {}): MotorState {
   if (!Number.isFinite(timeSeconds) || timeSeconds < 0) throw new RangeError('timeSeconds must be non-negative');
-  const options: Required<MotorOptions> = { timeSeconds, mode, reverseMagnetic, reversePower, manualSwap };
+  const options: ResolvedMotorOptions = {
+    timeSeconds,
+    mode,
+    reverseMagnetic,
+    reversePower,
+    manualSwap,
+    autoSwapOnCross: false,
+  };
   const state = { theta: -Math.PI / 2, omega: 0 };
   const wholeSteps = Math.floor(timeSeconds / STEP_SECONDS);
-  for (let index = 0; index < wholeSteps; index += 1) step(state, options);
+  for (let index = 0; index < wholeSteps; index += 1) step(state, options, MEDIA_DYNAMICS);
   const remainder = timeSeconds - wholeSteps * STEP_SECONDS;
-  if (remainder > Number.EPSILON) step(state, options, remainder);
-  const result = snapshot(state, options);
+  if (remainder > Number.EPSILON) step(state, options, MEDIA_DYNAMICS, remainder);
+  const result = snapshot(state, options, MEDIA_DYNAMICS);
   result.timeSeconds = timeSeconds;
   return result;
 }
@@ -242,13 +341,14 @@ export function createMotorSimState(): MotorSimState {
   return { timeSeconds: 0, theta: -Math.PI / 2, omega: 0 };
 }
 
-function resolveLiveOptions(options: MotorLiveOptions = {}): Required<MotorOptions> {
+function resolveLiveOptions(options: MotorLiveOptions = {}): ResolvedMotorOptions {
   return {
     timeSeconds: 0,
     mode: options.mode ?? 'commutator',
     reverseMagnetic: options.reverseMagnetic ?? false,
     reversePower: options.reversePower ?? false,
     manualSwap: options.manualSwap ?? false,
+    autoSwapOnCross: options.autoSwapOnCross ?? false,
   };
 }
 
@@ -261,15 +361,16 @@ export function snapshotMotorSimState(
   options: MotorLiveOptions = {},
 ): MotorState {
   const resolved = resolveLiveOptions(options);
-  const result = snapshot(sim, resolved);
+  const result = snapshot(sim, resolved, LIVE_DYNAMICS);
   result.timeSeconds = sim.timeSeconds;
   return result;
 }
 
 /**
  * Advance a live classroom motor state continuously by `deltaSeconds` using the
- * exact same fixed-substep dynamics as `evaluateMotor`, preserving inertia across
- * mid-run manual commutation or magnetic/supply reversals.
+ * classroom live-dynamics profile (`LIVE_DYNAMICS`), preserving inertia across
+ * mid-run manual commutation or magnetic/supply reversals without perturbing
+ * the frozen 12 s media-track `evaluateMotor` trajectory.
  */
 export function stepMotorSimState(
   sim: MotorSimState,
@@ -280,12 +381,12 @@ export function stepMotorSimState(
   if (Number.isFinite(deltaSeconds) && deltaSeconds > 0) {
     const clampedDt = Math.min(deltaSeconds, MAX_LIVE_DT);
     const wholeSteps = Math.floor(clampedDt / STEP_SECONDS);
-    for (let index = 0; index < wholeSteps; index += 1) step(sim, resolved);
+    for (let index = 0; index < wholeSteps; index += 1) step(sim, resolved, LIVE_DYNAMICS);
     const remainder = clampedDt - wholeSteps * STEP_SECONDS;
-    if (remainder > Number.EPSILON) step(sim, resolved, remainder);
+    if (remainder > Number.EPSILON) step(sim, resolved, LIVE_DYNAMICS, remainder);
     sim.timeSeconds += clampedDt;
   }
-  const result = snapshot(sim, resolved);
+  const result = snapshot(sim, resolved, LIVE_DYNAMICS);
   result.timeSeconds = sim.timeSeconds;
   return result;
 }
@@ -298,5 +399,24 @@ export function motorCurrentDirection(theta: number, options: Omit<MotorOptions,
     reverseMagnetic: options.reverseMagnetic ?? false,
     reversePower: options.reversePower ?? false,
     manualSwap: options.manualSwap ?? false,
+    autoSwapOnCross: false,
   });
+}
+
+/**
+ * Snap-to-landmark stepping for classroom `步进` / `步退` controls.
+ *
+ * Aligns any arbitrary paused angle onto the exact `stepDeg` (default 15°) grid,
+ * mathematically guaranteeing exact stops at vertical equilibrium (`0°`, `±180°`)
+ * and peak-torque horizontal planes (`±90°`) without ever skipping over them.
+ */
+export function snapStepMotorAngle(theta: number, dir: -1 | 1, stepDeg = 15): number {
+  const stepRad = (stepDeg * Math.PI) / 180;
+  const eps = 1e-3; // ~0.057 deg tolerance for already sitting on a landmark
+  const gridPos = theta / stepRad;
+  const nextGrid = dir > 0
+    ? Math.floor(gridPos + eps) + 1
+    : Math.ceil(gridPos - eps) - 1;
+  const snapped = normalizeAngle(nextGrid * stepRad);
+  return Math.abs(snapped) < 1e-9 ? 0 : snapped;
 }

@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
  *   1. `deliverables/PhysicsVizLab合集/index.html` (lightweight catalog shell + on-demand iframe)
  *   2. `deliverables/PhysicsVizLab合集/电学/滑动变阻器.html` (standalone 3D V3 lesson, ADR-042 / T12)
  *   3. `deliverables/PhysicsVizLab合集/电学/焦耳定律.html` (standalone 2D, zero Three.js/GLB)
- *   4. `deliverables/PhysicsVizLab合集/电学/直流电动机.html` (standalone 2.5D, zero Three.js/GLB)
+ *   4. `deliverables/PhysicsVizLab合集/电学/直流电动机.html` (standalone 3D GLB + Three.js WebGL2)
  *   5. Zero duplicate `.html` files left in `deliverables/` root.
  */
 const CATALOG_INDEX = resolve('deliverables/PhysicsVizLab合集/index.html');
@@ -51,12 +51,19 @@ test('offline catalog pack opens from file:// with zero network and loads standa
   expect(existsSync(REMOVED_BUNDLE)).toBe(false);
   const rootHtmls = readdirSync(resolve('deliverables')).filter((name) => name.endsWith('.html'));
   expect(rootHtmls).toEqual([]);
+  for (const requiredPackFile of ['LICENSE.txt', 'CONTENT_LICENSE.md', 'THIRD_PARTY_NOTICES.md', 'BUILD_SHA256.json']) {
+    expect(existsSync(resolve('deliverables/PhysicsVizLab合集', requiredPackFile))).toBe(true);
+  }
   const g = await offlineGuard(page);
   await page.goto(`file:///${CATALOG_INDEX.replace(/\\/g, '/')}`);
 
   const html = await page.content();
   expect(html).toContain('<meta name="renderer" content="webkit">');
   expect(html).toContain('<meta name="force-rendering" content="webkit">');
+  expect(html).toContain('<meta name="author" content="广州番禺王耀强 (sciman逸居)">');
+  expect(html).toContain('CC BY-NC-SA 4.0');
+  await expect(page.locator('.catalog-footer')).toContainText('广州番禺王耀强');
+  await expect(page.locator('.catalog-footer')).toContainText('CC BY-NC-SA 4.0');
 
   await expect(page.locator('.card')).toHaveCount(3);
   await page.locator('.card', { hasText: '滑动变阻器' }).getByRole('button', { name: '打开动画' }).click();
@@ -103,10 +110,26 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
   expect(existsSync(ARTIFACT_RHEOSTAT)).toBe(true);
   expect(readFileSync(ARTIFACT_RHEOSTAT, 'utf8')).not.toMatch(/=\s*["']https?:\/\//i);
 
-  for (const no3dPath of [ARTIFACT_JOULE, ARTIFACT_MOTOR]) {
-    const raw = readFileSync(no3dPath, 'utf8');
-    expect(raw).not.toContain('WebGLRenderer');
-    expect(raw).not.toContain('Rheostat_GLB');
+  {
+    const rawJoule = readFileSync(ARTIFACT_JOULE, 'utf8');
+    expect(rawJoule).not.toContain('WebGLRenderer');
+    expect(rawJoule).not.toContain('Rheostat_GLB');
+  }
+  expect(readFileSync(ARTIFACT_MOTOR, 'utf8')).not.toMatch(/=\s*["']https?:\/\//i);
+
+  // Static HTML attribution & complete bundled license checks across all three standalone deliverables (ADR-051)
+  for (const [artifactPath, expectedTitle] of [
+    [ARTIFACT_RHEOSTAT, '滑动变阻器'],
+    [ARTIFACT_JOULE, '焦耳定律'],
+    [ARTIFACT_MOTOR, '直流电动机'],
+  ] as const) {
+    const raw = readFileSync(artifactPath, 'utf8');
+    expect(raw).toContain(`<title>${expectedTitle}</title>`);
+    expect(raw).toContain('<meta name="author" content="广州番禺王耀强 (sciman逸居)" />');
+    expect(raw).toContain('id="pvl-license-bundle"');
+    expect(raw).toContain('Permission is hereby granted, free of charge');
+    expect(raw).toContain('CC BY-NC-SA 4.0');
+    expect(raw).toContain('THIRD-PARTY NOTICES');
   }
 
   // Standalone V3 Rheostat (in-repo same-source build, ADR-042 / T12)
@@ -142,10 +165,14 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     await page.getByRole('button', { name: '组装' }).click();
     await expect(page.getByTestId('rheostat-v3-canvas')).toBeVisible();
 
-    // On-demand scientific notes modal (ADR-047)
+    // On-demand scientific notes modal (ADR-047) & attribution notice (ADR-051)
+    await expect(page.locator('aside[aria-label="课程水印"]')).toBeVisible();
     await page.getByRole('button', { name: '原理说明' }).click();
-    await expect(page.getByRole('dialog', { name: '原理与模型说明' })).toBeVisible();
-    await expect(page.getByText(/小人分速是概念隐喻/)).toBeVisible();
+    const rheoDialog = page.getByRole('dialog', { name: '原理与模型说明' });
+    await expect(rheoDialog).toBeVisible();
+    await expect(rheoDialog).toContainText('小人分速是概念隐喻');
+    await expect(rheoDialog.getByTestId('lesson-attribution-note')).toContainText('广州番禺王耀强');
+    await expect(rheoDialog.getByTestId('lesson-attribution-note')).toContainText('CC BY-NC-SA 4.0');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -198,7 +225,8 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     const after = await page.getByTestId('joule-drude-canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL('image/png'));
     expect(after).not.toBe(before);
 
-    // On-demand scientific notes modal (ADR-047, three-no-mix audit)
+    // On-demand scientific notes modal (ADR-047, three-no-mix audit) & attribution notice (ADR-051)
+    await expect(page.getByTestId('watermark')).toBeVisible();
     await page.getByRole('button', { name: '原理说明' }).click();
     const jouleDialog = page.getByRole('dialog', { name: '原理与模型说明' });
     await expect(jouleDialog).toBeVisible();
@@ -207,6 +235,8 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     await expect(jouleDialog).toContainText('量子费米分布');
     await expect(jouleDialog).not.toContainText('热色温');
     await expect(jouleDialog).not.toContainText('相同热态');
+    await expect(jouleDialog.getByTestId('lesson-attribution-note')).toContainText('广州番禺王耀强');
+    await expect(jouleDialog.getByTestId('lesson-attribution-note')).toContainText('CC BY-NC-SA 4.0');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -231,32 +261,68 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     });
     expect(Math.abs(ratio - 16 / 9)).toBeLessThan(0.015);
 
-    // Manual-swap button must stay compact inline without overflowing viewport
-    await page.getByRole('button', { name: '手动换接' }).click();
+    // Standalone 3D DC Motor renders GLB cleanly and blocks drag text selection (Pitfall 17)
+    const motorCanvas = page.getByTestId('motor-canvas');
+    await expect(motorCanvas).toHaveAttribute('data-render-evidence', 'drawn', { timeout: 15_000 });
+    const box = await motorCanvas.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+      await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.42, { steps: 6 });
+      await page.mouse.up();
+    }
+    const motorSel = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    expect(motorSel).toBe('');
+
+    // Speed slider supports wide slow-to-fast range, and step forward/back + translucent mode work cleanly
+    const speedSlider = page.getByLabel('电动机播放速度');
+    await expect(speedSlider).toBeVisible();
+    await speedSlider.fill('1');
+
+    const thetaInitial = Number(await motorCanvas.getAttribute('data-theta'));
+    await page.getByRole('button', { name: '步进' }).click();
+    const thetaSteppedFwd = Number(await motorCanvas.getAttribute('data-theta'));
+    expect(thetaSteppedFwd - thetaInitial).toBeCloseTo(Math.PI / 12, 3);
+    await page.getByRole('button', { name: '步退' }).click();
+    const thetaSteppedBack = Number(await motorCanvas.getAttribute('data-theta'));
+    expect(thetaSteppedBack).toBeCloseTo(thetaInitial, 3);
+
+    const translucentBtn = page.getByRole('button', { name: '半透明' });
+    await translucentBtn.click();
+    await expect(translucentBtn).toHaveAttribute('aria-pressed', 'true');
+    await translucentBtn.click();
+    await expect(translucentBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // Exact 3 mode buttons only (no redundant second manual-swap toggle button!)
+    await expect(page.getByRole('button', { name: '换接演示' })).toHaveCount(1);
+    await page.getByRole('button', { name: '换接演示' }).click();
+    await expect(page.getByRole('button', { name: '换接演示' })).toHaveCount(1);
+    await expect(page.getByTestId('motor-swap-hint')).toBeVisible();
     const barClipped = await page.locator('.standalone-bar').evaluate((el) => el.getBoundingClientRect().bottom - window.innerHeight);
     expect(barClipped).toBeLessThanOrEqual(0);
 
-    // Live manual commutation preserves rotor angle (no teleportation back through t = 0)
-    await page.getByRole('button', { name: '运行' }).click();
-    await page.waitForTimeout(350);
-    await page.getByRole('button', { name: '暂停' }).click();
-    const motorCanvas = page.getByTestId('motor-canvas');
-    const thetaBeforeSwap = Number(await motorCanvas.getAttribute('data-theta'));
-    const currentBeforeSwap = Number(await motorCanvas.getAttribute('data-current-direction'));
-    expect(Math.abs(thetaBeforeSwap - (-Math.PI / 2))).toBeGreaterThan(0.02);
-    await page.locator('button.manual-swap').click();
-    const thetaAfterSwap = Number(await motorCanvas.getAttribute('data-theta'));
-    const currentAfterSwap = Number(await motorCanvas.getAttribute('data-current-direction'));
-    expect(thetaAfterSwap).toBeCloseTo(thetaBeforeSwap, 5);
-    expect(currentAfterSwap).toBe(-currentBeforeSwap);
+    // Original legacy manual_swap auto-swaps leads across vertical equilibrium (0°):
+    // stepping 6 × 15° from -90° lands cleanly on exact 0° equilibrium, and +15° flips current direction
+    for (let i = 0; i < 6; i += 1) {
+      await page.getByRole('button', { name: '步进' }).click();
+    }
+    await expect(motorCanvas).toHaveAttribute('data-theta', '0.000000');
+    const currentBeforeCross = Number(await motorCanvas.getAttribute('data-current-direction'));
+    await page.getByRole('button', { name: '步进' }).click();
+    await expect(motorCanvas).toHaveAttribute('data-current-direction', String(-currentBeforeCross));
 
-    // On-demand scientific notes modal (ADR-047)
+    // On-demand scientific notes modal (ADR-047) & attribution notice (ADR-051)
+    await expect(page.getByTestId('watermark')).toBeVisible();
     await page.getByRole('button', { name: '原理说明' }).click();
     const motorDialog = page.getByRole('dialog', { name: '原理与模型说明' });
     await expect(motorDialog).toBeVisible();
     await expect(motorDialog).toContainText('换向器自动换向');
+    await expect(motorDialog).toContainText('3D 立体模型');
     await expect(motorDialog).toContainText('实时连续机电动力学');
     await expect(motorDialog).toContainText('定性箭头与教学参数');
+    await expect(motorDialog.getByTestId('lesson-attribution-note')).toContainText('广州番禺王耀强');
+    await expect(motorDialog.getByTestId('lesson-attribution-note')).toContainText('CC BY-NC-SA 4.0');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 

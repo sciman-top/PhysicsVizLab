@@ -54,7 +54,7 @@ import {
   applyRedCoilRange,
   createFullV3RedCoil,
   type RedCoilBundle,
-  v3FrontContactU,
+  v3ContinuousContactU,
 } from './helixMath';
 import { createExternalLeadsSystem, type ExternalLeadsSystem } from './externalLeads';
 import {
@@ -103,8 +103,8 @@ const STRUCTURE_CALLOUTS: ReadonlyArray<CalloutDef> = [
   { id: 'rod', partGroup: 'metalRod', label: '金属杆', anchor: [-1.55, 1.78, 0], offsetX: -36, offsetY: -82 },
   { id: 'slider', partGroup: 'sliderP', label: '滑片P', anchor: [0, 2.38, 0], offsetX: 86, offsetY: -66 },
   { id: 'd', partGroup: 'terminals', label: '接线柱D', anchor: [4.12, 1.78, 0], offsetX: 110, offsetY: -64 },
-  // Point squarely onto the exposed white porcelain shoulder between wire end clamp & cast-iron bracket
-  { id: 'ceramic', partGroup: 'porcelainTube', label: '瓷筒', anchor: [-3.05, 0.25, 1.15], offsetX: -165, offsetY: 12 },
+  // Point squarely onto the upper-front exposed white porcelain shoulder, clear of the midline maker stamp
+  { id: 'ceramic', partGroup: 'porcelainTube', label: '瓷筒', anchor: [-3.08, 0.88, 0.78], offsetX: -165, offsetY: -18 },
   // Point squarely onto a lower-front dark coil wire surface
   { id: 'coil', partGroup: 'coil', label: '电阻线圈', anchor: [0.48, -1.01, 0.73], offsetX: 44, offsetY: 88 },
   { id: 'a', partGroup: 'terminals', label: '接线柱A', anchor: [-AB_TERM_X, -1.24, 1.48], offsetX: -112, offsetY: 66 },
@@ -602,7 +602,7 @@ export function RheostatV3Canvas(props: Props) {
           ? Math.min(1, runtime.pathTime / runtime.pathTotalDuration)
           : null;
       runtime.liveSliderP = p.sliderP;
-      const contactU = v3FrontContactU(p.sliderP);
+      const contactU = v3ContinuousContactU(p.sliderP);
       const sliderX = (contactU - 0.5) * v3Spec.length;
 
       if (runtime.model) {
@@ -799,7 +799,7 @@ export function RheostatV3Canvas(props: Props) {
           const rawX = dragHit.x + sliderDragOffsetX;
           const nextP = Math.max(0, Math.min(1, rawX / v3Spec.length + 0.5));
           runtime.liveSliderP = nextP;
-          const contactU = v3FrontContactU(nextP);
+          const contactU = v3ContinuousContactU(nextP);
           runtime.slider.position.x = (contactU - 0.5) * v3Spec.length;
           const cur = propsRef.current;
           if (cur.mode === 'path') {

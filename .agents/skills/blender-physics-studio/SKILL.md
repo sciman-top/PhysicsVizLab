@@ -25,19 +25,21 @@ description: >-
    - `Transmission` 为 `Transmission Weight`。
 3. **色彩管理**：
    - 统一优先 `scene.view_settings.view_transform = 'AgX'`（低版本回退 `'Filmic'`），保证金属与玻璃高光自然滚落不死白。
-4. **坐标系严格映射（Blender Z-up ↔ Three.js Y-up）**：
+4. **坐标系严格映射与 BMesh 实例化（Blender Z-up ↔ Three.js Y-up）**：
    - Blender 导入/导出 glTF/GLB 时自动执行 `(x, y, z)_three ↔ (x, -z, y)_blender`；
-   - 凡需与前端代码共享接触点、绕线方程或底座高度（如 `footBottomY`）的脚本，必须读取同目录 `*.source.json`，严禁在脚本里手写第二套魔数尺寸。
+   - 凡需与前端代码共享接触点、绕线方程或底座高度（如 `footBottomY`）的脚本，必须读取同目录 `*.source.json`，严禁在脚本里手写第二套魔数尺寸；
+   - 创建临时 `BMesh` 一律使用 `bmesh.new()`（严禁调用 `bmesh.types.BMesh()`，Blender 4.5 会抛 `TypeError`）。
 
 ---
 
 ## 二、两类产出模式与硬件预算（适配本机 GTX 1650 SUPER 4 GB 显存）
 
 ### 模式 A｜课堂交互用 GLB 教具建模（`tools/blender/build_<scene>.py`）
-1. **工业质感红线**：
-   - 所有硬棱边部件（支架、接线柱、滑片、金属块、光学座）必须加微倒角（`Bevel` modifier 或倒角几何），消除生硬 CG 纸片边；
+1. **工业质感、显隐节点边界与原生铭牌红线**：
+   - 所有硬棱边部件（支架、接线柱、滑片、金属块、光学座）必须加微倒角（`Bevel` modifier 或倒角几何），消除生硬 CG 纸片边；暗色铸铁/碳刷在深蓝舞台下需保留适度漫反射底色与粗糙度，避免糊黑看不清结构；
    - 100% 网格基元必须带合法 `TEXCOORD_0` UV 通道，并绑定真实 PBR 贴图或可校准粗糙度参数；
-   - 稳定节点名必须与 `*.source.json` 完全一致（供 Three.js 运行时查询与动画驱动）。
+   - 稳定节点名必须与 `*.source.json` 完全一致（供 Three.js 运行时查询与动画驱动），且**严格按运行时显隐边界划分父节点**（例如与换向器配套的径向引线归入 `Commutator_Assembly`，避免隐藏换向器后线圈露出残桩）；
+   - 新 3D 教具原生署名红线（ADR-051）：经 `tools/models/render-nameplates.py` 将铭牌与主体表面署名纹理确定性输出至受版本控制的 `assets/nameplates/`（禁放 `.gitignore` 的 `_external/`）；建模脚本加载源图时必须 **fail-closed（缺失即 `raise FileNotFoundError` 报错，严禁静默回退为无作者版本）**；署名优先直接烘焙融入**默认视角正面无遮挡的必需主体 PBR 材质**（如白瓷筒左右裸露肩部、电源盒正面一体化面板，而非仅贴在斜擦边顶面或独立可摘除薄片，亦不与 `20Ω 2A` 等教学规格混成假厂家铭牌）；同步在 `bpy.ops.export_scene.gltf(..., export_copyright=...)` 写入 `CC BY-NC-SA 4.0` 作者版权，并将 `copyright`、`attributionMaterials` 与 `nameplateSources` 登记进 `*.source.json` 供 `validate:model:*` 强校验。
 2. **体量控制与出厂验证**：
    - 细长螺旋线/弹簧等高频重复曲面的截面边数控制在 `10–14` 段（避免单个绕线独占 > 50% GLB 体积）；
    - 导出后必跑专项结构校验（如 `corepack pnpm validate:model:v3`）与体量审计（`node tools/models/optimize-glb.mjs <path>`），确保 Khronos `gltf-validator` 0 errors 且 100% UV 保留。

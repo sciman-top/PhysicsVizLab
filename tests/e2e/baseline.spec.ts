@@ -170,7 +170,7 @@ test('DC motor preserves manual switching and B/I/F layers', async ({ page }, te
   await page.getByRole('button', { name: '运行' }).click();
   await expect(page.getByRole('button', { name: '暂停' })).toBeVisible();
   await page.getByRole('button', { name: '暂停' }).click();
-  await page.getByRole('button', { name: '手动换接', exact: true }).click();
+  await page.getByRole('button', { name: '换接演示', exact: true }).click();
   await expect(motor).toHaveAttribute('data-mode', 'manual_swap');
   const beforeSwap = Number(await motor.getAttribute('data-current-direction'));
   await page.getByRole('button', { name: '手动换接：改变电流方向' }).click();

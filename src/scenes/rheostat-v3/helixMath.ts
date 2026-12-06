@@ -84,9 +84,19 @@ export function v3HelixSample(u: number, dirSign: 1 | -1): { pos: Vector3; fwd: 
   return { pos, fwd, up };
 }
 
-export function v3FrontContactU(p: number): number {
-  const clamped = Math.max(0, Math.min(1, p));
-  const k = Math.max(0, Math.min(v3Spec.turns - 1, Math.round(clamped * v3Spec.turns - 0.25)));
+/**
+ * Continuous slider contact parameter u in [0, 1], keeping 3D slider position,
+ * highlighted active resistance segment, path transfer, and resistance readout
+ * strictly synchronized across the entire [0, 1] travel (continuous-tuning
+ * teaching approximation).
+ */
+export function v3ContinuousContactU(p: number): number {
+  return Math.max(0, Math.min(1, p));
+}
+
+/** Exact front-midline parameter for a given discrete turn index (used for winding checks). */
+export function v3FrontMidlineU(turnIndex: number): number {
+  const k = Math.max(0, Math.min(v3Spec.turns - 1, Math.round(turnIndex)));
   return (k + 0.25) / v3Spec.turns;
 }
 

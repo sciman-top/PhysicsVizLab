@@ -1,0 +1,768 @@
+import { useEffect, useRef } from 'react';
+import {
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  NeutralToneMapping,
+  PerspectiveCamera,
+  Scene,
+  SRGBColorSpace,
+  Vector3,
+  WebGLRenderer,
+  type Object3D,
+} from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import dcMotorGlbUrl from '../../assets/models/candidates/dc-motor-3d/dc-motor.glb?url';
+import dcMotorSpec from '../../assets/models/candidates/dc-motor-3d/dc-motor.source.json';
+import {
+  consumeFixedTimestep,
+  createFixedTimestepAccumulator,
+  createSecondOrderVec3,
+  lerpAngle,
+  resetSecondOrderVec3,
+  scaleFrameDelta,
+  stepSecondOrderVec3,
+  type SecondOrderVec3State,
+} from '../domain/dynamics';
+import {
+  createMotorSimState,
+  snapStepMotorAngle,
+  snapshotMotorSimState,
+  stepMotorSimState,
+  type MotorMode,
+  type MotorSimState,
+  type MotorState,
+} from '../domain/dc-motor';
+import { COLORS } from '../design/tokens';
+import { createSafeFrameLoop } from './frameScheduler';
+import { disposeObject } from './helix';
+import {
+  createCommutationSparkSystem,
+  createCurrentBeadsSystem,
+  createDynamicWire3D,
+  createEquilibriumAndLeverSystem,
+  createFaceBadge,
+  createMagneticFieldArrows,
+  createVectorArrow3D,
+} from './motor3dVisuals';
+import {
+  bindPageVisibilityPause,
+  computeCappedPixelRatio,
+  createQualityGovernor,
+} from './qualityGovernor';
+import {
+  createLabBenchContactShadow,
+  createStudioBackdropTexture,
+  createTeachingStudioEnv,
+  tunePhysicalLabMaterials,
+} from './studioLookDev';
+
+export type MotorStepRequest = {
+  id: number;
+  dir: -1 | 1;
+};
+
+export type Motor3DCanvasProps = {
+  mode: MotorMode;
+  reverseMagnetic: boolean;
+  reversePower: boolean;
+  showB: boolean;
+  showI: boolean;
+  showF: boolean;
+  translucent: boolean;
+  playing: boolean;
+  speed: number;
+  resetSignal: number;
+  stepRequest: MotorStepRequest | null;
+};
+
+const DEFAULT_CAM_POS = new Vector3(3.55, 2.58, 8.25);
+const DEFAULT_CAM_TARGET = new Vector3(0, -0.34, 0.96);
+
+const POLE_NORTH_COLOR = new Color(COLORS.poleNorth);
+const POLE_SOUTH_COLOR = new Color(COLORS.poleSouth);
+
+function setMeshColor(obj: Object3D | null, color: Color): void {
+  if (!obj) return;
+  obj.traverse((child) => {
+    if (!(child instanceof Mesh)) return;
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+    for (const mat of mats) {
+      if (mat instanceof MeshStandardMaterial) {
+        mat.color.copy(color);
+      }
+    }
+  });
+}
+
+function setMeshTranslucent(obj: Object3D | null, translucent: boolean, opacity = 0.22): void {
+  if (!obj) return;
+  obj.traverse((child) => {
+    if (!(child instanceof Mesh)) return;
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+    for (const mat of mats) {
+      if (mat instanceof MeshStandardMaterial) {
+        mat.transparent = translucent;
+        mat.opacity = translucent ? opacity : 1;
+        mat.depthWrite = !translucent;
+        mat.needsUpdate = true;
+      }
+    }
+  });
+}
+
+export function Motor3DCanvas({
+  mode,
+  reverseMagnetic,
+  reversePower,
+  showB,
+  showI,
+  showF,
+  translucent,
+  playing,
+  speed,
+  resetSignal,
+  stepRequest,
+}: Motor3DCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const simRef = useRef<MotorSimState>(createMotorSimState());
+  const prevSimRef = useRef<MotorSimState>(createMotorSimState());
+  const accRef = useRef(createFixedTimestepAccumulator(1 / 120, 0.25));
+  const beadPhaseRef = useRef(0);
+
+  const paramsRef = useRef({
+    mode,
+    reverseMagnetic,
+    reversePower,
+    showB,
+    showI,
+    showF,
+    translucent,
+    playing,
+    speed,
+  });
+
+  const requestRenderRef = useRef<(() => void) | null>(null);
+  const triggerCameraResetRef = useRef<(() => void) | null>(null);
+  const isFirstResetRef = useRef(true);
+
+  useEffect(() => {
+    paramsRef.current = {
+      mode,
+      reverseMagnetic,
+      reversePower,
+      showB,
+      showI,
+      showF,
+      translucent,
+      playing,
+      speed,
+    };
+    requestRenderRef.current?.();
+  }, [mode, reverseMagnetic, reversePower, showB, showI, showF, translucent, playing, speed]);
+
+  useEffect(() => {
+    if (!stepRequest) return;
+    const nextTheta = snapStepMotorAngle(simRef.current.theta, stepRequest.dir, 15);
+    simRef.current.theta = nextTheta;
+    simRef.current.omega = 0;
+    prevSimRef.current.theta = nextTheta;
+    prevSimRef.current.omega = 0;
+    accRef.current.accumulator = 0;
+    beadPhaseRef.current = (beadPhaseRef.current + (stepRequest.dir > 0 ? 0.08 : -0.08) + 1) % 1;
+    requestRenderRef.current?.();
+  }, [stepRequest]);
+
+  useEffect(() => {
+    simRef.current = createMotorSimState();
+    prevSimRef.current = createMotorSimState();
+    accRef.current.accumulator = 0;
+    beadPhaseRef.current = 0;
+    if (isFirstResetRef.current) {
+      isFirstResetRef.current = false;
+    } else {
+      triggerCameraResetRef.current?.();
+    }
+    requestRenderRef.current?.();
+  }, [resetSignal]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    let disposed = false;
+    let pageHidden = typeof document !== 'undefined' && document.hidden;
+    let lastNow: number | null = null;
+    let glbLoaded = false;
+
+    const renderer = new WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
+    renderer.outputColorSpace = SRGBColorSpace;
+    renderer.toneMapping = NeutralToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    renderer.shadowMap.enabled = false;
+
+    const scene = new Scene();
+    const studioEnv = createTeachingStudioEnv(renderer);
+    const backdrop = createStudioBackdropTexture();
+    scene.environment = studioEnv.texture;
+    scene.background = backdrop.texture;
+
+    const camera = new PerspectiveCamera(34, 16 / 9, 0.1, 60);
+    camera.position.copy(DEFAULT_CAM_POS);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.target.copy(DEFAULT_CAM_TARGET);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.085;
+    controls.enablePan = false;
+    controls.minDistance = 2.8;
+    controls.maxDistance = 12.5;
+    controls.maxPolarAngle = Math.PI * 0.84;
+    controls.minPolarAngle = Math.PI * 0.08;
+    controls.update();
+
+    // Soft studio 3-point lighting complementing PMREM softbox IBL
+    const hemi = new HemisphereLight(0xdbeafe, 0x0f172a, 0.55);
+    const keyLight = new DirectionalLight(0xfff7ed, 1.45);
+    keyLight.position.set(4.5, 6.2, 5.5);
+    const rimLight = new DirectionalLight(0x7dd3fc, 0.85);
+    rimLight.position.set(-5.2, 3.0, -4.5);
+    scene.add(hemi, keyLight, rimLight);
+
+    const contactShadow = createLabBenchContactShadow({
+      width: 6.6,
+      depth: 7.2,
+      y: dcMotorSpec.footBottomY - 0.004,
+      footSpanRatio: 0.28,
+      opacity: 0.76,
+    });
+    contactShadow.mesh.position.z = 0.65;
+    scene.add(contactShadow.mesh);
+
+    // Dynamic physics overlays (zero-GC pre-allocated handles)
+    const magField = createMagneticFieldArrows();
+    const arrowIRed = createVectorArrow3D(COLORS.vectorI, 'I', false, 0.024, 0.062, 0.18, 0.42);
+    const arrowIBlue = createVectorArrow3D(COLORS.vectorI, 'I', false, 0.024, 0.062, 0.18, 0.42);
+    const arrowFRed = createVectorArrow3D(COLORS.vectorF, 'F', true, 0.026, 0.068, 0.20, 0.44);
+    const arrowFBlue = createVectorArrow3D(COLORS.vectorF, 'F', true, 0.026, 0.068, 0.20, 0.44);
+    const currentBeads = createCurrentBeadsSystem(3);
+    const eqLever = createEquilibriumAndLeverSystem();
+    const sparks = createCommutationSparkSystem(
+      dcMotorSpec.commOuterRadius + 0.015,
+      dcMotorSpec.commZCenter,
+    );
+    const wireLeft = createDynamicWire3D(COLORS.coilRed, 0.048, 26, 12);
+    const wireRight = createDynamicWire3D(COLORS.coilBlue, 0.048, 26, 12);
+
+    // Front face N/S magnet pole badges (placed cleanly above brush pillars) and +/- power supply badges
+    const badgeLeftPole = createFaceBadge(0.60, 0.60, 'S', '#ffffff', 172);
+    badgeLeftPole.mesh.position.set(-1.66, 0.44, dcMotorSpec.magnetHalfDepth + 0.012);
+    const badgeRightPole = createFaceBadge(0.60, 0.60, 'N', '#ffffff', 172);
+    badgeRightPole.mesh.position.set(1.66, 0.44, dcMotorSpec.magnetHalfDepth + 0.012);
+
+    const badgePowerLeft = createFaceBadge(0.28, 0.28, '+', '#ffffff', 178);
+    badgePowerLeft.mesh.position.set(dcMotorSpec.powerTerminalThree.left[0]!, -1.24, dcMotorSpec.powerZ + 0.308);
+    const badgePowerRight = createFaceBadge(0.28, 0.28, '−', '#ffffff', 178);
+    badgePowerRight.mesh.position.set(dcMotorSpec.powerTerminalThree.right[0]!, -1.24, dcMotorSpec.powerZ + 0.308);
+
+    scene.add(
+      magField.group,
+      arrowIRed.group,
+      arrowIBlue.group,
+      arrowFRed.group,
+      arrowFBlue.group,
+      currentBeads.group,
+      eqLever.group,
+      sparks.group,
+      wireLeft.mesh,
+      wireRight.mesh,
+      badgeLeftPole.mesh,
+      badgeRightPole.mesh,
+      badgePowerLeft.mesh,
+      badgePowerRight.mesh,
+    );
+
+    // GLB node references populated once loaded
+    let modelRoot: Object3D | null = null;
+    let rotorNode: Object3D | null = null;
+    let commGroupNode: Object3D | null = null;
+    let brushesGroupNode: Object3D | null = null;
+    let magnetLeftNode: Object3D | null = null;
+    let magnetRightNode: Object3D | null = null;
+    let powerPlateLeftNode: Object3D | null = null;
+    let powerPlateRightNode: Object3D | null = null;
+    let translucentNodes: Array<Object3D | null> = [];
+
+    // Second-order damped spring camera reset (t3ssel8r dynamics)
+    let camResetActive = false;
+    const camSpringCfg = { f: 2.6, zeta: 0.92, r: 0.0 };
+    const camPosSpring: SecondOrderVec3State = createSecondOrderVec3(
+      camSpringCfg,
+      DEFAULT_CAM_POS.x,
+      DEFAULT_CAM_POS.y,
+      DEFAULT_CAM_POS.z,
+    );
+    const camTargetSpring: SecondOrderVec3State = createSecondOrderVec3(
+      camSpringCfg,
+      DEFAULT_CAM_TARGET.x,
+      DEFAULT_CAM_TARGET.y,
+      DEFAULT_CAM_TARGET.z,
+    );
+
+    // Scratch vectors (zero GC in render loop)
+    const vFrom = new Vector3();
+    const vTo = new Vector3();
+    const vOff = new Vector3();
+    const wP0 = new Vector3();
+    const wP1 = new Vector3();
+    const wP2 = new Vector3();
+    const wP3 = new Vector3();
+    const brushTermL = new Vector3(...(dcMotorSpec.brushTerminalThree.left as [number, number, number]));
+    const brushTermR = new Vector3(...(dcMotorSpec.brushTerminalThree.right as [number, number, number]));
+    const powerTermL = new Vector3(...(dcMotorSpec.powerTerminalThree.left as [number, number, number]));
+    const powerTermR = new Vector3(...(dcMotorSpec.powerTerminalThree.right as [number, number, number]));
+
+    let lastWidth = 0;
+    let lastHeight = 0;
+    let lastDpr = 0;
+    let lastReverseMag: boolean | null = null;
+    let lastReversePow: boolean | null = null;
+    let lastTranslucent: boolean | null = null;
+
+    const qualityGovernor = createQualityGovernor({
+      initialMode: 'auto',
+      autoStartTier: 'balanced',
+      onTierChange: (tier) => {
+        contactShadow.mesh.visible = tier !== 'safe';
+        lastDpr = 0;
+      },
+    });
+
+    const syncViewportSize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const displayW = Math.max(1, Math.round(rect.width));
+      const displayH = Math.max(1, Math.round(rect.height));
+      const dpr = computeCappedPixelRatio(
+        displayH,
+        window.devicePixelRatio || 1,
+        qualityGovernor.getTier(),
+      );
+      if (displayW !== lastWidth || displayH !== lastHeight || dpr !== lastDpr) {
+        lastWidth = displayW;
+        lastHeight = displayH;
+        lastDpr = dpr;
+        renderer.setPixelRatio(dpr);
+        renderer.setSize(displayW, displayH, false);
+        camera.aspect = displayW / displayH;
+        camera.updateProjectionMatrix();
+      }
+    };
+
+    const syncMetrics = (state: MotorState) => {
+      canvas.dataset.mode = state.mode;
+      canvas.dataset.currentDirection = String(state.currentDirection);
+      canvas.dataset.forceDirection = String(state.forceDirection);
+      canvas.dataset.manualSwap = String(state.manualSwap);
+      canvas.dataset.theta = state.theta.toFixed(6);
+      canvas.dataset.omega = state.omega.toFixed(6);
+      canvas.dataset.torque = state.torque.toFixed(6);
+      canvas.dataset.timeSeconds = state.timeSeconds.toFixed(6);
+      if (glbLoaded) canvas.dataset.renderEvidence = 'drawn';
+    };
+
+    const applySceneState = (state: MotorState) => {
+      const p = paramsRef.current;
+      const theta = state.theta;
+      const isComm = state.mode === 'commutator';
+
+      // 1. Rotor rotation: exact single-axis mapping matching x = R*sin(theta), y = R*cos(theta)
+      if (rotorNode) rotorNode.rotation.z = -theta;
+      if (commGroupNode) commGroupNode.visible = isComm;
+      if (brushesGroupNode) brushesGroupNode.visible = isComm;
+
+      // 2. Magnet polarity: sync BOTH color (always Red N / Blue S) AND N/S front badges
+      if (lastReverseMag !== state.reverseMagnetic) {
+        lastReverseMag = state.reverseMagnetic;
+        setMeshColor(magnetLeftNode, state.reverseMagnetic ? POLE_NORTH_COLOR : POLE_SOUTH_COLOR);
+        setMeshColor(magnetRightNode, state.reverseMagnetic ? POLE_SOUTH_COLOR : POLE_NORTH_COLOR);
+        badgeLeftPole.setLabel(state.reverseMagnetic ? 'N' : 'S');
+        badgeRightPole.setLabel(state.reverseMagnetic ? 'S' : 'N');
+      }
+
+      // 2b. Optional translucency mode (magnets, 4 pillars/base, bearings & central shaft)
+      if (lastTranslucent !== p.translucent) {
+        lastTranslucent = p.translucent;
+        for (const node of translucentNodes) {
+          setMeshTranslucent(node, p.translucent, 0.22);
+        }
+        const badgeOpacity = p.translucent ? 0.36 : 1;
+        if (!Array.isArray(badgeLeftPole.mesh.material)) badgeLeftPole.mesh.material.opacity = badgeOpacity;
+        if (!Array.isArray(badgeRightPole.mesh.material)) badgeRightPole.mesh.material.opacity = badgeOpacity;
+      }
+
+      // 3. Power supply polarity: sync plates, +/- badges, and wire insulation colors
+      const leftWireHex = state.reversePower ? COLORS.coilBlue : COLORS.coilRed;
+      const rightWireHex = state.reversePower ? COLORS.coilRed : COLORS.coilBlue;
+      if (lastReversePow !== state.reversePower) {
+        lastReversePow = state.reversePower;
+        setMeshColor(powerPlateLeftNode, state.reversePower ? POLE_SOUTH_COLOR : POLE_NORTH_COLOR);
+        setMeshColor(powerPlateRightNode, state.reversePower ? POLE_NORTH_COLOR : POLE_SOUTH_COLOR);
+        badgePowerLeft.setLabel(state.reversePower ? '−' : '+');
+        badgePowerRight.setLabel(state.reversePower ? '+' : '−');
+        wireLeft.setColor(leftWireHex);
+        wireRight.setColor(rightWireHex);
+      }
+
+      // 4. External 3D circuit wires
+      if (isComm) {
+        wP0.copy(powerTermL);
+        wP1.set(-1.38, -0.78, dcMotorSpec.powerZ - 0.12);
+        wP2.set(-1.58, 0.34, dcMotorSpec.commZCenter + 0.42);
+        wP3.copy(brushTermL);
+        wireLeft.updateCurve(wP0, wP1, wP2, wP3);
+
+        wP0.copy(powerTermR);
+        wP1.set(1.38, -0.78, dcMotorSpec.powerZ - 0.12);
+        wP2.set(1.58, 0.34, dcMotorSpec.commZCenter + 0.42);
+        wP3.copy(brushTermR);
+        wireRight.updateCurve(wP0, wP1, wP2, wP3);
+      } else {
+        // Original legacy pedagogy: in `manual_swap`, the program automatically swaps
+        // the two external leads each time the coil crosses vertical equilibrium (sin(theta) > 0).
+        const swap = state.mode === 'manual_swap' && Math.sin(theta) > 0;
+        const leadR = dcMotorSpec.leadAxisOffset;
+        const leadZ = dcMotorSpec.commZStart + 0.04;
+        const redLeadX = leadR * Math.sin(theta);
+        const redLeadY = leadR * Math.cos(theta);
+        const blueLeadX = -redLeadX;
+        const blueLeadY = -redLeadY;
+
+        const targetLeftX = swap ? blueLeadX : redLeadX;
+        const targetLeftY = swap ? blueLeadY : redLeadY;
+        const targetRightX = swap ? redLeadX : blueLeadX;
+        const targetRightY = swap ? redLeadY : blueLeadY;
+
+        // Enter the straight cylindrical coil lead tips coaxially along +Z -> -Z for a clean welded junction
+        wP0.copy(powerTermL);
+        wP1.set(-0.96, -0.58, dcMotorSpec.powerZ - 0.14);
+        wP2.set(targetLeftX, targetLeftY, leadZ + 0.62);
+        wP3.set(targetLeftX, targetLeftY, leadZ - 0.02);
+        wireLeft.updateCurve(wP0, wP1, wP2, wP3);
+
+        wP0.copy(powerTermR);
+        wP1.set(0.96, -0.58, dcMotorSpec.powerZ - 0.14);
+        wP2.set(targetRightX, targetRightY, leadZ + 0.62);
+        wP3.set(targetRightX, targetRightY, leadZ - 0.02);
+        wireRight.updateCurve(wP0, wP1, wP2, wP3);
+      }
+
+      // 5. B / I / F 3D vector arrows + current beads + lever arm + sparks
+      const rx = dcMotorSpec.coilRadius * Math.sin(theta);
+      const ry = dcMotorSpec.coilRadius * Math.cos(theta);
+      const bx = -rx;
+      const by = -ry;
+
+      magField.update(state.magneticDirection, p.showB);
+
+      const showCurrentVectors = p.showI && state.currentDirection !== 0;
+      arrowIRed.setVisible(showCurrentVectors);
+      arrowIBlue.setVisible(showCurrentVectors);
+      if (showCurrentVectors) {
+        // iDir = +1 -> Red flows into screen (-Z), Blue flows out (+Z)
+        // Lift arrow slightly above/outside the copper tube so shaft & cone stay 100% clear
+        const dz = -0.36 * state.currentDirection;
+        const nrmR = Math.max(0.001, Math.hypot(rx, ry));
+        const ux = rx / nrmR;
+        const uy = ry / nrmR;
+        const lift = 0.14;
+
+        vFrom.set(rx + ux * lift, ry + uy * lift, -dz);
+        vTo.set(rx + ux * lift, ry + uy * lift, dz);
+        vOff.set(ux * 0.18, uy * 0.18 + 0.14, 0.14);
+        arrowIRed.setEndpoints(vFrom, vTo, vOff);
+
+        vFrom.set(bx - ux * lift, by - uy * lift, dz);
+        vTo.set(bx - ux * lift, by - uy * lift, -dz);
+        vOff.set(-ux * 0.18, -uy * 0.18 - 0.14, 0.14);
+        arrowIBlue.setEndpoints(vFrom, vTo, vOff);
+      }
+
+      currentBeads.update(
+        theta,
+        dcMotorSpec.coilRadius,
+        dcMotorSpec.coilHalfLength,
+        state.currentDirection,
+        beadPhaseRef.current,
+        p.showI,
+      );
+
+      const showForceVectors = p.showF && state.forceDirection !== 0;
+      arrowFRed.setVisible(showForceVectors);
+      arrowFBlue.setVisible(showForceVectors);
+      if (showForceVectors) {
+        const clampedCurrentVisual = Math.max(0.25, Math.min(1.35, state.effectiveCurrentRatio));
+        const fScale = 0.78 + 0.28 * clampedCurrentVisual;
+        const fMag = 0.70 * fScale * state.forceDirection;
+        const dirSign = Math.sign(fMag);
+        vFrom.set(rx, ry, 0);
+        vTo.set(rx, ry + fMag, 0);
+        // Place F label near the arrow tip so it never overlaps the I label on the coil arm
+        vOff.set(-0.18, dirSign * 0.34, 0.08);
+        arrowFRed.setEndpoints(vFrom, vTo, vOff);
+
+        vFrom.set(bx, by, 0);
+        vTo.set(bx, by - fMag, 0);
+        vOff.set(-0.18, -dirSign * 0.34, 0.08);
+        arrowFBlue.setEndpoints(vFrom, vTo, vOff);
+      }
+
+      eqLever.update(theta, dcMotorSpec.coilRadius, state.leverArmFactor, showForceVectors);
+      sparks.update(state.commutationSpark, state.timeSeconds, isComm);
+    };
+
+    const frameLoop = createSafeFrameLoop((now) => {
+      const frameStartMs = performance.now();
+      if (disposed || pageHidden) {
+        lastNow = null;
+        return false;
+      }
+
+      const p = paramsRef.current;
+      const rawRealDt = lastNow !== null && now > lastNow ? (now - lastNow) / 1000 : 0;
+      const dtReal = Math.min(rawRealDt, 0.05);
+      lastNow = now;
+
+      const liveOpts = {
+        mode: p.mode,
+        reverseMagnetic: p.reverseMagnetic,
+        reversePower: p.reversePower,
+        autoSwapOnCross: true,
+      };
+
+      let state: MotorState;
+      if (p.playing && rawRealDt > 0) {
+        const scaledDt = scaleFrameDelta(rawRealDt, p.speed, 0.05);
+        const alpha = consumeFixedTimestep(accRef.current, scaledDt, (fixedDt) => {
+          prevSimRef.current.timeSeconds = simRef.current.timeSeconds;
+          prevSimRef.current.theta = simRef.current.theta;
+          prevSimRef.current.omega = simRef.current.omega;
+          const stepped = stepMotorSimState(simRef.current, fixedDt, liveOpts);
+          if (stepped.currentDirection !== 0) {
+            // Calm, human-readable current marker speed along the coil arms
+            const clampedCurrent = Math.max(0.25, Math.min(1.35, stepped.effectiveCurrentRatio));
+            const flowSpeed = 0.32 + 0.48 * clampedCurrent;
+            beadPhaseRef.current = (beadPhaseRef.current + flowSpeed * fixedDt) % 1;
+          }
+        });
+        const interpSim: MotorSimState = {
+          timeSeconds: prevSimRef.current.timeSeconds + (simRef.current.timeSeconds - prevSimRef.current.timeSeconds) * alpha,
+          theta: lerpAngle(prevSimRef.current.theta, simRef.current.theta, alpha),
+          omega: prevSimRef.current.omega + (simRef.current.omega - prevSimRef.current.omega) * alpha,
+        };
+        state = snapshotMotorSimState(interpSim, liveOpts);
+      } else {
+        state = snapshotMotorSimState(simRef.current, liveOpts);
+      }
+
+      // Smooth second-order spring camera reset
+      if (camResetActive) {
+        const dtCam = dtReal > 0 ? dtReal : 1 / 60;
+        const pos = stepSecondOrderVec3(
+          camPosSpring,
+          dtCam,
+          DEFAULT_CAM_POS.x,
+          DEFAULT_CAM_POS.y,
+          DEFAULT_CAM_POS.z,
+        );
+        const tgt = stepSecondOrderVec3(
+          camTargetSpring,
+          dtCam,
+          DEFAULT_CAM_TARGET.x,
+          DEFAULT_CAM_TARGET.y,
+          DEFAULT_CAM_TARGET.z,
+        );
+        camera.position.set(pos[0], pos[1], pos[2]);
+        controls.target.set(tgt[0], tgt[1], tgt[2]);
+        const posErr = camera.position.distanceTo(DEFAULT_CAM_POS);
+        const tgtErr = controls.target.distanceTo(DEFAULT_CAM_TARGET);
+        if (posErr < 0.008 && tgtErr < 0.008) {
+          camera.position.copy(DEFAULT_CAM_POS);
+          controls.target.copy(DEFAULT_CAM_TARGET);
+          camResetActive = false;
+        }
+      }
+
+      const dampingMoved = controls.update();
+      syncViewportSize();
+      applySceneState(state);
+
+      renderer.render(scene, camera);
+      const frameWorkMs = performance.now() - frameStartMs;
+      const frameIntervalMs = rawRealDt > 0 ? rawRealDt * 1000 : 0;
+      if (p.playing || camResetActive) {
+        // Track actual wall-clock frame cadence (captures GPU/compositor slowdowns) alongside JS+submit work
+        const observedMs = frameIntervalMs > 0 ? Math.max(frameWorkMs, frameIntervalMs) : frameWorkMs;
+        qualityGovernor.recordFrameDuration(observedMs);
+      }
+      syncMetrics(state);
+
+      const keepRunning = p.playing || camResetActive || dampingMoved;
+      if (!keepRunning) lastNow = null;
+      return keepRunning;
+    });
+
+    const requestRender = () => {
+      if (!disposed && !pageHidden) frameLoop.requestFrame();
+    };
+    requestRenderRef.current = requestRender;
+
+    const triggerCameraReset = () => {
+      resetSecondOrderVec3(camPosSpring, camera.position.x, camera.position.y, camera.position.z);
+      resetSecondOrderVec3(camTargetSpring, controls.target.x, controls.target.y, controls.target.z);
+      camResetActive = true;
+      requestRender();
+    };
+    triggerCameraResetRef.current = triggerCameraReset;
+
+    const onControlStart = () => {
+      camResetActive = false;
+      requestRender();
+    };
+    const onControlChange = () => {
+      requestRender();
+    };
+    controls.addEventListener('start', onControlStart);
+    controls.addEventListener('change', onControlChange);
+
+    // Prevent browser text selection hijack when dragging to orbit 3D view
+    const onPointerDown = () => {
+      window.getSelection()?.removeAllRanges();
+    };
+    const onDragStart = (e: DragEvent) => {
+      e.preventDefault();
+    };
+    const onDblClick = () => {
+      triggerCameraReset();
+    };
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+    };
+    const onContextRestored = () => {
+      lastDpr = 0;
+      requestRender();
+    };
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('dragstart', onDragStart);
+    canvas.addEventListener('dblclick', onDblClick);
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
+
+    const unbindVisibility = bindPageVisibilityPause(
+      () => {
+        pageHidden = true;
+        lastNow = null;
+      },
+      () => {
+        pageHidden = false;
+        lastNow = null;
+        requestRender();
+      },
+    );
+
+    const observer = new ResizeObserver(() => requestRender());
+    observer.observe(canvas);
+
+    // Load parametric Blender 4.5 GLB
+    const loader = new GLTFLoader();
+    loader.load(dcMotorGlbUrl, (gltf) => {
+      if (disposed) {
+        disposeObject(gltf.scene);
+        return;
+      }
+      modelRoot = gltf.scene;
+      tunePhysicalLabMaterials(modelRoot);
+      scene.add(modelRoot);
+
+      const names = dcMotorSpec.stableNodeNames;
+      rotorNode = modelRoot.getObjectByName(names.rotor) ?? null;
+      commGroupNode = modelRoot.getObjectByName(names.commutatorGroup) ?? null;
+      brushesGroupNode = modelRoot.getObjectByName(names.brushesGroup) ?? null;
+      magnetLeftNode = modelRoot.getObjectByName(names.magnetLeft) ?? null;
+      magnetRightNode = modelRoot.getObjectByName(names.magnetRight) ?? null;
+      powerPlateLeftNode = modelRoot.getObjectByName(names.powerPlateLeft) ?? null;
+      powerPlateRightNode = modelRoot.getObjectByName(names.powerPlateRight) ?? null;
+      translucentNodes = [
+        magnetLeftNode,
+        magnetRightNode,
+        modelRoot.getObjectByName(names.baseCradle) ?? null,
+        modelRoot.getObjectByName(names.shaftBearings) ?? null,
+        modelRoot.getObjectByName(names.brushPillarLeft) ?? null,
+        modelRoot.getObjectByName(names.brushPillarRight) ?? null,
+        modelRoot.getObjectByName(names.shaft) ?? null,
+        modelRoot.getObjectByName(names.shaftIndex) ?? null,
+      ];
+      lastReverseMag = null;
+      lastReversePow = null;
+      lastTranslucent = null;
+      glbLoaded = true;
+      requestRender();
+    });
+
+    requestRender();
+
+    return () => {
+      disposed = true;
+      requestRenderRef.current = null;
+      triggerCameraResetRef.current = null;
+      frameLoop.dispose();
+      unbindVisibility();
+      observer.disconnect();
+      controls.removeEventListener('start', onControlStart);
+      controls.removeEventListener('change', onControlChange);
+      controls.dispose();
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('dragstart', onDragStart);
+      canvas.removeEventListener('dblclick', onDblClick);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
+
+      if (modelRoot) disposeObject(modelRoot);
+      magField.dispose();
+      arrowIRed.dispose();
+      arrowIBlue.dispose();
+      arrowFRed.dispose();
+      arrowFBlue.dispose();
+      currentBeads.dispose();
+      eqLever.dispose();
+      sparks.dispose();
+      wireLeft.dispose();
+      wireRight.dispose();
+      badgeLeftPole.dispose();
+      badgeRightPole.dispose();
+      badgePowerLeft.dispose();
+      badgePowerRight.dispose();
+      contactShadow.dispose();
+      backdrop.dispose();
+      studioEnv.dispose();
+      renderer.dispose();
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="motor-canvas motor-canvas-3d"
+      aria-label="直流电动机 3D 实时教学画面"
+      data-testid="motor-canvas"
+    />
+  );
+}

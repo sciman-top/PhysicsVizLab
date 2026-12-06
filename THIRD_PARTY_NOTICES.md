@@ -64,4 +64,4 @@ Development-only validation tools are not required by the production runtime:
 - Khronos glTF Validator — Apache-2.0.
 - Playwright and Vitest — Apache-2.0 / MIT according to their package metadata.
 
-Project-authored scene source, code and generated GLB are licensed under the repository root `LICENSE` (MIT License). Third-party reference assets under `references/` remain read-only reference material and are not automatically covered by the MIT grant (see `docs/07_开源复用与许可证.md`).
+Project-authored software code and engineering scripts are licensed under the repository root `LICENSE` (MIT License), while original educational content, 3D models (including `.blend` and generated `.glb` assets), and nameplate textures are licensed under CC BY-NC-SA 4.0 (see `CONTENT_LICENSE.md`). Third-party reference assets under `references/` remain read-only reference material and are not covered by the MIT or CC grant (see `docs/07_开源复用与许可证.md`).

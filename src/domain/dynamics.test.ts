@@ -5,6 +5,7 @@ import {
   createSecondOrderVec3,
   lerpAngle,
   resetSecondOrderVec3,
+  scaleFrameDelta,
   smoothstep,
   stepFirstOrderRelaxation,
   stepRK4Pair,
@@ -116,5 +117,25 @@ describe('dynamics — fixed-timestep accumulator & angular interpolation', () =
     expect(smoothstep(0, 1, -0.5)).toBe(0);
     expect(smoothstep(0, 1, 0.5)).toBe(0.5);
     expect(smoothstep(0, 1, 1.5)).toBe(1);
+  });
+
+  it('preserves high playback multiplier across 60 / 30 / 20 FPS while capping abnormal stalls', () => {
+    const speed = 2.5;
+    const duration = 10;
+    for (const fps of [60, 30, 20]) {
+      const acc = createFixedTimestepAccumulator(1 / 120, 0.25);
+      let advanced = 0;
+      const frames = fps * duration;
+      for (let i = 0; i < frames; i += 1) {
+        const scaled = scaleFrameDelta(1 / fps, speed, 0.05);
+        consumeFixedTimestep(acc, scaled, (dt) => {
+          advanced += dt;
+        });
+      }
+      expect(advanced + acc.accumulator).toBeCloseTo(duration * speed, 2);
+    }
+
+    // Abnormal 2.0 s stall is capped at maxRealFrameDt * speed = 0.05 * 2.5 = 0.125 s
+    expect(scaleFrameDelta(2.0, 2.5, 0.05)).toBeCloseTo(0.125, 6);
   });
 });

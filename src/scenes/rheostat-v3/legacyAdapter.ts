@@ -114,14 +114,14 @@ export function getAnalysisCopy(code: LegacyConnCode, sliderP: number): {
   if (state.activeSegment === 'AB') {
     return {
       segmentLine: '(AB全段电阻丝 · 100%)',
-      ruleLine: '有效长度恒为全段，阻值恒为 20.0 Ω',
-      cardValue: 'AB: 20.0 Ω',
+      ruleLine: '有效长度恒为全段，阻值恒为 20.0 Ω（滑片不起作用）',
+      cardValue: 'AB: 20.0 Ω · 滑片无效',
     };
   }
   return {
     segmentLine: '(仅经金属杆 · 电阻丝未接入)',
-    ruleLine: '仅经金属杆，阻值恒为 0.0 Ω',
-    cardValue: 'CD: 0.0 Ω',
+    ruleLine: '变阻器被短接，阻值恒为 0.0 Ω，滑片不起作用（不可直接跨接电源）',
+    cardValue: 'CD: 0.0 Ω · 滑片无效(短接)',
   };
 }
 

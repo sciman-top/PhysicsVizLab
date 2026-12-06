@@ -47,7 +47,7 @@ export const DRUDE_RESISTANCE_MIN = 1;
 export const DRUDE_RESISTANCE_MAX = 10;
 export const DRUDE_RESISTANCE_DEFAULT = 2;
 
-const MAX_SIM_DT = 0.05;
+const MAX_SIM_DT = 0.25;
 const SUBSTEP_DT = 1 / 180;
 const TRACER_SAMPLE_INTERVAL = 0.024;
 const TRACER_MAX_AGE = 1.65;
@@ -490,12 +490,25 @@ function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistance
   // 2. Free electrons: E = ρJ = ρ(I/S) => electric field & drift speed increase as
   //    current I rises OR as wire narrows (R rises at constant I = n e S v_d).
   const baseThermalSpeed = electronThermalSpeed(heat);
-  // Visual scaling of E ∝ I * R^0.575 (via (D_max / D)^1.15 with D ∝ R^-0.5) keeps drift
-  // acceleration unmistakably clearer as the wire narrows while preserving legible rebounds
-  // even at (I = 5 A, R = 10 Ω).
-  const narrowBoost = Math.pow(DRUDE_MAX_CHANNEL_HEIGHT / Math.max(120, world.channelHeight), 1.15);
-  const electricAccelX = 96 * currentA * narrowBoost;
-  const maxDriftVx = 500;
+  // Visual scaling of E via (D_max / D)^1.85 (with D ∝ R^-0.5) plus gentle saturation
+  // keeps qualitative drift growth visible as the wire narrows while keeping drift strictly
+  // below random thermal speed so high-power trajectories retain clear Drude scattering.
+  const narrowBoost = Math.pow(DRUDE_MAX_CHANNEL_HEIGHT / Math.max(120, world.channelHeight), 1.85);
+  // Compensate finite-width discrete hexagonal lattice row-drop aliasing (e.g. R = 8 vs 10 Ω
+  // sharing 17 active ions in narrower height) so the effective scattering mean free path
+  // approximates a uniform metal crystal and time-averaged drift trends upward with R.
+  let activeIonCount = 0;
+  for (let i = 0; i < world.ions.length; i += 1) {
+    if (world.ions[i]!.active) activeIonCount += 1;
+  }
+  const refIonLinearDensity = 71 / DRUDE_MAX_CHANNEL_HEIGHT;
+  const curIonLinearDensity = activeIonCount / Math.max(120, world.channelHeight);
+  const latticeDensityFactor = clamp(Math.pow(curIonLinearDensity / refIonLinearDensity, 1.95), 0.35, 1.9);
+
+  const rawField = currentA * narrowBoost;
+  const electricAccelX = ((42 * rawField) / (1 + rawField * 0.002)) * latticeDensityFactor;
+  const narrowCapRatio = 0.78 + 0.16 * clamp((resistanceOhm - 1) / (DRUDE_RESISTANCE_MAX - 1), 0, 1);
+  const maxDriftVx = baseThermalSpeed * narrowCapRatio;
   const topBound = world.innerTop + DRUDE_ELECTRON_RADIUS + 3;
   const bottomBound = world.innerBottom - DRUDE_ELECTRON_RADIUS - 3;
 
@@ -517,18 +530,17 @@ function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistance
     e.x += e.vx * dt;
     e.y += e.vy * dt;
 
-    // Conductor walls: redirect inward into bulk (no wall-skimming) while preserving
-    // forward momentum bias so narrow walls do not artificially kill Drude drift v_d.
+    // Smooth insulating conductor walls: specularly redirect vy inward into the bulk
+    // without artificially damping horizontal drift vx (scattering resistance comes
+    // solely from lattice ions, keeping mean drift monotonically increasing as wire narrows).
     if (e.y < topBound) {
       e.y = topBound;
       const minInwardVy = baseThermalSpeed * 0.48;
-      e.vy = Math.max(minInwardVy, Math.abs(e.vy) * (0.85 + nextRandom(world) * 0.3));
-      e.vx = e.vx * 0.72 + (nextRandom(world) - 0.5) * baseThermalSpeed * 0.55;
+      e.vy = Math.max(minInwardVy, Math.abs(e.vy) * (0.88 + nextRandom(world) * 0.24));
     } else if (e.y > bottomBound) {
       e.y = bottomBound;
       const minInwardVy = baseThermalSpeed * 0.48;
-      e.vy = -Math.max(minInwardVy, Math.abs(e.vy) * (0.85 + nextRandom(world) * 0.3));
-      e.vx = e.vx * 0.72 + (nextRandom(world) - 0.5) * baseThermalSpeed * 0.55;
+      e.vy = -Math.max(minInwardVy, Math.abs(e.vy) * (0.88 + nextRandom(world) * 0.24));
     }
 
     // Periodic left/right boundaries (steady-state current continuity)
@@ -670,21 +682,7 @@ export function syncDrudeVisualParams(world: DrudeWorld, params: DrudeParams): v
   world.innerTop = DRUDE_CENTER_Y - world.channelHeight * 0.5;
   world.innerBottom = DRUDE_CENTER_Y + world.channelHeight * 0.5;
   world.activeElectronCount = activeElectronsForChannelHeight(world.channelHeight);
-  // Precompute 6-way nearest-neighbor indices in the hexagonal lattice so electron
-  // impact impulses propagate realistic acoustic phonon ripples across neighboring ions.
-  const neighborMaxDistSq = (DRUDE_LATTICE_SPACING * 1.16) ** 2;
-  for (let i = 0; i < world.ions.length; i += 1) {
-    const a = world.ions[i]!;
-    for (let j = i + 1; j < world.ions.length; j += 1) {
-      const b = world.ions[j]!;
-      const dx = a.baseX - b.baseX;
-      const dy = a.baseY - b.baseY;
-      if (dx * dx + dy * dy <= neighborMaxDistSq) {
-        a.neighbors.push(j);
-        b.neighbors.push(i);
-      }
-    }
-  }
+  // Nearest-neighbor lattice adjacency is fixed at world creation; never append again here.
   updateActiveIons(world, 0);
 
   const topBound = world.innerTop + DRUDE_ELECTRON_RADIUS + 3;

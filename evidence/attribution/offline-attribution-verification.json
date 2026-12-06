@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-12-06T14:51:15.308Z",
+  "runner": "tools/media/verify-attribution.mjs",
+  "viewport": {
+    "width": 1920,
+    "height": 1080,
+    "deviceScaleFactor": 1
+  },
+  "hideDomWatermarkCss": ".watermark, aside[aria-label=\"课程水印\"] { display: none !important; }",
+  "buildManifest": "deliverables/PhysicsVizLab合集/BUILD_SHA256.json",
+  "buildManifestSha256": "9bf8c2dcf297c3692e1ae744bef75dd4a236021ba1f42c389beb51baed84a123",
+  "checks": [
+    {
+      "artifact": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
+      "artifactSha256": "cac35b93c5da875efef05d3ea5c682021ebb8ca771059094040e7db894173157",
+      "mode": "3D 结构 (默认视角)",
+      "viewport": "1920x1080",
+      "domWatermarkHidden": true,
+      "nativeAttributionCarrier": "Ceramic_Core 左右裸露白瓷肩部釉下印记 (Ceramic_Glaze_PBR) + Slider_Nameplate",
+      "screenshotSha256": "c00eee2aec8d6cb96c2c3da26356fb028f8fb86150a454d4e8a7362b6249085e",
+      "status": "VERIFIED"
+    },
+    {
+      "artifact": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
+      "artifactSha256": "cac35b93c5da875efef05d3ea5c682021ebb8ca771059094040e7db894173157",
+      "mode": "3D 组装 (步骤 1 仅白瓷筒)",
+      "viewport": "1920x1080",
+      "domWatermarkHidden": true,
+      "nativeAttributionCarrier": "Ceramic_Core 左右裸露白瓷肩部釉下印记 (Ceramic_Glaze_PBR)",
+      "screenshotSha256": "56d90136e16061594495c8b6654fdd7c0832703db150dcef9c34c01f9d089eb7",
+      "status": "VERIFIED"
+    },
+    {
+      "artifact": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
+      "artifactSha256": "cac35b93c5da875efef05d3ea5c682021ebb8ca771059094040e7db894173157",
+      "mode": "2D 四种接法 / 等效",
+      "viewport": "1920x1080",
+      "domWatermarkHidden": true,
+      "nativeAttributionCarrier": "RheostatQuad2D 画布左下角原生落款 (sciman逸居 · 广州番禺王耀强)",
+      "screenshotSha256": "21ef7ffaad55108c087f8dfe4a29af7fd680449e424685e8cf505199a5eb1585",
+      "status": "VERIFIED"
+    },
+    {
+      "artifact": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
+      "artifactSha256": "cac35b93c5da875efef05d3ea5c682021ebb8ca771059094040e7db894173157",
+      "mode": "3D 结构 (最低 safe 流畅画质档)",
+      "viewport": "1920x1080",
+      "domWatermarkHidden": true,
+      "nativeAttributionCarrier": "Ceramic_Core 左右裸露白瓷肩部釉下印记 (safe 档 810p)",
+      "screenshotSha256": "7e85c5d8f1cd854d7c5b7b4196beca5102df4a30f4998847b3df5cb855726843",
+      "status": "VERIFIED"
+    },
+    {
+      "artifact": "deliverables/PhysicsVizLab合集/电学/直流电动机.html",
+      "artifactSha256": "37792aa15bbcfaccd802efa5556a487d8344a1552731238ec3bf9e5c49eff9e6",
+      "mode": "3D 直流电动机 (默认视角)",
+      "viewport": "1920x1080",
+      "domWatermarkHidden": true,
+      "nativeAttributionCarrier": "PowerSupply_Housing 正面一体化金属铭牌 (PowerSupply_Housing_Mat)",
+      "screenshotSha256": "998f1273969096fc8544986700113ca93fc139c07a1dc36ae9b8651df04a94b9",
+      "status": "VERIFIED"
+    },
+    {
+      "artifact": "deliverables/PhysicsVizLab合集/电学/焦耳定律.html",
+      "artifactSha256": "096c54d2d1b4197fa93b52ffb8e0c999f8c2c3cd33a94c87b118bf2815c829eb",
+      "mode": "2D 焦耳定律 (默认视角)",
+      "viewport": "1920x1080",
+      "domWatermarkHidden": true,
+      "nativeAttributionCarrier": "JouleDrudeCanvas 底部金属导体壁激光蚀刻钢印 (sciman逸居 · 广州番禺王耀强)",
+      "screenshotSha256": "ac6e4546f8117a51433c9b0563c83ea4877ac9eb960f2b8789a08907460125de",
+      "status": "VERIFIED"
+    },
+    {
+      "artifact": "deliverables/PhysicsVizLab合集/index.html",
+      "artifactSha256": "102e3c37a318f130aba8fb5a9261aa76429d27e00d836f2b6b646282c0f52caf",
+      "mode": "合集目录壳",
+      "viewport": "1920x1080",
+      "domWatermarkHidden": false,
+      "nativeAttributionCarrier": "页面页脚作者与双层许可栏 + 随包 LICENSE.txt / CONTENT_LICENSE.md / THIRD_PARTY_NOTICES.md",
+      "screenshotSha256": "c16a156bc3857fe719e348dc228b4d57f2eda6d493fca689319359187af5926a",
+      "status": "VERIFIED"
+    },
+    {
+      "artifact": "deliverables/PhysicsVizLab合集/电学/直流电动机.html",
+      "artifactSha256": "37792aa15bbcfaccd802efa5556a487d8344a1552731238ec3bf9e5c49eff9e6",
+      "mode": "目录壳 iframe 内嵌 3D 直流电动机 (1280x720)",
+      "viewport": "1280x720",
+      "domWatermarkHidden": true,
+      "nativeAttributionCarrier": "PowerSupply_Housing 正面一体化金属铭牌 (720p 内嵌小窗)",
+      "screenshotSha256": "29bf16768eb77ad04201ee688542d69ac139f1a5f9dc768213762386e72a4a02",
+      "status": "VERIFIED"
+    }
+  ],
+  "mediaTrackNote": "既有已批准 ?render=1 媒体轨（rheostat.glb / JouleCanvas / MotorCanvas / 既定 MP4）暂未纳入第二层原生署名，留待下一轮媒体画面更新重拍重审。"
+}

@@ -1,0 +1,53 @@
+{
+  "status": "PASSED",
+  "glb": "assets/models/candidates/dc-motor-3d/dc-motor.glb",
+  "glbBytes": 373384,
+  "glbSha256": "fcae59ca43fb2e66555f5adb3ca76cfb4dd10a0fd191815bb3def63b701c2bb4",
+  "sourceSha256": "f5b085598f831cf55ed8ba48fde8b6aeb9123d334a1fee9ab8d545b227dfa00f",
+  "gltfValidator": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "assetStats": {
+    "meshes": 28,
+    "primitives": 28,
+    "uvPrimitives": 28,
+    "materials": 14,
+    "textures": 1
+  },
+  "clearances": {
+    "coilMaxRadius": 0.9439,
+    "magnetMinRadius": 1.2385,
+    "airGap": 0.2946,
+    "shaftMaxRadius": 0.105,
+    "insulatorRadius": {
+      "minR": 0.114,
+      "maxR": 0.26
+    },
+    "commutatorRadius": {
+      "minR": 0.2645,
+      "maxR": 0.42
+    },
+    "brushLeftGap": 0.006,
+    "brushRightGap": 0.006
+  },
+  "attributionAudit": {
+    "passed": true,
+    "assetCopyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+    "missingCopyrightTokens": [],
+    "bindings": [
+      {
+        "nodeName": "PowerSupply_Housing",
+        "materialName": "PowerSupply_Housing_Mat",
+        "sourcePng": "assets/nameplates/dc-motor-power-front.png",
+        "nodePresent": true,
+        "boundOnPrimitive": true,
+        "imageBytes": 34452,
+        "embeddedSha256": "6024f5d5791e193f07cb43193dd1f8bea089f08c90aed35a19fec65be41fdee2",
+        "expectedSha256": "6024f5d5791e193f07cb43193dd1f8bea089f08c90aed35a19fec65be41fdee2",
+        "shaMatch": true
+      }
+    ]
+  },
+  "failures": []
+}

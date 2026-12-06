@@ -18,6 +18,11 @@ describe('qualityGovernor (ADR-050 classroom iGPU protection)', () => {
 
     // Standard 1080p DPR=1 display never upscales beyond native DPR
     expect(computeCappedPixelRatio(720, 1, 'high')).toBeCloseTo(1.0, 5);
+
+    // 4K 100%-scaled viewport (cssHeight = 2160, DPR = 1) must still honor every tier's pixel budget
+    expect(Math.round(2160 * computeCappedPixelRatio(2160, 1, 'safe'))).toBeLessThanOrEqual(QUALITY_PROFILES.safe.maxPixelHeight);
+    expect(Math.round(2160 * computeCappedPixelRatio(2160, 1, 'balanced'))).toBeLessThanOrEqual(QUALITY_PROFILES.balanced.maxPixelHeight);
+    expect(Math.round(2160 * computeCappedPixelRatio(2160, 1, 'high'))).toBeLessThanOrEqual(QUALITY_PROFILES.high.maxPixelHeight);
   });
 
   it('auto-downgrades smoothly when sustained frame times exceed budget', () => {

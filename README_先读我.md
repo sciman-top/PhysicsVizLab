@@ -58,7 +58,8 @@ corepack pnpm build:deliverables  # 一键生成统一离线合集（deliverable
 corepack pnpm build:catalog       # 单独重建合集目录壳（deliverables/PhysicsVizLab合集/index.html）
 corepack pnpm test:e2e
 corepack pnpm validate:model      # 校验媒体轨正式 rheostat.glb
-corepack pnpm validate:model:v3   # 校验课堂轨 V3 候选 rheostat-v3.glb
+corepack pnpm validate:model:v3   # 校验课堂轨 V3 候选 rheostat-v3.glb（含版权与铭牌材质绑定）
+corepack pnpm validate:model:dc-motor # 校验课堂轨 3D 直流电动机 dc-motor.glb（含版权与电源面板铭牌）
 corepack pnpm verify:lesson:rheostat # 校验 V3 模型 + 重建交付 + 捕获 6 模式实测 Contact Sheet
 corepack pnpm verify:integrity    # 校验 references/ 只读原始资料 SHA256
 corepack pnpm fonts:build         # 画布文案变更后重建自托管字体子集
@@ -95,6 +96,8 @@ corepack pnpm export:media
 - `src/design/fonts/`：自托管字体子集（`tools/fonts/build-subset.py` 生成，勿手改）。
 - `scenes/`：版本化场景合同（scene.json）。
 - `assets/models/`：Blender 源、GLB、导出参数与稳定节点名。
+- `assets/nameplates/`：受版本控制的 3D 教具铭牌与主体表面署名源图（由 `tools/models/render-nameplates.py` 确定性生成，建模脚本缺失即硬失败）。
+- `CONTENT_LICENSE.md`：双层许可边界说明（代码 `MIT` 见 `LICENSE`，原创 3D 资产与教学动画内容 `CC BY-NC-SA 4.0`）。
 - `tools/media/`：逐帧 MP4/GIF 制作链。
 - `tools/fonts/`：字体子集化构建脚本。
 - `storyboard/`：镜头合同、关键帧声明、批准记录和 animatic 数据。

@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-06T09:48:52.389Z",
+  "generatedAt": "2026-12-06T13:55:30.338Z",
   "candidate": true,
   "file": "assets/models/candidates/rheostat-v3/rheostat-v3.glb",
-  "glbSha256": "9e4a44e52a56e9195fb9225ea7213f50cf676d9c72fc1dd6dcbb21b42164d66a",
-  "sizeBytes": 1131160,
+  "glbSha256": "88cf7eb0459c2689dd9e1c8a866265665fd7dfa5000e26952b20680c13c0c419",
+  "sizeBytes": 1402840,
   "sourceContract": "assets/models/candidates/rheostat-v3/rheostat-v3.source.json",
-  "sourceSha256": "71f74035dc50d7fcc4a3de7736fcca0d0787325a4b82c5ffd913939fe884a5fb",
+  "sourceSha256": "768f4877bc125786e04f6cf6de9229096fd1f4335f38b66cf8312852c596238e",
   "passed": true,
   "failures": [],
   "gltfIssues": {
     "numErrors": 0,
     "numWarnings": 0,
-    "numInfos": 32,
+    "numInfos": 42,
     "numHints": 0,
     "messages": [
       {
@@ -90,43 +90,43 @@
         "code": "UNUSED_OBJECT",
         "message": "This object may be unused.",
         "severity": 2,
+        "pointer": "/meshes/13/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/14/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/15/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/16/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/17/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
         "pointer": "/meshes/18/primitives/0/attributes/TEXCOORD_0"
       },
       {
         "code": "UNUSED_OBJECT",
         "message": "This object may be unused.",
         "severity": 2,
-        "pointer": "/meshes/21/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
-        "pointer": "/meshes/22/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
-        "pointer": "/meshes/23/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
-        "pointer": "/meshes/24/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
         "pointer": "/meshes/25/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
-        "pointer": "/meshes/27/primitives/0/attributes/TEXCOORD_0"
       },
       {
         "code": "UNUSED_OBJECT",
@@ -144,55 +144,7 @@
         "code": "UNUSED_OBJECT",
         "message": "This object may be unused.",
         "severity": 2,
-        "pointer": "/meshes/30/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
-        "pointer": "/meshes/31/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
-        "pointer": "/meshes/32/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
-        "pointer": "/meshes/33/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
-        "pointer": "/meshes/34/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
-        "pointer": "/meshes/35/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
         "pointer": "/meshes/36/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
-        "pointer": "/meshes/37/primitives/0/attributes/TEXCOORD_0"
-      },
-      {
-        "code": "UNUSED_OBJECT",
-        "message": "This object may be unused.",
-        "severity": 2,
-        "pointer": "/meshes/38/primitives/0/attributes/TEXCOORD_0"
       },
       {
         "code": "UNUSED_OBJECT",
@@ -205,16 +157,124 @@
         "message": "This object may be unused.",
         "severity": 2,
         "pointer": "/meshes/40/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/41/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/42/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/43/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/45/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/46/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/47/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/48/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/49/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/50/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/51/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/52/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/53/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/54/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/55/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/56/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/57/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/58/primitives/0/attributes/TEXCOORD_0"
+      },
+      {
+        "code": "UNUSED_OBJECT",
+        "message": "This object may be unused.",
+        "severity": 2,
+        "pointer": "/meshes/59/primitives/0/attributes/TEXCOORD_0"
       }
     ],
     "truncated": false
   },
   "assetStats": {
     "scenes": 1,
-    "meshes": 41,
-    "primitives": 41,
-    "triangles": 35176,
-    "vertices": 26097,
+    "meshes": 60,
+    "primitives": 60,
+    "triangles": 41512,
+    "vertices": 30897,
     "materials": 10,
     "textures": 3
   },
@@ -224,6 +284,7 @@
       "Slider_Assembly",
       "Slider_Rod_Collar",
       "Slider_Contact",
+      "Slider_Nameplate",
       "Ceramic_Core",
       "Upper_Rod",
       "Bracket_Left",
@@ -287,8 +348,8 @@
   },
   "uvAndTextureAudit": {
     "passed": true,
-    "totalPrimitives": 41,
-    "primitivesWithUv": 41,
+    "totalPrimitives": 60,
+    "primitivesWithUv": 60,
     "textureCount": 3,
     "texturedMaterials": [
       {
@@ -308,6 +369,35 @@
         "slots": [
           "baseColorTexture"
         ]
+      }
+    ]
+  },
+  "attributionAudit": {
+    "passed": true,
+    "assetCopyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+    "missingCopyrightTokens": [],
+    "bindings": [
+      {
+        "nodeName": "Ceramic_Core",
+        "materialName": "Ceramic_Glaze_PBR",
+        "sourcePng": "assets/nameplates/rheostat-v3-ceramic-albedo.png",
+        "nodePresent": true,
+        "boundOnPrimitive": true,
+        "imageBytes": 89467,
+        "embeddedSha256": "b7c86b8bbee017b5cdd4c0b8a4b3b5fcc871142b6c02d76f05005c1a20904654",
+        "expectedSha256": "b7c86b8bbee017b5cdd4c0b8a4b3b5fcc871142b6c02d76f05005c1a20904654",
+        "shaMatch": true
+      },
+      {
+        "nodeName": "Slider_Nameplate",
+        "materialName": "Nameplate_Aluminum",
+        "sourcePng": "assets/nameplates/rheostat-v3-nameplate.png",
+        "nodePresent": true,
+        "boundOnPrimitive": true,
+        "imageBytes": 21344,
+        "embeddedSha256": "1b764f3d8ee60fed624a40f31579d913d72052248caee1237a789db1dd3f056d",
+        "expectedSha256": "1b764f3d8ee60fed624a40f31579d913d72052248caee1237a789db1dd3f056d",
+        "shaMatch": true
       }
     ]
   }

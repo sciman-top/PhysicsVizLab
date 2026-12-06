@@ -6,6 +6,7 @@ import {
   activeElectronsForChannelHeight,
   channelHeightForResistance,
   createDrudeWorld,
+  electronThermalSpeed,
   heatLevelForPower,
   stepDrudeWorld,
   syncDrudeVisualParams,
@@ -288,5 +289,117 @@ describe('joule-drude — Joule power law P = I²R & real-collision Drude transp
       ...activeNeighbors.map((n) => Math.hypot(n.impUx, n.impUy)),
     );
     expect(maxNeighborRecoil).toBeGreaterThan(0.05);
+  });
+
+  it('keeps lattice neighbor adjacency and subsequent dynamics strictly invariant across 50 syncDrudeVisualParams calls', () => {
+    const baseline = createDrudeWorld(42, { currentA: 3, resistanceOhm: 4 });
+    const synced = createDrudeWorld(42, { currentA: 3, resistanceOhm: 4 });
+    const initialTotalNeighbors = baseline.ions.reduce((sum, ion) => sum + ion.neighbors.length, 0);
+
+    for (let i = 0; i < 50; i += 1) {
+      syncDrudeVisualParams(synced, { currentA: 3, resistanceOhm: 4 });
+    }
+    const afterTotalNeighbors = synced.ions.reduce((sum, ion) => sum + ion.neighbors.length, 0);
+    expect(afterTotalNeighbors).toBe(initialTotalNeighbors);
+    for (let i = 0; i < baseline.ions.length; i += 1) {
+      expect(synced.ions[i]!.neighbors).toEqual(baseline.ions[i]!.neighbors);
+    }
+
+    advanceSeconds(baseline, 2, { currentA: 3, resistanceOhm: 4 });
+    advanceSeconds(synced, 2, { currentA: 3, resistanceOhm: 4 });
+    expect(synced.collisionCount).toBe(baseline.collisionCount);
+    expect(synced.meanDriftVx).toBeCloseTo(baseline.meanDriftVx, 8);
+    expect(synced.ions[0]!.ux).toBeCloseTo(baseline.ions[0]!.ux, 8);
+    expect(synced.electrons[0]!.x).toBeCloseTo(baseline.electrons[0]!.x, 8);
+  });
+
+  it('keeps mean drift strictly below random thermal speed with visible rebounds even at max power (5 A, 10 Ω)', () => {
+    const world = createDrudeWorld(42, { currentA: 5, resistanceOhm: 10 });
+    advanceSeconds(world, 3, { currentA: 5, resistanceOhm: 10 });
+
+    let absVySum = 0;
+    let leftwardCount = 0;
+    let totalSamples = 0;
+    for (let i = 0; i < 180; i += 1) {
+      stepDrudeWorld(world, 1 / 60, { currentA: 5, resistanceOhm: 10 });
+      for (let eIdx = 0; eIdx < world.activeElectronCount; eIdx += 1) {
+        const e = world.electrons[eIdx]!;
+        absVySum += Math.abs(e.vy);
+        if (e.vx < 0) leftwardCount += 1;
+        totalSamples += 1;
+      }
+    }
+
+    const thermal = electronThermalSpeed(world.heatLevel);
+    expect(world.meanDriftVx).toBeGreaterThan(60);
+    expect(world.meanDriftVx).toBeLessThan(thermal);
+    expect(absVySum / totalSamples).toBeGreaterThan(80);
+    expect(leftwardCount / totalSamples).toBeGreaterThan(0.08);
+  });
+
+  it('preserves 2x playback time progression across 60 / 30 / 20 FPS without double-clamping', () => {
+    const params = { currentA: 2, resistanceOhm: 4 };
+    const results: number[] = [];
+    for (const fps of [60, 30, 20]) {
+      const world = createDrudeWorld(42, { currentA: 0, resistanceOhm: 4 });
+      const frames = fps * 1; // 1 s wall-clock at 2x = 2 s model time
+      for (let i = 0; i < frames; i += 1) {
+        stepDrudeWorld(world, Math.min(1 / fps, 0.05) * 2, params);
+      }
+      // At 2 s model time (tau = 0.15 s), heatLevel is essentially converged and ion phase advances identically
+      results.push(world.ions[0]!.phase);
+    }
+    const angDiff = (a: number, b: number) => {
+      let d = Math.abs(a - b) % (Math.PI * 2);
+      if (d > Math.PI) d = Math.PI * 2 - d;
+      return d;
+    };
+    expect(angDiff(results[0]!, results[1]!)).toBeLessThan(1e-4);
+    expect(angDiff(results[0]!, results[2]!)).toBeLessThan(1e-4);
+  });
+
+  it('shows qualitative upward drift trend with R across a 5-seed average (10–30 s window) while staying below thermal speed', () => {
+    const seeds = [1, 7, 42, 123, 2026];
+    const measureEnsembleMean = (currentA: number, resistanceOhm: number) => {
+      let ensembleSum = 0;
+      let thermal = 0;
+      for (const seed of seeds) {
+        const world = createDrudeWorld(seed, { currentA, resistanceOhm });
+        let sum = 0;
+        let count = 0;
+        for (let f = 0; f < 1800; f += 1) {
+          stepDrudeWorld(world, 1 / 60, { currentA, resistanceOhm });
+          if (f >= 600) {
+            sum += world.meanDriftVx;
+            count += 1;
+          }
+        }
+        ensembleSum += sum / count;
+        thermal = electronThermalSpeed(world.heatLevel);
+      }
+      return { meanDrift: ensembleSum / seeds.length, thermal };
+    };
+
+    // High current (I = 5 A): 5-seed ensemble rises cleanly across R = 2 -> 4 -> 6 -> 8 -> 10 Ω
+    const hi2 = measureEnsembleMean(5, 2);
+    const hi4 = measureEnsembleMean(5, 4);
+    const hi6 = measureEnsembleMean(5, 6);
+    const hi8 = measureEnsembleMean(5, 8);
+    const hi10 = measureEnsembleMean(5, 10);
+    expect(hi4.meanDrift).toBeGreaterThan(hi2.meanDrift);
+    expect(hi6.meanDrift).toBeGreaterThan(hi4.meanDrift);
+    expect(hi8.meanDrift).toBeGreaterThan(hi6.meanDrift);
+    expect(hi10.meanDrift).toBeGreaterThan(hi8.meanDrift);
+    expect(hi10.meanDrift).toBeLessThan(hi10.thermal);
+
+    // Moderate current (I = 2 A): clear overall upward trend with bounded discrete-lattice ripple
+    const lo1 = measureEnsembleMean(2, 1);
+    const lo4 = measureEnsembleMean(2, 4);
+    const lo8 = measureEnsembleMean(2, 8);
+    const lo10 = measureEnsembleMean(2, 10);
+    expect(lo4.meanDrift).toBeGreaterThan(lo1.meanDrift * 1.4);
+    expect(lo8.meanDrift).toBeGreaterThan(lo4.meanDrift);
+    expect(lo10.meanDrift).toBeGreaterThan(lo8.meanDrift * 0.94);
+    expect(lo10.meanDrift).toBeGreaterThan(lo1.meanDrift * 2.0);
   });
 });

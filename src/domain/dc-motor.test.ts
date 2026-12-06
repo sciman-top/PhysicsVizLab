@@ -3,6 +3,7 @@ import {
   createMotorSimState,
   evaluateMotor,
   motorCurrentDirection,
+  snapStepMotorAngle,
   snapshotMotorSimState,
   stepMotorSimState,
 } from './dc-motor';
@@ -102,21 +103,24 @@ describe('evaluateMotor — the 12 s shot must actually demonstrate commutation'
 });
 
 describe('live continuous motor simulation (standalone classroom track)', () => {
-  it('matches evaluateMotor under constant options and runs smoothly past 12 s', () => {
-    const sim = createMotorSimState();
+  it('is deterministic across step sizes under constant options and runs smoothly past 12 s', () => {
+    const sim60 = createMotorSimState();
     for (let i = 0; i < 120; i += 1) {
-      stepMotorSimState(sim, 1 / 60, { mode: 'commutator' });
+      stepMotorSimState(sim60, 1 / 60, { mode: 'commutator' });
     }
-    const expected = evaluateMotor({ timeSeconds: 2, mode: 'commutator' });
-    expect(sim.theta).toBeCloseTo(expected.theta, 4);
-    expect(sim.omega).toBeCloseTo(expected.omega, 4);
+    const sim120 = createMotorSimState();
+    for (let i = 0; i < 240; i += 1) {
+      stepMotorSimState(sim120, 1 / 120, { mode: 'commutator' });
+    }
+    expect(sim60.theta).toBeCloseTo(sim120.theta, 4);
+    expect(sim60.omega).toBeCloseTo(sim120.omega, 4);
 
     // Keeps running past 12 s without hitting a film-duration cap
     for (let i = 0; i < 720; i += 1) {
-      stepMotorSimState(sim, 1 / 60, { mode: 'commutator' });
+      stepMotorSimState(sim60, 1 / 60, { mode: 'commutator' });
     }
-    expect(sim.timeSeconds).toBeCloseTo(14, 4);
-    expect(Math.abs(sim.omega)).toBeGreaterThan(0.5);
+    expect(sim60.timeSeconds).toBeCloseTo(14, 4);
+    expect(Math.abs(sim60.omega)).toBeGreaterThan(0.5);
   });
 
   it('preserves inertia across manual_swap toggles so timed flips sustain continuous rotation without teleporting', () => {
@@ -194,5 +198,169 @@ describe('live continuous motor simulation (standalone classroom track)', () => 
     }
     expect(sawReducedCurrent).toBe(true);
     expect(sawGapSpark).toBe(true);
+  });
+
+  it('remains numerically stable over 120 s continuous run with monotonic current-bead phase accumulation', () => {
+    const sim = createMotorSimState();
+    let beadPhase = 0;
+    let prevUnwrappedPhase = 0;
+    const dt = 1 / 60;
+    let totalSteps = 0;
+    let activeSteps = 0;
+
+    for (let i = 0; i < 120 * 60; i += 1) {
+      const s = stepMotorSimState(sim, dt, { mode: 'commutator' });
+      totalSteps += 1;
+      expect(Number.isFinite(s.theta)).toBe(true);
+      expect(Number.isFinite(s.omega)).toBe(true);
+      expect(Number.isFinite(s.torque)).toBe(true);
+      expect(s.leverArmFactor).toBeGreaterThanOrEqual(0);
+      expect(s.leverArmFactor).toBeLessThanOrEqual(1);
+      if (s.currentDirection !== 0) {
+        activeSteps += 1;
+        const flowSpeed = 1.6 + 2.4 * s.effectiveCurrentRatio;
+        const nextUnwrapped = prevUnwrappedPhase + flowSpeed * dt;
+        // Strictly monotonic forward progression (eliminates Pitfall #1 time*speed(t) reversals)
+        expect(nextUnwrapped).toBeGreaterThan(prevUnwrappedPhase);
+        prevUnwrappedPhase = nextUnwrapped;
+        beadPhase = nextUnwrapped % 1;
+      }
+    }
+
+    expect(totalSteps).toBe(7200);
+    expect(activeSteps).toBeGreaterThan(6000);
+    expect(sim.timeSeconds).toBeCloseTo(120, 3);
+    expect(Math.abs(sim.omega)).toBeGreaterThan(1);
+    expect(Math.abs(sim.omega)).toBeLessThan(20);
+    expect(beadPhase).toBeGreaterThanOrEqual(0);
+    expect(beadPhase).toBeLessThan(1);
+  });
+
+  it('autoSwapOnCross sustains continuous rotation in manual_swap mode without dead zone', () => {
+    const sim = createMotorSimState();
+    let totalRotation = 0;
+    let prevTheta = sim.theta;
+    let signFlips = 0;
+    let prevCurrent = snapshotMotorSimState(sim, { mode: 'manual_swap', autoSwapOnCross: true }).currentDirection;
+
+    for (let i = 0; i < 600; i += 1) {
+      const s = stepMotorSimState(sim, 1 / 60, { mode: 'manual_swap', autoSwapOnCross: true });
+      let delta = s.theta - prevTheta;
+      while (delta > Math.PI) delta -= 2 * Math.PI;
+      while (delta < -Math.PI) delta += 2 * Math.PI;
+      totalRotation += delta;
+      prevTheta = s.theta;
+      expect(s.currentDirection).not.toBe(0);
+      if (s.currentDirection !== prevCurrent) {
+        signFlips += 1;
+        prevCurrent = s.currentDirection;
+      }
+    }
+
+    expect(signFlips).toBeGreaterThanOrEqual(3);
+    expect(Math.abs(totalRotation)).toBeGreaterThan(3 * Math.PI);
+  });
+
+  it('snapStepMotorAngle always lands on exact 0° equilibrium and ±90° peak-torque landmarks from any arbitrary angle', () => {
+    // Starting from arbitrary -23.4°, stepping forward lands on -15° then exact 0°
+    const deg = (rad: number) => (rad * 180) / Math.PI;
+    const step1 = snapStepMotorAngle((-23.4 * Math.PI) / 180, 1, 15);
+    expect(deg(step1)).toBeCloseTo(-15, 5);
+    const step2 = snapStepMotorAngle(step1, 1, 15);
+    expect(step2).toBe(0);
+    const step3 = snapStepMotorAngle(step2, 1, 15);
+    expect(deg(step3)).toBeCloseTo(15, 5);
+
+    // Stepping backward from arbitrary +7.2° lands on exact 0° equilibrium
+    const back1 = snapStepMotorAngle((7.2 * Math.PI) / 180, -1, 15);
+    expect(back1).toBe(0);
+    const back2 = snapStepMotorAngle(back1, -1, 15);
+    expect(deg(back2)).toBeCloseTo(-15, 5);
+  });
+
+  it('derives armature current, Ampere force, and torque from one signed back-EMF model across forward, braking, and dead-zone states', () => {
+    // 1. Steady forward spin: back-EMF opposes supply => 0 < |I| < 1
+    const sim = createMotorSimState();
+    for (let i = 0; i < 240; i += 1) {
+      stepMotorSimState(sim, 1 / 60, { mode: 'commutator', reversePower: false });
+    }
+    // Step until well inside active drive zone (|sin(theta)| > 0.7)
+    let forward = snapshotMotorSimState(sim, { mode: 'commutator', reversePower: false });
+    for (let i = 0; i < 120 && forward.leverArmFactor < 0.7; i += 1) {
+      forward = stepMotorSimState(sim, 1 / 60, { mode: 'commutator', reversePower: false });
+    }
+    expect(forward.currentActive).toBe(true);
+    expect(forward.effectiveCurrentRatio).toBeLessThan(1);
+    expect(Math.sign(forward.armatureCurrent)).toBe(forward.currentDirection);
+    expect(forward.forceDirection).toBe(-Math.sign(forward.magneticDirection * forward.armatureCurrent));
+
+    // 2. Instantaneous reverse braking (flip supply mid-spin): back-EMF aids reversed supply => |I| > 1
+    const braking = snapshotMotorSimState(sim, { mode: 'commutator', reversePower: true });
+    expect(braking.currentActive).toBe(true);
+    expect(braking.effectiveCurrentRatio).toBeGreaterThan(1);
+    expect(Math.sign(braking.armatureCurrent)).toBe(-forward.currentDirection);
+    expect(braking.forceDirection).toBe(-Math.sign(braking.magneticDirection * braking.armatureCurrent));
+    // Braking torque must oppose existing spin omega
+    expect(Math.sign(braking.torque)).toBe(-Math.sign(sim.omega));
+
+    // 3. Dead zone: current, force, and armatureCurrent are strictly zero
+    const dead = snapshotMotorSimState({ timeSeconds: 0, theta: 0, omega: 2 }, { mode: 'commutator' });
+    expect(dead.armatureCurrent).toBe(0);
+    expect(dead.effectiveCurrentRatio).toBe(0);
+    expect(dead.currentDirection).toBe(0);
+    expect(dead.forceDirection).toBe(0);
+  });
+
+  it('starts cleanly from +15° outside the commutator gap and avoids excessive stall lockups on mid-run reversals', () => {
+    const start15 = { timeSeconds: 0, theta: (15 * Math.PI) / 180, omega: 0 };
+    for (let i = 0; i < 120; i += 1) {
+      stepMotorSimState(start15, 1 / 60, { mode: 'commutator' });
+    }
+    expect(Math.abs(start15.omega)).toBeGreaterThan(0.5);
+
+    // Scan 60 reversal instants across a full cruise revolution
+    let reversedCount = 0;
+    const totalSamples = 60;
+    for (let idx = 0; idx < totalSamples; idx += 1) {
+      const sim = createMotorSimState();
+      const warmupSteps = 180 + idx * 3;
+      for (let i = 0; i < warmupSteps; i += 1) {
+        stepMotorSimState(sim, 1 / 60, { mode: 'commutator', reversePower: false });
+      }
+      const prevSign = Math.sign(sim.omega);
+      for (let i = 0; i < 240; i += 1) {
+        stepMotorSimState(sim, 1 / 60, { mode: 'commutator', reversePower: true });
+      }
+      if (Math.sign(sim.omega) === -prevSign && Math.abs(sim.omega) > 0.5) {
+        reversedCount += 1;
+      }
+    }
+    // Outside the genuine +/-6.9° commutator insulating dead zone (where zero-speed stops are
+    // physically open-circuit), the vast majority of mid-run reversals brake and reverse cleanly.
+    expect(reversedCount).toBeGreaterThanOrEqual(45);
+  });
+
+  it('preserves 2.5x playback model time consistently across 60 / 30 / 20 FPS', () => {
+    const times: number[] = [];
+    for (const fps of [60, 30, 20]) {
+      const sim = createMotorSimState();
+      const frames = fps * 4; // 4 s wall-clock at 2.5x = 10 s model time
+      for (let i = 0; i < frames; i += 1) {
+        stepMotorSimState(sim, Math.min(1 / fps, 0.05) * 2.5, { mode: 'commutator' });
+      }
+      times.push(sim.timeSeconds);
+    }
+    expect(times[0]).toBeCloseTo(10, 4);
+    expect(times[1]).toBeCloseTo(10, 4);
+    expect(times[2]).toBeCloseTo(10, 4);
+  });
+
+  it('keeps media-track evaluateMotor trajectory strictly isolated and byte-consistent with approved film baseline', () => {
+    const at3 = evaluateMotor({ timeSeconds: 3, mode: 'commutator' });
+    const at12 = evaluateMotor({ timeSeconds: 12, mode: 'commutator' });
+    expect(at3.theta).toBeCloseTo(0.832513, 6);
+    expect(at3.omega).toBeCloseTo(1.073408, 6);
+    expect(at12.theta).toBeCloseTo(-0.192803, 6);
+    expect(at12.omega).toBeCloseTo(4.043456, 6);
   });
 });

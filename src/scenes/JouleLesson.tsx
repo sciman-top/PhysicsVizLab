@@ -66,6 +66,9 @@ function StandaloneJouleLesson() {
               resetSignal={resetSignal}
               randomSeed={jouleManifest.randomSeed ?? 42}
             />
+            <div className="stage-boundary-hint" data-testid="joule-boundary-hint">
+              颜色与基础振幅表示电热功率 <Formula><Var tone="heat">P</Var><Op>=</Op><Var tone="current" sup="2">I</Var><Var tone="resistance">R</Var></Formula>，非真实温度
+            </div>
           </div>
         </StageFrame>
 
@@ -167,10 +170,10 @@ function StandaloneJouleLesson() {
               <strong>电阻与几何关系（<Formula><Var>R</Var><Op>=</Op><Var>ρ</Var><Frac num={<Var>L</Var>} den={<Var>S</Var>} /></Formula>）</strong>：同材料、等长圆柱导线横截面积 <Formula><Var>S</Var><Op>∝</Op><Frac num="1" den={<Var>R</Var>} /></Formula>，管径按 <Formula><Var>D</Var><Op>∝</Op><Frac num="1" den={<Sqrt><Var>R</Var></Sqrt>} /></Formula> 缩放，直观体现粗导线阻值小、细电阻丝阻值大。
             </li>
             <li>
-              <strong>德鲁德（Drude）导电散射</strong>：自由电子（<Sym tone="electron" sup="−">e</Sym>）始终做无规运动（<Formula><Var tone="current">I</Var><Op>=</Op>0</Formula> 时净漂移为 0）；通电后带负电的电子在左负右正的电场中向右弯曲加速（与规定电流方向向左相反），撞击晶格正离子后向各方向散射（含反向弹回），将获得的超额动能 <Formula><Sym>Δ</Sym><Var sub="k">E</Var></Formula> 传递给晶格激发回弹与火花并转化为内能。
+              <strong>德鲁德（Drude）导电散射示意</strong>：自由电子（<Sym tone="electron" sup="−">e</Sym>）始终做无规运动（<Formula><Var tone="current">I</Var><Op>=</Op>0</Formula> 时净漂移为 0）；通电后带负电的电子在左负右正的电场中向右加速（与规定电流方向向左相反），撞击晶格正离子后向各方向散射（含反向弹回），并按示意粒子的归一化超额动能指标触发局部回弹与散射事件微光提示。
             </li>
             <li>
-              <strong>电热功率可视化编码（<Formula><Var tone="heat">P</Var><Op>=</Op><Var tone="current" sup="2">I</Var><Var tone="resistance">R</Var></Formula>）</strong>：简谐晶格以恒定固有频率振动，正离子的伪彩色热度编码（冷蓝 → 鲜红，非物理黑体色温）与振动幅度直接编码当前<strong>总电热功率 <Formula><Var tone="heat">P</Var><Op>=</Op><Var tone="current" sup="2">I</Var><Var tone="resistance">R</Var></Formula></strong>；任意等 <Formula><Var tone="current" sup="2">I</Var><Var tone="resistance">R</Var></Formula> 组合视觉强度相同，便于控制变量对照。
+              <strong>电热功率可视化编码（<Formula><Var tone="heat">P</Var><Op>=</Op><Var tone="current" sup="2">I</Var><Var tone="resistance">R</Var></Formula>）</strong>：在本动画采用的固定参数简谐近似下，晶格以恒定固有频率（约 <Formula>4.14<Unit>Hz</Unit></Formula> 教学缩放频率）振动，正离子的伪彩色热度编码（冷蓝 → 鲜红，非物理黑体色温）与基础振动幅度直接编码当前<strong>总电热功率 <Formula><Var tone="heat">P</Var><Op>=</Op><Var tone="current" sup="2">I</Var><Var tone="resistance">R</Var></Formula></strong>（真实晶体的多模态与非谐温度效应不在本模型范围内）；任意等 <Formula><Var tone="current" sup="2">I</Var><Var tone="resistance">R</Var></Formula> 组合视觉强度相同，便于控制变量对照。
             </li>
           </ul>
         </div>
@@ -179,10 +182,10 @@ function StandaloneJouleLesson() {
           <h3>三、面向初中教学的简化与科学边界</h3>
           <ul>
             <li>
-              <strong>速度比例与标度压缩</strong>：真实金属自由电子无规运动速率（受量子费米分布支配，约 <Formula>10<sup className="phys-sup">6</sup><Unit>m/s</Unit></Formula>；室温经典热速率约 <Formula>10<sup className="phys-sup">5</sup><Unit>m/s</Unit></Formula>）远大于定向漂移速度（约 <Formula>10<sup className="phys-sup">−4</sup><Unit>m/s</Unit></Formula>）；动画压缩二者比例，并在二维切片中对电场加速做次线性压缩与上限保护（<Var sub="d">v</Var> 随 <Var>R</Var> 定性递增，非严格线性正比）。
+              <strong>速度比例与教学参数压缩</strong>：真实金属自由电子无规运动速率（受量子费米分布支配，约 <Formula>10<sup className="phys-sup">6</sup><Unit>m/s</Unit></Formula>；室温经典热速率约 <Formula>10<sup className="phys-sup">5</sup><Unit>m/s</Unit></Formula>）远大于定向漂移速度（约 <Formula>10<sup className="phys-sup">−4</sup><Unit>m/s</Unit></Formula>）；动画非同比例压缩二者差距，且将漂移上限保持在无规热速率以下以保留散射折返形态（可见电子 16–48 颗、功率切换带约 <Formula>0.15<Unit>s</Unit></Formula> 视觉平滑滞后，<Var sub="d">v</Var> 随 <Var>R</Var> 定性递增而非严格线性正比）。
             </li>
             <li>
-              <strong>经典半涌现混合模型</strong>：真实金属导电遵循量子费米气体与声子/缺陷散射，本动画以二维经典碰撞散射与恒频阻尼简谐晶格示意——单次撞击的火花与局部回弹由电子真实超额动能驱动，整体稳态热振幅与伪彩色底色锚定 <Formula><Var>P</Var><Op>=</Op><Var sup="2">I</Var><Var>R</Var></Formula> 以保证精确控制变量对照。
+              <strong>经典半涌现混合示意模型</strong>：真实金属导电遵循量子费米气体与声子/缺陷散射，本动画以二维倾斜硬球晶格与恒频阻尼简谐振子示意——局部回弹与散射闪光由示意粒子的归一化能量指标触发（用于标示散射事件，非金属内部真实可见电火花），宏观功率及基础色带/振幅仍由 <Formula><Var>P</Var><Op>=</Op><Var sup="2">I</Var><Var>R</Var></Formula> 独立规定以保证精确控制变量对照。
             </li>
             <li>
               <strong>功率编码边界与定值电阻假设</strong>：本演示聚焦瞬时电热功率 <Formula><Var>P</Var><Op>=</Op><Var sup="2">I</Var><Var>R</Var></Formula>，不含时间累积（<Formula><Var>Q</Var><Op>=</Op><Var sup="2">I</Var><Var>R</Var><Var>t</Var></Formula>）、热容与散热——冷暖色仅编码总功率而非真实温度（同功率下细导线体积和散热面积更小，真实温升更高）；<Formula>0–250<Unit>W</Unit></Formula> 采用单调饱和映射防离子重叠（精确值看底栏读数），并忽略温升对电阻率的影响。

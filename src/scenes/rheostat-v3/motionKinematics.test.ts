@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CubicBezierCurve3, Vector3 } from 'three';
-import { v3FrontContactU, v3HelixSample } from './helixMath';
+import { v3ContinuousContactU, v3FrontMidlineU, v3HelixSample } from './helixMath';
 import { computeLegSoleMinY } from './chibiRunner';
 import {
   evaluateRunnerPoseByTime,
+  getConnTerminals,
   V_CONDUCTOR_SPEED,
   V_RESISTOR_SPEED,
 } from './physicalSchedule';
-import type { LegacyConnCode } from './legacyAdapter';
+import { evaluateLegacyConn, getConnAdapter, type LegacyConnCode } from './legacyAdapter';
 import v3Spec from '../../../assets/models/candidates/rheostat-v3/rheostat-v3.source.json';
 
 function makeMockLeads() {
@@ -30,12 +31,32 @@ function makeMockLeads() {
 
 describe('V3 helix geometry & front-upward winding', () => {
   it('climbs upward (+Y) at the front midline contact point (+Z)', () => {
-    const contactU = v3FrontContactU(0.5);
+    const contactU = v3FrontMidlineU(11);
     const s = v3HelixSample(contactU, 1);
     expect(Math.abs(s.pos.y)).toBeLessThan(1e-5);
     expect(s.pos.z).toBeGreaterThan(1.2);
     expect(s.up.z).toBeCloseTo(1, 5);
     expect(s.fwd.y).toBeGreaterThan(0.95);
+  });
+
+  it('keeps 3D contact geometry, slider X position, active segment, and resistance readout strictly synchronized across 0%, 3%, 50%, 100%', () => {
+    const samples = [0, 0.03, 0.25, 0.5, 0.75, 1];
+    let prevU = -1;
+    let prevR = -1;
+    for (const p of samples) {
+      const contactU = v3ContinuousContactU(p);
+      const sliderX = (contactU - 0.5) * v3Spec.length;
+      const { state } = evaluateLegacyConn('AD', p);
+      expect(contactU).toBeCloseTo(p, 8);
+      expect(sliderX).toBeCloseTo((p - 0.5) * v3Spec.length, 8);
+      expect(state.effectiveResistanceOhm).toBeCloseTo(contactU * 20, 8);
+      expect(contactU).toBeGreaterThan(prevU);
+      expect(state.effectiveResistanceOhm).toBeGreaterThan(prevR);
+      prevU = contactU;
+      prevR = state.effectiveResistanceOhm;
+    }
+    // Regression guard: 0% and 3% must move both 3D slider geometry and resistance readout together
+    expect(v3ContinuousContactU(0.03) - v3ContinuousContactU(0)).toBeCloseTo(0.03, 8);
   });
 });
 
@@ -98,21 +119,26 @@ describe('physical arc-length & velocity schedule (zero foot-sliding)', () => {
     expect(coilSpeed).toBeCloseTo(V_RESISTOR_SPEED, 1);
   });
 
-  it.each(codes)('%s: maintains spatial continuity without A/B terminal teleport or slider-knob clipping', (code) => {
-    const start = evaluateRunnerPoseByTime(code, 0.5, 0, leads);
-    const contactU = v3FrontContactU(0.5);
-    const sx = (contactU - 0.5) * v3Spec.length;
-    const dt = 0.02;
-    let prev = start.pos;
-    for (let t = dt; t <= start.totalDuration; t += dt) {
-      const cur = evaluateRunnerPoseByTime(code, 0.5, t, leads);
-      const stepDist = cur.pos.distanceTo(prev);
-      // Max possible physical displacement in dt=0.02s at V_CONDUCTOR_SPEED=10.5 is 0.21 (+ tiny corner tolerance)
-      expect(stepDist).toBeLessThan(0.35);
-      // Must never pass inside the solid Slider_Carriage / Slider_Rod_Collar core (|x-sx|<0.42, |z|<0.32)
-      const insideKnobCore = Math.abs(cur.pos.x - sx) < 0.42 && Math.abs(cur.pos.z) < 0.32 && cur.pos.y > 1.75;
-      expect(insideKnobCore).toBe(false);
-      prev = cur.pos;
+  it.each(codes)('%s: maintains spatial continuity without A/B terminal teleport or slider-knob clipping across 0%, 3%, 50%, 100%', (code) => {
+    const adapter = getConnAdapter(code);
+    expect(getConnTerminals(code)).toEqual({ inTerm: adapter.inTerm, outTerm: adapter.outTerm });
+
+    for (const p of [0, 0.03, 0.5, 1]) {
+      const start = evaluateRunnerPoseByTime(code, p, 0, leads);
+      const contactU = v3ContinuousContactU(p);
+      const sx = (contactU - 0.5) * v3Spec.length;
+      const dt = 0.02;
+      let prev = start.pos;
+      for (let t = dt; t <= start.totalDuration; t += dt) {
+        const cur = evaluateRunnerPoseByTime(code, p, t, leads);
+        const stepDist = cur.pos.distanceTo(prev);
+        // Max possible physical displacement in dt=0.02s at V_CONDUCTOR_SPEED=10.5 is 0.21 (+ tiny corner tolerance)
+        expect(stepDist).toBeLessThan(0.35);
+        // Must never pass inside the solid Slider_Carriage / Slider_Rod_Collar core (|x-sx|<0.42, |z|<0.32)
+        const insideKnobCore = Math.abs(cur.pos.x - sx) < 0.42 && Math.abs(cur.pos.z) < 0.32 && cur.pos.y > 1.75;
+        expect(insideKnobCore).toBe(false);
+        prev = cur.pos;
+      }
     }
   });
 

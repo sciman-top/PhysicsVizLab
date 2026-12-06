@@ -33,6 +33,10 @@ export function LessonNotesModal({
 
   if (!open) return null;
 
+  const bundledLicenseText = typeof document !== 'undefined'
+    ? document.getElementById('pvl-license-bundle')?.textContent?.trim() || ''
+    : '';
+
   return (
     <div
       className="standalone-modal-backdrop"
@@ -50,7 +54,50 @@ export function LessonNotesModal({
             关闭
           </button>
         </header>
-        <div className="standalone-modal-body">{children}</div>
+        <div className="standalone-modal-body">
+          {children}
+          <div className="standalone-note-block" data-testid="lesson-attribution-note">
+            <h3>作者与许可说明</h3>
+            <ul>
+              <li>
+                <strong>作者</strong>：广州番禺王耀强（公众号：sciman逸居 · 初中物理教研”Q群:323728546）。
+              </li>
+              <li>
+                <strong>双层授权边界</strong>：本动画程序逻辑与工程代码采用 <strong>MIT License</strong>；原创 3D 模型、贴图、中文教学说明文案、画面内容与教学动画作品采用 <strong>CC BY-NC-SA 4.0</strong>（署名-非商业性使用-相同方式共享 4.0）。
+              </li>
+              <li>
+                <strong>使用与署名建议</strong>：一线教师与学生非商业教学使用完全免费，推荐保留画面右下角署名与器材/画布内原有作者标识；商业出版、付费课程打包等商业情境请通过公众号联系作者另行授权。
+              </li>
+            </ul>
+            {bundledLicenseText && (
+              <details style={{ marginTop: 10 }}>
+                <summary style={{ cursor: 'pointer', color: '#93c5fd', fontSize: '0.94rem', fontWeight: 600 }}>
+                  查看完整随包许可文本与第三方声明（MIT / CC BY-NC-SA 4.0 / Third-Party Notices）
+                </summary>
+                <pre
+                  data-testid="bundled-license-fulltext"
+                  style={{
+                    marginTop: 8,
+                    padding: '10px 12px',
+                    maxHeight: 220,
+                    overflow: 'auto',
+                    background: 'rgba(4, 10, 20, 0.72)',
+                    border: '1px solid rgba(148, 163, 184, 0.25)',
+                    borderRadius: 8,
+                    fontSize: '0.78rem',
+                    lineHeight: 1.5,
+                    whiteSpace: 'pre-wrap',
+                    color: '#cbd5e1',
+                    userSelect: 'text',
+                    WebkitUserSelect: 'text',
+                  }}
+                >
+                  {bundledLicenseText}
+                </pre>
+              </details>
+            )}
+          </div>
+        </div>
       </section>
     </div>
   );

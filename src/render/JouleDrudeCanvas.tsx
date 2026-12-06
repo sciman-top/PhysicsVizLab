@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { scaleFrameDelta } from '../domain/dynamics';
 import {
   DRUDE_ELECTRON_RADIUS,
   DRUDE_LOGICAL_HEIGHT,
@@ -607,6 +608,22 @@ function drawWorld(
     ]);
     context.restore();
   }
+
+  // Pass 7: Diegetic engraved maker stamp on the bottom-left machined conductor wall.
+  // Painted directly into the 2D frame buffer every tick opposite the bottom-right corner
+  // watermark so hiding DOM chrome leaves a legible in-canvas author mark (ADR-051).
+  const stampLabel = 'sciman逸居 · 广州番禺王耀强';
+  const stampY = bottomWallY + DRUDE_WALL_HEIGHT * 0.50;
+  context.save();
+  context.font = canvasFont(17, 800);
+  context.textAlign = 'left';
+  context.textBaseline = 'middle';
+  // Laser-etched dark steel lettering with subtle silver lower bevel highlight on bright metal wall
+  context.fillStyle = 'rgba(241, 245, 249, 0.72)';
+  context.fillText(stampLabel, 28, stampY + 1.2);
+  context.fillStyle = 'rgba(15, 23, 42, 0.90)';
+  context.fillText(stampLabel, 28, stampY);
+  context.restore();
 }
 
 export function JouleDrudeCanvas({
@@ -702,8 +719,8 @@ export function JouleDrudeCanvas({
 
       if (world) {
         if (isPlaying && lastNow !== null && now > lastNow) {
-          const dtReal = Math.min((now - lastNow) / 1000, 0.05);
-          stepDrudeWorld(world, dtReal * spd, { currentA: c, resistanceOhm: r });
+          const scaledDt = scaleFrameDelta((now - lastNow) / 1000, spd, 0.05);
+          stepDrudeWorld(world, scaledDt, { currentA: c, resistanceOhm: r });
         }
         syncBackingSize();
         drawWorld(context, world, tracer, spriteCacheRef, staticAssets);

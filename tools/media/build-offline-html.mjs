@@ -101,8 +101,30 @@ async function buildLesson({
 
   const WEBKIT_METAS = `    <meta name="renderer" content="webkit" />
     <meta name="force-rendering" content="webkit" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />`;
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="author" content="广州番禺王耀强 (sciman逸居)" />
+    <meta name="copyright" content="© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · Code: MIT / Content &amp; 3D Assets: CC BY-NC-SA 4.0" />
+    <meta name="license" content="Code: MIT; Educational Animation Content &amp; 3D Assets: CC BY-NC-SA 4.0" />`;
   html = html.replace(/(<meta charset="UTF-8" \/>)/, `$1\n${WEBKIT_METAS}`);
+  html = html.replace(/<title>[^<]*<\/title>/i, `<title>${sceneMeta.label}</title>`);
+
+  // Embed full local license texts (MIT + CONTENT_LICENSE + THIRD_PARTY_NOTICES)
+  // so every standalone single-file HTML carries complete licensing terms even when
+  // distributed individually outside the repository or catalog folder (zero external URLs).
+  const licenseBundleText = [
+    '=== CODE LICENSE (MIT) ===',
+    readFileSync('LICENSE', 'utf-8').trim(),
+    '',
+    '=== CONTENT & 3D ASSET LICENSE (CC BY-NC-SA 4.0) ===',
+    readFileSync('CONTENT_LICENSE.md', 'utf-8').trim(),
+    '',
+    '=== THIRD-PARTY NOTICES ===',
+    readFileSync('THIRD_PARTY_NOTICES.md', 'utf-8').trim(),
+  ].join('\n').replace(/<\/script/gi, '<\\/script');
+  html = html.replace(
+    '</body>',
+    `<script type="text/plain" id="pvl-license-bundle">\n${licenseBundleText}\n</script>\n</body>`,
+  );
 
   const attributeUrlPatterns = [
     [/=\s*["']https?:\/\//gi, 'external http(s) attribute'],
@@ -136,6 +158,24 @@ async function buildLesson({
   if (useSystemFonts && html.includes('data:font/woff2')) {
     console.error('[OFFLINE] self-check failed: system-fonts artifact unexpectedly inlined WOFF2 fonts.');
     process.exit(1);
+  }
+
+  // Attribution & complete bundled licensing self-check (ADR-051)
+  const requiredMetaSnippets = [
+    `<title>${sceneMeta.label}</title>`,
+    '<meta name="author" content="广州番禺王耀强 (sciman逸居)" />',
+    'id="pvl-license-bundle"',
+    'Permission is hereby granted, free of charge',
+    'CC BY-NC-SA 4.0',
+    'THIRD-PARTY NOTICES',
+    '广州番禺王耀强',
+    'sciman逸居',
+  ];
+  for (const snippet of requiredMetaSnippets) {
+    if (!html.includes(snippet)) {
+      console.error(`[OFFLINE] self-check failed: missing required attribution/metadata snippet "${snippet}".`);
+      process.exit(1);
+    }
   }
 
   const previousHtml = previousArtifacts.get(ARTIFACT)

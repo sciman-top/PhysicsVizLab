@@ -27,16 +27,17 @@ type EquivLinkMode = 'pair' | 'all' | 'free';
 type QuadLinkMode = 'sync' | 'free';
 
 const BTN_STYLE: React.CSSProperties = {
-  minHeight: 38,
-  padding: '0 15px',
+  minHeight: 42,
+  padding: '0 16px',
   borderRadius: 10,
   border: '1px solid #355070',
   background: '#13243a',
   color: '#eef4fb',
-  fontSize: 15,
+  fontSize: 'clamp(15px, 1.05vw, 18px)',
   fontWeight: 700,
   cursor: 'pointer',
   whiteSpace: 'nowrap',
+  touchAction: 'manipulation',
 };
 
 const ACTIVE_BTN_STYLE: React.CSSProperties = {
@@ -55,13 +56,15 @@ const INFO_BTN_STYLE: React.CSSProperties = {
 const SELECT_STYLE: React.CSSProperties = {
   ...BTN_STYLE,
   width: 'auto',
-  height: 38,
-  minHeight: 38,
-  padding: '0 10px',
+  height: 42,
+  minHeight: 42,
+  padding: '0 12px',
 };
 
 const FIELD_LABEL_STYLE: React.CSSProperties = {
   color: '#94a3b8',
+  fontSize: 'clamp(14px, 0.98vw, 17px)',
+  fontWeight: 600,
   whiteSpace: 'nowrap',
   flexShrink: 0,
 };
@@ -324,20 +327,27 @@ export function RheostatV3Lesson() {
             onDragPosition={handleQuadDrag}
           />
         )}
+        {mode === 'path' && (
+          <div className="stage-boundary-hint rheostat-path-hint" data-testid="rheostat-path-hint">
+            路径向导速度仅示意阻碍差异，不表示电流大小（串联各处电流相等）
+          </div>
+        )}
 
-        {/* Persistent 3-line Author Watermark (ADR-045: always visible, non-interactive) */}
+        {/* Persistent 3-line Author Watermark (ADR-045: aligned with global .watermark scale) */}
         <aside
           aria-label="课程水印"
           style={{
             position: 'absolute',
-            right: 12,
-            bottom: 8,
+            right: 16,
+            bottom: 12,
             textAlign: 'right',
             lineHeight: 1.35,
-            fontSize: 11.5,
-            color: 'rgba(226, 232, 240, 0.82)',
-            background: 'transparent',
-            textShadow: '0 1px 4px rgba(0, 0, 0, 0.85)',
+            fontSize: 'clamp(13px, 0.95vw, 17px)',
+            padding: '7px 12px',
+            borderRadius: 10,
+            color: '#cfe0ee',
+            background: 'rgba(5, 13, 24, 0.64)',
+            textShadow: '0 1px 3px rgba(0, 0, 0, 0.75)',
             pointerEvents: 'none',
             userSelect: 'none',
           }}
@@ -447,7 +457,7 @@ export function RheostatV3Lesson() {
                 setAssemblyPlaying(false);
                 setAssemblyStep(Number(e.target.value));
               }}
-              style={{ width: 140 }}
+              style={{ width: 200, height: 36 }}
             />
             <button
               type="button"
@@ -516,7 +526,7 @@ export function RheostatV3Lesson() {
                 max={100}
                 value={Math.round(pathSliderP * 100)}
                 onChange={(e) => setPathSliderP(Number(e.target.value) / 100)}
-                style={{ width: 130 }}
+                style={{ width: 200 }}
               />
               <span style={{ whiteSpace: 'nowrap' }}>{Math.round(pathSliderP * 100)}%</span>
             </label>
@@ -566,7 +576,7 @@ export function RheostatV3Lesson() {
                 max={100}
                 value={Math.round(analysisSliderP * 100)}
                 onChange={(e) => setAnalysisSliderP(Number(e.target.value) / 100)}
-                style={{ width: 160 }}
+                style={{ width: 220 }}
               />
               <span style={{ whiteSpace: 'nowrap' }}>{Math.round(analysisSliderP * 100)}%</span>
             </label>
@@ -602,7 +612,7 @@ export function RheostatV3Lesson() {
                       const v = Number(e.target.value) / 100;
                       setEquivPos(([, , b0, b1]) => [v, v, b0, b1]);
                     }}
-                    style={{ width: 120 }}
+                    style={{ width: 175 }}
                   />
                   <span>{Math.round(equivPos[0] * 100)}%</span>
                 </label>
@@ -617,7 +627,7 @@ export function RheostatV3Lesson() {
                       const v = Number(e.target.value) / 100;
                       setEquivPos(([a0, a1]) => [a0, a1, v, v]);
                     }}
-                    style={{ width: 120 }}
+                    style={{ width: 175 }}
                   />
                   <span>{Math.round(equivPos[2] * 100)}%</span>
                 </label>
@@ -635,7 +645,7 @@ export function RheostatV3Lesson() {
                     const v = Number(e.target.value) / 100;
                     setEquivPos([v, v, v, v]);
                   }}
-                  style={{ width: 160 }}
+                  style={{ width: 220 }}
                 />
                 <span>{Math.round(equivPos[0] * 100)}%</span>
               </label>
@@ -672,7 +682,7 @@ export function RheostatV3Lesson() {
                     const v = Number(e.target.value) / 100;
                     setQuadPos([v, v, v, v]);
                   }}
-                  style={{ width: 160 }}
+                  style={{ width: 220 }}
                 />
                 <span>{Math.round(quadPos[0] * 100)}%</span>
               </label>
@@ -707,10 +717,10 @@ export function RheostatV3Lesson() {
           <h3>二、本动画依据的物理原理与视觉映射</h3>
           <ul>
             <li>
-              <strong>立体拓扑与高亮编码</strong>：3D 线圈按真实前后螺旋绕制，红色高亮仅标示<strong>当前接入电路的有效电阻丝段</strong>（不代表电阻丝发热）。
+              <strong>立体拓扑、连续调阻与统一供电方向</strong>：3D 线圈按真实前后螺旋绕制，红色高亮仅标示<strong>当前接入电路的有效电阻丝段</strong>（不代表电阻丝发热）；滑片位置、有效段长度、路径转接与阻值读数统一按连续位置同步计算；3D 路径与 2D 实物回路共用同一电源接入端/流出端约定，确保各接法电流流向跨视图一致。
             </li>
             <li>
-              <strong>串联灯泡电路模型（等效 / 四种接法）</strong>：按两节干电池 <Formula><Var>U</Var><Op>=</Op>3.0<Unit>V</Unit></Formula> 串联 <Formula>2.5<Unit>V</Unit></Formula> / <Formula>0.3<Unit>A</Unit></Formula> 小灯泡（<Formula><Var sub="L">R</Var><Op>≈</Op>8.33<Unit>Ω</Unit></Formula>）与 <Formula>0–20<Unit>Ω</Unit></Formula> 变阻器，严格依欧姆定律 <Formula><Var tone="current">I</Var><Op>=</Op><Frac num={<Var>U</Var>} den={<><Var sub="L">R</Var><Op>+</Op><Var tone="resistance" sub="eff">R</Var><Op>+</Op><Var sub="rod">r</Var></>} /></Formula>、电功率 <Formula><Var tone="heat" sub="L">P</Var><Op>=</Op><Var tone="current" sup="2">I</Var><Var sub="L">R</Var></Formula> 与白炽钨丝可见光起辉阈值计算——当接入阻值较大（<Formula><Var tone="resistance" sub="eff">R</Var><Op>≥</Op>15<Unit>Ω</Unit></Formula>，含 A-B <Formula>20<Unit>Ω</Unit></Formula>）时仍有微弱电流，但灯丝功率低于起辉阈值，人眼表现为不亮；C-D 仅短接变阻器自身、回路仍串联灯泡故最亮（若不串用电器直接将 C-D 接电源，则会引发电源短路危险）。
+              <strong>串联灯泡电路模型（等效 / 四种接法）</strong>：按两节干电池 <Formula><Var>U</Var><Op>=</Op>3.0<Unit>V</Unit></Formula> 串联定值近似小灯泡（<Formula><Var sub="L">R</Var><Op>≈</Op>8.33<Unit>Ω</Unit></Formula>，额定参考 <Formula>2.5<Unit>V</Unit></Formula> / <Formula>0.3<Unit>A</Unit></Formula>）与 <Formula>0–20<Unit>Ω</Unit></Formula> 变阻器，底层按简化串联电路计算 <Formula><Var tone="current">I</Var><Op>=</Op><Frac num={<Var>U</Var>} den={<><Var sub="L">R</Var><Op>+</Op><Var tone="resistance" sub="eff">R</Var><Op>+</Op><Var sub="rod">r</Var></>} /></Formula> 与电功率 <Formula><Var tone="heat" sub="L">P</Var><Op>=</Op><Var tone="current" sup="2">I</Var><Var sub="L">R</Var></Formula>；画面亮度为<strong>定性亮度编码</strong>（相对最大功率 13% 以下截断置暗以示意高阻值下灯泡不亮的现象，并非经特定灯泡热平衡标定的物理起辉规律）。C-D 仅短接变阻器自身、回路仍串联灯泡故最亮（严禁不串用电器直接将 C-D 跨接电源，否则引发电源短路危险）。
             </li>
           </ul>
         </div>
@@ -722,7 +732,7 @@ export function RheostatV3Lesson() {
               <strong>小人分速是概念隐喻（S1）</strong>：稳恒串联电路中各处电流 <Var tone="current">I</Var> 处处相等；“电流路径”模式中小人在电阻丝上慢、在金属杆上快，仅用于隐喻单位长度电阻与电势降落差异，<strong>不能推断</strong>金属杆内电流大于电阻丝，也不可将小人速度等同于电子漂移速度。
             </li>
             <li>
-              <strong>连续调阻与理想参数假设</strong>：为使每匝线圈清晰可数，3D 画面采用 22 匝密绕结构，阻值按轴向连续线性近似，并忽略接触电阻、温升引起的灯丝/电阻丝阻值变化与电源内阻；<Formula>20<Unit>Ω</Unit></Formula> / <Formula>2<Unit>A</Unit></Formula> 为教学示例铭牌，真实器材以实物标注和测量为准。
+              <strong>连续调阻近似与理想参数假设</strong>：为使每匝线圈清晰可数，3D 画面采用 22 匝结构，滑片接触区、有效段与阻值统一采用轴向连续调阻教学近似（不宣称还原逐匝微观接触过程），并忽略接触电阻、灯丝/电阻丝阻值随温度的变化与电源内阻；<Formula>20<Unit>Ω</Unit></Formula> / <Formula>2<Unit>A</Unit></Formula> 为教学示例铭牌，真实器材以实物标注和测量为准。
             </li>
             <li>
               <strong>二维四格示意属性</strong>：“等效”与“四种接法”页面为二维同源电路示意，重在同步对比有效段与灯泡亮度，不替代三维机械结构细节。
