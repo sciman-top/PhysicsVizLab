@@ -170,100 +170,96 @@ export function MotorLesson() {
         </StageFrame>
 
         <LessonControlBar className="standalone-bar motor-bar">
-          <div className="motor-bar-row">
-            <div className="standalone-group">
-              <button type="button" className="primary-action" onClick={() => setPlaying((v) => !v)}>
-                {playing ? '暂停' : '运行'}
-              </button>
-              <button type="button" className="secondary-action" onClick={reset}>
-                复位
-              </button>
-              <button type="button" className="secondary-action" onClick={() => stepByDirection(-1)} title="向后角度定位至上一个 15° 关键位并暂停（←）">
-                步退
-              </button>
-              <button type="button" className="secondary-action" onClick={() => stepByDirection(1)} title="向前角度定位至下一个 15° 关键位并暂停（→）">
-                步进
-              </button>
-            </div>
-
-            <label className="standalone-range motor-speed-range">
-              <span>速度</span>
-              <input
-                aria-label="电动机播放速度"
-                type="range"
-                min="0.05"
-                max="2.5"
-                step="0.05"
-                value={speed}
-                onChange={(event) => setSpeed(Number(event.target.value))}
-              />
-              <output>{speed.toFixed(2)}×</output>
-            </label>
+          <div className="standalone-group">
+            <button type="button" className="primary-action" onClick={() => setPlaying((v) => !v)}>
+              {playing ? '暂停' : '运行'}
+            </button>
+            <button type="button" className="secondary-action" onClick={reset}>
+              复位
+            </button>
+            <button type="button" className="secondary-action" onClick={() => stepByDirection(-1)} title="向后角度定位至上一个 15° 关键位并暂停（←）">
+              步退
+            </button>
+            <button type="button" className="secondary-action" onClick={() => stepByDirection(1)} title="向前角度定位至下一个 15° 关键位并暂停（→）">
+              步进
+            </button>
           </div>
 
-          <div className="motor-bar-row">
-            <div className="standalone-group">
-              {(Object.keys(MODE_LABELS) as MotorMode[]).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={mode === value ? 'choice selected' : 'choice'}
-                  aria-pressed={mode === value}
-                  title={MODE_TITLES[value]}
-                  onClick={() => switchMode(value)}
-                >
-                  {MODE_LABELS[value]}
-                </button>
-              ))}
-            </div>
+          <label className="standalone-range motor-speed-range">
+            <span>速度</span>
+            <input
+              aria-label="电动机播放速度"
+              type="range"
+              min="0.05"
+              max="2.5"
+              step="0.05"
+              value={speed}
+              onChange={(event) => setSpeed(Number(event.target.value))}
+            />
+            <output>{speed.toFixed(2)}×</output>
+          </label>
 
-            <div className="standalone-group standalone-toggles">
-              <label><input type="checkbox" checked={showI} onChange={(event) => setShowI(event.target.checked)} /><Var tone="current">I</Var></label>
-              <label><input type="checkbox" checked={showF} onChange={(event) => setShowF(event.target.checked)} /><Vec tone="force">F</Vec></label>
-              <label><input type="checkbox" checked={showB} onChange={(event) => setShowB(event.target.checked)} /><Vec tone="field">B</Vec></label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={reversePower}
-                  onChange={(event) => setReversePower(event.target.checked)}
-                />
-                反转电源
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={reverseMagnetic}
-                  onChange={(event) => setReverseMagnetic(event.target.checked)}
-                />
-                反转磁极
-              </label>
+          <div className="standalone-group">
+            {(Object.keys(MODE_LABELS) as MotorMode[]).map((value) => (
               <button
+                key={value}
                 type="button"
-                className={translucent ? 'choice selected' : 'choice'}
-                aria-pressed={translucent}
-                onClick={() => setTranslucent((v) => !v)}
-                title="将磁极、立柱底座与转轴设为半透明，突出观察线圈与电流"
+                className={mode === value ? 'choice selected' : 'choice'}
+                aria-pressed={mode === value}
+                title={MODE_TITLES[value]}
+                onClick={() => switchMode(value)}
               >
-                半透明
+                {MODE_LABELS[value]}
               </button>
-              <button
-                type="button"
-                className="choice"
-                onClick={cycleQualityMode}
-                title="切换画质档位（高画质开启实时软阴影，自动档保护教室核显）"
-              >
-                {qualityLabel}
-              </button>
-              <button
-                type="button"
-                className="standalone-info-btn"
-                aria-haspopup="dialog"
-                aria-expanded={showNotes}
-                onClick={() => setShowNotes(true)}
-              >
-                原理说明
-              </button>
-            </div>
+            ))}
+          </div>
+
+          <div className="standalone-group standalone-toggles">
+            <label><input type="checkbox" checked={showI} onChange={(event) => setShowI(event.target.checked)} /><Var tone="current">I</Var></label>
+            <label><input type="checkbox" checked={showF} onChange={(event) => setShowF(event.target.checked)} /><Vec tone="force">F</Vec></label>
+            <label><input type="checkbox" checked={showB} onChange={(event) => setShowB(event.target.checked)} /><Vec tone="field">B</Vec></label>
+            <label>
+              <input
+                type="checkbox"
+                checked={reversePower}
+                onChange={(event) => setReversePower(event.target.checked)}
+              />
+              反转电源
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={reverseMagnetic}
+                onChange={(event) => setReverseMagnetic(event.target.checked)}
+              />
+              反转磁极
+            </label>
+            <button
+              type="button"
+              className={translucent ? 'choice selected' : 'choice'}
+              aria-pressed={translucent}
+              onClick={() => setTranslucent((v) => !v)}
+              title="将磁极、立柱底座与转轴设为半透明，突出观察线圈与电流"
+            >
+              半透明
+            </button>
+            <button
+              type="button"
+              className="choice"
+              onClick={cycleQualityMode}
+              title="切换画质档位（高画质开启实时软阴影，自动档保护教室核显）"
+            >
+              {qualityLabel}
+            </button>
+            <button
+              type="button"
+              className="standalone-info-btn"
+              aria-haspopup="dialog"
+              aria-expanded={showNotes}
+              onClick={() => setShowNotes(true)}
+            >
+              原理说明
+            </button>
           </div>
         </LessonControlBar>
       </section>

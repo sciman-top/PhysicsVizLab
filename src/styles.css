@@ -841,65 +841,49 @@ input[type="range"]::-moz-range-thumb {
   font-weight: 600;
 }
 
-.motor-layout .standalone-bar.motor-bar-2row {
-  width: min(100%, calc((100vh - clamp(166px, 19.5vh, 196px)) * 16 / 9));
-  padding: clamp(6px, 0.8vh, 10px) clamp(12px, 1.2vw, 18px);
-  flex-direction: column;
-  align-items: stretch;
-  gap: clamp(6px, 0.8vh, 9px);
-}
-
-.standalone-shell.embedded-shell .motor-layout .standalone-bar.motor-bar-2row {
-  width: min(100%, calc((100vh - clamp(118px, 15.5vh, 148px)) * 16 / 9));
-}
-
-.motor-bar-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: clamp(8px, 1vw, 14px);
-  flex-wrap: nowrap;
+.motor-layout .standalone-bar.motor-bar {
+  justify-content: center;
+  gap: clamp(6px, 0.7vw, 12px);
 }
 
 .motor-layout .standalone-group {
-  gap: clamp(6px, 0.6vw, 10px);
+  gap: clamp(5px, 0.45vw, 8px);
 }
 
 .motor-layout .standalone-group button {
-  height: clamp(32px, 3.6vh, 42px);
+  height: clamp(32px, 3.6vh, 40px);
   min-height: 32px;
-  padding: 0 clamp(11px, 1.05vw, 18px);
-  font-size: clamp(0.84rem, 0.92vw, 1.05rem);
+  padding: 0 clamp(9px, 0.8vw, 14px);
+  font-size: clamp(0.82rem, 0.85vw, 0.96rem);
 }
 
 .motor-layout .standalone-group .primary-action,
 .motor-layout .standalone-group .secondary-action {
-  min-width: clamp(56px, 4.8vw, 80px);
-  padding: 0 clamp(11px, 1.05vw, 18px);
+  min-width: clamp(50px, 4.2vw, 68px);
+  padding: 0 clamp(9px, 0.8vw, 14px);
 }
 
 .motor-layout .standalone-toggles label {
-  padding: clamp(3px, 0.45vh, 6px) clamp(7px, 0.75vw, 12px);
-  font-size: clamp(0.84rem, 0.9vw, 1.02rem);
-  gap: clamp(4px, 0.4vw, 7px);
+  padding: clamp(3px, 0.4vh, 6px) clamp(6px, 0.6vw, 10px);
+  font-size: clamp(0.82rem, 0.84vw, 0.95rem);
+  gap: clamp(4px, 0.35vw, 6px);
 }
 
 .motor-speed-range {
-  flex: 1 1 auto;
-  justify-content: flex-end;
-  gap: clamp(8px, 0.8vw, 12px);
-  font-size: clamp(0.85rem, 0.92vw, 1.04rem);
+  flex: 0 0 auto;
+  gap: clamp(6px, 0.5vw, 10px);
+  font-size: clamp(0.82rem, 0.85vw, 0.96rem);
 }
 
 .motor-speed-range input[type="range"] {
-  width: clamp(180px, 24vw, 360px);
-  height: clamp(32px, 3.6vh, 40px);
+  width: clamp(82px, 6.8vw, 124px);
+  height: clamp(32px, 3.6vh, 38px);
   min-height: 32px;
 }
 
 .motor-speed-range output {
-  min-width: clamp(44px, 4vw, 60px);
-  font-size: clamp(0.85rem, 0.92vw, 1.04rem);
+  min-width: clamp(40px, 3.2vw, 52px);
+  font-size: clamp(0.82rem, 0.85vw, 0.96rem);
 }
 
 .standalone-select select {
