@@ -11,7 +11,12 @@ description: >-
 
 本技能把本仓经《焦耳定律》（2D 微观粒子，ADR-047）、《滑动变阻器 V3》（3D Blender/Three.js 工业实物 + 2D 混合电路，ADR-042）与离线合集（ADR-044/045/046）验证的**物理建模、2D/3D 实时渲染、防踩坑教训、自动化测试与瘦身离线交付**固化为可复用的 6 步工作流。
 
-遇到数值仿真、粒子碰撞、3D rAF 卡顿、Blender 坐标映射、角色贴地运动学或大屏教学视觉问题时，先按需阅读 [物理与视觉经验教训清单](./references/physics-pitfalls.md)；启动新课题前，按 [教学分镜前置卡](./references/pedagogical-shot-brief.md) 锁定认知误区、临界磁吸与同色公式映射；涉及 Blender 4.x+ 建模或电影级离线渲染时，协同加载仓内技能 `.agents/skills/blender-physics-studio/SKILL.md`。
+遇到数值仿真、粒子碰撞、3D rAF 卡顿、Blender 坐标映射、角色贴地运动学或大屏教学视觉问题时，按需阅读以下模块化参考（Progressive Disclosure）：
+- [物理与视觉经验教训清单](./references/physics-pitfalls.md)：高频仿真、渲染与运动学红线；
+- [教学分镜前置卡](./references/pedagogical-shot-brief.md)：新课开工前 5 分钟锁定的立项模板（配合 `corepack pnpm scaffold:scene` 一键生成骨架）；
+- [分学科科学求解基准与 PhET 迷思对照库](./references/subject-solvers-and-misconceptions.md)：三层模型声明与电/光/力/热高频迷思及求解基准；
+- [视觉阶梯、镜头节奏与真实动作手感规范](./references/visual-ladder-and-motion.md)：5 阶 Visual Ladder、缓动/二阶阻尼手感与视觉自检闭环；
+- 涉及 Blender 4.x+ 参数化建模、通用实验室资产库或电影级离线渲染时，协同加载仓内技能 `.agents/skills/blender-physics-studio/SKILL.md`。
 
 ---
 

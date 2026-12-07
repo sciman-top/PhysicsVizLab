@@ -10,54 +10,30 @@
  *   5. Brush sliding contact alignment: Carbon_Brush_{Left,Right} inner X matches commOuterRadius + gap.
  *   6. 100% of mesh primitives carry `TEXCOORD_0` UV channels.
  */
-import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import validator from 'gltf-validator';
-import { NodeIO } from '@gltf-transform/core';
-import { inspect } from '@gltf-transform/functions';
+import {
+  collectWorldGeometry,
+  computeAxisBounds,
+  loadAndValidateGlb,
+  sha256Hex,
+} from './lib/glb-audit.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const SOURCE_PATH = resolve(ROOT, 'assets/models/candidates/dc-motor-3d/dc-motor.source.json');
 const OUTPUT_PATH = resolve(ROOT, 'evidence/dc-motor-3d/model-validation.json');
 
 const sourceBytes = readFileSync(SOURCE_PATH);
-const sourceSha256 = createHash('sha256').update(sourceBytes).digest('hex');
+const sourceSha256 = sha256Hex(sourceBytes);
 const source = JSON.parse(sourceBytes.toString('utf8'));
 const GLB_PATH = resolve(ROOT, source.glb);
-const glbBytes = readFileSync(GLB_PATH);
-const glbSha256 = createHash('sha256').update(glbBytes).digest('hex');
 
-function transformPoint(m, x, y, z) {
-  return [
-    m[0] * x + m[4] * y + m[8] * z + m[12],
-    m[1] * x + m[5] * y + m[9] * z + m[13],
-    m[2] * x + m[6] * y + m[10] * z + m[14],
-  ];
-}
-
-function collectWorldVertices(rootNode) {
-  const vertices = [];
-  const visit = (node) => {
-    const mesh = node.getMesh();
-    if (mesh) {
-      const m = node.getWorldMatrix();
-      for (const prim of mesh.listPrimitives()) {
-        const pos = prim.getAttribute('POSITION');
-        if (!pos) continue;
-        const p = [0, 0, 0];
-        for (let i = 0; i < pos.getCount(); i += 1) {
-          pos.getElement(i, p);
-          vertices.push(transformPoint(m, p[0], p[1], p[2]));
-        }
-      }
-    }
-    for (const child of node.listChildren()) visit(child);
-  };
-  visit(rootNode);
-  return vertices;
-}
+const collectWorldVertices = (rootNode) => collectWorldGeometry(rootNode).vertices;
+const axisBounds = (vertices) => {
+  const { min, max } = computeAxisBounds(vertices);
+  return { min, max };
+};
 
 function radialXYBounds(vertices) {
   let minR = Infinity;
@@ -70,35 +46,15 @@ function radialXYBounds(vertices) {
   return { minR: Number(minR.toFixed(4)), maxR: Number(maxR.toFixed(4)) };
 }
 
-function axisBounds(vertices) {
-  const min = [Infinity, Infinity, Infinity];
-  const max = [-Infinity, -Infinity, -Infinity];
-  for (const [x, y, z] of vertices) {
-    if (x < min[0]) min[0] = x;
-    if (y < min[1]) min[1] = y;
-    if (z < min[2]) min[2] = z;
-    if (x > max[0]) max[0] = x;
-    if (y > max[1]) max[1] = y;
-    if (z > max[2]) max[2] = z;
-  }
-  return {
-    min: min.map((v) => Number(v.toFixed(4))),
-    max: max.map((v) => Number(v.toFixed(4))),
-  };
-}
-
-const report = await validator.validateBytes(new Uint8Array(glbBytes), {
-  uri: relative(ROOT, GLB_PATH).replace(/\\/g, '/'),
-});
-
-const io = new NodeIO();
-const doc = await io.readBinary(new Uint8Array(glbBytes));
-const stats = inspect(doc);
-
-const nodeMap = new Map();
-for (const node of doc.getRoot().listNodes()) {
-  if (node.getName()) nodeMap.set(node.getName(), node);
-}
+const {
+  bytes: glbBytes,
+  sha256: glbSha256,
+  report,
+  doc,
+  inspected: stats,
+  nodeMap,
+  uvStats,
+} = await loadAndValidateGlb({ rootDir: ROOT, glbPath: GLB_PATH });
 
 const failures = [];
 if (report.issues.numErrors > 0) {
@@ -113,15 +69,9 @@ if (missingNodes.length > 0) {
 }
 
 // 2. 100% UV check
-let totalPrims = 0;
-let uvPrims = 0;
-for (const mesh of doc.getRoot().listMeshes()) {
-  for (const prim of mesh.listPrimitives()) {
-    totalPrims += 1;
-    if (prim.getAttribute('TEXCOORD_0')) uvPrims += 1;
-  }
-}
-if (uvPrims !== totalPrims) {
+const totalPrims = uvStats.total;
+const uvPrims = uvStats.withUv;
+if (!uvStats.allHaveUv) {
   failures.push(`TEXCOORD_0 coverage ${uvPrims}/${totalPrims} (< 100%)`);
 }
 
@@ -190,8 +140,8 @@ const bindingAudit = expectedNodeBindings.map(({ nodeName, materialName, sourceP
   const boundMat = prims.map((p) => p.getMaterial()).find((m) => m?.getName() === materialName) ?? null;
   const tex = boundMat?.getBaseColorTexture() ?? null;
   const embeddedBytes = tex?.getImage() ?? null;
-  const embeddedSha256 = embeddedBytes ? createHash('sha256').update(embeddedBytes).digest('hex') : null;
-  const expectedSha256 = createHash('sha256').update(readFileSync(resolve(ROOT, sourcePng))).digest('hex');
+  const embeddedSha256 = embeddedBytes ? sha256Hex(embeddedBytes) : null;
+  const expectedSha256 = sha256Hex(readFileSync(resolve(ROOT, sourcePng)));
   const shaMatch = Boolean(embeddedSha256 && embeddedSha256 === expectedSha256);
   return {
     nodeName,

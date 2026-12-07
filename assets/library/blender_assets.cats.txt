@@ -1,0 +1,9 @@
+# This is an Asset Catalog Definition file for Blender.
+#
+# Generated deterministically by tools/blender/build_lab_asset_library.py
+
+VERSION 1
+
+a4c01b10-6e3f-4c92-9f01-100000000001:PhysicsVizLab/Materials:Materials
+a4c01b10-6e3f-4c92-9f01-100000000002:PhysicsVizLab/Studio:Studio
+a4c01b10-6e3f-4c92-9f01-100000000003:PhysicsVizLab/Apparatus:Apparatus

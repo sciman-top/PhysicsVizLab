@@ -27,6 +27,12 @@ import os
 import sys
 from pathlib import Path
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from pbr_materials import create_principled_material  # noqa: E402
+
 
 def parse_args() -> argparse.Namespace:
     argv = sys.argv
@@ -119,15 +125,7 @@ def setup_studio_scene(bpy, spec: dict, engine: str, samples: int, out_dir: Path
     bpy.ops.mesh.primitive_plane_add(size=60.0, location=(0.0, 0.0, foot_z))
     bench = bpy.context.active_object
     bench.name = "Lab_Bench_Surface"
-    bench_mat = bpy.data.materials.new("Mat_LabBench")
-    bench_mat.use_nodes = True
-    bsdf = bench_mat.node_tree.nodes.get("Principled BSDF")
-    if bsdf:
-        bsdf.inputs["Base Color"].default_value = (0.018, 0.032, 0.060, 1.0)
-        bsdf.inputs["Roughness"].default_value = 0.34
-        if "Coat Weight" in bsdf.inputs:
-            bsdf.inputs["Coat Weight"].default_value = 0.18
-            bsdf.inputs["Coat Roughness"].default_value = 0.28
+    bench_mat = create_principled_material(bpy, "lab-bench", blender_name="Mat_LabBench")
     bench.data.materials.append(bench_mat)
 
     # Product-photography softbox rig (key overhead + cool rim + warm fill + front brass accent)

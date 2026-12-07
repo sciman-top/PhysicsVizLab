@@ -14,6 +14,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three';
+import { PHYSICAL_MATERIAL_GUARDRAILS } from '../design/materials';
 
 export type StudioEnvHandle = {
   texture: Texture;
@@ -258,17 +259,20 @@ export type MaterialTuneSummary = {
   total: number;
   metallic: number;
   dielectric: number;
+  transmissive: number;
 };
 
 /**
  * Calibrate PBR material envMapIntensity & roughness guardrails for tabletop
  * physics apparatus without altering albedo, textures, or contract semantics.
+ * Preserves low-roughness optical transmission on MeshPhysicalMaterial glass/water.
  * Idempotent across repeated calls.
  */
 export function tunePhysicalLabMaterials(root: Object3D): MaterialTuneSummary {
   const seen = new Set<MeshStandardMaterial>();
   let metallic = 0;
   let dielectric = 0;
+  let transmissive = 0;
 
   root.traverse((obj) => {
     if (!(obj instanceof Mesh)) return;
@@ -276,15 +280,31 @@ export function tunePhysicalLabMaterials(root: Object3D): MaterialTuneSummary {
     for (const mat of mats) {
       if (!(mat instanceof MeshStandardMaterial) || seen.has(mat)) continue;
       seen.add(mat);
-      if (mat.metalness >= 0.5) {
+      const transmission =
+        'transmission' in mat && typeof mat.transmission === 'number' ? mat.transmission : 0;
+      if (transmission > 0) {
+        // Optical glass lenses & water preserve crisp low roughness for clear refraction
+        mat.envMapIntensity = PHYSICAL_MATERIAL_GUARDRAILS.transmissiveEnvMapIntensity;
+        mat.roughness = Math.max(
+          PHYSICAL_MATERIAL_GUARDRAILS.transmissiveRoughnessMin,
+          mat.roughness,
+        );
+        transmissive += 1;
+      } else if (mat.metalness >= PHYSICAL_MATERIAL_GUARDRAILS.metallicThreshold) {
         // Metallic rods, brass terminals & slider contact catch crisp studio softbox ribbons
-        mat.envMapIntensity = 1.28;
-        mat.roughness = Math.max(0.14, Math.min(0.62, mat.roughness));
+        mat.envMapIntensity = PHYSICAL_MATERIAL_GUARDRAILS.metallicEnvMapIntensity;
+        mat.roughness = Math.max(
+          PHYSICAL_MATERIAL_GUARDRAILS.metallicRoughnessMin,
+          Math.min(PHYSICAL_MATERIAL_GUARDRAILS.metallicRoughnessMax, mat.roughness),
+        );
         metallic += 1;
       } else {
         // Porcelain glaze, enameled wire & matte painted brackets keep balanced fresnel depth
-        mat.envMapIntensity = 0.78;
-        mat.roughness = Math.max(0.22, mat.roughness);
+        mat.envMapIntensity = PHYSICAL_MATERIAL_GUARDRAILS.dielectricEnvMapIntensity;
+        mat.roughness = Math.max(
+          PHYSICAL_MATERIAL_GUARDRAILS.dielectricRoughnessMin,
+          mat.roughness,
+        );
         dielectric += 1;
       }
       mat.needsUpdate = true;
@@ -295,5 +315,6 @@ export function tunePhysicalLabMaterials(root: Object3D): MaterialTuneSummary {
     total: seen.size,
     metallic,
     dielectric,
+    transmissive,
   };
 }

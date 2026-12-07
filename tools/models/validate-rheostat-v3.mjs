@@ -17,107 +17,42 @@
  *
  * Writes receipt bound to candidate paths & SHA-256 to `evidence/T12/v3-model-validation.json`.
  */
-import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import validator from 'gltf-validator';
-import { NodeIO } from '@gltf-transform/core';
-import { inspect } from '@gltf-transform/functions';
+import {
+  collectWorldGeometry as collectWorldVertices,
+  computeAxisBounds as boundsOf,
+  loadAndValidateGlb,
+  sha256Hex,
+} from './lib/glb-audit.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const SOURCE_PATH = resolve(ROOT, 'assets/models/candidates/rheostat-v3/rheostat-v3.source.json');
 const OUTPUT_PATH = resolve(ROOT, 'evidence/T12/v3-model-validation.json');
 
 const sourceBytes = readFileSync(SOURCE_PATH);
-const sourceSha256 = createHash('sha256').update(sourceBytes).digest('hex');
+const sourceSha256 = sha256Hex(sourceBytes);
 const source = JSON.parse(sourceBytes.toString('utf8'));
 const GLB_PATH = resolve(ROOT, source.glb);
-const glbBytes = readFileSync(GLB_PATH);
-const glbSha256 = createHash('sha256').update(glbBytes).digest('hex');
 
-function transformPoint(m, x, y, z) {
-  return [
-    m[0] * x + m[4] * y + m[8] * z + m[12],
-    m[1] * x + m[5] * y + m[9] * z + m[13],
-    m[2] * x + m[6] * y + m[10] * z + m[14],
-  ];
-}
-
-function collectWorldVertices(rootNode) {
-  const vertices = [];
-  const triangles = [];
-  const visit = (node) => {
-    const mesh = node.getMesh();
-    if (mesh) {
-      const m = node.getWorldMatrix();
-      for (const prim of mesh.listPrimitives()) {
-        const pos = prim.getAttribute('POSITION');
-        if (!pos) continue;
-        const baseIndex = vertices.length;
-        const p = [0, 0, 0];
-        for (let i = 0; i < pos.getCount(); i += 1) {
-          pos.getElement(i, p);
-          vertices.push(transformPoint(m, p[0], p[1], p[2]));
-        }
-        const indices = prim.getIndices();
-        if (indices) {
-          for (let i = 0; i + 2 < indices.getCount(); i += 3) {
-            triangles.push([
-              baseIndex + indices.getScalar(i),
-              baseIndex + indices.getScalar(i + 1),
-              baseIndex + indices.getScalar(i + 2),
-            ]);
-          }
-        }
-      }
-    }
-    for (const child of node.listChildren()) visit(child);
-  };
-  visit(rootNode);
-  return { vertices, triangles };
-}
-
-function boundsOf(vertices) {
-  const min = [Infinity, Infinity, Infinity];
-  const max = [-Infinity, -Infinity, -Infinity];
-  for (const [x, y, z] of vertices) {
-    if (x < min[0]) min[0] = x;
-    if (y < min[1]) min[1] = y;
-    if (z < min[2]) min[2] = z;
-    if (x > max[0]) max[0] = x;
-    if (y > max[1]) max[1] = y;
-    if (z > max[2]) max[2] = z;
-  }
-  const r4 = (v) => Number(v.toFixed(4));
-  return {
-    min: min.map(r4),
-    max: max.map(r4),
-    size: [r4(max[0] - min[0]), r4(max[1] - min[1]), r4(max[2] - min[2])],
-  };
-}
-
-const report = await validator.validateBytes(new Uint8Array(glbBytes), {
-  uri: relative(ROOT, GLB_PATH).replaceAll('\\', '/'),
-  format: 'glb',
-  maxIssues: 0,
-  writeTimestamp: false,
+const {
+  bytes: glbBytes,
+  sha256: glbSha256,
+  report,
+  validatorVersion,
+  doc,
+  assetStats,
+  nodeMap: nodesByName,
+} = await loadAndValidateGlb({
+  rootDir: ROOT,
+  glbPath: GLB_PATH,
+  validatorOptions: {
+    format: 'glb',
+    maxIssues: 0,
+    writeTimestamp: false,
+  },
 });
-
-const doc = await new NodeIO().readBinary(new Uint8Array(glbBytes));
-const inspected = inspect(doc);
-const sumMeshStat = (field) => inspected.meshes.properties.reduce((t, item) => t + (item[field] ?? 0), 0);
-const assetStats = {
-  scenes: inspected.scenes.properties.length,
-  meshes: inspected.meshes.properties.length,
-  primitives: sumMeshStat('meshPrimitives'),
-  triangles: sumMeshStat('glPrimitives'),
-  vertices: sumMeshStat('vertices'),
-  materials: inspected.materials.properties.length,
-  textures: inspected.textures.properties.length,
-};
-
-const nodesByName = new Map(doc.getRoot().listNodes().map((n) => [n.getName(), n]));
 const failures = [];
 
 // 1. glTF format
@@ -302,8 +237,8 @@ const bindingAudit = expectedNodeBindings.map(({ nodeName, materialName, sourceP
   const boundMat = prims.map((p) => p.getMaterial()).find((m) => m?.getName() === materialName) ?? null;
   const tex = boundMat?.getBaseColorTexture() ?? null;
   const embeddedBytes = tex?.getImage() ?? null;
-  const embeddedSha256 = embeddedBytes ? createHash('sha256').update(embeddedBytes).digest('hex') : null;
-  const expectedSha256 = createHash('sha256').update(readFileSync(resolve(ROOT, sourcePng))).digest('hex');
+  const embeddedSha256 = embeddedBytes ? sha256Hex(embeddedBytes) : null;
+  const expectedSha256 = sha256Hex(readFileSync(resolve(ROOT, sourcePng)));
   const shaMatch = Boolean(embeddedSha256 && embeddedSha256 === expectedSha256);
   return {
     nodeName,
@@ -333,7 +268,7 @@ if (!attributionOk) {
 
 const receipt = {
   generatedAt: new Date().toISOString(),
-  validatorVersion: validator.version,
+  validatorVersion,
   candidate: true,
   file: relative(ROOT, GLB_PATH).replaceAll('\\', '/'),
   glbSha256,

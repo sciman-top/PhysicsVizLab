@@ -1,0 +1,346 @@
+{
+  "schemaVersion": "1.1",
+  "generator": "tools/blender/build_lab_asset_library.py",
+  "blenderVersion": "4.5.9 LTS",
+  "unitScale": "1 unit = 1 meter",
+  "materialsRegistry": "src/design/physicalMaterials.json",
+  "license": "CC BY-NC-SA 4.0",
+  "copyright": "PhysicsVizLab",
+  "blendFile": "assets/library/lab_kit.blend",
+  "blendSha256": "b44a347f1f53015da73c21dc4d573effe8d707a7dadd1e4400fe5cf9dc47e371",
+  "blendSizeBytes": 2169514,
+  "catalogFile": "assets/library/blender_assets.cats.txt",
+  "catalogs": {
+    "Materials": {
+      "uuid": "a4c01b10-6e3f-4c92-9f01-100000000001",
+      "path": "PhysicsVizLab/Materials"
+    },
+    "Studio": {
+      "uuid": "a4c01b10-6e3f-4c92-9f01-100000000002",
+      "path": "PhysicsVizLab/Studio"
+    },
+    "Apparatus": {
+      "uuid": "a4c01b10-6e3f-4c92-9f01-100000000003",
+      "path": "PhysicsVizLab/Apparatus"
+    }
+  },
+  "materials": [
+    {
+      "id": "brass",
+      "blenderName": "PVL_Mat_brass",
+      "category": "metal",
+      "baseColor": "#d4af37",
+      "metallic": 0.92,
+      "roughness": 0.24,
+      "ior": 1.5,
+      "coatWeight": 0.0,
+      "coatRoughness": 0.0,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "backfaceCulling": true,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "copper",
+      "blenderName": "PVL_Mat_copper",
+      "category": "metal",
+      "baseColor": "#c8754b",
+      "metallic": 0.94,
+      "roughness": 0.22,
+      "ior": 1.5,
+      "coatWeight": 0.08,
+      "coatRoughness": 0.18,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "backfaceCulling": true,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "steel-rod",
+      "blenderName": "PVL_Mat_steel-rod",
+      "category": "metal",
+      "baseColor": "#cfd6df",
+      "metallic": 0.95,
+      "roughness": 0.18,
+      "ior": 1.5,
+      "coatWeight": 0.0,
+      "coatRoughness": 0.0,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "backfaceCulling": true,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "cast-iron",
+      "blenderName": "PVL_Mat_cast-iron",
+      "category": "metal",
+      "baseColor": "#39424e",
+      "metallic": 0.78,
+      "roughness": 0.52,
+      "ior": 1.5,
+      "coatWeight": 0.0,
+      "coatRoughness": 0.0,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "backfaceCulling": true,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "nichrome",
+      "blenderName": "PVL_Mat_nichrome",
+      "category": "metal",
+      "baseColor": "#8f99a6",
+      "metallic": 0.88,
+      "roughness": 0.32,
+      "ior": 1.5,
+      "coatWeight": 0.0,
+      "coatRoughness": 0.0,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "backfaceCulling": true,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "graphite",
+      "blenderName": "PVL_Mat_graphite",
+      "category": "dielectric",
+      "baseColor": "#2d333b",
+      "metallic": 0.12,
+      "roughness": 0.68,
+      "ior": 1.5,
+      "coatWeight": 0.0,
+      "coatRoughness": 0.0,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "backfaceCulling": true,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "porcelain",
+      "blenderName": "PVL_Mat_porcelain",
+      "category": "dielectric",
+      "baseColor": "#e4e8ee",
+      "metallic": 0.0,
+      "roughness": 0.28,
+      "ior": 1.52,
+      "coatWeight": 0.45,
+      "coatRoughness": 0.12,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "backfaceCulling": true,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "lab-bench",
+      "blenderName": "PVL_Mat_lab-bench",
+      "category": "dielectric",
+      "baseColor": "#121e33",
+      "metallic": 0.0,
+      "roughness": 0.38,
+      "ior": 1.48,
+      "coatWeight": 0.18,
+      "coatRoughness": 0.28,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "backfaceCulling": true,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "bakelite",
+      "blenderName": "PVL_Mat_bakelite",
+      "category": "dielectric",
+      "baseColor": "#1f242c",
+      "metallic": 0.0,
+      "roughness": 0.44,
+      "ior": 1.54,
+      "coatWeight": 0.12,
+      "coatRoughness": 0.26,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "backfaceCulling": true,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "optical-glass",
+      "blenderName": "PVL_Mat_optical-glass",
+      "category": "transmissive",
+      "baseColor": "#eef8ff",
+      "metallic": 0.0,
+      "roughness": 0.04,
+      "ior": 1.517,
+      "coatWeight": 0.15,
+      "coatRoughness": 0.03,
+      "transmission": 0.94,
+      "thicknessMeters": 0.018,
+      "backfaceCulling": false,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "water",
+      "blenderName": "PVL_Mat_water",
+      "category": "transmissive",
+      "baseColor": "#e6f7ff",
+      "metallic": 0.0,
+      "roughness": 0.02,
+      "ior": 1.333,
+      "coatWeight": 0.0,
+      "coatRoughness": 0.0,
+      "transmission": 0.96,
+      "thicknessMeters": 0.05,
+      "backfaceCulling": false,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "magnet-north",
+      "blenderName": "PVL_Mat_magnet-north",
+      "category": "dielectric",
+      "baseColor": "#c83232",
+      "metallic": 0.06,
+      "roughness": 0.36,
+      "ior": 1.5,
+      "coatWeight": 0.35,
+      "coatRoughness": 0.18,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "backfaceCulling": true,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "magnet-south",
+      "blenderName": "PVL_Mat_magnet-south",
+      "category": "dielectric",
+      "baseColor": "#2554b0",
+      "metallic": 0.06,
+      "roughness": 0.36,
+      "ior": 1.5,
+      "coatWeight": 0.35,
+      "coatRoughness": 0.18,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "backfaceCulling": true,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    }
+  ],
+  "collections": [
+    {
+      "name": "PVL_Studio_SoftboxRig",
+      "catalog": "Studio",
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000002",
+      "objectCount": 4,
+      "meshCount": 1,
+      "hasUv": true,
+      "smoothNgons": 0,
+      "sizeMeters": [
+        1.6,
+        1.0,
+        0.02
+      ],
+      "minZ": -0.02
+    },
+    {
+      "name": "PVL_Apparatus_BindingPost",
+      "catalog": "Apparatus",
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
+      "objectCount": 3,
+      "meshCount": 3,
+      "hasUv": true,
+      "smoothNgons": 0,
+      "sizeMeters": [
+        0.0178,
+        0.0178,
+        0.032
+      ],
+      "minZ": 0.0
+    },
+    {
+      "name": "PVL_Apparatus_ConvexLens",
+      "catalog": "Apparatus",
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
+      "objectCount": 4,
+      "meshCount": 4,
+      "hasUv": true,
+      "smoothNgons": 0,
+      "sizeMeters": [
+        0.0689,
+        0.034,
+        0.1025
+      ],
+      "minZ": 0.0
+    },
+    {
+      "name": "PVL_Apparatus_UniversalBase",
+      "catalog": "Apparatus",
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
+      "objectCount": 5,
+      "meshCount": 5,
+      "hasUv": true,
+      "smoothNgons": 0,
+      "sizeMeters": [
+        0.16,
+        0.09,
+        0.018
+      ],
+      "minZ": 0.0
+    },
+    {
+      "name": "PVL_Apparatus_MeterBody",
+      "catalog": "Apparatus",
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
+      "objectCount": 14,
+      "meshCount": 14,
+      "hasUv": true,
+      "smoothNgons": 0,
+      "sizeMeters": [
+        0.1,
+        0.0952,
+        0.0905
+      ],
+      "minZ": 0.0
+    },
+    {
+      "name": "PVL_Apparatus_KnifeSwitch",
+      "catalog": "Apparatus",
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
+      "objectCount": 14,
+      "meshCount": 14,
+      "hasUv": true,
+      "smoothNgons": 0,
+      "sizeMeters": [
+        0.096,
+        0.052,
+        0.0509
+      ],
+      "minZ": 0.0
+    },
+    {
+      "name": "PVL_Apparatus_BatteryHolder",
+      "catalog": "Apparatus",
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
+      "objectCount": 16,
+      "meshCount": 16,
+      "hasUv": true,
+      "smoothNgons": 0,
+      "sizeMeters": [
+        0.084,
+        0.0526,
+        0.0378
+      ],
+      "minZ": 0.0
+    },
+    {
+      "name": "PVL_Apparatus_OpticalRail",
+      "catalog": "Apparatus",
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
+      "objectCount": 9,
+      "meshCount": 9,
+      "hasUv": true,
+      "smoothNgons": 0,
+      "sizeMeters": [
+        0.6,
+        0.065,
+        0.038
+      ],
+      "minZ": 0.0
+    }
+  ]
+}

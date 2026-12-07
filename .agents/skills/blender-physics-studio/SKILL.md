@@ -11,6 +11,9 @@ description: >-
 
 本技能将现代 Blender 4.2+/4.5 LTS `bpy` API 约束、产品棚拍级 LookDev（倒角、AgX、柔光箱、4 GB 显存安全预算）与本仓**“物理真源（`src/domain/`）驱动离线电影轨”**闭环固化为防踩坑 SOP，杜绝 AI 混用已废弃的 Blender 2.8/3.x API 或生成“好看但物理错误”的动画。
 
+> **按需加载参考（Progressive Disclosure）**：
+> - 涉及跨引擎 PBR 材质真源（`src/design/physicalMaterials.json` / `tools/blender/pbr_materials.py`）、Khronos glTF 2.0 尺度规范或 `assets/library/lab_kit.blend` 通用教具资产库链接复用时，先阅读 [物理 PBR 材质标准与实验室通用资产库规范](./references/pbr-and-asset-library.md)。
+
 ---
 
 ## 一、Blender 4.2+ / 4.5 LTS 现代 `bpy` 硬性红线（防废弃 API 报错）

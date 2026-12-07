@@ -1,13 +1,13 @@
 # AGENTS.md — PhysicsVizLab
 **项目契约**: 2.0
 **全局规则复核**: 9.95
-**最后更新**: 2026-12-06
+**最后更新**: 2026-12-07
 
 本文件适用于仓库根目录及其所有子目录；子目录局部规范只可收紧、不得放松安全与验收要求。
 
 ## 1. 当前落点与目标归宿
-- source of truth：`docs/00~11`、`tasks/T00~T12`、`schemas/scene.schema.json`、`examples/rheostat_golden_cases.json`、`scenes/electricity/{rheostat,joule,dc-motor}/scene.json`、`storyboard/shots.json`、`storyboard/*.keyframes.json`、`assets/models/rheostat.source.json`（媒体轨正式基线）与 `assets/models/candidates/rheostat-v3/rheostat-v3.source.json`（课堂轨 V3 资产）。
-- entrypoint：`package.json` 脚本（`dev/build/build:deliverables/build:catalog/typecheck/test/test:e2e/validate:model/validate:model:v3/verify:lesson:rheostat/storyboard:render/storyboard:check/storyboard:list/storyboard:approve/storyboard:animatic/storyboard:animatic:check/storyboard:animatic:approve/export:media`，非穷举，完整清单以 `package.json` 为准）；正式离线交付按 ADR-044/045/046 收口至 `deliverables/PhysicsVizLab合集/`（轻量目录壳 `index.html` + `<专题>/<中文名>.html` 16:9 极简独立单课文件）。其中 `references/legacy/` 仅作首次初始起点与完整性校验只读基线，后续迭代以 `deliverables/PhysicsVizLab合集/` 中最新成稿为基线，中间版本固定归档至 `_external/versions/<专题>/<动画名>/`。每项工作先读 `README_先读我.md`、`docs/00_项目章程.md`、`docs/02_工程架构.md`、`docs/05_验收发布标准.md` 与当前任务书。
+- source of truth：`docs/00~11`、`tasks/T00~T12`、`schemas/scene.schema.json`、`examples/rheostat_golden_cases.json`、`scenes/electricity/{rheostat,joule,dc-motor}/scene.json`、`storyboard/shots.json`、`storyboard/*.keyframes.json`、`src/design/physicalMaterials.json`（跨引擎物理 PBR 材质真源）、`assets/library/lab_kit.source.json`（公制实验室母件库）、`assets/models/rheostat.source.json`（媒体轨正式基线）与 `assets/models/candidates/rheostat-v3/rheostat-v3.source.json`（课堂轨 V3 资产）。
+- entrypoint：`package.json` 脚本（`dev/build/build:deliverables/build:catalog/typecheck/test/test:e2e/validate:model/validate:model:v3/validate:model:dc-motor/build:lab-library/validate:lab-library/lookdev:lab-library/scaffold:scene/verify:lesson:rheostat/storyboard:render/storyboard:check/storyboard:list/storyboard:approve/storyboard:animatic/storyboard:animatic:check/storyboard:animatic:approve/export:media`，非穷举，完整清单以 `package.json` 为准）；正式离线交付按 ADR-044/045/046 收口至 `deliverables/PhysicsVizLab合集/`（轻量目录壳 `index.html` + `<专题>/<中文名>.html` 16:9 极简独立单课文件）。其中 `references/legacy/` 仅作首次初始起点与完整性校验只读基线，后续迭代以 `deliverables/PhysicsVizLab合集/` 中最新成稿为基线，中间版本固定归档至 `_external/versions/<专题>/<动画名>/`。每项工作先读 `README_先读我.md`、`docs/00_项目章程.md`、`docs/02_工程架构.md`、`docs/05_验收发布标准.md` 与当前任务书。
 - 目标归宿：初中物理动画设计、制作、渲染与优化工具；主线是“动画设计 → 参数化制作 → 运动与镜头优化 → 逐帧渲染 → 媒体导出”，不自建 WebGL/物理引擎、Blender 或通用视频编辑器（非目标见 `docs/00_项目章程.md`）。
 
 ## A. 仓库事实与模块边界
@@ -25,7 +25,7 @@
 
 ## C. 门禁、证据与回滚
 - minimum gates：按变更面取最低充分层级，以仓库当前真实脚本为准，未建立的门禁不得假报已执行。
-- 工程基线：`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm deadcode`；涉场景/模型/资产加 `pnpm build`、`pnpm test:e2e`、`pnpm validate:model`、`pnpm validate:model:v3`；画面改动加 `pnpm storyboard:render`、`pnpm storyboard:animatic`；改文案加 `pnpm fonts:check`；改 `references/` 加 `pnpm verify:integrity`；成片走 `pnpm export:media`；交付形态改动加 `pnpm build:deliverables`。
+- 工程基线：`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm deadcode`；涉场景/模型/资产加 `pnpm build`、`pnpm test:e2e`、`pnpm validate:model`、`pnpm validate:model:v3`、`pnpm validate:model:dc-motor`、`pnpm validate:lab-library`；画面改动加 `pnpm storyboard:render`、`pnpm storyboard:animatic`；改文案加 `pnpm fonts:check`；改 `references/` 加 `pnpm verify:integrity`；成片走 `pnpm export:media`；交付形态改动加 `pnpm build:deliverables`。
 - 验收标准以 `docs/05_验收发布标准.md`（G0–G5、G7、G8 及动画前置门 KF0/AN0；FS0 为审查辅助）为准；G6 仅作开发性能诊断，课堂设备矩阵与主机加载不属于媒体轨门禁，按 ADR-042 课堂轨单独实测与声明。
 - 反误报：软件渲染/2D 备用图、AI 生成图或压缩包校验不能替代 `stage-frame` 实测证据；证据按 `evidence-template/RELEASE_EVIDENCE_TEMPLATE.md` 输出，状态只用 `VERIFIED / PARTIAL / BLOCKED / NOT STARTED`。
 
