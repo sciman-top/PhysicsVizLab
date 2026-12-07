@@ -1,20 +1,29 @@
 /**
- * Single source of scene discovery for offline HTML & catalog builds.
+ * Single source of scene discovery across builds, Vite virtual registry,
+ * model validators, and offline attribution verification (ADR-056 / P1-4).
  *
- * Scans `scenes/<topic>/<slug>/scene.json` and orders results according to
- * `storyboard/shots.json`, avoiding duplicated discovery loops across media
- * build scripts.
+ * Scans `scenes/<topic>/<slug>/scene.json` and orders results by
+ * `catalog.order` (ascending) then `topic` / `slug`.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 export const COLLECTION_DIR = join('deliverables', 'PhysicsVizLab合集');
 
-export function discoverScenes() {
-  const shotsRaw = JSON.parse(readFileSync(join('storyboard', 'shots.json'), 'utf-8'));
-  const shotsScenes = shotsRaw.scenes ?? {};
-  const scenesRoot = 'scenes';
-  const map = new Map();
+function toPascalCase(slug) {
+  return slug
+    .split(/[^a-zA-Z0-9]+/)
+    .filter(Boolean)
+    .map((part) => part[0].toUpperCase() + part.slice(1))
+    .join('');
+}
+
+export function discoverScenes(rootDir = ROOT) {
+  const scenesRoot = join(rootDir, 'scenes');
+  const entries = [];
 
   for (const topicDir of readdirSync(scenesRoot, { withFileTypes: true })) {
     if (!topicDir.isDirectory()) continue;
@@ -26,8 +35,9 @@ export function discoverScenes() {
       const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
       const slug = sceneDir.name;
       const catalog = manifest.catalog ?? {};
-      const label = catalog.label ?? shotsScenes[slug]?.label ?? manifest.title ?? slug;
-      map.set(slug, {
+      const pascal = toPascalCase(slug);
+      const label = catalog.label ?? manifest.title ?? slug;
+      entries.push({
         id: slug,
         slug,
         label,
@@ -39,18 +49,24 @@ export function discoverScenes() {
         summary: catalog.summary ?? manifest.title ?? '',
         tags: Array.isArray(catalog.tags) ? catalog.tags : [],
         renderEngine: catalog.renderEngine ?? '2d',
+        order: typeof catalog.order === 'number' ? catalog.order : 999,
+        immersive: catalog.immersive === true,
+        entry: catalog.entry ?? `./${pascal}Lesson`,
+        exportName: catalog.exportName ?? `${pascal}Lesson`,
         version: manifest.version ?? '1.0.0',
+        manifestRelPath: `scenes/${topicDir.name}/${slug}/scene.json`,
+        modelSpec: manifest.modelSpec ?? null,
+        assets: Array.isArray(manifest.assets) ? manifest.assets : [],
+        manifest,
       });
     }
   }
 
-  const ordered = [];
-  for (const slug of Object.keys(shotsScenes)) {
-    if (map.has(slug)) {
-      ordered.push(map.get(slug));
-      map.delete(slug);
-    }
-  }
-  for (const entry of map.values()) ordered.push(entry);
-  return ordered;
+  entries.sort((a, b) => {
+    if (a.order !== b.order) return a.order - b.order;
+    if (a.topic !== b.topic) return a.topic.localeCompare(b.topic);
+    return a.slug.localeCompare(b.slug);
+  });
+
+  return entries;
 }

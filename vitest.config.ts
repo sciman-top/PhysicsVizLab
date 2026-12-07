@@ -1,8 +1,8 @@
 import { defineConfig } from 'vitest/config';
+import { scenesVirtualPlugin } from './tools/vite/scenes-virtual-plugin.mjs';
 
 export default defineConfig({
-  // `.test.tsx` must be listed explicitly: the original `src/**/*.test.ts`
-  // glob silently skipped every component test, so a UI regression could pass
-  // the unit gate unnoticed.
+  plugins: [scenesVirtualPlugin()],
+  // `.test.tsx` must be listed explicitly so component & SSR contract tests always run.
   test: { environment: 'node', include: ['src/**/*.test.ts', 'src/**/*.test.tsx'] },
 });

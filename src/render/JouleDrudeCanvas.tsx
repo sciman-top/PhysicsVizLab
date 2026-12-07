@@ -11,6 +11,7 @@ import {
   syncDrudeVisualParams,
   type DrudeWorld,
 } from '../domain/joule-drude';
+import { ensureFontsReady } from '../design/fonts';
 import { COLORS, canvasFont, canvasMathFont, drudeIonPalette, rgba } from '../design/tokens';
 import { bindPageVisibilityPause, computeCappedPixelRatio } from './qualityGovernor';
 
@@ -251,6 +252,10 @@ function buildIonSprites(heatBucket: number, radiusKey: number): CachedIonSprite
   return { heatBucket, radiusKey, sphereCanvas, glowCanvas, sphereHalf, glowHalf };
 }
 
+function rgbTupleRgba(rgb: { readonly r: number; readonly g: number; readonly b: number }, alpha: number): string {
+  return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha.toFixed(3)})`;
+}
+
 function drawCapsuleBadge(
   ctx: CanvasRenderingContext2D,
   centerX: number,
@@ -336,20 +341,22 @@ function drawWorld(
       }
     }
 
-    // Thermal inner-edge warm reflection along chamber boundary when hot
-    if (heat > 0.14) {
-      const innerEdgeAlpha = (heat - 0.14) * 0.45;
-      const edgeY = isTop ? wallY + DRUDE_WALL_HEIGHT - 8 : wallY;
-      const edgeGrad = context.createLinearGradient(0, edgeY, 0, edgeY + 8);
+    // Monotonic thermal inner-edge warm reflection along chamber boundary (strictly tied to absolute power P)
+    if (heat > 0.08) {
+      const innerEdgeAlpha = Math.min(0.62, (heat - 0.08) * 0.56);
+      const auraH = 18;
+      const edgeY = isTop ? wallY + DRUDE_WALL_HEIGHT - auraH : wallY;
+      const wallPalette = drudeIonPalette(heat);
+      const edgeGrad = context.createLinearGradient(0, edgeY, 0, edgeY + auraH);
       if (isTop) {
-        edgeGrad.addColorStop(0, 'rgba(255, 92, 48, 0)');
-        edgeGrad.addColorStop(1, `rgba(255, 92, 48, ${innerEdgeAlpha.toFixed(3)})`);
+        edgeGrad.addColorStop(0, rgbTupleRgba(wallPalette.glow, 0));
+        edgeGrad.addColorStop(1, rgbTupleRgba(wallPalette.glow, innerEdgeAlpha));
       } else {
-        edgeGrad.addColorStop(0, `rgba(255, 92, 48, ${innerEdgeAlpha.toFixed(3)})`);
-        edgeGrad.addColorStop(1, 'rgba(255, 92, 48, 0)');
+        edgeGrad.addColorStop(0, rgbTupleRgba(wallPalette.glow, innerEdgeAlpha));
+        edgeGrad.addColorStop(1, rgbTupleRgba(wallPalette.glow, 0));
       }
       context.fillStyle = edgeGrad;
-      context.fillRect(0, edgeY, width, 8);
+      context.fillRect(0, edgeY, width, auraH);
     }
   };
 
@@ -624,6 +631,58 @@ function drawWorld(
     ]);
     context.restore();
   }
+
+  // Pass 7: Monotonic absolute Joule power heat-meter bar in upper-right corridor (PhET linked representation)
+  // Positioned cleanly between the central direction pills and the right (+) electrode across R = 1..10 Ω.
+  {
+    const cueY = Math.max(30, topWallY - 26);
+    const meterW = 416;
+    const meterH = 38;
+    const meterCx = width * 0.758;
+    const meterX = meterCx - meterW * 0.5;
+    const powerW = world.powerW;
+    // Strictly monotonic mapping against absolute scale (never normalized to current frame!)
+    const fillFrac = Math.max(0, Math.min(1, world.heatLevel));
+    const meterPal = drudeIonPalette(fillFrac);
+
+    context.save();
+    drawCapsuleBadge(context, meterCx, cueY, meterW, meterH, rgbTupleRgba(meterPal.glow, 0.52));
+
+    context.textBaseline = 'middle';
+    context.textAlign = 'left';
+    context.font = canvasFont(19, 700);
+    context.fillStyle = '#cbd5e1';
+    context.fillText('电热功率', meterX + 18, cueY);
+
+    // Track bar
+    const barX = meterX + 108;
+    const barW = 192;
+    const barH = 12;
+    const barY = cueY - barH * 0.5;
+    context.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    context.beginPath();
+    context.roundRect(barX, barY, barW, barH, barH * 0.5);
+    context.fill();
+
+    if (fillFrac > 0.004) {
+      const fillW = Math.max(barH, barW * fillFrac);
+      const fillGrad = context.createLinearGradient(barX, 0, barX + barW, 0);
+      fillGrad.addColorStop(0, '#38bdf8');
+      fillGrad.addColorStop(0.38, '#a855f7');
+      fillGrad.addColorStop(0.74, '#f97316');
+      fillGrad.addColorStop(1, '#ef4444');
+      context.fillStyle = fillGrad;
+      context.beginPath();
+      context.roundRect(barX, barY, fillW, barH, barH * 0.5);
+      context.fill();
+    }
+
+    context.textAlign = 'right';
+    context.font = canvasFont(20, 800);
+    context.fillStyle = powerW > 0.05 ? rgbTupleRgba(meterPal.highlight, 1) : '#94a3b8';
+    context.fillText(`${powerW.toFixed(1)} W`, meterX + meterW - 18, cueY);
+    context.restore();
+  }
 }
 
 export function JouleDrudeCanvas({
@@ -709,6 +768,9 @@ export function JouleDrudeCanvas({
     };
     getJouleWallStampImage(() => {
       if (!disposed) renderNow();
+    });
+    void ensureFontsReady().then(() => {
+      if (!disposed && !paramsRef.current.playing) renderNow();
     });
 
     const tick = (now: number) => {

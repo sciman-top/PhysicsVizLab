@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-07T14:04:34.352Z",
+  "generatedAt": "2026-12-07T15:07:21.232Z",
   "candidate": true,
   "file": "assets/models/candidates/rheostat-v3/rheostat-v3.glb",
-  "glbSha256": "5d23ce09756be43c3d489e8b75a7a96e57e8ac62bd6e1c9ff2c45a6cbb7e8e55",
-  "sizeBytes": 1753520,
+  "glbSha256": "08791c6ea6f0fcb77a6a06fdbee2333416834e5d5a28609deb1bd7efe77bb75a",
+  "sizeBytes": 1753504,
   "sourceContract": "assets/models/candidates/rheostat-v3/rheostat-v3.source.json",
   "sourceSha256": "29b88cebd5d5d240c49666a6c5c46e58a7e553a6efab0a3f7658681353fcd3ea",
   "passed": true,

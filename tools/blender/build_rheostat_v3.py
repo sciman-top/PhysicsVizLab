@@ -34,10 +34,10 @@ from mathutils import Euler, Vector
 
 
 ROOT = Path(__file__).resolve().parents[2]
-CANDIDATE_DIR = ROOT / "assets" / "models" / "candidates" / "rheostat-v3"
-BLEND_PATH = CANDIDATE_DIR / "rheostat-v3.blend"
-GLB_PATH = CANDIDATE_DIR / "rheostat-v3.glb"
-MANIFEST_PATH = CANDIDATE_DIR / "rheostat-v3.source.json"
+CANDIDATE_DIR = ROOT / "assets" / "models" / "rheostat"
+BLEND_PATH = CANDIDATE_DIR / "rheostat.blend"
+GLB_PATH = CANDIDATE_DIR / "rheostat.glb"
+MANIFEST_PATH = CANDIDATE_DIR / "rheostat.source.json"
 
 # Core geometric contract
 LENGTH = 5.0                 # Winding axial span: x in [-2.50, +2.50]
@@ -836,9 +836,9 @@ def create_model() -> dict:
     )
     wire_mat = make_material(
         "Resistance_Wire_Enamel",
-        (0.075, 0.088, 0.11, 1.0),
-        metallic=0.48,
-        roughness=0.26,
+        (0.010, 0.010, 0.010, 1.0),
+        metallic=0.0,
+        roughness=0.62,
     )
     scratch_mat = make_material(
         "Contact_Scratch_Bright",
@@ -1022,20 +1022,11 @@ def export_candidate(manifest: dict) -> None:
         export_texcoords=True,
         export_normals=True,
         export_materials="EXPORT",
-        export_image_format="AUTO",
+        export_image_format="WEBP",
         export_yup=True,
         export_copyright=asset_copyright,
     )
-    import sys as _sys
-    if str(Path(__file__).resolve().parent) not in _sys.path:
-        _sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from gltf_xmp_helper import inject_glb_xmp_metadata
-    inject_glb_xmp_metadata(
-        GLB_PATH,
-        attribution,
-        title="PhysicsVizLab — 滑动变阻器 3D 教学模型 (V3)",
-        description="Junior-high physics sliding rheostat 3D parametric apparatus with dual-channel PBR ceramic glaze and maker stamps.",
-    )
+    manifest["candidate"] = False
     manifest["copyright"] = asset_copyright
     manifest["attributionMaterials"] = ["Ceramic_Glaze_PBR", "Nameplate_Aluminum"]
     manifest["nameplateSources"] = [

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "id": "electricity.joule",
   "title": "电流热效应：热量由什么决定？",
   "grade": "初中",
@@ -35,10 +35,10 @@
     }
   ],
   "assumptions": [
-    "双轨说明：媒体工作台（?render=1 与工作台）运行三段闭式 Q=I²Rt 程序（I∈[0.5,3] A，0–4 s 为 1 A·2 Ω，4–8 s 为 2 A·2 Ω，8–12 s 为 2 A·4 Ω，段落边界只改一个因素）；独立单课离线课堂版（ADR-045）运行实时二维德鲁德散射功率模型（P=I²R，I∈[0,5] A，R∈[1,10] Ω）",
-    "导体产生的热量按焦耳定律 Q=I²Rt 逐段累加，段内为闭式解，不依赖逐步数值积分",
+    "课堂交互运行实时二维德鲁德（Drude）散射功率模型（P=I²R，I∈[0,5] A，R∈[1,10] Ω），底层同步保留闭式 Q=I²Rt 定量黄金用例验证",
+    "导体产生的热量按焦耳定律 Q=I²Rt 与瞬时功率 P=I²R 遵循同一平方关系",
     "粒子闪烁与颜色是微观过程的视觉隐喻，不表示真实电子轨迹",
-    "工作台三段模型中电子漂移速度与电流成正比、晶格振幅随已释放热量 Q 增大；独立课堂 Drude 模型中晶格伪彩色与振幅直接编码瞬时功率 P=I²R"
+    "Drude 示意模型中正离子伪彩色热度与基础振动幅度直接编码瞬时总电热功率 P=I²R"
   ],
   "nonInferences": [
     "不能从粒子数量或闪烁强度推断真实电子数目",
@@ -61,12 +61,16 @@
   "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md)",
   "version": "0.2.0",
   "catalog": {
+    "order": 2,
     "topic": "electricity",
     "topicLabel": "电学",
     "label": "焦耳定律",
     "chapter": "电功与电热",
     "summary": "以可变横截面积圆柱导体与二维德鲁德散射晶格实时演示电热功率 P = I²R 随电流 I、电阻 R 的联动规律。",
     "tags": ["焦耳定律", "电流热效应", "电热功率", "控制变量", "2D"],
-    "renderEngine": "2d"
+    "renderEngine": "2d",
+    "immersive": false,
+    "entry": "./JouleLesson",
+    "exportName": "JouleLesson"
   }
 }

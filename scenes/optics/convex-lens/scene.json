@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "1.2",
+  "id": "optics.convex-lens",
+  "title": "凸透镜成像规律：主光路、实虚像与光屏对焦",
+  "grade": "初中",
+  "representation": ["REALISTIC", "EXPLANATORY", "SCHEMATIC"],
+  "scienceLevel": "S3",
+  "inputs": [
+    {
+      "id": "focalLengthCm",
+      "label": "焦距 f",
+      "unit": "cm",
+      "min": 8,
+      "max": 12,
+      "step": 2,
+      "default": 10
+    },
+    {
+      "id": "objectDistanceCm",
+      "label": "物距 u",
+      "unit": "cm",
+      "min": 4,
+      "max": 42,
+      "step": 0.5,
+      "default": 25
+    },
+    {
+      "id": "screenDistanceCm",
+      "label": "光屏距透镜",
+      "unit": "cm",
+      "min": 6,
+      "max": 44,
+      "step": 0.5,
+      "default": 16.5
+    }
+  ],
+  "assumptions": [
+    "理想薄凸透镜与近轴光学近似：遵循高斯成像公式 1/u + 1/v = 1/f，忽略球差、色散与透镜厚度",
+    "光具座坐标系以光心 O 为原点、主光轴为水平轴；物距 u 与实像距 v 均取正值（虚像在同侧记 v < 0）",
+    "光屏上的模糊光斑由透镜通光孔径几何弥散圆导出，定性体现失焦与对焦过程"
+  ],
+  "nonInferences": [
+    "不能把单条平行光路或光束锥线色当作单色激光光谱颜色",
+    "不能将理想薄透镜无像差清晰像外推至大口径厚玻璃透镜的边缘畸变与色差",
+    "当 u < f 成虚像时，光屏无法承接虚像，画面左侧半透明正立像仅表示从右侧透过透镜看到的虚像位置"
+  ],
+  "clockMapping": {
+    "teachingClock": "实时交互拖拽与烛焰微动视觉时钟",
+    "physicsClock": "稳态几何光学瞬时解析求解（无时间积分延迟）",
+    "mapping": "光路与成像位置由当前 (f, u, v_screen) 瞬时解析唯一确定"
+  },
+  "randomSeed": 42,
+  "assets": [],
+  "pedagogicalQuestions": [
+    "物距 u 从大于 2f 逐渐减小到小于 f 时，像的大小、倒正与虚实如何分界变化？",
+    "为什么遮住凸透镜上半部分或移动光屏偏离像距 v 时，像会变暗或模糊而不是只剩一半？",
+    "当 u = f 时为何光屏上始终找不到清晰烛焰像？"
+  ],
+  "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md)",
+  "version": "1.0.0",
+  "catalog": {
+    "order": 4,
+    "topic": "optics",
+    "topicLabel": "光学",
+    "label": "凸透镜成像",
+    "chapter": "透镜及其应用",
+    "summary": "解析薄透镜成像公式 1/u+1/v=1/f，支持直拖蜡烛与光屏体验失焦到清晰对焦，同步呈现三条主光路、光束锥与五种成像规律。",
+    "tags": ["凸透镜", "实像", "虚像", "主光路", "光具座", "光学"],
+    "renderEngine": "2d",
+    "immersive": false,
+    "entry": "./ConvexLensLesson",
+    "exportName": "ConvexLensLesson"
+  }
+}

@@ -21,6 +21,8 @@ export type QualityProfile = {
   envIntensityScale: number;
   /** Whether soft ground contact shadow plane is rendered. */
   contactShadow: boolean;
+  /** Whether real-time directional soft shadow maps are enabled (high tier only). */
+  shadows: boolean;
 };
 
 export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
@@ -31,6 +33,7 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
     maxDpr: 2,
     envIntensityScale: 1.0,
     contactShadow: true,
+    shadows: true,
   },
   balanced: {
     tier: 'balanced',
@@ -39,6 +42,7 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
     maxDpr: 1.5,
     envIntensityScale: 1.0,
     contactShadow: true,
+    shadows: false,
   },
   safe: {
     tier: 'safe',
@@ -47,6 +51,7 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
     maxDpr: 1.0,
     envIntensityScale: 0.78,
     contactShadow: false,
+    shadows: false,
   },
 };
 
@@ -72,18 +77,22 @@ export function computeCappedPixelRatio(
   return Math.max(1 / safeHeight, bounded);
 }
 
-export type QualityChangeReason = 'manual' | 'auto-downgrade';
+export type QualityChangeReason = 'manual' | 'auto-downgrade' | 'auto-upgrade';
 
 export type QualityGovernorOptions = {
   initialMode?: QualityMode;
-  /** Starting tier when mode === 'auto'. Defaults to 'balanced' for classroom safety. */
+  /** Starting (and maximum auto-recovery) tier when mode === 'auto'. Defaults to 'balanced'. */
   autoStartTier?: QualityTier;
   /** Frame time (ms) above which a frame counts as slow. Default 24 ms (~41.6 fps). */
   slowFrameMs?: number;
+  /** Frame time (ms) below which a frame counts as fast for recovery. Default 15 ms (~66 fps). */
+  fastFrameMs?: number;
   /** Number of valid frames in each evaluation window. Default 18. */
   windowSize?: number;
   /** Ratio of slow frames in window required to downgrade. Default 0.6. */
   downgradeRatio?: number;
+  /** Consecutive fast windows required before stepping back up one tier. Default 2. */
+  upgradeWindows?: number;
   onTierChange?: (tier: QualityTier, reason: QualityChangeReason) => void;
 };
 
@@ -99,19 +108,26 @@ export type QualityGovernor = {
 
 export function createQualityGovernor(options: QualityGovernorOptions = {}): QualityGovernor {
   const autoStartTier: QualityTier = options.autoStartTier ?? 'balanced';
+  const minTierIdx = TIER_ORDER.indexOf(autoStartTier);
   const slowFrameMs = options.slowFrameMs ?? 24;
+  const fastFrameMs = options.fastFrameMs ?? 15;
   const windowSize = Math.max(6, options.windowSize ?? 18);
   const downgradeRatio = options.downgradeRatio ?? 0.6;
+  const upgradeWindows = Math.max(1, options.upgradeWindows ?? 2);
   const onTierChange = options.onTierChange;
 
   let mode: QualityMode = options.initialMode ?? 'auto';
   let currentTier: QualityTier = mode === 'auto' ? autoStartTier : mode;
   let sampleCount = 0;
   let slowCount = 0;
+  let fastCount = 0;
+  let consecutiveFastWindows = 0;
 
   const resetSamples = () => {
     sampleCount = 0;
     slowCount = 0;
+    fastCount = 0;
+    consecutiveFastWindows = 0;
   };
 
   const setMode = (nextMode: QualityMode): QualityTier => {
@@ -133,16 +149,30 @@ export function createQualityGovernor(options: QualityGovernorOptions = {}): Qua
     }
     sampleCount += 1;
     if (frameMs > slowFrameMs) slowCount += 1;
+    if (frameMs <= fastFrameMs) fastCount += 1;
 
     if (sampleCount >= windowSize) {
-      const ratio = slowCount / sampleCount;
-      resetSamples();
-      if (ratio >= downgradeRatio) {
-        const idx = TIER_ORDER.indexOf(currentTier);
+      const slowRatio = slowCount / sampleCount;
+      const fastRatio = fastCount / sampleCount;
+      sampleCount = 0;
+      slowCount = 0;
+      fastCount = 0;
+      const idx = TIER_ORDER.indexOf(currentTier);
+      if (slowRatio >= downgradeRatio) {
+        consecutiveFastWindows = 0;
         if (idx >= 0 && idx < TIER_ORDER.length - 1) {
           currentTier = TIER_ORDER[idx + 1]!;
           onTierChange?.(currentTier, 'auto-downgrade');
         }
+      } else if (fastRatio >= 0.9 && idx > minTierIdx) {
+        consecutiveFastWindows += 1;
+        if (consecutiveFastWindows >= upgradeWindows) {
+          consecutiveFastWindows = 0;
+          currentTier = TIER_ORDER[idx - 1]!;
+          onTierChange?.(currentTier, 'auto-upgrade');
+        }
+      } else {
+        consecutiveFastWindows = 0;
       }
     }
     return currentTier;

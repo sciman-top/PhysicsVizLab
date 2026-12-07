@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "1.0",
+  "sceneId": "electricity.dc-motor",
+  "copyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+  "attributionMaterials": [
+    "PowerSupply_Housing_Mat"
+  ],
+  "nameplateSources": [
+    "assets/nameplates/dc-motor-power-front.png",
+    "assets/nameplates/dc-motor-power-front-orm.png"
+  ],
+  "glb": "assets/models/dc-motor/dc-motor.glb",
+  "blend": "assets/models/dc-motor/dc-motor.blend",
+  "blenderVersion": "4.5.9",
+  "coordinateSystem": "threejs-y-up (X=right, Y=up, Z=front)",
+  "coilRadius": 0.88,
+  "coilHalfLength": 0.92,
+  "coilWireRadius": 0.064,
+  "leadAxisOffset": 0.25,
+  "shaftRadius": 0.105,
+  "commZStart": 1.92,
+  "commZEnd": 2.52,
+  "commZCenter": 2.2199999999999998,
+  "commOuterRadius": 0.42,
+  "commInnerRadius": 0.265,
+  "commGapRad": 0.13,
+  "insulatorOuterRadius": 0.26,
+  "insulatorInnerRadius": 0.114,
+  "magnetInnerRadius": 1.24,
+  "magnetOuterX": 2.08,
+  "magnetHalfHeight": 1.04,
+  "magnetHalfDepth": 1.04,
+  "brushInnerX": 0.426,
+  "powerZ": 3.24,
+  "brushTerminalThree": {
+    "left": [
+      -1.3,
+      0.36,
+      2.2199999999999998
+    ],
+    "right": [
+      1.3,
+      0.36,
+      2.2199999999999998
+    ]
+  },
+  "powerTerminalThree": {
+    "left": [
+      -0.78,
+      -0.82,
+      3.24
+    ],
+    "right": [
+      0.78,
+      -0.82,
+      3.24
+    ]
+  },
+  "footBottomY": -1.52,
+  "stableNodeNames": {
+    "root": "DCMotor_Root",
+    "stator": "Stator_Assembly",
+    "magnetLeft": "Magnet_Left",
+    "magnetRight": "Magnet_Right",
+    "baseCradle": "Lab_Base_Cradle",
+    "shaftBearings": "Shaft_Bearings",
+    "rotor": "Rotor_Assembly",
+    "shaft": "Rotor_Shaft",
+    "shaftIndex": "Rotor_Shaft_Index",
+    "coilRed": "Coil_Red",
+    "coilBlue": "Coil_Blue",
+    "commutatorGroup": "Commutator_Assembly",
+    "commutatorInsulator": "Commutator_Insulator",
+    "commutatorRed": "Commutator_Red",
+    "commutatorBlue": "Commutator_Blue",
+    "brushesGroup": "Brushes_Assembly",
+    "brushLeft": "Carbon_Brush_Left",
+    "brushRight": "Carbon_Brush_Right",
+    "brushPillarLeft": "Brush_Pillar_Left",
+    "brushPillarRight": "Brush_Pillar_Right",
+    "powerGroup": "PowerSupply_Assembly",
+    "powerHousing": "PowerSupply_Housing",
+    "powerPlateLeft": "Power_PolarityPlate_Left",
+    "powerPlateRight": "Power_PolarityPlate_Right"
+  }
+}

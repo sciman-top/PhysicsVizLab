@@ -2,19 +2,27 @@ import {
   BackSide,
   BoxGeometry,
   CanvasTexture,
+  CircleGeometry,
   Color,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   PMREMGenerator,
   Scene,
+  ShadowMaterial,
   SRGBColorSpace,
+  type DirectionalLight,
   type Object3D,
   type Texture,
   type WebGLRenderer,
 } from 'three';
-import { PHYSICAL_MATERIAL_GUARDRAILS } from '../design/materials';
+import {
+  getPhysicalMaterial,
+  PHYSICAL_MATERIAL_GUARDRAILS,
+  type PhysicalMaterialId,
+} from '../design/materials';
 
 export type StudioEnvHandle = {
   texture: Texture;
@@ -37,6 +45,34 @@ export function createTeachingStudioEnv(renderer: WebGLRenderer): StudioEnvHandl
 
   const geometries: Array<BoxGeometry | PlaneGeometry> = [];
   const materials: MeshBasicMaterial[] = [];
+  const textures: CanvasTexture[] = [];
+
+  // Photographic feathered softbox falloff texture so reflections on brass,
+  // chrome, porcelain, and glass roll off smoothly without hard rectangular seams.
+  const createFeatheredSoftboxTexture = (): CanvasTexture | null => {
+    if (typeof document === 'undefined') return null;
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, size, size);
+    const g = ctx.createRadialGradient(size * 0.5, size * 0.5, size * 0.08, size * 0.5, size * 0.5, size * 0.5);
+    g.addColorStop(0, 'rgba(255,255,255,1.0)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.88)');
+    g.addColorStop(0.82, 'rgba(255,255,255,0.34)');
+    g.addColorStop(1, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    const tex = new CanvasTexture(c);
+    tex.colorSpace = SRGBColorSpace;
+    tex.needsUpdate = true;
+    textures.push(tex);
+    return tex;
+  };
+  const softboxTex = createFeatheredSoftboxTexture();
 
   const addPanel = (
     w: number,
@@ -45,10 +81,14 @@ export function createTeachingStudioEnv(renderer: WebGLRenderer): StudioEnvHandl
     intensity: number,
     pos: [number, number, number],
     rot: [number, number, number],
+    feathered = true,
   ) => {
     const geo = new PlaneGeometry(w, h);
     const col = new Color(colorHex).multiplyScalar(intensity);
-    const mat = new MeshBasicMaterial({ color: col });
+    const mat = new MeshBasicMaterial({
+      color: col,
+      ...(feathered && softboxTex ? { map: softboxTex, transparent: true } : {}),
+    });
     const mesh = new Mesh(geo, mat);
     mesh.position.set(pos[0], pos[1], pos[2]);
     mesh.rotation.set(rot[0], rot[1], rot[2]);
@@ -77,12 +117,13 @@ export function createTeachingStudioEnv(renderer: WebGLRenderer): StudioEnvHandl
   // 5. Rear rim accent for silhouette separation on dark classroom screens
   addPanel(13, 3.4, 0x7dd3fc, 1.60, [0, 3.5, -11.2], [0, 0, 0]);
   // 6. Dark matte lab bench reflection floor (prevents unnatural bright under-reflections)
-  addPanel(24, 24, 0x08101e, 1.0, [0, -7.8, 0], [-Math.PI / 2, 0, 0]);
+  addPanel(24, 24, 0x08101e, 1.0, [0, -7.8, 0], [-Math.PI / 2, 0, 0], false);
 
   const envTarget = pmrem.fromScene(studio, 0.035);
 
   for (const geo of geometries) geo.dispose();
   for (const mat of materials) mat.dispose();
+  for (const tex of textures) tex.dispose();
   pmrem.dispose();
 
   return {
@@ -144,6 +185,8 @@ export function createStudioBackdropTexture(): StudioEnvHandle {
   };
 }
 
+export type ContactShadowFootprint = 'dual-foot' | 'central-oval' | 'rail';
+
 export type ContactShadowOptions = {
   /** World-space width along X. */
   width: number;
@@ -151,6 +194,8 @@ export type ContactShadowOptions = {
   depth: number;
   /** World-space Y height (placed just under apparatus feet). */
   y: number;
+  /** Apparatus base footprint shape. Defaults to 'dual-foot' (e.g., rheostat brackets). */
+  footprint?: ContactShadowFootprint;
   /** Normalized X offset (0..0.45) for symmetric left/right foot contact darkening. */
   footSpanRatio?: number;
   /** Overall opacity (0..1). Defaults to 0.72. */
@@ -209,19 +254,48 @@ export function createLabBenchContactShadow(options: ContactShadowOptions): Cont
     ctx.fill();
     ctx.restore();
 
-    // 3. Tighter dual foot contact shadows beneath left & right cast-iron brackets
-    const footRatio = Math.max(0.1, Math.min(0.42, options.footSpanRatio ?? 0.31));
-    for (const sign of [-1, 1]) {
+    // 3. Footprint-specific contact darkening beneath apparatus base
+    const footprint = options.footprint ?? 'dual-foot';
+    if (footprint === 'dual-foot') {
+      const footRatio = Math.max(0.1, Math.min(0.42, options.footSpanRatio ?? 0.31));
+      for (const sign of [-1, 1]) {
+        ctx.save();
+        ctx.translate(texW * (0.5 + sign * footRatio), texH * 0.52);
+        ctx.scale(0.68, 0.96);
+        const footGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, 78);
+        footGrad.addColorStop(0, 'rgba(1, 3, 10, 0.90)');
+        footGrad.addColorStop(0.44, 'rgba(2, 6, 16, 0.52)');
+        footGrad.addColorStop(1, 'rgba(2, 6, 16, 0)');
+        ctx.fillStyle = footGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 78, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (footprint === 'central-oval') {
       ctx.save();
-      ctx.translate(texW * (0.5 + sign * footRatio), texH * 0.52);
-      ctx.scale(0.68, 0.96);
-      const footGrad = ctx.createRadialGradient(0, 0, 6, 0, 0, 78);
-      footGrad.addColorStop(0, 'rgba(1, 3, 10, 0.90)');
-      footGrad.addColorStop(0.44, 'rgba(2, 6, 16, 0.52)');
-      footGrad.addColorStop(1, 'rgba(2, 6, 16, 0)');
-      ctx.fillStyle = footGrad;
+      ctx.translate(texW * 0.5, texH * 0.52);
+      ctx.scale(1.15, 0.65);
+      const baseGrad = ctx.createRadialGradient(0, 0, 14, 0, 0, 128);
+      baseGrad.addColorStop(0, 'rgba(1, 3, 10, 0.88)');
+      baseGrad.addColorStop(0.58, 'rgba(2, 6, 16, 0.46)');
+      baseGrad.addColorStop(1, 'rgba(2, 6, 16, 0)');
+      ctx.fillStyle = baseGrad;
       ctx.beginPath();
-      ctx.arc(0, 0, 78, 0, Math.PI * 2);
+      ctx.arc(0, 0, 128, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (footprint === 'rail') {
+      ctx.save();
+      ctx.translate(texW * 0.5, texH * 0.52);
+      ctx.scale(1.9, 0.36);
+      const railGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 118);
+      railGrad.addColorStop(0, 'rgba(1, 3, 10, 0.86)');
+      railGrad.addColorStop(0.62, 'rgba(2, 6, 16, 0.42)');
+      railGrad.addColorStop(1, 'rgba(2, 6, 16, 0)');
+      ctx.fillStyle = railGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 118, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -251,6 +325,68 @@ export function createLabBenchContactShadow(options: ContactShadowOptions): Cont
       geometry.dispose();
       material.dispose();
       texture.dispose();
+    },
+  };
+}
+
+export type StudioKeyShadowOptions = {
+  halfExtent?: number;
+  near?: number;
+  far?: number;
+  bias?: number;
+  normalBias?: number;
+  radius?: number;
+  mapSize?: number;
+};
+
+/**
+ * Configure crisp, artifact-free tabletop PCFSoftShadowMap parameters on a studio
+ * key DirectionalLight (activated dynamically only on `high` quality tier).
+ */
+export function configureStudioKeyShadow(
+  light: DirectionalLight,
+  options: StudioKeyShadowOptions = {},
+): void {
+  const half = options.halfExtent ?? 5.5;
+  const mapSize = options.mapSize ?? 2048;
+  light.shadow.mapSize.set(mapSize, mapSize);
+  light.shadow.camera.near = options.near ?? 1;
+  light.shadow.camera.far = options.far ?? 26;
+  light.shadow.camera.left = -half;
+  light.shadow.camera.right = half;
+  light.shadow.camera.top = half;
+  light.shadow.camera.bottom = -half;
+  light.shadow.bias = options.bias ?? -0.00045;
+  light.shadow.normalBias = options.normalBias ?? 0.02;
+  light.shadow.radius = options.radius ?? 3.4;
+}
+
+export type SoftShadowFloorOptions = {
+  radius: number;
+  y: number;
+  z?: number;
+  opacity?: number;
+};
+
+/**
+ * Create a transparent ShadowMaterial bench plane for real-time soft shadows on
+ * `high` quality tier (starts hidden so `balanced`/`safe` tiers incur zero cost).
+ */
+export function createSoftShadowFloor(options: SoftShadowFloorOptions): ContactShadowHandle {
+  const geometry = new CircleGeometry(options.radius, 48);
+  const material = new ShadowMaterial({ opacity: options.opacity ?? 0.35 });
+  const mesh = new Mesh(geometry, material);
+  mesh.name = 'LabBench_ShadowFloor';
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(0, options.y, options.z ?? 0);
+  mesh.receiveShadow = true;
+  mesh.visible = false;
+
+  return {
+    mesh,
+    dispose: () => {
+      geometry.dispose();
+      material.dispose();
     },
   };
 }
@@ -317,4 +453,32 @@ export function tunePhysicalLabMaterials(root: Object3D): MaterialTuneSummary {
     dielectric,
     transmissive,
   };
+}
+
+/**
+ * Construct a Three.js physically calibrated material directly from the cross-engine
+ * `src/design/physicalMaterials.json` SSOT registry (ADR-053), matching Blender 4.5
+ * `pbr_materials.py` across metals, coated dielectrics, and transmissive optics.
+ */
+export function createThreePhysicalMaterial(id: PhysicalMaterialId): MeshPhysicalMaterial {
+  const spec = getPhysicalMaterial(id);
+  const envMapIntensity = spec.category === 'transmissive'
+    ? PHYSICAL_MATERIAL_GUARDRAILS.transmissiveEnvMapIntensity
+    : spec.category === 'metal'
+      ? PHYSICAL_MATERIAL_GUARDRAILS.metallicEnvMapIntensity
+      : PHYSICAL_MATERIAL_GUARDRAILS.dielectricEnvMapIntensity;
+
+  return new MeshPhysicalMaterial({
+    name: `PVL_Three_${id}`,
+    color: new Color(spec.baseColor),
+    metalness: spec.metallic,
+    roughness: spec.roughness,
+    ior: spec.ior,
+    clearcoat: spec.coatWeight,
+    clearcoatRoughness: spec.coatRoughness,
+    transmission: spec.transmission,
+    thickness: spec.thicknessMeters,
+    dispersion: spec.dispersion,
+    envMapIntensity,
+  });
 }

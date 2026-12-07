@@ -34,6 +34,7 @@ export default tseslint.config(
     ],
   },
   { files: ['tools/**/*.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
+  { files: ['public/sw.js'], languageOptions: { globals: { ...globals.serviceworker } } },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -70,31 +71,6 @@ export default tseslint.config(
   // `no-restricted-imports` block because ESLint flat config overrides (rather
   // than merges) duplicate rule entries across matching config objects.
   {
-    files: ['src/ui/**/*.{ts,tsx}', 'src/scenes/**/*.{ts,tsx}'],
-    rules: {
-      'no-restricted-imports': ['error', {
-        patterns: [{
-          group: ['**/lookdev/**', '../lookdev/**', '../../lookdev/**'],
-          message: 'Production layers must not import dev-only src/lookdev/.',
-        }],
-      }],
-    },
-  },
-  {
-    files: ['src/lookdev/**/*.{ts,tsx}'],
-    rules: {
-      'no-restricted-imports': ['error', {
-        patterns: [{
-          group: ['**/ui/**', '../ui/**', '../../ui/**'],
-          message: 'src/lookdev/ must not import src/ui/ (docs/02 dependency direction).',
-        }, {
-          group: ['**/scenes/**', '../scenes/**', '../../scenes/**'],
-          message: 'src/lookdev/ must not import src/scenes/ (docs/02).',
-        }],
-      }],
-    },
-  },
-  {
     files: ['src/render/**/*.{ts,tsx}', 'src/runtime/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', {
@@ -104,9 +80,6 @@ export default tseslint.config(
         }, {
           group: ['**/scenes/**', '../scenes/**', '../../scenes/**'],
           message: 'This layer must not import src/scenes/ (docs/02).',
-        }, {
-          group: ['**/lookdev/**', '../lookdev/**', '../../lookdev/**'],
-          message: 'Production layers must not import dev-only src/lookdev/.',
         }],
       }],
     },
@@ -117,9 +90,9 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
-          group: ['**/ui/**', '**/render/**', '**/scenes/**', '**/domain/**', '**/runtime/**', '**/contracts/**', '**/lookdev/**',
-            '../ui/**', '../render/**', '../scenes/**', '../domain/**', '../runtime/**', '../contracts/**', '../lookdev/**',
-            '../../ui/**', '../../render/**', '../../scenes/**', '../../domain/**', '../../runtime/**', '../../contracts/**', '../../lookdev/**'],
+          group: ['**/ui/**', '**/render/**', '**/scenes/**', '**/domain/**', '**/runtime/**', '**/contracts/**',
+            '../ui/**', '../render/**', '../scenes/**', '../domain/**', '../runtime/**', '../contracts/**',
+            '../../ui/**', '../../render/**', '../../scenes/**', '../../domain/**', '../../runtime/**', '../../contracts/**'],
           message: 'src/design/ is a leaf layer (docs/02); it must not import any other src/ layer.',
         }],
       }],
@@ -131,9 +104,9 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
-          group: ['**/ui/**', '**/render/**', '**/scenes/**', '**/runtime/**', '**/design/**', '**/contracts/**', '**/lookdev/**',
-            '../ui/**', '../render/**', '../scenes/**', '../runtime/**', '../design/**', '../contracts/**', '../lookdev/**',
-            '../../ui/**', '../../render/**', '../../scenes/**', '../../runtime/**', '../../design/**', '../../contracts/**', '../../lookdev/**'],
+          group: ['**/ui/**', '**/render/**', '**/scenes/**', '**/runtime/**', '**/design/**', '**/contracts/**',
+            '../ui/**', '../render/**', '../scenes/**', '../runtime/**', '../design/**', '../contracts/**',
+            '../../ui/**', '../../render/**', '../../scenes/**', '../../runtime/**', '../../design/**', '../../contracts/**'],
           message: 'src/domain/ is the pure core; it must not import any upper layer (docs/02).',
         }],
       }],

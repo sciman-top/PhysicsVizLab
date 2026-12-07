@@ -48,14 +48,13 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2026 广州番禺王耀强 (sciman逸居 / sciman-top)"
 SPDX-License-Identifier = "MIT"
 
-# 2. Original educational 3D models, PBR nameplates, lab library, scene specs & storyboards (CC-BY-NC-SA-4.0)
+# 2. Original educational 3D models, PBR nameplates, lab library & scene specs (CC-BY-NC-SA-4.0)
 [[annotations]]
 path = [
     "assets/models/**",
     "assets/library/**",
     "assets/nameplates/**",
     "scenes/**",
-    "storyboard/**",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 广州番禺王耀强 (sciman逸居 / sciman-top)"
@@ -66,7 +65,7 @@ SPDX-License-Identifier = "CC-BY-NC-SA-4.0"
 [[annotations]]
 path = [
     "src/scenes/**/*.tsx",
-    "src/components/LessonNotesModal.tsx",
+    "src/ui/LessonNotesModal.tsx",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 广州番禺王耀强 (sciman逸居 / sciman-top)"

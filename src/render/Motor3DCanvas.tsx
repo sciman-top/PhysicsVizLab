@@ -5,18 +5,13 @@ import {
   HemisphereLight,
   Mesh,
   MeshStandardMaterial,
-  NeutralToneMapping,
   PerspectiveCamera,
   Scene,
-  SRGBColorSpace,
   Vector3,
-  WebGLRenderer,
   type Object3D,
 } from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import dcMotorGlbUrl from '../../assets/models/candidates/dc-motor-3d/dc-motor.glb?url';
-import dcMotorSpec from '../../assets/models/candidates/dc-motor-3d/dc-motor.source.json';
+import dcMotorGlbUrl from '../../assets/models/dc-motor/dc-motor.glb?url';
+import dcMotorSpec from '../../assets/models/dc-motor/dc-motor.source.json';
 import {
   consumeFixedTimestep,
   createFixedTimestepAccumulator,
@@ -38,7 +33,12 @@ import {
 } from '../domain/dc-motor';
 import { COLORS } from '../design/tokens';
 import { createSafeFrameLoop } from './frameScheduler';
-import { disposeObject } from './helix';
+import {
+  createStudioGltfLoader,
+  createStudioOrbitControls,
+  createStudioRenderer,
+  disposeObject,
+} from './ThreeSceneHost';
 import {
   createCommutationSparkSystem,
   createCurrentBeadsSystem,
@@ -52,9 +52,13 @@ import {
   bindPageVisibilityPause,
   computeCappedPixelRatio,
   createQualityGovernor,
+  type QualityMode,
+  type QualityTier,
 } from './qualityGovernor';
 import {
+  configureStudioKeyShadow,
   createLabBenchContactShadow,
+  createSoftShadowFloor,
   createStudioBackdropTexture,
   createTeachingStudioEnv,
   tunePhysicalLabMaterials,
@@ -77,10 +81,13 @@ export type Motor3DCanvasProps = {
   speed: number;
   resetSignal: number;
   stepRequest: MotorStepRequest | null;
+  qualityMode?: QualityMode;
+  onQualityTierChange?: (tier: QualityTier) => void;
+  onPhaseHintChange?: (hint: string) => void;
 };
 
-const DEFAULT_CAM_POS = new Vector3(3.55, 2.58, 8.25);
-const DEFAULT_CAM_TARGET = new Vector3(0, -0.34, 0.96);
+const DEFAULT_CAM_POS = new Vector3(2.22, 2.72, 9.15);
+const DEFAULT_CAM_TARGET = new Vector3(0, -0.46, 0.96);
 
 const POLE_NORTH_COLOR = new Color(COLORS.poleNorth);
 const POLE_SOUTH_COLOR = new Color(COLORS.poleSouth);
@@ -126,6 +133,9 @@ export function Motor3DCanvas({
   speed,
   resetSignal,
   stepRequest,
+  qualityMode = 'auto',
+  onQualityTierChange,
+  onPhaseHintChange,
 }: Motor3DCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const simRef = useRef<MotorSimState>(createMotorSimState());
@@ -143,10 +153,14 @@ export function Motor3DCanvas({
     translucent,
     playing,
     speed,
+    qualityMode,
+    onQualityTierChange,
+    onPhaseHintChange,
   });
 
   const requestRenderRef = useRef<(() => void) | null>(null);
   const triggerCameraResetRef = useRef<(() => void) | null>(null);
+  const setQualityModeRef = useRef<((mode: QualityMode) => void) | null>(null);
   const isFirstResetRef = useRef(true);
 
   useEffect(() => {
@@ -160,9 +174,26 @@ export function Motor3DCanvas({
       translucent,
       playing,
       speed,
+      qualityMode,
+      onQualityTierChange,
+      onPhaseHintChange,
     };
+    setQualityModeRef.current?.(qualityMode);
     requestRenderRef.current?.();
-  }, [mode, reverseMagnetic, reversePower, showB, showI, showF, translucent, playing, speed]);
+  }, [
+    mode,
+    reverseMagnetic,
+    reversePower,
+    showB,
+    showI,
+    showF,
+    translucent,
+    playing,
+    speed,
+    qualityMode,
+    onQualityTierChange,
+    onPhaseHintChange,
+  ]);
 
   useEffect(() => {
     if (!stepRequest) return;
@@ -198,16 +229,7 @@ export function Motor3DCanvas({
     let lastNow: number | null = null;
     let glbLoaded = false;
 
-    const renderer = new WebGLRenderer({
-      canvas,
-      antialias: true,
-      alpha: false,
-      powerPreference: 'high-performance',
-    });
-    renderer.outputColorSpace = SRGBColorSpace;
-    renderer.toneMapping = NeutralToneMapping;
-    renderer.toneMappingExposure = 1.06;
-    renderer.shadowMap.enabled = false;
+    const renderer = createStudioRenderer({ canvas, alpha: false, toneMappingExposure: 1.06, shadowMapEnabled: false });
 
     const scene = new Scene();
     const studioEnv = createTeachingStudioEnv(renderer);
@@ -218,21 +240,21 @@ export function Motor3DCanvas({
     const camera = new PerspectiveCamera(34, 16 / 9, 0.1, 60);
     camera.position.copy(DEFAULT_CAM_POS);
 
-    const controls = new OrbitControls(camera, canvas);
-    controls.target.copy(DEFAULT_CAM_TARGET);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.085;
-    controls.enablePan = false;
-    controls.minDistance = 2.8;
-    controls.maxDistance = 12.5;
-    controls.maxPolarAngle = Math.PI * 0.84;
-    controls.minPolarAngle = Math.PI * 0.08;
-    controls.update();
+    const controls = createStudioOrbitControls(camera, canvas, {
+      target: DEFAULT_CAM_TARGET,
+      dampingFactor: 0.085,
+      enablePan: false,
+      minDistance: 2.8,
+      maxDistance: 12.5,
+      maxPolarAngle: Math.PI * 0.84,
+      minPolarAngle: Math.PI * 0.08,
+    });
 
     // Soft studio 3-point lighting complementing PMREM softbox IBL
     const hemi = new HemisphereLight(0xdbeafe, 0x0f172a, 0.55);
     const keyLight = new DirectionalLight(0xfff7ed, 1.45);
     keyLight.position.set(4.5, 6.2, 5.5);
+    configureStudioKeyShadow(keyLight, { halfExtent: 4.2, far: 22, bias: -0.0005, radius: 3.2 });
     const rimLight = new DirectionalLight(0x7dd3fc, 0.85);
     rimLight.position.set(-5.2, 3.0, -4.5);
     scene.add(hemi, keyLight, rimLight);
@@ -241,11 +263,19 @@ export function Motor3DCanvas({
       width: 6.6,
       depth: 7.2,
       y: dcMotorSpec.footBottomY - 0.004,
-      footSpanRatio: 0.28,
+      footprint: 'central-oval',
       opacity: 0.76,
     });
     contactShadow.mesh.position.z = 0.65;
     scene.add(contactShadow.mesh);
+
+    const shadowFloor = createSoftShadowFloor({
+      radius: 7.2,
+      y: dcMotorSpec.footBottomY - 0.001,
+      z: 0.65,
+      opacity: 0.34,
+    });
+    scene.add(shadowFloor.mesh);
 
     // Dynamic physics overlays (zero-GC pre-allocated handles)
     const magField = createMagneticFieldArrows();
@@ -336,15 +366,32 @@ export function Motor3DCanvas({
     let lastReverseMag: boolean | null = null;
     let lastReversePow: boolean | null = null;
     let lastTranslucent: boolean | null = null;
+    let lastPhaseHint = '';
+
+    const applyQualityProfile = (tier: QualityTier) => {
+      const profile = qualityGovernor.getProfile();
+      contactShadow.mesh.visible = profile.contactShadow;
+      renderer.shadowMap.enabled = profile.shadows;
+      keyLight.castShadow = profile.shadows;
+      shadowFloor.mesh.visible = profile.shadows;
+      renderer.shadowMap.needsUpdate = profile.shadows;
+      canvas.dataset.qualityTier = tier;
+      lastDpr = 0;
+      paramsRef.current.onQualityTierChange?.(tier);
+    };
 
     const qualityGovernor = createQualityGovernor({
-      initialMode: 'auto',
+      initialMode: paramsRef.current.qualityMode ?? 'auto',
       autoStartTier: 'balanced',
       onTierChange: (tier) => {
-        contactShadow.mesh.visible = tier !== 'safe';
-        lastDpr = 0;
+        applyQualityProfile(tier);
       },
     });
+    setQualityModeRef.current = (nextMode) => {
+      const nextTier = qualityGovernor.setMode(nextMode);
+      applyQualityProfile(nextTier);
+    };
+    applyQualityProfile(qualityGovernor.getTier());
 
     const syncViewportSize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -512,16 +559,41 @@ export function Motor3DCanvas({
         const fScale = 0.78 + 0.28 * clampedCurrentVisual;
         const fMag = 0.70 * fScale * state.forceDirection;
         const dirSign = Math.sign(fMag);
-        vFrom.set(rx, ry, 0);
-        vTo.set(rx, ry + fMag, 0);
-        // Place F label near the arrow tip so it never overlaps the I label on the coil arm
-        vOff.set(-0.18, dirSign * 0.34, 0.08);
+
+        // Anchor F arrows on the front half of the active straight conductor (z = 0.52,
+        // strictly inside magnetHalfDepth = 1.04 & coilHalfLength = 0.92) and offset labels
+        // inward toward the open central air gap so BOTH left and right opposite Ampère force
+        // vectors stay unobstructed from the default 3/4 view without disabling depthTest.
+        const forceZ = 0.52;
+        const redInwardX = rx >= 0 ? -0.28 : 0.24;
+        vFrom.set(rx, ry, forceZ);
+        vTo.set(rx, ry + fMag, forceZ);
+        vOff.set(redInwardX, dirSign > 0 ? 0.10 : -0.06, 0.22);
         arrowFRed.setEndpoints(vFrom, vTo, vOff);
 
-        vFrom.set(bx, by, 0);
-        vTo.set(bx, by - fMag, 0);
-        vOff.set(-0.18, -dirSign * 0.34, 0.08);
+        const blueInwardX = bx >= 0 ? -0.28 : 0.24;
+        vFrom.set(bx, by, forceZ);
+        vTo.set(bx, by - fMag, forceZ);
+        vOff.set(blueInwardX, -dirSign > 0 ? 0.10 : -0.06, 0.22);
         arrowFBlue.setEndpoints(vFrom, vTo, vOff);
+      }
+
+      // Emit concise Mayer-signaling phase cue only on phase transitions (zero 60Hz React churn)
+      let nextHint: string;
+      if (state.mode === 'commutator') {
+        nextHint = state.currentDirection === 0
+          ? '换向瞬间 · 线圈靠惯性越过平衡位置'
+          : '换向器通电 · 安培力矩驱动持续转动';
+      } else if (state.mode === 'manual_swap') {
+        nextHint = '换接演示 · 过平衡位置自动对调外接线';
+      } else {
+        nextHint = state.leverArmFactor < 0.14
+          ? '无换向器 · 到达平衡位置（力矩归零）'
+          : '无换向器 · 越过平衡位置后受力反向阻转';
+      }
+      if (nextHint !== lastPhaseHint) {
+        lastPhaseHint = nextHint;
+        p.onPhaseHintChange?.(nextHint);
       }
 
       eqLever.update(theta, dcMotorSpec.coilRadius, state.leverArmFactor, showForceVectors);
@@ -654,8 +726,11 @@ export function Motor3DCanvas({
     };
     const onContextLost = (e: Event) => {
       e.preventDefault();
+      canvas.dataset.renderError = 'webgl-context-lost';
+      canvas.dataset.renderEvidence = 'context-lost';
     };
     const onContextRestored = () => {
+      delete canvas.dataset.renderError;
       lastDpr = 0;
       requestRender();
     };
@@ -682,13 +757,19 @@ export function Motor3DCanvas({
     observer.observe(canvas);
 
     // Load parametric Blender 4.5 GLB
-    const loader = new GLTFLoader();
+    const loader = createStudioGltfLoader();
     loader.load(dcMotorGlbUrl, (gltf) => {
       if (disposed) {
         disposeObject(gltf.scene);
         return;
       }
       modelRoot = gltf.scene;
+      modelRoot.traverse((obj) => {
+        if (obj instanceof Mesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
       tunePhysicalLabMaterials(modelRoot);
       scene.add(modelRoot);
 
@@ -700,6 +781,16 @@ export function Motor3DCanvas({
       magnetRightNode = modelRoot.getObjectByName(names.magnetRight) ?? null;
       powerPlateLeftNode = modelRoot.getObjectByName(names.powerPlateLeft) ?? null;
       powerPlateRightNode = modelRoot.getObjectByName(names.powerPlateRight) ?? null;
+      const missingNodes = [
+        !rotorNode ? names.rotor : null,
+        !commGroupNode ? names.commutatorGroup : null,
+        !brushesGroupNode ? names.brushesGroup : null,
+        !magnetLeftNode ? names.magnetLeft : null,
+        !magnetRightNode ? names.magnetRight : null,
+      ].filter(Boolean);
+      if (missingNodes.length > 0) {
+        canvas.dataset.renderError = `GLB_MISSING_NODES:${missingNodes.join(',')}`;
+      }
       translucentNodes = [
         magnetLeftNode,
         magnetRightNode,
@@ -715,6 +806,10 @@ export function Motor3DCanvas({
       lastTranslucent = null;
       glbLoaded = true;
       requestRender();
+    }, undefined, (err) => {
+      if (disposed) return;
+      canvas.dataset.renderError = err instanceof Error ? err.message : String(err);
+      canvas.dataset.renderEvidence = 'error';
     });
 
     requestRender();
@@ -723,6 +818,7 @@ export function Motor3DCanvas({
       disposed = true;
       requestRenderRef.current = null;
       triggerCameraResetRef.current = null;
+      setQualityModeRef.current = null;
       frameLoop.dispose();
       unbindVisibility();
       observer.disconnect();
@@ -751,6 +847,7 @@ export function Motor3DCanvas({
       badgePowerLeft.dispose();
       badgePowerRight.dispose();
       contactShadow.dispose();
+      shadowFloor.dispose();
       backdrop.dispose();
       studioEnv.dispose();
       renderer.dispose();

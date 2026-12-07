@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BoxGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
-import { tunePhysicalLabMaterials } from './studioLookDev';
+import { BoxGeometry, DirectionalLight, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
+import {
+  configureStudioKeyShadow,
+  createSoftShadowFloor,
+  createThreePhysicalMaterial,
+  tunePhysicalLabMaterials,
+} from './studioLookDev';
 
 describe('studioLookDev material calibration (ADR-050 & ADR-053)', () => {
   it('separates metallic, opaque dielectric, and transmissive optical materials idempotently without mutating albedo', () => {
@@ -56,5 +61,37 @@ describe('studioLookDev material calibration (ADR-050 & ADR-053)', () => {
     metalMat.dispose();
     ceramicMat.dispose();
     lensMat.dispose();
+  });
+
+  it('constructs calibrated Three.js MeshPhysicalMaterial directly from physicalMaterials.json SSOT', () => {
+    const brass = createThreePhysicalMaterial('brass');
+    const glass = createThreePhysicalMaterial('optical-glass');
+    const flint = createThreePhysicalMaterial('flint-glass');
+    expect(brass.metalness).toBeCloseTo(0.92, 4);
+    expect(brass.roughness).toBeCloseTo(0.24, 4);
+    expect(brass.dispersion).toBe(0);
+    expect(glass.transmission).toBeCloseTo(0.94, 4);
+    expect(glass.ior).toBeCloseTo(1.517, 4);
+    expect(glass.dispersion).toBeCloseTo(0.31, 4);
+    expect(flint.ior).toBeCloseTo(1.785, 4);
+    expect(flint.dispersion).toBeCloseTo(0.78, 4);
+    brass.dispose();
+    glass.dispose();
+    flint.dispose();
+  });
+
+  it('configures tabletop studio key light shadows and hidden-by-default shadow receiver floor', () => {
+    const key = new DirectionalLight(0xffffff, 1.5);
+    configureStudioKeyShadow(key, { halfExtent: 4.5, mapSize: 1024 });
+    expect(key.shadow.mapSize.x).toBe(1024);
+    expect(key.shadow.camera.left).toBe(-4.5);
+    expect(key.shadow.camera.right).toBe(4.5);
+
+    const floor = createSoftShadowFloor({ radius: 8, y: -1.5, z: 0.4, opacity: 0.34 });
+    expect(floor.mesh.visible).toBe(false);
+    expect(floor.mesh.receiveShadow).toBe(true);
+    expect(floor.mesh.position.y).toBeCloseTo(-1.5, 5);
+    expect(floor.mesh.position.z).toBeCloseTo(0.4, 5);
+    floor.dispose();
   });
 });

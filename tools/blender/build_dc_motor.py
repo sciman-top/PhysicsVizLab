@@ -29,7 +29,7 @@ from mathutils import Matrix, Vector
 
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT_DIR = ROOT / "assets" / "models" / "candidates" / "dc-motor-3d"
+OUT_DIR = ROOT / "assets" / "models" / "dc-motor"
 BLEND_PATH = OUT_DIR / "dc-motor.blend"
 GLB_PATH = OUT_DIR / "dc-motor.glb"
 SOURCE_PATH = OUT_DIR / "dc-motor.source.json"
@@ -843,18 +843,8 @@ def build_dc_motor() -> None:
         export_texcoords=True,
         export_normals=True,
         export_materials="EXPORT",
-        export_image_format="AUTO",
+        export_image_format="WEBP",
         export_copyright=asset_copyright,
-    )
-    import sys as _sys
-    if str(Path(__file__).resolve().parent) not in _sys.path:
-        _sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from gltf_xmp_helper import inject_glb_xmp_metadata
-    inject_glb_xmp_metadata(
-        GLB_PATH,
-        attribution,
-        title="PhysicsVizLab — 直流电动机 3D 教学模型",
-        description="Junior-high physics DC motor 3D parametric apparatus with commutator, carbon brushes, and integrated power-supply nameplate.",
     )
 
     brush_term_x = BRUSH_HOLDER_OUTER_X + 0.34
@@ -867,8 +857,8 @@ def build_dc_motor() -> None:
             "assets/nameplates/dc-motor-power-front.png",
             "assets/nameplates/dc-motor-power-front-orm.png",
         ],
-        "glb": "assets/models/candidates/dc-motor-3d/dc-motor.glb",
-        "blend": "assets/models/candidates/dc-motor-3d/dc-motor.blend",
+        "glb": "assets/models/dc-motor/dc-motor.glb",
+        "blend": "assets/models/dc-motor/dc-motor.blend",
         "blenderVersion": ".".join(str(x) for x in bpy.app.version),
         "coordinateSystem": "threejs-y-up (X=right, Y=up, Z=front)",
         "coilRadius": COIL_RADIUS,

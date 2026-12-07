@@ -1,13 +1,6 @@
-import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
-import {
-  SCENE_LABELS,
-  dcMotorManifest,
-  jouleManifest,
-  rheostatManifest,
-  type SceneCatalogMeta,
-  type SceneId,
-  type SceneManifest,
-} from './manifest';
+import type { ComponentType, LazyExoticComponent } from 'react';
+import { buildSceneRegistry } from 'virtual:pvl-scenes';
+import type { SceneCatalogMeta, SceneId } from './manifest';
 
 export type RegisteredScene = {
   id: SceneId;
@@ -17,8 +10,6 @@ export type RegisteredScene = {
   catalog: SceneCatalogMeta;
   /** Whether the scene fills the full viewport below the unified topbar. */
   immersive: boolean;
-  /** Whether the scene exposes standard classroom mode / studio tools in the shell. */
-  supportsShellTools: boolean;
   Component: LazyExoticComponent<ComponentType>;
 };
 
@@ -26,71 +17,11 @@ export const ONLY_SCENE_BUILD: SceneId | null = typeof __PVL_ONLY_SCENE__ !== 'u
   ? (__PVL_ONLY_SCENE__ as SceneId)
   : null;
 
-function catalogOf(manifest: SceneManifest): SceneCatalogMeta {
-  return manifest.catalog ?? {
-    topic: 'general',
-    topicLabel: '物理',
-    chapter: manifest.grade,
-    summary: manifest.title,
-    tags: [],
-    renderEngine: '2d',
-  };
-}
-
 /**
- * Compile-time tree-shakeable scene registry (ADR-043 / ADR-044).
- *
- * `vite.offline.config.ts` defines `__PVL_ONLY_SCENE__` as a static literal so
- * Rolldown eliminates unused scene imports (including the entire `three`
- * runtime and `rheostat-v3.glb`) when building standalone 2D/2.5D offline HTML
- * deliverables.
+ * Compile-time tree-shakeable scene registry auto-discovered from
+ * `scenes/<topic>/<slug>/scene.json` via `virtual:pvl-scenes` (ADR-056 / P1-4).
  */
-function buildRegistry(): RegisteredScene[] {
-  const entries: RegisteredScene[] = [];
-
-  if (ONLY_SCENE_BUILD === null || ONLY_SCENE_BUILD === 'rheostat') {
-    entries.push({
-      id: 'rheostat',
-      label: SCENE_LABELS.rheostat,
-      title: rheostatManifest.title,
-      grade: rheostatManifest.grade,
-      catalog: catalogOf(rheostatManifest),
-      immersive: true,
-      supportsShellTools: false,
-      Component: lazy(() => import('./RheostatLesson').then((m) => ({ default: m.RheostatLesson }))),
-    });
-  }
-
-  if (ONLY_SCENE_BUILD === null || ONLY_SCENE_BUILD === 'joule') {
-    entries.push({
-      id: 'joule',
-      label: SCENE_LABELS.joule,
-      title: jouleManifest.title,
-      grade: jouleManifest.grade,
-      catalog: catalogOf(jouleManifest),
-      immersive: false,
-      supportsShellTools: true,
-      Component: lazy(() => import('./JouleLesson').then((m) => ({ default: m.JouleLesson }))),
-    });
-  }
-
-  if (ONLY_SCENE_BUILD === null || ONLY_SCENE_BUILD === 'dc-motor') {
-    entries.push({
-      id: 'dc-motor',
-      label: SCENE_LABELS['dc-motor'],
-      title: dcMotorManifest.title,
-      grade: dcMotorManifest.grade,
-      catalog: catalogOf(dcMotorManifest),
-      immersive: false,
-      supportsShellTools: true,
-      Component: lazy(() => import('./MotorLesson').then((m) => ({ default: m.MotorLesson }))),
-    });
-  }
-
-  return entries;
-}
-
-export const SCENE_REGISTRY: readonly RegisteredScene[] = buildRegistry();
+export const SCENE_REGISTRY: readonly RegisteredScene[] = buildSceneRegistry(ONLY_SCENE_BUILD);
 
 export const AVAILABLE_SCENE_IDS: readonly SceneId[] = SCENE_REGISTRY.map((entry) => entry.id);
 

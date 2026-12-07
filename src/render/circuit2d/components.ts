@@ -7,6 +7,8 @@
  * can reuse identical industrial visual craft without breaking dependency layers.
  */
 
+import { canvasFont } from '../../design/tokens';
+
 export function drawBrassLug(ctx: CanvasRenderingContext2D, lx: number, ly: number, s: number): void {
   ctx.save();
   const r = 4.6 * s;
@@ -225,14 +227,14 @@ export function drawRealisticBattery(ctx: CanvasRenderingContext2D, bx: number, 
     ctx.fillRect(cellX + 48, -5, 4, 10);
 
     ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+    ctx.font = canvasFont(10, 700);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('1.5V AA', cellX + 18, 0.5);
   }
 
   ctx.fillStyle = '#cbd5e1';
-  ctx.font = 'bold 15px sans-serif';
+  ctx.font = canvasFont(15, 700);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('−', -59, -12);

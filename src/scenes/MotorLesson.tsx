@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
-import { MotorCanvas } from '../render/MotorCanvas';
+import { useRef, useState } from 'react';
+import { type MotorMode } from '../domain/dc-motor';
 import { Motor3DCanvas, type MotorStepRequest } from '../render/Motor3DCanvas';
-import { evaluateMotor, type MotorMode } from '../domain/dc-motor';
+import { useWatermark } from '../render/Watermark';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
-import { useTeachingClock } from '../runtime/useTeachingClock';
-import { StageFrame } from '../ui/StageFrame';
+import {
+  readMergedUrlParams,
+  readUrlBoolean,
+  readUrlEnum,
+  readUrlNumber,
+} from '../runtime/urlPresets';
+import { LessonControlBar, useQualityMode } from '../ui/LessonControlBar';
 import { LessonNotesModal } from '../ui/LessonNotesModal';
 import { Var, Vec } from '../ui/PhysMath';
-import { useWatermark } from '../render/Watermark';
-import { dcMotorManifest, MOTOR_DURATION_SECONDS, SHOT_SPECS } from './manifest';
+import { StageFrame } from '../ui/StageFrame';
+import { useLessonShortcuts } from '../ui/useLessonShortcuts';
 
 const MODE_LABELS: Record<MotorMode, string> = {
   basic: '无换向器',
@@ -23,17 +28,23 @@ const MODE_TITLES: Record<MotorMode, string> = {
   commutator: '有换向器：两个铜半环与电刷配合实现周期性自动换向与持续转动',
 };
 
-function StandaloneMotorLesson() {
-  const setup = SHOT_SPECS['dc-motor'].setup;
+const MOTOR_MODES = ['basic', 'manual_swap', 'commutator'] as const;
+
+export function MotorLesson() {
+  const urlParams = readMergedUrlParams();
+  const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
+  const watermark = useWatermark();
   const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(0.35);
-  const [mode, setMode] = useState<MotorMode>((setup.mode as MotorMode | undefined) ?? 'commutator');
-  const [reverseMagnetic, setReverseMagnetic] = useState(setup.reverseMagnetic === true);
-  const [reversePower, setReversePower] = useState(setup.reversePower === true);
-  const [showB, setShowB] = useState(false);
-  const [showI, setShowI] = useState(setup.showI !== false);
-  const [showF, setShowF] = useState(setup.showF !== false);
-  const [translucent, setTranslucent] = useState(false);
+  const [speed, setSpeed] = useState(() => readUrlNumber(urlParams, 'speed', 0.35, { min: 0.05, max: 2.5, step: 0.05 }));
+  const [mode, setMode] = useState<MotorMode>(() => readUrlEnum(urlParams, 'mode', MOTOR_MODES, 'commutator'));
+  const [reverseMagnetic, setReverseMagnetic] = useState(() => readUrlBoolean(urlParams, 'revB', false));
+  const [reversePower, setReversePower] = useState(() => readUrlBoolean(urlParams, 'revI', false));
+  const [showB, setShowB] = useState(() => readUrlBoolean(urlParams, 'B', false));
+  const [showI, setShowI] = useState(() => readUrlBoolean(urlParams, 'I', true));
+  const [showF, setShowF] = useState(() => readUrlBoolean(urlParams, 'F', true));
+  const [translucent, setTranslucent] = useState(() => readUrlBoolean(urlParams, 'xray', false));
+  const { qualityMode, setActiveTier, cycleQualityMode, qualityLabel } = useQualityMode('auto');
+  const [phaseHint, setPhaseHint] = useState('换向器通电 · 安培力矩驱动持续转动');
   const [showNotes, setShowNotes] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [stepRequest, setStepRequest] = useState<MotorStepRequest | null>(null);
@@ -57,30 +68,58 @@ function StandaloneMotorLesson() {
     setResetSignal((n) => n + 1);
   };
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (showNotes) return;
-      const target = event.target as HTMLElement | null;
-      if (target && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(target.tagName)) return;
-      if (event.code === 'Space') {
-        event.preventDefault();
-        setPlaying((v) => !v);
-      } else if (event.code === 'ArrowRight') {
-        event.preventDefault();
-        stepByDirection(1);
-      } else if (event.code === 'ArrowLeft') {
-        event.preventDefault();
-        stepByDirection(-1);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showNotes]);
+  useLessonShortcuts({
+    disabled: showNotes,
+    onTogglePlay: () => setPlaying((v) => !v),
+    onStepForward: () => stepByDirection(1),
+    onStepBackward: () => stepByDirection(-1),
+  });
+
+  useStageMetrics('dc-motor', {
+    mode,
+    playing,
+    speed,
+    reverse_magnetic: reverseMagnetic,
+    reverse_power: reversePower,
+    show_b: showB,
+    show_i: showI,
+    show_f: showF,
+  });
+
+  useSceneDirector('dc-motor', {
+    getState: () => ({
+      mode,
+      playing,
+      speed,
+      reverseMagnetic,
+      reversePower,
+      showB,
+      showI,
+      showF,
+      translucent,
+    }),
+    applyState: (patch) => {
+      if (typeof patch.mode === 'string') setMode(patch.mode as MotorMode);
+      if (typeof patch.playing === 'boolean') setPlaying(patch.playing);
+      if (typeof patch.speed === 'number') setSpeed(patch.speed);
+      if (typeof patch.reverseMagnetic === 'boolean') setReverseMagnetic(patch.reverseMagnetic);
+      if (typeof patch.reversePower === 'boolean') setReversePower(patch.reversePower);
+      if (typeof patch.showB === 'boolean') setShowB(patch.showB);
+      if (typeof patch.showI === 'boolean') setShowI(patch.showI);
+      if (typeof patch.showF === 'boolean') setShowF(patch.showF);
+      if (typeof patch.translucent === 'boolean') setTranslucent(patch.translucent);
+    },
+    reset,
+    togglePlay: () => setPlaying((v) => !v),
+    stepClock: (delta) => stepByDirection(delta >= 0 ? 1 : -1),
+    setNormalizedProgress: () => {},
+    getReadyStatus: () => ({ ready: true, detail: `dc-motor-3d-${mode}` }),
+  });
 
   return (
     <article className="lesson-page standalone-lesson">
       <section className="lesson-grid motor-layout">
-        <StageFrame watermark>
+        <StageFrame watermark={isStandalone || watermark.visible}>
           <div className="motor-stage">
             <Motor3DCanvas
               mode={mode}
@@ -94,23 +133,52 @@ function StandaloneMotorLesson() {
               speed={speed}
               resetSignal={resetSignal}
               stepRequest={stepRequest}
+              qualityMode={qualityMode}
+              onQualityTierChange={setActiveTier}
+              onPhaseHintChange={setPhaseHint}
             />
-            {mode === 'manual_swap' && (
+            <div
+              data-testid="motor-phase-hint"
+              style={{
+                position: 'absolute',
+                top: 16,
+                left: 18,
+                padding: '7px 14px',
+                borderRadius: 999,
+                background: 'rgba(8, 17, 30, 0.78)',
+                border: '1px solid rgba(148, 163, 184, 0.28)',
+                color: '#f1f5f9',
+                fontSize: 'clamp(13px, 1.0vw, 15px)',
+                fontWeight: 600,
+                letterSpacing: '0.01em',
+                pointerEvents: 'none',
+                backdropFilter: 'blur(6px)',
+              }}
+            >
+              {phaseHint}
+            </div>
+            {mode === 'manual_swap' ? (
               <div className="stage-boundary-hint" data-testid="motor-swap-hint">
                 人工换接的自动示意（越过平衡位置时自动演示对调导线）
+              </div>
+            ) : (
+              <div className="stage-boundary-hint" data-testid="motor-boundary-hint">
+                单匝等效线圈示意 · 拖拽旋转 3D 视角 · 双击回正
               </div>
             )}
           </div>
         </StageFrame>
 
-        <section className="standalone-bar motor-bar-2row" aria-label="动画控制">
+        <LessonControlBar className="standalone-bar motor-bar">
           <div className="motor-bar-row">
             <div className="standalone-group">
               <button type="button" className="primary-action" onClick={() => setPlaying((v) => !v)}>
                 {playing ? '暂停' : '运行'}
               </button>
-              <button type="button" className="secondary-action" onClick={reset}>复位</button>
-              <button type="button" className="secondary-action" onClick={() => stepByDirection(-1)} title="向后角度定位至上一个 15° 关键位并暂停（非物理时间倒放，←）">
+              <button type="button" className="secondary-action" onClick={reset}>
+                复位
+              </button>
+              <button type="button" className="secondary-action" onClick={() => stepByDirection(-1)} title="向后角度定位至上一个 15° 关键位并暂停（←）">
                 步退
               </button>
               <button type="button" className="secondary-action" onClick={() => stepByDirection(1)} title="向前角度定位至下一个 15° 关键位并暂停（→）">
@@ -180,6 +248,14 @@ function StandaloneMotorLesson() {
               </button>
               <button
                 type="button"
+                className="choice"
+                onClick={cycleQualityMode}
+                title="切换画质档位（高画质开启实时软阴影，自动档保护教室核显）"
+              >
+                {qualityLabel}
+              </button>
+              <button
+                type="button"
                 className="standalone-info-btn"
                 aria-haspopup="dialog"
                 aria-expanded={showNotes}
@@ -189,7 +265,7 @@ function StandaloneMotorLesson() {
               </button>
             </div>
           </div>
-        </section>
+        </LessonControlBar>
       </section>
 
       <LessonNotesModal
@@ -236,213 +312,6 @@ function StandaloneMotorLesson() {
           </ul>
         </div>
       </LessonNotesModal>
-    </article>
-  );
-}
-
-export function MotorLesson() {
-  const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
-  if (isStandalone) return <StandaloneMotorLesson />;
-  return <WorkbenchMotorLesson />;
-}
-
-function WorkbenchMotorLesson() {
-  // Transport now comes from the shared teaching clock. The previous local
-  // `setInterval(50ms)` + `+0.05 * speed` loop made the reached teaching
-  // instant depend on timer drift, so the same wall-clock second produced
-  // different `t` (and therefore different θ/ω) on a loaded machine.
-  const setup = SHOT_SPECS['dc-motor'].setup;
-  const clock = useTeachingClock({
-    durationSeconds: MOTOR_DURATION_SECONDS,
-    initialTimeSeconds: typeof setup.timeSeconds === 'number' ? setup.timeSeconds : 0,
-  });
-  const [mode, setMode] = useState<MotorMode>((setup.mode as MotorMode | undefined) ?? 'commutator');
-  const [reverseMagnetic, setReverseMagnetic] = useState(setup.reverseMagnetic === true);
-  const [reversePower, setReversePower] = useState(setup.reversePower === true);
-  const [manualSwap, setManualSwap] = useState(setup.manualSwap === true);
-  const [showB, setShowB] = useState(false);
-  const [showI, setShowI] = useState(setup.showI !== false);
-  const [showF, setShowF] = useState(setup.showF !== false);
-  const watermark = useWatermark();
-  // Same model call the canvas makes; the metrics are the model's own outputs,
-  // so an assert can never disagree with the picture it is judging.
-  const motorState = evaluateMotor({
-    timeSeconds: clock.state.t,
-    mode,
-    reverseMagnetic,
-    reversePower,
-    manualSwap,
-  });
-  useStageMetrics('dc-motor', {
-    time_seconds: motorState.timeSeconds,
-    mode: motorState.mode,
-    theta: motorState.theta,
-    omega: motorState.omega,
-    current_direction: motorState.currentDirection,
-    torque: motorState.torque,
-  });
-
-  const reset = () => {
-    clock.reset();
-    setManualSwap(false);
-  };
-
-  /** Changing the physical setup rewinds the timeline, as before. */
-  const changeSetup = (apply: () => void) => {
-    apply();
-    clock.reset();
-  };
-
-  useSceneDirector('dc-motor', {
-    getState: () => ({
-      timeSeconds: clock.state.t,
-      mode,
-      reverseMagnetic,
-      reversePower,
-      manualSwap,
-      showB,
-      showI,
-      showF,
-    }),
-    applyState: (patch) => {
-      const nextMode = (patch.mode as MotorMode | undefined) ?? mode;
-      if (patch.mode !== undefined) {
-        setMode(nextMode);
-        if (nextMode !== 'manual_swap') setManualSwap(false);
-      }
-      if (patch.manualSwap !== undefined) {
-        if (patch.manualSwap === true && nextMode !== 'manual_swap') {
-          throw new Error('Declared manualSwap=true cannot be applied outside mode "manual_swap"');
-        }
-        setManualSwap(Boolean(patch.manualSwap));
-      }
-      if (patch.showB !== undefined) setShowB(Boolean(patch.showB));
-      if (patch.showI !== undefined) setShowI(Boolean(patch.showI));
-      if (patch.showF !== undefined) setShowF(Boolean(patch.showF));
-      if (patch.reverseMagnetic !== undefined) setReverseMagnetic(Boolean(patch.reverseMagnetic));
-      if (patch.reversePower !== undefined) setReversePower(Boolean(patch.reversePower));
-      if (typeof patch.timeSeconds === 'number') {
-        clock.seek(patch.timeSeconds);
-      } else if (
-        patch.mode !== undefined
-        || patch.reverseMagnetic !== undefined
-        || patch.reversePower !== undefined
-      ) {
-        clock.reset();
-      }
-    },
-    reset,
-    setNormalizedProgress: (progress) => {
-      clock.seek(progress * MOTOR_DURATION_SECONDS);
-    },
-    getReadyStatus: () => ({ ready: true, detail: 'canvas2d-ready' }),
-    togglePlay: () => clock.toggle(),
-    stepClock: (deltaSeconds) => clock.step(deltaSeconds),
-  });
-
-  return (
-    <article className="lesson-page">
-      <header className="lesson-hero">
-        <div>
-          <p className="eyebrow">初中物理 · 电动机</p>
-          <h1>{dcMotorManifest.title}</h1>
-          <p>用同一套状态观察磁场 B、电流 I、安培力 F 与转动方向，再比较自动换向和手动换接。</p>
-        </div>
-        <div className="hero-question">
-          <span>本课核心问题</span>
-          <strong>为什么线圈能连续转动？改变磁场或电源方向后，转向会怎样变化？</strong>
-        </div>
-      </header>
-
-      <section className="lesson-grid motor-layout">
-        <StageFrame watermark={watermark.visible}>
-          <div className="motor-stage">
-            <MotorCanvas
-              timeSeconds={clock.state.t}
-              mode={mode}
-              reverseMagnetic={reverseMagnetic}
-              reversePower={reversePower}
-              manualSwap={manualSwap}
-              showB={showB}
-              showI={showI}
-              showF={showF}
-            />
-          </div>
-        </StageFrame>
-
-        <aside className="control-card" aria-labelledby="motor-controls-title">
-          <p className="eyebrow">工作台</p>
-          <h2 id="motor-controls-title">拆开观察 B / I / F</h2>
-          <div className="motor-actions">
-            <button type="button" className="primary-action" onClick={clock.toggle}>{clock.state.playing ? '暂停' : '运行'}</button>
-            <button type="button" className="secondary-action" onClick={() => clock.step(0.25)}>单步 +0.25 s</button>
-            <button type="button" className="secondary-action" onClick={reset}>复位</button>
-          </div>
-
-          <label className="field range-field">
-            <span>教学时间 <output>{clock.state.t.toFixed(2)} s</output></span>
-            <input
-              aria-label="电动机教学时间"
-              type="range"
-              min="0"
-              max={MOTOR_DURATION_SECONDS}
-              step="0.01"
-              value={clock.state.t}
-              onChange={(event) => clock.seek(Number(event.target.value))}
-            />
-          </label>
-          <label className="field">
-            <span>播放速度</span>
-            <select aria-label="电动机播放速度" value={clock.state.speed} onChange={(event) => clock.setSpeed(Number(event.target.value))}>
-              <option value="0.5">0.5×</option>
-              <option value="1">1×</option>
-              <option value="2">2×</option>
-            </select>
-          </label>
-
-          <fieldset className="motor-fieldset">
-            <legend>换向模式</legend>
-            <div className="choice-row">
-              {(Object.keys(MODE_LABELS) as MotorMode[]).map((value) => (
-                <button key={value} type="button" className={mode === value ? 'choice selected' : 'choice'} aria-pressed={mode === value} onClick={() => changeSetup(() => { setMode(value); setManualSwap(false); })}>
-                  {MODE_LABELS[value]}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          {mode === 'manual_swap' && (
-            <button type="button" className="manual-swap" onClick={() => setManualSwap((value) => !value)} aria-pressed={manualSwap}>
-              {manualSwap ? '已换接：恢复原电流方向' : '手动换接：改变电流方向'}
-            </button>
-          )}
-
-          <div className="motor-toggle-grid">
-            <label><input type="checkbox" checked={showB} onChange={(event) => setShowB(event.target.checked)} />显示 B</label>
-            <label><input type="checkbox" checked={showI} onChange={(event) => setShowI(event.target.checked)} />显示 I</label>
-            <label><input type="checkbox" checked={showF} onChange={(event) => setShowF(event.target.checked)} />显示 F</label>
-          </div>
-          <div className="motor-toggle-grid">
-            <label><input type="checkbox" checked={reverseMagnetic} onChange={(event) => changeSetup(() => setReverseMagnetic(event.target.checked))} />反转磁极</label>
-            <label><input type="checkbox" checked={reversePower} onChange={(event) => changeSetup(() => setReversePower(event.target.checked))} />反转电源</label>
-          </div>
-
-          <details className="assumption-note" open>
-            <summary>模型边界</summary>
-            {dcMotorManifest.assumptions.map((item) => (
-              <p key={item}>{item}</p>
-            ))}
-            {dcMotorManifest.nonInferences.map((item) => (
-              <p key={item}>{item}</p>
-            ))}
-          </details>
-        </aside>
-      </section>
-
-      <footer className="lesson-footer">
-        当前模式：{MODE_LABELS[mode]} · {reverseMagnetic ? '磁场反向' : '磁场正常'} · {reversePower ? '电源反向' : '电源正常'}
-        <span>关键帧与媒体统一由 storyboard 制作链生成。</span>
-      </footer>
     </article>
   );
 }

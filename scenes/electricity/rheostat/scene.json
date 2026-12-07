@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "id": "electricity.rheostat",
   "title": "滑动变阻器：看见电流可走的路径",
   "grade": "初中",
@@ -36,7 +36,7 @@
     }
   ],
   "assumptions": [
-    "双轨说明：媒体制作轨使用本清单声明的 assets/models/rheostat.glb；独立课堂 V3 单课（ADR-042）使用 assets/models/candidates/rheostat-v3/rheostat-v3.glb，采用 22 匝连续调阻教学近似与 3.0 V / 8.33 Ω 定值小灯泡串联电路及定性亮度编码（非热标定起辉模型）",
+    "使用 assets/models/rheostat/rheostat.glb 连续整杆 3D 教具，采用 22 匝连续调阻教学近似与 3.0 V / 8.33 Ω 定值小灯泡串联电路及定性亮度编码（非热标定起辉模型）",
     "电阻丝沿轴向均匀密绕且线电阻率均匀",
     "忽略接触电阻、温度变化与金属杆电阻的主要影响",
     "六种端子对按单一串联回路处理；额外外部跳线造成的并联拓扑不在首发六接法内",
@@ -57,12 +57,13 @@
   "assets": [
     {
       "id": "rheostatModel",
-      "uri": "assets/models/rheostat.glb",
+      "uri": "assets/models/rheostat/rheostat.glb",
       "type": "model/gltf-binary",
-      "sha256": "9b8dd8092ab243cb8d26e060cece4018b2f8f2346cf0414ef08df1f8940c825c",
-      "sizeBytes": 500324
+      "sha256": "f1af8ec86f39413b58bdd28ddccddefd31d26e8e2210873967233cc242ebc085",
+      "sizeBytes": 828852
     }
   ],
+  "modelSpec": "assets/models/rheostat/rheostat.source.json",
   "pedagogicalQuestions": [
     "电阻丝为什么不是一排正面竖线？",
     "滑片向右移动时，为什么不同接法的阻值变化不同？",
@@ -75,11 +76,16 @@
   "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md); reference photos under references/ are read-only and not redistributable",
   "version": "0.2.0",
   "catalog": {
+    "order": 1,
     "topic": "electricity",
     "topicLabel": "电学",
+    "label": "滑动变阻器",
     "chapter": "欧姆定律与变阻器",
     "summary": "3D 交互演示滑动变阻器的结构、组装、电流路径、阻值变化与一上一下四种有效接法。",
     "tags": ["变阻器", "电阻", "电路", "一上一下", "3D"],
-    "renderEngine": "3d"
+    "renderEngine": "3d",
+    "immersive": true,
+    "entry": "./RheostatLesson",
+    "exportName": "RheostatLesson"
   }
 }

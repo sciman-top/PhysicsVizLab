@@ -1024,6 +1024,36 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
 .classroom-shell.controls-collapsed .control-card {
   display: none;
 }
+
+.classroom-shell .standalone-lesson .joule-layout,
+.classroom-shell .standalone-lesson .motor-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.classroom-shell .standalone-lesson .stage-frame {
+  flex-shrink: 0;
+  width: min(100%, calc((100vh - 156px) * 16 / 9));
+  max-height: calc(100vh - 156px);
+  aspect-ratio: 16 / 9;
+  margin: 0 auto;
+  border-radius: 14px;
+}
+
+.classroom-shell .standalone-lesson .motor-layout .stage-frame {
+  width: min(100%, calc((100vh - clamp(188px, 21vh, 224px)) * 16 / 9));
+  max-height: calc(100vh - clamp(188px, 21vh, 224px));
+}
+
+.classroom-shell.controls-collapsed .standalone-lesson .standalone-bar {
+  display: none;
+}
+
 .app-shell.immersive-shell {
   height: 100vh;
   overflow: hidden;
@@ -1423,7 +1453,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
 }
 
 .standalone-shell.embedded-shell .standalone-bar {
-  width: min(100%, calc((100vh - 80px) * 16 / 9));
+  width: min(calc(100% - 16px), 1240px);
+  padding: 6px 10px;
 }
 
 .standalone-group {
@@ -1446,10 +1477,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
 .standalone-group .primary-action,
 .standalone-group .secondary-action {
   width: auto;
-  min-width: clamp(60px, 5vw, 82px);
+  min-width: clamp(54px, 4.6vw, 78px);
   height: clamp(34px, 3.6vh, 42px);
   margin: 0;
-  padding: 0 clamp(12px, 1.1vw, 18px);
+  padding: 0 clamp(10px, 0.9vw, 16px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1492,7 +1523,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
 }
 
 .standalone-range input[type="range"] {
-  width: clamp(104px, 11vw, 185px);
+  width: clamp(84px, 8.8vw, 168px);
   height: 36px;
   min-height: 36px;
   accent-color: var(--accent);
@@ -1931,8 +1962,9 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .motor-stage .stage-boundary-hint {
-  top: 12px;
-  bottom: auto;
+  top: auto;
+  bottom: 12px;
+  left: 14px;
 }
 
 .stage-boundary-hint.rheostat-path-hint {
@@ -1942,4 +1974,98 @@ input[type="range"]::-moz-range-thumb {
   transform: translateX(-50%);
   max-width: min(88%, 760px);
   text-align: center;
+}
+
+.data-recorder-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(3, 8, 18, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.data-recorder-modal {
+  width: min(780px, 100%);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #0b1628;
+  color: #e2e8f0;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.data-recorder-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.data-recorder-header h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: #f8fafc;
+}
+
+.data-recorder-header p {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+.data-recorder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.data-recorder-feedback {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(14, 165, 233, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+  font-size: 0.86rem;
+}
+
+.data-recorder-table-wrap {
+  overflow: auto;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+}
+
+.data-recorder-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.data-recorder-table th,
+.data-recorder-table td {
+  padding: 9px 12px;
+  text-align: left;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  white-space: nowrap;
+}
+
+.data-recorder-table th {
+  background: rgba(15, 29, 51, 0.95);
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.data-recorder-empty {
+  margin: 8px 0;
+  color: #94a3b8;
+  font-size: 0.9rem;
 }

@@ -19,7 +19,7 @@
   ],
   "properties": {
     "schemaVersion": {
-      "const": "1.1"
+      "enum": ["1.1", "1.2"]
     },
     "id": {
       "type": "string",
@@ -210,11 +210,20 @@
       "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$",
       "description": "场景内容版本（semver），独立于 schemaVersion"
     },
+    "modelSpec": {
+      "type": "string",
+      "description": "3D 教具结构与稳定节点合同相对路径（如 assets/models/rheostat/rheostat.source.json）",
+      "pattern": "^[A-Za-z0-9_\\-.][A-Za-z0-9_\\-./]*$"
+    },
     "catalog": {
       "type": "object",
-      "description": "合集与离线目录页使用的分组、检索与渲染引擎元数据（可选，向后兼容 v1.1）。",
+      "description": "合集、目录页与自动发现注册表使用的分组、排序与入口元数据。",
       "additionalProperties": false,
       "properties": {
+        "order": {
+          "type": "integer",
+          "minimum": 1
+        },
         "topic": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]+$"
@@ -244,6 +253,17 @@
         },
         "renderEngine": {
           "enum": ["2d", "2.5d", "3d"]
+        },
+        "immersive": {
+          "type": "boolean"
+        },
+        "entry": {
+          "type": "string",
+          "pattern": "^\\./[A-Za-z0-9_/-]+$"
+        },
+        "exportName": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]+$"
         }
       }
     }

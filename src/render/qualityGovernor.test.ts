@@ -82,4 +82,35 @@ describe('qualityGovernor (ADR-050 classroom iGPU protection)', () => {
     expect(gov.getProfile()).toEqual(QUALITY_PROFILES.safe);
     expect(onTierChange).toHaveBeenCalledWith('safe', 'manual');
   });
+
+  it('recovers smoothly back upward after sustained fast frames without exceeding autoStartTier', () => {
+    const changes: Array<[string, string]> = [];
+    const gov = createQualityGovernor({
+      initialMode: 'auto',
+      autoStartTier: 'high',
+      windowSize: 8,
+      slowFrameMs: 24,
+      fastFrameMs: 15,
+      upgradeWindows: 2,
+      onTierChange: (tier, reason) => changes.push([tier, reason]),
+    });
+
+    // Transient slowdown drops high -> balanced
+    for (let i = 0; i < 8; i += 1) gov.recordFrameDuration(32);
+    expect(gov.getTier()).toBe('balanced');
+    expect(gov.getProfile().shadows).toBe(false);
+
+    // One fast window is not enough (hysteresis prevents ping-ponging)
+    for (let i = 0; i < 8; i += 1) gov.recordFrameDuration(11);
+    expect(gov.getTier()).toBe('balanced');
+
+    // Second consecutive fast window restores balanced -> high
+    for (let i = 0; i < 8; i += 1) gov.recordFrameDuration(11);
+    expect(gov.getTier()).toBe('high');
+    expect(gov.getProfile().shadows).toBe(true);
+    expect(changes).toEqual([
+      ['balanced', 'auto-downgrade'],
+      ['high', 'auto-upgrade'],
+    ]);
+  });
 });

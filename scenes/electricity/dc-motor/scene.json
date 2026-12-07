@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "id": "electricity.dc-motor",
   "title": "直流电动机：电流在磁场中受到力",
   "grade": "初中",
@@ -13,7 +13,7 @@
     {"id": "manualSwap", "label": "手动换接", "unit": "boolean", "enum": ["false", "true"], "default": "false"}
   ],
   "assumptions": [
-    "双轨说明：媒体工作台轨使用 2.5D 投影解释视图；独立课堂单课离线版（ADR-045）使用 3D GLB 模型（assets/models/candidates/dc-motor-3d/dc-motor.glb）承载实时连续机电模拟",
+    "使用 3D GLB 模型（assets/models/dc-motor/dc-motor.glb）承载实时连续机电动力学模拟",
     "线圈视为单匝等效线圈，磁场方向在教学范围内保持均匀",
     "电枢电流、安培力与电磁力矩由同一套带符号简化反电动势模型派生，并叠加三模式统一的粘滞阻尼与库仑摩擦",
     "换向缝隙微火花仅为换向时刻的视觉事件示意（模型不含电感暂态）；“换接演示”模式在独立单课中于过平衡位置时自动演示对调导线"
@@ -30,7 +30,16 @@
     "mapping": "同一输入、同一教学时间和同一模式重建同一角度、角速度和方向"
   },
   "randomSeed": 0,
-  "assets": [],
+  "assets": [
+    {
+      "id": "dcMotorModel",
+      "uri": "assets/models/dc-motor/dc-motor.glb",
+      "type": "model/gltf-binary",
+      "sha256": "f61abd4e827c70c4f08276fc2814935c045912c3076e327f879bb572db7ff400",
+      "sizeBytes": 294632
+    }
+  ],
+  "modelSpec": "assets/models/dc-motor/dc-motor.source.json",
   "pedagogicalQuestions": [
     "磁场方向和电流方向同时改变时，安培力方向怎样变化？",
     "为什么无换向器线圈不能持续单向转动？",
@@ -40,11 +49,16 @@
   "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md); legacy HTML under references/ is read-only and not redistributable",
   "version": "0.1.0",
   "catalog": {
+    "order": 3,
     "topic": "electricity",
     "topicLabel": "电学",
+    "label": "直流电动机",
     "chapter": "电与磁",
     "summary": "3D 立体演示通电线圈在磁场中受力转动，自由旋转观察换向器、电刷与 B/I/F 空间关系，对比无换向器、人工换接示意与自动换向器原理。",
     "tags": ["电动机", "安培力", "换向器", "磁场", "3D"],
-    "renderEngine": "3d"
+    "renderEngine": "3d",
+    "immersive": false,
+    "entry": "./MotorLesson",
+    "exportName": "MotorLesson"
   }
 }
