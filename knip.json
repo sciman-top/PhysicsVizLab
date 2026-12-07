@@ -17,6 +17,7 @@
     "tools/models/validate-lab-library.mjs",
     "tools/models/validate-rheostat.mjs",
     "tools/models/validate-rheostat-v3.mjs",
+    "tools/models/verify-blind-watermark.mjs",
     "tools/rebuild-integrity-manifest.mjs",
     "tools/scaffold-scene.mjs",
     "tools/storyboard/animatic.mjs",

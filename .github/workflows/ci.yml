@@ -54,6 +54,9 @@ jobs:
       - name: Validate Blender laboratory asset library & attribution metadata
         run: pnpm validate:lab-library
 
+      - name: Verify blind forensic watermarks on committed nameplate assets
+        run: pnpm verify:watermark
+
       - name: Build multi-file web bundle
         run: pnpm build
 

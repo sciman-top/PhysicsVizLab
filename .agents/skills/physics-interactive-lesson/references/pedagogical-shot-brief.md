@@ -35,3 +35,8 @@
 2. **关键临界点**：`<...>`
 3. **控制变量倍率验证**：`<...>`
 4. **超近景必检视角**：`<接触点 / 刻度 / 铭牌 / 穿模高风险处>`
+
+## 7. 原生署名落位与防抹取证检查（ADR-051）
+- **真源与许可**：作者、版权与盲水印参数一律读取 `src/design/attribution.json`，`scene.json` `license` 标明 `CC BY-NC-SA 4.0`。
+- **防删抹载体**：3D 课走 `assets/nameplates/` Albedo + glTF ORM 双通道激光蚀刻 + 8×8 DCT 频域盲水印；2D 课走预烘焙透明 RGBA PNG 钢印并置于物理主体或抗裁剪中轴位置（禁明文 `fillText`）。
+- **验证闭环**：纳入 `validate:model:*`、`verify:watermark` 与 `verify:attribution` 隐藏 DOM 角标后的 1080p 截图及视觉探针验收。

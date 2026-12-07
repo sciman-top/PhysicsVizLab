@@ -34,6 +34,8 @@
     "cinema:trajectory": "node tools/blender/export-physics-trajectory.mjs",
     "cinema:render": "node tools/blender/run-cinema-shot.mjs",
     "verify:lesson:rheostat": "node tools/models/validate-rheostat-v3.mjs && tsc -b && node tools/media/build-offline-html.mjs --matrix && node tools/media/build-catalog-pack.mjs && node tools/lookdev/capture-v3-modes.mjs",
+    "nameplates:build": "python tools/models/render-nameplates.py",
+    "verify:watermark": "node tools/models/verify-blind-watermark.mjs",
     "verify:attribution": "node tools/media/verify-attribution.mjs",
     "integrity:rebuild": "node tools/rebuild-integrity-manifest.mjs",
     "verify:integrity": "node tools/rebuild-integrity-manifest.mjs --check",

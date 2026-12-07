@@ -75,7 +75,10 @@ description: >-
 
 严格遵守 **ADR-045** 与教室后排可读性规范：
 - **大字号、教室一体机触控与极简克制红线**：单屏主读数 ≥ `36 px` 粗体、四格核心读数 ≥ `26 px` 粗体、3D 标注 ≥ `22 px` 粗体；控制栏字号统一采用响应式 `clamp(...)`，并在 `1920×1080` 与 `1280×720` 下保持独立 `.html` 与 `index.html` 嵌入页一致；一体机触控容错底线：**按钮 `min-height ≥ 38–42 px` + `touch-action: manipulation`、所有滑条宽轨 + `24×24 px` 拇指 + `touch-action: pan-x`、勾选框 `18×18 px` 整行热区、3D/2D 拖拽画布 `touch-action: none`**；**宁少勿多**——无真实声学教学需求不加喇叭/音效按钮，支持鼠标自由旋转的 3D 画布不加冗余“视角”切换，去掉装饰性 Emoji 与重复提示词，空间完全让给物理主体；
-- **开源友好双层署名与双层许可规范（ADR-051 硬红线）**：严禁破坏开源可读性、教学科学性或离线可复现性的混淆锁死、反调试、自愈 DOM 或静默物理逻辑耦合；统一采用**必需主体原生署名 + 克制常驻角标 + 随包元信息**方案——3D 教具经 `tools/models/render-nameplates.py` 生成受版本控制的 `assets/nameplates/` 纹理并直接融入必需主体 PBR 材质（禁止仅挂在默认不可见角度或可单独删除的松散薄片上；建模脚本缺失源图必须 fail-closed 报错；同步写入 glTF `asset.copyright` 并纳入 `source.json` 与 `validate:model:*` 门禁）；2D 视图在主画布帧缓冲内以诚实明文绘制异侧落款（不用会被打包器常量折叠的 `String.fromCharCode` 假隐藏）；右下角保留统一响应字号（`clamp(13px, 0.95vw, 17px)` + 轻量半透明底衬）的作者角标；构建期注入 `<title>`、`<meta name="author|copyright|license">`（零外链）并在 `LessonNotesModal` 附双层许可说明（代码 `MIT` / 原创内容与 3D 资产 `CC BY-NC-SA 4.0`）；
+- **开源友好双层署名与抗抹取证规范（ADR-051 硬红线，严格遵循 CC 4.0 第 2(a)(5)(B) 条非限制性原则）**：严禁破坏开源可读性、教学科学性或离线可复现性的混淆锁死、反调试、DRM 或删水印自毁逻辑；所有作者/版权/许可与取证参数统一从 **`src/design/attribution.json`**（单一真源）读取，采用**“物理原生双通道 + 预烘焙 2D 钢印 + 频域盲水印 + 克制常驻角标 + 随包元信息”**五位一体方案：
+  1. **3D 教具**：经 `corepack pnpm nameplates:build`（`tools/models/render-nameplates.py`）生成受版本控制的 `assets/nameplates/` Albedo 与配对 glTF 2.0 ORM 双通道激光蚀刻贴图（`G=Roughness, B=Metallic, Non-Color`），自动嵌入 8×8 DCT 中频差分盲水印与 UTF-8 PNG `iTXt` 版权头，并直接融入默认视角无遮挡的必需主体 PBR 材质（建模脚本缺失源图必须 fail-closed 报错；同步写入 glTF `asset.copyright` 并纳入 `validate:model:*` 强校验）；
+  2. **2D 视图**：严禁仅用易被 HTML 文本 `Ctrl+H` 一锅端清空的明文 `ctx.fillText`；统一在 `render-nameplates.py` 预烘焙透明 RGBA 金属钢印/铭牌 PNG 并静态导入内联为 Base64 像素，落位优先融合于物理本体（如导体壁）或抗裁剪核心中轴（如四格正中十字交汇处），避免落于边缘留白区；
+  3. **外挂角标与随包许可**：右下角保留统一响应字号（`clamp(13px, 0.95vw, 17px)` + 轻量半透明底衬）的作者角标；构建期注入 `<title>`、`<meta name="author|copyright|license">`、精简 SPDX `<script>` 版权头与 `#pvl-license-bundle`（零外链），并在 `LessonNotesModal` 附双层许可说明（代码 `MIT` / 原创内容与 3D 资产 `CC BY-NC-SA 4.0`）；
 - **固定导航位与全链路防误选拖动**：顶部公共模式标签须固定左对齐、模式专属工具与最右侧常驻按钮（如 `原理说明`）固定右对齐，确保切换任意模式公共标签 **0 px 位移**；合集目录壳、单课根容器与 Canvas 必须默认全链路 `user-select: none`、拦截 `dragstart` 并在画布 `pointerdown` 时清除选区（仅搜索框与说明弹窗正文保留 `user-select: text`），彻底杜绝“鼠标拖动变拖选网页文字”；
 - **构图、观察辅助与关键态步进**：初始默认正中摆正视角；点击部件标签执行原地高亮脉冲，不强行放大或拉偏相机；3D 标牌与辅助线一律 `depthTest: true` 防 X-Ray 穿帮，需透视内部结构时提供可开关的 **`半透明`** 按钮；含临界/平衡态的周期动画提供**关键位置磁吸的 `步退 / 步进`**（如 `snapStepMotorAngle` 必落平衡位置与最大力矩位）；外接箭头内收安全区；凡展示滑片 `P` 的 3D/2D 页面均支持鼠标直接拖动滑片；
 - 舞台锁定 `16:9` 且视口零垂直滚动条，下方仅保留单行紧凑控制栏（含倍速与核心参数）；
@@ -96,9 +99,9 @@ description: >-
 
 1. **静态、模型与单元门禁**：
    - `corepack pnpm typecheck`、`corepack pnpm lint`、`corepack pnpm test`、`corepack pnpm deadcode`
-   - 3D 场景必跑专项结构校验（如 `corepack pnpm validate:model:v3`）；改工作台/成片中文文案加 `fonts:build` 与 `fonts:check`。
+   - 3D 场景必跑专项结构校验（如 `corepack pnpm validate:model:v3` / `validate:model:dc-motor` / `validate:lab-library`）与 `corepack pnpm verify:watermark`；改工作台/成片中文文案加 `fonts:build` 与 `fonts:check`。
 2. **构建离线合集与单课 HTML**：
    - 运行 `corepack pnpm build:deliverables`（或变阻器一键质检 `corepack pnpm verify:lesson:rheostat`），旧版自动归档至 `_external/versions/<专题>/<动画名>/`。
-   - 改名或增删单课须同步 `tests/e2e/offline-file.spec.ts` 与 `deliverables/README.md`，并跑通 `corepack pnpm test:e2e`。
+   - 改名或增删单课须同步 `tests/e2e/offline-file.spec.ts`、`tools/media/verify-attribution.mjs` 与 `deliverables/README.md`，并跑通 `corepack pnpm test:e2e` 与 `corepack pnpm verify:attribution`。
 3. **Playwright 断网实机 + 超近景 + 关键转折段动态抽帧验收（不可跳过）**：
    - 以 `file:///` 断网拦截外部请求打开合集与目标 `<动画名>.html`，至少抓取 **3 组典型工况**（3D 复杂单课抓全模式总览 + **关键部件/角色超近景特写**）以及**动态过程抽帧序列**（如换向过死区瞬间、拐点过渡帧、滑片拖拽前后热态变化），并**必做隐藏右下角 DOM 角标后的 1080p 默认视角与各主模式截图核验**，用 `read_file` 肉眼逐帧确认：**零报错、零外网请求、零滚动条、公共标签切换 0 px 跳动、画布拖动 0 字符误选、隐藏 DOM 角标后主画面原生署名仍清晰可读且不遮挡物理信息、无头盔压眼/穿模/断头引线、运动过渡自然无硬跳、在目标设备与分辨率下帧时间符合性能预算（按实测口径声明）、后排字号清晰**。
