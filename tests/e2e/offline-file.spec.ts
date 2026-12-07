@@ -14,11 +14,49 @@ import { resolve } from 'node:path';
  *   5. Zero duplicate `.html` files left in `deliverables/` root.
  */
 const CATALOG_INDEX = resolve('deliverables/PhysicsVizLab合集/index.html');
-const ARTIFACT_RHEOSTAT = resolve('deliverables/PhysicsVizLab合集/电学/滑动变阻器.html');
-const ARTIFACT_JOULE = resolve('deliverables/PhysicsVizLab合集/电学/焦耳定律.html');
-const ARTIFACT_MOTOR = resolve('deliverables/PhysicsVizLab合集/电学/直流电动机.html');
-const ARTIFACT_CONVEX_LENS = resolve('deliverables/PhysicsVizLab合集/光学/凸透镜成像.html');
 const REMOVED_BUNDLE = resolve('deliverables/PhysicsVizLab动画合集.html');
+
+type DiscoveredLesson = {
+  slug: string;
+  label: string;
+  topicLabel: string;
+  renderEngine: string;
+  artifactPath: string;
+};
+
+function discoverOfflineLessons(): DiscoveredLesson[] {
+  const scenesRoot = resolve('scenes');
+  const results: DiscoveredLesson[] = [];
+  for (const topicDir of readdirSync(scenesRoot, { withFileTypes: true })) {
+    if (!topicDir.isDirectory()) continue;
+    for (const slugDir of readdirSync(resolve(scenesRoot, topicDir.name), { withFileTypes: true })) {
+      if (!slugDir.isDirectory()) continue;
+      const manifestPath = resolve(scenesRoot, topicDir.name, slugDir.name, 'scene.json');
+      if (!existsSync(manifestPath)) continue;
+      const raw = JSON.parse(readFileSync(manifestPath, 'utf-8')) as {
+        title: string;
+        catalog?: { label?: string; topicLabel?: string; renderEngine?: string; order?: number };
+      };
+      const label = raw.catalog?.label ?? raw.title;
+      const topicLabel = raw.catalog?.topicLabel ?? topicDir.name;
+      results.push({
+        slug: slugDir.name,
+        label,
+        topicLabel,
+        renderEngine: raw.catalog?.renderEngine ?? '2d',
+        artifactPath: resolve('deliverables/PhysicsVizLab合集', topicLabel, `${label}.html`),
+      });
+    }
+  }
+  return results;
+}
+
+const DISCOVERED_LESSONS = discoverOfflineLessons();
+const LESSON_BY_SLUG = new Map(DISCOVERED_LESSONS.map((l) => [l.slug, l]));
+const ARTIFACT_RHEOSTAT = LESSON_BY_SLUG.get('rheostat')!.artifactPath;
+const ARTIFACT_JOULE = LESSON_BY_SLUG.get('joule')!.artifactPath;
+const ARTIFACT_MOTOR = LESSON_BY_SLUG.get('dc-motor')!.artifactPath;
+const ARTIFACT_CONVEX_LENS = LESSON_BY_SLUG.get('convex-lens')!.artifactPath;
 
 test.beforeAll(() => {
   if (process.env.PVL_SKIP_OFFLINE_BUILD === '1' && existsSync(CATALOG_INDEX)) {
@@ -71,7 +109,7 @@ test('offline catalog pack opens from file:// with zero network and loads standa
   await expect(page.locator('.catalog-footer')).toContainText('广州番禺王耀强');
   await expect(page.locator('.catalog-footer')).toContainText('CC BY-NC-SA 4.0');
 
-  await expect(page.locator('.card')).toHaveCount(4);
+  await expect(page.locator('.card')).toHaveCount(DISCOVERED_LESSONS.length);
   await page.locator('.card', { hasText: '滑动变阻器' }).getByRole('button', { name: '打开动画' }).click();
 
   const frame = page.frameLocator('iframe');
@@ -112,28 +150,14 @@ test('offline catalog pack opens from file:// with zero network and loads standa
   g.assertClean();
 });
 
-test('three standalone offline HTML deliverables run from file:// with zero external requests', async ({ page }) => {
-  expect(existsSync(ARTIFACT_RHEOSTAT)).toBe(true);
-  expect(readFileSync(ARTIFACT_RHEOSTAT, 'utf8')).not.toMatch(/=\s*["']https?:\/\//i);
-
-  {
-    const rawJoule = readFileSync(ARTIFACT_JOULE, 'utf8');
-    expect(rawJoule).not.toContain('WebGLRenderer');
-    expect(rawJoule).not.toContain('Rheostat_GLB');
-    // Pre-baked 2D laser-etched PNG stamp is inlined as Base64 pixels (resistant to HTML text find/replace)
-    expect(rawJoule).toContain('data:image/png;base64,');
-  }
-  expect(readFileSync(ARTIFACT_RHEOSTAT, 'utf8')).toContain('data:image/png;base64,');
-  expect(readFileSync(ARTIFACT_MOTOR, 'utf8')).not.toMatch(/=\s*["']https?:\/\//i);
-
-  // Static HTML attribution & complete bundled license checks across all three standalone deliverables (ADR-051)
-  for (const [artifactPath, expectedTitle] of [
-    [ARTIFACT_RHEOSTAT, '滑动变阻器'],
-    [ARTIFACT_JOULE, '焦耳定律'],
-    [ARTIFACT_MOTOR, '直流电动机'],
-  ] as const) {
-    const raw = readFileSync(artifactPath, 'utf8');
-    expect(raw).toContain(`<title>${expectedTitle}</title>`);
+test('all auto-discovered standalone offline HTML deliverables run from file:// with zero external requests', async ({ page }) => {
+  // Static HTML attribution, zero-network, 2D tree-shaking, 3D out-of-script gzip GLB,
+  // and complete bundled license checks across ALL auto-discovered standalone deliverables (ADR-051 / ADR-059)
+  for (const lesson of DISCOVERED_LESSONS) {
+    expect(existsSync(lesson.artifactPath), `missing offline artifact: ${lesson.artifactPath}`).toBe(true);
+    const raw = readFileSync(lesson.artifactPath, 'utf8');
+    expect(raw).not.toMatch(/=\s*["']https?:\/\//i);
+    expect(raw).toContain(`<title>${lesson.label}</title>`);
     expect(raw).toContain('<meta name="author" content="广州番禺王耀强 (sciman逸居)" />');
     expect(raw).toContain('Author: 广州番禺王耀强 (sciman逸居 / sciman-top)');
     expect(raw).toContain('type="application/ld+json"');
@@ -144,7 +168,17 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     expect(raw).toContain('CC-BY-NC-SA-4.0');
     expect(raw).toContain('https://creativecommons.org/licenses/by-nc-sa/4.0/');
     expect(raw).toContain('THIRD-PARTY NOTICES');
+    if (lesson.renderEngine === '3d') {
+      expect(raw).toContain('data-encoding="gzip-base64"');
+      expect(raw).toContain('pvl-gz-asset:pvl-gz-asset-0');
+    } else {
+      expect(raw).not.toContain('WebGLRenderer');
+      expect(raw).not.toContain('Rheostat_GLB');
+    }
   }
+  // Pre-baked 2D laser-etched PNG stamp is inlined as Base64 pixels
+  expect(readFileSync(ARTIFACT_JOULE, 'utf8')).toContain('data:image/png;base64,');
+  expect(readFileSync(ARTIFACT_RHEOSTAT, 'utf8')).toContain('data:image/png;base64,');
 
   // Standalone V3 Rheostat (in-repo same-source build, ADR-042 / T12)
   {
@@ -153,6 +187,10 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     await expect(page).toHaveTitle('滑动变阻器');
     await expect(page.getByTestId('rheostat-v3-lesson')).toBeVisible();
     await expect(page.getByTestId('rheostat-v3-canvas')).toBeVisible();
+    // Non-blank WebGL visual proof (compressed PNG of rendered 3D scene is well above flat blank canvas)
+    await page.waitForTimeout(300);
+    const rheoShot = await page.getByTestId('rheostat-v3-canvas').screenshot();
+    expect(rheoShot.byteLength).toBeGreaterThan(10_000);
 
     // Minimalist guard (Pitfall 19): no redundant audio speaker or view-preset buttons
     await expect(page.getByRole('button', { name: /视角|音效|🔊|🔇/ })).toHaveCount(0);
@@ -278,6 +316,11 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     // Standalone 3D DC Motor renders GLB cleanly and blocks drag text selection (Pitfall 17)
     const motorCanvas = page.getByTestId('motor-canvas');
     await expect(motorCanvas).toHaveAttribute('data-render-evidence', 'drawn', { timeout: 15_000 });
+    const motorShot = await motorCanvas.screenshot();
+    expect(motorShot.byteLength).toBeGreaterThan(8_000);
+    // Shared non-blocking classroom data recorder works in DC Motor too (ADR-059)
+    await page.getByTestId('record-data-btn').click();
+    await expect(page.getByTestId('toggle-data-table-btn')).toBeVisible();
     const box = await motorCanvas.boundingBox();
     expect(box).not.toBeNull();
     if (box) {

@@ -6,6 +6,7 @@
     "tests/e2e/**/*.spec.ts",
     "tools/blender/run-lab-library.mjs",
     "tools/blender/run-lab-library-preview.mjs",
+    "tools/docs/capture-electricity-review.mjs",
     "tools/lookdev/capture-v3-modes.mjs",
     "tools/media/build-catalog-pack.mjs",
     "tools/media/build-offline-html.mjs",

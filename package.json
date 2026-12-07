@@ -26,6 +26,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "deadcode": "knip --include-entry-exports",
+    "build:models": "node tools/blender/run-model.mjs --all --optimize",
     "validate:models": "node tools/models/validate-models.mjs",
     "optimize:models": "node tools/models/optimize-glb.mjs --all --write",
     "build:lab-library": "node tools/blender/run-lab-library.mjs",
@@ -38,7 +39,8 @@
     "integrity:rebuild": "node tools/rebuild-integrity-manifest.mjs",
     "verify:integrity": "node tools/rebuild-integrity-manifest.mjs --check",
     "fonts:build": "python tools/fonts/build-subset.py",
-    "fonts:check": "python tools/fonts/build-subset.py --check"
+    "fonts:check": "python tools/fonts/build-subset.py --check",
+    "docs:review:electricity": "node tools/docs/capture-electricity-review.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

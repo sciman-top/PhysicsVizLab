@@ -127,12 +127,18 @@ test('URL query presets deep-link directly to target physics states and experime
   await expect(page.getByLabel('电热功率')).toContainText('36.0');
 
   await page.getByTestId('record-data-btn').click();
+  // Non-blocking capture: modal stays closed so teachers can log multiple points smoothly
+  await expect(page.getByTestId('experiment-data-modal')).toHaveCount(0);
+  await page.getByRole('slider', { name: '电流' }).fill('4');
+  await page.getByTestId('record-data-btn').click();
+  await page.getByTestId('toggle-data-table-btn').click();
   const modal = page.getByTestId('experiment-data-modal');
   await expect(modal).toBeVisible();
-  await expect(modal.locator('tbody tr')).toHaveCount(1);
-  await expect(modal).toContainText('36.0');
-  await modal.getByRole('button', { name: '再记一组' }).click();
   await expect(modal.locator('tbody tr')).toHaveCount(2);
+  await expect(modal).toContainText('36.0');
+  await expect(modal).toContainText('64.0');
+  await modal.getByRole('button', { name: '再记一组' }).click();
+  await expect(modal.locator('tbody tr')).toHaveCount(3);
   await modal.getByRole('button', { name: '关闭' }).click();
 
   await page.goto('/?scene=rheostat&mode=path&conn=BC&p=0.25');

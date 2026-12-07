@@ -1,0 +1,45 @@
+{
+  "figures": [
+    {
+      "type": "single",
+      "src": "rheostat_analysis_xray.png",
+      "dst": "fig1_rheostat_3d_xray.png",
+      "crop": [0.0, 0.055, 1.0, 1.0],
+      "maxWidth": 1800
+    },
+    {
+      "type": "single",
+      "src": "rheostat_quad.png",
+      "dst": "fig2_rheostat_quad.png",
+      "crop": [0.0, 0.055, 1.0, 1.0],
+      "maxWidth": 1800
+    },
+    {
+      "type": "side_by_side",
+      "leftSrc": "joule_low.png",
+      "rightSrc": "joule_high.png",
+      "leftTitle": "（a）粗导体 · 低功率：I = 1.0 A，R = 2 Ω，P = 2.0 W",
+      "rightTitle": "（b）细导体 · 高功率：I = 3.0 A，R = 8 Ω，P = 72.0 W",
+      "dst": "fig3_joule_compare.png",
+      "crop": [0.072, 0.145, 0.928, 0.916],
+      "panelWidth": 1040
+    },
+    {
+      "type": "single",
+      "src": "motor_vectors_xray.png",
+      "dst": "fig4_motor_3d_vectors.png",
+      "crop": [0.07, 0.06, 0.93, 0.985],
+      "maxWidth": 1800
+    },
+    {
+      "type": "side_by_side",
+      "leftSrc": "motor_basic_150_xray.png",
+      "rightSrc": "motor_comm_150_xray.png",
+      "leftTitle": "（a）无换向器：越过平衡位置后受力反向阻转",
+      "rightTitle": "（b）有换向器：换向后电流反向、力矩继续推动",
+      "dst": "fig5_motor_compare.png",
+      "crop": [0.275, 0.135, 0.725, 0.818],
+      "panelWidth": 960
+    }
+  ]
+}

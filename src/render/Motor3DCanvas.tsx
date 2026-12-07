@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Color,
   DirectionalLight,
@@ -34,16 +34,18 @@ import {
 import { COLORS } from '../design/tokens';
 import { createSafeFrameLoop } from './frameScheduler';
 import {
+  bindWebGLContextRecovery,
   createStudioGltfLoader,
   createStudioOrbitControls,
   createStudioRenderer,
   disposeObject,
+  loadStudioGltf,
 } from './ThreeSceneHost';
 import {
+  computeSafeFlexWirePath,
   createCommutationSparkSystem,
   createCurrentBeadsSystem,
   createDynamicWire3D,
-  createEquilibriumAndLeverSystem,
   createFaceBadge,
   createMagneticFieldArrows,
   createVectorArrow3D,
@@ -138,6 +140,7 @@ export function Motor3DCanvas({
   onPhaseHintChange,
 }: Motor3DCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [contextLost, setContextLost] = useState(false);
   const simRef = useRef<MotorSimState>(createMotorSimState());
   const prevSimRef = useRef<MotorSimState>(createMotorSimState());
   const accRef = useRef(createFixedTimestepAccumulator(1 / 120, 0.25));
@@ -284,13 +287,15 @@ export function Motor3DCanvas({
     const arrowFRed = createVectorArrow3D(COLORS.vectorF, 'F', true, 0.026, 0.068, 0.20, 0.44);
     const arrowFBlue = createVectorArrow3D(COLORS.vectorF, 'F', true, 0.026, 0.068, 0.20, 0.44);
     const currentBeads = createCurrentBeadsSystem(3);
-    const eqLever = createEquilibriumAndLeverSystem();
     const sparks = createCommutationSparkSystem(
       dcMotorSpec.commOuterRadius + 0.015,
       dcMotorSpec.commZCenter,
     );
-    const wireLeft = createDynamicWire3D(COLORS.coilRed, 0.048, 26, 12);
-    const wireRight = createDynamicWire3D(COLORS.coilBlue, 0.048, 26, 12);
+    const wireSegments = 30;
+    const wirePointCount = wireSegments + 1;
+    const wireLeft = createDynamicWire3D(COLORS.coilRed, 0.048, wireSegments, 12);
+    const wireRight = createDynamicWire3D(COLORS.coilBlue, 0.048, wireSegments, 12);
+    const flexWireBuf = new Float32Array(wirePointCount * 3);
 
     // Front face N/S magnet pole badges (placed cleanly above brush pillars) and +/- power supply badges
     const badgeLeftPole = createFaceBadge(0.60, 0.60, 'S', '#ffffff', 172);
@@ -310,7 +315,6 @@ export function Motor3DCanvas({
       arrowFRed.group,
       arrowFBlue.group,
       currentBeads.group,
-      eqLever.group,
       sparks.group,
       wireLeft.mesh,
       wireRight.mesh,
@@ -325,6 +329,7 @@ export function Motor3DCanvas({
     let rotorNode: Object3D | null = null;
     let commGroupNode: Object3D | null = null;
     let brushesGroupNode: Object3D | null = null;
+    let noCommLeadExtNode: Object3D | null = null;
     let magnetLeftNode: Object3D | null = null;
     let magnetRightNode: Object3D | null = null;
     let powerPlateLeftNode: Object3D | null = null;
@@ -370,6 +375,7 @@ export function Motor3DCanvas({
 
     const applyQualityProfile = (tier: QualityTier) => {
       const profile = qualityGovernor.getProfile();
+      scene.environmentIntensity = profile.envIntensityScale;
       contactShadow.mesh.visible = profile.contactShadow;
       renderer.shadowMap.enabled = profile.shadows;
       keyLight.castShadow = profile.shadows;
@@ -434,6 +440,7 @@ export function Motor3DCanvas({
       if (rotorNode) rotorNode.rotation.z = -theta;
       if (commGroupNode) commGroupNode.visible = isComm;
       if (brushesGroupNode) brushesGroupNode.visible = isComm;
+      if (noCommLeadExtNode) noCommLeadExtNode.visible = !isComm;
 
       // 2. Magnet polarity: sync BOTH color (always Red N / Blue S) AND N/S front badges
       if (lastReverseMag !== state.reverseMagnetic) {
@@ -486,7 +493,6 @@ export function Motor3DCanvas({
         // the two external leads each time the coil crosses vertical equilibrium (sin(theta) > 0).
         const swap = state.mode === 'manual_swap' && Math.sin(theta) > 0;
         const leadR = dcMotorSpec.leadAxisOffset;
-        const leadZ = dcMotorSpec.commZStart + 0.04;
         const redLeadX = leadR * Math.sin(theta);
         const redLeadY = leadR * Math.cos(theta);
         const blueLeadX = -redLeadX;
@@ -497,18 +503,30 @@ export function Motor3DCanvas({
         const targetRightX = swap ? redLeadX : blueLeadX;
         const targetRightY = swap ? redLeadY : blueLeadY;
 
-        // Enter the straight cylindrical coil lead tips coaxially along +Z -> -Z for a clean welded junction
-        wP0.copy(powerTermL);
-        wP1.set(-0.96, -0.58, dcMotorSpec.powerZ - 0.14);
-        wP2.set(targetLeftX, targetLeftY, leadZ + 0.62);
-        wP3.set(targetLeftX, targetLeftY, leadZ - 0.02);
-        wireLeft.updateCurve(wP0, wP1, wP2, wP3);
+        // Full 360-degree collision-free flexible lead routing (clears front bearing, pillar & shaft)
+        computeSafeFlexWirePath(
+          powerTermL.x,
+          powerTermL.y,
+          powerTermL.z,
+          targetLeftX,
+          targetLeftY,
+          -1,
+          flexWireBuf,
+          wirePointCount,
+        );
+        wireLeft.updatePolyline(flexWireBuf);
 
-        wP0.copy(powerTermR);
-        wP1.set(0.96, -0.58, dcMotorSpec.powerZ - 0.14);
-        wP2.set(targetRightX, targetRightY, leadZ + 0.62);
-        wP3.set(targetRightX, targetRightY, leadZ - 0.02);
-        wireRight.updateCurve(wP0, wP1, wP2, wP3);
+        computeSafeFlexWirePath(
+          powerTermR.x,
+          powerTermR.y,
+          powerTermR.z,
+          targetRightX,
+          targetRightY,
+          1,
+          flexWireBuf,
+          wirePointCount,
+        );
+        wireRight.updatePolyline(flexWireBuf);
       }
 
       // 5. B / I / F 3D vector arrows + current beads + lever arm + sparks
@@ -596,7 +614,6 @@ export function Motor3DCanvas({
         p.onPhaseHintChange?.(nextHint);
       }
 
-      eqLever.update(theta, dcMotorSpec.coilRadius, state.leverArmFactor, showForceVectors);
       sparks.update(state.commutationSpark, state.timeSeconds, isComm);
     };
 
@@ -724,22 +741,24 @@ export function Motor3DCanvas({
     const onDblClick = () => {
       triggerCameraReset();
     };
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-      canvas.dataset.renderError = 'webgl-context-lost';
-      canvas.dataset.renderEvidence = 'context-lost';
-    };
-    const onContextRestored = () => {
-      delete canvas.dataset.renderError;
-      lastDpr = 0;
-      requestRender();
-    };
-
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('dragstart', onDragStart);
     canvas.addEventListener('dblclick', onDblClick);
-    canvas.addEventListener('webglcontextlost', onContextLost);
-    canvas.addEventListener('webglcontextrestored', onContextRestored);
+    const unbindContextRecovery = bindWebGLContextRecovery(canvas, {
+      onLost: () => {
+        canvas.dataset.renderError = 'webgl-context-lost';
+        canvas.dataset.renderEvidence = 'context-lost';
+        if (!disposed) setContextLost(true);
+      },
+      onRestored: () => {
+        delete canvas.dataset.renderError;
+        lastDpr = 0;
+        if (!disposed) {
+          setContextLost(false);
+          requestRender();
+        }
+      },
+    });
 
     const unbindVisibility = bindPageVisibilityPause(
       () => {
@@ -758,7 +777,7 @@ export function Motor3DCanvas({
 
     // Load parametric Blender 4.5 GLB
     const loader = createStudioGltfLoader();
-    loader.load(dcMotorGlbUrl, (gltf) => {
+    loadStudioGltf(loader, dcMotorGlbUrl, (gltf) => {
       if (disposed) {
         disposeObject(gltf.scene);
         return;
@@ -777,6 +796,7 @@ export function Motor3DCanvas({
       rotorNode = modelRoot.getObjectByName(names.rotor) ?? null;
       commGroupNode = modelRoot.getObjectByName(names.commutatorGroup) ?? null;
       brushesGroupNode = modelRoot.getObjectByName(names.brushesGroup) ?? null;
+      noCommLeadExtNode = modelRoot.getObjectByName(names.noCommLeadExtGroup) ?? null;
       magnetLeftNode = modelRoot.getObjectByName(names.magnetLeft) ?? null;
       magnetRightNode = modelRoot.getObjectByName(names.magnetRight) ?? null;
       powerPlateLeftNode = modelRoot.getObjectByName(names.powerPlateLeft) ?? null;
@@ -806,7 +826,7 @@ export function Motor3DCanvas({
       lastTranslucent = null;
       glbLoaded = true;
       requestRender();
-    }, undefined, (err) => {
+    }, (err) => {
       if (disposed) return;
       canvas.dataset.renderError = err instanceof Error ? err.message : String(err);
       canvas.dataset.renderEvidence = 'error';
@@ -828,8 +848,7 @@ export function Motor3DCanvas({
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('dragstart', onDragStart);
       canvas.removeEventListener('dblclick', onDblClick);
-      canvas.removeEventListener('webglcontextlost', onContextLost);
-      canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      unbindContextRecovery();
 
       if (modelRoot) disposeObject(modelRoot);
       magField.dispose();
@@ -838,7 +857,6 @@ export function Motor3DCanvas({
       arrowFRed.dispose();
       arrowFBlue.dispose();
       currentBeads.dispose();
-      eqLever.dispose();
       sparks.dispose();
       wireLeft.dispose();
       wireRight.dispose();
@@ -855,11 +873,22 @@ export function Motor3DCanvas({
   }, []);
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="motor-canvas motor-canvas-3d"
-      aria-label="直流电动机 3D 实时教学画面"
-      data-testid="motor-canvas"
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        className="motor-canvas motor-canvas-3d"
+        aria-label="直流电动机 3D 实时教学画面"
+        data-testid="motor-canvas"
+      />
+      {contextLost && (
+        <div className="webgl-context-banner" role="alert">
+          <strong>3D 渲染上下文已重置</strong>
+          <p>教室核显驱动正在恢复 WebGL 画面；如未自动恢复，请点击下方按钮重新加载。</p>
+          <button type="button" className="primary-action" onClick={() => window.location.reload()}>
+            刷新恢复
+          </button>
+        </div>
+      )}
+    </>
   );
 }

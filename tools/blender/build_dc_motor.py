@@ -40,11 +40,11 @@ SOURCE_PATH = OUT_DIR / "dc-motor.source.json"
 COIL_RADIUS = 0.88
 COIL_HALF_LEN = 0.92          # z in [-0.92, +0.92]
 COIL_WIRE_RADIUS = 0.064
-LEAD_AXIS_OFFSET = 0.25       # radial distance of front leads into commutator
+LEAD_AXIS_OFFSET = 0.315      # radial distance of front leads (flush against outer rim of insulator sleeve)
 
 SHAFT_RADIUS = 0.105
 SHAFT_Z_BACK = -1.48
-SHAFT_Z_FRONT = 2.82
+SHAFT_Z_FRONT = 2.90
 
 COMM_Z_START = 1.92
 COMM_Z_END = 2.52
@@ -53,16 +53,16 @@ COMM_OUTER_RADIUS = 0.42
 COMM_INNER_RADIUS = 0.265
 COMM_GAP_RAD = 0.13           # matches COMMUTATOR_DEAD_ZONE = 0.12
 
-INSULATOR_OUTER_RADIUS = 0.260  # clearance to COMM_INNER_RADIUS = 0.005
-INSULATOR_INNER_RADIUS = 0.114  # clearance to SHAFT_RADIUS = 0.009
+INSULATOR_OUTER_RADIUS = 0.268  # flush press-fit against COMM_INNER_RADIUS (0.265)
+INSULATOR_INNER_RADIUS = 0.104  # flush press-fit onto SHAFT_RADIUS (0.105)
 
 MAGNET_INNER_RADIUS = 1.24    # air gap to coil outer (0.944) = 0.296
 MAGNET_OUTER_X = 2.08
 MAGNET_HALF_HEIGHT = 1.04
 MAGNET_HALF_DEPTH = 1.04      # z in [-1.04, +1.04]
 
-BRUSH_GAP = 0.006
-BRUSH_INNER_X = COMM_OUTER_RADIUS + BRUSH_GAP      # 0.426
+BRUSH_GAP = -0.002
+BRUSH_INNER_X = COMM_OUTER_RADIUS + BRUSH_GAP      # 0.418 (presses flush against commutator)
 BRUSH_LEN = 0.30
 BRUSH_HEIGHT = 0.28
 BRUSH_DEPTH = 0.36
@@ -70,7 +70,7 @@ BRUSH_HOLDER_OUTER_X = 0.96
 
 FOOT_BOTTOM_Y = -1.52         # Three.js y = -1.52 -> Blender z = -1.52
 
-POWER_Z = 3.24
+POWER_Z = 3.44
 POWER_Y = -1.24
 POWER_HALF_W = 1.06
 POWER_TERM_X = 0.78
@@ -334,9 +334,11 @@ def add_tube_along_points(
             sn = (s + 1) % sides
             bm.faces.new((r1[s], r1[sn], r2[sn], r2[s]))
 
-    # Cap ends
-    bm.faces.new(list(reversed(rings[0])))
-    bm.faces.new(rings[-1])
+    # Cap ends (split cap edges so flat cap normals never bleed into smooth cylinder walls)
+    cap_start = bm.faces.new(list(reversed(rings[0])))
+    cap_end = bm.faces.new(rings[-1])
+    cap_edges = list(cap_start.edges) + list(cap_end.edges)
+    bmesh.ops.split_edges(bm, edges=cap_edges)
 
 
 def fillet_polyline(points: list[Vector], radius: float, arc_steps: int = 5) -> list[Vector]:
@@ -582,9 +584,9 @@ def build_dc_motor() -> None:
         Vector((0.0, 0.96, FOOT_BOTTOM_Y + tie_h * 0.5)),
         (0.54, 0.96, tie_h),
     )
-    # Front-mid low bearing support below shaft (z_three = +1.36 -> y_blender = -1.36)
-    # Supports the elongated shaft while leaving both coil and commutator completely unobstructed!
-    mid_y = -1.36
+    # Front bearing support at the front shaft tip (z_three = +2.74 -> y_blender = -2.74)
+    # Placed ahead of the commutator so the coil and its leads rotate 360° completely unobstructed!
+    mid_y = -2.74
     mid_ped_h = (0.0 - 0.15) - FOOT_BOTTOM_Y
     add_box(
         bm_base,
@@ -593,8 +595,8 @@ def build_dc_motor() -> None:
     )
     add_box(
         bm_base,
-        Vector((0.0, -1.06, FOOT_BOTTOM_Y + tie_h * 0.5)),
-        (0.50, 0.84, tie_h),
+        Vector((0.0, -1.74, FOOT_BOTTOM_Y + tie_h * 0.5)),
+        (0.50, 2.20, tie_h),
     )
     bmesh.ops.recalc_face_normals(bm_base, faces=bm_base.faces)
     link_mesh("Lab_Base_Cradle", bm_base, mat_base_cast, parent=stator_group, bevel=0.018, bevel_segments=2)
@@ -652,6 +654,51 @@ def build_dc_motor() -> None:
     bmesh.ops.recalc_face_normals(bm_blue, faces=bm_blue.faces)
     link_mesh("Coil_Blue", bm_blue, mat_coil_blue, parent=rotor_group, bevel=0.0, weighted=False, uv_scale=0.6)
 
+    # Extended coil leads for non-commutator modes (hidden when commutator is installed)
+    # Multi-ring smooth taper from COIL_WIRE_RADIUS (0.064) down to external wire radius (0.048)
+    # with open inner ring so vertex normals match Coil_Red/Coil_Blue seamlessly (no shading seam).
+    nocomm_group = make_empty("NoComm_Lead_Ext", rotor_group)
+    y_ext_tip = -2.54
+    ext_rings = [
+        (y_lead_tip, COIL_WIRE_RADIUS),
+        (-2.00, COIL_WIRE_RADIUS),
+        (-2.36, COIL_WIRE_RADIUS),
+        (-2.40, COIL_WIRE_RADIUS),
+        (-2.47, 0.056),
+        (y_ext_tip, 0.048),
+    ]
+    for ext_name, sign, ext_mat in (
+        ("Coil_Lead_Ext_Red", +1.0, mat_coil_red),
+        ("Coil_Lead_Ext_Blue", -1.0, mat_coil_blue),
+    ):
+        bm_ext = bmesh.new()
+        sides = 16
+        ring_verts = []
+        z_c = sign * LEAD_AXIS_OFFSET
+        for y_val, r_val in ext_rings:
+            ring = [
+                bm_ext.verts.new((
+                    r_val * math.cos(2.0 * math.pi * k / sides),
+                    y_val,
+                    z_c + r_val * math.sin(2.0 * math.pi * k / sides),
+                ))
+                for k in range(sides)
+            ]
+            ring_verts.append(ring)
+        for ri in range(len(ring_verts) - 1):
+            r0, r1 = ring_verts[ri], ring_verts[ri + 1]
+            for k in range(sides):
+                nk = (k + 1) % sides
+                bm_ext.faces.new((r0[k], r0[nk], r1[nk], r1[k]))
+        # Rounded dome cap at the front tip
+        tip_center = bm_ext.verts.new((0.0, y_ext_tip - 0.018, z_c))
+        last_ring = ring_verts[-1]
+        for k in range(sides):
+            nk = (k + 1) % sides
+            bm_ext.faces.new((last_ring[k], last_ring[nk], tip_center))
+        bmesh.ops.recalc_face_normals(bm_ext, faces=bm_ext.faces)
+        link_mesh(ext_name, bm_ext, ext_mat, parent=nocomm_group, bevel=0.0, weighted=False, uv_scale=0.6)
+
     # Radial riser lugs live inside Commutator_Assembly so they only appear when commutator is installed
     riser_z_mid = (COMM_INNER_RADIUS + COMM_OUTER_RADIUS) * 0.5
     for r_name, sign, r_mat in (
@@ -691,7 +738,9 @@ def build_dc_motor() -> None:
         bm_ins.faces.new((ob[i], ib[i], ib[ni], ob[ni]))
         bm_ins.faces.new((of[ni], inf[ni], inf[i], of[i]))
     bmesh.ops.recalc_face_normals(bm_ins, faces=bm_ins.faces)
-    link_mesh("Commutator_Insulator", bm_ins, mat_insulator, parent=comm_group, bevel=0.008, bevel_segments=1)
+    # Parent to rotor_group so the insulating cylinder remains visible across all modes
+    # and serves as the mounting sleeve for the coil lead ends even without the commutator rings.
+    link_mesh("Commutator_Insulator", bm_ins, mat_insulator, parent=rotor_group, bevel=0.008, bevel_segments=1)
 
     # 2e. Split-ring copper commutator half-rings
     build_commutator_half("Commutator_Red", 0.0, mat_comm_red, comm_group)
@@ -751,6 +800,32 @@ def build_dc_motor() -> None:
             mat_insulator,
             brushes_group,
         )
+
+        # L-shaped brass busbar connecting the top binding post to the compression spring
+        bm_bus = bmesh.new()
+        bus_t = 0.024
+        bus_depth = 0.20
+        pil_inner_x = abs(pil_x) - 0.09
+        # Vertical plate along the inner face of the insulated pillar (backing the spring)
+        bus_v_top = pil_top + bus_t * 0.5
+        bus_v_bot = -0.115
+        bus_v_h = bus_v_top - bus_v_bot
+        add_box(
+            bm_bus,
+            Vector((side * (pil_inner_x - bus_t * 0.35), brush_y_blender, bus_v_bot + bus_v_h * 0.5)),
+            (bus_t, bus_depth, bus_v_h),
+        )
+        # Horizontal tab clamped under the binding post collar on top of the pillar
+        bus_h_outer = abs(pil_x) + 0.06
+        bus_h_inner = pil_inner_x - bus_t * 0.85
+        bus_h_w = bus_h_outer - bus_h_inner
+        add_box(
+            bm_bus,
+            Vector((side * (bus_h_inner + bus_h_w * 0.5), brush_y_blender, pil_top + bus_t * 0.2)),
+            (bus_h_w, bus_depth, bus_t),
+        )
+        bmesh.ops.recalc_face_normals(bm_bus, faces=bm_bus.faces)
+        link_mesh(f"Brush_Busbar_{suffix}", bm_bus, mat_brush_brass, parent=brushes_group, bevel=0.005, bevel_segments=1)
 
     # -----------------------------------------------------------------------
     # 4. 3D Laboratory DC Power Supply Block (front-lower foreground)
@@ -843,7 +918,7 @@ def build_dc_motor() -> None:
         export_texcoords=True,
         export_normals=True,
         export_materials="EXPORT",
-        export_image_format="WEBP",
+        export_image_format="AUTO",
         export_copyright=asset_copyright,
     )
 
@@ -901,6 +976,7 @@ def build_dc_motor() -> None:
             "shaftIndex": "Rotor_Shaft_Index",
             "coilRed": "Coil_Red",
             "coilBlue": "Coil_Blue",
+            "noCommLeadExtGroup": "NoComm_Lead_Ext",
             "commutatorGroup": "Commutator_Assembly",
             "commutatorInsulator": "Commutator_Insulator",
             "commutatorRed": "Commutator_Red",

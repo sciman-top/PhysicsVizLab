@@ -202,7 +202,7 @@ function buildPedagogicalBrief(opts, meta) {
 5. **认知停顿（Mayer 分段控制）**：临界点提供磁吸定位或步进检查，关键变化后保留 \`0.6–1.2 s\` 稳定观察窗口。
 
 ## 5. 双层作者署名与离线交付检查（ADR-051 / ADR-057 / ADR-058 必检）
-- **第一层（外挂角标与机器可读元信息）**：独立离线单课接入 \`LessonNotesModal\`、共享 \`<Watermark>\`（单一真源 \`src/design/attribution.json\`）、SPDX 脚本版权头、\`schema.org/LearningResource\` JSON-LD 及随包 \`#pvl-license-bundle\`；同时接入 \`urlPresets.ts\`（PPT/WPS 分页直达）与 \`ExperimentDataRecorder\`（定量探究课数据表）。
+- **第一层（外挂角标与机器可读元信息）**：独立离线单课接入 \`LessonNotesModal\`、共享 \`<Watermark>\`（单一真源 \`src/design/attribution.json\`）、SPDX 脚本版权头、\`schema.org/LearningResource\` JSON-LD 及随包 \`#pvl-license-bundle\`；同时接入 \`urlPresets.ts\`（PPT/WPS 分页直达）。
 - **第二层（画面内本体落款与轻量化压缩）**：3D 课通过 \`corepack pnpm nameplates:build\` 生成 \`assets/nameplates/\` 可见铭牌与 ORM 蚀刻贴图，导出 GLB 写入 \`asset.copyright\` 并运行 \`corepack pnpm optimize:models\`（\`quantize + EXT_texture_webp\`），将精确 \`sizeBytes\`/\`sha256\` 登记至 \`scene.json\` 走 \`corepack pnpm validate:models\` 强校验；2D 课优先复用 \`src/render/primitives2d/\` 并在本体结构居中融入预烘焙铭牌贴图。
 - **自动发现与验收回执**：\`scene.json\` v1.2 会自动接入 \`virtual:pvl-scenes\`、\`build:deliverables\` 与 \`corepack pnpm verify:attribution\`（自动遍历全部单课 1080p 断网截图核验）。
 `;
@@ -431,7 +431,7 @@ def main() -> None:
         filepath=str(GLB_PATH),
         export_format="GLB",
         export_yup=True,
-        export_image_format="WEBP",
+        export_image_format="AUTO",
         export_copyright=${JSON.stringify(ATTRIBUTION.licenses.assetCopyright)},
     )
     print(f"[${opts.slug}] Exported {GLB_PATH}")

@@ -9,7 +9,9 @@ import {
   type Vector3,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+
+export const PVL_GZIP_ASSET_PREFIX = 'pvl-gz-asset:';
 
 const TEXTURE_SLOTS = [
   'map',
@@ -120,9 +122,88 @@ export function createStudioOrbitControls(
 /**
  * Shared GLTFLoader factory (P1-3 / P1-5).
  *
- * Centralizing loader construction keeps WebP/Meshopt/quantization handling in
+ * Centralizing loader construction keeps WebP/quantization handling in
  * a single module for all 3D lessons.
  */
 export function createStudioGltfLoader(): GLTFLoader {
   return new GLTFLoader();
+}
+
+/**
+ * Decode a base64-encoded gzip payload into a raw ArrayBuffer using the browser's
+ * native `DecompressionStream('gzip')` (zero WASM, 100% `file://` compatible).
+ */
+export async function decodeGzipBase64ToArrayBuffer(base64: string): Promise<ArrayBuffer> {
+  const cleaned = base64.replace(/\s+/g, '');
+  const binary = atob(cleaned);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  if (typeof DecompressionStream === 'undefined') {
+    throw new Error('Browser lacks native DecompressionStream required for offline gzip GLB assets');
+  }
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).arrayBuffer();
+}
+
+/**
+ * Unified GLB loader supporting both normal URLs (`dist/` / `pnpm dev`) and
+ * out-of-script gzip-compressed payloads (`pvl-gz-asset:<elementId>`) injected
+ * by `build-offline-html.mjs` to eliminate synchronous JS parsing of megabyte
+ * base64 strings while cutting standalone HTML weight (ADR-059).
+ */
+export function loadStudioGltf(
+  loader: GLTFLoader,
+  url: string,
+  onLoad: (gltf: GLTF) => void,
+  onError?: (err: unknown) => void,
+): void {
+  if (!url.startsWith(PVL_GZIP_ASSET_PREFIX)) {
+    loader.load(url, onLoad, undefined, onError);
+    return;
+  }
+  const elementId = url.slice(PVL_GZIP_ASSET_PREFIX.length);
+  const el = typeof document !== 'undefined' ? document.getElementById(elementId) : null;
+  const payload = el?.textContent?.trim() ?? '';
+  if (!payload) {
+    onError?.(new Error(`Missing offline gzip GLB payload element #${elementId}`));
+    return;
+  }
+  decodeGzipBase64ToArrayBuffer(payload)
+    .then((buffer) => {
+      loader.parse(buffer, '', onLoad, (parseErr) => onError?.(parseErr));
+    })
+    .catch((err) => onError?.(err));
+}
+
+export type WebGLContextRecoveryHandlers = {
+  onLost?: () => void;
+  onRestored?: () => void;
+};
+
+/**
+ * Shared WebGL context-loss / restoration lifecycle helper (ADR-059).
+ * Prevents silent black canvases on integrated classroom GPUs and exposes
+ * deterministic `data-context-lost` state for UI fallback banners.
+ */
+export function bindWebGLContextRecovery(
+  canvas: HTMLCanvasElement,
+  handlers: WebGLContextRecoveryHandlers = {},
+): () => void {
+  const onContextLost = (event: Event) => {
+    event.preventDefault();
+    canvas.dataset.contextLost = '1';
+    handlers.onLost?.();
+  };
+  const onContextRestored = () => {
+    delete canvas.dataset.contextLost;
+    handlers.onRestored?.();
+  };
+  canvas.addEventListener('webglcontextlost', onContextLost);
+  canvas.addEventListener('webglcontextrestored', onContextRestored);
+  return () => {
+    canvas.removeEventListener('webglcontextlost', onContextLost);
+    canvas.removeEventListener('webglcontextrestored', onContextRestored);
+  };
 }

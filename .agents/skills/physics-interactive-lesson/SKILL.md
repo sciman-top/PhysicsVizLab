@@ -8,7 +8,7 @@ description: >-
   `deliverables/PhysicsVizLab合集/`.
 ---
 
-# PhysicsVizLab 物理交互单课制作与优化工作流（ADR-057 / ADR-058 单轨终态版）
+# PhysicsVizLab 物理交互单课制作与优化工作流（ADR-057 / ADR-058 / ADR-059 单轨终态版）
 
 本技能将本仓经《滑动变阻器》《焦耳定律》《直流电动机》《凸透镜成像》验证的**单轨离线优先架构、物理建模、2D/3D 实时渲染、URL 预设与实验数据表、自动化校验与瘦身离线交付**固化为可复用的 6 步工作流。
 
@@ -50,9 +50,9 @@ description: >-
 
 1. **设计令牌与字体**：色值统一入 `src/design/tokens.ts`（支持 `heatIonRgb`、`divergingFieldRgb`、`OKABE_ITO_VECTORS`）；Canvas 文本经 `canvasFont()` / `canvasMathFont()` 绘制；`tools/fonts/build-subset.py` 已自动 glob 扫描 `src/render/` 与 `src/domain/`，新增中文画布文案后只需运行 `corepack pnpm fonts:build`。
 2. **共享 3D 宿主与 2D 图元复用**：
-   - 所有 3D 画布必须复用 `src/render/ThreeSceneHost.ts`（`createStudioRenderer` 统一 `AgXToneMapping`、`createStudioOrbitControls`、`createStudioGltfLoader`、`disposeObject`）、`src/render/studioLookDev.ts`（羽化柔光箱 IBL + `createThreePhysicalMaterial` 直读 `physicalMaterials.json`）、`src/render/qualityGovernor.ts`（双向自适应画质与 4K 像素预算封顶）及 `src/render/frameScheduler.ts`（`createSafeFrameLoop` 防重入）；
+   - 所有 3D 画布必须复用 `src/render/ThreeSceneHost.ts`（`createStudioRenderer` 统一 `AgXToneMapping`、`createStudioOrbitControls`、`createStudioGltfLoader`、`loadStudioGltf` 支持离线 `pvl-gz-asset:` 原生 `DecompressionStream('gzip')` 解压直载、`bindWebGLContextRecovery` 统一核显上下文丢失降级提示与恢复、`disposeObject`）、`src/render/studioLookDev.ts`（羽化柔光箱 IBL + `createThreePhysicalMaterial` 直读 `physicalMaterials.json`）、`src/render/qualityGovernor.ts`（双向自适应画质与 4K 像素预算封顶，须同步绑定 `scene.environmentIntensity`）及 `src/render/frameScheduler.ts`（`createSafeFrameLoop` 防重入）；
    - 所有 2D 画布优先复用 `src/render/primitives2d/index.ts` 与 `src/render/circuit2d/components.ts`。
-3. **rAF 零重渲染与资产优化**：高频物理循环与拖拽保持在原生 `rAF` / `ref` 中；3D GLB 导出后必跑 `corepack pnpm optimize:models`（`dedup + weld + quantize + prune + EXT_texture_webp`，ORM 无损 WebP / albedo q=90 WebP）并同步更新 `scene.json` 的 `sizeBytes` 与 `sha256`。
+3. **rAF 零重渲染、GLB 减重与离线解耦**：高频物理循环与拖拽保持在原生 `rAF` / `ref` 中；3D 模型经 `corepack pnpm build:models`（或 `optimize:models`）完成 `dedup + weld + quantize + prune + EXT_texture_webp`（ORM 无损 WebP / albedo q=90 WebP）并自动回写 `scene.json` 的 `sizeBytes` 与 `sha256`；离线单课由 `build-offline-html.mjs` 自动将 GLB 抽出 `<script type="module">` 写入独立 `gzip-base64` 载荷块（零 WASM、零同步大脚本解析峰值）。
 
 ---
 
@@ -61,7 +61,8 @@ description: >-
 1. **统一外壳与共享交互原语**：
    - 复用 `StageFrame`、`LessonControlBar`、`useQualityMode`、`useLessonShortcuts`、`LessonNotesModal`（`PhysMath` 遵循 GB/T 3100–3102）及 `useSceneDirector` / `useStageMetrics`；
    - **标准化 URL 参数直达（ADR-058）**：接入 `src/runtime/urlPresets.ts`（`readMergedUrlParams` / `readUrlNumber` / `readUrlEnum` / `readUrlBoolean`），支持 PowerPoint / WPS 分页超链接直达任意教学预设状态；
-   - **定量探究课标配数据表**：接入 `src/ui/ExperimentDataRecorder.tsx`，支持课堂多组对照录入、UTF-8 BOM CSV 离线导出与一键复制当前预设链接。
+   - **定量与对比课标配非阻断数据表（ADR-058 / ADR-059）**：接入 `src/ui/ExperimentDataRecorder.tsx`，点击“记录数据”仅轻提示不弹出阻断遮罩，按需展开表格导出 UTF-8 BOM CSV，并在 `file://` 下提供可选中预设链接文本框兜底。
+   - **真离线 PWA（ADR-059）**：`vite.config.ts` 的 `pvlPrecacheSwPlugin` 在构建 `dist/` 时自动生成带内容哈希的全量预缓存 `sw.js`（HTML Network-First，静态 chunk/GLB Cache-First）。
 2. **大屏触控与零遮挡布局红线**：
    - 按钮 `min-height ≥ 34–42 px` + `touch-action: manipulation`，滑条 `touch-action: pan-x`，画布 `touch-action: none` 且全链路 `user-select: none`；
    - 舞台锁定 `16:9` 且在 `1920×1080` 与 `1280×720`（含合集 `#embed=1` iframe）下**零滚动条、底栏零裁切、阶段提示胶囊（左上）与科学边界微注（左下）永不重叠**。

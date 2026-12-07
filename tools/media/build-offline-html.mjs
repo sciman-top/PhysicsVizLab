@@ -1,16 +1,15 @@
 /**
- * Build standalone single-file offline HTML deliverables (ADR-041 / ADR-044 / ADR-045).
+ * Build standalone single-file offline HTML deliverables (ADR-041 / ADR-044 / ADR-045 / ADR-059).
  *
  * Scene metadata is auto-discovered from `scenes/<topic>/<scene>/scene.json`
- * and `storyboard/shots.json` via `./discover-scenes.mjs`.
+ * via `./discover-scenes.mjs`.
  *
  * Canonical deliverable structure (`corepack pnpm build:deliverables`):
  *   `deliverables/PhysicsVizLab合集/`
- *     ├── `index.html` — lightweight (~13 KiB) on-demand offline catalog entry
- *     └── `<专题>/` (e.g. `电学/`)
- *           ├── `滑动变阻器.html` — standalone 3D V3 offline lesson (ADR-042 / T12)
- *           ├── `焦耳定律.html` — standalone 2D offline lesson (zero Three.js/GLB)
- *           └── `直流电动机.html` — standalone 2.5D offline lesson (zero Three.js/GLB)
+ *     ├── `index.html` — lightweight on-demand offline catalog entry
+ *     ├── `许可与校验/` — bundled licenses + BUILD_SHA256.json
+ *     ├── `PPT联动工具/` — borderless PPT/WPS fullscreen launcher + guide
+ *     └── `<专题>/<中文名>.html` — standalone 16:9 single-file offline lessons
  */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -19,12 +18,28 @@ import { createHash } from 'node:crypto';
 import { cpus } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 import { COLLECTION_DIR, discoverScenes } from './discover-scenes.mjs';
 
 const CACHE_DIR = join('.tools', 'offline-cache');
 
-function computeSceneBuildKey(sceneMeta, useSystemFonts) {
+function isUnrelatedSceneFile(relNorm, sceneMeta, allSceneEntryFiles) {
+  // Skip other scenes' Lesson TSX files so editing one lesson does not bust all sibling caches.
+  if (relNorm.startsWith('src/scenes/') && relNorm.endsWith('.tsx')) {
+    const ownEntry = sceneMeta.entry ? `src/scenes/${sceneMeta.entry.replace(/^\.\//, '')}.tsx` : '';
+    if (allSceneEntryFiles.has(relNorm) && relNorm !== ownEntry) return true;
+  }
+  // Skip rheostat-v3 renderer folder for non-rheostat scenes.
+  if (sceneMeta.slug !== 'rheostat' && relNorm.startsWith('src/render/rheostat-v3/')) return true;
+  // Skip scene-dedicated renderers for unrelated scenes.
+  if (sceneMeta.slug !== 'dc-motor' && (relNorm === 'src/render/Motor3DCanvas.tsx' || relNorm === 'src/render/motor3dVisuals.ts')) return true;
+  if (sceneMeta.slug !== 'joule' && relNorm === 'src/render/JouleDrudeCanvas.tsx') return true;
+  if (sceneMeta.slug !== 'convex-lens' && relNorm === 'src/render/ConvexLensCanvas.tsx') return true;
+  return false;
+}
+
+function computeSceneBuildKey(sceneMeta, useSystemFonts, allSceneEntryFiles) {
   const roots = [
     'src',
     sceneMeta.manifestRelPath,
@@ -51,12 +66,14 @@ function computeSceneBuildKey(sceneMeta, useSystemFonts) {
         walk(join(relPath, name));
       }
     } else if (st.isFile()) {
-      files.push(relPath.replaceAll('\\', '/'));
+      const relNorm = relPath.replaceAll('\\', '/');
+      if (isUnrelatedSceneFile(relNorm, sceneMeta, allSceneEntryFiles)) return;
+      files.push(relNorm);
     }
   };
   for (const r of roots) walk(r);
   const hash = createHash('sha256');
-  hash.update(`scene=${sceneMeta.slug}|sysFonts=${useSystemFonts ? '1' : '0'}\n`);
+  hash.update(`scene=${sceneMeta.slug}|sysFonts=${useSystemFonts ? '1' : '0'}|gzGlb=1\n`);
   for (const f of [...new Set(files)].sort()) {
     hash.update(f);
     hash.update('\0');
@@ -113,6 +130,40 @@ function archiveIfChanged(topicLabel, label, previousHtml, nextHtml) {
 const DISCOVERED_SCENES = discoverScenes();
 const SCENE_BY_SLUG = new Map(DISCOVERED_SCENES.map((s) => [s.slug, s]));
 const VALID_SCENES = new Set(DISCOVERED_SCENES.map((s) => s.slug));
+const ALL_SCENE_ENTRY_FILES = new Set(
+  DISCOVERED_SCENES.filter((s) => s.entry).map((s) => `src/scenes/${s.entry.replace(/^\.\//, '')}.tsx`),
+);
+
+/**
+ * Extract large inlined GLB base64 literals out of `<script type="module">` into
+ * dedicated `<script type="application/octet-stream" data-encoding="gzip-base64">`
+ * blocks (ADR-059). Eliminates synchronous JS lexing of megabyte base64 strings
+ * and shrinks quantized GLB payloads further with zero WASM (`DecompressionStream`).
+ */
+function extractGzipGlbPayloads(jsSource) {
+  const payloads = [];
+  const pattern = /(["'`])data:(?:application\/octet-stream|model\/gltf-binary);base64,([A-Za-z0-9+/=]{16384,})\1/g;
+  const transformed = jsSource.replace(pattern, (fullMatch, quote, b64) => {
+    const raw = Buffer.from(b64, 'base64');
+    // Verify GLB binary magic ("glTF" = 0x67 0x6C 0x54 0x46) before transforming
+    if (raw.byteLength < 12 || raw[0] !== 0x67 || raw[1] !== 0x6c || raw[2] !== 0x54 || raw[3] !== 0x46) {
+      return fullMatch;
+    }
+    const gz = gzipSync(raw, { level: 9 });
+    const gzB64 = gz.toString('base64');
+    const id = `pvl-gz-asset-${payloads.length}`;
+    payloads.push({
+      id,
+      rawBytes: raw.byteLength,
+      gzBytes: gz.byteLength,
+      origChars: b64.length,
+      gzChars: gzB64.length,
+      gzB64,
+    });
+    return `${quote}pvl-gz-asset:${id}${quote}`;
+  });
+  return { js: transformed, payloads };
+}
 
 async function cleanDeliverables() {
   mkdirSync('deliverables', { recursive: true });
@@ -140,7 +191,7 @@ async function buildLesson({
   const OUT_DIR = join('dist-offline', onlyScene);
   const ARTIFACT = outOverride || join(COLLECTION_DIR, sceneMeta.topicLabel, `${sceneMeta.label}.html`);
   const startedAt = Date.now();
-  const buildKey = computeSceneBuildKey(sceneMeta, useSystemFonts);
+  const buildKey = computeSceneBuildKey(sceneMeta, useSystemFonts, ALL_SCENE_ENTRY_FILES);
   const cacheMetaPath = join(CACHE_DIR, `${onlyScene}.json`);
   const cacheHtmlPath = join(CACHE_DIR, `${onlyScene}.html`);
 
@@ -202,9 +253,18 @@ async function buildLesson({
     ' */',
   ].join('\n');
 
+  const extractedGlbPayloads = [];
   html = html.replace(
     /<script type="module"[^>]*src="\.\/assets\/([^"]+\.js)"[^>]*><\/script>/g,
-    (_match, file) => `<script type="module">\n${scriptBanner}\n${inlineFor('assets')(file).replace(/<\/script/gi, '<\\/script')}\n</script>`,
+    (_match, file) => {
+      let jsContent = inlineFor('assets')(file);
+      if (sceneMeta.renderEngine === '3d') {
+        const extracted = extractGzipGlbPayloads(jsContent);
+        jsContent = extracted.js;
+        extractedGlbPayloads.push(...extracted.payloads);
+      }
+      return `<script type="module">\n${scriptBanner}\n${jsContent.replace(/<\/script/gi, '<\\/script')}\n</script>`;
+    },
   );
 
   html = html.replace(/<link rel="(?:modulepreload|manifest)"[^>]*>\n?/g, '');
@@ -256,9 +316,14 @@ ${jsonLd}
     '=== THIRD-PARTY NOTICES ===',
     readFileSync('THIRD_PARTY_NOTICES.md', 'utf-8').trim(),
   ].join('\n').replace(/<\/script/gi, '<\\/script');
+  const gzAssetTags = extractedGlbPayloads
+    .map(
+      (p) => `<script type="application/octet-stream" id="${p.id}" data-encoding="gzip-base64" data-raw-bytes="${p.rawBytes}">\n${p.gzB64}\n</script>`,
+    )
+    .join('\n');
   html = html.replace(
     '</body>',
-    `<script type="text/plain" id="pvl-license-bundle">\n${licenseBundleText}\n</script>\n</body>`,
+    `${gzAssetTags ? `${gzAssetTags}\n` : ''}<script type="text/plain" id="pvl-license-bundle">\n${licenseBundleText}\n</script>\n</body>`,
   );
 
   const attributeUrlPatterns = [
@@ -331,8 +396,11 @@ ${jsonLd}
   const bytes = Buffer.byteLength(html, 'utf-8');
   const sha256 = createHash('sha256').update(html, 'utf-8').digest('hex');
   console.log(`[OFFLINE] ${ARTIFACT}`);
+  const gzSummary = extractedGlbPayloads.length > 0
+    ? ` · gz-glb=${extractedGlbPayloads.map((p) => `${(p.rawBytes / 1024).toFixed(0)}→${(p.gzBytes / 1024).toFixed(0)} KiB`).join(',')}`
+    : '';
   console.log(
-    `[OFFLINE] scene=${onlyScene} · ${(bytes / 1024 / 1024).toFixed(2)} MB (${Math.round(bytes / 1024)} KiB) · `
+    `[OFFLINE] scene=${onlyScene} · ${(bytes / 1024 / 1024).toFixed(2)} MB (${Math.round(bytes / 1024)} KiB)${gzSummary} · `
     + `sha256 ${sha256.slice(0, 16)}… · built in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`,
   );
   if (bytes > SINGLE_FILE_WARN_BYTES) {

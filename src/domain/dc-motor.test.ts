@@ -363,4 +363,15 @@ describe('live continuous motor simulation (standalone classroom track)', () => 
     expect(at12.theta).toBeCloseTo(-0.192803, 6);
     expect(at12.omega).toBeCloseTo(4.043456, 6);
   });
+
+  it('settles live basic (no-commutator) mode cleanly onto the exact vertical equilibrium plane when stopping', () => {
+    for (const reverseMagnetic of [false, true]) {
+      const sim = createMotorSimState();
+      for (let i = 0; i < 60 * 12; i += 1) {
+        stepMotorSimState(sim, 1 / 60, { mode: 'basic', reverseMagnetic });
+      }
+      expect(sim.omega).toBe(0);
+      expect(Math.abs(Math.sin(sim.theta))).toBeLessThan(1e-6);
+    }
+  });
 });

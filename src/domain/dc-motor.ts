@@ -188,14 +188,16 @@ function appliedTorque(
   // Note: since B^2 = 1, kDrive * sin(theta) * B * I == kDrive*sin(theta)*B*polarity - kEmf*omega*sin^2(theta).
   const armatureCurrent = computeArmatureCurrent(theta, omega, current, magneticDirection, profile);
   const emTorque = profile.kDrive * Math.sin(theta) * magneticDirection * armatureCurrent;
-  const viscousTorque = -profile.viscousDamping * omega;
+  const isLiveBasic = profile.mode === 'live' && options.mode === 'basic';
+  const viscousTorque = -(isLiveBasic ? 0.85 : profile.viscousDamping) * omega;
   let torque = emTorque + viscousTorque;
 
+  const effectiveCoulomb = isLiveBasic ? 0 : profile.coulombFriction;
   if (Math.abs(omega) < 0.0001) {
-    if (Math.abs(torque) <= profile.coulombFriction) torque = 0;
-    else torque -= Math.sign(torque) * profile.coulombFriction;
+    if (Math.abs(torque) <= effectiveCoulomb) torque = 0;
+    else torque -= Math.sign(torque) * effectiveCoulomb;
   } else {
-    torque -= Math.sign(omega) * profile.coulombFriction;
+    torque -= Math.sign(omega) * effectiveCoulomb;
   }
   return torque;
 }
@@ -212,8 +214,10 @@ function step(
   const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
   const driveTorque = profile.kDrive * Math.sin(state.theta) * magneticDirection * current;
 
+  const effectiveCoulomb = profile.mode === 'live' && options.mode === 'basic' ? 0 : profile.coulombFriction;
+
   // Exact static Coulomb stick: if at rest and drive cannot overcome static friction, hold stationary
-  if (Math.abs(state.omega) < 0.0001 && Math.abs(driveTorque) <= profile.coulombFriction) {
+  if (Math.abs(state.omega) < 0.0001 && Math.abs(driveTorque) <= effectiveCoulomb) {
     state.omega = 0;
     return;
   }
@@ -231,13 +235,25 @@ function step(
   // Coulomb friction must be compared against the drive torque *in the
   // direction the rotor is already turning*.
   const driveAlongRotation = Math.sign(prevOmega) === 0 ? Math.abs(driveTorque) : Math.sign(prevOmega) * driveTorque;
-  const stopped = prevOmega !== 0 && Math.sign(nextOmega) !== Math.sign(prevOmega) && driveAlongRotation <= profile.coulombFriction;
+  const stopped = prevOmega !== 0 && Math.sign(nextOmega) !== Math.sign(prevOmega) && driveAlongRotation <= effectiveCoulomb;
   if (stopped) {
     state.omega = 0;
     return;
   }
   state.omega = nextOmega;
   if (state.omega !== 0) state.theta = normalizeAngle(_rkState.a);
+
+  // In live 'basic' mode, once damped oscillation decays below ~0.23° and 0.015 rad/s,
+  // settle silently at exact vertical equilibrium without any visible jump.
+  if (
+    profile.mode === 'live'
+    && options.mode === 'basic'
+    && Math.abs(Math.sin(state.theta)) < 0.004
+    && Math.abs(state.omega) < 0.015
+  ) {
+    state.omega = 0;
+    state.theta = Math.abs(state.theta) < Math.PI / 2 ? 0 : -Math.PI;
+  }
 }
 
 function computeCommutationSpark(theta: number, omega: number, mode: MotorMode): number {

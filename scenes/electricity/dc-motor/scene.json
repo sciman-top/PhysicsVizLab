@@ -3,14 +3,62 @@
   "id": "electricity.dc-motor",
   "title": "直流电动机：电流在磁场中受到力",
   "grade": "初中",
-  "representation": ["EXPLANATORY", "SCHEMATIC"],
+  "representation": [
+    "EXPLANATORY",
+    "SCHEMATIC"
+  ],
   "scienceLevel": "S2",
   "inputs": [
-    {"id": "timeSeconds", "label": "教学时间", "unit": "s", "min": 0, "max": 12, "step": 0.01, "default": 0},
-    {"id": "mode", "label": "换向模式", "unit": "enum", "enum": ["basic", "manual_swap", "commutator"], "default": "commutator"},
-    {"id": "reverseMagnetic", "label": "反转磁极", "unit": "boolean", "enum": ["false", "true"], "default": "false"},
-    {"id": "reversePower", "label": "反转电源", "unit": "boolean", "enum": ["false", "true"], "default": "false"},
-    {"id": "manualSwap", "label": "手动换接", "unit": "boolean", "enum": ["false", "true"], "default": "false"}
+    {
+      "id": "timeSeconds",
+      "label": "教学时间",
+      "unit": "s",
+      "min": 0,
+      "max": 12,
+      "step": 0.01,
+      "default": 0
+    },
+    {
+      "id": "mode",
+      "label": "换向模式",
+      "unit": "enum",
+      "enum": [
+        "basic",
+        "manual_swap",
+        "commutator"
+      ],
+      "default": "commutator"
+    },
+    {
+      "id": "reverseMagnetic",
+      "label": "反转磁极",
+      "unit": "boolean",
+      "enum": [
+        "false",
+        "true"
+      ],
+      "default": "false"
+    },
+    {
+      "id": "reversePower",
+      "label": "反转电源",
+      "unit": "boolean",
+      "enum": [
+        "false",
+        "true"
+      ],
+      "default": "false"
+    },
+    {
+      "id": "manualSwap",
+      "label": "手动换接",
+      "unit": "boolean",
+      "enum": [
+        "false",
+        "true"
+      ],
+      "default": "false"
+    }
   ],
   "assumptions": [
     "使用 3D GLB 模型（assets/models/dc-motor/dc-motor.glb）承载实时连续机电动力学模拟",
@@ -35,8 +83,8 @@
       "id": "dcMotorModel",
       "uri": "assets/models/dc-motor/dc-motor.glb",
       "type": "model/gltf-binary",
-      "sha256": "f61abd4e827c70c4f08276fc2814935c045912c3076e327f879bb572db7ff400",
-      "sizeBytes": 294632
+      "sha256": "adebaf2433ebd2dd4d511d0a5d4b6b7cf32c2e64e3bba9ede5cbd5ed77640883",
+      "sizeBytes": 313436
     }
   ],
   "modelSpec": "assets/models/dc-motor/dc-motor.source.json",
@@ -45,7 +93,9 @@
     "为什么无换向器线圈不能持续单向转动？",
     "手动换接与自动换向在教学操作上有什么区别？"
   ],
-  "references": ["references/legacy/直流电动机原理演示.html"],
+  "references": [
+    "references/legacy/直流电动机原理演示.html"
+  ],
   "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md); legacy HTML under references/ is read-only and not redistributable",
   "version": "0.1.0",
   "catalog": {
@@ -55,7 +105,13 @@
     "label": "直流电动机",
     "chapter": "电与磁",
     "summary": "3D 立体演示通电线圈在磁场中受力转动，自由旋转观察换向器、电刷与 B/I/F 空间关系，对比无换向器、人工换接示意与自动换向器原理。",
-    "tags": ["电动机", "安培力", "换向器", "磁场", "3D"],
+    "tags": [
+      "电动机",
+      "安培力",
+      "换向器",
+      "磁场",
+      "3D"
+    ],
     "renderEngine": "3d",
     "immersive": false,
     "entry": "./MotorLesson",

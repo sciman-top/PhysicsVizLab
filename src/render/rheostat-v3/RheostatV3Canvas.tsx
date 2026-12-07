@@ -21,10 +21,12 @@ import v3ModelUrl from '../../../assets/models/rheostat/rheostat.glb?url';
 import v3Spec from '../../../assets/models/rheostat/rheostat.source.json';
 import { FONT_STACK } from '../../design/tokens';
 import {
+  bindWebGLContextRecovery,
   createStudioGltfLoader,
   createStudioOrbitControls,
   createStudioRenderer,
   disposeObject,
+  loadStudioGltf,
 } from '../ThreeSceneHost';
 import { createSafeFrameLoop } from '../frameScheduler';
 import {
@@ -202,6 +204,7 @@ export function RheostatV3Canvas(props: Props) {
   const runtimeRef = useRef<RuntimeRef | null>(null);
   const propsRef = useRef(props);
   const [webglError, setWebglError] = useState<string | null>(null);
+  const [contextLost, setContextLost] = useState(false);
 
   useEffect(() => {
     propsRef.current = props;
@@ -876,14 +879,17 @@ export function RheostatV3Canvas(props: Props) {
     controls.addEventListener('end', onEnd);
     controls.addEventListener('change', requestRender);
 
-    const onContextLost = (e: Event) => {
-      e.preventDefault();
-    };
-    const onContextRestored = () => {
-      requestRender();
-    };
-    canvas.addEventListener('webglcontextlost', onContextLost);
-    canvas.addEventListener('webglcontextrestored', onContextRestored);
+    const unbindContextRecovery = bindWebGLContextRecovery(canvas, {
+      onLost: () => {
+        if (!cancelled) setContextLost(true);
+      },
+      onRestored: () => {
+        if (!cancelled) {
+          setContextLost(false);
+          requestRender();
+        }
+      },
+    });
 
     const resizeObs = new ResizeObserver(() => {
       const { w, h } = applySize();
@@ -908,7 +914,8 @@ export function RheostatV3Canvas(props: Props) {
     );
 
     const loader = createStudioGltfLoader();
-    loader.load(
+    loadStudioGltf(
+      loader,
       v3ModelUrl,
       (gltf) => {
         if (cancelled) {
@@ -940,7 +947,6 @@ export function RheostatV3Canvas(props: Props) {
         syncModelToProps();
         propsRef.current.onWebGLStatus?.(true);
       },
-      undefined,
       (err) => {
         setWebglError(err instanceof Error ? err.message : String(err));
         propsRef.current.onWebGLStatus?.(false);
@@ -960,8 +966,7 @@ export function RheostatV3Canvas(props: Props) {
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
-      canvas.removeEventListener('webglcontextlost', onContextLost);
-      canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      unbindContextRecovery();
       controls.dispose();
       disposeObject(activeRed.root);
       disposeObject(externalLeads.root);
@@ -1227,6 +1232,15 @@ export function RheostatV3Canvas(props: Props) {
               定值全段电阻丝 · 滑片不起作用
             </div>
           )}
+        </div>
+      )}
+      {contextLost && (
+        <div className="webgl-context-banner" role="alert">
+          <strong>3D 渲染上下文已重置</strong>
+          <p>教室核显驱动正在恢复 WebGL 画面；如未自动恢复，请点击下方按钮重新加载。</p>
+          <button type="button" className="primary-action" onClick={() => window.location.reload()}>
+            刷新恢复
+          </button>
         </div>
       )}
     </div>

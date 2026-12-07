@@ -6,23 +6,22 @@ import {
   Color,
   ConeGeometry,
   CylinderGeometry,
-  DoubleSide,
   Group,
-  Line,
-  LineBasicMaterial,
-  LineDashedMaterial,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
-  SphereGeometry,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
   Vector3,
 } from 'three';
 import { COLORS, canvasFont, canvasMathFont } from '../design/tokens';
+import {
+  minClearanceToObstacles3D,
+  type SolidObstacle3D,
+} from './clearance3d';
 
 export type Motor3DVectorArrow = {
   group: Group;
@@ -299,9 +298,185 @@ export function createCurrentBeadsSystem(beadsPerArm = 3): CurrentBeadsHandle {
   };
 }
 
+export type FlexWireObstacles = {
+  leadZ: number;
+  wireRadius: number;
+  shaftRadius: number;
+  shaftZFront: number;
+  bearingRadius: number;
+  bearingZMin: number;
+  bearingZMax: number;
+  pillarHalfWidth: number;
+  pillarTopY: number;
+  pillarZMin: number;
+  pillarZMax: number;
+};
+
+/**
+ * Exact front-end obstacle bounds derived from `tools/blender/build_dc_motor.py`
+ * (shaft + front index key, bronze bearing ring, and front bearing support pillar).
+ */
+export const DEFAULT_DC_MOTOR_WIRE_OBSTACLES: FlexWireObstacles = {
+  leadZ: 2.53,
+  wireRadius: 0.048,
+  shaftRadius: 0.115,
+  shaftZFront: 2.94,
+  bearingRadius: 0.185,
+  bearingZMin: 2.63,
+  bearingZMax: 2.85,
+  pillarHalfWidth: 0.14,
+  pillarTopY: -0.15,
+  pillarZMin: 2.65,
+  pillarZMax: 2.83,
+};
+
+/**
+ * Single-source rigid front-end obstacle primitives for the DC motor GLB,
+ * shared by the runtime C-infinity wire solver and Vitest 360-degree clearance tests.
+ */
+export const DEFAULT_DC_MOTOR_SOLID_OBSTACLES: readonly SolidObstacle3D[] = [
+  // 1. Central steel shaft + front index key
+  { kind: 'cylinderZ', cx: 0, cy: 0, radius: 0.115, minZ: -1.48, maxZ: 2.94 },
+  // 2. Front bronze bearing ring
+  { kind: 'cylinderZ', cx: 0, cy: 0, radius: 0.185, minZ: 2.63, maxZ: 2.85 },
+  // 3. Front bearing support pillar
+  { kind: 'box', minX: -0.14, maxX: 0.14, minY: -1.52, maxY: -0.15, minZ: 2.65, maxZ: 2.83 },
+  // 4. Base tie-bar
+  { kind: 'box', minX: -0.25, maxX: 0.25, minY: -1.52, maxY: -1.38, minZ: 0.64, maxZ: 2.84 },
+];
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const k = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return k * k * (3 - 2 * k);
+}
+
+function minClearanceToFrontObstacles(
+  x: number,
+  y: number,
+  z: number,
+  obs: FlexWireObstacles,
+): number {
+  if (obs === DEFAULT_DC_MOTOR_WIRE_OBSTACLES) {
+    return minClearanceToObstacles3D(x, y, z, obs.wireRadius, DEFAULT_DC_MOTOR_SOLID_OBSTACLES);
+  }
+  return minClearanceToObstacles3D(x, y, z, obs.wireRadius, [
+    { kind: 'cylinderZ', cx: 0, cy: 0, radius: obs.shaftRadius, minZ: -1.48, maxZ: obs.shaftZFront },
+    { kind: 'cylinderZ', cx: 0, cy: 0, radius: obs.bearingRadius, minZ: obs.bearingZMin, maxZ: obs.bearingZMax },
+    { kind: 'box', minX: -obs.pillarHalfWidth, maxX: obs.pillarHalfWidth, minY: -1.52, maxY: obs.pillarTopY, minZ: obs.pillarZMin, maxZ: obs.pillarZMax },
+    { kind: 'box', minX: -0.25, maxX: 0.25, minY: -1.52, maxY: -1.38, minZ: 0.64, maxZ: 2.84 },
+  ]);
+}
+
+/**
+ * Zero-GC 360-degree collision-free flexible wire centerline solver for non-commutator modes.
+ * Evaluates a pure C-infinity quartic Bezier from power terminal `p0` to rotating coil lead `(tx, ty, leadZ)`,
+ * iteratively inflating ONLY the interior Bezier control points whenever any sample approaches a front
+ * obstacle (bearing ring, bearing support pillar, or central shaft). Because individual sample vertices
+ * are never hard-clamped, the rendered wire stays 100% silky-smooth with zero kinks or elbows.
+ */
+export function computeSafeFlexWirePath(
+  p0x: number,
+  p0y: number,
+  p0z: number,
+  tx: number,
+  ty: number,
+  termSign: -1 | 1,
+  outFlatXYZ: Float32Array,
+  pointCount: number,
+  obs: FlexWireObstacles = DEFAULT_DC_MOTOR_WIRE_OBSTACLES,
+): void {
+  const r = Math.hypot(tx, ty) || 1;
+  const ux = tx / r;
+  const uy = ty / r;
+  const sameSide = ux * termSign;
+  const crossFactor = Math.max(0, -sameSide);
+
+  // Stay on terminal's side near bottom-center so oscillating around theta=0 never snaps across pillar
+  const lateralSign = sameSide >= -0.55 ? termSign : -termSign;
+  const belowSmooth = smoothstep(0.35, -0.50, uy);
+
+  // Control point A (near lead tip): smooth tangent continuation flaring past pillar when below shaft
+  let ax = tx + ux * 0.22 + lateralSign * 0.36 * belowSmooth;
+  let ay = ty + uy * 0.22 * (1 - 0.55 * belowSmooth);
+  let az = obs.leadZ + 0.14 + 0.16 * (1 - belowSmooth);
+
+  // Control point B (mid-arc): sweeps generously around bearing & in front of shaft tip
+  let bx = ux * 0.52 + termSign * (0.28 + 0.12 * belowSmooth);
+  if (belowSmooth > 0.1 && bx * lateralSign < 0.50) {
+    bx = lateralSign * 0.50;
+  }
+  let by = uy * 0.52 + 0.18 * (1 - belowSmooth) - 0.22 * belowSmooth;
+  let bz = obs.shaftZFront + 0.28 + 0.34 * crossFactor + 0.10 * (1 - belowSmooth);
+
+  // Control point C (near power terminal): smooth vertical entry into binding post
+  const cx = termSign * 0.92;
+  const cy = -0.36 + 0.22 * Math.max(0, uy);
+  const cz = p0z - 0.04;
+
+  const p4z = obs.leadZ;
+  const lastIdx = pointCount - 1;
+
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    let minC = Number.POSITIVE_INFINITY;
+    let worstX = 0;
+    let worstY = 0;
+    let worstZ = 0;
+
+    for (let i = 0; i < pointCount; i += 1) {
+      const t = i / lastIdx;
+      const u = 1 - t;
+      const uu = u * u;
+      const tt = t * t;
+      const b0 = uu * uu;
+      const b1 = 4 * uu * u * t;
+      const b2 = 6 * uu * tt;
+      const b3 = 4 * u * tt * t;
+      const b4 = tt * tt;
+      const x = b0 * p0x + b1 * cx + b2 * bx + b3 * ax + b4 * tx;
+      const y = b0 * p0y + b1 * cy + b2 * by + b3 * ay + b4 * ty;
+      const z = b0 * p0z + b1 * cz + b2 * bz + b3 * az + b4 * p4z;
+      const base = i * 3;
+      outFlatXYZ[base] = x;
+      outFlatXYZ[base + 1] = y;
+      outFlatXYZ[base + 2] = z;
+
+      if (i > 0 && i < lastIdx) {
+        const c = minClearanceToFrontObstacles(x, y, z, obs);
+        if (c < minC) {
+          minC = c;
+          worstX = x;
+          worstY = y;
+          worstZ = z;
+        }
+      }
+    }
+
+    if (minC >= 0.042) break;
+
+    const deficit = (0.048 - minC) * 1.5;
+    if (worstY < -0.06 && Math.abs(worstX) < 0.26) {
+      // Near front bearing pillar: widen smoothly laterally
+      ax += lateralSign * deficit * 1.4;
+      bx += lateralSign * deficit * 1.1;
+      az = Math.max(obs.leadZ + 0.04, az - deficit * 0.35);
+    } else {
+      // Near bronze bearing / shaft tip: inflate radially & forward in Z
+      const wr = Math.hypot(worstX, worstY) || 1;
+      const pushX = wr > 0.05 ? worstX / wr : lateralSign;
+      const pushY = wr > 0.05 ? worstY / wr : (uy >= 0 ? 1 : -0.2);
+      ax += pushX * deficit * 0.85;
+      ay += pushY * deficit * 0.85;
+      bx += pushX * deficit * 0.95;
+      by += pushY * deficit * 0.95;
+      if (worstZ > 2.74) bz += deficit * 0.65;
+    }
+  }
+}
+
 export type DynamicWireHandle = {
   mesh: Mesh;
   updateCurve: (p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3) => void;
+  updatePolyline: (flatPointsXYZ: Float32Array) => void;
   setColor: (hex: string) => void;
   setVisible: (visible: boolean) => void;
   dispose: () => void;
@@ -427,9 +602,76 @@ export function createDynamicWire3D(
     normAttr.needsUpdate = true;
   };
 
+  const updatePolyline = (flatPointsXYZ: Float32Array) => {
+    let hasPrev = false;
+    const lastRing = ringCount - 1;
+    for (let i = 0; i < ringCount; i += 1) {
+      const i3 = i * 3;
+      p.set(flatPointsXYZ[i3]!, flatPointsXYZ[i3 + 1]!, flatPointsXYZ[i3 + 2]!);
+      if (i === 0) {
+        tan.set(
+          flatPointsXYZ[3]! - flatPointsXYZ[0]!,
+          flatPointsXYZ[4]! - flatPointsXYZ[1]!,
+          flatPointsXYZ[5]! - flatPointsXYZ[2]!,
+        );
+      } else if (i === lastRing) {
+        const prev3 = (lastRing - 1) * 3;
+        tan.set(
+          flatPointsXYZ[i3]! - flatPointsXYZ[prev3]!,
+          flatPointsXYZ[i3 + 1]! - flatPointsXYZ[prev3 + 1]!,
+          flatPointsXYZ[i3 + 2]! - flatPointsXYZ[prev3 + 2]!,
+        );
+      } else {
+        const prev3 = (i - 1) * 3;
+        const next3 = (i + 1) * 3;
+        tan.set(
+          flatPointsXYZ[next3]! - flatPointsXYZ[prev3]!,
+          flatPointsXYZ[next3 + 1]! - flatPointsXYZ[prev3 + 1]!,
+          flatPointsXYZ[next3 + 2]! - flatPointsXYZ[prev3 + 2]!,
+        );
+      }
+      if (tan.lengthSq() < 1e-8) tan.set(0, 0, 1);
+      else tan.normalize();
+
+      if (!hasPrev) {
+        refVec.set(Math.abs(tan.y) < 0.9 ? 0 : 1, Math.abs(tan.y) < 0.9 ? 1 : 0, 0);
+        norm.crossVectors(tan, refVec).normalize();
+        hasPrev = true;
+      } else {
+        norm.addScaledVector(tan, -norm.dot(tan));
+        if (norm.lengthSq() < 1e-8) {
+          refVec.set(Math.abs(tan.y) < 0.9 ? 0 : 1, Math.abs(tan.y) < 0.9 ? 1 : 0, 0);
+          norm.crossVectors(tan, refVec).normalize();
+        } else {
+          norm.normalize();
+        }
+      }
+      binorm.crossVectors(tan, norm).normalize();
+
+      const base = i * radialSegments;
+      for (let j = 0; j < radialSegments; j += 1) {
+        const c = cosTable[j]!;
+        const s = sinTable[j]!;
+        const nx = norm.x * c + binorm.x * s;
+        const ny = norm.y * c + binorm.y * s;
+        const nz = norm.z * c + binorm.z * s;
+        const idx = (base + j) * 3;
+        positions[idx] = p.x + nx * radius;
+        positions[idx + 1] = p.y + ny * radius;
+        positions[idx + 2] = p.z + nz * radius;
+        normals[idx] = nx;
+        normals[idx + 1] = ny;
+        normals[idx + 2] = nz;
+      }
+    }
+    posAttr.needsUpdate = true;
+    normAttr.needsUpdate = true;
+  };
+
   return {
     mesh,
     updateCurve,
+    updatePolyline,
     setColor: (hex: string) => {
       if (hex !== lastColor) {
         lastColor = hex;
@@ -442,114 +684,6 @@ export function createDynamicWire3D(
     dispose: () => {
       geo.dispose();
       mat.dispose();
-    },
-  };
-}
-
-export type EquilibriumLeverHandle = {
-  group: Group;
-  update: (
-    theta: number,
-    coilRadius: number,
-    leverArmFactor: number,
-    showLever: boolean,
-  ) => void;
-  dispose: () => void;
-};
-
-export function createEquilibriumAndLeverSystem(): EquilibriumLeverHandle {
-  const group = new Group();
-
-  // 1. Vertical equilibrium dashed reference line
-  const eqGeo = new BufferGeometry();
-  eqGeo.setAttribute('position', new BufferAttribute(new Float32Array([0, -1.18, 0, 0, 1.18, 0]), 3));
-  const eqMat = new LineDashedMaterial({
-    color: new Color('#94a3b8'),
-    dashSize: 0.08,
-    gapSize: 0.07,
-    transparent: true,
-    opacity: 0.42,
-  });
-  const eqLine = new Line(eqGeo, eqMat);
-  eqLine.computeLineDistances();
-  group.add(eqLine);
-
-  // 2. Horizontal perpendicular lever arm (r * sin(theta)) from axis to vertical line of action
-  const armPos = new Float32Array(6);
-  const armGeo = new BufferGeometry();
-  const armAttr = new BufferAttribute(armPos, 3);
-  armGeo.setAttribute('position', armAttr);
-  const armMat = new LineDashedMaterial({
-    color: new Color('#38bdf8'),
-    dashSize: 0.06,
-    gapSize: 0.045,
-    transparent: true,
-    opacity: 0.9,
-    depthTest: true,
-  });
-  const armLine = new Line(armGeo, armMat);
-  armLine.renderOrder = 15;
-  group.add(armLine);
-
-  // 3. Vertical projection guide from arm foot to red coil arm
-  const projPos = new Float32Array(6);
-  const projGeo = new BufferGeometry();
-  const projAttr = new BufferAttribute(projPos, 3);
-  projGeo.setAttribute('position', projAttr);
-  const projMat = new LineBasicMaterial({
-    color: new Color(COLORS.vectorF),
-    transparent: true,
-    opacity: 0.48,
-    depthTest: true,
-  });
-  const projLine = new Line(projGeo, projMat);
-  projLine.renderOrder = 14;
-  group.add(projLine);
-
-  const footGeo = new SphereGeometry(0.042, 12, 10);
-  const footMat = new MeshBasicMaterial({ color: new Color('#7dd3fc'), depthTest: true });
-  const footDot = new Mesh(footGeo, footMat);
-  footDot.renderOrder = 16;
-  group.add(footDot);
-
-  const nearColor = new Color('#fbbf24');
-  const idleColor = new Color('#94a3b8');
-
-  return {
-    group,
-    update: (theta, coilRadius, leverArmFactor, showLever) => {
-      const nearEq = Math.abs(Math.sin(theta)) < 0.14;
-      eqMat.color.copy(nearEq ? nearColor : idleColor);
-      eqMat.opacity = nearEq ? 0.78 : 0.34;
-
-      const visibleLever = showLever && leverArmFactor > 0.08;
-      armLine.visible = visibleLever;
-      projLine.visible = visibleLever;
-      footDot.visible = visibleLever;
-      if (!visibleLever) return;
-
-      const rx = coilRadius * Math.sin(theta);
-      const ry = coilRadius * Math.cos(theta);
-      armPos[0] = 0; armPos[1] = 0; armPos[2] = 0;
-      armPos[3] = rx; armPos[4] = 0; armPos[5] = 0;
-      armAttr.needsUpdate = true;
-      armLine.computeLineDistances();
-
-      projPos[0] = rx; projPos[1] = 0; projPos[2] = 0;
-      projPos[3] = rx; projPos[4] = ry; projPos[5] = 0;
-      projAttr.needsUpdate = true;
-
-      footDot.position.set(rx, 0, 0);
-    },
-    dispose: () => {
-      eqGeo.dispose();
-      eqMat.dispose();
-      armGeo.dispose();
-      armMat.dispose();
-      projGeo.dispose();
-      projMat.dispose();
-      footGeo.dispose();
-      footMat.dispose();
     },
   };
 }
@@ -636,21 +770,8 @@ export function createMagneticFieldArrows(): {
   const group = new Group();
   const topArrow = createVectorArrow3D(COLORS.vectorB, 'B', true, 0.024, 0.064, 0.18, 0.44);
   const botArrow = createVectorArrow3D(COLORS.vectorB, 'B', true, 0.024, 0.064, 0.18, 0.44);
-  // Subtle translucent mid-plane guide arrows (no duplicate text)
-  const midBackGeo = new PlaneGeometry(1.72, 0.018);
-  const midMat = new MeshBasicMaterial({
-    color: new Color(COLORS.vectorB),
-    transparent: true,
-    opacity: 0.22,
-    side: DoubleSide,
-    depthWrite: false,
-  });
-  const midLineTop = new Mesh(midBackGeo, midMat);
-  midLineTop.position.set(0, 0.56, -0.45);
-  const midLineBot = new Mesh(midBackGeo, midMat);
-  midLineBot.position.set(0, -0.56, -0.45);
 
-  group.add(topArrow.group, botArrow.group, midLineTop, midLineBot);
+  group.add(topArrow.group, botArrow.group);
 
   const fromTop = new Vector3();
   const toTop = new Vector3();
@@ -679,8 +800,6 @@ export function createMagneticFieldArrows(): {
     dispose: () => {
       topArrow.dispose();
       botArrow.dispose();
-      midBackGeo.dispose();
-      midMat.dispose();
     },
   };
 }

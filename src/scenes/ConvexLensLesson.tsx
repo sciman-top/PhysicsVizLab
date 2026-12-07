@@ -9,12 +9,10 @@ import { useWatermark } from '../render/Watermark';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import {
-  buildPresetQueryString,
   readMergedUrlParams,
   readUrlBoolean,
   readUrlNumber,
 } from '../runtime/urlPresets';
-import { ExperimentDataRecorder } from '../ui/ExperimentDataRecorder';
 import { LessonControlBar } from '../ui/LessonControlBar';
 import { LessonNotesModal } from '../ui/LessonNotesModal';
 import { Formula, Frac, Op, Sym, Unit, Var } from '../ui/PhysMath';
@@ -22,12 +20,6 @@ import { StageFrame } from '../ui/StageFrame';
 import { convexLensManifest } from './manifest';
 
 const FOCAL_OPTIONS = [8, 10, 12] as const;
-const OPTICS_DATA_COLUMNS = [
-  { key: 'f', label: '焦距 f (cm)' },
-  { key: 'u', label: '物距 u (cm)' },
-  { key: 'v', label: '像距 v (cm)' },
-  { key: 'nature', label: '成像性质' },
-] as const;
 
 export function ConvexLensLesson() {
   const urlParams = readMergedUrlParams();
@@ -232,25 +224,6 @@ export function ConvexLensLesson() {
               />
               光束锥
             </label>
-            <ExperimentDataRecorder
-              title="凸透镜成像规律实验记录表"
-              filePrefix="凸透镜成像"
-              columns={OPTICS_DATA_COLUMNS}
-              captureRow={() => ({
-                f: focalLengthCm.toFixed(0),
-                u: objectDistanceCm.toFixed(1),
-                v: state.imageDistanceCm === null ? '∞ (不成像)' : state.imageDistanceCm.toFixed(1),
-                nature: state.regimeLabel,
-              })}
-              presetQuery={buildPresetQueryString({
-                ...(isStandalone ? {} : { scene: 'convex-lens' }),
-                f: focalLengthCm,
-                u: objectDistanceCm.toFixed(1),
-                v: screenDistanceCm.toFixed(1),
-                rays: showPrincipalRays,
-                cone: showLightCone,
-              })}
-            />
             <button
               type="button"
               className="secondary-action"

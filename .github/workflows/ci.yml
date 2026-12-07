@@ -10,10 +10,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Static, Unit, Contract, 3D Asset, Offline Build & Browser E2E Gates
+  static-unit-assets:
+    name: Static, Unit, Contract & 3D Asset Gates
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -58,14 +58,46 @@ jobs:
       - name: Validate Blender laboratory asset library & PBR materials
         run: pnpm validate:lab-library
 
-      - name: Build multi-file web bundle
+  build-offline-e2e:
+    name: Web/PWA Build, Offline Collection, Attribution & Browser E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build multi-file web & PWA bundle
         run: pnpm build
 
       - name: Build unified offline collection & catalog pack
         run: pnpm build:deliverables
 
+      - name: Cache Playwright Chromium browser
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
       - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install chromium --with-deps
+
+      - name: Install Playwright Chromium OS deps on cache hit
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      - name: Verify offline attribution & 1080p clean renders
+        run: pnpm verify:attribution
 
       - name: Run Playwright browser & file:// offline E2E suite
         env:

@@ -31,7 +31,14 @@
       "id": "connection",
       "label": "接线方式",
       "unit": "enum",
-      "enum": ["A+C", "A+D", "B+C", "B+D", "A+B", "C+D"],
+      "enum": [
+        "A+C",
+        "A+D",
+        "B+C",
+        "B+D",
+        "A+B",
+        "C+D"
+      ],
       "default": "A+C"
     }
   ],
@@ -59,8 +66,8 @@
       "id": "rheostatModel",
       "uri": "assets/models/rheostat/rheostat.glb",
       "type": "model/gltf-binary",
-      "sha256": "f1af8ec86f39413b58bdd28ddccddefd31d26e8e2210873967233cc242ebc085",
-      "sizeBytes": 828852
+      "sha256": "6fcab20abd6aca1484c51ef326e37c4c1b2089225ea56110a4a90dcb5597b483",
+      "sizeBytes": 597588
     }
   ],
   "modelSpec": "assets/models/rheostat/rheostat.source.json",
@@ -82,7 +89,13 @@
     "label": "滑动变阻器",
     "chapter": "欧姆定律与变阻器",
     "summary": "3D 交互演示滑动变阻器的结构、组装、电流路径、阻值变化与一上一下四种有效接法。",
-    "tags": ["变阻器", "电阻", "电路", "一上一下", "3D"],
+    "tags": [
+      "变阻器",
+      "电阻",
+      "电路",
+      "一上一下",
+      "3D"
+    ],
     "renderEngine": "3d",
     "immersive": true,
     "entry": "./RheostatLesson",

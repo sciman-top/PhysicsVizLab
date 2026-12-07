@@ -16,7 +16,7 @@
   "coilRadius": 0.88,
   "coilHalfLength": 0.92,
   "coilWireRadius": 0.064,
-  "leadAxisOffset": 0.25,
+  "leadAxisOffset": 0.315,
   "shaftRadius": 0.105,
   "commZStart": 1.92,
   "commZEnd": 2.52,
@@ -24,14 +24,14 @@
   "commOuterRadius": 0.42,
   "commInnerRadius": 0.265,
   "commGapRad": 0.13,
-  "insulatorOuterRadius": 0.26,
-  "insulatorInnerRadius": 0.114,
+  "insulatorOuterRadius": 0.268,
+  "insulatorInnerRadius": 0.104,
   "magnetInnerRadius": 1.24,
   "magnetOuterX": 2.08,
   "magnetHalfHeight": 1.04,
   "magnetHalfDepth": 1.04,
-  "brushInnerX": 0.426,
-  "powerZ": 3.24,
+  "brushInnerX": 0.418,
+  "powerZ": 3.44,
   "brushTerminalThree": {
     "left": [
       -1.3,
@@ -48,12 +48,12 @@
     "left": [
       -0.78,
       -0.82,
-      3.24
+      3.44
     ],
     "right": [
       0.78,
       -0.82,
-      3.24
+      3.44
     ]
   },
   "footBottomY": -1.52,
@@ -69,6 +69,7 @@
     "shaftIndex": "Rotor_Shaft_Index",
     "coilRed": "Coil_Red",
     "coilBlue": "Coil_Blue",
+    "noCommLeadExtGroup": "NoComm_Lead_Ext",
     "commutatorGroup": "Commutator_Assembly",
     "commutatorInsulator": "Commutator_Insulator",
     "commutatorRed": "Commutator_Red",

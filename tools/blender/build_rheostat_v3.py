@@ -361,12 +361,12 @@ def create_box(
 
 
 def create_resistance_wire(wire_mat: bpy.types.Material, scratch_mat: bpy.types.Material):
-    """Dense 34-turn continuous dark enamelled coil + 34 front & back bare-metal scratch pads."""
+    """Dense 22-turn continuous dark enamelled coil + front & back bare-metal scratch pads."""
     curve = bpy.data.curves.new("ResistanceWire_Continuous", type="CURVE")
     curve.dimensions = "3D"
     curve.resolution_u = 2
     curve.bevel_depth = WIRE_THICKNESS
-    curve.bevel_resolution = 4
+    curve.bevel_resolution = 2
 
     points: list[Vector] = []
     lead_samples = 16
@@ -386,7 +386,7 @@ def create_resistance_wire(wire_mat: bpy.types.Material, scratch_mat: bpy.types.
             -r_arc * math.cos(ang_arc),
         )))
 
-    total_samples = TURNS * 36
+    total_samples = TURNS * 24
     for idx in range(total_samples + 1):
         t = idx / total_samples
         angle = 2.0 * math.pi * TURNS * t
@@ -857,7 +857,7 @@ def create_model() -> dict:
         "Chrome_Conducting_Rod",
         (0.90, 0.92, 0.94, 1.0),
         metallic=0.98,
-        roughness=0.08,
+        roughness=0.14,
     )
     chrome_hw_mat = make_material(
         "Chrome_Hardware",
@@ -1022,7 +1022,7 @@ def export_candidate(manifest: dict) -> None:
         export_texcoords=True,
         export_normals=True,
         export_materials="EXPORT",
-        export_image_format="WEBP",
+        export_image_format="AUTO",
         export_yup=True,
         export_copyright=asset_copyright,
     )

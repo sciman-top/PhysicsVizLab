@@ -7,7 +7,7 @@ description: >-
   (`assets/library/lab_kit.blend`).
 ---
 
-# PhysicsVizLab Blender 4.x+ 参数化 3D 教具与母件库工作流（ADR-057 终态版）
+# PhysicsVizLab Blender 4.x+ 参数化 3D 教具与母件库工作流（ADR-057 / ADR-059 终态版）
 
 本技能固化 Blender 4.2+/4.5 LTS `bpy` 现代 API 约束、跨引擎 OpenPBR 材质真源、通用实验室母件库复用与 `quantize + EXT_texture_webp` 瘦身出厂流程，杜绝混用废弃 API 或导出臃肿未压缩 GLB。
 
@@ -38,16 +38,17 @@ description: >-
    - 通过 `bpy.data.libraries.load(lab_kit.blend, link=True)` 链接 `assets/library/lab_kit.blend` 中的公制底座、接线柱、开关、光学导轨与 Geometry Nodes 参数化 Rig（`PVL_Rig_VectorArrow` / `PVL_Rig_HelicalSpring` / `PVL_Rig_CatenaryLead`）。
 2. **正式输出路径与稳定节点合同**：
    - 输出至正式路径 `assets/models/<slug>/{<slug>.blend, <slug>.glb, <slug>.source.json}`（不再使用旧 `candidates/` 目录）；
-   - 所有硬棱边部件加微倒角；100% 网格具备合法 `TEXCOORD_0`；按运行时显隐边界严格划分父节点，并在 `*.source.json` 声明 `stableNodeNames`、`attributionMaterials` 与 `nameplateSources`。
-3. **精简原生署名与 WebP 导出（ADR-057）**：
+   - 所有硬棱边部件加微倒角；平滑着色管状/圆柱件若有平端盖或需与其他段无缝对接，必须对端盖边界执行 `bmesh.ops.split_edges` 防止端盖法线污染柱面着色；100% 网格具备合法 `TEXCOORD_0`；按运行时显隐边界严格划分父节点，并在 `*.source.json` 声明 `stableNodeNames`、`attributionMaterials` 与 `nameplateSources`。
+   - **机械贴合、管段法线与动态避障**：电刷-换向器、绝缘套筒-转轴/半环等接触面应保留微过盈贴合（如 `0.001–0.003`）以抵消 `bevel` 倒角缝隙；独立延长管段须使用多环渐缩且内端不封盖，避免端盖法线污染平滑着色产生明暗色差；可动外接软导线在全周期旋转下须具备空间避障路径与回归测试兜底（参考 `computeSafeFlexWirePath`）。
+3. **精简原生署名与无损中间导出（ADR-057 / ADR-059）**：
    - 版权字符串唯一读取 `src/design/attribution.json`，通过 `export_copyright` 写入 GLB `asset.copyright`；
    - 教具主视面融入由 `corepack pnpm nameplates:build` 生成的可见铭牌与配对 ORM 蚀刻贴图（缺失即 fail-closed 报错）；
-   - Blender 导出直接设 `export_image_format="WEBP"`（不再调用已归档的 `gltf_xmp_helper.py` 或 DCT 盲水印）。
+   - Blender 导出统一设 `export_image_format="AUTO"`（保留无损 PNG 中间态，严禁在 Blender 阶段直接有损转 WebP 以免跳过后续 ORM 无损 WebP 保护；不再调用已归档的 `gltf_xmp_helper.py` 或 DCT 盲水印）。
 4. **体积瘦身与统一自动校验**：
-   - 细长螺旋线/弹簧截面控制在 `10–14` 段；
-   - 导出后运行 `corepack pnpm optimize:models`（执行 `dedup + weld + quantize + prune + EXT_texture_webp`，ORM 通道自动无损 WebP，albedo q=90 WebP，保留 `KHR_materials_clearcoat` 与 `asset.copyright`，零运行时 WASM 解码器）；
-   - 将优化后的精确 `sizeBytes` 与 `sha256` 写入 `scenes/<topic>/<slug>/scene.json` 的 `assets[]` 与 `modelSpec`，随后运行：
+   - 细长螺旋线/弹簧截面控制在 `bevel_resolution=2`（八边形平滑着色）与 `~24 samples/turn`，避免单网格吞掉 50%+ 总面数；
+   - 优先通过统一入口 `corepack pnpm build:models`（或单课 `node tools/blender/run-model.mjs --scene <slug> --optimize`）经共享 `tools/blender/resolve-blender.mjs` 调用便携版 Blender 4.5 LTS 建模，并自动串接 `corepack pnpm optimize:models`（`dedup + weld + quantize + prune + EXT_texture_webp`，ORM 通道自动无损 WebP，albedo q=90 WebP，自动回写对应 `scene.json` 的 `sizeBytes` 与 `sha256`）与 `corepack pnpm validate:models`：
      ```powershell
+     corepack pnpm build:models          # 重建全部 3D 教具 + 优化 + 自动同步 scene.json + 全量校验
      corepack pnpm validate:models       # 自动校验所有 scene.json 声明的 GLB（Khronos 0 err / 0 warn + 节点 + 版权）
      corepack pnpm validate:lab-library  # 若改动了 lab_kit.blend 或 physicalMaterials.json
      ```

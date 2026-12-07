@@ -14,7 +14,6 @@ import {
 } from '../render/rheostat-v3/legacyAdapter';
 import { RheostatV3Canvas } from '../render/rheostat-v3/RheostatV3Canvas';
 import { RheostatQuad2D } from '../render/rheostat-v3/RheostatQuad2D';
-import { ExperimentDataRecorder } from '../ui/ExperimentDataRecorder';
 import { LessonNotesModal } from '../ui/LessonNotesModal';
 import { useQualityMode } from '../ui/LessonControlBar';
 import { useLessonShortcuts } from '../ui/useLessonShortcuts';
@@ -23,7 +22,6 @@ import { useWatermark, Watermark } from '../render/Watermark';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import {
-  buildPresetQueryString,
   readMergedUrlParams,
   readUrlBoolean,
   readUrlEnum,
@@ -78,12 +76,6 @@ const FIELD_LABEL_STYLE: React.CSSProperties = {
 
 const ALL_V3_MODES = V3_MODES.map((m) => m.id);
 const ALL_LEGACY_CONNS = PATH_CONNECTIONS.map((c) => c.code);
-const RHEOSTAT_DATA_COLUMNS = [
-  { key: 'conn', label: '接线方式' },
-  { key: 'p', label: '滑片位置 P' },
-  { key: 'segment', label: '有效段' },
-  { key: 'resistance', label: '接入阻值 R (Ω)' },
-] as const;
 
 export function RheostatLesson() {
   const urlParams = readMergedUrlParams();
@@ -623,27 +615,6 @@ export function RheostatLesson() {
             >
               {showAnalysisHighlight ? '隐藏有效电阻' : '显示有效电阻'}
             </button>
-            <ExperimentDataRecorder
-              title="滑动变阻器接法与阻值对照记录表"
-              filePrefix="滑动变阻器"
-              columns={RHEOSTAT_DATA_COLUMNS}
-              captureRow={() => {
-                const { adapter, state } = evaluateLegacyConn(analysisConn, analysisSliderP);
-                return {
-                  conn: adapter.label,
-                  p: `${Math.round(analysisSliderP * 100)}%`,
-                  segment: state.activeSegment,
-                  resistance: state.effectiveResistanceOhm.toFixed(1),
-                };
-              }}
-              presetQuery={buildPresetQueryString({
-                ...(isStandalone ? {} : { scene: 'rheostat' }),
-                mode: 'analysis',
-                conn: analysisConn,
-                p: analysisSliderP.toFixed(2),
-                xray,
-              })}
-            />
           </>
         )}
 

@@ -12,12 +12,10 @@ import { useWatermark } from '../render/Watermark';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import {
-  buildPresetQueryString,
   readMergedUrlParams,
   readUrlBoolean,
   readUrlNumber,
 } from '../runtime/urlPresets';
-import { ExperimentDataRecorder } from '../ui/ExperimentDataRecorder';
 import { LessonControlBar } from '../ui/LessonControlBar';
 import { LessonNotesModal } from '../ui/LessonNotesModal';
 import { Formula, Frac, Op, Sqrt, Sym, Unit, Var } from '../ui/PhysMath';
@@ -26,12 +24,6 @@ import { useLessonShortcuts } from '../ui/useLessonShortcuts';
 import { jouleManifest } from './manifest';
 
 const STANDALONE_SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
-
-const JOULE_DATA_COLUMNS = [
-  { key: 'I', label: '电流 I (A)' },
-  { key: 'R', label: '电阻 R (Ω)' },
-  { key: 'P', label: '电热功率 P = I²R (W)' },
-] as const;
 
 export function JouleLesson() {
   const urlParams = readMergedUrlParams();
@@ -185,23 +177,6 @@ export function JouleLesson() {
               />
               示踪轨迹
             </label>
-            <ExperimentDataRecorder
-              title="焦耳定律控制变量实验记录表"
-              filePrefix="焦耳定律"
-              columns={JOULE_DATA_COLUMNS}
-              captureRow={() => ({
-                I: currentA.toFixed(1),
-                R: resistanceOhm.toFixed(0),
-                P: powerW.toFixed(1),
-              })}
-              presetQuery={buildPresetQueryString({
-                ...(isStandalone ? {} : { scene: 'joule' }),
-                I: currentA.toFixed(1),
-                R: resistanceOhm.toFixed(0),
-                speed,
-                tracer: showTracer,
-              })}
-            />
             <button
               type="button"
               className="standalone-info-btn"
