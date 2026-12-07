@@ -88,21 +88,23 @@ def main() -> None:
     # Link studio bench + 3-point softbox lighting rig
     link_collection("PVL_Studio_SoftboxRig", "StudioRig", (0.0, 0.0, 0.0))
 
-    # Front & mid-ground showcase of all 7 reusable apparatus collections (z = 0)
+    # Front & mid-ground showcase of all 7 apparatus + 3 parametric Geometry Nodes rigs (z = 0)
     link_collection("PVL_Apparatus_OpticalRail", "Show_OpticalRail", (0.0, 0.14, 0.0), 0.0)
-    link_collection("PVL_Apparatus_UniversalBase", "Show_UniversalBase", (-0.23, -0.02, 0.0), math.radians(10))
-    link_collection("PVL_Apparatus_MeterBody", "Show_MeterBody", (-0.06, -0.03, 0.0), math.radians(6))
-    link_collection("PVL_Apparatus_ConvexLens", "Show_ConvexLens", (0.09, -0.02, 0.0), math.radians(-18))
+    link_collection("PVL_Apparatus_UniversalBase", "Show_UniversalBase", (-0.25, -0.02, 0.0), math.radians(10))
+    link_collection("PVL_Apparatus_MeterBody", "Show_MeterBody", (-0.08, -0.03, 0.0), math.radians(6))
+    link_collection("PVL_Apparatus_ConvexLens", "Show_ConvexLens", (0.08, -0.02, 0.0), math.radians(-18))
     link_collection("PVL_Apparatus_KnifeSwitch", "Show_KnifeSwitch", (0.21, -0.04, 0.0), math.radians(-10))
-    link_collection("PVL_Apparatus_BatteryHolder", "Show_BatteryHolder", (-0.15, -0.14, 0.0), math.radians(8))
-    link_collection("PVL_Apparatus_BindingPost", "Show_BindingPost", (0.04, -0.14, 0.0), 0.0)
-    link_collection("PVL_Apparatus_BindingPost", "Show_BindingPost2", (0.09, -0.14, 0.0), math.radians(35))
+    link_collection("PVL_Apparatus_BatteryHolder", "Show_BatteryHolder", (-0.20, -0.15, 0.0), math.radians(8))
+    link_collection("PVL_Apparatus_BindingPost", "Show_BindingPost", (-0.04, -0.15, 0.0), 0.0)
+    link_collection("PVL_Rig_CatenaryLead", "Show_CatenaryLead", (0.12, -0.16, 0.0), math.radians(8))
+    link_collection("PVL_Rig_HelicalSpring", "Show_HelicalSpring", (0.31, 0.02, 0.0), 0.0)
+    link_collection("PVL_Rig_VectorArrow", "Show_VectorArrow", (-0.33, 0.06, 0.0), 0.0)
 
-    # Elevated rear showcase of all 13 physical PBR material spheres
+    # Elevated rear showcase of all 15 physical PBR material spheres
     registry = load_physical_materials_registry()
     mat_ids = list(registry["materials"].keys())
-    radius = 0.020
-    spacing = 0.052
+    radius = 0.018
+    spacing = 0.046
     start_x = -0.5 * (len(mat_ids) - 1) * spacing
     for idx, mat_id in enumerate(mat_ids):
         mat = link_material(f"PVL_Mat_{mat_id}")

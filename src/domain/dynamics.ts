@@ -165,11 +165,12 @@ export function stepSecondOrderVec3(
 ): readonly [number, number, number] {
   if (!Number.isFinite(dt) || dt <= 0) return state.y;
   const clampedDt = Math.min(dt, 0.1);
-  const invDt = 1 / clampedDt;
+  // Guard against finite-difference velocity spikes when the target teleports on tiny dt
+  const safeInvDt = 1 / Math.max(clampedDt, 1 / 240);
 
-  const xd0 = (tx - state.xp[0]) * invDt;
-  const xd1 = (ty - state.xp[1]) * invDt;
-  const xd2 = (tz - state.xp[2]) * invDt;
+  const xd0 = (tx - state.xp[0]) * safeInvDt;
+  const xd1 = (ty - state.xp[1]) * safeInvDt;
+  const xd2 = (tz - state.xp[2]) * safeInvDt;
   state.xp[0] = tx;
   state.xp[1] = ty;
   state.xp[2] = tz;
@@ -264,4 +265,38 @@ export function lerpAngle(fromRad: number, toRad: number, alpha: number): number
   while (res < -PI) res += TWO_PI;
   while (res >= PI) res -= TWO_PI;
   return res;
+}
+
+/**
+ * Deterministic bisection zero-crossing locator on `[a, b]` where `fn(a)` and `fn(b)`
+ * have opposite signs. Used for exact physical event location (focal/critical transitions,
+ * boundary contact, or threshold crossings) without fixed-step overshooting.
+ */
+export function bisectZeroCrossing(
+  fn: (x: number) => number,
+  a: number,
+  b: number,
+  iterations = 24,
+): number {
+  let lo = a;
+  let hi = b;
+  let fLo = fn(lo);
+  if (fLo === 0) return lo;
+  const fHi = fn(hi);
+  if (fHi === 0) return hi;
+  if (Math.sign(fLo) === Math.sign(fHi)) return 0.5 * (lo + hi);
+
+  const steps = Math.max(1, Math.min(52, Math.floor(iterations)));
+  for (let i = 0; i < steps; i += 1) {
+    const mid = 0.5 * (lo + hi);
+    const fMid = fn(mid);
+    if (fMid === 0) return mid;
+    if (Math.sign(fMid) === Math.sign(fLo)) {
+      lo = mid;
+      fLo = fMid;
+    } else {
+      hi = mid;
+    }
+  }
+  return 0.5 * (lo + hi);
 }

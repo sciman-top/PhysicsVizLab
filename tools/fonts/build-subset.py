@@ -77,25 +77,19 @@ NOTO_WEIGHTS = (400, 600, 700, 800)
 #
 # Files whose text is painted by a canvas — that is what needs a bundled glyph.
 #
+# Discovered via globs so every new lesson under `src/render/` or `src/domain/`
+# (e.g. `ConvexLensCanvas.tsx`, `solvers/optics2d.ts`) automatically enters the
+# corpus without maintaining a fragile hand-edited file list.
+#
 # The rest of `src/` is DOM, and the browser's own fallback chain renders it
 # (`App.tsx` draws `∿` as the brand mark, which no canvas ever paints). Bundling
 # a glyph for DOM-only text would make the subset chase the browser's job.
-CANVAS_TEXT_FILES = (
-    "src/render/JouleCanvas.tsx",
-    "src/render/JouleDrudeCanvas.tsx",
-    "src/render/MotorCanvas.tsx",
-    "src/render/Motor3DCanvas.tsx",
-    "src/render/motor3dVisuals.ts",
-    "src/render/HelixCanvas.tsx",
-    "src/render/helix.ts",
-    "src/scenes/rheostat-v3/RheostatV3Canvas.tsx",
-    "src/scenes/rheostat-v3/RheostatQuad2D.tsx",
-    "src/domain/joule.ts",
-    "src/domain/joule-drude.ts",
-    "src/domain/rheostat.ts",
-    "src/domain/rheostat-circuit.ts",
-    "src/domain/dc-motor.ts",
-    "src/domain/easing.ts",
+CANVAS_TEXT_GLOBS = (
+    "src/render/**/*.ts",
+    "src/render/**/*.tsx",
+    "src/domain/**/*.ts",
+    "src/scenes/**/*Canvas*.tsx",
+    "src/scenes/**/*Quad2D*.tsx",
     "src/design/tokens.ts",
 )
 
@@ -107,11 +101,10 @@ CANVAS_TEXT_FILES = (
 # caused false `fonts:check` failures whenever review prose changed.
 CANVAS_DATA_GLOBS = (
     "scenes/**/*.json",
-    "storyboard/shots.json",
-    "storyboard/*.keyframes.json",
 )
 
 CORPUS_EXCLUDE_DIRS = ("src/design/fonts",)
+TEST_FILE_SUFFIXES = (".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")
 
 # Characters the renderers compose at runtime or through template literals, so no
 # single source literal contains them: unit symbols, arrows and the superscript
@@ -140,13 +133,27 @@ def strip_comments(text: str) -> str:
     return text
 
 
+def iter_canvas_text_files() -> list[Path]:
+    seen: dict[str, Path] = {}
+    for pattern in CANVAS_TEXT_GLOBS:
+        for path in sorted(ROOT.glob(pattern)):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(ROOT).as_posix()
+            if any(rel.startswith(f"{excluded}/") for excluded in CORPUS_EXCLUDE_DIRS):
+                continue
+            if rel.endswith(TEST_FILE_SUFFIXES):
+                continue
+            seen[rel] = path
+    if not seen:
+        raise SystemExit("no canvas source files matched CANVAS_TEXT_GLOBS")
+    return [seen[key] for key in sorted(seen)]
+
+
 def read_corpus() -> str:
     chunks: list[str] = []
 
-    for relative in CANVAS_TEXT_FILES:
-        path = ROOT / relative
-        if not path.exists():
-            raise SystemExit(f"declared canvas source is missing: {relative}")
+    for path in iter_canvas_text_files():
         chunks.append(strip_comments(path.read_text(encoding="utf-8")))
 
     for pattern in CANVAS_DATA_GLOBS:

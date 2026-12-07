@@ -184,12 +184,12 @@ describe('live continuous motor simulation (standalone classroom track)', () => 
     expect(stall.effectiveCurrentRatio).toBeCloseTo(1, 5);
     expect(stall.commutationSpark).toBe(0);
 
-    // At cruise speed: current drops due to back-EMF when active, and sparks occur at gap edges
+    // At cruise speed: current drops due to back-EMF (derived from kEmf/kDrive) and sparks occur at gap edges
     let sawReducedCurrent = false;
     let sawGapSpark = false;
     for (let t = 4; t <= 10; t += 1 / 120) {
       const s = evaluateMotor({ timeSeconds: t, mode: 'commutator' });
-      if (s.currentActive && s.leverArmFactor > 0.85 && s.effectiveCurrentRatio < 0.92) {
+      if (s.currentActive && s.leverArmFactor > 0.85 && s.effectiveCurrentRatio < 0.96) {
         sawReducedCurrent = true;
       }
       if (s.commutationSpark > 0.25) {

@@ -1,10 +1,10 @@
 {
-  "schemaVersion": "1.0",
+  "schemaVersion": "1.1",
   "unitScale": "1 unit = 1 meter (Khronos glTF 2.0 Asset Creation Guidelines)",
   "references": [
-    "https://physicallybased.info/ (real-world IOR, metalness, roughness and dielectric albedo bounds)",
-    "Khronos glTF 2.0 Asset Creation Guidelines (metallic-roughness workflow, non-clipped diffuse albedo)",
-    "PhysicsVizLab ADR-050 & ADR-053 (teaching studio lookdev legibility on dark laboratory cyclorama)"
+    "https://physicallybased.info/ (real-world IOR, Abbe dispersion, metalness, roughness and dielectric albedo bounds)",
+    "ASWF OpenPBR Surface / Khronos glTF 2.0 KHR_materials_dispersion & KHR_materials_volume",
+    "PhysicsVizLab ADR-050, ADR-053 & ADR-056 (teaching studio lookdev legibility on dark laboratory cyclorama)"
   ],
   "guardrails": {
     "metallicThreshold": 0.5,
@@ -29,6 +29,8 @@
       "coatRoughness": 0.0,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "sourceNote": "Satin machined brass calibrated for crisp softbox ribbons without blinding glare"
     },
     "copper": {
@@ -42,6 +44,8 @@
       "coatRoughness": 0.18,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "sourceNote": "Drawn electrical copper with subtle enamel clearcoat sheen"
     },
     "steel-rod": {
@@ -55,6 +59,8 @@
       "coatRoughness": 0.0,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "sourceNote": "Brushed chrome-steel sliding rod; keeps linear specular highlight along axis"
     },
     "cast-iron": {
@@ -68,6 +74,8 @@
       "coatRoughness": 0.0,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "sourceNote": "Dark grey cast iron lifted slightly above pure black for silhouette separation on navy stage"
     },
     "nichrome": {
@@ -81,6 +89,8 @@
       "coatRoughness": 0.0,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "sourceNote": "Matte nickel-chromium alloy wire distinguishable from bright steel rod"
     },
     "graphite": {
@@ -94,6 +104,8 @@
       "coatRoughness": 0.0,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "sourceNote": "Sintered carbon brush with soft diffuse falloff so commutator gap stays readable"
     },
     "porcelain": {
@@ -107,6 +119,8 @@
       "coatRoughness": 0.12,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "sourceNote": "Glazed electrical porcelain kept below Khronos 0.94 sRGB diffuse ceiling to avoid AgX clipping"
     },
     "lab-bench": {
@@ -120,6 +134,8 @@
       "coatRoughness": 0.28,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "sourceNote": "Low-reflectance satin physics bench matching studioLookDev cyclorama"
     },
     "bakelite": {
@@ -133,6 +149,8 @@
       "coatRoughness": 0.26,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "sourceNote": "Phenolic resin / matte ABS laboratory insulator housing"
     },
     "optical-glass": {
@@ -146,7 +164,24 @@
       "coatRoughness": 0.03,
       "transmission": 0.94,
       "thicknessMeters": 0.018,
-      "sourceNote": "Schott N-BK7 crown glass IOR = 1.517 at 587.6 nm (physicallybased.info)"
+      "dispersion": 0.31,
+      "subsurfaceWeight": 0.0,
+      "sourceNote": "Schott N-BK7 crown glass IOR = 1.517, Abbe Vd = 64.17 -> KHR_materials_dispersion = 20/Vd = 0.31"
+    },
+    "flint-glass": {
+      "label": "重火石光学玻璃（SF11 色散三棱镜）",
+      "category": "transmissive",
+      "baseColor": "#f2f7ff",
+      "metallic": 0.0,
+      "roughness": 0.03,
+      "ior": 1.785,
+      "coatWeight": 0.18,
+      "coatRoughness": 0.02,
+      "transmission": 0.94,
+      "thicknessMeters": 0.032,
+      "dispersion": 0.78,
+      "subsurfaceWeight": 0.0,
+      "sourceNote": "Schott N-SF11 dense flint prism glass IOR = 1.785, Abbe Vd = 25.76 -> KHR_materials_dispersion = 0.78"
     },
     "water": {
       "label": "纯水（20 °C）",
@@ -159,7 +194,24 @@
       "coatRoughness": 0.0,
       "transmission": 0.96,
       "thicknessMeters": 0.05,
-      "sourceNote": "Pure water at 20 °C, IOR = 1.333 (physicallybased.info)"
+      "dispersion": 0.36,
+      "subsurfaceWeight": 0.0,
+      "sourceNote": "Pure water at 20 °C, IOR = 1.333, Abbe Vd = 55.7 -> KHR_materials_dispersion = 0.36 (physicallybased.info)"
+    },
+    "paraffin-wax": {
+      "label": "实验石蜡（光学蜡烛/相变）",
+      "category": "dielectric",
+      "baseColor": "#e6dec8",
+      "metallic": 0.0,
+      "roughness": 0.42,
+      "ior": 1.44,
+      "coatWeight": 0.08,
+      "coatRoughness": 0.32,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.65,
+      "sourceNote": "Translucent paraffin wax with OpenPBR subsurface scattering for optical candles and phase-change lessons"
     },
     "magnet-north": {
       "label": "磁体 N 极红漆",
@@ -172,6 +224,8 @@
       "coatRoughness": 0.18,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "sourceNote": "Gloss-enamel coated alnico north pole painted red per Chinese textbook convention"
     },
     "magnet-south": {
@@ -185,6 +239,8 @@
       "coatRoughness": 0.18,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "sourceNote": "Gloss-enamel coated alnico south pole painted blue per Chinese textbook convention"
     }
   }

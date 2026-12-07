@@ -591,12 +591,13 @@ function stepSubstep(world: DrudeWorld, dt: number, currentA: number, resistance
         e.vy = Math.sin(outAngle) * postSpeed;
 
         // Transfer impulse, flash & sparks strictly from real excess kinetic energy ΔE_k
-        // (zero artificial sparks/flashes at I = 0 or when an electron arrives below thermal speed).
+        // (zero artificial impulse/sparks/flashes at I = 0 thermal equilibrium).
         const energyTransfer = currentA > 0 ? clamp(excessEnergy * 0.62, 0, 1.45) : 0;
-
-        const impulse = 14 + 195 * energyTransfer;
-        ion.impVx += -nx * impulse;
-        ion.impVy += -ny * impulse;
+        if (currentA > 0) {
+          const impulse = 14 + 195 * energyTransfer;
+          ion.impVx += -nx * impulse;
+          ion.impVy += -ny * impulse;
+        }
 
         if (currentA > 0 && excessEnergy > 0.08) {
           const flashGain = clamp(0.16 + 0.62 * energyTransfer, 0.16, 0.92);

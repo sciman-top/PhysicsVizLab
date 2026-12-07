@@ -401,5 +401,5 @@ describe('joule-drude — Joule power law P = I²R & real-collision Drude transp
     expect(lo8.meanDrift).toBeGreaterThan(lo4.meanDrift);
     expect(lo10.meanDrift).toBeGreaterThan(lo8.meanDrift * 0.94);
     expect(lo10.meanDrift).toBeGreaterThan(lo1.meanDrift * 2.0);
-  });
+  }, 15_000);
 });

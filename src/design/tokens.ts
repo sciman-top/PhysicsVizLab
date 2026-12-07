@@ -286,3 +286,65 @@ export function drudeIonPalette(level: number): DrudeIonColors {
     glow: lerpOklab(left.glow, right.glow, u),
   };
 }
+
+/**
+ * Okabe-Ito (2008) color-vision-deficiency (CVD) safe categorical palette
+ * for multi-vector physics overlays (forces, fields, velocities, currents).
+ * Kept as a dedicated named set distinct from legacy scene tokens so approved
+ * keyframes never shift while new lessons inherit CVD-safe vector semantics.
+ */
+export const OKABE_ITO_VECTORS = {
+  blue: '#0072b2',
+  skyBlue: '#56b4e9',
+  bluishGreen: '#009e73',
+  yellow: '#f0e442',
+  orange: '#e69f00',
+  vermilion: '#d55e00',
+  reddishPurple: '#cc79a7',
+} as const;
+
+type DivergingAnchor = {
+  readonly t: number;
+  readonly lab: Oklab;
+};
+
+/**
+ * Fabio Crameri `vik` diverging scientific colormap anchors (MIT / CC0 reference),
+ * interpolated in OKLab for perceptual uniformity, CVD legibility, and symmetric
+ * luminance peaking at neutral zero (`signedValue = 0`):
+ *   -1.0 (negative potential / cold delta / S-pole bias) -> deep cobalt blue
+ *    0.0 (neutral zero reference)                        -> warm off-white
+ *   +1.0 (positive potential / hot delta / N-pole bias)  -> deep iron-oxide red
+ */
+const CRAMERI_VIK_ANCHORS: readonly DivergingAnchor[] = [
+  { t: -1.0, lab: srgbToOklab(rgb('#001260')) },
+  { t: -0.5, lab: srgbToOklab(rgb('#3c78b4')) },
+  { t: 0.0, lab: srgbToOklab(rgb('#eae6e1')) },
+  { t: 0.5, lab: srgbToOklab(rgb('#be6a3a')) },
+  { t: 1.0, lab: srgbToOklab(rgb('#601200')) },
+];
+
+/**
+ * Perceptually uniform diverging colormap (`Fabio Crameri vik` in OKLab) for
+ * signed physical scalar fields in `[-1, 1]` (electric potential, charge density,
+ * signed temperature delta, signed torque/force bias).
+ */
+export function divergingFieldRgb(signedValue: number): Rgb255 {
+  if (!Number.isFinite(signedValue)) throw new RangeError('signed field value must be finite');
+  const clamped = Math.min(1, Math.max(-1, signedValue));
+
+  let left = CRAMERI_VIK_ANCHORS[0]!;
+  let right = CRAMERI_VIK_ANCHORS[CRAMERI_VIK_ANCHORS.length - 1]!;
+  for (let i = 0; i < CRAMERI_VIK_ANCHORS.length - 1; i += 1) {
+    const a = CRAMERI_VIK_ANCHORS[i]!;
+    const b = CRAMERI_VIK_ANCHORS[i + 1]!;
+    if (clamped >= a.t && clamped <= b.t) {
+      left = a;
+      right = b;
+      break;
+    }
+  }
+  const span = right.t - left.t;
+  const u = span > 0 ? (clamped - left.t) / span : 0;
+  return lerpOklab(left.lab, right.lab, u);
+}

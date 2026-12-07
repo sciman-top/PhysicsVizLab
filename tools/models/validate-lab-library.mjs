@@ -24,6 +24,8 @@ const NUMERIC_MATERIAL_FIELDS = [
   'coatRoughness',
   'transmission',
   'thicknessMeters',
+  'dispersion',
+  'subsurfaceWeight',
 ];
 
 const REQUIRED_COLLECTIONS = [
@@ -35,7 +37,16 @@ const REQUIRED_COLLECTIONS = [
   'PVL_Apparatus_KnifeSwitch',
   'PVL_Apparatus_BatteryHolder',
   'PVL_Apparatus_OpticalRail',
+  'PVL_Rig_VectorArrow',
+  'PVL_Rig_HelicalSpring',
+  'PVL_Rig_CatenaryLead',
 ];
+
+const REQUIRED_RIG_COLLECTIONS = new Set([
+  'PVL_Rig_VectorArrow',
+  'PVL_Rig_HelicalSpring',
+  'PVL_Rig_CatenaryLead',
+]);
 
 const errors = [];
 
@@ -125,6 +136,9 @@ if (errors.length === 0) {
     }
     if (col.meshCount < 1) {
       errors.push(`Asset collection ${colName} has no mesh geometry`);
+    }
+    if (REQUIRED_RIG_COLLECTIONS.has(colName) && (!Number.isInteger(col.rigModifiers) || col.rigModifiers < 1)) {
+      errors.push(`Parametric rig collection ${colName} must expose >= 1 Geometry Nodes modifier`);
     }
     if (colName !== 'PVL_Studio_SoftboxRig' && Math.abs(col.minZ) > 0.002) {
       errors.push(`Apparatus asset ${colName} is not grounded at z=0 (minZ=${col.minZ})`);

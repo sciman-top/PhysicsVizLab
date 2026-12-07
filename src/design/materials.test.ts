@@ -33,6 +33,10 @@ describe('physicalMaterials registry (Khronos glTF 2.0 + physicallybased.info)',
       expect(spec.coatWeight).toBeLessThanOrEqual(1);
       expect(spec.transmission).toBeGreaterThanOrEqual(0);
       expect(spec.transmission).toBeLessThanOrEqual(1);
+      expect(spec.dispersion).toBeGreaterThanOrEqual(0);
+      expect(spec.dispersion).toBeLessThanOrEqual(2.0);
+      expect(spec.subsurfaceWeight).toBeGreaterThanOrEqual(0);
+      expect(spec.subsurfaceWeight).toBeLessThanOrEqual(1);
 
       const [r, g, b] = parseHexSrgb(spec.baseColor);
       if (spec.category === 'dielectric') {
@@ -42,6 +46,7 @@ describe('physicalMaterials registry (Khronos glTF 2.0 + physicallybased.info)',
           PHYSICAL_MATERIAL_GUARDRAILS.opaqueDielectricMaxSrgbChannel + 1e-3,
         );
         expect(spec.metallic).toBeLessThan(PHYSICAL_MATERIAL_GUARDRAILS.metallicThreshold);
+        expect(spec.dispersion).toBe(0);
       } else if (spec.category === 'metal') {
         expect(spec.metallic).toBeGreaterThanOrEqual(
           PHYSICAL_MATERIAL_GUARDRAILS.metallicThreshold,
@@ -52,16 +57,25 @@ describe('physicalMaterials registry (Khronos glTF 2.0 + physicallybased.info)',
         expect(spec.roughness).toBeLessThanOrEqual(
           PHYSICAL_MATERIAL_GUARDRAILS.metallicRoughnessMax,
         );
+        expect(spec.dispersion).toBe(0);
+        expect(spec.subsurfaceWeight).toBe(0);
       } else {
-        // Transmissive optical materials must declare physical transmission and thickness > 0.
+        // Transmissive optical materials must declare physical transmission, thickness > 0, and Abbe dispersion.
         expect(spec.transmission).toBeGreaterThan(0.5);
         expect(spec.thicknessMeters).toBeGreaterThan(0);
+        expect(spec.dispersion).toBeGreaterThan(0);
       }
     }
   });
 
-  it('preserves real-world optical IOR constants for crown glass (BK7) and pure water', () => {
+  it('preserves real-world optical IOR, dispersion, and OpenPBR subsurface constants', () => {
     expect(getPhysicalMaterial('optical-glass').ior).toBeCloseTo(1.517, 3);
+    expect(getPhysicalMaterial('optical-glass').dispersion).toBeCloseTo(0.31, 2);
+    expect(getPhysicalMaterial('flint-glass').ior).toBeCloseTo(1.785, 3);
+    expect(getPhysicalMaterial('flint-glass').dispersion).toBeGreaterThan(
+      getPhysicalMaterial('optical-glass').dispersion * 2,
+    );
     expect(getPhysicalMaterial('water').ior).toBeCloseTo(1.333, 3);
+    expect(getPhysicalMaterial('paraffin-wax').subsurfaceWeight).toBeGreaterThan(0.5);
   });
 });

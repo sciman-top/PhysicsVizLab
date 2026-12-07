@@ -85,6 +85,8 @@ def create_principled_material(
     linear_rgba = hex_to_linear_rgba(spec["baseColor"])
     transmission = float(spec["transmission"])
     thickness = float(spec["thicknessMeters"])
+    dispersion = float(spec.get("dispersion", 0.0))
+    subsurface_weight = float(spec.get("subsurfaceWeight", 0.0))
 
     bsdf.inputs["Base Color"].default_value = linear_rgba
     bsdf.inputs["Metallic"].default_value = float(spec["metallic"])
@@ -97,6 +99,10 @@ def create_principled_material(
         bsdf.inputs["Coat Roughness"].default_value = float(spec["coatRoughness"])
     if "Transmission Weight" in bsdf.inputs:
         bsdf.inputs["Transmission Weight"].default_value = transmission
+    if "Subsurface Weight" in bsdf.inputs:
+        bsdf.inputs["Subsurface Weight"].default_value = subsurface_weight
+    if subsurface_weight > 0.0 and "Subsurface Scale" in bsdf.inputs:
+        bsdf.inputs["Subsurface Scale"].default_value = 0.008
 
     # Khronos glTF 2.0 best practice: opaque closed solids use single-sided backface culling;
     # transmissive solids stay double-sided and carry KHR_materials_volume thickness.
@@ -126,4 +132,6 @@ def create_principled_material(
     mat["pvl_material_category"] = spec["category"]
     mat["pvl_material_ior"] = float(spec["ior"])
     mat["pvl_material_thickness_m"] = thickness
+    mat["pvl_material_dispersion"] = dispersion
+    mat["pvl_material_subsurface_weight"] = subsurface_weight
     return mat

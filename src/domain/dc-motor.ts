@@ -1,4 +1,4 @@
-import { stepRK4Pair } from './dynamics';
+import { stepRK4Pair } from './dynamics.ts';
 
 export type MotorMode = 'basic' | 'manual_swap' | 'commutator';
 
@@ -182,18 +182,14 @@ function appliedTorque(
   profile: MotorDynamicsProfile,
 ): number {
   const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
-  let torque: number;
-  if (profile.mode === 'media') {
-    const driveTorque = profile.kDrive * Math.sin(theta) * magneticDirection * current;
-    const emfTorque = current === 0 ? 0 : -profile.kEmf * omega * Math.sin(theta) ** 2;
-    const viscousTorque = -profile.viscousDamping * omega;
-    torque = driveTorque + emfTorque + viscousTorque;
-  } else {
-    const armatureCurrent = computeArmatureCurrent(theta, omega, current, magneticDirection, profile);
-    const emTorque = profile.kDrive * Math.sin(theta) * magneticDirection * armatureCurrent;
-    const viscousTorque = -profile.viscousDamping * omega;
-    torque = emTorque + viscousTorque;
-  }
+  // Single algebraic electromechanical law shared by both media & live profiles:
+  //   I = polarity - (kEmf / kDrive) * B * omega * sin(theta)
+  //   tau_em = kDrive * sin(theta) * B * I
+  // Note: since B^2 = 1, kDrive * sin(theta) * B * I == kDrive*sin(theta)*B*polarity - kEmf*omega*sin^2(theta).
+  const armatureCurrent = computeArmatureCurrent(theta, omega, current, magneticDirection, profile);
+  const emTorque = profile.kDrive * Math.sin(theta) * magneticDirection * armatureCurrent;
+  const viscousTorque = -profile.viscousDamping * omega;
+  let torque = emTorque + viscousTorque;
 
   if (Math.abs(omega) < 0.0001) {
     if (Math.abs(torque) <= profile.coulombFriction) torque = 0;
@@ -265,32 +261,9 @@ function snapshot(
   const polarity = currentDirection(state.theta, options);
   const magneticDirection: -1 | 1 = options.reverseMagnetic ? 1 : -1;
   const leverArmFactor = Math.abs(Math.sin(state.theta));
-  if (profile.mode === 'media') {
-    const effectiveCurrentRatio = polarity === 0
-      ? 0
-      : Math.max(0.24, Math.min(1, 1 - 0.045 * Math.abs(state.omega) * leverArmFactor));
-    return {
-      timeSeconds: 0,
-      mode: options.mode,
-      theta: state.theta,
-      omega: state.omega,
-      currentDirection: polarity,
-      magneticDirection,
-      forceDirection: direction(-(magneticDirection * polarity)),
-      torque: appliedTorque(state.theta, state.omega, polarity, options, profile),
-      leverArmFactor,
-      armatureCurrent: polarity * effectiveCurrentRatio,
-      effectiveCurrentRatio,
-      commutationSpark: computeCommutationSpark(state.theta, state.omega, options.mode),
-      currentActive: polarity !== 0,
-      reverseMagnetic: options.reverseMagnetic,
-      reversePower: options.reversePower,
-      manualSwap: options.manualSwap,
-    };
-  }
   const armatureCurrent = computeArmatureCurrent(state.theta, state.omega, polarity, magneticDirection, profile);
   const effectiveCurrent = Math.abs(armatureCurrent) < 1e-6 ? 0 : armatureCurrent;
-  const signedCurrentDir = direction(effectiveCurrent);
+  const signedCurrentDir = profile.mode === 'media' ? polarity : direction(effectiveCurrent);
   return {
     timeSeconds: 0,
     mode: options.mode,
@@ -298,7 +271,7 @@ function snapshot(
     omega: state.omega,
     currentDirection: signedCurrentDir,
     magneticDirection,
-    forceDirection: direction(-(magneticDirection * effectiveCurrent)),
+    forceDirection: direction(-(magneticDirection * (profile.mode === 'media' ? polarity : effectiveCurrent))),
     torque: appliedTorque(state.theta, state.omega, polarity, options, profile),
     leverArmFactor,
     armatureCurrent: effectiveCurrent,

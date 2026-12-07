@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "generator": "tools/blender/build_lab_asset_library.py",
   "blenderVersion": "4.5.9 LTS",
   "unitScale": "1 unit = 1 meter",
@@ -8,8 +8,8 @@
   "copyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
   "author": "广州番禺王耀强 (sciman逸居)",
   "blendFile": "assets/library/lab_kit.blend",
-  "blendSha256": "0ef08f9fd98818ec5f24cad38191c02af9784d8dfcd7069cd3514acb2ded1d7f",
-  "blendSizeBytes": 2172097,
+  "blendSha256": "538f01b4a4ac4947beb205177a2b4b609577f6944c80c19d843a2d509edb2648",
+  "blendSizeBytes": 2477938,
   "catalogFile": "assets/library/blender_assets.cats.txt",
   "catalogs": {
     "Materials": {
@@ -23,6 +23,10 @@
     "Apparatus": {
       "uuid": "a4c01b10-6e3f-4c92-9f01-100000000003",
       "path": "PhysicsVizLab/Apparatus"
+    },
+    "Rigs": {
+      "uuid": "a4c01b10-6e3f-4c92-9f01-100000000004",
+      "path": "PhysicsVizLab/Rigs"
     }
   },
   "materials": [
@@ -38,6 +42,8 @@
       "coatRoughness": 0.0,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": true,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     },
@@ -53,6 +59,8 @@
       "coatRoughness": 0.18,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": true,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     },
@@ -68,6 +76,8 @@
       "coatRoughness": 0.0,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": true,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     },
@@ -83,6 +93,8 @@
       "coatRoughness": 0.0,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": true,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     },
@@ -98,6 +110,8 @@
       "coatRoughness": 0.0,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": true,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     },
@@ -113,6 +127,8 @@
       "coatRoughness": 0.0,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": true,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     },
@@ -128,6 +144,8 @@
       "coatRoughness": 0.12,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": true,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     },
@@ -143,6 +161,8 @@
       "coatRoughness": 0.28,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": true,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     },
@@ -158,6 +178,8 @@
       "coatRoughness": 0.26,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": true,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     },
@@ -173,6 +195,25 @@
       "coatRoughness": 0.03,
       "transmission": 0.94,
       "thicknessMeters": 0.018,
+      "dispersion": 0.31,
+      "subsurfaceWeight": 0.0,
+      "backfaceCulling": false,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "flint-glass",
+      "blenderName": "PVL_Mat_flint-glass",
+      "category": "transmissive",
+      "baseColor": "#f2f7ff",
+      "metallic": 0.0,
+      "roughness": 0.03,
+      "ior": 1.785,
+      "coatWeight": 0.18,
+      "coatRoughness": 0.02,
+      "transmission": 0.94,
+      "thicknessMeters": 0.032,
+      "dispersion": 0.78,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": false,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     },
@@ -188,7 +229,26 @@
       "coatRoughness": 0.0,
       "transmission": 0.96,
       "thicknessMeters": 0.05,
+      "dispersion": 0.36,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": false,
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
+    },
+    {
+      "id": "paraffin-wax",
+      "blenderName": "PVL_Mat_paraffin-wax",
+      "category": "dielectric",
+      "baseColor": "#e6dec8",
+      "metallic": 0.0,
+      "roughness": 0.42,
+      "ior": 1.44,
+      "coatWeight": 0.08,
+      "coatRoughness": 0.32,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.65,
+      "backfaceCulling": true,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     },
     {
@@ -203,6 +263,8 @@
       "coatRoughness": 0.18,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": true,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     },
@@ -218,6 +280,8 @@
       "coatRoughness": 0.18,
       "transmission": 0.0,
       "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
       "backfaceCulling": true,
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000001"
     }
@@ -229,6 +293,7 @@
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000002",
       "objectCount": 4,
       "meshCount": 1,
+      "rigModifiers": 0,
       "hasUv": true,
       "smoothNgons": 0,
       "sizeMeters": [
@@ -244,6 +309,7 @@
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
       "objectCount": 3,
       "meshCount": 3,
+      "rigModifiers": 0,
       "hasUv": true,
       "smoothNgons": 0,
       "sizeMeters": [
@@ -259,6 +325,7 @@
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
       "objectCount": 4,
       "meshCount": 4,
+      "rigModifiers": 0,
       "hasUv": true,
       "smoothNgons": 0,
       "sizeMeters": [
@@ -274,6 +341,7 @@
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
       "objectCount": 5,
       "meshCount": 5,
+      "rigModifiers": 0,
       "hasUv": true,
       "smoothNgons": 0,
       "sizeMeters": [
@@ -289,6 +357,7 @@
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
       "objectCount": 14,
       "meshCount": 14,
+      "rigModifiers": 0,
       "hasUv": true,
       "smoothNgons": 0,
       "sizeMeters": [
@@ -304,6 +373,7 @@
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
       "objectCount": 14,
       "meshCount": 14,
+      "rigModifiers": 0,
       "hasUv": true,
       "smoothNgons": 0,
       "sizeMeters": [
@@ -319,6 +389,7 @@
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
       "objectCount": 16,
       "meshCount": 16,
+      "rigModifiers": 0,
       "hasUv": true,
       "smoothNgons": 0,
       "sizeMeters": [
@@ -334,12 +405,61 @@
       "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000003",
       "objectCount": 9,
       "meshCount": 9,
+      "rigModifiers": 0,
       "hasUv": true,
       "smoothNgons": 0,
       "sizeMeters": [
         0.6,
         0.065,
         0.038
+      ],
+      "minZ": 0.0
+    },
+    {
+      "name": "PVL_Rig_VectorArrow",
+      "catalog": "Rigs",
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000004",
+      "objectCount": 1,
+      "meshCount": 1,
+      "rigModifiers": 1,
+      "hasUv": true,
+      "smoothNgons": 0,
+      "sizeMeters": [
+        0.027,
+        0.027,
+        0.14
+      ],
+      "minZ": 0.0
+    },
+    {
+      "name": "PVL_Rig_HelicalSpring",
+      "catalog": "Rigs",
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000004",
+      "objectCount": 1,
+      "meshCount": 1,
+      "rigModifiers": 1,
+      "hasUv": true,
+      "smoothNgons": 0,
+      "sizeMeters": [
+        0.0362,
+        0.0362,
+        0.1149
+      ],
+      "minZ": 0.0
+    },
+    {
+      "name": "PVL_Rig_CatenaryLead",
+      "catalog": "Rigs",
+      "catalogId": "a4c01b10-6e3f-4c92-9f01-100000000004",
+      "objectCount": 1,
+      "meshCount": 1,
+      "rigModifiers": 1,
+      "hasUv": true,
+      "smoothNgons": 0,
+      "sizeMeters": [
+        0.2222,
+        0.0048,
+        0.0341
       ],
       "minZ": 0.0
     }

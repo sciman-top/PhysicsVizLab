@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import {
+  evaluateConvexLens,
+  findFocalBoundaryCm,
+  snapOpticalDistance,
+  type ConvexLensInput,
+} from './optics2d';
+
+const BASE: ConvexLensInput = {
+  focalLengthCm: 10,
+  objectDistanceCm: 25,
+  objectHeightCm: 4,
+  screenDistanceCm: 16.6667,
+  lensHalfApertureCm: 6.5,
+  benchMaxXCm: 50,
+  benchMinXCm: -50,
+};
+
+describe('optics2d analytical thin-lens solver (1/u + 1/v = 1/f)', () => {
+  it('reproduces all five junior-high convex-lens imaging regimes with exact Gauss equation', () => {
+    // 1. u > 2f (camera): real, inverted, diminished
+    const r1 = evaluateConvexLens({ ...BASE, objectDistanceCm: 30, screenDistanceCm: 15 });
+    expect(r1.regime).toBe('u_gt_2f');
+    expect(r1.imageType).toBe('real');
+    expect(r1.imageDistanceCm).toBeCloseTo(15, 5);
+    expect(r1.imageHeightCm).toBeCloseTo(-2, 5);
+    expect(r1.magnification).toBeCloseTo(0.5, 5);
+    expect(r1.screenSharpness).toBeGreaterThan(0.99);
+
+    // 2. u = 2f: real, inverted, same size (v = 2f)
+    const r2 = evaluateConvexLens({ ...BASE, objectDistanceCm: 20, screenDistanceCm: 20 });
+    expect(r2.regime).toBe('u_eq_2f');
+    expect(r2.imageDistanceCm).toBeCloseTo(20, 5);
+    expect(r2.imageHeightCm).toBeCloseTo(-4, 5);
+    expect(r2.magnification).toBeCloseTo(1, 5);
+
+    // 3. f < u < 2f (projector): real, inverted, magnified
+    const r3 = evaluateConvexLens({ ...BASE, objectDistanceCm: 15, screenDistanceCm: 30 });
+    expect(r3.regime).toBe('f_lt_u_lt_2f');
+    expect(r3.imageDistanceCm).toBeCloseTo(30, 5);
+    expect(r3.imageHeightCm).toBeCloseTo(-8, 5);
+    expect(r3.magnification).toBeCloseTo(2, 5);
+
+    // 4. u = f: parallel emergent beam, no image
+    const r4 = evaluateConvexLens({ ...BASE, objectDistanceCm: 10 });
+    expect(r4.regime).toBe('u_eq_f');
+    expect(r4.imageType).toBe('none');
+    expect(r4.imageDistanceCm).toBeNull();
+    expect(r4.screenSharpness).toBe(0);
+
+    // 5. u < f (magnifying glass): virtual, upright, magnified, same side
+    const r5 = evaluateConvexLens({ ...BASE, objectDistanceCm: 6 });
+    expect(r5.regime).toBe('u_lt_f');
+    expect(r5.imageType).toBe('virtual');
+    expect(r5.imageDistanceCm).toBeCloseTo(-15, 5);
+    expect(r5.imageHeightCm).toBeCloseTo(10, 5);
+    expect(r5.magnification).toBeCloseTo(2.5, 5);
+    expect(r5.screenSharpness).toBe(0);
+    expect(r5.principalRays[0]?.virtualExtension).not.toBeNull();
+  });
+
+  it('converges all principal rays through the exact image point (v, h_i) and tracks defocus blur', () => {
+    const focused = evaluateConvexLens({ ...BASE, objectDistanceCm: 15, screenDistanceCm: 30 });
+    expect(focused.screenBlurRadiusCm).toBeCloseTo(0, 4);
+    expect(focused.screenSharpness).toBeCloseTo(1, 4);
+
+    // Moving screen away from v = 30 increases blur circle monotonically and lowers sharpness
+    const defocused = evaluateConvexLens({ ...BASE, objectDistanceCm: 15, screenDistanceCm: 20 });
+    expect(defocused.screenBlurRadiusCm).toBeGreaterThan(1.5);
+    expect(defocused.screenSharpness).toBeLessThan(0.15);
+
+    // Every principal ray passes exactly through (v, h_i) = (30, -8)
+    for (const ray of focused.principalRays) {
+      const [p0, p1] = ray.refracted;
+      const t = (30 - p0.x) / (p1.x - p0.x);
+      const yAtV = p0.y + (p1.y - p0.y) * t;
+      expect(yAtV).toBeCloseTo(-8, 4);
+    }
+  });
+
+  it('snaps magnetic landmarks (u=f, u=2f) and locates focal boundary via bisection', () => {
+    expect(snapOpticalDistance(10.4, 10)).toBe(10);
+    expect(snapOpticalDistance(19.6, 10)).toBe(20);
+    expect(snapOpticalDistance(14.5, 10)).toBe(14.5);
+    expect(findFocalBoundaryCm(10, 2, 40)).toBeCloseTo(10, 5);
+  });
+});

@@ -1,7 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { canvasFont, canvasMathFont, COLORS, drudeIonPalette, FONT_STACK, heatIonRgb, MATH_FONT_STACK, rgb, rgba } from './tokens';
+import {
+  canvasFont,
+  canvasMathFont,
+  COLORS,
+  divergingFieldRgb,
+  drudeIonPalette,
+  FONT_STACK,
+  heatIonRgb,
+  MATH_FONT_STACK,
+  OKABE_ITO_VECTORS,
+  rgb,
+  rgba,
+} from './tokens';
 
 /**
  * tokens.ts claims to be the single source for colours and type in the film.
@@ -104,5 +116,53 @@ describe('drudeIonPalette (standalone high-saturation thermal ramp)', () => {
     expect(drudeIonPalette(-1)).toEqual(drudeIonPalette(0));
     expect(drudeIonPalette(3)).toEqual(drudeIonPalette(1));
     expect(() => drudeIonPalette(Number.NaN)).toThrow(RangeError);
+  });
+});
+
+describe('scientific CVD-safe palettes (Fabio Crameri vik + Okabe-Ito)', () => {
+  const linear = (channel: number) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  const relativeLuminance = ({ r, g, b }: { r: number; g: number; b: number }) =>
+    0.2126 * linear(r / 255) + 0.7152 * linear(g / 255) + 0.0722 * linear(b / 255);
+
+  it('keeps Okabe-Ito vector palette distinct 6-digit hex literals', () => {
+    const entries = Object.entries(OKABE_ITO_VECTORS);
+    expect(entries.length).toBe(7);
+    for (const [name, hex] of entries) {
+      expect(hex, name).toMatch(/^#[0-9a-f]{6}$/);
+    }
+    expect(new Set(entries.map(([, hex]) => hex)).size).toBe(entries.length);
+  });
+
+  it('peaks luminance cleanly at neutral zero and descends monotonically on both signed wings', () => {
+    const neg = divergingFieldRgb(-1);
+    const zero = divergingFieldRgb(0);
+    const pos = divergingFieldRgb(1);
+
+    expect(neg.b).toBeGreaterThan(neg.r * 2);
+    expect(pos.r).toBeGreaterThan(pos.b * 2);
+    expect(Math.abs(zero.r - zero.b)).toBeLessThanOrEqual(12);
+
+    // Negative wing (-1 -> 0): luminance monotonically increases toward neutral zero
+    let prevNeg = relativeLuminance(divergingFieldRgb(-1));
+    for (let step = 1; step <= 20; step += 1) {
+      const curr = relativeLuminance(divergingFieldRgb(-1 + step / 20));
+      expect(curr, `neg step ${step}/20`).toBeGreaterThanOrEqual(prevNeg - 1e-9);
+      prevNeg = curr;
+    }
+
+    // Positive wing (0 -> +1): luminance monotonically decreases away from neutral zero
+    let prevPos = relativeLuminance(divergingFieldRgb(0));
+    for (let step = 1; step <= 20; step += 1) {
+      const curr = relativeLuminance(divergingFieldRgb(step / 20));
+      expect(curr, `pos step ${step}/20`).toBeLessThanOrEqual(prevPos + 1e-9);
+      prevPos = curr;
+    }
+  });
+
+  it('clamps out-of-range signed inputs and rejects non-finite values', () => {
+    expect(divergingFieldRgb(-4)).toEqual(divergingFieldRgb(-1));
+    expect(divergingFieldRgb(9)).toEqual(divergingFieldRgb(1));
+    expect(() => divergingFieldRgb(Number.NaN)).toThrow(RangeError);
+    expect(() => divergingFieldRgb(Number.NEGATIVE_INFINITY)).toThrow(RangeError);
   });
 });

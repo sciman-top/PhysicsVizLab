@@ -21,6 +21,10 @@ export type PhysicalMaterialSpec = {
   readonly coatRoughness: number;
   readonly transmission: number;
   readonly thicknessMeters: number;
+  /** Khronos KHR_materials_dispersion factor (`20 / AbbeNumber`), 0 for opaque materials. */
+  readonly dispersion: number;
+  /** OpenPBR subsurface scattering weight in [0, 1] (e.g. paraffin wax, ice). */
+  readonly subsurfaceWeight: number;
   readonly sourceNote: string;
 };
 

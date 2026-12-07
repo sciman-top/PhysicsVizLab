@@ -1,4 +1,5 @@
 export const RHEOSTAT_CONNECTIONS = ['A+C', 'A+D', 'B+C', 'B+D', 'A+B', 'C+D'] as const;
+export const DEFAULT_RHEOSTAT_MAX_OHM = 20;
 export type RheostatConnection = (typeof RHEOSTAT_CONNECTIONS)[number];
 export type ActiveSegment = 'AP' | 'BP' | 'AB' | 'NONE';
 

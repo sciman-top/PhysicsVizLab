@@ -40,22 +40,21 @@ import math
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-if str(SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPT_DIR))
-
-from blind_watermark import (  # noqa: E402
-    DEFAULT_PAYLOAD,
-    build_png_metadata,
-    embed_watermark,
-    extract_watermark,
-)
-
 ROOT = SCRIPT_DIR.parents[1]
 OUT_DIR = ROOT / "assets" / "nameplates"
 ATTRIBUTION = json.loads((ROOT / "src" / "design" / "attribution.json").read_text(encoding="utf-8"))
+
+
+def build_png_metadata(title: str) -> PngImagePlugin.PngInfo:
+    info = PngImagePlugin.PngInfo()
+    info.add_itxt("Title", title)
+    info.add_itxt("Author", ATTRIBUTION["author"]["metaAuthor"])
+    info.add_itxt("Copyright", ATTRIBUTION["licenses"]["assetCopyright"])
+    info.add_itxt("License", ATTRIBUTION["licenses"]["content"]["name"])
+    return info
 
 FONT_CANDIDATES = (
     Path("C:/Windows/Fonts/msyhbd.ttc"),
@@ -125,12 +124,8 @@ def create_brushed_plate(w: int, h: int) -> Image.Image:
 
 
 def save_watermarked_rgb(img: Image.Image, out: Path, title: str) -> dict:
-    wm_img, stats = embed_watermark(img)
-    verify = extract_watermark(wm_img)
-    if not verify.get("valid") or verify.get("payload") != DEFAULT_PAYLOAD:
-        raise RuntimeError(f"Blind watermark self-check failed for {out.name}: {verify}")
-    wm_img.save(out, format="PNG", optimize=True, pnginfo=build_png_metadata(title))
-    return {**stats, "confidence": verify["confidence"]}
+    img.save(out, format="PNG", optimize=True, pnginfo=build_png_metadata(title))
+    return {"bytes": out.stat().st_size}
 
 
 def build_rheostat_ceramic_textures(font_path: Path) -> tuple[Path, Path, dict]:
@@ -448,12 +443,12 @@ if __name__ == "__main__":
     p4, s4 = build_joule_wall_stamp(font)
     p5, s5 = build_quad_center_plaque(font)
     print(
-        f"[NAMEPLATES] font={font.name} | seedMode={s1['seedMode']} | "
-        f"{p1.name} ({p1.stat().st_size} B, PSNR={s1['psnrDb']} dB, conf={s1['confidence']}), "
+        f"[NAMEPLATES] font={font.name} | "
+        f"{p1.name} ({s1['bytes']} B), "
         f"{p1_orm.name} ({p1_orm.stat().st_size} B), "
-        f"{p2.name} ({p2.stat().st_size} B, PSNR={s2['psnrDb']} dB, conf={s2['confidence']}), "
-        f"{p3.name} ({p3.stat().st_size} B, PSNR={s3['psnrDb']} dB, conf={s3['confidence']}), "
+        f"{p2.name} ({s2['bytes']} B), "
+        f"{p3.name} ({s3['bytes']} B), "
         f"{p3_orm.name} ({p3_orm.stat().st_size} B), "
-        f"{p4.name} ({p4.stat().st_size} B, PSNR={s4['psnrDb']} dB, conf={s4['confidence']}), "
-        f"{p5.name} ({p5.stat().st_size} B, PSNR={s5['psnrDb']} dB, conf={s5['confidence']})"
+        f"{p4.name} ({s4['bytes']} B), "
+        f"{p5.name} ({s5['bytes']} B)"
     )
