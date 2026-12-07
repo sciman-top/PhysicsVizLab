@@ -1,0 +1,9 @@
+PhysicsVizLab Read-Only Reference Archive Notice
+
+Files under `references/` and `CONTENTS_AND_SHA256.json` are preserved solely
+as read-only historical reference baselines and integrity-verification anchors
+for the PhysicsVizLab repository.
+
+They are NOT licensed for redistribution under the repository's MIT License or
+CC BY-NC-SA 4.0 License. Do not redistribute or extract these archived reference
+materials as standalone assets.

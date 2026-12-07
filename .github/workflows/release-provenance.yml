@@ -1,0 +1,69 @@
+name: Release Provenance & Trusted Timestamp
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+jobs:
+  build-and-attest:
+    name: Build Offline Deliverables, Sigstore Attestation & RFC 3161 Timestamp
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run contract, model & blind watermark verification gates
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+          pnpm validate:model
+          pnpm validate:model:v3
+          pnpm validate:model:dc-motor
+          pnpm validate:lab-library
+          pnpm verify:watermark
+
+      - name: Build standalone offline deliverables & catalog pack
+        run: pnpm build:deliverables
+
+      - name: Anchor BUILD_SHA256.json with RFC 3161 TSA timestamp (best-effort external TSA)
+        continue-on-error: true
+        run: pnpm provenance:timestamp -- --stamp --out-dir release-provenance
+
+      - name: Package offline collection archive
+        run: |
+          mkdir -p release-provenance
+          cp "deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json" release-provenance/BUILD_SHA256.json
+          (cd deliverables && zip -qr ../release-provenance/PhysicsVizLab合集.zip PhysicsVizLab合集)
+          sha256sum release-provenance/PhysicsVizLab合集.zip release-provenance/BUILD_SHA256.json > release-provenance/RELEASE_SHA256.txt
+
+      - name: Generate Sigstore build provenance attestation (GitHub Artifact Attestations + Rekor)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release-provenance/PhysicsVizLab合集.zip
+            release-provenance/BUILD_SHA256.json
+
+      - name: Upload release bundle & provenance receipts
+        uses: actions/upload-artifact@v4
+        with:
+          name: physicsvizlab-release-provenance
+          path: release-provenance/
+          retention-days: 90

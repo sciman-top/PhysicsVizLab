@@ -20,7 +20,10 @@ const ARTIFACT_MOTOR = resolve('deliverables/PhysicsVizLab合集/电学/直流�
 const REMOVED_BUNDLE = resolve('deliverables/PhysicsVizLab动画合集.html');
 
 test.beforeAll(() => {
-  execFileSync('node', ['tools/media/build-offline-html.mjs', '--matrix'], { stdio: 'inherit', timeout: 300_000 });
+  if (process.env.PVL_SKIP_OFFLINE_BUILD === '1' && existsSync(CATALOG_INDEX)) {
+    return;
+  }
+  execFileSync('node', ['tools/media/build-offline-html.mjs'], { stdio: 'inherit', timeout: 300_000 });
   execFileSync('node', ['tools/media/build-catalog-pack.mjs'], { stdio: 'inherit', timeout: 120_000 });
 });
 
@@ -51,7 +54,7 @@ test('offline catalog pack opens from file:// with zero network and loads standa
   expect(existsSync(REMOVED_BUNDLE)).toBe(false);
   const rootHtmls = readdirSync(resolve('deliverables')).filter((name) => name.endsWith('.html'));
   expect(rootHtmls).toEqual([]);
-  for (const requiredPackFile of ['LICENSE.txt', 'CONTENT_LICENSE.md', 'THIRD_PARTY_NOTICES.md', 'BUILD_SHA256.json']) {
+  for (const requiredPackFile of ['LICENSE.txt', 'CC-BY-NC-SA-4.0.txt', 'CONTENT_LICENSE.md', 'THIRD_PARTY_NOTICES.md', 'BUILD_SHA256.json']) {
     expect(existsSync(resolve('deliverables/PhysicsVizLab合集/许可与校验', requiredPackFile))).toBe(true);
     expect(existsSync(resolve('deliverables/PhysicsVizLab合集', requiredPackFile))).toBe(false);
   }
@@ -63,6 +66,7 @@ test('offline catalog pack opens from file:// with zero network and loads standa
   expect(html).toContain('<meta name="force-rendering" content="webkit">');
   expect(html).toContain('<meta name="author" content="广州番禺王耀强 (sciman逸居)">');
   expect(html).toContain('CC BY-NC-SA 4.0');
+  expect(html).toContain('"@type": "Collection"');
   await expect(page.locator('.catalog-footer')).toContainText('广州番禺王耀强');
   await expect(page.locator('.catalog-footer')).toContainText('CC BY-NC-SA 4.0');
 
@@ -131,6 +135,8 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     expect(raw).toContain(`<title>${expectedTitle}</title>`);
     expect(raw).toContain('<meta name="author" content="广州番禺王耀强 (sciman逸居)" />');
     expect(raw).toContain('Author: 广州番禺王耀强 (sciman逸居 / sciman-top)');
+    expect(raw).toContain('type="application/ld+json"');
+    expect(raw).toContain('"@type": "LearningResource"');
     expect(raw).toContain('id="pvl-license-bundle"');
     expect(raw).toContain('Permission is hereby granted, free of charge');
     expect(raw).toContain('CC BY-NC-SA 4.0');

@@ -19,6 +19,23 @@ const WM_SPEC = ATTRIBUTION.forensicWatermark;
 export const FORENSIC_PAYLOAD = WM_SPEC.payload;
 export const FORENSIC_SEED = WM_SPEC.seed;
 export const FORENSIC_DELTA = Number(WM_SPEC.delta);
+export const FORENSIC_SEED_ENV_VAR = 'PVL_WATERMARK_SEED';
+
+/**
+ * Resolve active watermark seed without leaking secret values into logs.
+ * Priority: explicit override > `PVL_WATERMARK_SEED` env var > public default seed.
+ */
+export function resolveWatermarkSeed(override) {
+  if (typeof override === 'string' && override.trim().length > 0) {
+    const trimmed = override.trim();
+    return { seed: trimmed, seedMode: trimmed === FORENSIC_SEED ? 'default' : 'custom-arg' };
+  }
+  const envSeed = process.env[FORENSIC_SEED_ENV_VAR]?.trim() ?? '';
+  if (envSeed.length > 0) {
+    return { seed: envSeed, seedMode: envSeed === FORENSIC_SEED ? 'default' : 'custom-env' };
+  }
+  return { seed: FORENSIC_SEED, seedMode: 'default' };
+}
 
 const FRAME_BYTES = 16;
 const FRAME_BITS = FRAME_BYTES * 8;
@@ -205,14 +222,15 @@ function dctCoeffAt(yPlane, width, bx, by, u, v) {
  */
 export function extractBlindWatermarkFromPng(
   pngBytes,
-  { seed = FORENSIC_SEED, delta = FORENSIC_DELTA } = {},
+  { seed, delta = FORENSIC_DELTA } = {},
 ) {
+  const { seed: activeSeed, seedMode } = resolveWatermarkSeed(seed);
   const { width, height, rgb, textChunks } = decodePngRgb(pngBytes);
   const bh = Math.floor(height / 8);
   const bw = Math.floor(width / 8);
   const totalBlocks = bh * bw;
   if (totalBlocks < FRAME_BITS) {
-    return { valid: false, width, height, reason: `image too small (${width}x${height})` };
+    return { valid: false, width, height, seedMode, reason: `image too small (${width}x${height})` };
   }
 
   const yPlane = new Float64Array(width * height);
@@ -220,7 +238,7 @@ export function extractBlindWatermarkFromPng(
     yPlane[i] = 0.299 * rgb[p] + 0.587 * rgb[p + 1] + 0.114 * rgb[p + 2];
   }
 
-  const perm = deterministicPermutation(totalBlocks, seed);
+  const perm = deterministicPermutation(totalBlocks, activeSeed);
   const usable = Math.floor(totalBlocks / FRAME_BITS) * FRAME_BITS;
   const copies = usable / FRAME_BITS;
   const scores = new Float64Array(FRAME_BITS);
@@ -262,6 +280,7 @@ export function extractBlindWatermarkFromPng(
     width,
     height,
     copiesPerBit: copies,
+    seedMode,
     confidence: Number((agreementSum / FRAME_BITS).toFixed(4)),
     textChunks,
   };

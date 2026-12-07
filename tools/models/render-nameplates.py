@@ -20,12 +20,17 @@ Generated assets (all sourced from `src/design/attribution.json`):
   5. `assets/nameplates/dc-motor-power-front-orm.png` (1024x384 RGB glTF ORM)
      Dual-channel metallic/roughness map (R=1.0, G=Roughness, B=Metallic):
      anodized brushed aluminum plaque vs matte laser-etched maker lettering.
-  6. `assets/nameplates/joule-wall-stamp.png` (420x60 RGBA)
-     Pre-baked transparent laser-etched steel maker stamp for `JouleDrudeCanvas.tsx`
-     (eliminates plain-text `fillText` vulnerability to HTML text search/replace).
-  7. `assets/nameplates/quad-center-plaque.png` (360x44 RGBA)
-     Pre-baked anodized brushed-metal center cross-junction plaque for
-     `RheostatQuad2D.tsx` (eliminates plain-text `fillText` & edge-crop vulnerability).
+  6. `assets/nameplates/joule-wall-stamp.png` (1920x56 RGB)
+     Pre-baked full-span brushed metallic lower conductor wall with centered
+     laser-etched maker engraving + 8x8 DCT blind forensic watermark for
+     `JouleDrudeCanvas.tsx` (integral structural wall geometry: removing the
+     inlined Base64 PNG breaks the conductor wall itself, while centering resists
+     edge cropping and corner stickers).
+  7. `assets/nameplates/quad-center-plaque.png` (1024x64 RGB)
+     Pre-baked anodized brushed-metal center cross-divider bridge & riveted
+     maker plaque + 8x8 DCT blind forensic watermark for `RheostatQuad2D.tsx`
+     (integral 2x2 divider bridge: resists text replacement, Base64 removal &
+     edge cropping).
 """
 
 from __future__ import annotations
@@ -299,58 +304,139 @@ def build_dc_motor_power_front_textures(font_path: Path) -> tuple[Path, Path, di
     return out_albedo, out_orm, wm_stats
 
 
-def build_joule_wall_stamp(font_path: Path) -> Path:
-    """420x60 RGBA transparent laser-etched steel stamp for `JouleDrudeCanvas.tsx`."""
-    w, h = 420, 60
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    stamp_text = ATTRIBUTION["canvasStamp"]
-    font = ImageFont.truetype(str(font_path), 30)
+def _lerp_rgb_stops(t: float, stops: tuple[tuple[float, tuple[int, int, int]], ...]) -> tuple[int, int, int]:
+    if t <= stops[0][0]:
+        return stops[0][1]
+    for i in range(len(stops) - 1):
+        t0, c0 = stops[i]
+        t1, c1 = stops[i + 1]
+        if t <= t1:
+            u = 0.0 if t1 <= t0 else (t - t0) / (t1 - t0)
+            return (
+                int(round(c0[0] + (c1[0] - c0[0]) * u)),
+                int(round(c0[1] + (c1[1] - c0[1]) * u)),
+                int(round(c0[2] + (c1[2] - c0[2]) * u)),
+            )
+    return stops[-1][1]
 
-    # Subtle machined recess groove & laser-etched dark steel lettering with lower silver bevel
-    draw.rounded_rectangle((4, 6, w - 5, h - 7), radius=8, outline=(15, 23, 42, 72), width=2)
-    draw.rounded_rectangle((6, 8, w - 7, h - 5), radius=7, outline=(241, 245, 249, 86), width=1)
+
+def build_joule_wall_stamp(font_path: Path) -> tuple[Path, dict]:
+    """1920x56 RGB full-span brushed steel lower conductor wall + centered maker engraving + DCT blind watermark."""
+    w, h = 1920, 56
+    img = Image.new("RGB", (w, h), (12, 20, 36))
+    px = img.load()
+    assert px is not None
+
+    # Exact lower-wall metallic gradient palette synced with `src/render/JouleDrudeCanvas.tsx`
+    stops = (
+        (0.00, (9, 17, 31)),
+        (0.14, (30, 41, 59)),
+        (0.38, (100, 116, 139)),
+        (0.50, (226, 232, 240)),
+        (0.58, (148, 163, 184)),
+        (0.82, (51, 65, 85)),
+        (1.00, (12, 20, 36)),
+    )
+    for y in range(h):
+        t = y / max(1, h - 1)
+        br, bg, bb = _lerp_rgb_stops(t, stops)
+        grain = int(round(4.0 * math.sin(y * 1.35) + 2.0 * math.cos(y * 0.55)))
+        if abs(y - int(round(h * 0.34))) <= 1 or y == int(round(h * 0.64)):
+            grain += 9
+        for x in range(w):
+            sheen = int(round(5.0 * math.sin((x / w) * math.pi)))
+            px[x, y] = (
+                max(0, min(255, br + grain + sheen)),
+                max(0, min(255, bg + grain + sheen)),
+                max(0, min(255, bb + grain + sheen)),
+            )
+
+    draw = ImageDraw.Draw(img)
+    # Subtle end-clamp machining seams along the conductor wall
+    for seam_x in (96, 108, w - 109, w - 97):
+        draw.line((seam_x, 3, seam_x, h - 4), fill=(26, 36, 54), width=2)
+        draw.line((seam_x + 2, 3, seam_x + 2, h - 4), fill=(196, 208, 224), width=1)
+
+    # Horizontally centered machined recess & laser-etched maker plate (resists edge cropping & corner stickers)
+    cx = w / 2.0
+    cy = h / 2.0
+    plate_half_w = 248
+    x0, y0, x1, y1 = int(cx - plate_half_w), 7, int(cx + plate_half_w), h - 8
+    draw.rounded_rectangle((x0, y0, x1, y1), radius=8, outline=(24, 34, 52), width=2)
+    draw.rounded_rectangle((x0 + 2, y0 + 2, x1 - 2, y1 - 1), radius=7, outline=(228, 236, 246), width=1)
+    for rx in (x0 + 18, x1 - 18):
+        draw.ellipse((rx - 4, int(cy) - 4, rx + 4, int(cy) + 4), fill=(72, 86, 108), outline=(18, 26, 40), width=1)
+        draw.ellipse((rx - 2, int(cy) - 2, rx + 1, int(cy) + 1), fill=(214, 224, 238))
+
+    stamp_text = ATTRIBUTION["canvasStamp"]
+    font = ImageFont.truetype(str(font_path), 27)
     draw_centered_text(
         draw,
-        w / 2.0,
-        h / 2.0 - 1,
+        cx,
+        cy - 0.5,
         stamp_text,
         font,
-        fill=(15, 23, 42, 232),
-        shadow=(241, 245, 249, 196),
-        shadow_dy=2.0,
+        fill=(14, 22, 38),
+        shadow=(236, 242, 250),
+        shadow_dy=1.5,
     )
     out = OUT_DIR / "joule-wall-stamp.png"
-    img.save(out, format="PNG", optimize=True, pnginfo=build_png_metadata("Joule Law Conductor Wall Engraved Stamp"))
-    return out
+    wm_stats = save_watermarked_rgb(img, out, "Joule Law Integral Lower Conductor Wall & Maker Engraving")
+    return out, wm_stats
 
 
-def build_quad_center_plaque(font_path: Path) -> Path:
-    """360x44 RGBA brushed anodized center cross-junction plaque for `RheostatQuad2D.tsx`."""
-    w, h = 360, 44
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+def build_quad_center_plaque(font_path: Path) -> tuple[Path, dict]:
+    """1024x64 RGB anodized center cross-divider bridge & riveted maker plaque + DCT blind watermark."""
+    w, h = 1024, 64
+    img = Image.new("RGB", (w, h), (10, 21, 38))
+    px = img.load()
+    assert px is not None
+
+    # Full-span anodized aluminum horizontal divider bridge seamlessly blending into #0a1526 canvas backdrop
+    for y in range(h):
+        dist_mid = abs(y - (h - 1) / 2.0) / ((h - 1) / 2.0)
+        rail_blend = max(0.0, 1.0 - max(0.0, dist_mid - 0.35) / 0.65)
+        streak = 4.0 * math.sin(y * 1.15) + 2.0 * math.cos(y * 0.42)
+        for x in range(w):
+            # Tapered anodized bar intensity peaks across central plaque span
+            dx = abs(x - w / 2.0) / (w / 2.0)
+            span_boost = 1.0 - 0.35 * (dx ** 1.6)
+            r = int(round(10 + (18 + streak) * rail_blend * span_boost))
+            g = int(round(21 + (28 + streak) * rail_blend * span_boost))
+            b = int(round(38 + (42 + streak) * rail_blend * span_boost))
+            px[x, y] = (max(6, min(92, r)), max(14, min(116, g)), max(26, min(148, b)))
+
     draw = ImageDraw.Draw(img)
-    stamp_text = ATTRIBUTION["canvasStamp"]
-    font = ImageFont.truetype(str(font_path), 22)
+    # Structural brushed-metal rail seams extending left & right across the 2x2 divider gap
+    draw.line((16, 16, w - 17, 16), fill=(52, 82, 116), width=2)
+    draw.line((16, h - 17, w - 17, h - 17), fill=(36, 58, 86), width=2)
+    draw.line((28, h // 2, w - 29, h // 2), fill=(76, 114, 156), width=1)
+    for cap_x in (24, w - 25):
+        draw.ellipse((cap_x - 5, h // 2 - 5, cap_x + 5, h // 2 + 5), fill=(116, 142, 172), outline=(14, 24, 42), width=2)
 
-    # Rounded dark anodized badge with subtle horizontal metallic sheen + micro-rivets
-    draw.rounded_rectangle((2, 2, w - 3, h - 3), radius=10, fill=(10, 20, 36, 238), outline=(71, 108, 148, 220), width=2)
-    draw.rounded_rectangle((5, 5, w - 6, h - 6), radius=8, outline=(148, 184, 218, 72), width=1)
-    for rx, ry in ((14, h // 2), (w - 15, h // 2)):
-        draw.ellipse((rx - 3, ry - 3, rx + 3, ry + 3), fill=(148, 163, 184, 210), outline=(15, 23, 42, 220), width=1)
+    # Flush-mounted central machined maker plaque (base luminance kept >= 22 so DCT modulation never clips at 0)
+    pl_x0, pl_y0, pl_x1, pl_y1 = 224, 5, w - 224, h - 6
+    draw.rounded_rectangle((pl_x0, pl_y0, pl_x1, pl_y1), radius=12, fill=(22, 36, 58), outline=(92, 134, 178), width=2)
+    draw.rounded_rectangle((pl_x0 + 4, pl_y0 + 4, pl_x1 - 4, pl_y1 - 4), radius=9, outline=(148, 184, 218), width=1)
+    for rx, ry in ((pl_x0 + 18, h // 2), (pl_x1 - 18, h // 2)):
+        draw.ellipse((rx - 5, ry - 5, rx + 5, ry + 5), fill=(156, 174, 196), outline=(12, 22, 38), width=2)
+        draw.ellipse((rx - 2, ry - 3, rx + 1, ry), fill=(230, 238, 248))
+
+    stamp_text = ATTRIBUTION["canvasStamp"]
+    font = ImageFont.truetype(str(font_path), 29)
     draw_centered_text(
         draw,
         w / 2.0,
         h / 2.0 - 0.5,
         stamp_text,
         font,
-        fill=(216, 228, 242, 236),
-        shadow=(2, 6, 23, 215),
-        shadow_dy=1.5,
+        fill=(224, 235, 248),
+        shadow=(4, 10, 24),
+        shadow_dy=2.0,
     )
     out = OUT_DIR / "quad-center-plaque.png"
-    img.save(out, format="PNG", optimize=True, pnginfo=build_png_metadata("Rheostat 2D Quad Center Maker Plaque"))
-    return out
+    wm_stats = save_watermarked_rgb(img, out, "Rheostat 2D Quad Integral Center Divider Bridge & Maker Plaque")
+    return out, wm_stats
 
 
 if __name__ == "__main__":
@@ -359,15 +445,15 @@ if __name__ == "__main__":
     p1, p1_orm, s1 = build_rheostat_ceramic_textures(font)
     p2, s2 = build_rheostat_v3_nameplate(font)
     p3, p3_orm, s3 = build_dc_motor_power_front_textures(font)
-    p4 = build_joule_wall_stamp(font)
-    p5 = build_quad_center_plaque(font)
+    p4, s4 = build_joule_wall_stamp(font)
+    p5, s5 = build_quad_center_plaque(font)
     print(
-        f"[NAMEPLATES] font={font.name} | "
+        f"[NAMEPLATES] font={font.name} | seedMode={s1['seedMode']} | "
         f"{p1.name} ({p1.stat().st_size} B, PSNR={s1['psnrDb']} dB, conf={s1['confidence']}), "
         f"{p1_orm.name} ({p1_orm.stat().st_size} B), "
         f"{p2.name} ({p2.stat().st_size} B, PSNR={s2['psnrDb']} dB, conf={s2['confidence']}), "
         f"{p3.name} ({p3.stat().st_size} B, PSNR={s3['psnrDb']} dB, conf={s3['confidence']}), "
         f"{p3_orm.name} ({p3_orm.stat().st_size} B), "
-        f"{p4.name} ({p4.stat().st_size} B), "
-        f"{p5.name} ({p5.stat().st_size} B)"
+        f"{p4.name} ({p4.stat().st_size} B, PSNR={s4['psnrDb']} dB, conf={s4['confidence']}), "
+        f"{p5.name} ({p5.stat().st_size} B, PSNR={s5['psnrDb']} dB, conf={s5['confidence']})"
     )

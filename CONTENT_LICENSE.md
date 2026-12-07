@@ -22,7 +22,7 @@
 ## 2. 作者署名与推荐展示方式
 
 - **原作者与著作权人**：广州番禺王耀强（微信公众号：`sciman逸居` · GitHub：`sciman-top` · 初中物理教研”Q群:323728546）
-- **权威署名配置文件**：仓库单一真源位于 `src/design/attribution.json`，供离线单课 HTML、3D 资产元数据、模型校验器与媒体导出管线统一读取。
+- **权威署名配置文件**：仓库单一真源位于 `src/design/attribution.json`，供离线单课 HTML、3D 资产元数据（含 Khronos `KHR_xmp_json_ld`）、模型校验器与媒体导出管线统一读取；仓库根目录同时提供符合 **FSFE REUSE 3.2+** 规范的 `REUSE.toml` 与官方协议原文 `LICENSES/MIT.txt`、`LICENSES/CC-BY-NC-SA-4.0.txt`。
 - **标准 CC 署名要求（CC BY-NC-SA 4.0 第 3(a) 条）**：使用或改编上述受 CC 许可的教学资产与动画内容时，须以与使用媒介、方式和情境相适应的合理方式：
   1. 保留创作者身份、版权声明、许可声明与免责声明；
   2. 提供指向本许可协议的 URI 或超链接（`<https://creativecommons.org/licenses/by-nc-sa/4.0/>`）；

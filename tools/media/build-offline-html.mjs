@@ -116,12 +116,35 @@ async function buildLesson({
   // Strip any root index.html attribution metas before re-injecting from the single source of truth
   html = html.replace(/^\s*<meta name="(?:author|copyright|license)"[^>]*\/>\r?\n/gm, '');
 
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'LearningResource',
+    name: `${ATTRIBUTION.projectName} — ${sceneMeta.label}`,
+    inLanguage: 'zh-CN',
+    educationalLevel: '初中物理',
+    author: {
+      '@type': 'Person',
+      name: ATTRIBUTION.author.displayName,
+      alternateName: [ATTRIBUTION.author.brandName, ATTRIBUTION.author.githubHandle],
+      url: ATTRIBUTION.repositoryUrl,
+    },
+    copyrightHolder: {
+      '@type': 'Person',
+      name: ATTRIBUTION.author.copyrightHolder,
+    },
+    license: ATTRIBUTION.licenses.content.url,
+    isBasedOn: ATTRIBUTION.repositoryUrl,
+  }, null, 2).replace(/<\/script/gi, '<\\/script');
+
   const WEBKIT_METAS = `    <meta name="renderer" content="webkit" />
     <meta name="force-rendering" content="webkit" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
     <meta name="author" content="${escapeHtmlAttr(ATTRIBUTION.author.metaAuthor)}" />
     <meta name="copyright" content="${escapeHtmlAttr(ATTRIBUTION.licenses.metaCopyright)}" />
-    <meta name="license" content="${escapeHtmlAttr(ATTRIBUTION.licenses.dualSummary)}" />`;
+    <meta name="license" content="${escapeHtmlAttr(ATTRIBUTION.licenses.dualSummary)}" />
+    <script type="application/ld+json">
+${jsonLd}
+    </script>`;
   html = html.replace(/(<meta charset="UTF-8" \/>)/, `$1\n${WEBKIT_METAS}`);
   html = html.replace(/<title>[^<]*<\/title>/i, `<title>${sceneMeta.label}</title>`);
 
@@ -183,6 +206,8 @@ async function buildLesson({
     `<meta name="author" content="${escapeHtmlAttr(ATTRIBUTION.author.metaAuthor)}" />`,
     `Author: ${ATTRIBUTION.author.copyrightHolder}`,
     'id="pvl-license-bundle"',
+    'type="application/ld+json"',
+    '"@type": "LearningResource"',
     'Permission is hereby granted, free of charge',
     ATTRIBUTION.licenses.content.name,
     ATTRIBUTION.licenses.content.spdx,

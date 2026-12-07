@@ -307,10 +307,14 @@ function drawWorld(
     context.fillRect(0, bottomWallY + DRUDE_WALL_HEIGHT, width, radSpan);
   }
 
-  // Precision machined metallic cylindrical walls (slide inward/outward as S ∝ 1/R)
+  // Precision machined metallic cylindrical walls (slide inward/outward as S ∝ 1/R).
+  // The lower conductor wall is rendered directly from the full-span pre-baked brushed
+  // steel texture (`assets/nameplates/joule-wall-stamp.png`, 1920x56 RGB + centered
+  // laser-etched maker engraving + 8x8 DCT blind watermark) with no separate gradient
+  // backdrop beneath it, so removing the inlined Base64 PNG breaks the wall itself (ADR-054).
   const drawMetallicWall = (wallY: number, isTop: boolean) => {
-    const grad = context.createLinearGradient(0, wallY, 0, wallY + DRUDE_WALL_HEIGHT);
     if (isTop) {
+      const grad = context.createLinearGradient(0, wallY, 0, wallY + DRUDE_WALL_HEIGHT);
       grad.addColorStop(0, '#0c1424');
       grad.addColorStop(0.18, '#334155');
       grad.addColorStop(0.42, '#94a3b8');
@@ -318,22 +322,19 @@ function drawWorld(
       grad.addColorStop(0.62, '#64748b');
       grad.addColorStop(0.86, '#1e293b');
       grad.addColorStop(1, '#09111f');
-    } else {
-      grad.addColorStop(0, '#09111f');
-      grad.addColorStop(0.14, '#1e293b');
-      grad.addColorStop(0.38, '#64748b');
-      grad.addColorStop(0.50, '#e2e8f0');
-      grad.addColorStop(0.58, '#94a3b8');
-      grad.addColorStop(0.82, '#334155');
-      grad.addColorStop(1, '#0c1424');
-    }
-    context.fillStyle = grad;
-    context.fillRect(0, wallY, width, DRUDE_WALL_HEIGHT);
+      context.fillStyle = grad;
+      context.fillRect(0, wallY, width, DRUDE_WALL_HEIGHT);
 
-    // Subtle horizontal brushed-metal micro-grain
-    context.fillStyle = 'rgba(255, 255, 255, 0.06)';
-    context.fillRect(0, wallY + DRUDE_WALL_HEIGHT * 0.34, width, 1.5);
-    context.fillRect(0, wallY + DRUDE_WALL_HEIGHT * 0.64, width, 1.0);
+      // Subtle horizontal brushed-metal micro-grain
+      context.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      context.fillRect(0, wallY + DRUDE_WALL_HEIGHT * 0.34, width, 1.5);
+      context.fillRect(0, wallY + DRUDE_WALL_HEIGHT * 0.64, width, 1.0);
+    } else {
+      const wallImg = getJouleWallStampImage();
+      if (wallImg && wallImg.complete && wallImg.naturalWidth > 0) {
+        context.drawImage(wallImg, 0, wallY, width, DRUDE_WALL_HEIGHT);
+      }
+    }
 
     // Thermal inner-edge warm reflection along chamber boundary when hot
     if (heat > 0.14) {
@@ -621,21 +622,6 @@ function drawWorld(
       { text: '−', font: canvasMathFont(17, 700, 'normal'), dy: -8 },
       { text: ' →', font: canvasFont(21, 700) },
     ]);
-    context.restore();
-  }
-
-  // Pass 7: Pre-baked diegetic laser-etched steel maker stamp on the bottom-left conductor wall.
-  // Imported as a version-controlled RGBA PNG (`assets/nameplates/joule-wall-stamp.png`) and
-  // inlined into the standalone HTML as Base64 pixels rather than plain-text `fillText`, so
-  // hiding DOM chrome or running HTML text find-and-replace cannot erase it (ADR-051).
-  const stampImg = getJouleWallStampImage();
-  if (stampImg && stampImg.complete && stampImg.naturalWidth > 0) {
-    const stampH = Math.min(DRUDE_WALL_HEIGHT * 0.84, 34);
-    const stampW = stampH * (stampImg.naturalWidth / stampImg.naturalHeight);
-    const stampX = 24;
-    const stampY = bottomWallY + (DRUDE_WALL_HEIGHT - stampH) * 0.5;
-    context.save();
-    context.drawImage(stampImg, stampX, stampY, stampW, stampH);
     context.restore();
   }
 }

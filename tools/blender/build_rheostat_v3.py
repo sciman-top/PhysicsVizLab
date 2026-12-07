@@ -1026,6 +1026,16 @@ def export_candidate(manifest: dict) -> None:
         export_yup=True,
         export_copyright=asset_copyright,
     )
+    import sys as _sys
+    if str(Path(__file__).resolve().parent) not in _sys.path:
+        _sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gltf_xmp_helper import inject_glb_xmp_metadata
+    inject_glb_xmp_metadata(
+        GLB_PATH,
+        attribution,
+        title="PhysicsVizLab — 滑动变阻器 3D 教学模型 (V3)",
+        description="Junior-high physics sliding rheostat 3D parametric apparatus with dual-channel PBR ceramic glaze and maker stamps.",
+    )
     manifest["copyright"] = asset_copyright
     manifest["attributionMaterials"] = ["Ceramic_Glaze_PBR", "Nameplate_Aluminum"]
     manifest["nameplateSources"] = [

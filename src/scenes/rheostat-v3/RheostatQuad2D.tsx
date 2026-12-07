@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import quadCenterPlaqueUrl from '../../../assets/nameplates/quad-center-plaque.png';
+import { canvasFont } from '../../design/tokens';
 import { stepThermalRelaxation } from '../../domain/dynamics';
 import { evaluateRheostatBulbCircuit } from '../../domain/rheostat-circuit';
 import {
@@ -276,7 +277,7 @@ function drawRealisticRheostat2D(
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
-  ctx.font = `bold ${Math.round(Math.max(13, 15.5 * s))}px sans-serif`;
+  ctx.font = canvasFont(Math.round(Math.max(13, 15.5 * s)), 700);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('P', sliderX, pY + 0.5);
@@ -298,7 +299,7 @@ function drawRealisticRheostat2D(
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 17px sans-serif';
+    ctx.font = canvasFont(17, 700);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, cx, cy + 0.5);
@@ -348,7 +349,7 @@ function drawCircuitPanel(
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#f8fafc';
-  ctx.font = `bold ${Math.round(22 * s)}px "Microsoft YaHei", sans-serif`;
+  ctx.font = canvasFont(Math.round(22 * s), 700);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(adapter.label, bx + 14 + pillW / 2, by + 12 + pillH / 2 + 0.5);
@@ -473,7 +474,7 @@ function drawCircuitPanel(
   ctx.stroke();
 
   ctx.fillStyle = state.activeSegment === 'NONE' ? '#fde68a' : '#7dd3fc';
-  ctx.font = `bold ${Math.round((isLongLabel ? 19.5 : 26) * s)}px "Segoe UI", "Microsoft YaHei", sans-serif`;
+  ctx.font = canvasFont(Math.round((isLongLabel ? 19.5 : 26) * s), 700);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(copy.cardValue, cardX + cardW / 2, cardY + cardH / 2 + 1);
@@ -557,22 +558,111 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
       rects.push(hr);
     }
 
-    // Pre-baked anodized center cross-junction maker plaque (`assets/nameplates/quad-center-plaque.png`).
-    // Placed along the central 2x2 divider so neither DOM hiding, HTML text replacement,
-    // nor edge cropping can remove attribution without cutting the 2x2 comparison apart (ADR-051).
+    // Pre-baked anodized center cross-divider bridge & riveted maker plaque
+    // (`assets/nameplates/quad-center-plaque.png`, 1024x64 RGB + 8x8 DCT blind watermark).
+    // Serves as the structural horizontal divider bridge across the central 2x2 junction
+    // so removing the inlined Base64 PNG leaves the divider bridge missing, while centered
+    // placement resists text replacement & edge cropping (ADR-051 / ADR-054).
     const plaqueImg = getQuadCenterPlaqueImage();
     if (plaqueImg && plaqueImg.complete && plaqueImg.naturalWidth > 0) {
-      const plaqueH = Math.max(22, Math.min(28, Math.round(cssH * 0.029)));
-      const plaqueW = Math.round(plaqueH * (plaqueImg.naturalWidth / plaqueImg.naturalHeight));
-      const plaqueX = Math.round((cssW - plaqueW) / 2);
-      const plaqueY = Math.round((cssH - plaqueH) / 2);
+      const bridgeH = Math.max(24, Math.min(32, Math.round(cssH * 0.030)));
+      const bridgeW = Math.min(cssW - pad * 2, Math.round(bridgeH * (plaqueImg.naturalWidth / plaqueImg.naturalHeight)));
+      const bridgeX = Math.round((cssW - bridgeW) / 2);
+      const bridgeY = Math.round((cssH - bridgeH) / 2);
+      const midY = Math.round(cssH / 2);
       ctx.save();
-      ctx.drawImage(plaqueImg, plaqueX, plaqueY, plaqueW, plaqueH);
+      if (bridgeX > pad + 6) {
+        ctx.strokeStyle = 'rgba(71, 108, 148, 0.42)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(pad, midY);
+        ctx.lineTo(bridgeX + 10, midY);
+        ctx.moveTo(bridgeX + bridgeW - 10, midY);
+        ctx.lineTo(cssW - pad, midY);
+        ctx.stroke();
+      }
+      ctx.drawImage(plaqueImg, bridgeX, bridgeY, bridgeW, bridgeH);
       ctx.restore();
     }
 
     hitRectsRef.current = rects;
   }, [computeTargets]);
+
+  const rafIdRef = useRef(0);
+  const lastTsRef = useRef(0);
+  const hiddenRef = useRef(typeof document !== 'undefined' && document.hidden);
+  const drawAllRef = useRef(drawAll);
+  useEffect(() => {
+    drawAllRef.current = drawAll;
+  }, [drawAll]);
+
+  const ensureThermalLoop = useCallback(() => {
+    if (hiddenRef.current || rafIdRef.current !== 0) return;
+    const cur = displayedBrightnessRef.current;
+    const curTargets = targetBrightnessRef.current;
+    if (!cur || !cur.some((val, idx) => Math.abs(val - curTargets[idx]!) >= 0.0012)) return;
+
+    const stepThermal = (now: number) => {
+      rafIdRef.current = 0;
+      if (hiddenRef.current) {
+        lastTsRef.current = 0;
+        return;
+      }
+      const dt = lastTsRef.current > 0 ? Math.min(0.05, Math.max(0, (now - lastTsRef.current) / 1000)) : 1 / 60;
+      lastTsRef.current = now;
+      const displayed = displayedBrightnessRef.current;
+      const targets = targetBrightnessRef.current;
+      if (!displayed) return;
+      let stillMoving = false;
+      for (let i = 0; i < 4; i += 1) {
+        const nextVal = stepThermalRelaxation(
+          displayed[i]!,
+          targets[i]!,
+          BULB_THERMAL_TAU_RISE_S,
+          BULB_THERMAL_TAU_FALL_S,
+          dt,
+        );
+        if (Math.abs(nextVal - targets[i]!) < 0.0012) {
+          displayed[i] = targets[i]!;
+        } else {
+          displayed[i] = nextVal;
+          stillMoving = true;
+        }
+      }
+      drawAllRef.current();
+      if (stillMoving) {
+        rafIdRef.current = window.requestAnimationFrame(stepThermal);
+      } else {
+        lastTsRef.current = 0;
+      }
+    };
+
+    rafIdRef.current = window.requestAnimationFrame(stepThermal);
+  }, []);
+
+  useEffect(() => {
+    const unbindVisibility = bindPageVisibilityPause(
+      () => {
+        hiddenRef.current = true;
+        if (rafIdRef.current) {
+          window.cancelAnimationFrame(rafIdRef.current);
+          rafIdRef.current = 0;
+        }
+        lastTsRef.current = 0;
+      },
+      () => {
+        hiddenRef.current = false;
+        ensureThermalLoop();
+      },
+    );
+    return () => {
+      unbindVisibility();
+      if (rafIdRef.current) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = 0;
+      }
+    };
+  }, [ensureThermalLoop]);
 
   useEffect(() => {
     positionsRef.current = positions;
@@ -583,81 +673,15 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
       // Snap immediately on mount or variant switch so initial frame is steady-state exact
       variantRef.current = variant;
       displayedBrightnessRef.current = [...targets];
-      getQuadCenterPlaqueImage(() => drawAll());
-      drawAll();
+      getQuadCenterPlaqueImage(() => drawAllRef.current());
+      drawAllRef.current();
       return;
     }
 
-    let rafId = 0;
-    let lastTs = 0;
-    let disposed = false;
-    let hidden = typeof document !== 'undefined' && document.hidden;
-
-    const stepThermal = (now: number) => {
-      rafId = 0;
-      if (disposed || hidden) {
-        lastTs = 0;
-        return;
-      }
-      const dt = lastTs > 0 ? Math.min(0.05, Math.max(0, (now - lastTs) / 1000)) : 1 / 60;
-      lastTs = now;
-      const displayed = displayedBrightnessRef.current!;
-      const curTargets = targetBrightnessRef.current;
-      let stillMoving = false;
-      for (let i = 0; i < 4; i += 1) {
-        const nextVal = stepThermalRelaxation(
-          displayed[i]!,
-          curTargets[i]!,
-          BULB_THERMAL_TAU_RISE_S,
-          BULB_THERMAL_TAU_FALL_S,
-          dt,
-        );
-        if (Math.abs(nextVal - curTargets[i]!) < 0.0012) {
-          displayed[i] = curTargets[i]!;
-        } else {
-          displayed[i] = nextVal;
-          stillMoving = true;
-        }
-      }
-      drawAll();
-      if (stillMoving) {
-        rafId = window.requestAnimationFrame(stepThermal);
-      }
-    };
-
-    drawAll();
-    const needsSettle = displayedBrightnessRef.current.some(
-      (val, idx) => Math.abs(val - targets[idx]!) >= 0.0012,
-    );
-    if (needsSettle && !hidden) {
-      rafId = window.requestAnimationFrame(stepThermal);
-    }
-
-    const unbindVisibility = bindPageVisibilityPause(
-      () => {
-        hidden = true;
-        if (rafId) {
-          window.cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
-        lastTs = 0;
-      },
-      () => {
-        hidden = false;
-        const cur = displayedBrightnessRef.current;
-        const curTargets = targetBrightnessRef.current;
-        if (cur && cur.some((val, idx) => Math.abs(val - curTargets[idx]!) >= 0.0012)) {
-          rafId = window.requestAnimationFrame(stepThermal);
-        }
-      },
-    );
-
-    return () => {
-      disposed = true;
-      unbindVisibility();
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [codes, computeTargets, drawAll, positions, variant]);
+    // Immediate repaint for slider position while persistent thermal rAF continues uninterrupted
+    drawAllRef.current();
+    ensureThermalLoop();
+  }, [codes, computeTargets, ensureThermalLoop, positions, variant]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

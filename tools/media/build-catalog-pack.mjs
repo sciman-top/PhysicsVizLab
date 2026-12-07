@@ -27,10 +27,13 @@ function computeSourceInputsDigest() {
     'src',
     'scenes',
     'assets/models/candidates',
+    'assets/nameplates',
     'tools/media',
     'index.html',
     'package.json',
+    'REUSE.toml',
     'LICENSE',
+    'LICENSES',
     'CONTENT_LICENSE.md',
     'THIRD_PARTY_NOTICES.md',
   ];
@@ -61,6 +64,24 @@ function computeSourceInputsDigest() {
 
 function renderCatalogHtml(items) {
   const safeJson = JSON.stringify(items).replace(/<\/script/gi, '<\\/script');
+  const catalogJsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'Collection',
+    name: `${ATTRIBUTION.projectName} 初中物理动画合集`,
+    inLanguage: 'zh-CN',
+    author: {
+      '@type': 'Person',
+      name: ATTRIBUTION.author.displayName,
+      alternateName: [ATTRIBUTION.author.brandName, ATTRIBUTION.author.githubHandle],
+      url: ATTRIBUTION.repositoryUrl,
+    },
+    copyrightHolder: {
+      '@type': 'Person',
+      name: ATTRIBUTION.author.copyrightHolder,
+    },
+    license: ATTRIBUTION.licenses.content.url,
+    url: ATTRIBUTION.repositoryUrl,
+  }, null, 2).replace(/<\/script/gi, '<\\/script');
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -73,6 +94,9 @@ function renderCatalogHtml(items) {
   <meta name="copyright" content="${escapeHtmlAttr(ATTRIBUTION.licenses.metaCopyright)}" />
   <meta name="license" content="${escapeHtmlAttr(ATTRIBUTION.licenses.dualSummary)}" />
   <title>PhysicsVizLab 初中物理动画合集</title>
+  <script type="application/ld+json">
+${catalogJsonLd}
+  </script>
   <style>
     :root {
       color-scheme: dark;
@@ -266,14 +290,34 @@ function renderCatalogHtml(items) {
         for (const item of list) {
           const card = document.createElement('article');
           card.className = 'card';
-          card.innerHTML =
-            '<div class="card-top"><span>' + item.topicLabel + (item.chapter ? ' · ' + item.chapter : '') + '</span>' +
-            '<span class="badge">' + String(item.renderEngine || '2d').toUpperCase() + '</span></div>' +
-            '<h2>' + item.label + '</h2>' +
-            '<p>' + item.summary + '</p>' +
-            '<div class="card-foot"><span>' + item.grade + ' · ' + item.sizeLabel + '</span></div>';
 
-          const foot = card.querySelector('.card-foot');
+          const cardTop = document.createElement('div');
+          cardTop.className = 'card-top';
+          const topicSpan = document.createElement('span');
+          topicSpan.textContent = item.topicLabel + (item.chapter ? ' · ' + item.chapter : '');
+          const badgeSpan = document.createElement('span');
+          badgeSpan.className = 'badge';
+          badgeSpan.textContent = String(item.renderEngine || '2d').toUpperCase();
+          cardTop.appendChild(topicSpan);
+          cardTop.appendChild(badgeSpan);
+
+          const heading = document.createElement('h2');
+          heading.textContent = item.label;
+
+          const desc = document.createElement('p');
+          desc.textContent = item.summary;
+
+          const foot = document.createElement('div');
+          foot.className = 'card-foot';
+          const metaSpan = document.createElement('span');
+          metaSpan.textContent = item.grade + ' · ' + item.sizeLabel;
+          foot.appendChild(metaSpan);
+
+          card.appendChild(cardTop);
+          card.appendChild(heading);
+          card.appendChild(desc);
+          card.appendChild(foot);
+
           const btnRow = document.createElement('div');
           btnRow.style.display = 'flex';
           btnRow.style.gap = '6px';
@@ -356,7 +400,7 @@ function main() {
     console.error('[CATALOG] self-check failed: catalog index.html contains external http(s) URL.');
     process.exit(1);
   }
-  for (const snippet of ['<meta name="author"', ATTRIBUTION.author.displayName, ATTRIBUTION.author.brandName, ATTRIBUTION.licenses.content.name]) {
+  for (const snippet of ['<meta name="author"', 'type="application/ld+json"', ATTRIBUTION.author.displayName, ATTRIBUTION.author.brandName, ATTRIBUTION.licenses.content.name]) {
     if (!indexHtml.includes(snippet)) {
       console.error(`[CATALOG] self-check failed: missing required attribution snippet "${snippet}".`);
       process.exit(1);
@@ -373,6 +417,7 @@ function main() {
   mkdirSync(metaDir, { recursive: true });
   const bundledLicenses = [
     { src: 'LICENSE', dst: 'LICENSE.txt' },
+    { src: 'LICENSES/CC-BY-NC-SA-4.0.txt', dst: 'CC-BY-NC-SA-4.0.txt' },
     { src: 'CONTENT_LICENSE.md', dst: 'CONTENT_LICENSE.md' },
     { src: 'THIRD_PARTY_NOTICES.md', dst: 'THIRD_PARTY_NOTICES.md' },
   ];

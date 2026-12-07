@@ -846,6 +846,16 @@ def build_dc_motor() -> None:
         export_image_format="AUTO",
         export_copyright=asset_copyright,
     )
+    import sys as _sys
+    if str(Path(__file__).resolve().parent) not in _sys.path:
+        _sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gltf_xmp_helper import inject_glb_xmp_metadata
+    inject_glb_xmp_metadata(
+        GLB_PATH,
+        attribution,
+        title="PhysicsVizLab — 直流电动机 3D 教学模型",
+        description="Junior-high physics DC motor 3D parametric apparatus with commutator, carbon brushes, and integrated power-supply nameplate.",
+    )
 
     brush_term_x = BRUSH_HOLDER_OUTER_X + 0.34
     source_manifest = {

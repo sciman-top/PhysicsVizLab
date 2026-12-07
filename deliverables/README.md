@@ -8,7 +8,7 @@
 |---|---|---|
 | `electricity/release.json` | 发布门禁标记 | `pnpm export:media` 写入；当前状态见该文件与 `storyboard/REVIEW.md`（可选视频导出轨） |
 | `PhysicsVizLab合集/index.html` | gitignored 生成物：`corepack pnpm build:deliverables` / `corepack pnpm build:catalog` 一键重建（轻量合集总入口，按需加载下方独立动画、切走即销毁释放内存，ADR-044） | `tools/media/build-catalog-pack.mjs` |
-| `PhysicsVizLab合集/许可与校验/` | gitignored 生成物：`corepack pnpm build:deliverables` / `corepack pnpm build:catalog` 同步写入的随包许可文本（`LICENSE.txt` / `CONTENT_LICENSE.md` / `THIRD_PARTY_NOTICES.md`）与构建哈希回执 `BUILD_SHA256.json`，保持合集根目录仅含 `index.html` 与专题文件夹（ADR-051/052） | `tools/media/build-catalog-pack.mjs` |
+| `PhysicsVizLab合集/许可与校验/` | gitignored 生成物：`corepack pnpm build:deliverables` / `corepack pnpm build:catalog` 同步写入的随包许可文本（`LICENSE.txt` / `CC-BY-NC-SA-4.0.txt` / `CONTENT_LICENSE.md` / `THIRD_PARTY_NOTICES.md`）与构建哈希回执 `BUILD_SHA256.json`（含全量源码输入摘要，可经 `corepack pnpm provenance:timestamp` 附加 RFC 3161 时间戳），保持合集根目录仅含 `index.html` 与专题文件夹（ADR-051/052/054） | `tools/media/build-catalog-pack.mjs` |
 | `PhysicsVizLab合集/电学/滑动变阻器.html` | gitignored 生成物：`corepack pnpm build:deliverables` 一键重建（仓内 V3 源码与连续整杆 GLB 同源构建的独立 3D 离线版，ADR-042 / T12 S3 / ADR-052，可直接单独拷走/分享） | `tools/media/build-offline-html.mjs --scene rheostat` |
 | `PhysicsVizLab合集/电学/焦耳定律.html` | gitignored 生成物：`corepack pnpm build:deliverables` 一键重建（独立 2D 德鲁德散射完整离线版，自动不含 3D 引擎，ADR-047/048/052，可直接单独拷走/分享） | `tools/media/build-offline-html.mjs --scene joule` |
 | `PhysicsVizLab合集/电学/直流电动机.html` | gitignored 生成物：`corepack pnpm build:deliverables` 一键重建（仓内 3D GLB + Three.js 实时连续机电动力学完整离线版，ADR-051/052，可直接单独拷走/分享） | `tools/media/build-offline-html.mjs --scene dc-motor` |

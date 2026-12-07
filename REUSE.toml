@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: 2026 广州番禺王耀强 (sciman逸居 / sciman-top)
+# SPDX-License-Identifier: MIT
+
+version = 1
+SPDX-PackageName = "PhysicsVizLab"
+SPDX-PackageSupplier = "广州番禺王耀强 (sciman逸居 / sciman-top)"
+SPDX-PackageDownloadLocation = "https://github.com/sciman-top/PhysicsVizLab"
+
+# 1. Software code, engineering tools, schemas, tests, CI workflows & build configs (MIT)
+[[annotations]]
+path = [
+    "src/**",
+    "tools/**",
+    "tests/**",
+    "schemas/**",
+    "examples/**",
+    ".github/**",
+    ".agents/**",
+    "index.html",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "eslint.config.js",
+    "knip.json",
+    "playwright.config.ts",
+    "tsconfig*.json",
+    "vite*.config.ts",
+    "vitest.config.ts",
+    ".gitattributes",
+    ".gitignore",
+    ".antigravityignore",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "CHANGELOG.md",
+    "README.md",
+    "README_先读我.md",
+    "CONTENT_LICENSE.md",
+    "THIRD_PARTY_NOTICES.md",
+    "LICENSE",
+    "REUSE.toml",
+    "docs/**",
+    "tasks/**",
+    "evidence/**",
+    "evidence-template/**",
+    "deliverables/README.md",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 广州番禺王耀强 (sciman逸居 / sciman-top)"
+SPDX-License-Identifier = "MIT"
+
+# 2. Original educational 3D models, PBR nameplates, lab library, scene specs & storyboards (CC-BY-NC-SA-4.0)
+[[annotations]]
+path = [
+    "assets/models/**",
+    "assets/library/**",
+    "assets/nameplates/**",
+    "scenes/**",
+    "storyboard/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 广州番禺王耀强 (sciman逸居 / sciman-top)"
+SPDX-License-Identifier = "CC-BY-NC-SA-4.0"
+
+# 3. Embedded Chinese educational copy & interactive lesson narration inside `src/scenes/**`
+#    follows dual-nature terms: software logic is MIT; original teaching copy is CC-BY-NC-SA-4.0 (see CONTENT_LICENSE.md).
+[[annotations]]
+path = [
+    "src/scenes/**/*.tsx",
+    "src/components/LessonNotesModal.tsx",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 广州番禺王耀强 (sciman逸居 / sciman-top)"
+SPDX-License-Identifier = "MIT AND CC-BY-NC-SA-4.0"
+
+# 4. Read-only archived historical baselines (not redistributed under MIT or CC)
+[[annotations]]
+path = [
+    "references/**",
+    "CONTENTS_AND_SHA256.json",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 广州番禺王耀强 (sciman逸居 / sciman-top)"
+SPDX-License-Identifier = "LicenseRef-PhysicsVizLab-ReadOnly-Reference"

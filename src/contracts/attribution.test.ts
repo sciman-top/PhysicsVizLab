@@ -12,8 +12,12 @@ import {
   decodePngRgb,
   extractBlindWatermarkFromPng,
   FORENSIC_PAYLOAD,
+  FORENSIC_SEED,
+  FORENSIC_SEED_ENV_VAR,
   inspectOrmEtchingChannel,
+  resolveWatermarkSeed,
 } from '../../tools/models/lib/blind-watermark.mjs';
+import { inspectGltfXmpMetadata } from '../../tools/models/lib/gltf-xmp.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const readText = (relPath: string) => readFileSync(join(ROOT, relPath), 'utf-8');
@@ -79,22 +83,46 @@ describe('attribution & dual-licensing single source of truth', () => {
     }
   });
 
-  it('embeds extractable 8x8 DCT blind forensic watermarks & UTF-8 metadata across all 3D nameplate textures', () => {
+  it('embeds extractable 8x8 DCT blind forensic watermarks & UTF-8 metadata across all 3D & 2D nameplate textures', () => {
     for (const rel of [
       'assets/nameplates/rheostat-v3-ceramic-albedo.png',
       'assets/nameplates/rheostat-v3-nameplate.png',
       'assets/nameplates/dc-motor-power-front.png',
+      'assets/nameplates/joule-wall-stamp.png',
+      'assets/nameplates/quad-center-plaque.png',
     ]) {
       const decoded = extractBlindWatermarkFromPng(readBin(rel));
       expect(decoded.valid, `${rel} blind watermark invalid`).toBe(true);
       expect(decoded.payload).toBe(FORENSIC_PAYLOAD);
       expect(decoded.confidence).toBeGreaterThanOrEqual(0.98);
+      expect(decoded.seedMode).toBe('default');
       expect(decoded.textChunks?.Author).toBe(ATTRIBUTION.author.metaAuthor);
       expect(decoded.textChunks?.Copyright).toBe(ATTRIBUTION.licenses.assetCopyright);
     }
   });
 
-  it('encodes dual-channel PBR ORM roughness/metallic laser-etching & pre-baked 2D PNG stamps', () => {
+  it('supports private watermark seed injection via PVL_WATERMARK_SEED without leaking defaults', () => {
+    const prev = process.env[FORENSIC_SEED_ENV_VAR];
+    try {
+      delete process.env[FORENSIC_SEED_ENV_VAR];
+      expect(resolveWatermarkSeed()).toEqual({ seed: FORENSIC_SEED, seedMode: 'default' });
+      expect(resolveWatermarkSeed('custom-release-key')).toEqual({
+        seed: 'custom-release-key',
+        seedMode: 'custom-arg',
+      });
+
+      process.env[FORENSIC_SEED_ENV_VAR] = 'private-author-seed-2026';
+      expect(resolveWatermarkSeed()).toEqual({
+        seed: 'private-author-seed-2026',
+        seedMode: 'custom-env',
+      });
+    } finally {
+      if (prev === undefined) delete process.env[FORENSIC_SEED_ENV_VAR];
+      else process.env[FORENSIC_SEED_ENV_VAR] = prev;
+    }
+  });
+
+  it('encodes dual-channel PBR ORM roughness/metallic laser-etching & integral 2D structural textures', () => {
     const ceramicOrm = inspectOrmEtchingChannel(readBin('assets/nameplates/rheostat-v3-ceramic-orm.png'), {
       x0: 0.04,
       y0: 0.41,
@@ -118,12 +146,51 @@ describe('attribution & dual-licensing single source of truth', () => {
     expect(motorOrm.passed).toBe(true);
     expect(motorOrm.metalSpan).toBeGreaterThanOrEqual(100);
 
-    for (const rel of ['assets/nameplates/joule-wall-stamp.png', 'assets/nameplates/quad-center-plaque.png']) {
-      const png = decodePngRgb(readBin(rel));
-      expect(png.channels).toBe(4);
-      expect(png.textChunks.Author).toBe(ATTRIBUTION.author.metaAuthor);
-      expect(png.textChunks.Copyright).toBe(ATTRIBUTION.licenses.assetCopyright);
+    const jouleWall = decodePngRgb(readBin('assets/nameplates/joule-wall-stamp.png'));
+    expect(jouleWall.width).toBe(1920);
+    expect(jouleWall.height).toBe(56);
+    expect(jouleWall.channels).toBe(3);
+
+    const quadBridge = decodePngRgb(readBin('assets/nameplates/quad-center-plaque.png'));
+    expect(quadBridge.width).toBe(1024);
+    expect(quadBridge.height).toBe(64);
+    expect(quadBridge.channels).toBe(3);
+  });
+
+  it('embeds Khronos KHR_xmp_json_ld standard copyright metadata in classroom 3D GLB binaries', () => {
+    for (const rel of [
+      'assets/models/candidates/rheostat-v3/rheostat-v3.glb',
+      'assets/models/candidates/dc-motor-3d/dc-motor.glb',
+    ]) {
+      const audit = inspectGltfXmpMetadata(readBin(rel));
+      expect(audit.passed, `${rel} KHR_xmp_json_ld missing: ${audit.missing.join(', ')}`).toBe(true);
+      expect(audit.spdxLicense).toBe(ATTRIBUTION.licenses.content.spdx);
+      expect(audit.creators).toContain(ATTRIBUTION.author.metaAuthor);
+      expect(audit.marked).toBe(true);
     }
+  });
+
+  it('provides FSFE REUSE 3.2+ machine-readable manifest, verbatim license texts & Sigstore release provenance workflow', () => {
+    const reuseToml = readText('REUSE.toml');
+    expect(reuseToml).toContain('version = 1');
+    expect(reuseToml).toContain('SPDX-License-Identifier = "MIT"');
+    expect(reuseToml).toContain('SPDX-License-Identifier = "CC-BY-NC-SA-4.0"');
+    expect(reuseToml).toContain('SPDX-License-Identifier = "LicenseRef-PhysicsVizLab-ReadOnly-Reference"');
+
+    const mitFull = readText('LICENSES/MIT.txt');
+    expect(mitFull).toBe(readText('LICENSE'));
+
+    const ccFull = readText('LICENSES/CC-BY-NC-SA-4.0.txt');
+    expect(ccFull).toContain('Attribution-NonCommercial-ShareAlike 4.0 International');
+    expect(ccFull).toContain('Section 2');
+    expect(ccFull).toContain('Effective Technological Measures');
+
+    const refNotice = readText('LICENSES/LicenseRef-PhysicsVizLab-ReadOnly-Reference.txt');
+    expect(refNotice).toContain('references/');
+
+    const releaseWf = readText('.github/workflows/release-provenance.yml');
+    expect(releaseWf).toContain('actions/attest-build-provenance@v2');
+    expect(releaseWf).toContain('pnpm provenance:timestamp');
   });
 
   it('runs all model and lab-library attribution gates in GitHub CI', () => {

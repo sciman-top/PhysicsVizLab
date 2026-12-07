@@ -1,6 +1,12 @@
 export const FORENSIC_PAYLOAD: string;
 export const FORENSIC_SEED: string;
 export const FORENSIC_DELTA: number;
+export const FORENSIC_SEED_ENV_VAR: string;
+
+export function resolveWatermarkSeed(override?: string): {
+  seed: string;
+  seedMode: 'default' | 'custom-env' | 'custom-arg';
+};
 
 export function decodePngRgb(pngBytes: Buffer | Uint8Array): {
   width: number;
@@ -22,6 +28,7 @@ export function extractBlindWatermarkFromPng(
   width: number;
   height: number;
   copiesPerBit?: number;
+  seedMode?: 'default' | 'custom-env' | 'custom-arg';
   confidence?: number;
   textChunks?: Record<string, string>;
   reason?: string;

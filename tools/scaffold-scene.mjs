@@ -188,9 +188,9 @@ function buildPedagogicalBrief(opts, meta) {
 4. **隐形量叠加**：矢量、光路、场线或热色带与实物坐标严格同源；
 5. **认知停顿**：关键变化后保留 \`0.6–1.2 s\` 稳定读数与观察窗口。
 
-## 5. 双层作者署名与防抹取证检查（ADR-051 必检）
-- **第一层（外挂角标与元信息）**：独立离线单课接入 \`LessonNotesModal\`、\`WATERMARK_LINES\`（单一真源 \`src/design/attribution.json\`）、SPDX 脚本版权头及随包 \`#pvl-license-bundle\`。
-- **第二层（画面内抗抹原生落款与取证）**：3D 课须通过 \`corepack pnpm nameplates:build\` 生成 \`assets/nameplates/\` Albedo（含 8×8 DCT 频域盲水印）+ 配对 glTF ORM 双通道激光蚀刻贴图，并在校验器断言 \`asset.copyright\`、源图 SHA-256、盲水印提取与 ORM 蚀刻通道；2D 课须采用预烘焙透明 RGBA PNG 钢印并置于物理主体或抗裁剪中轴位置（禁明文 \`fillText\`）。
+## 5. 双层作者署名与防抹取证检查（ADR-051 / ADR-054 必检）
+- **第一层（外挂角标与机器可读元信息）**：独立离线单课接入 \`LessonNotesModal\`、\`WATERMARK_LINES\`（单一真源 \`src/design/attribution.json\`）、SPDX 脚本版权头、\`schema.org/LearningResource\` JSON-LD 及随包 \`#pvl-license-bundle\`。
+- **第二层（画面内抗抹原生落款与取证）**：3D 课须通过 \`corepack pnpm nameplates:build\` 生成 \`assets/nameplates/\` Albedo（含 8×8 DCT 频域盲水印，发布机支持 \`PVL_WATERMARK_SEED\` 私有种子）+ 配对 glTF ORM 双通道激光蚀刻贴图，导出 GLB 时注入 Khronos \`KHR_xmp_json_ld\` 并在校验器断言 \`asset.copyright\`、\`KHR_xmp_json_ld\`、源图 SHA-256、盲水印提取与 ORM 蚀刻通道；2D 课须采用与必需结构融为一体的预烘焙大尺寸 RGB 贴图（含 8×8 DCT 盲水印）并置于水平居中/中轴位置，禁止孤立可选透明叠加或明文 \`fillText\`。
 - **验收回执**：交付前须将本课纳入 \`tools/media/verify-attribution.mjs\` 隐藏 DOM 角标后的 1080p 截图及视觉探针核验，并跑通 \`corepack pnpm verify:watermark\`。
 `;
 }
@@ -399,7 +399,11 @@ def main() -> None:
         export_yup=True,
         export_copyright=${JSON.stringify(ATTRIBUTION.licenses.assetCopyright)},
     )
-    print(f"[${opts.slug}] Exported {GLB_PATH}")
+    from gltf_xmp_helper import inject_glb_xmp_metadata
+    import json
+    attribution = json.loads((ROOT / "src" / "design" / "attribution.json").read_text(encoding="utf-8"))
+    inject_glb_xmp_metadata(GLB_PATH, attribution, title=${JSON.stringify(`PhysicsVizLab — ${opts.title} 3D 教学模型`)})
+    print(f"[${opts.slug}] Exported {GLB_PATH} with KHR_xmp_json_ld")
 
 
 if __name__ == "__main__":

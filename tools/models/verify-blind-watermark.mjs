@@ -17,6 +17,8 @@ const DEFAULT_TARGETS = [
   'assets/nameplates/rheostat-v3-ceramic-albedo.png',
   'assets/nameplates/rheostat-v3-nameplate.png',
   'assets/nameplates/dc-motor-power-front.png',
+  'assets/nameplates/joule-wall-stamp.png',
+  'assets/nameplates/quad-center-plaque.png',
 ];
 
 const cliArgs = process.argv.slice(2).filter((arg) => arg !== '--');
@@ -30,7 +32,7 @@ for (const target of targets) {
   const tag = ok ? 'PASS' : 'FAIL';
   console.log(
     `[WATERMARK][${tag}] ${target} · valid=${result.valid} · payload=${result.payload ?? 'none'} `
-    + `· crc=${result.crcActual ?? 'n/a'} · conf=${result.confidence ?? 0} · copies=${result.copiesPerBit ?? 0}`,
+    + `· crc=${result.crcActual ?? 'n/a'} · conf=${result.confidence ?? 0} · copies=${result.copiesPerBit ?? 0} · seed=${result.seedMode ?? 'default'}`,
   );
   if (!ok) failed += 1;
 }

@@ -24,6 +24,7 @@ import {
   FORENSIC_PAYLOAD,
   inspectOrmEtchingChannel,
 } from './lib/blind-watermark.mjs';
+import { inspectGltfXmpMetadata } from './lib/gltf-xmp.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const SOURCE_PATH = resolve(ROOT, 'assets/models/candidates/dc-motor-3d/dc-motor.source.json');
@@ -175,19 +176,21 @@ const bindingAudit = expectedNodeBindings.map(({ nodeName, materialName, sourceP
     ormOk,
   };
 });
+const xmpAudit = inspectGltfXmpMetadata(glbBytes);
 const failedBindings = bindingAudit.filter(
   (b) => !b.nodePresent || !b.boundOnPrimitive || !b.shaMatch || !b.blindWatermark.passed || !b.ormOk,
 );
-const attributionOk = missingCopyrightTokens.length === 0 && failedBindings.length === 0;
+const attributionOk = missingCopyrightTokens.length === 0 && failedBindings.length === 0 && xmpAudit.passed;
 const attributionAudit = {
   passed: attributionOk,
   assetCopyright,
   missingCopyrightTokens,
+  xmpJsonLd: xmpAudit,
   bindings: bindingAudit,
 };
 if (!attributionOk) {
   failures.push(
-    `author attribution audit failed (missingCopyright=${missingCopyrightTokens.join(',') || 'none'}, badBindings=${failedBindings.map((b) => `${b.nodeName}->${b.materialName}`).join(',') || 'none'})`,
+    `author attribution audit failed (missingCopyright=${missingCopyrightTokens.join(',') || 'none'}, xmpMissing=${xmpAudit.missing.join(',') || 'none'}, badBindings=${failedBindings.map((b) => `${b.nodeName}->${b.materialName}`).join(',') || 'none'})`,
   );
 }
 

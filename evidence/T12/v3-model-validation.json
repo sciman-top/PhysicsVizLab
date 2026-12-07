@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-07T13:44:12.044Z",
+  "generatedAt": "2026-12-07T14:04:34.352Z",
   "candidate": true,
   "file": "assets/models/candidates/rheostat-v3/rheostat-v3.glb",
-  "glbSha256": "678060d4e3258f3f6a9a740d1b4776a608efba4b8bf72e3d2ec9ff2ce053bfc7",
-  "sizeBytes": 1752668,
+  "glbSha256": "5d23ce09756be43c3d489e8b75a7a96e57e8ac62bd6e1c9ff2c45a6cbb7e8e55",
+  "sizeBytes": 1753520,
   "sourceContract": "assets/models/candidates/rheostat-v3/rheostat-v3.source.json",
   "sourceSha256": "29b88cebd5d5d240c49666a6c5c46e58a7e553a6efab0a3f7658681353fcd3ea",
   "passed": true,
@@ -11,9 +11,15 @@
   "gltfIssues": {
     "numErrors": 0,
     "numWarnings": 0,
-    "numInfos": 42,
+    "numInfos": 43,
     "numHints": 0,
     "messages": [
+      {
+        "code": "UNSUPPORTED_EXTENSION",
+        "message": "Cannot validate an extension as it is not supported by the validator: 'KHR_xmp_json_ld'.",
+        "severity": 2,
+        "pointer": "/extensionsUsed/0"
+      },
       {
         "code": "UNUSED_OBJECT",
         "message": "This object may be unused.",
@@ -377,6 +383,20 @@
     "passed": true,
     "assetCopyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
     "missingCopyrightTokens": [],
+    "xmpJsonLd": {
+      "passed": true,
+      "declared": true,
+      "packetIndex": 0,
+      "title": "PhysicsVizLab — 滑动变阻器 3D 教学模型 (V3)",
+      "creators": [
+        "广州番禺王耀强 (sciman逸居)"
+      ],
+      "rights": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+      "marked": true,
+      "webStatement": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "spdxLicense": "CC-BY-NC-SA-4.0",
+      "missing": []
+    },
     "bindings": [
       {
         "nodeName": "Ceramic_Core",

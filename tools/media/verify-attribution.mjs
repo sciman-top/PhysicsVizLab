@@ -200,7 +200,7 @@ try {
     mode: '2D 四种接法 / 等效',
     viewport: '1920x1080',
     domWatermarkHidden: true,
-    nativeAttributionCarrier: 'RheostatQuad2D 四格中央十字交汇处预烘焙金属铭牌 (quad-center-plaque.png，抗文本替换与边缘裁剪)',
+    nativeAttributionCarrier: 'RheostatQuad2D 四格中央分隔主梁与一体化铆钉铭牌 (quad-center-plaque.png，1024x64 含 8x8 DCT 盲水印，抗文本替换、删图与边缘裁剪)',
     visualProbe: quadStampProbe,
     screenshotBytes: p3.bytes,
     screenshotSha256: p3.sha256,
@@ -268,7 +268,7 @@ try {
   const jouleStampProbe = await probe2DCanvasStampContrast(
     page,
     '[data-testid="joule-drude-canvas"]',
-    { x0: 0.01, y0: 0.55, x1: 0.25, y1: 0.92 },
+    { x0: 0.36, y0: 0.55, x1: 0.64, y1: 0.94 },
     'joule-2d-default',
   );
   await page.screenshot({ path: s5, animations: 'disabled' });
@@ -279,7 +279,7 @@ try {
     mode: '2D 焦耳定律 (默认视角)',
     viewport: '1920x1080',
     domWatermarkHidden: true,
-    nativeAttributionCarrier: 'JouleDrudeCanvas 底部金属导体壁预烘焙透明 PNG 激光钢印 (joule-wall-stamp.png，抗文本替换)',
+    nativeAttributionCarrier: 'JouleDrudeCanvas 底部整条拉丝金属导体壁主体贴图 + 水平居中激光钢印 (joule-wall-stamp.png，1920x56 含 8x8 DCT 盲水印，抗文本替换、删图与边缘裁剪)',
     visualProbe: jouleStampProbe,
     screenshotBytes: p5.bytes,
     screenshotSha256: p5.sha256,

@@ -6,9 +6,13 @@ Node.js verification without Python/NumPy in CI):
     as delta-Y added equally to R, G, B so chrominance never drifts.
   - Transform: Orthonormal 8x8 2D DCT-II (`C @ block @ C.T`) on non-overlapping
     8x8 blocks.
-  - Modulation: Pairwise mid-frequency differential modulation on symmetric
-    coefficients `(2, 3)` and `(3, 2)` (JPEG mid-frequency sweet spot: invisible
+  - Modulation: Pairwise low-mid-frequency differential modulation on symmetric
+    coefficients `(1, 2)` and `(2, 1)` (JPEG resilience sweet spot: invisible
     to HVS, resilient to JPEG QF>=75 re-encoding and lossless PNG/GLB repacking).
+  - Key separation: Authoring/release machines may inject a private secret seed
+    via the `PVL_WATERMARK_SEED` environment variable (never logged or committed);
+    when unset, falls back to the public default seed in `attribution.json` for
+    reproducible open-source CI verification.
   - Frame format (16 bytes = 128 bits):
       [0..1]   Magic ASCII "PV" (0x50, 0x56)
       [2..13]  12-byte ASCII payload (padded with NUL if shorter)
@@ -30,6 +34,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -43,10 +48,26 @@ WM_SPEC = ATTRIBUTION["forensicWatermark"]
 DEFAULT_PAYLOAD: str = WM_SPEC["payload"]
 DEFAULT_SEED: str = WM_SPEC["seed"]
 DEFAULT_DELTA: float = float(WM_SPEC["delta"])
+ENV_SEED_VAR = "PVL_WATERMARK_SEED"
 FRAME_BYTES = 16
 FRAME_BITS = FRAME_BYTES * 8
 PAIR_A = (1, 2)
 PAIR_B = (2, 1)
+
+
+def resolve_watermark_seed(override: str | None = None) -> tuple[str, str]:
+    """Resolve active forensic seed without ever exposing secret values in logs.
+
+    Priority: explicit argument > `PVL_WATERMARK_SEED` env var > public default seed.
+    """
+    if override is not None and override.strip():
+        mode = "default" if override.strip() == DEFAULT_SEED else "custom-arg"
+        return override.strip(), mode
+    env_seed = os.environ.get(ENV_SEED_VAR, "").strip()
+    if env_seed:
+        mode = "default" if env_seed == DEFAULT_SEED else "custom-env"
+        return env_seed, mode
+    return DEFAULT_SEED, "default"
 
 
 def _build_dct_matrix() -> np.ndarray:
@@ -149,10 +170,11 @@ def build_png_metadata(title: str) -> PngImagePlugin.PngInfo:
 def embed_watermark(
     img: Image.Image,
     payload: str = DEFAULT_PAYLOAD,
-    seed: str = DEFAULT_SEED,
+    seed: str | None = None,
     delta: float = DEFAULT_DELTA,
 ) -> tuple[Image.Image, dict]:
     """Embed 128-bit blind DCT watermark into RGB image luminance channel."""
+    active_seed, seed_mode = resolve_watermark_seed(seed)
     rgb = img.convert("RGB")
     arr = np.asarray(rgb, dtype=np.float64)
     h, w, _ = arr.shape
@@ -163,7 +185,7 @@ def embed_watermark(
         raise ValueError(f"Image {w}x{h} has only {total_blocks} 8x8 blocks; need >= {FRAME_BITS}")
 
     bits = encode_frame_bits(payload)
-    perm = deterministic_permutation(total_blocks, seed)
+    perm = deterministic_permutation(total_blocks, active_seed)
     usable = (total_blocks // FRAME_BITS) * FRAME_BITS
 
     y_orig = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
@@ -205,16 +227,18 @@ def embed_watermark(
         "blocks": total_blocks,
         "copiesPerBit": usable // FRAME_BITS,
         "delta": delta,
+        "seedMode": seed_mode,
         "psnrDb": round(psnr, 2),
     }
 
 
 def extract_watermark(
     img: Image.Image,
-    seed: str = DEFAULT_SEED,
+    seed: str | None = None,
     delta: float = DEFAULT_DELTA,
 ) -> dict:
     """Blindly extract 128-bit DCT watermark from any RGB/RGBA image (PNG/JPEG)."""
+    active_seed, seed_mode = resolve_watermark_seed(seed)
     rgb = img.convert("RGB")
     arr = np.asarray(rgb, dtype=np.float64)
     h, w, _ = arr.shape
@@ -222,9 +246,9 @@ def extract_watermark(
     bw = w // 8
     total_blocks = bh * bw
     if total_blocks < FRAME_BITS:
-        return {"valid": False, "reason": f"image too small ({w}x{h})"}
+        return {"valid": False, "reason": f"image too small ({w}x{h})", "seedMode": seed_mode}
 
-    perm = deterministic_permutation(total_blocks, seed)
+    perm = deterministic_permutation(total_blocks, active_seed)
     usable = (total_blocks // FRAME_BITS) * FRAME_BITS
     y = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
 
@@ -254,6 +278,7 @@ def extract_watermark(
         for i in range(FRAME_BITS)
     ]
     decoded["copiesPerBit"] = copies
+    decoded["seedMode"] = seed_mode
     decoded["confidence"] = round(sum(agreement) / len(agreement), 4)
     return decoded
 
