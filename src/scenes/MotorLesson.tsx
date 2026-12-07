@@ -215,9 +215,6 @@ export function MotorLesson() {
           </div>
 
           <div className="standalone-group standalone-toggles">
-            <label><input type="checkbox" checked={showI} onChange={(event) => setShowI(event.target.checked)} /><Var tone="current">I</Var></label>
-            <label><input type="checkbox" checked={showF} onChange={(event) => setShowF(event.target.checked)} /><Vec tone="force">F</Vec></label>
-            <label><input type="checkbox" checked={showB} onChange={(event) => setShowB(event.target.checked)} /><Vec tone="field">B</Vec></label>
             <label>
               <input
                 type="checkbox"
@@ -243,6 +240,9 @@ export function MotorLesson() {
             >
               半透明
             </button>
+            <label><input type="checkbox" checked={showI} onChange={(event) => setShowI(event.target.checked)} /><Var tone="current">I</Var></label>
+            <label><input type="checkbox" checked={showF} onChange={(event) => setShowF(event.target.checked)} /><Vec tone="force">F</Vec></label>
+            <label><input type="checkbox" checked={showB} onChange={(event) => setShowB(event.target.checked)} /><Vec tone="field">B</Vec></label>
             <button
               type="button"
               className="choice"

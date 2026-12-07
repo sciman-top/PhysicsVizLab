@@ -876,7 +876,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .motor-speed-range input[type="range"] {
-  width: clamp(82px, 6.8vw, 124px);
+  width: clamp(120px, 10.5vw, 180px);
   height: clamp(32px, 3.6vh, 38px);
   min-height: 32px;
 }
