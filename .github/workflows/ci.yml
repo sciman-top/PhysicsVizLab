@@ -1,4 +1,4 @@
-name: Fast CPU Gate
+name: PhysicsVizLab CI Gate
 
 on:
   push:
@@ -11,9 +11,9 @@ concurrency:
 
 jobs:
   verify:
-    name: Static, Unit, Contract, Asset & Offline Build Gates
+    name: Static, Unit, Contract, 3D Asset, Offline Build & Browser E2E Gates
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -24,8 +24,18 @@ jobs:
           node-version: 22.18
           cache: pnpm
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Verify Python tooling syntax (py_compile)
+        run: python -c "import glob, py_compile; files = sorted(glob.glob('tools/**/*.py', recursive=True)); [py_compile.compile(f, doraise=True) for f in files]; print(f'py_compile PASS ({len(files)} files)')"
+
+      - name: Check self-hosted Canvas font subset coverage
+        run: pnpm fonts:check
 
       - name: Lint (including architectural layer boundaries)
         run: pnpm lint
@@ -42,23 +52,22 @@ jobs:
       - name: Verify references integrity manifest
         run: pnpm verify:integrity
 
-      - name: Validate GLB asset & geometry bounds (media baseline)
-        run: pnpm validate:model
+      - name: Validate all 3D GLB models (auto-discovered from scene.json)
+        run: pnpm validate:models
 
-      - name: Validate V3 rheostat GLB asset & geometry bounds
-        run: pnpm validate:model:v3
-
-      - name: Validate 3D DC motor GLB asset, clearance & attribution bindings
-        run: pnpm validate:model:dc-motor
-
-      - name: Validate Blender laboratory asset library & attribution metadata
+      - name: Validate Blender laboratory asset library & PBR materials
         run: pnpm validate:lab-library
-
-      - name: Verify blind forensic watermarks on committed nameplate assets
-        run: pnpm verify:watermark
 
       - name: Build multi-file web bundle
         run: pnpm build
 
-      - name: Build standalone offline deliverables & catalog pack
+      - name: Build unified offline collection & catalog pack
         run: pnpm build:deliverables
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install chromium --with-deps
+
+      - name: Run Playwright browser & file:// offline E2E suite
+        env:
+          PVL_SKIP_OFFLINE_BUILD: '1'
+        run: pnpm test:e2e

@@ -15,6 +15,7 @@ const useSystemFonts = process.env.PVL_SYSTEM_FONTS === '1';
 const onlyScene = process.env.PVL_ONLY_SCENE || null;
 
 export default mergeConfig(baseConfig, {
+  publicDir: false,
   define: {
     __PVL_ONLY_SCENE__: JSON.stringify(onlyScene),
     __PVL_OFFLINE__: JSON.stringify(true),

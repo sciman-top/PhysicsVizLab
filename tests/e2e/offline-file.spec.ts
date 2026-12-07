@@ -17,6 +17,7 @@ const CATALOG_INDEX = resolve('deliverables/PhysicsVizLab合集/index.html');
 const ARTIFACT_RHEOSTAT = resolve('deliverables/PhysicsVizLab合集/电学/滑动变阻器.html');
 const ARTIFACT_JOULE = resolve('deliverables/PhysicsVizLab合集/电学/焦耳定律.html');
 const ARTIFACT_MOTOR = resolve('deliverables/PhysicsVizLab合集/电学/直流电动机.html');
+const ARTIFACT_CONVEX_LENS = resolve('deliverables/PhysicsVizLab合集/光学/凸透镜成像.html');
 const REMOVED_BUNDLE = resolve('deliverables/PhysicsVizLab动画合集.html');
 
 test.beforeAll(() => {
@@ -70,7 +71,7 @@ test('offline catalog pack opens from file:// with zero network and loads standa
   await expect(page.locator('.catalog-footer')).toContainText('广州番禺王耀强');
   await expect(page.locator('.catalog-footer')).toContainText('CC BY-NC-SA 4.0');
 
-  await expect(page.locator('.card')).toHaveCount(3);
+  await expect(page.locator('.card')).toHaveCount(4);
   await page.locator('.card', { hasText: '滑动变阻器' }).getByRole('button', { name: '打开动画' }).click();
 
   const frame = page.frameLocator('iframe');
@@ -336,6 +337,38 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     await expect(motorDialog).toContainText('定性箭头与教学参数');
     await expect(motorDialog.getByTestId('lesson-attribution-note')).toContainText('广州番禺王耀强');
     await expect(motorDialog.getByTestId('lesson-attribution-note')).toContainText('CC BY-NC-SA 4.0');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    g.assertClean();
+  }
+
+  // 4. Standalone Convex Lens (2D analytical optics, zero WebGL, optics topic verification)
+  expect(existsSync(ARTIFACT_CONVEX_LENS)).toBe(true);
+  {
+    const lensSource = readFileSync(ARTIFACT_CONVEX_LENS, 'utf-8');
+    expect(lensSource).not.toContain('WebGLRenderer');
+    expect(lensSource).toContain('author');
+    const g = await offlineGuard(page);
+    await page.goto(`file:///${ARTIFACT_CONVEX_LENS.replace(/\\/g, '/')}`);
+    const lensCanvas = page.getByTestId('convex-lens-canvas');
+    await expect(lensCanvas).toBeVisible();
+    await expect(lensCanvas).toHaveAttribute('data-regime', 'u_gt_2f');
+    await expect(lensCanvas).toHaveAttribute('data-render-evidence', 'drawn');
+
+    // Preset regime transitions: projector (f < u < 2f), focal point (u = f), magnifying glass (u < f)
+    await page.getByRole('button', { name: '投影仪' }).click();
+    await expect(lensCanvas).toHaveAttribute('data-regime', 'f_lt_u_lt_2f');
+    await page.getByRole('button', { name: '焦点' }).click();
+    await expect(lensCanvas).toHaveAttribute('data-regime', 'u_eq_f');
+    await page.getByRole('button', { name: '放大镜' }).click();
+    await expect(lensCanvas).toHaveAttribute('data-regime', 'u_lt_f');
+
+    await page.getByRole('button', { name: '原理说明' }).click();
+    const lensDialog = page.getByRole('dialog', { name: '原理与模型说明' });
+    await expect(lensDialog).toBeVisible();
+    await expect(lensDialog).toContainText('薄透镜公式');
+    await expect(lensDialog.getByTestId('lesson-attribution-note')).toContainText('广州番禺王耀强');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 

@@ -12,13 +12,79 @@
  *           ├── `焦耳定律.html` — standalone 2D offline lesson (zero Three.js/GLB)
  *           └── `直流电动机.html` — standalone 2.5D offline lesson (zero Three.js/GLB)
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { cpus } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
-import { parseArgv } from '../storyboard/lib/cli.mjs';
 import { COLLECTION_DIR, discoverScenes } from './discover-scenes.mjs';
+
+const CACHE_DIR = join('.tools', 'offline-cache');
+
+function computeSceneBuildKey(sceneMeta, useSystemFonts) {
+  const roots = [
+    'src',
+    sceneMeta.manifestRelPath,
+    'assets/nameplates',
+    ...(sceneMeta.assets ?? []).map((a) => a.uri),
+    ...(sceneMeta.modelSpec ? [sceneMeta.modelSpec] : []),
+    'index.html',
+    'vite.config.ts',
+    'vite.offline.config.ts',
+    'tools/vite/scenes-virtual-plugin.mjs',
+    'tools/media/build-offline-html.mjs',
+    'package.json',
+    'LICENSE',
+    'LICENSES/CC-BY-NC-SA-4.0.txt',
+    'THIRD_PARTY_NOTICES.md',
+  ];
+  const files = [];
+  const walk = (relPath) => {
+    if (!existsSync(relPath)) return;
+    const st = statSync(relPath);
+    if (st.isDirectory()) {
+      for (const name of readdirSync(relPath).sort()) {
+        if (name === '__pycache__' || name.endsWith('.test.ts') || name.endsWith('.test.tsx')) continue;
+        walk(join(relPath, name));
+      }
+    } else if (st.isFile()) {
+      files.push(relPath.replaceAll('\\', '/'));
+    }
+  };
+  for (const r of roots) walk(r);
+  const hash = createHash('sha256');
+  hash.update(`scene=${sceneMeta.slug}|sysFonts=${useSystemFonts ? '1' : '0'}\n`);
+  for (const f of [...new Set(files)].sort()) {
+    hash.update(f);
+    hash.update('\0');
+    hash.update(readFileSync(f));
+    hash.update('\n');
+  }
+  return hash.digest('hex');
+}
+
+function parseArgv(argv, { flagsWithValue = [] } = {}) {
+  const valueFlags = new Set(flagsWithValue);
+  const values = new Map();
+  const flags = new Set();
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (!token.startsWith('--')) continue;
+    if (valueFlags.has(token)) {
+      values.set(token, argv[i + 1] ?? '');
+      i += 1;
+    } else {
+      flags.add(token);
+    }
+  }
+  return {
+    hasFlag: (name) => flags.has(name),
+    flagValue: (name, fallback = '') => values.get(name) ?? fallback,
+  };
+}
 
 const ATTRIBUTION = JSON.parse(readFileSync('src/design/attribution.json', 'utf-8'));
 const escapeHtmlAttr = (value) => value
@@ -62,6 +128,7 @@ async function buildLesson({
   onlyScene,
   useSystemFonts = true,
   outOverride = '',
+  forceRebuild = false,
   previousArtifacts = new Map(),
 }) {
   if (!onlyScene || !VALID_SCENES.has(onlyScene)) {
@@ -72,8 +139,36 @@ async function buildLesson({
   const sceneMeta = SCENE_BY_SLUG.get(onlyScene);
   const OUT_DIR = join('dist-offline', onlyScene);
   const ARTIFACT = outOverride || join(COLLECTION_DIR, sceneMeta.topicLabel, `${sceneMeta.label}.html`);
-
   const startedAt = Date.now();
+  const buildKey = computeSceneBuildKey(sceneMeta, useSystemFonts);
+  const cacheMetaPath = join(CACHE_DIR, `${onlyScene}.json`);
+  const cacheHtmlPath = join(CACHE_DIR, `${onlyScene}.html`);
+
+  if (!forceRebuild && existsSync(cacheMetaPath) && existsSync(cacheHtmlPath)) {
+    try {
+      const cached = JSON.parse(readFileSync(cacheMetaPath, 'utf-8'));
+      if (cached.buildKey === buildKey) {
+        const html = readFileSync(cacheHtmlPath, 'utf-8');
+        const previousHtml = previousArtifacts.get(ARTIFACT)
+          ?? (existsSync(ARTIFACT) ? readFileSync(ARTIFACT, 'utf-8') : null);
+        if (previousHtml) {
+          archiveIfChanged(sceneMeta.topicLabel, sceneMeta.label, previousHtml, html);
+        }
+        mkdirSync(join(ARTIFACT, '..'), { recursive: true });
+        writeFileSync(ARTIFACT, html, 'utf-8');
+        const bytes = Buffer.byteLength(html, 'utf-8');
+        const sha256 = createHash('sha256').update(html, 'utf-8').digest('hex');
+        console.log(`[OFFLINE] ${ARTIFACT}`);
+        console.log(
+          `[OFFLINE] scene=${onlyScene} · ${(bytes / 1024 / 1024).toFixed(2)} MB (${Math.round(bytes / 1024)} KiB) · `
+          + `sha256 ${sha256.slice(0, 16)}… · CACHE HIT (${Date.now() - startedAt}ms)`,
+        );
+        return;
+      }
+    } catch {
+      // Cache unreadable; fall through to fresh build.
+    }
+  }
 
   rmSync(OUT_DIR, { recursive: true, force: true });
 
@@ -112,7 +207,7 @@ async function buildLesson({
     (_match, file) => `<script type="module">\n${scriptBanner}\n${inlineFor('assets')(file).replace(/<\/script/gi, '<\\/script')}\n</script>`,
   );
 
-  html = html.replace(/<link rel="modulepreload"[^>]*>\n?/g, '');
+  html = html.replace(/<link rel="(?:modulepreload|manifest)"[^>]*>\n?/g, '');
   // Strip any root index.html attribution metas before re-injecting from the single source of truth
   html = html.replace(/^\s*<meta name="(?:author|copyright|license)"[^>]*\/>\r?\n/gm, '');
 
@@ -230,6 +325,9 @@ ${jsonLd}
   }
   mkdirSync(join(ARTIFACT, '..'), { recursive: true });
   writeFileSync(ARTIFACT, html, 'utf-8');
+  mkdirSync(CACHE_DIR, { recursive: true });
+  writeFileSync(cacheHtmlPath, html, 'utf-8');
+  writeFileSync(cacheMetaPath, `${JSON.stringify({ slug: onlyScene, buildKey, builtAt: new Date().toISOString() }, null, 2)}\n`, 'utf-8');
   const bytes = Buffer.byteLength(html, 'utf-8');
   const sha256 = createHash('sha256').update(html, 'utf-8').digest('hex');
   console.log(`[OFFLINE] ${ARTIFACT}`);
@@ -251,16 +349,49 @@ if (process.argv.includes('--clean')) {
   process.exit(0);
 }
 
+const SELF_PATH = fileURLToPath(import.meta.url);
+
+function runSceneWorker(slug, embedFonts, forceRebuild) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const workerArgs = [SELF_PATH, '--scene', slug];
+    if (embedFonts) workerArgs.push('--embed-fonts');
+    if (forceRebuild) workerArgs.push('--force');
+    const child = spawn(process.execPath, workerArgs, {
+      stdio: 'inherit',
+      env: process.env,
+    });
+    child.on('error', rejectPromise);
+    child.on('exit', (code) => {
+      if (code === 0) resolvePromise();
+      else rejectPromise(new Error(`[OFFLINE] worker for "${slug}" exited with code ${code}`));
+    });
+  });
+}
+
+async function runPool(items, concurrency, worker) {
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (cursor < items.length) {
+      const idx = cursor;
+      cursor += 1;
+      await worker(items[idx]);
+    }
+  });
+  await Promise.all(runners);
+}
+
 const { hasFlag, flagValue } = parseArgv(process.argv.slice(2), {
   flagsWithValue: ['--scene', '--out'],
 });
 const onlyScene = flagValue('--scene', '');
 const outOverride = flagValue('--out', '');
 const embedFonts = hasFlag('--embed-fonts');
+const forceRebuild = hasFlag('--force');
 
 if (onlyScene) {
-  await buildLesson({ onlyScene, useSystemFonts: !embedFonts, outOverride });
+  await buildLesson({ onlyScene, useSystemFonts: !embedFonts, outOverride, forceRebuild });
 } else {
+  const startedAll = Date.now();
   const previousArtifacts = new Map();
   for (const scene of DISCOVERED_SCENES) {
     const artifactPath = join(COLLECTION_DIR, scene.topicLabel, `${scene.label}.html`);
@@ -269,11 +400,15 @@ if (onlyScene) {
     }
   }
   await cleanDeliverables();
-  for (const scene of DISCOVERED_SCENES) {
-    // Standalone classroom lessons (ADR-045/ADR-047) use minimal DOM chrome with zero
-    // Chinese canvas text; omit the ~1 MB film-reproducibility WOFF2 corpus to cut
-    // standalone 2D HTML size by ~78% (~270 KB vs 1.23 MB). The `?render=1` media
-    // capture pipeline still bundles self-hosted fonts via `vite.config.ts`.
-    await buildLesson({ onlyScene: scene.slug, useSystemFonts: !embedFonts, previousArtifacts });
+  // Archive changed previous builds right before parallel regeneration.
+  for (const [artifactPath, prevHtml] of previousArtifacts.entries()) {
+    mkdirSync(join(artifactPath, '..'), { recursive: true });
+    writeFileSync(artifactPath, prevHtml, 'utf-8');
   }
+  const concurrency = Math.max(1, Math.min(4, cpus().length));
+  await runPool(DISCOVERED_SCENES, concurrency, (scene) => runSceneWorker(scene.slug, embedFonts, forceRebuild));
+  console.log(
+    `[OFFLINE] Built ${DISCOVERED_SCENES.length} scene(s) with concurrency=${concurrency} in `
+    + `${((Date.now() - startedAll) / 1000).toFixed(1)}s`,
+  );
 }

@@ -26,7 +26,7 @@ function computeSourceInputsDigest() {
   const roots = [
     'src',
     'scenes',
-    'assets/models/candidates',
+    'assets/models',
     'assets/nameplates',
     'tools/media',
     'index.html',
@@ -427,6 +427,68 @@ function main() {
     rmSync(join(PACK_DIR, dst), { force: true });
   }
   rmSync(join(PACK_DIR, 'BUILD_SHA256.json'), { force: true });
+
+  // Emit PowerPoint / WPS classroom companion launcher & embedding guide (ADR-058)
+  const PPT_SUBDIR = 'PPT联动工具';
+  const pptDir = join(PACK_DIR, PPT_SUBDIR);
+  mkdirSync(pptDir, { recursive: true });
+
+  const launcherCmd = [
+    '@echo off',
+    'setlocal EnableExtensions',
+    'chcp 65001 >nul',
+    'REM PhysicsVizLab PPT/WPS zero-plugin fullscreen HTML launcher (ADR-058)',
+    'REM Usage: drag any lesson .html onto this script, or invoke from PPT action button:',
+    'REM   PPT无边框全屏启动器.cmd "..\\电学\\滑动变阻器.html" "mode=path&conn=AD&p=0.7"',
+    'set "TARGET=%~1"',
+    'set "QUERY=%~2"',
+    'if "%TARGET%"=="" set "TARGET=%~dp0..\\index.html"',
+    'for %%I in ("%TARGET%") do set "ABS_TARGET=%%~fI"',
+    'set "URL_PATH=%ABS_TARGET:\\=/%"',
+    'set "TARGET_URL=file:///%URL_PATH%"',
+    'if not "%QUERY%"=="" set "TARGET_URL=%TARGET_URL%?%QUERY%"',
+    'set "BROWSER="',
+    'for %%B in ("%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe" "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe" "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe") do (',
+    '  if not defined BROWSER if exist %%~B set "BROWSER=%%~B"',
+    ')',
+    'if defined BROWSER (',
+    '  start "" "%BROWSER%" --app="%TARGET_URL%" --start-fullscreen',
+    ') else (',
+    '  start "" "%TARGET_URL%"',
+    ')',
+    'endlocal',
+    '',
+  ].join('\r\n');
+  writeFileSync(join(pptDir, 'PPT无边框全屏启动器.cmd'), launcherCmd, 'utf-8');
+
+  const pptGuideMd = [
+    '# PhysicsVizLab · PowerPoint / WPS 演示联动与嵌入指南',
+    '',
+    '本合集中的所有单课 HTML 均为**零外网、单文件离线课件**，可与 `.pptx` 同目录拷 U 盘离线使用。',
+    '',
+    '## 方式一：零插件无边框全屏联动（跨教室 / 公开课最稳，强烈推荐）',
+    '',
+    '1. 将你的 `.pptx` 与整个 `PhysicsVizLab合集` 文件夹（或单课 `.html`）放在同一个父目录下。',
+    '2. 在 PowerPoint / WPS 幻灯片中放一张实验截图或按钮，选中后点击 **【插入 → 超链接】**，指向同目录的单课 `.html`（如 `PhysicsVizLab合集/电学/滑动变阻器.html`）。',
+    '   - 若希望隐藏浏览器地址栏、像全屏 PPT 页一样弹出，可将本目录的 `PPT无边框全屏启动器.cmd` 设为动作程序，或直接把任意单课 `.html` 拖到该 `.cmd` 图标上即可无边框全屏打开；讲完按 `Alt+F4` 瞬间回到当前 PPT 页。',
+    '3. **分页直达指定实验状态（URL 参数预设）**：',
+    '   - 滑动变阻器：`滑动变阻器.html?mode=path&conn=BC&p=0.25`（支持 `mode=structure|assembly|path|analysis|equiv|quad`、`conn`、`p`、`xray=1`）',
+    '   - 焦耳定律：`焦耳定律.html?I=3&R=4&speed=1&tracer=1`',
+    '   - 直流电动机：`直流电动机.html?mode=manual_swap&revB=1&B=1&I=1&F=1`',
+    '   - 凸透镜成像：`凸透镜成像.html?f=10&u=6&rays=1&cone=1`（直达放大镜虚像）',
+    '   - 在《焦耳定律》《凸透镜成像》的“实验数据表”弹窗中可一键点击 **“复制预设链接”**。',
+    '',
+    '## 方式二：在 PPT / WPS 幻灯片画框内直接交互（仅限固定授课电脑）',
+    '',
+    '- **原理**：微软原生 `.pptx` 格式不包含现代 Chromium/WebGL2 引擎（旧 ActiveX WebBrowser 为已淘汰的 IE11 内核，不支持 Three.js/ES6），若必须在幻灯片画框内直接拖拽交互，须在授课电脑安装基于 **Microsoft Edge WebView2** 的网页加载项。',
+    '- **前提条件**：',
+    '  1. 授课电脑已安装 **Edge WebView2 Runtime**（Win11 与新版 Win10 已内置；老旧机房可提前备好微软官方 Evergreen Standalone 离线安装包）。',
+    '  2. 在固定授课电脑上安装支持本地 HTML 的 WebView2 加载项（PowerPoint/WPS 通用开源 WebView2 加载项，或新版 WPS 演示原生【插入 → HTML/网页】组件）。',
+    '  3. 插入时务必选用**相对路径**指向与 `.pptx` 同目录的单文件 `.html`。',
+    '- **重要提醒**：若将 `.pptx` 拷至**未安装该插件**的陌生教室电脑，页内网页框将无法显示，公开课请务必保留方式一（超链接/无边框启动器）作为兜底。',
+    '',
+  ].join('\r\n');
+  writeFileSync(join(pptDir, 'PPT与WPS嵌入使用指南.md'), pptGuideMd, 'utf-8');
 
   // Emit reproducible SHA-256 build receipt for all shipped offline files & bundled licenses
   const sha256Of = (buf) => createHash('sha256').update(buf).digest('hex');

@@ -1,0 +1,11 @@
+{
+  "name": "PhysicsVizLab · 理象工坊物理可视化实验室",
+  "short_name": "PhysicsVizLab",
+  "description": "面向初中物理教学的离线优先 3D/2D 交互可视化课件实验室",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07111f",
+  "theme_color": "#0b1220",
+  "lang": "zh-CN"
+}

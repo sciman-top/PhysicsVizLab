@@ -1,120 +1,134 @@
 {
-  "schemaVersion": 1,
-  "verifiedAt": "2026-12-07T14:06:50.895Z",
-  "runner": "tools/media/verify-attribution.mjs",
-  "viewport": {
-    "width": 1920,
-    "height": 1080,
-    "deviceScaleFactor": 1
+  "schemaVersion": "2.0",
+  "generatedAt": "2026-12-07T16:20:43.268Z",
+  "buildManifest": {
+    "path": "deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json",
+    "sha256": "95dec4265ab24322ce0408eb55a4ded9d68731c77e56735525e85bd770c1baa7",
+    "builtAt": "2026-12-07T16:19:43.390Z",
+    "gitCommit": null,
+    "gitDirty": true
   },
-  "hideDomWatermarkCss": ".watermark, aside[aria-label=\"课程水印\"] { display: none !important; }",
-  "buildManifest": "deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json",
-  "buildManifestSha256": "b686b014a23c2dc02f784803ccd3acdd53ed7886787d723ff98623b3eec3f66e",
+  "artifacts": {
+    "catalog": {
+      "path": "deliverables/PhysicsVizLab合集/index.html",
+      "sha256": "ed2738160662950ad0cf0b57ba971729e8f75b5b003afafb2b0aacac9aa281f7"
+    },
+    "rheostat": {
+      "path": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
+      "sha256": "ec5a9beb843fcab8c7c849adb3391db1719961f509958486fb15ee989870e298"
+    },
+    "joule": {
+      "path": "deliverables/PhysicsVizLab合集/电学/焦耳定律.html",
+      "sha256": "ae789a83172f656feb51531eff19bd5a826dc7652b80c44e78e0b0dfc7cb7353"
+    },
+    "dc-motor": {
+      "path": "deliverables/PhysicsVizLab合集/电学/直流电动机.html",
+      "sha256": "40536fb2174bb18c339512e32714bf07cc4a52542749cf9c416a983870b9a7b5"
+    },
+    "convex-lens": {
+      "path": "deliverables/PhysicsVizLab合集/光学/凸透镜成像.html",
+      "sha256": "d6721406a9999c4c7a2ed9983ad4754bd944790c811367b5465c06cc4672200a"
+    }
+  },
   "checks": [
     {
+      "id": "rheostat-standalone-1080p",
       "artifact": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
-      "artifactSha256": "98732b7d52e18a65c7a78918f4fb7fc377a08c01d10bc1cb4f9b3636d4b80a2c",
-      "mode": "3D 结构 (默认视角)",
-      "viewport": "1920x1080",
+      "renderEngine": "3d",
       "domWatermarkHidden": true,
-      "nativeAttributionCarrier": "Ceramic_Core 左右裸露白瓷肩部釉下印记 (Ceramic_Glaze_PBR) + Slider_Nameplate",
-      "screenshotBytes": 962691,
-      "screenshotSha256": "3ca102d38b2f7fe286e52d7eb3eb933b5e102d1164dda5f3cc83d0f8db08e7d2",
-      "status": "VERIFIED"
-    },
-    {
-      "artifact": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
-      "artifactSha256": "98732b7d52e18a65c7a78918f4fb7fc377a08c01d10bc1cb4f9b3636d4b80a2c",
-      "mode": "3D 组装 (步骤 1 仅白瓷筒)",
-      "viewport": "1920x1080",
-      "domWatermarkHidden": true,
-      "nativeAttributionCarrier": "Ceramic_Core 左右裸露白瓷肩部釉下印记 (Ceramic_Glaze_PBR)",
-      "screenshotBytes": 663906,
-      "screenshotSha256": "0dd3d63f6f0e137f3b6eae16e843bdd2441f93fb420d631abd6e47d2ba934e71",
-      "status": "VERIFIED"
-    },
-    {
-      "artifact": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
-      "artifactSha256": "98732b7d52e18a65c7a78918f4fb7fc377a08c01d10bc1cb4f9b3636d4b80a2c",
-      "mode": "2D 四种接法 / 等效",
-      "viewport": "1920x1080",
-      "domWatermarkHidden": true,
-      "nativeAttributionCarrier": "RheostatQuad2D 四格中央分隔主梁与一体化铆钉铭牌 (quad-center-plaque.png，1024x64 含 8x8 DCT 盲水印，抗文本替换、删图与边缘裁剪)",
-      "visualProbe": {
-        "width": 377,
-        "height": 70,
-        "minL": 13,
-        "maxL": 250,
-        "contrastSpan": 237,
-        "distinctLuminanceBuckets": 31
+      "canvas": {
+        "width": 1888,
+        "height": 892,
+        "cssWidth": 1888,
+        "cssHeight": 892
       },
-      "screenshotBytes": 226484,
-      "screenshotSha256": "7c69d103867d73fc890c43f25079f6adcb92b03fc07f9f3893ba6b3a69383a8b",
+      "externalRequests": 0,
+      "consoleErrors": 0,
+      "screenshot": {
+        "bytes": 939600,
+        "width": 1920,
+        "height": 1080,
+        "sha256": "63605cf808d4e538e4c317309672078c2cbfbafd7458c86d5a256ea318aac64b"
+      },
       "status": "VERIFIED"
     },
     {
-      "artifact": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
-      "artifactSha256": "98732b7d52e18a65c7a78918f4fb7fc377a08c01d10bc1cb4f9b3636d4b80a2c",
-      "mode": "3D 结构 (最低 safe 流畅画质档)",
-      "viewport": "1920x1080",
-      "domWatermarkHidden": true,
-      "nativeAttributionCarrier": "Ceramic_Core 左右裸露白瓷肩部釉下印记 (safe 档 810p)",
-      "screenshotBytes": 923316,
-      "screenshotSha256": "490cc8d034c8d6db626c67ca50e235b712e80ad6f2211578f44cdbe610418592",
-      "status": "VERIFIED"
-    },
-    {
-      "artifact": "deliverables/PhysicsVizLab合集/电学/直流电动机.html",
-      "artifactSha256": "4775c894d7fa11806435229044ac05faf5f15f798096cdecdc9f07b939300baa",
-      "mode": "3D 直流电动机 (默认视角)",
-      "viewport": "1920x1080",
-      "domWatermarkHidden": true,
-      "nativeAttributionCarrier": "PowerSupply_Housing 正面一体化金属铭牌 (Albedo + ORM 双通道激光蚀刻 + 8x8 DCT 频域盲水印)",
-      "screenshotBytes": 794259,
-      "screenshotSha256": "541d9bd2c1c8e77cb1c3e023cd67cab4e7c069e5bd030a5254f42d24efd9b8fa",
-      "status": "VERIFIED"
-    },
-    {
+      "id": "joule-standalone-1080p",
       "artifact": "deliverables/PhysicsVizLab合集/电学/焦耳定律.html",
-      "artifactSha256": "37bb68f3b8fc9764d316ffa5b308191e4418379cf50de31a7f9fababe85b4d0d",
-      "mode": "2D 焦耳定律 (默认视角)",
-      "viewport": "1920x1080",
+      "renderEngine": "2d",
       "domWatermarkHidden": true,
-      "nativeAttributionCarrier": "JouleDrudeCanvas 底部整条拉丝金属导体壁主体贴图 + 水平居中激光钢印 (joule-wall-stamp.png，1920x56 含 8x8 DCT 盲水印，抗文本替换、删图与边缘裁剪)",
-      "visualProbe": {
-        "width": 473,
-        "height": 370,
-        "minL": 1,
-        "maxL": 255,
-        "contrastSpan": 254,
-        "distinctLuminanceBuckets": 32
+      "canvas": {
+        "width": 1690,
+        "height": 950,
+        "cssWidth": 1690,
+        "cssHeight": 950
       },
-      "screenshotBytes": 1138828,
-      "screenshotSha256": "c7a25c2b58cfb4a78c7991f5b3c78166d1a4f0d2ecdb099015032331d4755bd0",
+      "externalRequests": 0,
+      "consoleErrors": 0,
+      "screenshot": {
+        "bytes": 1105305,
+        "width": 1920,
+        "height": 1080,
+        "sha256": "c49b407fdfabd6c567b5ddf4e89c08ed696ad28adde3d5c8c34986dfd6ddce3f"
+      },
       "status": "VERIFIED"
     },
     {
-      "artifact": "deliverables/PhysicsVizLab合集/index.html",
-      "artifactSha256": "b72e415faeb93d63738274bfb15ee59651813ca73be2b0f82b8913686fe82307",
-      "mode": "合集目录壳",
-      "viewport": "1920x1080",
-      "domWatermarkHidden": false,
-      "nativeAttributionCarrier": "页面页脚作者与双层许可栏 + 随包 LICENSE.txt / CONTENT_LICENSE.md / THIRD_PARTY_NOTICES.md",
-      "screenshotBytes": 83541,
-      "screenshotSha256": "52ffa8006317686643e9732f3a2487a72e6b6d8ccd621d78ee92f99ed09f47f2",
-      "status": "VERIFIED"
-    },
-    {
+      "id": "dc-motor-standalone-1080p",
       "artifact": "deliverables/PhysicsVizLab合集/电学/直流电动机.html",
-      "artifactSha256": "4775c894d7fa11806435229044ac05faf5f15f798096cdecdc9f07b939300baa",
-      "mode": "目录壳 iframe 内嵌 3D 直流电动机 (1280x720)",
-      "viewport": "1280x720",
+      "renderEngine": "3d",
       "domWatermarkHidden": true,
-      "nativeAttributionCarrier": "PowerSupply_Housing 正面一体化金属铭牌 (720p 内嵌小窗)",
-      "screenshotBytes": 415962,
-      "screenshotSha256": "bcc51e5be9cc315463bafb957b3b10bdf8944fcf64693eef8b9e3e62e28325b5",
+      "canvas": {
+        "width": 1570,
+        "height": 882,
+        "cssWidth": 1570,
+        "cssHeight": 882
+      },
+      "externalRequests": 0,
+      "consoleErrors": 0,
+      "screenshot": {
+        "bytes": 821424,
+        "width": 1920,
+        "height": 1080,
+        "sha256": "aa79da2f53fc470aa3e09fea710bf4f41b85b2a1efeb67197ab36f1630e6759a"
+      },
+      "status": "VERIFIED"
+    },
+    {
+      "id": "convex-lens-standalone-1080p",
+      "artifact": "deliverables/PhysicsVizLab合集/光学/凸透镜成像.html",
+      "renderEngine": "2d",
+      "domWatermarkHidden": true,
+      "canvas": {
+        "width": 1690,
+        "height": 950,
+        "cssWidth": 1690,
+        "cssHeight": 950
+      },
+      "externalRequests": 0,
+      "consoleErrors": 0,
+      "screenshot": {
+        "bytes": 633555,
+        "width": 1920,
+        "height": 1080,
+        "sha256": "4e0acc157e1bd7bd2a9f2055c3e71633d844d5e6018e27527f73d8284861aa15"
+      },
+      "status": "VERIFIED"
+    },
+    {
+      "id": "catalog-iframe-embed-720p",
+      "artifact": "deliverables/PhysicsVizLab合集/index.html",
+      "embeddedScene": "rheostat",
+      "externalRequests": 0,
+      "consoleErrors": 0,
+      "screenshot": {
+        "bytes": 458570,
+        "width": 1280,
+        "height": 720,
+        "sha256": "76cf84b4c8e717e8353e9d187367d88c1a4f67dc7e5b9900d29492c253c7015e"
+      },
       "status": "VERIFIED"
     }
   ],
-  "mediaTrackNote": "既有已批准 ?render=1 媒体轨（rheostat.glb / JouleCanvas / MotorCanvas / 既定 MP4）暂未纳入第二层原生署名，留待下一轮媒体画面更新重拍重审。"
+  "status": "VERIFIED"
 }
