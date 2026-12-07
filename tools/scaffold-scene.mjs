@@ -24,31 +24,36 @@ const TOPIC_META = {
   electricity: {
     topicLabel: '电学',
     defaultChapter: '电路与电功',
-    defaultBenchmark: 'CircuitJS1 / ngspice',
+    defaultBenchmark: 'ngspice / PySpice（离线真值校验，不复制 GPL CircuitJS1 代码）',
+    physportInventory: 'BEMA（Brief Electricity & Magnetism Assessment）',
     defaultInput: { id: 'voltageV', label: '电源电压', unit: 'V', min: 0, max: 6, step: 0.5, default: 3 },
   },
   optics: {
     topicLabel: '光学',
     defaultChapter: '透镜及其应用',
-    defaultBenchmark: 'ricktu288/ray-optics',
+    defaultBenchmark: 'ricktu288/ray-optics（Apache-2.0 解析光线求交参考）',
+    physportInventory: 'PhysPort Geometric Optics Misconceptions',
     defaultInput: { id: 'objectDistanceCm', label: '物距 u', unit: 'cm', min: 5, max: 40, step: 1, default: 25 },
   },
   mechanics: {
     topicLabel: '力学',
     defaultChapter: '运动和力',
-    defaultBenchmark: '解析解 + RK4/辛欧拉（复杂多体参考 Rapier）',
+    defaultBenchmark: 'myPhysicsLab（Apache-2.0）解析解 + RK4/辛欧拉（离线 SymPy/SciPy 校核）',
+    physportInventory: 'FCI（Force Concept Inventory）/ TUG-K（运动图像）',
     defaultInput: { id: 'forceN', label: '施加拉力 F', unit: 'N', min: 0, max: 20, step: 0.5, default: 6 },
   },
   thermodynamics: {
     topicLabel: '热学',
     defaultChapter: '内能与热现象',
-    defaultBenchmark: '守恒律 + 弛豫方程',
+    defaultBenchmark: '守恒律 + 弛豫方程（离线 SciPy 校核）',
+    physportInventory: 'TCE（Thermal Concept Evaluation）',
     defaultInput: { id: 'heatPowerW', label: '加热功率 P', unit: 'W', min: 0, max: 100, step: 5, default: 40 },
   },
   acoustics: {
     topicLabel: '声学',
     defaultChapter: '声现象',
-    defaultBenchmark: '波动解析解',
+    defaultBenchmark: '波动解析解（离线 SciPy 校核）',
+    physportInventory: 'Mechanical Waves Conceptual Survey (MWCS)',
     defaultInput: { id: 'frequencyHz', label: '振动频率 f', unit: 'Hz', min: 100, max: 1000, step: 50, default: 440 },
   },
 };
@@ -107,7 +112,7 @@ function toPascalCase(slug) {
 function buildSceneManifest(opts, meta) {
   const chapter = opts.chapter || meta.defaultChapter;
   return {
-    schemaVersion: '1.1',
+    schemaVersion: '1.2',
     id: `${opts.topic}.${opts.slug}`,
     title: `${opts.title}：核心规律探究`,
     grade: '初中',
@@ -147,6 +152,7 @@ function buildSceneManifest(opts, meta) {
     license: `${ATTRIBUTION.licenses.content.name} (see CONTENT_LICENSE.md)`,
     version: '0.1.0',
     catalog: {
+      order: 99,
       topic: opts.topic,
       topicLabel: meta.topicLabel,
       label: opts.title,
@@ -154,6 +160,9 @@ function buildSceneManifest(opts, meta) {
       summary: `围绕“${opts.title}”构建确定性物理内核与可视化演示，联动呈现核心参数与物理规律。`,
       tags: [opts.title, meta.topicLabel, opts.engine.toUpperCase()],
       renderEngine: opts.engine,
+      immersive: false,
+      entry: `./${toPascalCase(opts.slug)}Lesson`,
+      exportName: `${toPascalCase(opts.slug)}Lesson`,
     },
   };
 }
@@ -170,28 +179,32 @@ function buildPedagogicalBrief(opts, meta) {
 - **中学教学简化假设**：\`<填写忽略项与有效参数区间>\`
 - **视觉隐喻与不可推断清单**：\`<与 scene.json nonInferences 严格一致>\`
 
-## 2. 学生前概念误区与“顿悟瞬间”（PhET）
-- **核心误区 1**：\`<填写典型迷思>\`
+## 2. 学生前概念误区、PhysPort 诊断映射与 POE 认知冲突（PhET + Tversky）
+- **PER 参考量表**：${meta.physportInventory}
+- **核心误区 1**：\`<填写典型迷思（优先对照 PhysPort 高频错误选项）>\`
   - **破除误区的决定性画面**：\`<填写关键对照状态>\`
 - **核心误区 2**：\`<填写典型迷思>\`
   - **破除误区的决定性画面**：\`<填写关键对照状态>\`
+- **POE（预测 → 观察 → 解释）与 Tversky 一致性检查**：
+  - **先猜后看临界工况**：\`<列明 1 组最易产生“理解错觉”的转折实验，设计可选遮罩/停顿揭示>\`
+  - **视觉结构一致性（Congruence）**：确认矢量方向/长度、发散色带（\`divergingFieldRgb\`）或离散矢量色（\`OKABE_ITO_VECTORS\`）与物理因果严格单调对应。
 
 ## 3. 参数 ↔ 物理机理载体 ↔ 临界磁吸点
 | 可调参数 | 画面物理机理载体（禁假滑块） | 直接操纵方式 | 临界磁吸点 | 同色公式映射 |
 |---|---|---|---|---|
 | \`${meta.defaultInput.id}\`（${meta.defaultInput.label}） | \`<填写可见几何/视觉变化>\` | \`<画布直拖优先>\` | \`<零值 / 临界转折点>\` | \`<PhysMath tone>\` |
 
-## 4. 五阶视觉阶梯（Visual Ladder）分镜节拍
-1. **实物锚点**：默认正中棚拍构图，展示完整物理教具；
+## 4. 五阶视觉阶梯（Visual Ladder）与 Mayer 多媒体认知四项检查
+1. **实物锚点**：默认正中棚拍构图（3D 统一 \`AgXToneMapping\` + \`createTeachingStudioEnv\` + \`high\` 档 \`configureStudioKeyShadow\` / \`createSoftShadowFloor\`）；
 2. **剖切揭示**：按需半透明或剖切暴露内部核心结构；
-3. **降噪分层**：非焦点背景压至 15%–40%，突出主因果链；
-4. **隐形量叠加**：矢量、光路、场线或热色带与实物坐标严格同源；
-5. **认知停顿**：关键变化后保留 \`0.6–1.2 s\` 稳定读数与观察窗口。
+3. **降噪分层（Mayer 一致性）**：剔除非因果装饰，非焦点背景压至 15%–40%；
+4. **隐形量叠加（Mayer 空间临近 + 绝对单调编码）**：矢量、光路、场线或热力标尺紧贴物理载体且与实物坐标严格同源（光路须裁切止于实验台/光具座上方不越界）；
+5. **认知停顿（Mayer 分段控制）**：临界点提供磁吸定位或步进检查，关键变化后保留 \`0.6–1.2 s\` 稳定观察窗口。
 
-## 5. 双层作者署名与防抹取证检查（ADR-051 / ADR-054 必检）
-- **第一层（外挂角标与机器可读元信息）**：独立离线单课接入 \`LessonNotesModal\`、\`WATERMARK_LINES\`（单一真源 \`src/design/attribution.json\`）、SPDX 脚本版权头、\`schema.org/LearningResource\` JSON-LD 及随包 \`#pvl-license-bundle\`。
-- **第二层（画面内抗抹原生落款与取证）**：3D 课须通过 \`corepack pnpm nameplates:build\` 生成 \`assets/nameplates/\` Albedo（含 8×8 DCT 频域盲水印，发布机支持 \`PVL_WATERMARK_SEED\` 私有种子）+ 配对 glTF ORM 双通道激光蚀刻贴图，导出 GLB 时注入 Khronos \`KHR_xmp_json_ld\` 并在校验器断言 \`asset.copyright\`、\`KHR_xmp_json_ld\`、源图 SHA-256、盲水印提取与 ORM 蚀刻通道；2D 课须采用与必需结构融为一体的预烘焙大尺寸 RGB 贴图（含 8×8 DCT 盲水印）并置于水平居中/中轴位置，禁止孤立可选透明叠加或明文 \`fillText\`。
-- **验收回执**：交付前须将本课纳入 \`tools/media/verify-attribution.mjs\` 隐藏 DOM 角标后的 1080p 截图及视觉探针核验，并跑通 \`corepack pnpm verify:watermark\`。
+## 5. 双层作者署名与离线交付检查（ADR-051 / ADR-057 / ADR-058 必检）
+- **第一层（外挂角标与机器可读元信息）**：独立离线单课接入 \`LessonNotesModal\`、共享 \`<Watermark>\`（单一真源 \`src/design/attribution.json\`）、SPDX 脚本版权头、\`schema.org/LearningResource\` JSON-LD 及随包 \`#pvl-license-bundle\`；同时接入 \`urlPresets.ts\`（PPT/WPS 分页直达）与 \`ExperimentDataRecorder\`（定量探究课数据表）。
+- **第二层（画面内本体落款与轻量化压缩）**：3D 课通过 \`corepack pnpm nameplates:build\` 生成 \`assets/nameplates/\` 可见铭牌与 ORM 蚀刻贴图，导出 GLB 写入 \`asset.copyright\` 并运行 \`corepack pnpm optimize:models\`（\`quantize + EXT_texture_webp\`），将精确 \`sizeBytes\`/\`sha256\` 登记至 \`scene.json\` 走 \`corepack pnpm validate:models\` 强校验；2D 课优先复用 \`src/render/primitives2d/\` 并在本体结构居中融入预烘焙铭牌贴图。
+- **自动发现与验收回执**：\`scene.json\` v1.2 会自动接入 \`virtual:pvl-scenes\`、\`build:deliverables\` 与 \`corepack pnpm verify:attribution\`（自动遍历全部单课 1080p 断网截图核验）。
 `;
 }
 
@@ -320,6 +333,25 @@ describe('${opts.topic}.${opts.slug} physics domain invariants', () => {
     const ref = evaluate${pascal}(1.0, { ${paramId}: ${meta.defaultInput.default} });
     expect(snap).toEqual(ref);
   });
+
+  it('survives deterministic seeded fuzz sweeps with finite bounded outputs (PhET Fuzz)', () => {
+    let seed = 0x50564c99;
+    const nextRand = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const state = create${pascal}SimState({ ${paramId}: ${meta.defaultInput.default} });
+    for (let i = 0; i < 64; i += 1) {
+      const value = ${meta.defaultInput.min} + nextRand() * (${meta.defaultInput.max} - ${meta.defaultInput.min});
+      state.params = { ${paramId}: value };
+      const snap = step${pascal}SimState(state, nextRand() * 0.05);
+      expect(Number.isFinite(snap.normalizedResponse)).toBe(true);
+      expect(snap.normalizedResponse).toBeGreaterThanOrEqual(0);
+      expect(snap.normalizedResponse).toBeLessThanOrEqual(1);
+    }
+  });
 });
 `;
 }
@@ -349,7 +381,7 @@ from pbr_materials import create_principled_material  # noqa: E402
 
 ROOT = SCRIPT_DIR.parents[1]
 LIB_BLEND = ROOT / "assets" / "library" / "lab_kit.blend"
-OUT_DIR = ROOT / "assets" / "models" / "candidates" / "${opts.slug}"
+OUT_DIR = ROOT / "assets" / "models" / "${opts.slug}"
 BLEND_PATH = OUT_DIR / "${opts.slug}.blend"
 GLB_PATH = OUT_DIR / "${opts.slug}.glb"
 
@@ -382,6 +414,8 @@ def main() -> None:
     # Shared physical materials from single source of truth (src/design/physicalMaterials.json)
     brass_mat = create_principled_material(bpy, "brass")
     _base = link_lab_collection("PVL_Apparatus_UniversalBase", "${snake}_Base", (0.0, 0.0, 0.0))
+    # Parametric Geometry Nodes physics rigs are also available in lab_kit.blend (PhysicsVizLab/Rigs):
+    #   PVL_Rig_VectorArrow / PVL_Rig_HelicalSpring / PVL_Rig_CatenaryLead
 
     # Example bound geometry (replace with real parametric apparatus & ADR-051 baked nameplate)
     bpy.ops.mesh.primitive_cylinder_add(radius=0.008, depth=0.024, location=(0.0, 0.0, 0.030))
@@ -397,13 +431,10 @@ def main() -> None:
         filepath=str(GLB_PATH),
         export_format="GLB",
         export_yup=True,
+        export_image_format="WEBP",
         export_copyright=${JSON.stringify(ATTRIBUTION.licenses.assetCopyright)},
     )
-    from gltf_xmp_helper import inject_glb_xmp_metadata
-    import json
-    attribution = json.loads((ROOT / "src" / "design" / "attribution.json").read_text(encoding="utf-8"))
-    inject_glb_xmp_metadata(GLB_PATH, attribution, title=${JSON.stringify(`PhysicsVizLab — ${opts.title} 3D 教学模型`)})
-    print(f"[${opts.slug}] Exported {GLB_PATH} with KHR_xmp_json_ld")
+    print(f"[${opts.slug}] Exported {GLB_PATH}")
 
 
 if __name__ == "__main__":
@@ -510,10 +541,11 @@ function main() {
     console.log(`  + ${f.rel}`);
   }
   console.log('Next steps:');
-  console.log('  1. Run `corepack pnpm fonts:build` to refresh Canvas font subsets for new Chinese labels.');
-  console.log(`  2. Wire src/domain/${opts.slug}.ts into src/scenes/ so \`corepack pnpm deadcode\` stays green.`);
+  console.log('  1. Implement canvas/lesson under src/render/ + src/scenes/ (reuse src/domain/solvers/, studioLookDev & Watermark).');
+  console.log('  2. Register manifest & lazy lesson in src/scenes/manifest.ts + src/scenes/registry.ts (catalog & standalone titles auto-sync from scene.json).');
+  console.log('  3. Run `corepack pnpm fonts:build` and `corepack pnpm build:deliverables`, then add the lesson to tools/media/verify-attribution.mjs & tests/e2e/offline-file.spec.ts.');
   if (opts.engine === '3d') {
-    console.log('  3. Add ADR-051 nameplate baking and a dedicated validator using tools/models/lib/glb-audit.mjs.');
+    console.log('  4. Add ADR-051 nameplate baking and a dedicated validator using tools/models/lib/glb-audit.mjs.');
   }
 }
 

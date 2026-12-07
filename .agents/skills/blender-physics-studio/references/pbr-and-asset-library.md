@@ -11,11 +11,13 @@
 - **Blender 4.x+ 消费入口**：`tools/blender/pbr_materials.py`（`create_principled_material(bpy, material_id)`）
 
 ### 硬性材质红线
-1. **严禁手写第二套 PBR 魔数**：新建教具优先从注册表按 ID 读取（`brass`、`copper`、`steel-rod`、`cast-iron`、`nichrome`、`graphite`、`porcelain`、`lab-bench`、`bakelite`、`optical-glass`、`water`、`magnet-north`、`magnet-south`）。
+1. **严禁手写第二套 PBR 魔数**：新建教具优先从注册表按 ID 读取（共 15 套：`brass`、`copper`、`steel-rod`、`cast-iron`、`nichrome`、`graphite`、`porcelain`、`lab-bench`、`bakelite`、`optical-glass`、`flint-glass`、`water`、`paraffin-wax`、`magnet-north`、`magnet-south`）。
 2. **反照率上限（Khronos 2.0）**：不透明电介质漫反射通道 sRGB 不得超过 `0.94`（禁止 `#ffffff` 死白），保证 AgX 色彩空间下高光自然滚落。
-3. **真实光学折射率（IOR）**：
-   - 冕牌玻璃 BK7（凸透镜/棱镜）：`IOR = 1.517`，`Transmission Weight >= 0.9`，配合 `Coat Weight` 还原玻璃表面微反射；
-   - 纯水（20 °C）：`IOR = 1.333`。
+3. **OpenPBR 光学折射、色散与次表面散射（ADR-056）**：
+   - 冕牌玻璃 BK7（`optical-glass`，凸透镜）：`IOR = 1.517`，阿贝数 $V_d = 64.17 \Rightarrow$ `dispersion = 0.31`（Khronos `KHR_materials_dispersion = 20 / V_d`）；
+   - 重火石玻璃 SF11（`flint-glass`，色散三棱镜）：`IOR = 1.785`，阿贝数 $V_d = 25.76 \Rightarrow$ `dispersion = 0.78`；
+   - 纯水 20 °C（`water`）：`IOR = 1.333`，`dispersion = 0.36`；
+   - 实验石蜡（`paraffin-wax`，光学蜡烛/相变）：`subsurfaceWeight = 0.65`（Blender 4.5 自动接 `Subsurface Weight` + `Subsurface Scale = 0.008`）。
 4. **物理热辐射与色温**：表现真实炽热钨丝或火焰辐射时，在 Cycles/EEVEE 节点树中使用 `ShaderNodeBlackbody` 驱动真实开尔文色温；若仅作教学定性热图（如焦耳功率），必须与物理黑体色温语义隔离并在画面角标声明。
 5. **ORM 贴图打包**：若为复杂教具接入纹理贴图，保持 glTF 2.0 标准 `R=Occlusion / G=Roughness / B=Metallic`，法线贴图严格设为 `Non-Color` 且遵循 OpenGL Y+ 约定。
 
@@ -26,19 +28,20 @@
 遵循 Blender Studio “母件库与镜头文件严格隔离”原则，通用教具沉淀在 `assets/library/`：
 
 - 资产包：`assets/library/lab_kit.blend`
-- 分类索引：`assets/library/blender_assets.cats.txt`（`Materials` / `Studio` / `Apparatus`）
+- 分类索引：`assets/library/blender_assets.cats.txt`（`Materials` / `Studio` / `Apparatus` / `Rigs`）
 - 机器校验清单：`assets/library/lab_kit.source.json`
 
 ### 常用命令
 ```powershell
 corepack pnpm build:lab-library     # 用仓内 Blender 4.5.9 重建母件库与 SHA-256 清单
-corepack pnpm validate:lab-library  # 校验 SHA-256、分类 UUID、全 PBR 字段同步、100% UV、零平滑 n-gon 端面与落地 z=0
+corepack pnpm validate:lab-library  # 校验 SHA-256、分类 UUID、全 OpenPBR 字段同步、GN 参数化母件、100% UV、零平滑 n-gon 与落地 z=0
 corepack pnpm lookdev:lab-library   # 渲染 1080p 棚拍预览图至 _external/lookdev/lab-kit-preview.png 供肉眼复核
 ```
 
-### 已入库标准母件集合（共 8 套，公制 1:1 尺度）
+### 已入库标准母件集合（共 11 套，公制 1:1 尺度）
 - `Studio/`：`PVL_Studio_SoftboxRig`（哑光实验台面 + 三点柔光棚）
 - `Apparatus/`：`PVL_Apparatus_BindingPost`（铜接线柱）、`PVL_Apparatus_UniversalBase`（通用底座）、`PVL_Apparatus_ConvexLens`（BK7 凸透镜与支架）、`PVL_Apparatus_MeterBody`（倾斜表盘电表壳体）、`PVL_Apparatus_KnifeSwitch`（单刀单掷刀闸开关）、`PVL_Apparatus_BatteryHolder`（双节干电池盒）、`PVL_Apparatus_OpticalRail`（600 mm 双杆光具座与滑座）
+- `Rigs/`（**Blender 4.5 Geometry Nodes 参数化可变形母件**）：`PVL_Rig_VectorArrow`（伸长杆身不拉伸箭头的 3D 物理矢量箭头）、`PVL_Rig_HelicalSpring`（拉伸保持线径不变的胡克定律螺旋弹簧）、`PVL_Rig_CatenaryLead`（带真实重力垂坠弧度的实验跨接导线）
 
 ### 在新课题脚本中非破坏式链接（Link）通用母件
 ```python

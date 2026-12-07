@@ -72,10 +72,16 @@ describe('tools/scaffold-scene.mjs contract', () => {
       const briefText = readFileSync(briefPath, 'utf-8');
       expect(briefText).toContain('ADR-051');
       expect(briefText).toContain('src/design/attribution.json');
+      expect(briefText).toContain('POE');
+      expect(briefText).toContain('PhysPort');
+
+      const domainTestCode = readFileSync(domainTestPath, 'utf-8');
+      expect(domainTestCode).toContain('PhET Fuzz');
 
       const blenderCode = readFileSync(blenderPath, 'utf-8');
       expect(blenderCode).toContain('from pbr_materials import create_principled_material');
       expect(blenderCode).toContain('lab_kit.blend');
+      expect(blenderCode).toContain('PVL_Rig_VectorArrow');
       expect(blenderCode).toContain('make_paths_relative');
       expect(blenderCode).toContain('"AgX"');
       expect(blenderCode).toContain('王耀强');

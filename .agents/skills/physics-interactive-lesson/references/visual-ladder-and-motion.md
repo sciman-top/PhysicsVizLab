@@ -1,6 +1,6 @@
 # 视觉阶梯、镜头节奏与真实动作手感规范
 
-本参考文档吸收 **Bartosz Ciechanowski (`ciechanow.ski`)**、**3Blue1Brown (Manim)**、**Lesics** 与 **Motion Canvas** 的视觉叙事与程序化动作设计原则，统一规范本仓的 2D/3D 动画画面语言与镜头节拍。
+本参考文档吸收 **Bartosz Ciechanowski (`ciechanow.ski`)**、**3Blue1Brown (Manim)**、**Branch Education / Lesics / Animagraffs**、**Motion Canvas** 与 **Fabio Crameri / Okabe-Ito 科视化色彩标准** 的视觉叙事与程序化动作设计原则，统一规范本仓的 2D/3D 动画画面语言与镜头节拍。
 
 ---
 
@@ -36,7 +36,21 @@
 
 ---
 
-## 三、Deliver-and-Verify 视觉自检闭环
+## 三、科学可视化色彩、跨尺度转场与 TSL / FLIP 进阶触发口径（ADR-056）
+
+1. **感知均匀与色觉障碍（CVD）安全色板（`src/design/tokens.ts`）**：
+   - 单向热功率/标量强弱：使用 OKLab 绝对单调亮度色带 `heatIonRgb()`；
+   - **有符号对称物理场**（正负电荷、电势高低、温差 $\Delta T$、受力/力矩正负偏向）：统一使用 **Fabio Crameri `vik`** 发散色带 `divergingFieldRgb(signedValue)`（`[-1, 1]`，零点中性峰、两翼亮度对称单调递减且色盲友好）；
+   - **多物理矢量叠加**（新课题的力/场/速度/电流分类）：优先选用 **Okabe-Ito** 离散色板 `OKABE_ITO_VECTORS`，并坚持“颜色非唯一编码”（同步配符号/线型/箭头形态）。
+2. **跨尺度转场语法（Branch Education / Animagraffs）**：
+   - 当镜头需要从宏观实验室器材切入微观晶格/电子或内部剖切时，采用“**固定锚点推近 → 外壳线性透明化（保持轮廓参照）→ 微观层渐入**”的连续过渡，严禁无空间参照的硬切跳景。
+3. **Three.js TSL（WebGPU/WebGL2）与电影轨 NVIDIA FLIP 触发条件**：
+   - 本仓已内置 `three@0.187.0`；新课题涉及**波动干涉/衍射、实时折射焦散（`webgpu_caustics`）、电磁场流线（LIC）或千级 GPU 粒子**时，优先采用 `three/tsl` 节点着色器（统一转译 WGSL/GLSL，免手写脆弱 GLSL 字符串），着色器仍严禁篡改 `src/domain/` 物理真源；
+   - 离线电影轨（Cycles 路径追踪）因蒙特卡洛采样带微噪点，升级灯光/材质做画质回归时，在传统 `odiff` 像素 diff 之外按需使用感知误差指标（**NVIDIA FLIP** / SSIM）避免噪点误报。
+
+---
+
+## 四、Deliver-and-Verify 视觉自检闭环
 
 每完成一个新镜头或单课视觉改动，不靠脑补，必须走最短视觉闭环：
 1. **单帧四态快检**：抓取首帧、临界点帧、极值帧与高风险局部超近景（接点/刻度/铭牌/遮挡面）；

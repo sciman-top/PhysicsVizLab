@@ -140,6 +140,13 @@
   4. **视觉指标与力学模型双轨打架 + 过大静摩擦副作用**：电动机反电动势视觉指标用 `|omega|` 与带符号力矩方程矛盾，全局 `0.4` 静摩擦造出 `±19.5°` 死带；须用单一带符号电流近似 $I(\theta,\omega)$ 派生电流/安培力/力矩，并标定全模式统一的合理摩擦与粘滞阻尼；
   5. **像素预算硬下限击穿 + 仅量 CPU 提交耗时**：`Math.max(0.75, ...)` 在 2160px 视口击穿 810px 预算，仅量 `renderer.render()` 漏掉 GPU 掉帧；须严格按目标像素高度封顶并按真实帧间隔采样。
 
+### 坑 24：2D 实物电路接法顺序不当与贝塞尔走线引发导线交叉、穿元件
+- **复现现象**：在《滑动变阻器》2D 四格对比视图（“等效”与“四种接法”）中，开关在右下、灯泡在左中时，采用 `C - A`、`D - B`、`A - B`、`C - D` 接法顺序会导致开关引线与灯泡引线在左下或中央交叉，且连向 `D` 柱或 `A` 柱的贝塞尔曲线会贴近或穿越变阻器铸铁支架底脚。
+- **标准解法**：
+  1. **拓扑优先对齐左右方位**：无教学必要区分极性/上下顺序的等效对比接法，优先按元件左右方位对齐端子顺序（改用 `A - C`、`B - D`、`B - A`、`D - C`），从拓扑上消除外导线交叉，并同步更新控制栏联动标签与原理说明；
+  2. **专用安全通道与绕脚接入**：开关连向右上端钮 `D` 时沿右支架外侧通道（`rightLaneX`）垂直上行接入，远离右支架底脚与下端钮 `B`；连向下端钮 `A` 时从读数卡片与左支架底脚下方绕入 `A` 柱正下方垂直接入；
+  3. **绘制层级隔离**：坚持“先画外导线 → 再画物理元件与变阻器本体/支架/接线柱 → 最后画读数卡片”，确保接线柱字母与器件轮廓不被导线遮挡，并经 1080p 实机截图逐格目视复核。
+
 ---
 
 ## 二、视觉配色与画面清晰度经验
@@ -172,7 +179,7 @@
 
 ## 四、架构与离线交付瘦身经验
 
-1. **2D 独立单课瘦身 ~78%**：极简单课若无画布中文文本（仅 DOM 按钮/标签或 ASCII 矢量标号），在 `build-offline-html.mjs --matrix` 中启用 `useSystemFonts: true` 可剥离 `~1.02 MB` 的电影级自托管中文字体子集，使 2D 单课降至 `~280 KB` 秒开秒发；同时保留 `?render=1` 媒体录制轨使用自托管字体。
+1. **2D 独立单课瘦身 ~78%**：极简单课若无画布中文文本（仅 DOM 按钮/标签或 ASCII 矢量标号），在 `build-offline-html.mjs` 中启用 `useSystemFonts: true` 可剥离 `~1.02 MB` 的电影级自托管中文字体子集，使 2D 单课降至 `~350 KB` 秒开秒发；同时保留 `?render=1` 媒体录制轨使用自托管字体。
 2. **双轨更名不破审批哈希**：对外离线文件名与目录卡片名通过 `scene.json` 的 `catalog.label` 声明，不碰 `storyboard/shots.json`，避免已批准的关键帧 `shotPlanSha256` 批量失效。
 3. **渲染性能基线**：200–300 图元的微观物理动画优先用 `Canvas 2D`，避免无必要引入 WebGL/Three.js；离屏精灵缓存与减少高频大范围 React 重渲染有助于降低绘制开销，但目标低配教室电脑与触控一体机的实际流畅度仍须以实机测量为准，不得仅凭技术选型做绝对化承诺。
 
@@ -194,8 +201,8 @@
    - **正确验收标准**：保留清晰 DOM 右下角角标 + 强化主画面第二层原生署名，并在交付前实测**注入 CSS 隐藏全部 DOM 角标后截取 1080p 默认视角与各主模式（含 2D 模式与组装第 1 步）**，肉眼确认原生署名清晰可读且不遮挡物理信息。
 6. **公开仓库双层许可须明确适用边界，不篡改标准 CC 条款**：
    - 根 `LICENSE`（MIT）与内容资产 `CC BY-NC-SA 4.0` 并不矛盾，关键是在根 `CONTENT_LICENSE.md`、`README`、HTML `<meta>`（零外链，不放宽离线自检）与 `LessonNotesModal` 中明确目录边界、声明不溯及既往，并区分**标准 CC 法律条款**与**作者推荐的合理署名展示方式**（不私自把“永久禁止移动原位置角标”写成标准 CC 附加限制）。
-7. **离线盲水印与 C2PA 必须以本项目实测为准，不凭算法名承诺**：
-   - 根据开源项目 `invisible-watermark` 官方 README 提示，经典频域盲水印在均匀背景与网页截图场景存在局限（**本项目尚未安装或实测**），且 C2PA 证明的是签名声明与防篡改而非直接证明原创归属；交互端与离线导出端要严格区分，仅在有明确视频盗转需求时对最终 PNG/MP4 做提取率、误检与画质实测后再决定接入。
+7. **离线频域盲水印必须按实测置信度与主体底色约束落地（ADR-054 已自研实测）**：
+   - 本仓已自研零依赖 8×8 DCT 中频差分盲水印（`tools/models/blind_watermark.py` + `tools/models/lib/blind-watermark.mjs`），覆盖全部 5 张 3D/2D 主贴图（`pnpm verify:watermark` 实测 `conf >= 0.986`）并支持 `PVL_WATERMARK_SEED` 发布机私有种子；注意底色亮度须保持 `>= 22` 以防中频调制在纯黑区截断，且经典频域水印仅负责源图与 GLB 内嵌贴图取证，不等同于抗重采样录屏的 C2PA 签名。
 8. **双轨物理参数严禁混改（媒体轨冻结隔离红线）**：
    - 调整课堂 3D 实时模拟手感（驱动力、反电动势、阻尼、库仑摩擦）时，严禁直接改动服务于媒体轨 `evaluate*()` 的共享常量，更不能以“未改 Canvas 渲染文件”推定媒体轨不受影响；必须显式拆分为 `MEDIA_DYNAMICS` 与 `LIVE_DYNAMICS` 并用单测锁定媒体轨关键时刻（如 3 s / 12 s）的数值基线。
 9. **3D 螺旋连续调阻近似与接触过渡边界**：
@@ -204,3 +211,24 @@
    - 校验器不能只检查全局材质池存在某材质且贴图 > 1 KB，必须按稳定主体节点遍历实际 `primitive.getMaterial()` 并逐字节比对嵌入贴图与 `assets/nameplates/*.png` 的 SHA-256；同时检查 3D 标注锚点（如「瓷筒」）不压字，交付前统一跑 `corepack pnpm verify:attribution` 生成与当前成品 SHA-256 绑定的正式回执与审图。
 11. **独立单课外发必须自包含完整随包许可文本**：
    - 仅写“MIT / CC BY-NC-SA 4.0”名称不足以满足随分发保留许可与版权声明的要求；单课 HTML 须零外链内嵌完整 `LICENSE` + `CONTENT_LICENSE.md` + `THIRD_PARTY_NOTICES.md`（弹窗可展开查看），合集目录同步附带本地副本与 `BUILD_SHA256.json`。
+
+---
+
+## 六、实机深审与画质跃升实战坑（ADR-055 沉淀）
+
+1. **禁止在含时间/滑块依赖的 `useEffect` 内创建 `ResizeObserver` 或局部变量缓存尺寸**：
+   - 反例（`JouleCanvas` 实测）：把 `let lastWidth = 0` 和 `new ResizeObserver(...)` 放进依赖 `[timeSeconds]` 的 `useEffect`，导致 60fps 播放期间每帧拆建观察器、重等字体并触发 `canvas.width` 全量显存重分配。
+   - 铁律：尺寸缓存放 `useRef`，`ResizeObserver` 挂在空依赖 `useEffect([], [])`，绘图 `useEffect` 只做增量重绘；2D 线圈/格栅等重复渐变提出循环外一次创建。
+2. **持久热弛豫 / 阻尼 `rAF` 必须与滑块 React 重渲染生命周期解耦**：
+   - 反例（`RheostatQuad2D` 实测）：把 `stepThermal` 放进依赖 `[positions]` 的 `useEffect` 中，导致 60Hz 连续拖动滑片时每次 `pointermove` 都 `cancelAnimationFrame` 取消尚未执行的弛豫帧，灯泡亮度在拖动全程冻结直到松手。
+   - 铁律：热弛豫 rAF 与 `visibilitychange` 绑定在挂载期单次 `useEffect`，参数变动只写 `ref` 并唤醒运行中的循环。
+3. **3D `high` 档真实软阴影零开销分级复用**：
+   - 严禁在各 3D 场景里重复手写 `ShadowMaterial` 与 `keyLight.shadow` 参数，亦不可为了核显一刀切永久关闭阴影。
+   - 铁律：统一复用 `src/render/studioLookDev.ts` 的 `configureStudioKeyShadow(keyLight)`、`createSoftShadowFloor(...)` 与 `createThreePhysicalMaterial(id)`，配合全站统一 `AgXToneMapping` 与双向滞回 `qualityGovernor`（`profile.shadows` 仅在 `high` 档启用 `PCFSoftShadowMap`，`balanced`/`safe` 档自动关闭零阴影开销）。
+4. **3D 矢量标牌避让凹面结构与立柱，禁关 `depthTest` 作弊**：
+   - 反例（`Motor3DCanvas` 实测）：默认 3/4 视角下，`F` 箭头文字若仅固定 `-X` 偏移，右侧会切入红 N 极凹面或藏在右侧电刷立柱背后。
+   - 铁律：保持 `depthTest: true`，将左右矢量标牌向中央开放气隙并适度 `+Z` 前移，改完必抓 1080p 默认视角截图肉眼复查。
+5. **共享 GPU `envMap` 释放隔离与 `MeshPhysicalMaterial` 贴图全槽清理**：
+   - `disposeObject` 的 `TEXTURE_SLOTS` 严禁包含 `envMap`（防拆单网格时误销毁场景共享 PMREM），同时须覆盖 `clearcoatMap`、`transmissionMap`、`thicknessMap`、`bumpMap` 等物理贴图槽。
+6. **2D 物理画布的 Mayer/PhET 顶部走廊标尺与光路安全裁切**：
+   - 2D 物理画布可利用顶部留白走廊（确保在参数全量程如 $R = 1\sim 10\,\Omega$ 零重叠）呈现与微观画面同源色带的**绝对物理量标尺**（如电热功率热力条，严禁单帧归一化）；几何光路与光束锥须显式 `ctx.clip()` 止于光具座上方，严禁越界压过刻度尺或角落水印。

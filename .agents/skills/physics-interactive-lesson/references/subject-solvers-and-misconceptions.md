@@ -14,16 +14,19 @@
 
 ---
 
-## 二、PhET 四大教学设计铁律（落地检查）
+## 二、PhET 四大教学设计铁律与 Tversky 认知防线（落地检查）
 
 1. **让不可见变可见（Making the Invisible Visible）**：为电流、电场/磁场、微观热运动、光路延长线提供可开关的清晰可视化层。
 2. **多表征同源联动（Multiple Linked Representations）**：实物外观、原理图/光路图、实时读数/曲线与公式高亮必须由同一个 `src/domain/` 快照驱动。
 3. **隐式脚手架（Implicit Scaffolding）**：优先通过参数安全边界、画布直接拖拽与**临界点磁吸**（如 $u = 2f$、$u = f$、换向死区、零输入基准）引导探究，而不是在舞台塞满操作说明文字。
-4. **迷思驱动对照（Misconception-First）**：每课至少围绕 2 个中学高频前概念迷思设计“一眼破除”的对照工况，并写入 `golden_cases.json`。
+4. **PhysPort 迷思驱动对照（FCI / BEMA / TUG-K / TCE）**：每课优先对照国际物理教育研究（PER / PhysPort）经典诊断量表（力学 FCI、运动图像 TUG-K、电磁 BEMA、热学 TCE）中的高频错误选项（distractors），围绕至少 2 个真实前概念迷思设计“一眼破除”的对照工况，并写入 `golden_cases.json`。
+5. **Tversky 一致性/领悟原则与 POE 认知冲突环**：针对动画最常见的“**理解错觉（Illusion of Understanding）**”，确保视觉结构与因果规律严格单调对应（Congruence，如力增大→矢量同步伸长、有符号场量用 `divergingFieldRgb` 对称发散映射），并在最易误判的临界实验（如遮半镜、撤推力、短接）设计可选的 **POE（先预测 → 再观察 → 揭晓解释）** 节拍或折叠揭示，变被动观看为主动验证。
 
 ---
 
-## 三、分学科高频迷思与科学求解基准
+## 三、分学科高频迷思、离线真值源（Oracle）与 Property/Fuzz 检验
+
+> **离线真值校验与 PhET Fuzz 纪律（ADR-056）**：不把重型外部引擎打包进浏览器运行时，但在开发期优先用离线权威求解器（电路 `ngspice`/`PySpice`、力学/光学 `SymPy`/`SciPy`、连续场电影轨 `Taichi`）交叉校验前端简化模型误差上界；同时所有 `src/domain/` 内核必须纳入 `src/domain/physicsFuzz.test.ts` 的**确定性 seeded Property-Based / Fuzz 性质测试**（覆盖守恒律、控制变量单调性、物理对称性、奇点零 `NaN` 与 20/30/60/120 FPS 跨帧率一致性）。
 
 ### 1. 电学（基准对照：`CircuitJS1` / `ngspice`）
 - **高频迷思**：
