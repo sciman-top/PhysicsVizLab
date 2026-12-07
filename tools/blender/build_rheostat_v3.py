@@ -136,6 +136,26 @@ def make_ceramic_ao_image() -> bpy.types.Image:
     return img
 
 
+def make_ceramic_orm_image() -> bpy.types.Image:
+    """Load version-controlled 1024x1024 glTF ORM roughness laser-etching map for `Ceramic_Core`.
+
+    Encodes smooth porcelain glaze (G≈0.16) vs matte laser-etched shoulder stamps (G≈0.53)
+    in the linear metallicRoughnessTexture channel so attribution lives in BOTH Albedo and
+    Roughness PBR channels (fail-closed if missing).
+    """
+    orm_png = ROOT / "assets" / "nameplates" / "rheostat-v3-ceramic-orm.png"
+    if not orm_png.exists():
+        raise FileNotFoundError(
+            f"Missing required ceramic ORM texture: {orm_png}. "
+            "Run `python tools/models/render-nameplates.py` first."
+        )
+    img = bpy.data.images.load(str(orm_png))
+    img.name = "Ceramic_Glaze_ORM"
+    img.colorspace_settings.name = "Non-Color"
+    img.pack()
+    return img
+
+
 def make_nameplate_image() -> bpy.types.Image:
     """Load version-controlled etched aluminum slider nameplate ('20Ω 2A' + maker stamp).
 
@@ -802,6 +822,7 @@ def create_slider_assembly(
 
 def create_model() -> dict:
     ceramic_img = make_ceramic_ao_image()
+    ceramic_orm_img = make_ceramic_orm_image()
     iron_mr_img = make_cast_iron_mr_image(256)
     nameplate_img = make_nameplate_image()
 
@@ -811,6 +832,7 @@ def create_model() -> dict:
         metallic=0.0,
         roughness=0.16,
         albedo_image=ceramic_img,
+        mr_image=ceramic_orm_img,
     )
     wire_mat = make_material(
         "Resistance_Wire_Enamel",
@@ -987,6 +1009,8 @@ def create_model() -> dict:
 def export_candidate(manifest: dict) -> None:
     CANDIDATE_DIR.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(BLEND_PATH))
+    attribution = json.loads((ROOT / "src" / "design" / "attribution.json").read_text(encoding="utf-8"))
+    asset_copyright = attribution["licenses"]["assetCopyright"]
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(
         filepath=str(GLB_PATH),
@@ -1000,12 +1024,13 @@ def export_candidate(manifest: dict) -> None:
         export_materials="EXPORT",
         export_image_format="AUTO",
         export_yup=True,
-        export_copyright="© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+        export_copyright=asset_copyright,
     )
-    manifest["copyright"] = "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0"
+    manifest["copyright"] = asset_copyright
     manifest["attributionMaterials"] = ["Ceramic_Glaze_PBR", "Nameplate_Aluminum"]
     manifest["nameplateSources"] = [
         "assets/nameplates/rheostat-v3-ceramic-albedo.png",
+        "assets/nameplates/rheostat-v3-ceramic-orm.png",
         "assets/nameplates/rheostat-v3-nameplate.png",
     ]
     manifest["blend"] = BLEND_PATH.relative_to(ROOT).as_posix()

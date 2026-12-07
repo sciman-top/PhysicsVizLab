@@ -14,6 +14,7 @@ export const COLOUR_RANGE: string;
 export function scaleColourSuffix(): string;
 export function colourArgs(): string[];
 export function deterministicEncodeArgs(): string[];
+export function deterministicMetadataArgs(title?: string): string[];
 export function assertColourTags(
   label: string,
   stream: Record<string, unknown> | null | undefined,

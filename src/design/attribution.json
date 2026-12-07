@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0",
+  "projectName": "PhysicsVizLab",
+  "repositoryUrl": "https://github.com/sciman-top/PhysicsVizLab",
+  "author": {
+    "legalName": "王耀强",
+    "displayName": "广州番禺王耀强",
+    "brandName": "sciman逸居",
+    "githubHandle": "sciman-top",
+    "wechatOfficialAccount": "sciman逸居",
+    "qqGroup": "初中物理教研”Q群:323728546",
+    "metaAuthor": "广州番禺王耀强 (sciman逸居)",
+    "copyrightHolder": "广州番禺王耀强 (sciman逸居 / sciman-top)"
+  },
+  "licenses": {
+    "code": {
+      "spdx": "MIT",
+      "name": "MIT License",
+      "file": "LICENSE",
+      "url": "https://opensource.org/license/mit"
+    },
+    "content": {
+      "spdx": "CC-BY-NC-SA-4.0",
+      "name": "CC BY-NC-SA 4.0",
+      "fullName": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International",
+      "file": "CONTENT_LICENSE.md",
+      "url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "legalCodeUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode",
+      "legalCodeZhUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.zh-hans"
+    },
+    "dualSummary": "Code: MIT; Educational Animation Content & 3D Assets: CC BY-NC-SA 4.0",
+    "metaCopyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · Code: MIT / Content & 3D Assets: CC BY-NC-SA 4.0",
+    "assetCopyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+    "requiredAssetCopyrightTokens": [
+      "王耀强",
+      "sciman逸居",
+      "CC BY-NC-SA 4.0"
+    ]
+  },
+  "watermarkLines": [
+    "广州番禺王耀强",
+    "公众号:sciman逸居",
+    "初中物理教研”Q群:323728546"
+  ],
+  "canvasStamp": "sciman逸居 · 广州番禺王耀强",
+  "forensicWatermark": {
+    "algorithm": "8x8-dct-midfreq-diff-v1",
+    "payload": "PVL-WYQ-SCMN",
+    "seed": "PhysicsVizLab-DCT-Watermark-v1",
+    "delta": 14.0
+  },
+  "mediaMetadata": {
+    "artist": "广州番禺王耀强 (sciman逸居)",
+    "copyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+    "comment": "PhysicsVizLab · Code: MIT / Content & 3D Assets: CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)"
+  }
+}

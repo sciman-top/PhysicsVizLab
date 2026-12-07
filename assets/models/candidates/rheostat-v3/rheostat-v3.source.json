@@ -52,6 +52,7 @@
   ],
   "nameplateSources": [
     "assets/nameplates/rheostat-v3-ceramic-albedo.png",
+    "assets/nameplates/rheostat-v3-ceramic-orm.png",
     "assets/nameplates/rheostat-v3-nameplate.png"
   ],
   "blend": "assets/models/candidates/rheostat-v3/rheostat-v3.blend",

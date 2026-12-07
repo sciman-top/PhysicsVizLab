@@ -31,6 +31,71 @@ const ARTIFACTS = {
 const sha256File = (absPath) => createHash('sha256').update(readFileSync(absPath)).digest('hex');
 const toFileUrl = (relPath) => `file:///${resolve(relPath).replace(/\\/g, '/')}`;
 
+function assertPngScreenshot(absPath, expectedWidth, expectedHeight) {
+  const buf = readFileSync(absPath);
+  if (buf.byteLength < 20_000) {
+    throw new Error(`Screenshot ${absPath} unexpectedly small (${buf.byteLength} B)`);
+  }
+  const pngSig = buf.subarray(0, 8).toString('hex');
+  if (pngSig !== '89504e470d0a1a0a') {
+    throw new Error(`Screenshot ${absPath} is not a valid PNG`);
+  }
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  if (width !== expectedWidth || height !== expectedHeight) {
+    throw new Error(`Screenshot ${absPath} size ${width}x${height} !== expected ${expectedWidth}x${expectedHeight}`);
+  }
+  return { bytes: buf.byteLength, width, height, sha256: createHash('sha256').update(buf).digest('hex') };
+}
+
+async function assertDomWatermarkHidden(targetFrameOrPage, label) {
+  const visibleCount = await targetFrameOrPage.evaluate(() => {
+    const nodes = document.querySelectorAll('.watermark, aside[aria-label="课程水印"]');
+    let visible = 0;
+    for (const el of nodes) {
+      const style = window.getComputedStyle(el);
+      if (style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0) {
+        visible += 1;
+      }
+    }
+    return { total: nodes.length, visible };
+  });
+  if (visibleCount.total === 0) {
+    throw new Error(`[${label}] Expected DOM watermark element to exist before hiding`);
+  }
+  if (visibleCount.visible !== 0) {
+    throw new Error(`[${label}] DOM watermark remained visible after HIDE_CSS injection`);
+  }
+  return true;
+}
+
+async function probe2DCanvasStampContrast(page, selector, region, label) {
+  const stats = await page.locator(selector).evaluate((el, r) => {
+    const canvas = el;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const x = Math.max(0, Math.floor(canvas.width * r.x0));
+    const y = Math.max(0, Math.floor(canvas.height * r.y0));
+    const w = Math.max(1, Math.min(canvas.width - x, Math.floor(canvas.width * (r.x1 - r.x0))));
+    const h = Math.max(1, Math.min(canvas.height - y, Math.floor(canvas.height * (r.y1 - r.y0))));
+    const data = ctx.getImageData(x, y, w, h).data;
+    let minL = 255;
+    let maxL = 0;
+    let distinctBuckets = new Set();
+    for (let i = 0; i < data.length; i += 4) {
+      const lum = Math.round(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);
+      if (lum < minL) minL = lum;
+      if (lum > maxL) maxL = lum;
+      distinctBuckets.add(lum >> 3);
+    }
+    return { width: w, height: h, minL, maxL, contrastSpan: maxL - minL, distinctLuminanceBuckets: distinctBuckets.size };
+  }, region);
+  if (!stats || stats.contrastSpan < 40 || stats.distinctLuminanceBuckets < 4) {
+    throw new Error(`[${label}] 2D native attribution stamp region lacked legible pixel contrast: ${JSON.stringify(stats)}`);
+  }
+  return stats;
+}
+
 for (const rel of [...Object.values(ARTIFACTS), BUILD_MANIFEST_REL]) {
   if (!existsSync(resolve(rel))) {
     console.error(`[VERIFY-ATTRIBUTION] missing deliverable: ${rel}. Run \`corepack pnpm build:deliverables\` first.`);
@@ -83,7 +148,9 @@ try {
   await page.waitForTimeout(150);
 
   const s1 = resolve(SHOTS_OUT, '01-rheostat-3d-default-no-dom-wm.png');
+  await assertDomWatermarkHidden(page, 'rheostat-3d-default');
   await page.screenshot({ path: s1, animations: 'disabled' });
+  const p1 = assertPngScreenshot(s1, 1920, 1080);
   checks.push({
     artifact: ARTIFACTS.rheostat,
     artifactSha256: sha256File(resolve(ARTIFACTS.rheostat)),
@@ -91,14 +158,17 @@ try {
     viewport: '1920x1080',
     domWatermarkHidden: true,
     nativeAttributionCarrier: 'Ceramic_Core 左右裸露白瓷肩部釉下印记 (Ceramic_Glaze_PBR) + Slider_Nameplate',
-    screenshotSha256: sha256File(s1),
+    screenshotBytes: p1.bytes,
+    screenshotSha256: p1.sha256,
     status: 'VERIFIED',
   });
 
   await page.getByRole('button', { name: '组装' }).click();
   await page.waitForTimeout(600);
   const s2 = resolve(SHOTS_OUT, '02-rheostat-assembly-step1-no-dom-wm.png');
+  await assertDomWatermarkHidden(page, 'rheostat-assembly-step1');
   await page.screenshot({ path: s2, animations: 'disabled' });
+  const p2 = assertPngScreenshot(s2, 1920, 1080);
   checks.push({
     artifact: ARTIFACTS.rheostat,
     artifactSha256: sha256File(resolve(ARTIFACTS.rheostat)),
@@ -106,7 +176,8 @@ try {
     viewport: '1920x1080',
     domWatermarkHidden: true,
     nativeAttributionCarrier: 'Ceramic_Core 左右裸露白瓷肩部釉下印记 (Ceramic_Glaze_PBR)',
-    screenshotSha256: sha256File(s2),
+    screenshotBytes: p2.bytes,
+    screenshotSha256: p2.sha256,
     status: 'VERIFIED',
   });
 
@@ -114,15 +185,25 @@ try {
   await page.waitForSelector('[data-testid="rheostat-quad-canvas"]');
   await page.waitForTimeout(450);
   const s3 = resolve(SHOTS_OUT, '03-rheostat-2d-quad-no-dom-wm.png');
+  await assertDomWatermarkHidden(page, 'rheostat-2d-quad');
+  const quadStampProbe = await probe2DCanvasStampContrast(
+    page,
+    '[data-testid="rheostat-quad-canvas"]',
+    { x0: 0.40, y0: 0.46, x1: 0.60, y1: 0.54 },
+    'rheostat-2d-quad',
+  );
   await page.screenshot({ path: s3, animations: 'disabled' });
+  const p3 = assertPngScreenshot(s3, 1920, 1080);
   checks.push({
     artifact: ARTIFACTS.rheostat,
     artifactSha256: sha256File(resolve(ARTIFACTS.rheostat)),
     mode: '2D 四种接法 / 等效',
     viewport: '1920x1080',
     domWatermarkHidden: true,
-    nativeAttributionCarrier: 'RheostatQuad2D 画布左下角原生落款 (sciman逸居 · 广州番禺王耀强)',
-    screenshotSha256: sha256File(s3),
+    nativeAttributionCarrier: 'RheostatQuad2D 四格中央十字交汇处预烘焙金属铭牌 (quad-center-plaque.png，抗文本替换与边缘裁剪)',
+    visualProbe: quadStampProbe,
+    screenshotBytes: p3.bytes,
+    screenshotSha256: p3.sha256,
     status: 'VERIFIED',
   });
 
@@ -137,7 +218,9 @@ try {
   }
   await page.waitForTimeout(500);
   const sSafe = resolve(SHOTS_OUT, '07-rheostat-safe-tier-no-dom-wm.png');
+  await assertDomWatermarkHidden(page, 'rheostat-safe-tier');
   await page.screenshot({ path: sSafe, animations: 'disabled' });
+  const pSafe = assertPngScreenshot(sSafe, 1920, 1080);
   checks.push({
     artifact: ARTIFACTS.rheostat,
     artifactSha256: sha256File(resolve(ARTIFACTS.rheostat)),
@@ -145,7 +228,8 @@ try {
     viewport: '1920x1080',
     domWatermarkHidden: true,
     nativeAttributionCarrier: 'Ceramic_Core 左右裸露白瓷肩部釉下印记 (safe 档 810p)',
-    screenshotSha256: sha256File(sSafe),
+    screenshotBytes: pSafe.bytes,
+    screenshotSha256: pSafe.sha256,
     status: 'VERIFIED',
   });
 
@@ -156,15 +240,18 @@ try {
   await page.addStyleTag({ content: HIDE_CSS });
   await page.waitForTimeout(150);
   const s4 = resolve(SHOTS_OUT, '04-dc-motor-3d-default-no-dom-wm.png');
+  await assertDomWatermarkHidden(page, 'dc-motor-3d-default');
   await page.screenshot({ path: s4, animations: 'disabled' });
+  const p4 = assertPngScreenshot(s4, 1920, 1080);
   checks.push({
     artifact: ARTIFACTS.dcMotor,
     artifactSha256: sha256File(resolve(ARTIFACTS.dcMotor)),
     mode: '3D 直流电动机 (默认视角)',
     viewport: '1920x1080',
     domWatermarkHidden: true,
-    nativeAttributionCarrier: 'PowerSupply_Housing 正面一体化金属铭牌 (PowerSupply_Housing_Mat)',
-    screenshotSha256: sha256File(s4),
+    nativeAttributionCarrier: 'PowerSupply_Housing 正面一体化金属铭牌 (Albedo + ORM 双通道激光蚀刻 + 8x8 DCT 频域盲水印)',
+    screenshotBytes: p4.bytes,
+    screenshotSha256: p4.sha256,
     status: 'VERIFIED',
   });
 
@@ -177,15 +264,25 @@ try {
   await page.addStyleTag({ content: HIDE_CSS });
   await page.waitForTimeout(150);
   const s5 = resolve(SHOTS_OUT, '05-joule-2d-default-no-dom-wm.png');
+  await assertDomWatermarkHidden(page, 'joule-2d-default');
+  const jouleStampProbe = await probe2DCanvasStampContrast(
+    page,
+    '[data-testid="joule-drude-canvas"]',
+    { x0: 0.01, y0: 0.55, x1: 0.25, y1: 0.92 },
+    'joule-2d-default',
+  );
   await page.screenshot({ path: s5, animations: 'disabled' });
+  const p5 = assertPngScreenshot(s5, 1920, 1080);
   checks.push({
     artifact: ARTIFACTS.joule,
     artifactSha256: sha256File(resolve(ARTIFACTS.joule)),
     mode: '2D 焦耳定律 (默认视角)',
     viewport: '1920x1080',
     domWatermarkHidden: true,
-    nativeAttributionCarrier: 'JouleDrudeCanvas 底部金属导体壁激光蚀刻钢印 (sciman逸居 · 广州番禺王耀强)',
-    screenshotSha256: sha256File(s5),
+    nativeAttributionCarrier: 'JouleDrudeCanvas 底部金属导体壁预烘焙透明 PNG 激光钢印 (joule-wall-stamp.png，抗文本替换)',
+    visualProbe: jouleStampProbe,
+    screenshotBytes: p5.bytes,
+    screenshotSha256: p5.sha256,
     status: 'VERIFIED',
   });
 
@@ -195,6 +292,7 @@ try {
   await page.waitForTimeout(200);
   const s6 = resolve(SHOTS_OUT, '06-catalog-index.png');
   await page.screenshot({ path: s6, animations: 'disabled' });
+  const p6 = assertPngScreenshot(s6, 1920, 1080);
   checks.push({
     artifact: ARTIFACTS.catalog,
     artifactSha256: sha256File(resolve(ARTIFACTS.catalog)),
@@ -202,7 +300,8 @@ try {
     viewport: '1920x1080',
     domWatermarkHidden: false,
     nativeAttributionCarrier: '页面页脚作者与双层许可栏 + 随包 LICENSE.txt / CONTENT_LICENSE.md / THIRD_PARTY_NOTICES.md',
-    screenshotSha256: sha256File(s6),
+    screenshotBytes: p6.bytes,
+    screenshotSha256: p6.sha256,
     status: 'VERIFIED',
   });
 
@@ -222,7 +321,9 @@ try {
   await frameMotor.addStyleTag({ content: HIDE_CSS });
   await page720.waitForTimeout(600);
   const s720Motor = resolve(SHOTS_OUT, '08-catalog-embed-720p-motor-no-dom-wm.png');
+  await assertDomWatermarkHidden(frameMotor, 'catalog-embed-720p-motor');
   await page720.screenshot({ path: s720Motor, animations: 'disabled' });
+  const p720 = assertPngScreenshot(s720Motor, 1280, 720);
   checks.push({
     artifact: ARTIFACTS.dcMotor,
     artifactSha256: sha256File(resolve(ARTIFACTS.dcMotor)),
@@ -230,7 +331,8 @@ try {
     viewport: '1280x720',
     domWatermarkHidden: true,
     nativeAttributionCarrier: 'PowerSupply_Housing 正面一体化金属铭牌 (720p 内嵌小窗)',
-    screenshotSha256: sha256File(s720Motor),
+    screenshotBytes: p720.bytes,
+    screenshotSha256: p720.sha256,
     status: 'VERIFIED',
   });
   assertClean720();

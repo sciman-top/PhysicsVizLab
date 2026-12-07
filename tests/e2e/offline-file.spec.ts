@@ -115,7 +115,10 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     const rawJoule = readFileSync(ARTIFACT_JOULE, 'utf8');
     expect(rawJoule).not.toContain('WebGLRenderer');
     expect(rawJoule).not.toContain('Rheostat_GLB');
+    // Pre-baked 2D laser-etched PNG stamp is inlined as Base64 pixels (resistant to HTML text find/replace)
+    expect(rawJoule).toContain('data:image/png;base64,');
   }
+  expect(readFileSync(ARTIFACT_RHEOSTAT, 'utf8')).toContain('data:image/png;base64,');
   expect(readFileSync(ARTIFACT_MOTOR, 'utf8')).not.toMatch(/=\s*["']https?:\/\//i);
 
   // Static HTML attribution & complete bundled license checks across all three standalone deliverables (ADR-051)
@@ -127,9 +130,12 @@ test('three standalone offline HTML deliverables run from file:// with zero exte
     const raw = readFileSync(artifactPath, 'utf8');
     expect(raw).toContain(`<title>${expectedTitle}</title>`);
     expect(raw).toContain('<meta name="author" content="广州番禺王耀强 (sciman逸居)" />');
+    expect(raw).toContain('Author: 广州番禺王耀强 (sciman逸居 / sciman-top)');
     expect(raw).toContain('id="pvl-license-bundle"');
     expect(raw).toContain('Permission is hereby granted, free of charge');
     expect(raw).toContain('CC BY-NC-SA 4.0');
+    expect(raw).toContain('CC-BY-NC-SA-4.0');
+    expect(raw).toContain('https://creativecommons.org/licenses/by-nc-sa/4.0/');
     expect(raw).toContain('THIRD-PARTY NOTICES');
   }
 

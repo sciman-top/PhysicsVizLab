@@ -12,9 +12,11 @@ anchored to `src/domain/` physics truth):
          --trajectory _external/cinema/rheostat-trajectory.json \
          --engine EEVEE
   3. Encode classroom-ready H.264 MP4 (~3 Mbps, zero playback bottleneck on any
-     classroom interactive display):
+     classroom interactive display) with static author/license metadata:
        ffmpeg -y -framerate 24 -i _external/cinema/frames/frame_%04d.png \
          -c:v libx264 -pix_fmt yuv420p -crf 18 -movflags +faststart \
+         -metadata artist="广州番禺王耀强 (sciman逸居)" \
+         -metadata copyright="© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0" \
          _external/cinema/rheostat-cinema.mp4
 """
 
@@ -32,6 +34,10 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from pbr_materials import create_principled_material  # noqa: E402
+
+ATTRIBUTION = json.loads(
+    (SCRIPT_DIR.parents[1] / "src" / "design" / "attribution.json").read_text(encoding="utf-8")
+)
 
 
 def parse_args() -> argparse.Namespace:
@@ -81,6 +87,10 @@ def setup_studio_scene(bpy, spec: dict, engine: str, samples: int, out_dir: Path
     scene.render.fps = int(spec["fps"])
     scene.render.image_settings.file_format = "PNG"
     scene.render.filepath = str(out_dir / "frame_")
+    # Embed non-visual author/copyright metadata inside rendered PNG chunks without burning pixels
+    scene.render.use_stamp = False
+    scene.render.use_stamp_note = True
+    scene.render.stamp_note_text = ATTRIBUTION["licenses"]["assetCopyright"]
     scene.frame_start = 1
     scene.frame_end = int(spec["frameCount"])
 

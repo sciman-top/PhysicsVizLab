@@ -36,7 +36,14 @@ import {
   setNormalizedProgress,
   sha256,
 } from '../storyboard/runtime.mjs';
-import { assertColourTags, COLOUR_MATRIX, COLOUR_RANGE, colourArgs, deterministicEncodeArgs } from '../storyboard/lib/colour.mjs';
+import {
+  assertColourTags,
+  COLOUR_MATRIX,
+  COLOUR_RANGE,
+  colourArgs,
+  deterministicEncodeArgs,
+  deterministicMetadataArgs,
+} from '../storyboard/lib/colour.mjs';
 import { assertMotionExpectations, frameStats } from '../storyboard/lib/frame-stats.mjs';
 import { assertPictureBandMotion, identicalRunLengths, pictureBandHashes } from '../storyboard/lib/motion.mjs';
 import { probeVideo, run } from '../storyboard/lib/subprocess.mjs';
@@ -238,6 +245,7 @@ async function exportScene(browser, baseUrl, scene) {
     // Pinned threading + bitexact, or the approval SHA256 stops being a
     // function of the picture (see deterministicEncodeArgs).
     ...deterministicEncodeArgs(),
+    ...deterministicMetadataArgs(`PhysicsVizLab — ${sceneSpec.label || scene}`),
     ...(mediaProfile.faststart ? ['-movflags', '+faststart'] : []),
     video,
   ], { timeoutMs: 10 * 60_000 });

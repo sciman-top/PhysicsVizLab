@@ -14,6 +14,7 @@ const LIB_DIR = join(ROOT, 'assets', 'library');
 const BLEND_PATH = join(LIB_DIR, 'lab_kit.blend');
 const CATS_PATH = join(LIB_DIR, 'blender_assets.cats.txt');
 const SOURCE_PATH = join(LIB_DIR, 'lab_kit.source.json');
+const ATTRIBUTION = JSON.parse(readFileSync(join(ROOT, 'src', 'design', 'attribution.json'), 'utf-8'));
 
 const NUMERIC_MATERIAL_FIELDS = [
   'metallic',
@@ -53,6 +54,22 @@ if (errors.length === 0) {
     errors.push(
       `SHA-256 mismatch for lab_kit.blend: manifest=${source.blendSha256}, actual=${actualSha}`,
     );
+  }
+
+  // Attribution & dual-license contract audit (ADR-051 / ADR-053)
+  if (source.license !== ATTRIBUTION.licenses.content.name) {
+    errors.push(`lab_kit.source.json license="${source.license}" does not match "${ATTRIBUTION.licenses.content.name}"`);
+  }
+  const copyrightText = String(source.copyright ?? '');
+  const missingCopyrightTokens = ATTRIBUTION.licenses.requiredAssetCopyrightTokens.filter(
+    (token) => !copyrightText.includes(token),
+  );
+  if (missingCopyrightTokens.length > 0) {
+    errors.push(`lab_kit.source.json copyright missing required token(s): ${missingCopyrightTokens.join(', ')}`);
+  }
+  const authorText = String(source.author ?? '');
+  if (!authorText.includes(ATTRIBUTION.author.legalName) || !authorText.includes(ATTRIBUTION.author.brandName)) {
+    errors.push(`lab_kit.source.json author="${authorText}" must identify ${ATTRIBUTION.author.metaAuthor}`);
   }
 
   for (const [catName, catMeta] of Object.entries(source.catalogs ?? {})) {

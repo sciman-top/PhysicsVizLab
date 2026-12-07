@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import jouleWallStampUrl from '../../assets/nameplates/joule-wall-stamp.png';
 import { scaleFrameDelta } from '../domain/dynamics';
 import {
   DRUDE_ELECTRON_RADIUS,
@@ -12,6 +13,20 @@ import {
 } from '../domain/joule-drude';
 import { COLORS, canvasFont, canvasMathFont, drudeIonPalette, rgba } from '../design/tokens';
 import { bindPageVisibilityPause, computeCappedPixelRatio } from './qualityGovernor';
+
+let cachedJouleStampImg: HTMLImageElement | null = null;
+function getJouleWallStampImage(onReady?: () => void): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  if (!cachedJouleStampImg) {
+    const img = new Image();
+    img.src = jouleWallStampUrl;
+    cachedJouleStampImg = img;
+  }
+  if (!cachedJouleStampImg.complete && onReady) {
+    cachedJouleStampImg.addEventListener('load', onReady, { once: true });
+  }
+  return cachedJouleStampImg;
+}
 
 type Props = {
   currentA: number;
@@ -609,21 +624,20 @@ function drawWorld(
     context.restore();
   }
 
-  // Pass 7: Diegetic engraved maker stamp on the bottom-left machined conductor wall.
-  // Painted directly into the 2D frame buffer every tick opposite the bottom-right corner
-  // watermark so hiding DOM chrome leaves a legible in-canvas author mark (ADR-051).
-  const stampLabel = 'sciman逸居 · 广州番禺王耀强';
-  const stampY = bottomWallY + DRUDE_WALL_HEIGHT * 0.50;
-  context.save();
-  context.font = canvasFont(17, 800);
-  context.textAlign = 'left';
-  context.textBaseline = 'middle';
-  // Laser-etched dark steel lettering with subtle silver lower bevel highlight on bright metal wall
-  context.fillStyle = 'rgba(241, 245, 249, 0.72)';
-  context.fillText(stampLabel, 28, stampY + 1.2);
-  context.fillStyle = 'rgba(15, 23, 42, 0.90)';
-  context.fillText(stampLabel, 28, stampY);
-  context.restore();
+  // Pass 7: Pre-baked diegetic laser-etched steel maker stamp on the bottom-left conductor wall.
+  // Imported as a version-controlled RGBA PNG (`assets/nameplates/joule-wall-stamp.png`) and
+  // inlined into the standalone HTML as Base64 pixels rather than plain-text `fillText`, so
+  // hiding DOM chrome or running HTML text find-and-replace cannot erase it (ADR-051).
+  const stampImg = getJouleWallStampImage();
+  if (stampImg && stampImg.complete && stampImg.naturalWidth > 0) {
+    const stampH = Math.min(DRUDE_WALL_HEIGHT * 0.84, 34);
+    const stampW = stampH * (stampImg.naturalWidth / stampImg.naturalHeight);
+    const stampX = 24;
+    const stampY = bottomWallY + (DRUDE_WALL_HEIGHT - stampH) * 0.5;
+    context.save();
+    context.drawImage(stampImg, stampX, stampY, stampW, stampH);
+    context.restore();
+  }
 }
 
 export function JouleDrudeCanvas({
@@ -707,6 +721,9 @@ export function JouleDrudeCanvas({
       syncBackingSize();
       drawWorld(context, world, paramsRef.current.showTracer, spriteCacheRef, staticAssets);
     };
+    getJouleWallStampImage(() => {
+      if (!disposed) renderNow();
+    });
 
     const tick = (now: number) => {
       rafId = 0;

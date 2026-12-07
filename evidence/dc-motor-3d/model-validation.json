@@ -1,9 +1,9 @@
 {
   "status": "PASSED",
   "glb": "assets/models/candidates/dc-motor-3d/dc-motor.glb",
-  "glbBytes": 373384,
-  "glbSha256": "fcae59ca43fb2e66555f5adb3ca76cfb4dd10a0fd191815bb3def63b701c2bb4",
-  "sourceSha256": "f5b085598f831cf55ed8ba48fde8b6aeb9123d334a1fee9ab8d545b227dfa00f",
+  "glbBytes": 464124,
+  "glbSha256": "cc766977e207ef2b0708f629bcc0449cbe3e5c8b0b80dd1726335108e4f4ec59",
+  "sourceSha256": "87f422806ff740ec48caa2da7777654d82b35e27cb50ef279a6e1a88ed16faef",
   "gltfValidator": {
     "errors": 0,
     "warnings": 0
@@ -13,7 +13,7 @@
     "primitives": 28,
     "uvPrimitives": 28,
     "materials": 14,
-    "textures": 1
+    "textures": 2
   },
   "clearances": {
     "coilMaxRadius": 0.9439,
@@ -42,10 +42,29 @@
         "sourcePng": "assets/nameplates/dc-motor-power-front.png",
         "nodePresent": true,
         "boundOnPrimitive": true,
-        "imageBytes": 34452,
-        "embeddedSha256": "6024f5d5791e193f07cb43193dd1f8bea089f08c90aed35a19fec65be41fdee2",
-        "expectedSha256": "6024f5d5791e193f07cb43193dd1f8bea089f08c90aed35a19fec65be41fdee2",
-        "shaMatch": true
+        "imageBytes": 102348,
+        "embeddedSha256": "6b744849719f07b4e77f3ae2604626c3956dba3e9f8a908ddce2e0c63a8a767a",
+        "expectedSha256": "6b744849719f07b4e77f3ae2604626c3956dba3e9f8a908ddce2e0c63a8a767a",
+        "shaMatch": true,
+        "blindWatermark": {
+          "passed": true,
+          "payload": "PVL-WYQ-SCMN",
+          "confidence": 0.994
+        },
+        "ormDualChannel": {
+          "passed": true,
+          "width": 1024,
+          "height": 384,
+          "minRough": 53,
+          "maxRough": 168,
+          "roughSpan": 115,
+          "minMetal": 46,
+          "maxMetal": 184,
+          "metalSpan": 138,
+          "etchedPixels": 28101,
+          "etchedRatio": 0.1677
+        },
+        "ormOk": true
       }
     ]
   },

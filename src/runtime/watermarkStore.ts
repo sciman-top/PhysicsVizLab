@@ -1,3 +1,5 @@
+import { AUTHOR_WATERMARK_LINES } from '../design/attribution';
+
 /**
  * Watermark visibility as a tiny external store.
  *
@@ -6,15 +8,11 @@
  * `useSyncExternalStore` keeps every subscriber on one value without adding a
  * state library — the project deliberately keeps dependencies at three.
  *
- * The three lines are user-authored content. docs/01 is explicit: the third line
- * keeps the author's original quote glyphs and **no agent may rewrite these
- * lines**. Treat `WATERMARK_LINES` as an opaque literal.
+ * The three lines are user-authored content sourced from `src/design/attribution.json`.
+ * docs/01 is explicit: the third line keeps the author's original quote glyphs
+ * and **no agent may rewrite these lines**. Treat `WATERMARK_LINES` as an opaque literal.
  */
-export const WATERMARK_LINES = [
-  '广州番禺王耀强',
-  '公众号:sciman逸居',
-  '初中物理教研”Q群:323728546',
-] as const;
+export const WATERMARK_LINES = AUTHOR_WATERMARK_LINES;
 
 const STORAGE_KEY = 'physicsvizlab.watermark.visible';
 

@@ -18,6 +18,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SCHEMA_PATH = join(ROOT, 'schemas', 'scene.schema.json');
+const ATTRIBUTION = JSON.parse(readFileSync(join(ROOT, 'src', 'design', 'attribution.json'), 'utf-8'));
 
 const TOPIC_META = {
   electricity: {
@@ -143,7 +144,7 @@ function buildSceneManifest(opts, meta) {
       `调节 ${meta.defaultInput.label} 时，画面的核心物理机制发生了什么变化？`,
       '在零输入或临界点位置，现象为什么会出现特征转折？',
     ],
-    license: 'Project-authored scene contract',
+    license: `${ATTRIBUTION.licenses.content.name} (see CONTENT_LICENSE.md)`,
     version: '0.1.0',
     catalog: {
       topic: opts.topic,
@@ -186,6 +187,11 @@ function buildPedagogicalBrief(opts, meta) {
 3. **降噪分层**：非焦点背景压至 15%–40%，突出主因果链；
 4. **隐形量叠加**：矢量、光路、场线或热色带与实物坐标严格同源；
 5. **认知停顿**：关键变化后保留 \`0.6–1.2 s\` 稳定读数与观察窗口。
+
+## 5. 双层作者署名与资产元数据（ADR-051 必检）
+- **第一层（外挂角标与元信息）**：独立离线单课接入 \`LessonNotesModal\`、\`WATERMARK_LINES\`（单一真源 \`src/design/attribution.json\`）及随包 \`#pvl-license-bundle\`。
+- **第二层（画面内原生落款）**：3D 课须在必需主体材质上烘焙 \`assets/nameplates/\` 原生铭牌并在校验器断言 \`asset.copyright\` 与源图 SHA-256；2D 课须在主画布帧缓冲与角标异侧绘制 \`CANVAS_ATTRIBUTION_STAMP\`。
+- **验收回执**：交付前须将本课纳入 \`tools/media/verify-attribution.mjs\` 隐藏 DOM 角标后的 1080p 截图核验。
 `;
 }
 
@@ -391,7 +397,7 @@ def main() -> None:
         filepath=str(GLB_PATH),
         export_format="GLB",
         export_yup=True,
-        export_copyright="PhysicsVizLab (CC BY-NC-SA 4.0)",
+        export_copyright=${JSON.stringify(ATTRIBUTION.licenses.assetCopyright)},
     )
     print(f"[${opts.slug}] Exported {GLB_PATH}")
 

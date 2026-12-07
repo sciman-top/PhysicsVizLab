@@ -5,10 +5,11 @@
   "unitScale": "1 unit = 1 meter",
   "materialsRegistry": "src/design/physicalMaterials.json",
   "license": "CC BY-NC-SA 4.0",
-  "copyright": "PhysicsVizLab",
+  "copyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+  "author": "广州番禺王耀强 (sciman逸居)",
   "blendFile": "assets/library/lab_kit.blend",
-  "blendSha256": "b44a347f1f53015da73c21dc4d573effe8d707a7dadd1e4400fe5cf9dc47e371",
-  "blendSizeBytes": 2169514,
+  "blendSha256": "0ef08f9fd98818ec5f24cad38191c02af9784d8dfcd7069cd3514acb2ded1d7f",
+  "blendSizeBytes": 2172097,
   "catalogFile": "assets/library/blender_assets.cats.txt",
   "catalogs": {
     "Materials": {

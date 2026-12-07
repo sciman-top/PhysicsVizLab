@@ -37,7 +37,7 @@
     "手动换接与自动换向在教学操作上有什么区别？"
   ],
   "references": ["references/legacy/直流电动机原理演示.html"],
-  "license": "Project-authored migration; legacy HTML is a read-only user reference",
+  "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md); legacy HTML under references/ is read-only and not redistributable",
   "version": "0.1.0",
   "catalog": {
     "topic": "electricity",

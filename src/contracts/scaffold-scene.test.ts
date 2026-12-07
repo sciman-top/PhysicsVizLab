@@ -67,12 +67,20 @@ describe('tools/scaffold-scene.mjs contract', () => {
       const validate = ajv.compile(SCHEMA);
       expect(validate(manifest)).toBe(true);
       expect(manifest.catalog.renderEngine).toBe('3d');
+      expect(manifest.license).toContain('CC BY-NC-SA 4.0');
+
+      const briefText = readFileSync(briefPath, 'utf-8');
+      expect(briefText).toContain('ADR-051');
+      expect(briefText).toContain('src/design/attribution.json');
 
       const blenderCode = readFileSync(blenderPath, 'utf-8');
       expect(blenderCode).toContain('from pbr_materials import create_principled_material');
       expect(blenderCode).toContain('lab_kit.blend');
       expect(blenderCode).toContain('make_paths_relative');
       expect(blenderCode).toContain('"AgX"');
+      expect(blenderCode).toContain('王耀强');
+      expect(blenderCode).toContain('sciman逸居');
+      expect(blenderCode).toContain('CC BY-NC-SA 4.0');
 
       // Second run without --force must fail closed
       expect(() => execFileSync(process.execPath, args, { stdio: 'pipe' })).toThrow();

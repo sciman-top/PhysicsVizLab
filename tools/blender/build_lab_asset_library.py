@@ -42,6 +42,8 @@ LIB_DIR = ROOT / "assets" / "library"
 BLEND_PATH = LIB_DIR / "lab_kit.blend"
 CATS_PATH = LIB_DIR / "blender_assets.cats.txt"
 SOURCE_PATH = LIB_DIR / "lab_kit.source.json"
+ATTRIBUTION_PATH = ROOT / "src" / "design" / "attribution.json"
+ATTRIBUTION = json.loads(ATTRIBUTION_PATH.read_text(encoding="utf-8"))
 
 # Deterministic Blender Asset Catalog UUIDs (RFC 4122 v4-formatted stable IDs)
 CATALOGS = {
@@ -223,8 +225,9 @@ def mark_asset(id_block, catalog_key: str, description: str, tags: list[str]) ->
     asset_data = id_block.asset_data
     asset_data.catalog_id = CATALOGS[catalog_key][0]
     asset_data.description = description
-    asset_data.author = "PhysicsVizLab"
-    asset_data.license = "CC BY-NC-SA 4.0"
+    asset_data.author = ATTRIBUTION["author"]["metaAuthor"]
+    asset_data.copyright = ATTRIBUTION["licenses"]["assetCopyright"]
+    asset_data.license = ATTRIBUTION["licenses"]["content"]["name"]
     for tag in tags:
         asset_data.tags.new(tag, skip_if_exists=True)
 
@@ -651,8 +654,9 @@ def main() -> None:
         "blenderVersion": bpy.app.version_string,
         "unitScale": "1 unit = 1 meter",
         "materialsRegistry": "src/design/physicalMaterials.json",
-        "license": "CC BY-NC-SA 4.0",
-        "copyright": "PhysicsVizLab",
+        "license": ATTRIBUTION["licenses"]["content"]["name"],
+        "copyright": ATTRIBUTION["licenses"]["assetCopyright"],
+        "author": ATTRIBUTION["author"]["metaAuthor"],
         "blendFile": "assets/library/lab_kit.blend",
         "blendSha256": blend_sha256,
         "blendSizeBytes": BLEND_PATH.stat().st_size,

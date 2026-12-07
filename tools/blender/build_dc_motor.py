@@ -153,6 +153,7 @@ def make_material(
     coat: float = 0.0,
     coat_roughness: float = 0.15,
     image_tex: bpy.types.Image | None = None,
+    mr_image: bpy.types.Image | None = None,
 ) -> bpy.types.Material:
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
@@ -181,6 +182,14 @@ def make_material(
         tex_node = nt.nodes.new("ShaderNodeTexImage")
         tex_node.image = image_tex
         nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Base Color"])
+
+    if mr_image is not None:
+        mr_node = nt.nodes.new("ShaderNodeTexImage")
+        mr_node.image = mr_image
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(mr_node.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+        nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
 
     return mat
 
@@ -749,21 +758,27 @@ def build_dc_motor() -> None:
     # Fail-closed: load version-controlled front-panel texture containing the
     # integrated maker nameplate directly on `PowerSupply_Housing` (primary mesh).
     power_front_png = ROOT / "assets" / "nameplates" / "dc-motor-power-front.png"
-    if not power_front_png.exists():
+    power_front_orm_png = ROOT / "assets" / "nameplates" / "dc-motor-power-front-orm.png"
+    if not power_front_png.exists() or not power_front_orm_png.exists():
         raise FileNotFoundError(
-            f"Missing required DC motor power-panel texture: {power_front_png}. "
+            f"Missing required DC motor power-panel texture(s): {power_front_png}, {power_front_orm_png}. "
             "Run `python tools/models/render-nameplates.py` first."
         )
     power_front_img = bpy.data.images.load(str(power_front_png))
     power_front_img.name = "DC_Motor_PowerFront_Nameplate"
     power_front_img.colorspace_settings.name = "sRGB"
     power_front_img.pack()
+    power_front_orm_img = bpy.data.images.load(str(power_front_orm_png))
+    power_front_orm_img.name = "DC_Motor_PowerFront_ORM"
+    power_front_orm_img.colorspace_settings.name = "Non-Color"
+    power_front_orm_img.pack()
     mat_power_housing = make_material(
         "PowerSupply_Housing_Mat",
         "#ffffff",
         metallic=0.45,
         roughness=0.34,
         image_tex=power_front_img,
+        mr_image=power_front_orm_img,
     )
 
     bm_pwr = bmesh.new()
@@ -816,6 +831,8 @@ def build_dc_motor() -> None:
     # -----------------------------------------------------------------------
     # Export .blend, .glb and single-source JSON contract
     # -----------------------------------------------------------------------
+    attribution = json.loads((ROOT / "src" / "design" / "attribution.json").read_text(encoding="utf-8"))
+    asset_copyright = attribution["licenses"]["assetCopyright"]
     bpy.ops.wm.save_as_mainfile(filepath=str(BLEND_PATH))
     bpy.ops.export_scene.gltf(
         filepath=str(GLB_PATH),
@@ -827,16 +844,19 @@ def build_dc_motor() -> None:
         export_normals=True,
         export_materials="EXPORT",
         export_image_format="AUTO",
-        export_copyright="© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+        export_copyright=asset_copyright,
     )
 
     brush_term_x = BRUSH_HOLDER_OUTER_X + 0.34
     source_manifest = {
         "schemaVersion": "1.0",
         "sceneId": "electricity.dc-motor",
-        "copyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+        "copyright": asset_copyright,
         "attributionMaterials": ["PowerSupply_Housing_Mat"],
-        "nameplateSources": ["assets/nameplates/dc-motor-power-front.png"],
+        "nameplateSources": [
+            "assets/nameplates/dc-motor-power-front.png",
+            "assets/nameplates/dc-motor-power-front-orm.png",
+        ],
         "glb": "assets/models/candidates/dc-motor-3d/dc-motor.glb",
         "blend": "assets/models/candidates/dc-motor-3d/dc-motor.blend",
         "blenderVersion": ".".join(str(x) for x in bpy.app.version),

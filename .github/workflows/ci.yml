@@ -48,6 +48,12 @@ jobs:
       - name: Validate V3 rheostat GLB asset & geometry bounds
         run: pnpm validate:model:v3
 
+      - name: Validate 3D DC motor GLB asset, clearance & attribution bindings
+        run: pnpm validate:model:dc-motor
+
+      - name: Validate Blender laboratory asset library & attribution metadata
+        run: pnpm validate:lab-library
+
       - name: Build multi-file web bundle
         run: pnpm build
 

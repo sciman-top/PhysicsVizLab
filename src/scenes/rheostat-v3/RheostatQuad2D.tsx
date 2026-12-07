@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { canvasFont } from '../../design/tokens';
+import quadCenterPlaqueUrl from '../../../assets/nameplates/quad-center-plaque.png';
 import { stepThermalRelaxation } from '../../domain/dynamics';
 import { evaluateRheostatBulbCircuit } from '../../domain/rheostat-circuit';
 import {
@@ -20,6 +20,20 @@ import {
 } from './legacyAdapter';
 
 export type QuadVariant = 'equiv' | 'quad';
+
+let cachedQuadPlaqueImg: HTMLImageElement | null = null;
+function getQuadCenterPlaqueImage(onReady?: () => void): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  if (!cachedQuadPlaqueImg) {
+    const img = new Image();
+    img.src = quadCenterPlaqueUrl;
+    cachedQuadPlaqueImg = img;
+  }
+  if (!cachedQuadPlaqueImg.complete && onReady) {
+    cachedQuadPlaqueImg.addEventListener('load', onReady, { once: true });
+  }
+  return cachedQuadPlaqueImg;
+}
 
 type Props = {
   variant: QuadVariant;
@@ -529,7 +543,7 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
     const displayed = displayedBrightnessRef.current;
 
     const pad = 12;
-    const gap = 12;
+    const gap = 20;
     const cellW = (cssW - pad * 2 - gap) / 2;
     const cellH = (cssH - pad * 2 - gap) / 2;
     const rects: PanelHitRect[] = [];
@@ -543,20 +557,19 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
       rects.push(hr);
     }
 
-    // Native in-canvas maker stamp on bottom-left panel margin (opposite bottom-right corner
-    // watermark; keeps 2D equiv/quad views attributed even if DOM overlay is hidden, ADR-051).
-    ctx.save();
-    const stampFontSize = Math.max(12, Math.min(15, Math.round(cssH * 0.017)));
-    ctx.font = canvasFont(stampFontSize, 700);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'bottom';
-    const stampX = pad + 18;
-    const stampY = cssH - pad - 10;
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
-    ctx.fillText('sciman逸居 · 广州番禺王耀强', stampX + 1, stampY + 1);
-    ctx.fillStyle = 'rgba(203, 213, 225, 0.80)';
-    ctx.fillText('sciman逸居 · 广州番禺王耀强', stampX, stampY);
-    ctx.restore();
+    // Pre-baked anodized center cross-junction maker plaque (`assets/nameplates/quad-center-plaque.png`).
+    // Placed along the central 2x2 divider so neither DOM hiding, HTML text replacement,
+    // nor edge cropping can remove attribution without cutting the 2x2 comparison apart (ADR-051).
+    const plaqueImg = getQuadCenterPlaqueImage();
+    if (plaqueImg && plaqueImg.complete && plaqueImg.naturalWidth > 0) {
+      const plaqueH = Math.max(22, Math.min(28, Math.round(cssH * 0.029)));
+      const plaqueW = Math.round(plaqueH * (plaqueImg.naturalWidth / plaqueImg.naturalHeight));
+      const plaqueX = Math.round((cssW - plaqueW) / 2);
+      const plaqueY = Math.round((cssH - plaqueH) / 2);
+      ctx.save();
+      ctx.drawImage(plaqueImg, plaqueX, plaqueY, plaqueW, plaqueH);
+      ctx.restore();
+    }
 
     hitRectsRef.current = rects;
   }, [computeTargets]);
@@ -570,6 +583,7 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
       // Snap immediately on mount or variant switch so initial frame is steady-state exact
       variantRef.current = variant;
       displayedBrightnessRef.current = [...targets];
+      getQuadCenterPlaqueImage(() => drawAll());
       drawAll();
       return;
     }

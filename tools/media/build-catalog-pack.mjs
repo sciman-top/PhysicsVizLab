@@ -15,6 +15,13 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { COLLECTION_DIR as PACK_DIR, discoverScenes } from './discover-scenes.mjs';
 
+const ATTRIBUTION = JSON.parse(readFileSync('src/design/attribution.json', 'utf-8'));
+const escapeHtmlAttr = (value) => value
+  .replaceAll('&', '&amp;')
+  .replaceAll('"', '&quot;')
+  .replaceAll('<', '&lt;')
+  .replaceAll('>', '&gt;');
+
 function computeSourceInputsDigest() {
   const roots = [
     'src',
@@ -62,9 +69,9 @@ function renderCatalogHtml(items) {
   <meta name="force-rendering" content="webkit" />
   <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="author" content="广州番禺王耀强 (sciman逸居)" />
-  <meta name="copyright" content="© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · Code: MIT / Content &amp; 3D Assets: CC BY-NC-SA 4.0" />
-  <meta name="license" content="Code: MIT; Educational Animation Content &amp; 3D Assets: CC BY-NC-SA 4.0" />
+  <meta name="author" content="${escapeHtmlAttr(ATTRIBUTION.author.metaAuthor)}" />
+  <meta name="copyright" content="${escapeHtmlAttr(ATTRIBUTION.licenses.metaCopyright)}" />
+  <meta name="license" content="${escapeHtmlAttr(ATTRIBUTION.licenses.dualSummary)}" />
   <title>PhysicsVizLab 初中物理动画合集</title>
   <style>
     :root {
@@ -151,8 +158,8 @@ function renderCatalogHtml(items) {
       </div>
       <div id="grid" class="grid" aria-live="polite"></div>
       <footer class="catalog-footer" aria-label="作者与许可信息">
-        <span>作者：广州番禺王耀强 · 公众号：sciman逸居 · 初中物理教研”Q群:323728546</span>
-        <span>许可：代码 MIT / 原创 3D 资产与教学动画内容 CC BY-NC-SA 4.0（非商业教学免费使用，推荐保留画面署名）</span>
+        <span>作者：${ATTRIBUTION.author.displayName} · 公众号：${ATTRIBUTION.author.wechatOfficialAccount} · ${ATTRIBUTION.author.qqGroup}</span>
+        <span>许可：代码 ${ATTRIBUTION.licenses.code.spdx} / 原创 3D 资产与教学动画内容 ${ATTRIBUTION.licenses.content.name}（非商业教学免费使用，推荐保留画面署名）</span>
       </footer>
     </main>
 
@@ -349,7 +356,7 @@ function main() {
     console.error('[CATALOG] self-check failed: catalog index.html contains external http(s) URL.');
     process.exit(1);
   }
-  for (const snippet of ['<meta name="author"', '广州番禺王耀强', 'sciman逸居', 'CC BY-NC-SA 4.0']) {
+  for (const snippet of ['<meta name="author"', ATTRIBUTION.author.displayName, ATTRIBUTION.author.brandName, ATTRIBUTION.licenses.content.name]) {
     if (!indexHtml.includes(snippet)) {
       console.error(`[CATALOG] self-check failed: missing required attribution snippet "${snippet}".`);
       process.exit(1);

@@ -26,10 +26,16 @@ import {
   loadAndValidateGlb,
   sha256Hex,
 } from './lib/glb-audit.mjs';
+import {
+  extractBlindWatermarkFromPng,
+  FORENSIC_PAYLOAD,
+  inspectOrmEtchingChannel,
+} from './lib/blind-watermark.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const SOURCE_PATH = resolve(ROOT, 'assets/models/candidates/rheostat-v3/rheostat-v3.source.json');
 const OUTPUT_PATH = resolve(ROOT, 'evidence/T12/v3-model-validation.json');
+const ATTRIBUTION = JSON.parse(readFileSync(resolve(ROOT, 'src/design/attribution.json'), 'utf8'));
 
 const sourceBytes = readFileSync(SOURCE_PATH);
 const sourceSha256 = sha256Hex(sourceBytes);
@@ -216,21 +222,23 @@ if (!uvTexOk) {
 // byte-exact SHA-256 match against committed source PNGs in `assets/nameplates/`,
 // so unreferenced/idle materials or swapped blank textures cannot pass.
 const assetCopyright = doc.getRoot().getAsset().copyright ?? '';
-const requiredCopyrightTokens = ['王耀强', 'sciman逸居', 'CC BY-NC-SA 4.0'];
+const requiredCopyrightTokens = ATTRIBUTION.licenses.requiredAssetCopyrightTokens;
 const missingCopyrightTokens = requiredCopyrightTokens.filter((t) => !assetCopyright.includes(t));
 const expectedNodeBindings = [
   {
     nodeName: source.stableNodeNames.ceramic,
     materialName: 'Ceramic_Glaze_PBR',
     sourcePng: 'assets/nameplates/rheostat-v3-ceramic-albedo.png',
+    ormRegion: { x0: 0.04, y0: 0.41, x1: 0.14, y1: 0.56, etchedRoughMin: 100, minRoughSpan: 55, minEtchedPixels: 200 },
   },
   {
     nodeName: source.stableNodeNames.sliderNameplate ?? 'Slider_Nameplate',
     materialName: 'Nameplate_Aluminum',
     sourcePng: 'assets/nameplates/rheostat-v3-nameplate.png',
+    ormRegion: null,
   },
 ];
-const bindingAudit = expectedNodeBindings.map(({ nodeName, materialName, sourcePng }) => {
+const bindingAudit = expectedNodeBindings.map(({ nodeName, materialName, sourcePng, ormRegion }) => {
   const node = nodesByName.get(nodeName);
   const mesh = node?.getMesh() ?? null;
   const prims = mesh ? mesh.listPrimitives() : [];
@@ -240,6 +248,17 @@ const bindingAudit = expectedNodeBindings.map(({ nodeName, materialName, sourceP
   const embeddedSha256 = embeddedBytes ? sha256Hex(embeddedBytes) : null;
   const expectedSha256 = sha256Hex(readFileSync(resolve(ROOT, sourcePng)));
   const shaMatch = Boolean(embeddedSha256 && embeddedSha256 === expectedSha256);
+  const blindWatermark = embeddedBytes ? extractBlindWatermarkFromPng(embeddedBytes) : { valid: false };
+  const blindWatermarkOk = Boolean(blindWatermark.valid && blindWatermark.payload === FORENSIC_PAYLOAD);
+
+  let ormAudit = null;
+  let ormOk = true;
+  if (ormRegion) {
+    const mrTex = boundMat?.getMetallicRoughnessTexture() ?? null;
+    const mrBytes = mrTex?.getImage() ?? null;
+    ormAudit = mrBytes ? inspectOrmEtchingChannel(mrBytes, ormRegion) : { passed: false, reason: 'missing metallicRoughnessTexture' };
+    ormOk = Boolean(ormAudit.passed);
+  }
   return {
     nodeName,
     materialName,
@@ -250,9 +269,18 @@ const bindingAudit = expectedNodeBindings.map(({ nodeName, materialName, sourceP
     embeddedSha256,
     expectedSha256,
     shaMatch,
+    blindWatermark: {
+      passed: blindWatermarkOk,
+      payload: blindWatermark.payload ?? null,
+      confidence: blindWatermark.confidence ?? 0,
+    },
+    ...(ormAudit ? { ormDualChannel: ormAudit } : {}),
+    ormOk,
   };
 });
-const failedBindings = bindingAudit.filter((b) => !b.nodePresent || !b.boundOnPrimitive || !b.shaMatch);
+const failedBindings = bindingAudit.filter(
+  (b) => !b.nodePresent || !b.boundOnPrimitive || !b.shaMatch || !b.blindWatermark.passed || !b.ormOk,
+);
 const attributionOk = missingCopyrightTokens.length === 0 && failedBindings.length === 0;
 const attributionAudit = {
   passed: attributionOk,

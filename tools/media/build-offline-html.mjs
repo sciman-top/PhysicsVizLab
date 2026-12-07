@@ -20,6 +20,13 @@ import { build } from 'vite';
 import { parseArgv } from '../storyboard/lib/cli.mjs';
 import { COLLECTION_DIR, discoverScenes } from './discover-scenes.mjs';
 
+const ATTRIBUTION = JSON.parse(readFileSync('src/design/attribution.json', 'utf-8'));
+const escapeHtmlAttr = (value) => value
+  .replaceAll('&', '&amp;')
+  .replaceAll('"', '&quot;')
+  .replaceAll('<', '&lt;')
+  .replaceAll('>', '&gt;');
+
 const VERSIONS_DIR = join('_external', 'versions');
 const SINGLE_FILE_WARN_BYTES = 8 * 1024 * 1024;
 
@@ -92,19 +99,29 @@ async function buildLesson({
     (_match, file) => `<style>\n${inlineFor('assets')(file).replace(/<\/style/gi, '<\\/style')}\n</style>`,
   );
 
+  const scriptBanner = [
+    '/*!',
+    ` * ${ATTRIBUTION.projectName} — ${sceneMeta.label}`,
+    ` * Author: ${ATTRIBUTION.author.copyrightHolder}`,
+    ` * ${ATTRIBUTION.licenses.dualSummary}`,
+    ' */',
+  ].join('\n');
+
   html = html.replace(
     /<script type="module"[^>]*src="\.\/assets\/([^"]+\.js)"[^>]*><\/script>/g,
-    (_match, file) => `<script type="module">\n${inlineFor('assets')(file).replace(/<\/script/gi, '<\\/script')}\n</script>`,
+    (_match, file) => `<script type="module">\n${scriptBanner}\n${inlineFor('assets')(file).replace(/<\/script/gi, '<\\/script')}\n</script>`,
   );
 
   html = html.replace(/<link rel="modulepreload"[^>]*>\n?/g, '');
+  // Strip any root index.html attribution metas before re-injecting from the single source of truth
+  html = html.replace(/^\s*<meta name="(?:author|copyright|license)"[^>]*\/>\r?\n/gm, '');
 
   const WEBKIT_METAS = `    <meta name="renderer" content="webkit" />
     <meta name="force-rendering" content="webkit" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
-    <meta name="author" content="广州番禺王耀强 (sciman逸居)" />
-    <meta name="copyright" content="© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · Code: MIT / Content &amp; 3D Assets: CC BY-NC-SA 4.0" />
-    <meta name="license" content="Code: MIT; Educational Animation Content &amp; 3D Assets: CC BY-NC-SA 4.0" />`;
+    <meta name="author" content="${escapeHtmlAttr(ATTRIBUTION.author.metaAuthor)}" />
+    <meta name="copyright" content="${escapeHtmlAttr(ATTRIBUTION.licenses.metaCopyright)}" />
+    <meta name="license" content="${escapeHtmlAttr(ATTRIBUTION.licenses.dualSummary)}" />`;
   html = html.replace(/(<meta charset="UTF-8" \/>)/, `$1\n${WEBKIT_METAS}`);
   html = html.replace(/<title>[^<]*<\/title>/i, `<title>${sceneMeta.label}</title>`);
 
@@ -163,13 +180,16 @@ async function buildLesson({
   // Attribution & complete bundled licensing self-check (ADR-051)
   const requiredMetaSnippets = [
     `<title>${sceneMeta.label}</title>`,
-    '<meta name="author" content="广州番禺王耀强 (sciman逸居)" />',
+    `<meta name="author" content="${escapeHtmlAttr(ATTRIBUTION.author.metaAuthor)}" />`,
+    `Author: ${ATTRIBUTION.author.copyrightHolder}`,
     'id="pvl-license-bundle"',
     'Permission is hereby granted, free of charge',
-    'CC BY-NC-SA 4.0',
+    ATTRIBUTION.licenses.content.name,
+    ATTRIBUTION.licenses.content.spdx,
+    ATTRIBUTION.licenses.content.url,
     'THIRD-PARTY NOTICES',
-    '广州番禺王耀强',
-    'sciman逸居',
+    ATTRIBUTION.author.displayName,
+    ATTRIBUTION.author.brandName,
   ];
   for (const snippet of requiredMetaSnippets) {
     if (!html.includes(snippet)) {

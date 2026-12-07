@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-06T13:55:30.338Z",
+  "generatedAt": "2026-12-07T13:32:16.300Z",
   "candidate": true,
   "file": "assets/models/candidates/rheostat-v3/rheostat-v3.glb",
-  "glbSha256": "88cf7eb0459c2689dd9e1c8a866265665fd7dfa5000e26952b20680c13c0c419",
-  "sizeBytes": 1402840,
+  "glbSha256": "678060d4e3258f3f6a9a740d1b4776a608efba4b8bf72e3d2ec9ff2ce053bfc7",
+  "sizeBytes": 1752668,
   "sourceContract": "assets/models/candidates/rheostat-v3/rheostat-v3.source.json",
-  "sourceSha256": "768f4877bc125786e04f6cf6de9229096fd1f4335f38b66cf8312852c596238e",
+  "sourceSha256": "29b88cebd5d5d240c49666a6c5c46e58a7e553a6efab0a3f7658681353fcd3ea",
   "passed": true,
   "failures": [],
   "gltfIssues": {
@@ -276,7 +276,7 @@
     "triangles": 41512,
     "vertices": 30897,
     "materials": 10,
-    "textures": 3
+    "textures": 4
   },
   "semanticContract": {
     "requiredNodes": [
@@ -350,12 +350,13 @@
     "passed": true,
     "totalPrimitives": 60,
     "primitivesWithUv": 60,
-    "textureCount": 3,
+    "textureCount": 4,
     "texturedMaterials": [
       {
         "name": "Ceramic_Glaze_PBR",
         "slots": [
-          "baseColorTexture"
+          "baseColorTexture",
+          "metallicRoughnessTexture"
         ]
       },
       {
@@ -383,10 +384,29 @@
         "sourcePng": "assets/nameplates/rheostat-v3-ceramic-albedo.png",
         "nodePresent": true,
         "boundOnPrimitive": true,
-        "imageBytes": 89467,
-        "embeddedSha256": "b7c86b8bbee017b5cdd4c0b8a4b3b5fcc871142b6c02d76f05005c1a20904654",
-        "expectedSha256": "b7c86b8bbee017b5cdd4c0b8a4b3b5fcc871142b6c02d76f05005c1a20904654",
-        "shaMatch": true
+        "imageBytes": 396398,
+        "embeddedSha256": "b9531396b31002bbf09a7846b206a8294cfbcd63a31cac4a79d3da6234bd29b3",
+        "expectedSha256": "b9531396b31002bbf09a7846b206a8294cfbcd63a31cac4a79d3da6234bd29b3",
+        "shaMatch": true,
+        "blindWatermark": {
+          "passed": true,
+          "payload": "PVL-WYQ-SCMN",
+          "confidence": 0.9997
+        },
+        "ormDualChannel": {
+          "passed": true,
+          "width": 1024,
+          "height": 1024,
+          "minRough": 38,
+          "maxRough": 138,
+          "roughSpan": 100,
+          "minMetal": 0,
+          "maxMetal": 0,
+          "metalSpan": 0,
+          "etchedPixels": 1786,
+          "etchedRatio": 0.1108
+        },
+        "ormOk": true
       },
       {
         "nodeName": "Slider_Nameplate",
@@ -394,10 +414,16 @@
         "sourcePng": "assets/nameplates/rheostat-v3-nameplate.png",
         "nodePresent": true,
         "boundOnPrimitive": true,
-        "imageBytes": 21344,
-        "embeddedSha256": "1b764f3d8ee60fed624a40f31579d913d72052248caee1237a789db1dd3f056d",
-        "expectedSha256": "1b764f3d8ee60fed624a40f31579d913d72052248caee1237a789db1dd3f056d",
-        "shaMatch": true
+        "imageBytes": 54863,
+        "embeddedSha256": "ce5de16c6ccca2e2053fb926a5875d4fa6f7c02528246606fe1c727157320f84",
+        "expectedSha256": "ce5de16c6ccca2e2053fb926a5875d4fa6f7c02528246606fe1c727157320f84",
+        "shaMatch": true,
+        "blindWatermark": {
+          "passed": true,
+          "payload": "PVL-WYQ-SCMN",
+          "confidence": 0.9917
+        },
+        "ormOk": true
       }
     ]
   }

@@ -6,7 +6,8 @@
     "PowerSupply_Housing_Mat"
   ],
   "nameplateSources": [
-    "assets/nameplates/dc-motor-power-front.png"
+    "assets/nameplates/dc-motor-power-front.png",
+    "assets/nameplates/dc-motor-power-front-orm.png"
   ],
   "glb": "assets/models/candidates/dc-motor-3d/dc-motor.glb",
   "blend": "assets/models/candidates/dc-motor-3d/dc-motor.blend",

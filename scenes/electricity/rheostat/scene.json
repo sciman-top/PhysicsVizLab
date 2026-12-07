@@ -72,7 +72,7 @@
     "references/rheostat-v2-full/01_设计文档/03_物理正确性_几何与接线唯一规范.md",
     "references/rheostat-v2-full/04_用户实物与视频参考/原始实物照片.png"
   ],
-  "license": "Project-authored source; reference photos are not redistributable without separate review",
+  "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md); reference photos under references/ are read-only and not redistributable",
   "version": "0.2.0",
   "catalog": {
     "topic": "electricity",

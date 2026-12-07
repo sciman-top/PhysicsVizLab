@@ -58,7 +58,7 @@
     "为什么电流加倍时，电热功率 P 与 Q–t 斜率变为 4 倍？",
     "为什么电阻加倍时，电热功率 P 与 Q–t 斜率变为 2 倍？"
   ],
-  "license": "Project-authored scene contract",
+  "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md)",
   "version": "0.2.0",
   "catalog": {
     "topic": "electricity",

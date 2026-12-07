@@ -1,3 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const ATTRIBUTION = JSON.parse(
+  readFileSync(fileURLToPath(new URL('../../../src/design/attribution.json', import.meta.url)), 'utf-8'),
+);
+
 /**
  * Colour conversion arguments shared by every FFmpeg encode in the pipeline.
  *
@@ -98,5 +105,25 @@ export function deterministicEncodeArgs() {
     '-flags:v', '+bitexact',
     '-flags:a', '+bitexact',
   ];
+}
+
+/**
+ * Deterministic static container metadata arguments for exported MP4 deliverables.
+ *
+ * Uses constant values from `src/design/attribution.json` (never timestamps or
+ * tool versions), so container-level authorship & CC BY-NC-SA 4.0 licensing
+ * travel with every exported video while preserving byte-for-byte determinism.
+ */
+export function deterministicMetadataArgs(title) {
+  const args = [];
+  if (title) {
+    args.push('-metadata', `title=${title}`);
+  }
+  args.push(
+    '-metadata', `artist=${ATTRIBUTION.mediaMetadata.artist}`,
+    '-metadata', `copyright=${ATTRIBUTION.mediaMetadata.copyright}`,
+    '-metadata', `comment=${ATTRIBUTION.mediaMetadata.comment}`,
+  );
+  return args;
 }
 
