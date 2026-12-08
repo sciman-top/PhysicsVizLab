@@ -17,6 +17,15 @@ const BASE: ConvexLensInput = {
 };
 
 describe('optics2d analytical thin-lens solver (1/u + 1/v = 1/f)', () => {
+  it('keeps near-f and near-2f inputs consistent with the continuous ray equation', () => {
+    for (const u of [9.8, 10.2, 19.8, 20.2]) {
+      const state = evaluateConvexLens({ ...BASE, objectDistanceCm: u });
+      expect(state.imageDistanceCm).toBeCloseTo(10 * u / (u - 10), 8);
+      expect(state.regime).not.toBe('u_eq_f');
+      expect(state.regime).not.toBe('u_eq_2f');
+      expect(state.imageType).toBe(u < 10 ? 'virtual' : 'real');
+    }
+  });
   it('reproduces all five junior-high convex-lens imaging regimes with exact Gauss equation', () => {
     // 1. u > 2f (camera): real, inverted, diminished
     const r1 = evaluateConvexLens({ ...BASE, objectDistanceCm: 30, screenDistanceCm: 15 });

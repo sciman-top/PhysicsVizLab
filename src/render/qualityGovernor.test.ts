@@ -6,6 +6,15 @@ import {
 } from './qualityGovernor';
 
 describe('qualityGovernor (ADR-050 classroom iGPU protection)', () => {
+  it('recovers at a real 60 Hz refresh interval after a temporary slowdown', () => {
+    const gov = createQualityGovernor();
+    for (let i = 0; i < 18; i += 1) gov.recordFrameDuration(1000 / 30);
+    expect(gov.getTier()).toBe('safe');
+    for (let i = 0; i < 18; i += 1) gov.recordFrameDuration(1000 / 60);
+    expect(gov.getTier()).toBe('safe');
+    for (let i = 0; i < 18; i += 1) gov.recordFrameDuration(1000 / 60);
+    expect(gov.getTier()).toBe('balanced');
+  });
   it('caps pixel ratio to protect 4K classroom displays on integrated GPUs', () => {
     // 1080px CSS height at DPR=2 (3840x2160 4K screen)
     expect(computeCappedPixelRatio(1080, 2, 'balanced')).toBeCloseTo(1.0, 5);

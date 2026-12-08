@@ -42,7 +42,7 @@ function isUnrelatedSceneFile(relNorm, sceneMeta, allSceneEntryFiles) {
 function computeSceneBuildKey(sceneMeta, useSystemFonts, allSceneEntryFiles) {
   const roots = [
     'src',
-    sceneMeta.manifestRelPath,
+    'scenes', // the virtual registry imports metadata from every scene
     'assets/nameplates',
     ...(sceneMeta.assets ?? []).map((a) => a.uri),
     ...(sceneMeta.modelSpec ? [sceneMeta.modelSpec] : []),
@@ -51,8 +51,11 @@ function computeSceneBuildKey(sceneMeta, useSystemFonts, allSceneEntryFiles) {
     'vite.offline.config.ts',
     'tools/vite/scenes-virtual-plugin.mjs',
     'tools/media/build-offline-html.mjs',
+    'tools/media/discover-scenes.mjs',
     'package.json',
+    'pnpm-lock.yaml',
     'LICENSE',
+    'CONTENT_LICENSE.md',
     'LICENSES/CC-BY-NC-SA-4.0.txt',
     'THIRD_PARTY_NOTICES.md',
   ];

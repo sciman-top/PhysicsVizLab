@@ -83,7 +83,9 @@ export type ConvexLensState = {
   readonly coneRays: readonly OpticalRaySegment[];
 };
 
-const CRITICAL_EPS_CM = 0.25;
+// Interaction snapping belongs to snapOpticalDistance; classification must agree
+// with the ray equation even for continuous programmatic inputs near f / 2f.
+const CRITICAL_EPS_CM = 1e-9;
 
 /**
  * Magnetic snap helper for junior-high critical landmarks (`u = f`, `u = 2f`, `v = 2f`).

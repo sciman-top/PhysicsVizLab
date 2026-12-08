@@ -29,8 +29,12 @@ function computeSourceInputsDigest() {
     'assets/models',
     'assets/nameplates',
     'tools/media',
+    'tools/vite',
+    'vite.config.ts',
+    'vite.offline.config.ts',
     'index.html',
     'package.json',
+    'pnpm-lock.yaml',
     'REUSE.toml',
     'LICENSE',
     'LICENSES',
@@ -524,6 +528,10 @@ function main() {
         sizeBytes: buf.byteLength,
         sha256: sha256Of(buf),
       };
+    }),
+    ...['PPT无边框全屏启动器.cmd', 'PPT与WPS嵌入使用指南.md'].map((name) => {
+      const buf = readFileSync(join(pptDir, name));
+      return { relativePath: `${PPT_SUBDIR}/${name}`, sizeBytes: buf.byteLength, sha256: sha256Of(buf) };
     }),
   ];
   const { sourceInputsSha256, sourceInputFileCount } = computeSourceInputsDigest();

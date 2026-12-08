@@ -318,9 +318,8 @@ test('all auto-discovered standalone offline HTML deliverables run from file:// 
     await expect(motorCanvas).toHaveAttribute('data-render-evidence', 'drawn', { timeout: 15_000 });
     const motorShot = await motorCanvas.screenshot();
     expect(motorShot.byteLength).toBeGreaterThan(8_000);
-    // Shared non-blocking classroom data recorder works in DC Motor too (ADR-059)
-    await page.getByTestId('record-data-btn').click();
-    await expect(page.getByTestId('toggle-data-table-btn')).toBeVisible();
+    // ADR-060 keeps the classroom stage free of retired recorder controls.
+    await expect(page.getByTestId('record-data-btn')).toHaveCount(0);
     const box = await motorCanvas.boundingBox();
     expect(box).not.toBeNull();
     if (box) {

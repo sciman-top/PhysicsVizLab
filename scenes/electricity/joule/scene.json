@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.2",
   "id": "electricity.joule",
-  "title": "电流热效应：热量由什么决定？",
+  "title": "电流热效应：电热功率由什么决定？",
   "grade": "初中",
   "representation": ["EXPLANATORY", "SCHEMATIC"],
   "scienceLevel": "S3",

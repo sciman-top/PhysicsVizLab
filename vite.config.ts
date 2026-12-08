@@ -11,8 +11,8 @@ import { scenesVirtualPlugin } from './tools/vite/scenes-virtual-plugin.mjs';
  * Scans all emitted files in `outDir`, computes a deterministic content-hash cache
  * version (`physicsvizlab-<hash>`), and writes `sw.js` with full asset precaching
  * (including lazy lesson chunks & GLBs) so visiting the homepage once makes every
- * lesson immediately available offline, while Network-First HTML ensures updates
- * land on the very first online reload.
+ * lesson available offline after installation. A version's HTML and chunks stay
+ * together; an update waits until the previous version's tabs have closed.
  */
 function pvlPrecacheSwPlugin(): Plugin {
   let outDir = 'dist';
@@ -48,18 +48,18 @@ function pvlPrecacheSwPlugin(): Plugin {
       const version = hash.digest('hex').slice(0, 12);
       const swSource = `/* Auto-generated offline-first precache Service Worker (ADR-059) */
 const CACHE_NAME = 'physicsvizlab-${version}';
+const CACHE_PREFIX = 'physicsvizlab-';
 const PRECACHE_URLS = ${JSON.stringify(urls, null, 2)};
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).catch(() => {}),
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)),
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME).map((k) => caches.delete(k)))),
   );
   self.clients.claim();
 });
@@ -71,17 +71,11 @@ self.addEventListener('fetch', (event) => {
 
   const isNavigation = event.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
   if (isNavigation) {
-    // Network-First for HTML entrypoints so new deployments activate on first online reload.
+    // Keep HTML and lazy chunks in the same installed version. Network-first HTML
+    // could pair a new page with an old worker while the new worker is waiting.
     event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response && response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
-          }
-          return response;
-        })
-        .catch(() => caches.match(event.request).then((hit) => hit || caches.match('./index.html'))),
+      caches.open(CACHE_NAME).then(async (cache) =>
+        (await cache.match(event.request, { ignoreVary: true })) || (await cache.match('./index.html', { ignoreVary: true })) || fetch(event.request)),
     );
     return;
   }
@@ -89,7 +83,10 @@ self.addEventListener('fetch', (event) => {
   // Cache-First for content-hashed static chunks, GLBs, images, and fonts.
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(event.request);
+      // Public same-origin build assets have invariant bytes. Static hosts can
+      // emit Vary: Origin, while preload/module requests use a different Origin
+      // header from cache.addAll; that must not invalidate an offline hit.
+      const cached = await cache.match(event.request, { ignoreVary: true });
       if (cached) return cached;
       const response = await fetch(event.request);
       if (response && response.ok && response.type === 'basic') {

@@ -22,6 +22,7 @@ import { Formula, Frac, Op, Sqrt, Sym, Unit, Var } from '../ui/PhysMath';
 import { StageFrame } from '../ui/StageFrame';
 import { useLessonShortcuts } from '../ui/useLessonShortcuts';
 import { jouleManifest } from './manifest';
+import { presetBoolean, presetNumber, validatePreset } from './presetValidation';
 
 const STANDALONE_SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
 
@@ -82,6 +83,11 @@ export function JouleLesson() {
       showTracer,
     }),
     applyState: (patch) => {
+      validatePreset(patch, {
+        currentA: presetNumber(DRUDE_CURRENT_MIN, DRUDE_CURRENT_MAX),
+        resistanceOhm: presetNumber(DRUDE_RESISTANCE_MIN, DRUDE_RESISTANCE_MAX),
+        speed: presetNumber(0.25, 2), playing: presetBoolean, showTracer: presetBoolean,
+      });
       if (typeof patch.currentA === 'number') setCurrentA(patch.currentA);
       if (typeof patch.resistanceOhm === 'number') setResistanceOhm(patch.resistanceOhm);
       if (typeof patch.speed === 'number') setSpeed(patch.speed);

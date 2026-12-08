@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ATTRIBUTION_AUTHOR, ATTRIBUTION_LICENSES } from '../design/attribution';
 
 type LessonNotesModalProps = {
@@ -20,17 +20,17 @@ export function LessonNotesModal({
   title = '原理与模型说明',
   children,
 }: LessonNotesModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    const trigger = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -39,11 +39,13 @@ export function LessonNotesModal({
     : '';
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
       className="standalone-modal-backdrop"
-      role="dialog"
+      style={{ width: '100vw', maxWidth: '100vw', height: '100dvh', maxHeight: '100dvh', margin: 0, border: 0, color: 'inherit', boxSizing: 'border-box' }}
       aria-modal="true"
       aria-labelledby={titleId}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -100,6 +102,6 @@ export function LessonNotesModal({
           </div>
         </div>
       </section>
-    </div>
+    </dialog>
   );
 }

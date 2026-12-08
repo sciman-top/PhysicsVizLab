@@ -86,6 +86,7 @@ export type Motor3DCanvasProps = {
   qualityMode?: QualityMode;
   onQualityTierChange?: (tier: QualityTier) => void;
   onPhaseHintChange?: (hint: string) => void;
+  onRenderStatusChange?: (status: { ready: boolean; error?: string }) => void;
 };
 
 const DEFAULT_CAM_POS = new Vector3(2.22, 2.72, 9.15);
@@ -138,9 +139,12 @@ export function Motor3DCanvas({
   qualityMode = 'auto',
   onQualityTierChange,
   onPhaseHintChange,
+  onRenderStatusChange,
 }: Motor3DCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [contextLost, setContextLost] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const renderStatusCallbackRef = useRef(onRenderStatusChange);
   const simRef = useRef<MotorSimState>(createMotorSimState());
   const prevSimRef = useRef<MotorSimState>(createMotorSimState());
   const accRef = useRef(createFixedTimestepAccumulator(1 / 120, 0.25));
@@ -167,6 +171,7 @@ export function Motor3DCanvas({
   const isFirstResetRef = useRef(true);
 
   useEffect(() => {
+    renderStatusCallbackRef.current = onRenderStatusChange;
     paramsRef.current = {
       mode,
       reverseMagnetic,
@@ -196,6 +201,7 @@ export function Motor3DCanvas({
     qualityMode,
     onQualityTierChange,
     onPhaseHintChange,
+    onRenderStatusChange,
   ]);
 
   useEffect(() => {
@@ -231,6 +237,17 @@ export function Motor3DCanvas({
     let pageHidden = typeof document !== 'undefined' && document.hidden;
     let lastNow: number | null = null;
     let glbLoaded = false;
+    let reportedReady = false;
+    const reportFailure = (error: unknown) => {
+      if (disposed) return;
+      const message = error instanceof Error ? error.message : String(error);
+      glbLoaded = false;
+      reportedReady = false;
+      canvas.dataset.renderError = message;
+      canvas.dataset.renderEvidence = 'error';
+      setLoadError(message);
+      renderStatusCallbackRef.current?.({ ready: false, error: message });
+    };
 
     const renderer = createStudioRenderer({ canvas, alpha: false, toneMappingExposure: 1.06, shadowMapEnabled: false });
 
@@ -694,6 +711,10 @@ export function Motor3DCanvas({
       applySceneState(state);
 
       renderer.render(scene, camera);
+      if (glbLoaded && !reportedReady) {
+        reportedReady = true;
+        renderStatusCallbackRef.current?.({ ready: true });
+      }
       const frameWorkMs = performance.now() - frameStartMs;
       const frameIntervalMs = rawRealDt > 0 ? rawRealDt * 1000 : 0;
       if (p.playing || camResetActive) {
@@ -749,6 +770,8 @@ export function Motor3DCanvas({
         canvas.dataset.renderError = 'webgl-context-lost';
         canvas.dataset.renderEvidence = 'context-lost';
         if (!disposed) setContextLost(true);
+        reportedReady = false;
+        renderStatusCallbackRef.current?.({ ready: false, error: 'webgl-context-lost' });
       },
       onRestored: () => {
         delete canvas.dataset.renderError;
@@ -809,7 +832,11 @@ export function Motor3DCanvas({
         !magnetRightNode ? names.magnetRight : null,
       ].filter(Boolean);
       if (missingNodes.length > 0) {
-        canvas.dataset.renderError = `GLB_MISSING_NODES:${missingNodes.join(',')}`;
+        scene.remove(modelRoot);
+        disposeObject(modelRoot);
+        modelRoot = null;
+        reportFailure(new Error(`GLB_MISSING_NODES:${missingNodes.join(',')}`));
+        return;
       }
       translucentNodes = [
         magnetLeftNode,
@@ -827,9 +854,7 @@ export function Motor3DCanvas({
       glbLoaded = true;
       requestRender();
     }, (err) => {
-      if (disposed) return;
-      canvas.dataset.renderError = err instanceof Error ? err.message : String(err);
-      canvas.dataset.renderEvidence = 'error';
+      reportFailure(err);
     });
 
     requestRender();
@@ -884,6 +909,16 @@ export function Motor3DCanvas({
         <div className="webgl-context-banner" role="alert">
           <strong>3D 渲染上下文已重置</strong>
           <p>教室核显驱动正在恢复 WebGL 画面；如未自动恢复，请点击下方按钮重新加载。</p>
+          <button type="button" className="primary-action" onClick={() => window.location.reload()}>
+            刷新恢复
+          </button>
+        </div>
+      )}
+      {loadError && (
+        <div className="webgl-context-banner" role="alert">
+          <strong>3D 模型加载失败</strong>
+          <p>模型未能完整读取，当前画面尚未就绪。请重新加载课件。</p>
+          <p>诊断信息：{loadError}</p>
           <button type="button" className="primary-action" onClick={() => window.location.reload()}>
             刷新恢复
           </button>

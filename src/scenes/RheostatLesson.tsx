@@ -27,6 +27,7 @@ import {
   readUrlEnum,
   readUrlNumber,
 } from '../runtime/urlPresets';
+import { presetBoolean, presetEnum, presetNumber, presetPositions, validatePreset } from './presetValidation';
 
 type EquivLinkMode = 'pair' | 'all' | 'free';
 type QuadLinkMode = 'sync' | 'free';
@@ -174,8 +175,22 @@ export function RheostatLesson() {
       analysisConn,
       analysisSliderP,
       assemblyStep,
+      equivLink, equivPos, quadLink, quadPos,
+      assemblySpeed, assemblyPlaying, pathSpeed, pathPlaying,
+      showLabels, showAssemblyLabels, showAnalysisHighlight,
     }),
     applyState: (patch) => {
+      validatePreset(patch, {
+        mode: presetEnum(ALL_V3_MODES), xray: presetBoolean,
+        structureSliderP: presetNumber(0, 1), pathSliderP: presetNumber(0, 1), analysisSliderP: presetNumber(0, 1),
+        pathConn: presetEnum(ALL_LEGACY_CONNS), analysisConn: presetEnum(ALL_LEGACY_CONNS),
+        assemblyStep: presetNumber(0, ASSEMBLY_STEPS.length - 1, true),
+        equivLink: presetEnum(['pair', 'all', 'free']), quadLink: presetEnum(['sync', 'free']),
+        equivPos: presetPositions, quadPos: presetPositions,
+        assemblySpeed: presetEnum(ASSEMBLY_SPEEDS.map((s) => s.value)), pathSpeed: presetEnum(PATH_SPEEDS.map((s) => s.value)),
+        assemblyPlaying: presetBoolean, pathPlaying: presetBoolean, showLabels: presetBoolean,
+        showAssemblyLabels: presetBoolean, showAnalysisHighlight: presetBoolean,
+      });
       if (typeof patch.mode === 'string') setMode(patch.mode as V3Mode);
       if (typeof patch.xray === 'boolean') setXray(patch.xray);
       if (typeof patch.structureSliderP === 'number') setStructureSliderP(patch.structureSliderP);
@@ -184,6 +199,17 @@ export function RheostatLesson() {
       if (typeof patch.analysisConn === 'string') setAnalysisConn(patch.analysisConn as LegacyConnCode);
       if (typeof patch.analysisSliderP === 'number') setAnalysisSliderP(patch.analysisSliderP);
       if (typeof patch.assemblyStep === 'number') setAssemblyStep(patch.assemblyStep);
+      if (typeof patch.equivLink === 'string') setEquivLink(patch.equivLink as EquivLinkMode);
+      if (typeof patch.quadLink === 'string') setQuadLink(patch.quadLink as QuadLinkMode);
+      if (Array.isArray(patch.equivPos)) setEquivPos([...patch.equivPos] as [number, number, number, number]);
+      if (Array.isArray(patch.quadPos)) setQuadPos([...patch.quadPos] as [number, number, number, number]);
+      if (typeof patch.assemblySpeed === 'number') setAssemblySpeed(patch.assemblySpeed);
+      if (typeof patch.pathSpeed === 'number') setPathSpeed(patch.pathSpeed);
+      if (typeof patch.assemblyPlaying === 'boolean') setAssemblyPlaying(patch.assemblyPlaying);
+      if (typeof patch.pathPlaying === 'boolean') setPathPlaying(patch.pathPlaying);
+      if (typeof patch.showLabels === 'boolean') setShowLabels(patch.showLabels);
+      if (typeof patch.showAssemblyLabels === 'boolean') setShowAssemblyLabels(patch.showAssemblyLabels);
+      if (typeof patch.showAnalysisHighlight === 'boolean') setShowAnalysisHighlight(patch.showAnalysisHighlight);
     },
     reset: () => {
       setMode('structure');

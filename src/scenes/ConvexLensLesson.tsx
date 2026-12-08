@@ -18,6 +18,7 @@ import { LessonNotesModal } from '../ui/LessonNotesModal';
 import { Formula, Frac, Op, Sym, Unit, Var } from '../ui/PhysMath';
 import { StageFrame } from '../ui/StageFrame';
 import { convexLensManifest } from './manifest';
+import { presetBoolean, presetEnum, presetNumber, validatePreset } from './presetValidation';
 
 const FOCAL_OPTIONS = [8, 10, 12] as const;
 
@@ -64,6 +65,10 @@ export function ConvexLensLesson() {
       showLightCone,
     }),
     applyState: (patch) => {
+      validatePreset(patch, {
+        focalLengthCm: presetEnum(FOCAL_OPTIONS), objectDistanceCm: presetNumber(4, 42),
+        screenDistanceCm: presetNumber(6, 44), showPrincipalRays: presetBoolean, showLightCone: presetBoolean,
+      });
       if (typeof patch.focalLengthCm === 'number') setFocalLengthCm(patch.focalLengthCm);
       if (typeof patch.objectDistanceCm === 'number') setObjectDistanceCm(patch.objectDistanceCm);
       if (typeof patch.screenDistanceCm === 'number') setScreenDistanceCm(patch.screenDistanceCm);

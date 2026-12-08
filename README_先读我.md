@@ -1,21 +1,23 @@
 # PhysicsVizLab · 理象工坊物理可视化实验室
 
-当前版本：`0.9.4`（2026-12-07 · ADR-057 单轨收敛版）
+当前版本：`0.9.4`（版本号以 `package.json` 为准；现行主线见 ADR-057 / ADR-060）
 
 **核心定位**：面向初中物理教学的离线优先、代码/合同驱动交互可视化课件实验室（2D Canvas + Blender/Three.js 真 3D）。唯一主交付为同源双形态 HTML：多文件 Web 版 `dist/` 与**统一离线合集 `deliverables/PhysicsVizLab合集/`**（轻量按需目录壳 `index.html` + 16:9 极简独立单课离线 HTML，拔网线双击即用，ADR-044/045/057）。
 
 ## 当前课程资产（由 `scenes/<topic>/<slug>/scene.json` 自动发现）
 
-- **滑动变阻器**（电学 · 3D）：Blender/GLB 连续整杆真 3D、6 模式（结构/8 步组装/电流路径/电阻变化/等效/四种接法）、`KHR_mesh_quantization` + WebP 压缩（GLB 809 KiB）。
-- **焦耳定律**（电学 · 2D）：实时二维德鲁德（Drude）晶格碰撞散射与电热功率 $P = I^2 R$ 联动（独立离线单课仅 ~370 KiB，自动树摇零 Three.js）。
-- **直流电动机**（电学 · 3D）：Blender 真 3D GLB 连续机电动力学、无换向器/换接演示/有换向器三模式与 B/I/F 空间矢量图层（GLB 288 KiB）。
-- **凸透镜成像**（光学 · 2D）：解析薄透镜公式 $1/u + 1/v = 1/f$、三条主光路与孔径光束锥、直拖蜡烛与光屏失焦/对焦实景、五种成像规律（独立离线单课 ~364 KiB）。
+- **滑动变阻器**（电学 · 3D）：Blender/GLB 连续整杆真 3D、6 模式（结构/8 步组装/电流路径/电阻变化/等效/四种接法）、`KHR_mesh_quantization` + WebP 压缩（体量以场景 manifest 与当前构建为准）。
+- **焦耳定律**（电学 · 2D）：实时二维德鲁德（Drude）晶格碰撞散射与电热功率 $P = I^2 R$ 联动（聚焦瞬时功率，不含热量累积；自动树摇零 Three.js）。
+- **直流电动机**（电学 · 3D）：Blender 真 3D GLB 连续机电动力学、无换向器/换接演示/有换向器三模式与 B/I/F 空间矢量图层（体量以场景 manifest 与当前构建为准）。
+- **凸透镜成像**（光学 · 2D）：解析薄透镜公式 $1/u + 1/v = 1/f$、三条主光路与孔径光束锥、直拖蜡烛与光屏失焦/对焦实景、五种成像规律（独立离线单课不携带 Three.js）。
 
 ## 架构特点
 
 - **单轨所见即所得**：`pnpm dev`、`dist/` 与 `deliverables/PhysicsVizLab合集/` 使用完全同一套物理真源、3D/2D 渲染器与交互界面，不再维护双套实现。
 - **声明式自动发现**：`scenes/<topic>/<slug>/scene.json`（v1.2）是课程元数据、物理参数、目录排序与 3D 资产哈希的单一真源，由 `tools/media/discover-scenes.mjs` 与 `virtual:pvl-scenes` 自动接入前端注册表、离线打包、3D 校验与断网署名验收。
-- **严控单文件离线体量**：2D 单课自动剔除 Three.js 与 WOFF2 字体（~360–375 KiB）；3D 单课采用原生 Three.js + `KHR_mesh_quantization` + `EXT_texture_webp`（零 WASM 解码器、零外部 CDN）。
+- **严控单文件离线体量**：2D 单课自动剔除 Three.js 与 WOFF2 字体（体量以当前构建回执为准）；3D 单课采用原生 Three.js + `KHR_mesh_quantization` + `EXT_texture_webp`（零 WASM 解码器、零外部 CDN）。
+- **参数预设**：URL 可直达指定合法课堂参数；Web 可导入导出公开参数，保留旧 JSON 协议，但不承诺恢复动态进度与相机位置。
+- **Web 离线缓存**：成功预缓存后可断网使用；更新等待旧版标签页关闭后激活，安装失败保留旧版。独立单课 HTML 可直接 `file://` 运行，无需首次联网。
 - **清晰双层许可**：软件代码与工具遵循 `MIT`（见 `LICENSE`），原创 3D 教具与教学内容遵循 `CC BY-NC-SA 4.0`（见 `CONTENT_LICENSE.md`、`REUSE.toml` 与 `src/design/attribution.json`）。
 
 ## 常用工程命令

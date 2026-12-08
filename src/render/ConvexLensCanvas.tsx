@@ -539,7 +539,9 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     ctx.textBaseline = 'top';
     ctx.fillText(state.regimeLabel, hudX + 18 * s, hudY + 14 * s);
 
-    const vStr = state.imageDistanceCm === null ? '∞' : `${Math.abs(state.imageDistanceCm).toFixed(1)} cm`;
+    const outsideBench = state.imageDistanceCm !== null
+      && (state.imageDistanceCm > BENCH_MAX_X || state.imageDistanceCm < BENCH_MIN_X);
+    const vStr = state.imageDistanceCm === null ? '∞' : `${Math.abs(state.imageDistanceCm).toFixed(1)} cm${outsideBench ? '（像超出台面）' : ''}`;
     const magStr = state.magnification === null ? '—' : `${state.magnification.toFixed(2)}×`;
     ctx.fillStyle = '#93c5fd';
     ctx.font = canvasFont(Math.round(16.5 * s), 600);

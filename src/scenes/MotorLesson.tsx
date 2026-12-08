@@ -15,6 +15,7 @@ import { LessonNotesModal } from '../ui/LessonNotesModal';
 import { Var, Vec } from '../ui/PhysMath';
 import { StageFrame } from '../ui/StageFrame';
 import { useLessonShortcuts } from '../ui/useLessonShortcuts';
+import { presetBoolean, presetEnum, presetNumber, validatePreset } from './presetValidation';
 
 const MODE_LABELS: Record<MotorMode, string> = {
   basic: '无换向器',
@@ -48,6 +49,7 @@ export function MotorLesson() {
   const [showNotes, setShowNotes] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [stepRequest, setStepRequest] = useState<MotorStepRequest | null>(null);
+  const [renderStatus, setRenderStatus] = useState<{ ready: boolean; error?: string }>({ ready: false });
   const stepSeqRef = useRef(0);
 
   const stepByDirection = (dir: -1 | 1) => {
@@ -99,6 +101,11 @@ export function MotorLesson() {
       translucent,
     }),
     applyState: (patch) => {
+      validatePreset(patch, {
+        mode: presetEnum(MOTOR_MODES), speed: presetNumber(0.05, 2.5), playing: presetBoolean,
+        reverseMagnetic: presetBoolean, reversePower: presetBoolean, showB: presetBoolean,
+        showI: presetBoolean, showF: presetBoolean, translucent: presetBoolean,
+      });
       if (typeof patch.mode === 'string') setMode(patch.mode as MotorMode);
       if (typeof patch.playing === 'boolean') setPlaying(patch.playing);
       if (typeof patch.speed === 'number') setSpeed(patch.speed);
@@ -111,9 +118,9 @@ export function MotorLesson() {
     },
     reset,
     togglePlay: () => setPlaying((v) => !v),
-    stepClock: (delta) => stepByDirection(delta >= 0 ? 1 : -1),
+    stepClock: (delta) => { if (delta !== 0) stepByDirection(delta > 0 ? 1 : -1); },
     setNormalizedProgress: () => {},
-    getReadyStatus: () => ({ ready: true, detail: `dc-motor-3d-${mode}` }),
+    getReadyStatus: () => ({ ...renderStatus, detail: `dc-motor-3d-${mode}` }),
   });
 
   return (
@@ -122,6 +129,7 @@ export function MotorLesson() {
         <StageFrame watermark={isStandalone || watermark.visible}>
           <div className="motor-stage">
             <Motor3DCanvas
+              onRenderStatusChange={setRenderStatus}
               mode={mode}
               reverseMagnetic={reverseMagnetic}
               reversePower={reversePower}

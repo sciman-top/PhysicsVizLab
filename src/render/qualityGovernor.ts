@@ -85,7 +85,7 @@ export type QualityGovernorOptions = {
   autoStartTier?: QualityTier;
   /** Frame time (ms) above which a frame counts as slow. Default 24 ms (~41.6 fps). */
   slowFrameMs?: number;
-  /** Frame time (ms) below which a frame counts as fast for recovery. Default 15 ms (~66 fps). */
+  /** Frame interval (ms) allowing recovery. Default 18 ms accommodates 60 Hz with jitter. */
   fastFrameMs?: number;
   /** Number of valid frames in each evaluation window. Default 18. */
   windowSize?: number;
@@ -110,7 +110,7 @@ export function createQualityGovernor(options: QualityGovernorOptions = {}): Qua
   const autoStartTier: QualityTier = options.autoStartTier ?? 'balanced';
   const minTierIdx = TIER_ORDER.indexOf(autoStartTier);
   const slowFrameMs = options.slowFrameMs ?? 24;
-  const fastFrameMs = options.fastFrameMs ?? 15;
+  const fastFrameMs = options.fastFrameMs ?? 18;
   const windowSize = Math.max(6, options.windowSize ?? 18);
   const downgradeRatio = options.downgradeRatio ?? 0.6;
   const upgradeWindows = Math.max(1, options.upgradeWindows ?? 2);

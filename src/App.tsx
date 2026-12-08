@@ -64,7 +64,7 @@ export function App() {
   // Keep URL hash synchronized so offline & web sessions support deep-links and history.
   useEffect(() => {
     if (AVAILABLE_SCENE_IDS.length <= 1) return;
-    const next = new URLSearchParams();
+    const next = readHashParams();
     next.set('scene', sceneId);
     const nextHash = `#${next.toString()}`;
     if (window.location.hash !== nextHash) {
@@ -157,7 +157,7 @@ export function App() {
   const applySnapshot = () => {
     try {
       getSceneDirector().importSnapshot(sceneId, snapshotText);
-      setSnapshotStatus('已恢复状态快照');
+      setSnapshotStatus('已应用参数预设');
     } catch (error) {
       setSnapshotStatus(`导入失败：${error instanceof Error ? error.message : String(error)}`);
     }
@@ -219,7 +219,7 @@ export function App() {
                   全屏
                 </button>
                 <button type="button" className="shell-btn" onClick={openSnapshotPanel}>
-                  状态快照
+                  参数预设
                 </button>
                 <label className="switch-row watermark-toggle">
                   <input type="checkbox" checked={watermark.visible} onChange={watermark.toggle} />
@@ -307,12 +307,12 @@ export function App() {
 
       <div id="main-content" className={isImmersive ? 'shell-content immersive-content' : 'shell-content standard-content'} tabIndex={-1}>
         {snapshotOpen && (
-          <section className="snapshot-panel" aria-label="可序列化状态快照">
+          <section className="snapshot-panel" aria-label="可序列化参数预设">
             <div className="snapshot-header">
-              <strong>可序列化场景状态（{SCENE_LABELS[sceneId]}）</strong>
+              <strong>场景参数预设（{SCENE_LABELS[sceneId]}，不含动态进度与相机位置）</strong>
               <div className="snapshot-actions">
-                <button type="button" className="secondary-action" onClick={openSnapshotPanel}>刷新当前状态</button>
-                <button type="button" className="secondary-action" onClick={applySnapshot}>导入并恢复</button>
+                <button type="button" className="secondary-action" onClick={openSnapshotPanel}>刷新当前参数</button>
+                <button type="button" className="secondary-action" onClick={applySnapshot}>导入并应用</button>
                 <button type="button" className="secondary-action" onClick={() => setSnapshotOpen(false)}>关闭</button>
               </div>
             </div>
