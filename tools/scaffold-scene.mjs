@@ -4,10 +4,10 @@
  *
  * Generates a schema-validated, contract-compliant skeleton for a new junior-high
  * physics lesson so every new creation inherits:
- *   1. Validated `scenes/<topic>/<slug>/scene.json` (checked against `schemas/scene.schema.json` v1.1)
+ *   1. Validated `scenes/<topic>/<slug>/scene.json` (checked against `schemas/scene.schema.json` v1.2)
  *   2. Pre-filled Pedagogical Shot Brief (PhET misconceptions + 3-layer model + 5-stage Visual Ladder)
  *   3. `examples/<slug>_golden_cases.json` (zero-input, critical snap, control-variable slots)
- *   4. `src/domain/<slug>.ts` + `src/domain/<slug>.test.ts` (zero-DOM pure physics kernel + dual API)
+ *   4. `src/domain/<slug>.ts` + `src/domain/<slug>.test.ts` (zero-DOM placeholder kernel + evaluation/stepping API)
  *   5. For `--engine 3d`: `tools/blender/build_<slug_underscore>.py` wired to shared PBR registry & Lab Asset Library
  */
 
@@ -24,7 +24,7 @@ const TOPIC_META = {
   electricity: {
     topicLabel: '电学',
     defaultChapter: '电路与电功',
-    defaultBenchmark: 'ngspice / PySpice（离线真值校验，不复制 GPL CircuitJS1 代码）',
+    defaultBenchmark: 'ngspice / PySpice（离线独立数值对照，先核对器件模型与参数）',
     physportInventory: 'BEMA（Brief Electricity & Magnetism Assessment）',
     defaultInput: { id: 'voltageV', label: '电源电压', unit: 'V', min: 0, max: 6, step: 0.5, default: 3 },
   },
@@ -32,7 +32,7 @@ const TOPIC_META = {
     topicLabel: '光学',
     defaultChapter: '透镜及其应用',
     defaultBenchmark: 'ricktu288/ray-optics（Apache-2.0 解析光线求交参考）',
-    physportInventory: 'PhysPort Geometric Optics Misconceptions',
+    physportInventory: 'PhysPort 光学分类（检索入口，非已确认量表名称）',
     defaultInput: { id: 'objectDistanceCm', label: '物距 u', unit: 'cm', min: 5, max: 40, step: 1, default: 25 },
   },
   mechanics: {
@@ -117,7 +117,7 @@ function buildSceneManifest(opts, meta) {
     title: `${opts.title}：核心规律探究`,
     grade: '初中',
     representation: opts.engine === '3d' ? ['REALISTIC', 'EXPLANATORY'] : ['EXPLANATORY', 'SCHEMATIC'],
-    scienceLevel: 'S3',
+    scienceLevel: 'S1',
     inputs: [
       {
         id: 'timeSeconds',
@@ -131,8 +131,8 @@ function buildSceneManifest(opts, meta) {
       meta.defaultInput,
     ],
     assumptions: [
-      `教学简化模型：遵循初中物理 ${meta.topicLabel}（${chapter}）标准近似，忽略高阶耗散与非理想寄生效应`,
-      `基准校核口径：关键数值与边界工况对照 ${meta.defaultBenchmark}`,
+      `待实现：${meta.topicLabel}（${chapter}）占位骨架，仅做输入归一化；尚无经验证物理模型`,
+      `待校核参考：${meta.defaultBenchmark}；需记录版本、参数、独立期望值、误差与适用范围后才可升级科学级别`,
     ],
     nonInferences: [
       '不能把画面中用于聚焦注意力的辅助色带或示意矢量粗细直接当作绝对标定测量值',
@@ -141,7 +141,7 @@ function buildSceneManifest(opts, meta) {
     clockMapping: {
       teachingClock: '播放、暂停、单步与时间滑块控制的教学演示时间',
       physicsClock: '与物理演化方程绑定的确定性仿真时间',
-      mapping: '1 教学秒对应 1 物理秒；同一参数与时间必须重建同一物理状态',
+      mapping: '1 教学秒对应 1 物理秒；待实现：静态解析模型可由参数与时间重建；有历史依赖的动力学须从完整初态和输入历史确定性推进',
     },
     randomSeed: 42,
     assets: [],
@@ -180,14 +180,14 @@ function buildPedagogicalBrief(opts, meta) {
 - **视觉隐喻与不可推断清单**：\`<与 scene.json nonInferences 严格一致>\`
 
 ## 2. 学生前概念误区、PhysPort 诊断映射与 POE 认知冲突（PhET + Tversky）
-- **PER 参考量表**：${meta.physportInventory}
-- **核心误区 1**：\`<填写典型迷思（优先对照 PhysPort 高频错误选项）>\`
+- **PER 检索线索**：${meta.physportInventory}；核实适用年龄、课程、语言及题目使用许可，按初中课标设计原创预测题，不以量表名称证明教学效果。
+- **核心误区 1**：\`<填写典型迷思与来源，勿直接复制受限题目>\`
   - **破除误区的决定性画面**：\`<填写关键对照状态>\`
 - **核心误区 2**：\`<填写典型迷思>\`
   - **破除误区的决定性画面**：\`<填写关键对照状态>\`
 - **POE（预测 → 观察 → 解释）与 Tversky 一致性检查**：
   - **先猜后看临界工况**：\`<列明 1 组最易产生“理解错觉”的转折实验，设计可选遮罩/停顿揭示>\`
-  - **视觉结构一致性（Congruence）**：确认矢量方向/长度、发散色带（\`divergingFieldRgb\`）或离散矢量色（\`OKABE_ITO_VECTORS\`）与物理因果严格单调对应。
+  - **视觉结构一致性（Congruence）**：确认矢量方向/长度、发散色带（\`divergingFieldRgb\`）或离散矢量色（\`OKABE_ITO_VECTORS\`）与所声明的物理量、标度和方向一致；未声明比例的箭头不作定量读取。
 
 ## 3. 参数 ↔ 物理机理载体 ↔ 临界磁吸点
 | 可调参数 | 画面物理机理载体（禁假滑块） | 直接操纵方式 | 临界磁吸点 | 同色公式映射 |
@@ -197,11 +197,18 @@ function buildPedagogicalBrief(opts, meta) {
 ## 4. 五阶视觉阶梯（Visual Ladder）与 Mayer 多媒体认知四项检查
 1. **实物锚点**：默认正中棚拍构图（3D 统一 \`AgXToneMapping\` + \`createTeachingStudioEnv\` + \`high\` 档 \`configureStudioKeyShadow\` / \`createSoftShadowFloor\`）；
 2. **剖切揭示**：按需半透明或剖切暴露内部核心结构；
-3. **降噪分层（Mayer 一致性）**：剔除非因果装饰，非焦点背景压至 15%–40%；
-4. **隐形量叠加（Mayer 空间临近 + 绝对单调编码）**：矢量、光路、场线或热力标尺紧贴物理载体且与实物坐标严格同源（光路须裁切止于实验台/光具座上方不越界）；
-5. **认知停顿（Mayer 分段控制）**：临界点提供磁吸定位或步进检查，关键变化后保留 \`0.6–1.2 s\` 稳定观察窗口。
+3. **降噪分层（Mayer 一致性）**：剔除非因果装饰，非焦点背景按可读性降低亮度，15%–40% 仅作调参起点；
+4. **隐形量叠加（Mayer 空间临近 + 明确编码）**：矢量、光路、场线或热力标尺紧贴物理载体且与实物坐标严格同源（光路须裁切止于实验台/光具座上方不越界）；
+5. **认知停顿（Mayer 分段控制）**：临界点提供磁吸定位或步进检查，关键变化后可从 \`0.6–1.2 s\` 观察窗口试调，并允许教师暂停/步进。
 
-## 5. 双层作者署名与离线交付检查（ADR-051 / ADR-057 / ADR-058 必检）
+## 5. 制作与独立验证卡（占位完成前不得宣称 S3 或验收通过）
+- **独立基准**：\`<解析推导 / 实验数据 / 求解器版本与模型参数、来源链接、容差及误差依据>\`；不能用归一化函数生成的值证明物理规律。
+- **动作归属**：\`<物理运动由方程驱动；操作轨迹受机构约束；镜头/UI 可用缓动或阻尼>\`；经验时间常数须标注未标定。
+- **复用资产**：\`<已有母件/材质 ID、来源与许可、专项新增项>\`。
+- **视觉对照**：\`<同一状态/相机/分辨率的首帧、临界、极值、动态转折及接触点局部截图>\`；软件浏览器结果不证明教室真机性能。
+- **模型升级条件**：替换占位内核与黄金值，完成独立验证并记录简化边界后，按实际能力修改科学级别。
+
+## 6. 双层作者署名与离线交付检查（ADR-051 / ADR-057 / ADR-058 必检）
 - **第一层（外挂角标与机器可读元信息）**：独立离线单课接入 \`LessonNotesModal\`、共享 \`<Watermark>\`（单一真源 \`src/design/attribution.json\`）、SPDX 脚本版权头、\`schema.org/LearningResource\` JSON-LD 及随包 \`#pvl-license-bundle\`；同时接入 \`urlPresets.ts\`（PPT/WPS 分页直达）。
 - **第二层（画面内本体落款与轻量化压缩）**：3D 课通过 \`corepack pnpm nameplates:build\` 生成 \`assets/nameplates/\` 可见铭牌与 ORM 蚀刻贴图，导出 GLB 写入 \`asset.copyright\` 并运行 \`corepack pnpm optimize:models\`（\`quantize + EXT_texture_webp\`），将精确 \`sizeBytes\`/\`sha256\` 登记至 \`scene.json\` 走 \`corepack pnpm validate:models\` 强校验；2D 课优先复用 \`src/render/primitives2d/\` 并在本体结构居中融入预烘焙铭牌贴图。
 - **自动发现与验收回执**：\`scene.json\` v1.2 会自动接入 \`virtual:pvl-scenes\`、\`build:deliverables\` 与 \`corepack pnpm verify:attribution\`（自动遍历全部单课 1080p 断网截图核验）。
@@ -210,7 +217,8 @@ function buildPedagogicalBrief(opts, meta) {
 
 function buildGoldenCases(opts, meta) {
   return {
-    note: `${opts.title}（${opts.topic}.${opts.slug}）物理黄金用例骨架；参考基准：${meta.defaultBenchmark}。开工前补齐实测解析值。`,
+    validationStatus: 'NOT STARTED',
+    note: `${opts.title}（${opts.topic}.${opts.slug}）接口占位用例，normalizedResponse 仅为输入归一化，不是物理黄金值；参考基准：${meta.defaultBenchmark}。用独立推导或数据替换后方可验收。`,
     sceneId: `${opts.topic}.${opts.slug}`,
     tolerance: 1e-6,
     cases: [
@@ -247,7 +255,7 @@ function buildDomainModule(opts, meta) {
   const pascal = toPascalCase(opts.slug);
   const paramId = meta.defaultInput.id;
   return `/**
- * Pure deterministic physics domain kernel for ${opts.title} (${opts.topic}.${opts.slug}).
+ * Deterministic API placeholder (NOT a validated physics model) for ${opts.title} (${opts.topic}.${opts.slug}).
  *
  * Layer rule (eslint.config.js): zero DOM / Canvas / React / design imports.
  * Reference benchmark: ${meta.defaultBenchmark}.
@@ -275,7 +283,7 @@ function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-/** Deterministic closed-form evaluation for media/storyboard track. */
+/** Input normalization placeholder; replace with independently verified physics equations. */
 export function evaluate${pascal}(
   timeSeconds: number,
   params: ${pascal}Params,
@@ -317,7 +325,7 @@ import {
   step${pascal}SimState,
 } from './${opts.slug}';
 
-describe('${opts.topic}.${opts.slug} physics domain invariants', () => {
+describe('${opts.topic}.${opts.slug} placeholder API invariants (not physical validation)', () => {
   it('returns deterministic zero-input and upper-boundary snapshots', () => {
     const low = evaluate${pascal}(0, { ${paramId}: ${meta.defaultInput.min} });
     const high = evaluate${pascal}(2, { ${paramId}: ${meta.defaultInput.max} });
@@ -508,7 +516,7 @@ function main() {
   }
 
   if (opts.dryRun) {
-    console.log(`[scaffold:scene] DRY-RUN PASS (scene.schema.json v1.1 validated) for ${manifest.id}:`);
+    console.log(`[scaffold:scene] DRY-RUN PASS (scene.schema.json v1.2 validated; placeholder physics NOT validated) for ${manifest.id}:`);
     for (const f of files) {
       console.log(`  + ${f.rel} (${f.content.length} bytes)`);
     }
@@ -542,8 +550,8 @@ function main() {
   }
   console.log('Next steps:');
   console.log('  1. Implement canvas/lesson under src/render/ + src/scenes/ (reuse src/domain/solvers/, studioLookDev & Watermark).');
-  console.log('  2. Register manifest & lazy lesson in src/scenes/manifest.ts + src/scenes/registry.ts (catalog & standalone titles auto-sync from scene.json).');
-  console.log('  3. Run `corepack pnpm fonts:build` and `corepack pnpm build:deliverables`, then add the lesson to tools/media/verify-attribution.mjs & tests/e2e/offline-file.spec.ts.');
+  console.log('  2. Implement the lesson export named by scene.json catalog.entry/exportName; virtual:pvl-scenes discovers it automatically (do not edit registry.ts/manifest.ts).');
+  console.log('  3. Replace placeholder physics and golden values with independent reference evidence; add core interaction tests, then run fonts:check, build:deliverables & verify:attribution (lessons auto-discovered).');
   if (opts.engine === '3d') {
     console.log('  4. Add ADR-051 nameplate baking and a dedicated validator using tools/models/lib/glb-audit.mjs.');
   }

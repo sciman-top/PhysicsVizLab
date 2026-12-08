@@ -319,7 +319,12 @@ describe('Property-based & PhET-style fuzz invariants across all physics kernels
       const current = range(rng, 0, 1);
       const target = range(rng, 0, 1);
       const dt = range(rng, 0.001, 0.25);
-      const next = stepThermalRelaxation(current, target, dt, 0.075, 0.145);
+      const rise = range(rng, 0.01, 0.2);
+      const fall = range(rng, 0.02, 0.4);
+      const next = stepThermalRelaxation(current, target, rise, fall, dt);
+      const tau = target >= current ? rise : fall;
+      const analytic = target + (current - target) * Math.exp(-dt / tau);
+      expect(next).toBeCloseTo(analytic, 12);
       expect(next).toBeGreaterThanOrEqual(Math.min(current, target) - 1e-12);
       expect(next).toBeLessThanOrEqual(Math.max(current, target) + 1e-12);
     }

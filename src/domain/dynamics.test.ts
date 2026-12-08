@@ -46,9 +46,11 @@ describe('dynamics — first-order & thermal relaxation', () => {
     expect(sub).toBeCloseTo(single, 6);
   });
 
-  it('heats faster than it cools under asymmetric tungsten thermal time constants', () => {
+  it('uses separate rise/fall constants and agrees with the exponential analytic solution', () => {
     const heated = stepThermalRelaxation(0, 1, 0.075, 0.145, 0.08);
     const cooled = stepThermalRelaxation(1, 0, 0.075, 0.145, 0.08);
+    expect(heated).toBeCloseTo(1 - Math.exp(-0.08 / 0.075), 12);
+    expect(cooled).toBeCloseTo(Math.exp(-0.08 / 0.145), 12);
     expect(heated).toBeGreaterThan(1 - cooled);
   });
 });

@@ -12,7 +12,7 @@
 
 ### 硬性材质红线
 1. **严禁手写第二套 PBR 魔数**：新建教具优先从注册表按 ID 读取（共 15 套：`brass`、`copper`、`steel-rod`、`cast-iron`、`nichrome`、`graphite`、`porcelain`、`lab-bench`、`bakelite`、`optical-glass`、`flint-glass`、`water`、`paraffin-wax`、`magnet-north`、`magnet-south`）。
-2. **反照率上限（Khronos 2.0）**：不透明电介质漫反射通道 sRGB 不得超过 `0.94`（禁止 `#ffffff` 死白），保证 AgX 色彩空间下高光自然滚落。
+2. **本仓不透明电介质反照率策略**：不透明电介质漫反射通道 sRGB 不得超过 `0.94`（禁止 `#ffffff` 死白），这是本仓表现策略而非所有材质的普适物理常数；AgX 是色调映射/视图变换，跨引擎外观仍需同灯光和曝光对照。
 3. **OpenPBR 光学折射、色散与次表面散射（ADR-056）**：
    - 冕牌玻璃 BK7（`optical-glass`，凸透镜）：`IOR = 1.517`，阿贝数 $V_d = 64.17 \Rightarrow$ `dispersion = 0.31`（Khronos `KHR_materials_dispersion = 20 / V_d`）；
    - 重火石玻璃 SF11（`flint-glass`，色散三棱镜）：`IOR = 1.785`，阿贝数 $V_d = 25.76 \Rightarrow$ `dispersion = 0.78`；

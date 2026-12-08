@@ -23,7 +23,7 @@ description: >-
    - `Subsurface Weight` + `Subsurface Scale`；
    - `Coat Weight` / `Coat Roughness`（不再是 `Clearcoat`）；
    - `Transmission Weight`。
-2. **色彩管理**：统一 `scene.view_settings.view_transform = 'AgX'`（与 Three.js `ThreeSceneHost.ts` 的 `AgXToneMapping` 对齐）。
+2. **色彩管理**：统一 `scene.view_settings.view_transform = 'AgX'`（Three.js 使用 `AgXToneMapping`；两者不是像素一致保证，须核对曝光、灯光和色彩管理）。
 3. **坐标系映射与 BMesh**：
    - glTF/GLB 自动转换 `(x, y, z)_three ↔ (x, -z, y)_blender`；
    - 与前端共享的接触点、绕线方程、底座高度统一写入 `assets/models/<slug>/<slug>.source.json`，严禁在前端再硬编码第二套魔数；
@@ -34,6 +34,7 @@ description: >-
 ## 二、正式 3D 教具建模与资产复用规范（`tools/blender/build_<slug>.py`）
 
 1. **强制复用母件库与共享材质真源（新课默认）**：
+   - **存量边界**：`build_rheostat_v3.py` 与 `build_dc_motor.py` 仍使用专用几何和材质构建，未全面迁移至共享母件/材质适配器；库校验通过不代表存量模型已采用。迁移须保留专项拓扑、节点和外观基线，并完成可辨认的前后视觉对照；不可仅为统一形式批量替换。
    - 通过 `tools/blender/pbr_materials.py`（`create_principled_material(bpy, material_id)`）直接消费 `src/design/physicalMaterials.json` 中的 15 套 OpenPBR 物理材质；
    - 通过 `bpy.data.libraries.load(lab_kit.blend, link=True)` 链接 `assets/library/lab_kit.blend` 中的公制底座、接线柱、开关、光学导轨与 Geometry Nodes 参数化 Rig（`PVL_Rig_VectorArrow` / `PVL_Rig_HelicalSpring` / `PVL_Rig_CatenaryLead`）。
 2. **正式输出路径与稳定节点合同**：
@@ -57,6 +58,6 @@ description: >-
 
 ## 三、视觉验收与安全归档纪律
 
-- **1080p 真实离线视图验收**：执行 `corepack pnpm build:deliverables && corepack pnpm verify:attribution`，用 `read_file` 直接肉眼复核 `_external/attribution-shots/<slug>-1080p-hidden-dom.png`，确认模型完整落入 16:9 安全框（不贴底边/不与提示胶囊重叠）、高光自然、铭牌清晰、WebP/量化后无可见锯齿或贴图色偏；
+- **1080p 真实离线视图验收**：执行 `corepack pnpm build:deliverables && corepack pnpm verify:attribution`，用宿主可用的图像查看工具肉眼复核 `_external/attribution-shots/<slug>-1080p-hidden-dom.png`，确认模型完整落入 16:9 安全框（不贴底边/不与提示胶囊重叠）、高光自然、铭牌清晰、WebP/量化后无可见锯齿或贴图色偏；
 - **修改前备份**：`optimize-glb.mjs` 写入前会自动将旧 GLB 备份至 `_external/versions/models/`；绝不破坏 `references/` 只读原始资料；
 - **历史电影轨说明**：离线 Blender MP4 电影轨（`render_cinema_shot.py` 等）已于 ADR-057 归档至 `_external/archive-media-rail-20261207/`，如未来确需恢复宣传片渲染可从该目录按需恢复。

@@ -10,7 +10,7 @@ description: >-
 
 # PhysicsVizLab 物理交互单课制作与优化工作流（ADR-057 / ADR-058 / ADR-059 单轨终态版）
 
-本技能将本仓经《滑动变阻器》《焦耳定律》《直流电动机》《凸透镜成像》验证的**单轨离线优先架构、物理建模、2D/3D 实时渲染、URL 预设与实验数据表、自动化校验与瘦身离线交付**固化为可复用的 6 步工作流。
+本技能将本仓经《滑动变阻器》《焦耳定律》《直流电动机》《凸透镜成像》验证的**单轨离线优先架构、物理建模、2D/3D 实时渲染、URL 预设、自动化校验与瘦身离线交付**固化为可复用的 6 步工作流。
 
 遇到数值仿真、粒子碰撞、3D rAF 卡顿、Blender 坐标映射、角色贴地运动学或大屏教学视觉问题时，按需阅读以下模块化参考（Progressive Disclosure）：
 - [物理与视觉经验教训清单](./references/physics-pitfalls.md)：高频仿真、渲染与运动学红线；
@@ -32,7 +32,7 @@ description: >-
 3. **声明式自动发现（零手改注册表）**：
    - 在 `scenes/<topic>/<slug>/scene.json`（`schemaVersion: "1.2"`）中完整声明 `catalog.{order, topic, topicLabel, label, chapter, summary, tags, renderEngine, immersive, entry, exportName}` 及 3D `assets[]`（精确 `sizeBytes`、`sha256`）与 `modelSpec`；
    - 由 `tools/media/discover-scenes.mjs` 与 Vite 虚拟模块 `virtual:pvl-scenes` 自动注入前端注册表、离线并发打包、模型校验与断网署名验收，**禁止再去手改 `manifest.ts`、`registry.ts` 或 `build-subset.py` 文件列表**。
-4. **前置定验收基线**：列出 3–5 组物理黄金用例（含零输入与临界奇点）并同步写入 `src/domain/physicsFuzz.test.ts`。
+4. **前置定验收基线**：列出 3–5 组有独立依据的物理黄金用例（含基准、零输入或临界工况）；脚手架仅生成 S1 占位 API，归一化值与有限性测试不证明物理规律，完成模型与独立验证后才升级科学级别。
 
 ---
 
@@ -56,13 +56,13 @@ description: >-
 
 ---
 
-## Step 4｜教室大屏极简 16:9 外壳、URL 预设与实验数据表（`src/scenes/` + `src/ui/`）
+## Step 4｜教室大屏极简 16:9 外壳、URL 预设（`src/scenes/` + `src/ui/`）
 
 1. **统一外壳与共享交互原语**：
    - 复用 `StageFrame`、`LessonControlBar`、`useQualityMode`、`useLessonShortcuts`、`LessonNotesModal`（`PhysMath` 遵循 GB/T 3100–3102）及 `useSceneDirector` / `useStageMetrics`；
    - **标准化 URL 参数直达（ADR-058）**：接入 `src/runtime/urlPresets.ts`（`readMergedUrlParams` / `readUrlNumber` / `readUrlEnum` / `readUrlBoolean`），支持 PowerPoint / WPS 分页超链接直达任意教学预设状态；
-   - **定量与对比课标配非阻断数据表（ADR-058 / ADR-059）**：接入 `src/ui/ExperimentDataRecorder.tsx`，点击“记录数据”仅轻提示不弹出阻断遮罩，按需展开表格导出 UTF-8 BOM CSV，并在 `file://` 下提供可选中预设链接文本框兜底。
-   - **真离线 PWA（ADR-059）**：`vite.config.ts` 的 `pvlPrecacheSwPlugin` 在构建 `dist/` 时自动生成带内容哈希的全量预缓存 `sw.js`（HTML Network-First，静态 chunk/GLB Cache-First）。
+   - **极简底栏（ADR-060）**：数据表与记录按钮已移出单课并归档，不在新课恢复 `ExperimentDataRecorder`。
+   - **真离线 PWA（ADR-059）**：`vite.config.ts` 的 `pvlPrecacheSwPlugin` 在构建 `dist/` 时自动生成带内容哈希的全量预缓存 `sw.js`（HTML 与静态 chunk/GLB 均使用本版本 Cache-First；全部预缓存成功才安装，旧标签关闭后升级，ADR-061）。
 2. **大屏触控与零遮挡布局红线**：
    - 按钮 `min-height ≥ 34–42 px` + `touch-action: manipulation`，滑条 `touch-action: pan-x`，画布 `touch-action: none` 且全链路 `user-select: none`；
    - 舞台锁定 `16:9` 且在 `1920×1080` 与 `1280×720`（含合集 `#embed=1` iframe）下**零滚动条、底栏零裁切、阶段提示胶囊（左上）与科学边界微注（左下）永不重叠**。
@@ -80,9 +80,9 @@ description: >-
 
 ---
 
-## Step 6｜全量门禁、并发增量离线打包与 1080p 视觉终检
+## Step 6｜按改动取适用门禁、增量离线打包与视觉终检
 
-1. **工程与资产门禁**：
+1. **工程与资产门禁**：按根 `AGENTS.md` 的变更面选取下列适用命令；纯文档改动用链接、脚本与事实对照，不要求重建所有资产。
    ```powershell
    corepack pnpm lint
    corepack pnpm typecheck
@@ -100,4 +100,4 @@ description: >-
    corepack pnpm verify:attribution      # 自动遍历全部单课 1080p 断网截图 + 目录壳校验
    $env:PVL_SKIP_OFFLINE_BUILD='1'; corepack pnpm test:e2e
    ```
-3. **1080p 实测截图肉眼复核（不可跳过）**：直接用 `read_file` 查看 `_external/attribution-shots/<slug>-1080p-hidden-dom.png`，确认零控件重叠、零底栏裁切、零穿模/压缩伪影、隐藏角标后本体铭牌清晰可读、主体构图留白舒适。
+3. **1080p 实测截图肉眼复核（不可跳过）**：用宿主可用的图像查看工具查看 `_external/attribution-shots/<slug>-1080p-hidden-dom.png`，确认零控件重叠、零底栏裁切、零穿模/压缩伪影、隐藏角标后本体铭牌清晰可读、主体构图留白舒适。

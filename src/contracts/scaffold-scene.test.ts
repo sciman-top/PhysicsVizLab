@@ -11,6 +11,37 @@ const SCAFFOLD = join(ROOT, 'tools', 'scaffold-scene.mjs');
 const SCHEMA = JSON.parse(readFileSync(join(ROOT, 'schemas', 'scene.schema.json'), 'utf-8'));
 
 describe('tools/scaffold-scene.mjs contract', () => {
+  it('executes generated APIs for two subjects without treating placeholders as validated physics', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'pvl-scaffold-runtime-'));
+    try {
+      for (const fixture of [
+        { topic: 'mechanics', slug: 'force-demo', title: '力', name: 'ForceDemo', param: 'forceN', value: 6 },
+        { topic: 'thermodynamics', slug: 'heat-demo', title: '热', name: 'HeatDemo', param: 'heatPowerW', value: 40 },
+      ]) {
+        execFileSync(process.execPath, [SCAFFOLD, '--topic', fixture.topic, '--slug', fixture.slug,
+          '--title', fixture.title, '--out-root', tmp], { encoding: 'utf-8' });
+        const manifest = JSON.parse(readFileSync(join(tmp, 'scenes', fixture.topic, fixture.slug, 'scene.json'), 'utf-8'));
+        expect(manifest.scienceLevel).toBe('S1');
+        // Execute the generated TypeScript in an isolated Node process. These are API
+        // usability assertions; independent equations are required for physical validation.
+        execFileSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', `
+          import { pathToFileURL } from 'node:url';
+          import assert from 'node:assert/strict';
+          const api = await import(pathToFileURL(${JSON.stringify(join(tmp, 'src/domain', `${fixture.slug}.ts`))}).href);
+          const params = { ${fixture.param}: ${fixture.value} };
+          const state = api.create${fixture.name}SimState(params);
+          api.step${fixture.name}SimState(state, 0.5);
+          const paused = api.step${fixture.name}SimState(state, 0);
+          assert.equal(paused.timeSeconds, 0.5);
+          assert.deepEqual(api.step${fixture.name}SimState(state, 0.5), api.evaluate${fixture.name}(1, params));
+          assert.ok(Number.isFinite(paused.normalizedResponse));
+        `], { encoding: 'utf-8', stdio: 'pipe' });
+      }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it('validates generated 2D scene manifest in dry-run mode without writing files', () => {
     const out = execFileSync(
       process.execPath,
@@ -67,6 +98,9 @@ describe('tools/scaffold-scene.mjs contract', () => {
       const validate = ajv.compile(SCHEMA);
       expect(validate(manifest)).toBe(true);
       expect(manifest.catalog.renderEngine).toBe('3d');
+      expect(manifest.scienceLevel).toBe('S1');
+      const golden = JSON.parse(readFileSync(goldenPath, 'utf-8'));
+      expect(golden.validationStatus).toBe('NOT STARTED');
       expect(manifest.license).toContain('CC BY-NC-SA 4.0');
 
       const briefText = readFileSync(briefPath, 'utf-8');

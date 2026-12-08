@@ -1,10 +1,10 @@
 {
   "schemaVersion": "2.0",
-  "generatedAt": "2026-12-08T14:41:18.404Z",
+  "generatedAt": "2026-12-08T15:06:40.704Z",
   "buildManifest": {
     "path": "deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json",
-    "sha256": "3874a678753ea4fae0af375b5d8a6213597fa4aefeb05df4c5e10c14e22c57fd",
-    "builtAt": "2026-12-08T14:32:40.509Z",
+    "sha256": "ec9c00aef217fbe4f92fa61eb8689dc4d30e6c115ecfd295e443ca8c52b2c717",
+    "builtAt": "2026-12-08T15:05:41.006Z",
     "gitCommit": null,
     "gitDirty": true
   },
@@ -45,10 +45,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 940371,
+        "bytes": 940364,
         "width": 1920,
         "height": 1080,
-        "sha256": "66609ebe0d93a01433745677861d75513111dc174083db905e24d3103031d72f"
+        "sha256": "f5fb2cf1819a63cd84422cf9c0009eaa610dbf78c64e1077e1114a93dc6b144c"
       },
       "status": "VERIFIED"
     },
@@ -66,10 +66,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 1102893,
+        "bytes": 1102754,
         "width": 1920,
         "height": 1080,
-        "sha256": "6a3b3f0d28444c13cec55c1b5c601113983855fd15b154440a53b894fd9c4e2b"
+        "sha256": "0976dae693184ba197a87322b07cd4d85fa1010c31cfb71b20384da683ff6596"
       },
       "status": "VERIFIED"
     },
@@ -111,7 +111,7 @@
         "bytes": 631638,
         "width": 1920,
         "height": 1080,
-        "sha256": "2dc5dac6573d5106baefa6c3a49430d9d9c0fce7929ef3bbfcbc9da0e81bcdac"
+        "sha256": "77572db943221a33331dd82d0d8389bcda5078be927d8c683637cca0e0be7667"
       },
       "status": "VERIFIED"
     },
@@ -122,10 +122,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 459225,
+        "bytes": 459223,
         "width": 1280,
         "height": 720,
-        "sha256": "7083bcadf7718ee08f607b58e6191819f324cfbb9ed34fbce96b5f25ca7d9049"
+        "sha256": "fa0f45d66988337df7f922033f17b6816987773e76d498933c8161c4b046f4c7"
       },
       "status": "VERIFIED"
     }
