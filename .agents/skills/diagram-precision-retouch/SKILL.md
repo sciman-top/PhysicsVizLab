@@ -1,0 +1,28 @@
+---
+name: diagram-precision-retouch
+description: Use this skill when repairing, rewiring, relabeling, or enhancing scientific/physics/engineering diagrams (e.g. household electrical wiring, circuit schematics, optical/mechanics illustrations) without breaking component topology or introducing pixel artifacts.
+---
+
+# Diagram Precision Retouch & Vector Reconstruction Workflow
+
+## Core Principle: Single-Track Serial Pipeline
+Do **NOT** maintain two parallel versions. Execute one clean serial track:
+1. **Clean Erase (`OpenCV` + `IOPaint / LaMa`)**: Generate tight masks for wires, obsolete text, and artifacts while protecting colored non-wire elements (meters, breakers, flames, lamp glow). Run `iopaint run --model=lama --device=cpu` to seamlessly heal wall/wood/panel textures without rectangular color blocks.
+2. **Vector Reconstruction (`SVG` + `Inkscape CLI`)**: Draw all lines, junction dots, national-standard striped wires (e.g. PE Yellow-Green), foreground occluders (`#layer-fg-plugs`), and clean `Noto Sans SC` labels in an editable `.svg`, then export via `Inkscape`.
+3. **Optional Photorealistic Upscale (AI Img2Img / ControlNet)**: Only when product-grade lighting/metal/wood realism is required, pass the 100%-accurate rasterized diagram as a strict structural reference. Keep the `.svg` as the editable source of truth.
+
+## Verified Tooling & Pitfalls (Windows + Python 3.11)
+- **IOPaint Dependency Pin**: `iopaint 1.2.2` requires `transformers==4.44.2`, `diffusers==0.27.2`, `huggingface-hub==0.25.2` (newer `transformers 5.x` / `huggingface-hub 2.x` break `cached_download` / `ResolvedRevision`).
+- **Inkscape 1.4.4 CLI (`C:\Program Files\Inkscape\bin\inkscape.exe`)**:
+  - Do **NOT** use SVG2 `<feDropShadow>` inside `<g>` layers — Inkscape 1.4.4 emits `WARNING: unknown type: svg:feDropShadow` and skips rendering the filtered group!
+  - Use dual `<path>` layers (`transform="translate(1.5,2)" opacity="0.22"` shadow + base + `-0.4,-0.7` specular highlight) instead.
+- **Yellow-Green PE Wire in SVG**: Solid yellow base (`stroke="#E6C200"`) overlaid with dashed green (`stroke="#18A028" stroke-dasharray="9,9" stroke-linecap="butt"`).
+- **Foreground Occlusion**: Extract plugs/cords as transparent RGBA PNG (`fg_plugs.png`) and place in `#layer-fg-plugs` above `#layer-wires-*` so recessed wires run cleanly behind plugs.
+- **Socket 16A Conversion**: Remove upper 2-pin slots strictly above the plug head (`y` bounded above plug top), and add a 4x supersampled rocker switch (`16A` + red LED indicator) in the upper bezel.
+
+## Household Electrical Diagram Checklist (GB 50096 / 2024 PEP Physics)
+- **Terminology & Colors**: `相线` (Red L), `中性线` (Blue N), `保护线` (Yellow-Green PE).
+- **Main Sequence**: Incoming Mains → `电能表` (L-in, L-out, N-in, N-out; PE bypasses meter & main breaker directly to PE busbar) → `总断路器` (2P, top-in bottom-out, Left-L / Right-N) → Branch Breakers.
+- **Breakers**: 2P RCBOs/MCBs follow Left-L / Right-N (unless `N` is explicitly marked left); 1P MCBs switch **only Phase (L)** while Neutral (N) drops from the N busbar.
+- **3-Pin Sockets**: Facing front, **Left = Neutral (Blue), Top = PE (Yellow-Green), Right = Phase (Red)**. High-power loads (storage water heater, wall AC, cabinet AC) use **16A 3-pin-only switched sockets**.
+- **Lighting Switches**: **Phase (L) enters and is switched; Neutral (N) bypasses switches directly to lamps** in parallel.
