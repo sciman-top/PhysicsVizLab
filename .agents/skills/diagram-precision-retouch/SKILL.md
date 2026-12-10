@@ -10,6 +10,7 @@ Do **NOT** maintain two parallel versions. Execute one clean serial track:
 1. **Clean Erase (`OpenCV` + `IOPaint / LaMa`)**: Generate tight masks for wires, obsolete text, and artifacts while protecting colored non-wire elements (meters, breakers, flames, lamp glow). Run `iopaint run --model=lama --device=cpu` to seamlessly heal wall/wood/panel textures without rectangular color blocks.
 2. **Vector Reconstruction (`SVG` + `Inkscape CLI`)**: Draw all lines, junction dots, national-standard striped wires (e.g. PE Yellow-Green), foreground occluders (`#layer-fg-plugs`), and clean `Noto Sans SC` labels in an editable `.svg`, then export via `Inkscape`.
 3. **Optional Photorealistic Upscale (AI Img2Img / ControlNet)**: Only when product-grade lighting/metal/wood realism is required, pass the 100%-accurate rasterized diagram as a strict structural reference. Keep the `.svg` as the editable source of truth.
+4. **Lossless Optimal Compression (`pyoxipng`)**: Always run `oxipng.optimize(src, dst, level=4, strip=oxipng.StripChunks.safe())` on final PNG exports to shrink file size (typically 8–25%) with zero visual loss.
 
 ## Verified Tooling & Pitfalls (Windows + Python 3.11)
 - **IOPaint Dependency Pin**: `iopaint 1.2.2` requires `transformers==4.44.2`, `diffusers==0.27.2`, `huggingface-hub==0.25.2` (newer `transformers 5.x` / `huggingface-hub 2.x` break `cached_download` / `ResolvedRevision`).
