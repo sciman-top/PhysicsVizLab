@@ -12,6 +12,10 @@ Do **NOT** maintain two parallel versions. Execute one clean serial track:
 3. **Vector Reconstruction (`SVG` + `Inkscape CLI`)**: Draw all lines, junction dots, national-standard striped wires (e.g. PE Yellow-Green), foreground occluders (`#layer-fg-plugs`), and clean `Noto Sans SC` labels in an editable `.svg`, then export via `Inkscape`.
 4. **Optional Photorealistic Upscale (AI Img2Img / ControlNet)**: Only when product-grade lighting/metal/wood realism is required, pass the 100%-accurate rasterized diagram as a strict structural reference. Keep the `.svg` as the editable source of truth.
 5. **Visually-Lossless Extreme Compression (`pngquant` + `pyoxipng`)**: For teaching slides/web delivery, run `pngquant --quality=84-96 --speed=1` followed by `oxipng.optimize(..., level=4, strip=StripChunks.safe())` to shrink PNGs by **65%–70%** with virtually imperceptible quality loss (or `oxipng` alone for 100% lossless).
+6. **Repository Asset & Version Archival Convention (PhysicsVizLab)**:
+   - Track **only the latest final asset** + portable `.svg` source inside `assets/diagrams/<slug>/` (never commit `v1`/`v2`/intermediate drafts into Git).
+   - Archive all prior versions and intermediate exports into `_external/versions/diagrams/<slug>/` (gitignored), using:
+     `python tools/diagrams/publish-diagram.py --slug <slug> --src <new_png> --name <final_name.png> --archive <intermediates...>`
 
 ## Verified Tooling & Pitfalls (Windows + Python 3.11)
 - **IOPaint Dependency Pin**: `iopaint 1.2.2` requires `transformers==4.44.2`, `diffusers==0.27.2`, `huggingface-hub==0.25.2` (newer `transformers 5.x` / `huggingface-hub 2.x` break `cached_download` / `ResolvedRevision`).

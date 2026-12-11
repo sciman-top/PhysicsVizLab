@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1347" height="1593" viewBox="0 0 1347 1593">
+  <g id="layer-base">
+    <image xlink:href="upscayl_3x_lama_clean.png" x="0" y="0" width="1347" height="1593"/>
+  </g>
+
+  <!-- CHNT Brand Logo -->
+  <g id="layer-chnt">
+    <text x="142" y="284" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="58" fill="#ffffff" text-anchor="middle" letter-spacing="1">CHNT</text>
+  </g>
+
+  <!-- Left Pole Nameplate Typography -->
+  <g id="layer-left-pole" font-family="Arial, Helvetica, Noto Sans SC, sans-serif" fill="#2c3035">
+    <text x="28" y="362" font-size="45" font-weight="500" letter-spacing="0.5">NXBLE-63</text>
+    <text x="28" y="416" font-size="43" font-weight="500">C63</text>
+    <line x1="28" y1="426" x2="128" y2="426" stroke="#2c3035" stroke-width="2.2"/>
+
+    <text x="28" y="463" font-size="29" font-weight="500">230V~</text>
+    <text x="28" y="497" font-size="29" font-weight="500">50Hz</text>
+    <text x="28" y="534" font-size="29" font-weight="500">6000A</text>
+    <rect x="28" y="507" width="96" height="33" fill="none" stroke="#2c3035" stroke-width="1.6"/>
+
+    <text x="28" y="576" font-size="28" font-weight="500">IEC61009-1</text>
+    <text x="28" y="611" font-size="28" font-weight="500">GB16917.1</text>
+
+    <!-- ON / OFF Indicators -->
+    <g stroke="#2c3035" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="216" y1="556" x2="216" y2="578"/>
+      <polyline points="210,564 216,556 222,564"/>
+      <line x1="216" y1="588" x2="216" y2="610"/>
+      <polyline points="210,602 216,610 222,602"/>
+    </g>
+    <text x="232" y="576" font-size="25" font-weight="500">I ON</text>
+    <text x="232" y="611" font-size="25" font-weight="500">O OFF</text>
+
+    <!-- CCC Certification Badge -->
+    <g transform="translate(262, 397)">
+      <ellipse cx="0" cy="0" rx="40" ry="27" fill="none" stroke="#2c3035" stroke-width="2.5"/>
+      <text x="-4" y="9" font-size="28" font-weight="700" text-anchor="middle" letter-spacing="-2">CCC</text>
+      <text x="26" y="4" font-size="13" font-weight="700" text-anchor="middle">S</text>
+    </g>
+  </g>
+
+  <!-- Middle Pole Contact Symbols (1, 3) -->
+  <g id="layer-mid-pole" stroke="#2c3035" stroke-width="2.2" fill="none" stroke-linecap="round">
+    <text x="444" y="510" font-family="Arial, sans-serif" font-size="22" font-weight="600" fill="#2c3035" stroke="none" text-anchor="middle">1</text>
+    <text x="486" y="510" font-family="Arial, sans-serif" font-size="22" font-weight="600" fill="#2c3035" stroke="none" text-anchor="middle">3</text>
+    <!-- Pole 1 switch symbol -->
+    <line x1="452" y1="515" x2="452" y2="538"/>
+    <path d="M 452,538 A 9,9 0 0 1 452,556"/>
+    <line x1="452" y1="556" x2="452" y2="594"/>
+    <line x1="452" y1="528" x2="438" y2="554"/>
+    <!-- Pole 3 switch symbol -->
+    <line x1="494" y1="515" x2="494" y2="538"/>
+    <path d="M 494,538 A 9,9 0 0 1 494,556"/>
+    <line x1="494" y1="556" x2="494" y2="594"/>
+    <line x1="494" y1="528" x2="480" y2="554"/>
+    <!-- Horizontal dashed linkage line across to right pole -->
+    <line x1="444" y1="544" x2="652" y2="544" stroke-dasharray="6,6" stroke-width="1.8"/>
+  </g>
+
+  <!-- Right Pole: Labels, Schematic Diagram & Ratings -->
+  <g id="layer-right-pole" font-family="Noto Sans SC, Microsoft YaHei, Arial, sans-serif" fill="#2c3035">
+    <!-- "◄ 合闸前请按下" -->
+    <polygon points="906,386 922,377 922,395" fill="#44484e"/>
+    <text x="932" y="397" font-size="33" font-weight="500" fill="#3a3e44">合闸前请按下</text>
+
+    <!-- Zero-sequence transformer & test circuit schematic -->
+    <g stroke="#2c3035" stroke-width="2.0" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Dashed trip linkage line from right module to middle pole -->
+      <line x1="670" y1="544" x2="985" y2="544" stroke-dasharray="6,6"/>
+      <polygon points="738,544 756,536 756,552" fill="#2c3035" stroke="none"/>
+      <!-- Trip coil box -->
+      <rect x="985" y="531" width="38" height="26"/>
+      <line x1="1004" y1="531" x2="1004" y2="557"/>
+      <!-- Two main phase/neutral vertical lines passing through toroidal core -->
+      <line x1="1114" y1="472" x2="1114" y2="612"/>
+      <line x1="1156" y1="472" x2="1156" y2="612"/>
+      <!-- Toroidal CT oval -->
+      <ellipse cx="1135" cy="542" rx="60" ry="26"/>
+      <!-- Connection from CT secondary to trip coil -->
+      <polyline points="1075,542 1044,542 1044,537 1023,537"/>
+      <polyline points="1075,548 1044,548 1044,551 1023,551"/>
+      <!-- Test button circuit (TEST + R) -->
+      <polyline points="1114,500 1226,500 1226,530"/>
+      <line x1="1216" y1="532" x2="1226" y2="550"/>
+      <polyline points="1226,550 1226,592 1212,592"/>
+      <rect x="1178" y="584" width="34" height="16"/>
+      <polyline points="1178,592 1156,592"/>
+      <circle cx="1114" cy="500" r="3" fill="#2c3035"/>
+      <circle cx="1156" cy="592" r="3" fill="#2c3035"/>
+    </g>
+    <text x="1224" y="525" font-size="18" font-weight="600" text-anchor="middle">TEST</text>
+    <text x="1096" y="610" font-size="22" font-weight="600" text-anchor="middle">2</text>
+    <text x="1140" y="610" font-size="22" font-weight="600" text-anchor="middle">4</text>
+
+    <!-- [~] Type AC symbol & IΔn 0.03A / t <= 0.1s -->
+    <rect x="988" y="646" width="54" height="26" fill="none" stroke="#2c3035" stroke-width="2.2"/>
+    <path d="M 998,659 Q 1007,648 1015,659 T 1032,659" fill="none" stroke="#2c3035" stroke-width="2.4"/>
+    <text x="988" y="710" font-family="Arial, sans-serif" font-size="30" font-weight="500">IΔn 0.03A</text>
+    <text x="988" y="750" font-family="Arial, sans-serif" font-size="30" font-weight="500">t ≤ 0.1s</text>
+
+    <!-- "每月按一次" + Down Arrow above Orange T Button -->
+    <text x="802" y="818" font-size="34" font-weight="500" fill="#32363c" text-anchor="middle">每月按一次</text>
+    <path d="M 796,833 L 808,833 L 808,850 L 818,850 L 802,868 L 786,850 L 796,850 Z" fill="#464a50"/>
+  </g>
+
+  <!-- Bottom "负载端" Arrow Box (fits neatly inside narrow center pedestal x=712..796) -->
+  <g id="layer-bottom-load" font-family="Noto Sans SC, Microsoft YaHei, sans-serif">
+    <path d="M 716,1340 L 792,1340 L 792,1508 L 806,1508 L 754,1580 L 702,1508 L 716,1508 Z" fill="none" stroke="#363a40" stroke-width="2.4" stroke-linejoin="round"/>
+    <text x="754" y="1408" font-size="42" font-weight="600" fill="#32363c" text-anchor="middle">负</text>
+    <text x="754" y="1460" font-size="42" font-weight="600" fill="#32363c" text-anchor="middle">载</text>
+    <text x="754" y="1512" font-size="42" font-weight="600" fill="#32363c" text-anchor="middle">端</text>
+  </g>
+</svg>
