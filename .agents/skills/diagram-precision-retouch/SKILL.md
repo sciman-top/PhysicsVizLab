@@ -25,10 +25,12 @@ Do **NOT** maintain two parallel versions. Execute one clean serial track:
 - **Yellow-Green PE Wire in SVG**: Solid yellow base (`stroke="#E6C200"`) overlaid with dashed green (`stroke="#18A028" stroke-dasharray="9,9" stroke-linecap="butt"`).
 - **Foreground Occlusion**: Extract plugs/cords as transparent RGBA PNG (`fg_plugs.png`) and place in `#layer-fg-plugs` above `#layer-wires-*` so recessed wires run cleanly behind plugs.
 - **Socket 16A Conversion**: Remove upper 2-pin slots strictly above the plug head (`y` bounded above plug top), and add a 4x supersampled rocker switch (`16A` + red LED indicator) in the upper bezel.
+- **Seamless Local Patching (Zero Banding / Color Blocks)**: Never tile narrow strips across lit metallic/wall backplates (causes periodic vertical banding). Reconstruct lit backplates using vertical column mean + horizontal brightness slope + subtle grain; use `cv2.seamlessClone(..., NORMAL_CLONE)` for shadowed wall repairs; use Gaussian-blurred shadow masks (never hard rectangular darken boxes) + 1px edge feathering when cloning breakers.
+- **Subpixel Alignment & T-Junction Dots**: Measure busbar/wire centroids before routing branches. Draw all T-junction nodes uniformly (`r ≈ 1.5 × wire_width`, e.g., `r=6` for `4px` wires) with subtle shadow + highlight so T-connections clearly distinguish from non-connecting crossovers.
 
-## Household Electrical Diagram Checklist (GB 50096 / 2024 PEP Physics)
+## Household Electrical Diagram Checklist (GB 50096 / JGJ 242 / 2024 PEP Physics)
 - **Terminology & Colors**: `相线` (Red L), `中性线` (Blue N), `保护线` (Yellow-Green PE).
 - **Main Sequence**: Incoming Mains → `电能表` (L-in, L-out, N-in, N-out; PE bypasses meter & main breaker directly to PE busbar) → `总断路器` (2P, top-in bottom-out, Left-L / Right-N) → Branch Breakers.
-- **Breakers**: 2P RCBOs/MCBs follow Left-L / Right-N (unless `N` is explicitly marked left); 1P MCBs switch **only Phase (L)** while Neutral (N) drops from the N busbar.
+- **Breakers & RCBO Allocation**: Main breaker uses a **2P MCB (no 30mA RCBO)** to avoid nuisance tripping and total blackout. Branch RCBOs (`2P` or `1P+N`, load wired strictly to main L/N terminals, never the right blank assembly holes) protect all ordinary sockets and low-mounted **cabinet AC sockets**; high-mounted wall-split ACs ($\ge 1.8\,\text{m}$) and **lighting circuits** use plain MCBs. 2P breakers follow Left-L / Right-N; 1P+N/1P MCBs switch **only Phase (L)**.
 - **3-Pin Sockets**: Facing front, **Left = Neutral (Blue), Top = PE (Yellow-Green), Right = Phase (Red)**. High-power loads (storage water heater, wall AC, cabinet AC) use **16A 3-pin-only switched sockets**.
 - **Lighting Switches**: **Phase (L) enters and is switched; Neutral (N) bypasses switches directly to lamps** in parallel.
