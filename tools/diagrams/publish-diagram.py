@@ -7,26 +7,30 @@ import os
 import shutil
 import subprocess
 import sys
-
-import oxipng
+import tempfile
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 
 
-def compress_png(src_path: str, dst_path: str, lossless: bool = False, quality: str = '84-96') -> tuple[int, int]:
-    """Compress PNG via pngquant + oxipng (or oxipng only when lossless=True)."""
+def compress_png(src_path: str, dst_path: str, skip_quant: bool = False, quality: str = '84-96') -> tuple[int, int]:
+    """Compress PNG via pngquant (Unicode-safe via ASCII temp staging) or copy directly when skip_quant=True."""
     sz_before = os.path.getsize(src_path)
-    if lossless:
+    if skip_quant:
         shutil.copyfile(src_path, dst_path)
     else:
-        res = subprocess.run(
-            ['pngquant', f'--quality={quality}', '--speed=1', '--force', '--output', dst_path, src_path],
-            capture_output=True,
-            text=True,
-        )
-        if res.returncode != 0:
-            shutil.copyfile(src_path, dst_path)
-    oxipng.optimize(dst_path, dst_path, level=4, strip=oxipng.StripChunks.safe())
+        with tempfile.TemporaryDirectory(prefix='pvl_quant_') as tmpdir:
+            tmp_in = os.path.join(tmpdir, 'in.png')
+            tmp_out = os.path.join(tmpdir, 'out.png')
+            shutil.copyfile(src_path, tmp_in)
+            res = subprocess.run(
+                ['pngquant', f'--quality={quality}', '--speed=1', '--force', '--output', tmp_out, tmp_in],
+                capture_output=True,
+                text=True,
+            )
+            if res.returncode == 0 and os.path.exists(tmp_out):
+                shutil.copyfile(tmp_out, dst_path)
+            else:
+                shutil.copyfile(src_path, dst_path)
     sz_after = os.path.getsize(dst_path)
     return sz_before, sz_after
 
@@ -36,7 +40,10 @@ def main() -> int:
     parser.add_argument('--slug', required=True, help='Diagram slug under assets/diagrams/<slug>/')
     parser.add_argument('--src', required=True, help='Source PNG file to publish as latest')
     parser.add_argument('--name', help='Target filename inside assets/diagrams/<slug>/ (defaults to basename of --src)')
-    parser.add_argument('--lossless', action='store_true', help='Use lossless oxipng only (skip pngquant)')
+    parser.add_argument('--svg', help='Editable SVG source file to publish alongside the final PNG')
+    parser.add_argument('--svg-name', help='Target SVG filename inside assets/diagrams/<slug>/ (defaults to basename of --svg)')
+    parser.add_argument('--layers', nargs='*', default=[], help='Supporting layer PNGs referenced by --svg (e.g. base_clean.png, fg_hardware.png)')
+    parser.add_argument('--no-compress', action='store_true', help='Skip pngquant and copy PNG directly (no lossless oxipng pass)')
     parser.add_argument('--quality', default='84-96', help='pngquant quality range (default: 84-96)')
     parser.add_argument('--archive', nargs='*', default=[], help='Extra intermediate files to archive into _external/versions/diagrams/<slug>/')
     args = parser.parse_args()
@@ -67,9 +74,37 @@ def main() -> int:
         print(f'Archived intermediates -> {batch_dir}')
 
     # Compress & publish new latest version
-    sz0, sz1 = compress_png(args.src, dest_file, lossless=args.lossless, quality=args.quality)
+    sz0, sz1 = compress_png(args.src, dest_file, skip_quant=args.no_compress, quality=args.quality)
     pct = (1.0 - sz1 / sz0) * 100.0 if sz0 else 0.0
     print(f'Published {dest_file}: {sz0/1024:.1f} KB -> {sz1/1024:.1f} KB (-{pct:.1f}%)')
+
+    # Publish editable SVG source if provided
+    if args.svg:
+        if not os.path.exists(args.svg):
+            print(f'ERROR: SVG source not found: {args.svg}', file=sys.stderr)
+            return 1
+        svg_name = args.svg_name or os.path.basename(args.svg)
+        dest_svg = os.path.join(dest_dir, svg_name)
+        if os.path.exists(dest_svg):
+            s_stem, s_ext = os.path.splitext(svg_name)
+            archived_svg = os.path.join(archive_dir, f'{s_stem}_prev_{stamp}{s_ext}')
+            shutil.copyfile(dest_svg, archived_svg)
+            print(f'Archived previous SVG -> {archived_svg}')
+        shutil.copyfile(args.svg, dest_svg)
+        print(f'Published SVG -> {dest_svg}')
+    else:
+        print('WARNING: --svg not provided; assets/diagrams/<slug>/ should track an editable .svg source.', file=sys.stderr)
+
+    # Publish supporting layer PNGs referenced by the SVG (direct copy, no lossless re-pack)
+    for layer_path in args.layers:
+        if not os.path.exists(layer_path):
+            print(f'WARNING: layer file not found, skipping: {layer_path}', file=sys.stderr)
+            continue
+        lname = os.path.basename(layer_path)
+        dest_layer = os.path.join(dest_dir, lname)
+        shutil.copyfile(layer_path, dest_layer)
+        print(f'Published layer {dest_layer} ({os.path.getsize(dest_layer)/1024:.1f} KB)')
+
     return 0
 
 
