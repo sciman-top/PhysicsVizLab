@@ -3,6 +3,9 @@
 
 Preserves exact component geometry, wiring topology, and alpha channels while improving
 surface realism and sharpness. Safe for Windows Unicode paths.
+
+Run inside the locked tools/diagrams environment:
+  uv run --project tools/diagrams python tools/diagrams/enhance-texture.py {micro-detail|upscale} ...
 """
 
 from __future__ import annotations

@@ -7,6 +7,8 @@ test-results/
 coverage/
 *.tsbuildinfo
 __pycache__/
+# uv-managed virtualenvs, rebuilt from `uv.lock` by `uv sync` / `uv run --project`.
+.venv/
 *.local
 evidence/*.webm
 evidence/*.mp4

@@ -3,11 +3,14 @@
 Reusable, Windows-Unicode-safe IOPaint/LaMa single-pass clean erasure CLI
 with mandatory mask pre-flight overlay verification.
 
-Usage:
+IOPaint is invoked through the locked `tools/diagrams/iopaint-env` project via
+`uv` when available (set PVL_IOPAINT_BIN to force a specific iopaint executable).
+
+Usage (this script only needs the locked tools/diagrams environment):
   1. Generate a pre-flight red overlay to inspect mask boundaries BEFORE erasing:
-     python tools/diagrams/lama-erase.py --src in.png --mask mask.png --preview overlay.png
+     uv run --project tools/diagrams python tools/diagrams/lama-erase.py --src in.png --mask mask.png --preview overlay.png
   2. Run single-pass IOPaint/LaMa clean erasure (stages through ASCII temp dirs on Windows):
-     python tools/diagrams/lama-erase.py --src in.png --mask mask.png --dst out.png [--device cpu]
+     uv run --project tools/diagrams python tools/diagrams/lama-erase.py --src in.png --mask mask.png --dst out.png [--device cpu]
 """
 import argparse
 import os
@@ -17,6 +20,29 @@ import sys
 import tempfile
 import numpy as np
 from PIL import Image
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+# Locked IOPaint 1.2.2 project (upstream is archived; see iopaint-env/pyproject.toml).
+IOPAINT_PROJECT = os.path.join(REPO_ROOT, 'tools', 'diagrams', 'iopaint-env')
+
+
+def build_iopaint_cmd(device: str, in_dir: str, mk_dir: str, out_dir: str) -> list[str]:
+    """Prefer the locked `iopaint-env` project; honour PVL_IOPAINT_BIN, then fall back to PATH."""
+    args = [
+        "run",
+        "--model=lama",
+        f"--device={device}",
+        f"--image={in_dir}",
+        f"--mask={mk_dir}",
+        f"--output={out_dir}",
+    ]
+    override = os.environ.get("PVL_IOPAINT_BIN")
+    if override:
+        return [override, *args]
+    uv = shutil.which("uv")
+    if uv and os.path.isdir(IOPAINT_PROJECT):
+        return [uv, "run", "--project", IOPAINT_PROJECT, "--frozen", "iopaint", *args]
+    return ["iopaint", *args]
 
 
 def save_mask_overlay(src_path: str, mask_path: str, overlay_path: str, crop: tuple[int, int, int, int] | None = None):
@@ -60,18 +86,14 @@ def run_lama(src_path: str, mask_path: str, dst_path: str, device: str = "cpu"):
         src_img.save(in_file)
         mask_bin.save(mk_file)
 
-        cmd = [
-            "iopaint", "run",
-            "--model=lama",
-            f"--device={device}",
-            f"--image={in_dir}",
-            f"--mask={mk_dir}",
-            f"--output={out_dir}",
-        ]
+        cmd = build_iopaint_cmd(device, in_dir, mk_dir, out_dir)
         print(f"[lama-erase] Running: {' '.join(cmd)}")
         res = subprocess.run(cmd, check=False)
         if res.returncode != 0:
-            raise RuntimeError(f"iopaint exited with code {res.returncode}")
+            raise RuntimeError(
+                f"iopaint exited with code {res.returncode}; to (re)create the locked env run: "
+                f"uv sync --frozen --project {IOPAINT_PROJECT}"
+            )
 
         out_file = os.path.join(out_dir, "frame.png")
         if not os.path.exists(out_file):

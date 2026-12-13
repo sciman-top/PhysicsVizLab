@@ -1,0 +1,51 @@
+# Locked IOPaint 1.2.2 environment for `tools/diagrams/lama-erase.py` (LaMa clean erasure).
+#
+#   uv run --project tools/diagrams/iopaint-env iopaint run --model=lama ...
+#
+# Why a separate project with overrides:
+# * Upstream `Sanster/IOPaint` is archived (last push 2025-04-29). Its 1.2.2
+#   metadata pins `Pillow==9.5.0` / `diffusers==0.26.3` and leaves `transformers`
+#   / `huggingface-hub` open. A metadata-faithful `uv lock` resolves to
+#   transformers 5.x + huggingface-hub 2.x (measured 2026-12-14), which break
+#   IOPaint (`cached_download` / `ResolvedRevision` errors; see the
+#   `diagram-precision-retouch` skill).
+# * `pillow>=13` is also required by rembg in the sibling project, so the two
+#   tool sets cannot share one strictly resolved environment.
+#
+# The overrides below reproduce the author's proven working set (2026-12-14).
+# Migration target if this ever stops installing: call LaMa directly
+# (`advimman/lama`, Apache-2.0) instead of an archived application with a
+# ~90-package closure.
+[project]
+name = "physicsvizlab-iopaint-env"
+version = "0.0.0"
+description = "Locked IOPaint/LaMa environment for PhysicsVizLab diagram erasure (production-time only, never shipped)."
+requires-python = ">=3.11"
+dependencies = [
+  "iopaint==1.2.2",
+  "torch==2.15.0",
+  "torchvision==0.29.2",
+  "gradio==5.1.0",
+  "pydantic==2.13.4",
+  "accelerate==1.16.0",
+  "uvicorn==0.56.0",
+  "opencv-python==5.1.0.95",
+]
+
+[tool.uv]
+package = false
+override-dependencies = [
+  "pillow==13.0.0",
+  "diffusers==0.27.2",
+  "transformers==4.44.2",
+  "huggingface-hub==0.25.2",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }

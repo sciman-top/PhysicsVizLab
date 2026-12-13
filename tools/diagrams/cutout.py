@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Precise foreground RGBA cutout CLI using rembg + BiRefNet/ISNet (Windows Unicode-safe).
 
-Usage:
-  python tools/diagrams/cutout.py --src input.png --dst fg_object.png [--crop x0 y0 x1 y1] [--model birefnet-general-lite] [--alpha-matting]
+Usage (run inside the locked tools/diagrams environment):
+  uv run --project tools/diagrams python tools/diagrams/cutout.py --src input.png --dst fg_object.png [--crop x0 y0 x1 y1] [--model birefnet-general-lite] [--alpha-matting]
 """
 
 import argparse
@@ -38,7 +38,12 @@ def main() -> int:
     try:
         from rembg import new_session, remove
     except ImportError as exc:
-        print(f"[cutout] ERROR: rembg is not installed ({exc}). Run: python -m pip install rembg onnxruntime", file=sys.stderr)
+        print(
+            f"[cutout] ERROR: rembg is not importable in this interpreter ({exc}).",
+            "Use the locked environment:",
+            "  uv run --project tools/diagrams python tools/diagrams/cutout.py ...",
+            file=sys.stderr,
+        )
         return 1
 
     src_path = Path(args.src)

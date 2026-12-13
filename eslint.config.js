@@ -24,6 +24,9 @@ export default tseslint.config(
       'dist/',
       'dist-offline/',
       'node_modules/',
+      // Flat-config patterns are root-relative, so nested uv virtualenvs
+      // (tools/diagrams/.venv/, tools/diagrams/iopaint-env/.venv/) need `**/`.
+      '**/.venv/',
       '.tools/',
       '_external/',
       'evidence/',
