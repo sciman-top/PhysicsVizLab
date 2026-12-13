@@ -7,6 +7,11 @@
       <stop offset="55%" stop-color="#F88612"/>
       <stop offset="100%" stop-color="#E26A06"/>
     </linearGradient>
+    <linearGradient id="blue-reset-pressed" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#135EB8"/>
+      <stop offset="50%" stop-color="#1A70D2"/>
+      <stop offset="100%" stop-color="#227CE0"/>
+    </linearGradient>
   </defs>
   <g id="layer-base">
     <image xlink:href="base_clean.png" x="0" y="0" width="2720" height="1530"/>
@@ -73,7 +78,7 @@
 
     <!-- 3. 1#/2#/3#/5# Wide 2P RCBOs -->
     
-    <!-- 1# Wide 2P RCBO: intact crisp blue header + centered NXBLE-63 C20 + uniform 3D orange T button -->
+    <!-- 1# Wide 2P RCBO: crisp blue header + recessed/pressed blue reset button (ON state) + uniform 3D orange T button -->
     <rect x="1134" y="213" width="160" height="27" rx="5.0" fill="#1766C2"/>
     <text x="1214.0" y="233.2" text-anchor="middle" font-size="18.8" font-weight="800" fill="#FFFFFF" letter-spacing="1.0">CHNT  正泰</text>
     <text x="1156" y="270" font-size="19.0" font-weight="800" fill="#1F242A">NXBLE-63</text>
@@ -81,13 +86,20 @@
     <text x="1156" y="312" font-size="11.2" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
     <g transform="translate(1156,318.0)"><rect x="0" y="0" width="29.0" height="11.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="14.5" y="9.4" text-anchor="middle" font-size="8.6" font-weight="700" fill="#363C44">6000</text></g>
     <text x="1189" y="327.5" font-size="9.2" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <!-- Pressed flush/recessed blue reset button (inner top recess shadow, subtle white bottom rim highlight, zero drop shadow) -->
+    <rect x="1317.3" y="241.3" width="27.4" height="27.4" rx="4.0" fill="#C4C8CE"/>
+    <rect x="1318.5" y="242.5" width="25.0" height="25.0" rx="3.0" fill="url(#blue-reset-pressed)" stroke="#0D4B94" stroke-width="0.7"/>
+    <rect x="1319.3" y="243.1" width="23.4" height="2.6" rx="1.0" fill="#072D5C" fill-opacity="0.38"/>
+    <line x1="1322.5" y1="252.0" x2="1339.5" y2="252.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
+    <line x1="1322.5" y1="255.5" x2="1339.5" y2="255.5" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
+    <line x1="1322.5" y1="259.0" x2="1339.5" y2="259.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
     <text x="1358.0" y="316" text-anchor="middle" font-size="11.2" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.2">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
     <text x="1358.0" y="334" text-anchor="middle" font-size="9.6" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
     <text x="1358.0" y="356" text-anchor="middle" font-size="9.6" font-weight="700" fill="#2E343C">每月按一次试验</text>
     <rect x="1312.8" y="387.7" width="35.0" height="30.0" rx="5.5" fill="#B84B00" fill-opacity="0.45"/>
     <rect x="1312.0" y="385.5" width="35.0" height="29.0" rx="5.2" fill="url(#orange-btn-grad)" stroke="#D96B08" stroke-width="0.9"/>
     <text x="1329.5" y="405.9" text-anchor="middle" font-size="15.5" font-weight="800" fill="#FFFFFF">T</text>
-    <!-- 2# Wide 2P RCBO: intact crisp blue header + centered NXBLE-63 C20 + uniform 3D orange T button -->
+    <!-- 2# Wide 2P RCBO: crisp blue header + recessed/pressed blue reset button (ON state) + uniform 3D orange T button -->
     <rect x="1424" y="213" width="160" height="27" rx="5.0" fill="#1766C2"/>
     <text x="1504.0" y="233.2" text-anchor="middle" font-size="18.8" font-weight="800" fill="#FFFFFF" letter-spacing="1.0">CHNT  正泰</text>
     <text x="1446" y="270" font-size="19.0" font-weight="800" fill="#1F242A">NXBLE-63</text>
@@ -95,13 +107,20 @@
     <text x="1446" y="312" font-size="11.2" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
     <g transform="translate(1446,318.0)"><rect x="0" y="0" width="29.0" height="11.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="14.5" y="9.4" text-anchor="middle" font-size="8.6" font-weight="700" fill="#363C44">6000</text></g>
     <text x="1479" y="327.5" font-size="9.2" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <!-- Pressed flush/recessed blue reset button (inner top recess shadow, subtle white bottom rim highlight, zero drop shadow) -->
+    <rect x="1610.3" y="241.3" width="27.4" height="27.4" rx="4.0" fill="#C4C8CE"/>
+    <rect x="1611.5" y="242.5" width="25.0" height="25.0" rx="3.0" fill="url(#blue-reset-pressed)" stroke="#0D4B94" stroke-width="0.7"/>
+    <rect x="1612.3" y="243.1" width="23.4" height="2.6" rx="1.0" fill="#072D5C" fill-opacity="0.38"/>
+    <line x1="1615.5" y1="252.0" x2="1632.5" y2="252.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
+    <line x1="1615.5" y1="255.5" x2="1632.5" y2="255.5" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
+    <line x1="1615.5" y1="259.0" x2="1632.5" y2="259.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
     <text x="1648.0" y="316" text-anchor="middle" font-size="11.2" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.2">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
     <text x="1648.0" y="334" text-anchor="middle" font-size="9.6" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
     <text x="1648.0" y="356" text-anchor="middle" font-size="9.6" font-weight="700" fill="#2E343C">每月按一次试验</text>
     <rect x="1605.0" y="387.2" width="35.0" height="30.0" rx="5.5" fill="#B84B00" fill-opacity="0.45"/>
     <rect x="1604.2" y="385.0" width="35.0" height="29.0" rx="5.2" fill="url(#orange-btn-grad)" stroke="#D96B08" stroke-width="0.9"/>
     <text x="1621.7" y="405.4" text-anchor="middle" font-size="15.5" font-weight="800" fill="#FFFFFF">T</text>
-    <!-- 3# Wide 2P RCBO: intact crisp blue header + centered NXBLE-63 C16 + uniform 3D orange T button -->
+    <!-- 3# Wide 2P RCBO: crisp blue header + recessed/pressed blue reset button (ON state) + uniform 3D orange T button -->
     <rect x="1723" y="213" width="155" height="27" rx="5.0" fill="#1766C2"/>
     <text x="1800.5" y="233.2" text-anchor="middle" font-size="18.8" font-weight="800" fill="#FFFFFF" letter-spacing="1.0">CHNT  正泰</text>
     <text x="1745" y="270" font-size="19.0" font-weight="800" fill="#1F242A">NXBLE-63</text>
@@ -109,13 +128,20 @@
     <text x="1745" y="312" font-size="11.2" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
     <g transform="translate(1745,318.0)"><rect x="0" y="0" width="29.0" height="11.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="14.5" y="9.4" text-anchor="middle" font-size="8.6" font-weight="700" fill="#363C44">6000</text></g>
     <text x="1778" y="327.5" font-size="9.2" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <!-- Pressed flush/recessed blue reset button (inner top recess shadow, subtle white bottom rim highlight, zero drop shadow) -->
+    <rect x="1908.3" y="241.3" width="27.4" height="27.4" rx="4.0" fill="#C4C8CE"/>
+    <rect x="1909.5" y="242.5" width="25.0" height="25.0" rx="3.0" fill="url(#blue-reset-pressed)" stroke="#0D4B94" stroke-width="0.7"/>
+    <rect x="1910.3" y="243.1" width="23.4" height="2.6" rx="1.0" fill="#072D5C" fill-opacity="0.38"/>
+    <line x1="1913.5" y1="252.0" x2="1930.5" y2="252.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
+    <line x1="1913.5" y1="255.5" x2="1930.5" y2="255.5" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
+    <line x1="1913.5" y1="259.0" x2="1930.5" y2="259.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
     <text x="1943.0" y="316" text-anchor="middle" font-size="11.2" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.2">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
     <text x="1943.0" y="334" text-anchor="middle" font-size="9.6" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
     <text x="1943.0" y="356" text-anchor="middle" font-size="9.6" font-weight="700" fill="#2E343C">每月按一次试验</text>
     <rect x="1903.2" y="387.2" width="35.0" height="30.0" rx="5.5" fill="#B84B00" fill-opacity="0.45"/>
     <rect x="1902.4" y="385.0" width="35.0" height="29.0" rx="5.2" fill="url(#orange-btn-grad)" stroke="#D96B08" stroke-width="0.9"/>
     <text x="1919.9" y="405.4" text-anchor="middle" font-size="15.5" font-weight="800" fill="#FFFFFF">T</text>
-    <!-- 5# Wide 2P RCBO: intact crisp blue header + centered NXBLE-63 C25 + uniform 3D orange T button -->
+    <!-- 5# Wide 2P RCBO: crisp blue header + recessed/pressed blue reset button (ON state) + uniform 3D orange T button -->
     <rect x="2138" y="213" width="154" height="27" rx="5.0" fill="#1766C2"/>
     <text x="2215.0" y="233.2" text-anchor="middle" font-size="18.8" font-weight="800" fill="#FFFFFF" letter-spacing="1.0">CHNT  正泰</text>
     <text x="2160" y="270" font-size="19.0" font-weight="800" fill="#1F242A">NXBLE-63</text>
@@ -123,6 +149,13 @@
     <text x="2160" y="312" font-size="11.2" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
     <g transform="translate(2160,318.0)"><rect x="0" y="0" width="29.0" height="11.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="14.5" y="9.4" text-anchor="middle" font-size="8.6" font-weight="700" fill="#363C44">6000</text></g>
     <text x="2193" y="327.5" font-size="9.2" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <!-- Pressed flush/recessed blue reset button (inner top recess shadow, subtle white bottom rim highlight, zero drop shadow) -->
+    <rect x="2321.8" y="241.3" width="27.4" height="27.4" rx="4.0" fill="#C4C8CE"/>
+    <rect x="2323.0" y="242.5" width="25.0" height="25.0" rx="3.0" fill="url(#blue-reset-pressed)" stroke="#0D4B94" stroke-width="0.7"/>
+    <rect x="2323.8" y="243.1" width="23.4" height="2.6" rx="1.0" fill="#072D5C" fill-opacity="0.38"/>
+    <line x1="2327.0" y1="252.0" x2="2344.0" y2="252.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
+    <line x1="2327.0" y1="255.5" x2="2344.0" y2="255.5" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
+    <line x1="2327.0" y1="259.0" x2="2344.0" y2="259.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
     <text x="2355.0" y="316" text-anchor="middle" font-size="11.2" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.2">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
     <text x="2355.0" y="334" text-anchor="middle" font-size="9.6" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
     <text x="2355.0" y="356" text-anchor="middle" font-size="9.6" font-weight="700" fill="#2E343C">每月按一次试验</text>
