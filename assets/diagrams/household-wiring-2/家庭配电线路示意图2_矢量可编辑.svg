@@ -12,30 +12,26 @@
     <image xlink:href="base_clean.png" x="0" y="0" width="2720" height="1530"/>
   </g>
 
-  <!-- Crisp restored enclosure-ground Yellow-Green PE wire at right end of brass PE busbar -->
+  <!-- Crisp restored enclosure-ground Yellow-Green PE wire at right end of brass PE busbar (exits clean at x=2556, never overlaps screw!) -->
   <g id="layer-pe-enclosure-ground" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M 2553.0,603.0 L 2564.0,603.0 Q 2571.5,603.0 2571.5,595.5 L 2571.5,567.0" transform="translate(1.4,1.8)" stroke="#000000" stroke-opacity="0.24" stroke-width="11.0"/>
-    <path d="M 2553.0,603.0 L 2564.0,603.0 Q 2571.5,603.0 2571.5,595.5 L 2571.5,567.0" stroke="#1E6B24" stroke-width="10.4"/>
-    <path d="M 2553.0,603.0 L 2564.0,603.0 Q 2571.5,603.0 2571.5,595.5 L 2571.5,567.0" stroke="#2FA034" stroke-width="8.6"/>
-    <path d="M 2553.0,603.0 L 2564.0,603.0 Q 2571.5,603.0 2571.5,595.5 L 2571.5,567.0" stroke="#F2D418" stroke-width="8.2" stroke-dasharray="10 10" stroke-linecap="butt"/>
-    <path d="M 2553.0,603.0 L 2564.0,603.0 Q 2571.5,603.0 2571.5,595.5 L 2571.5,567.0" transform="translate(-0.8,-0.8)" stroke="#FFFFFF" stroke-opacity="0.42" stroke-width="1.8"/>
-    <circle cx="2571.5" cy="566.5" r="5.5" fill="#1F7828" stroke="#103814" stroke-width="0.9"/>
-    <circle cx="2570.5" cy="565.5" r="2.2" fill="#A2F080" fill-opacity="0.8"/>
+    <path d="M 2556.0,603.0 L 2566.0,603.0 Q 2573.5,603.0 2573.5,595.5 L 2573.5,568.0" transform="translate(1.4,1.8)" stroke="#000000" stroke-opacity="0.24" stroke-width="11.0"/>
+    <path d="M 2556.0,603.0 L 2566.0,603.0 Q 2573.5,603.0 2573.5,595.5 L 2573.5,568.0" stroke="#1E6B24" stroke-width="10.4"/>
+    <path d="M 2556.0,603.0 L 2566.0,603.0 Q 2573.5,603.0 2573.5,595.5 L 2573.5,568.0" stroke="#2FA034" stroke-width="8.6"/>
+    <path d="M 2556.0,603.0 L 2566.0,603.0 Q 2573.5,603.0 2573.5,595.5 L 2573.5,568.0" stroke="#F2D418" stroke-width="8.2" stroke-dasharray="10 10" stroke-linecap="butt"/>
+    <path d="M 2556.0,603.0 L 2566.0,603.0 Q 2573.5,603.0 2573.5,595.5 L 2573.5,568.0" transform="translate(-0.8,-0.8)" stroke="#FFFFFF" stroke-opacity="0.42" stroke-width="1.8"/>
+    <circle cx="2573.5" cy="567.5" r="5.5" fill="#1F7828" stroke="#103814" stroke-width="0.9"/>
+    <circle cx="2572.5" cy="566.5" r="2.2" fill="#A2F080" fill-opacity="0.8"/>
   </g>
 
-  <!-- Uniform-width 3D Yellow-Green PE branch connected directly to Middle LED round base rim (x=2622) + dedicated metal ground terminal screw -->
+  <!-- Uniform-width 3D Yellow-Green PE branch connected flush to Middle LED round base rim (x=2623, clean without dark dot!) -->
   <g id="layer-led-pe-cap">
     <g fill="none" stroke-linecap="butt" stroke-linejoin="round">
-      <path d="M 2660.0,970.0 L 2621.5,970.0" transform="translate(1.2,1.6)" stroke="#000000" stroke-opacity="0.18" stroke-width="10.8"/>
-      <path d="M 2660.0,970.0 L 2621.5,970.0" stroke="#1E6B24" stroke-width="10.4"/>
-      <path d="M 2660.0,970.0 L 2621.5,970.0" stroke="#2FA034" stroke-width="8.6"/>
-      <path d="M 2660.0,970.0 L 2621.5,970.0" stroke="#F2D418" stroke-width="8.2" stroke-dasharray="9 9"/>
-      <path d="M 2660.0,970.0 L 2621.5,970.0" transform="translate(0,-1.0)" stroke="#FFFFFF" stroke-opacity="0.40" stroke-width="1.8"/>
+      <path d="M 2660.0,970.0 L 2623.0,970.0" transform="translate(1.2,1.6)" stroke="#000000" stroke-opacity="0.18" stroke-width="10.8"/>
+      <path d="M 2660.0,970.0 L 2623.0,970.0" stroke="#1E6B24" stroke-width="10.4"/>
+      <path d="M 2660.0,970.0 L 2623.0,970.0" stroke="#2FA034" stroke-width="8.6"/>
+      <path d="M 2660.0,970.0 L 2623.0,970.0" stroke="#F2D418" stroke-width="8.2" stroke-dasharray="9 9"/>
+      <path d="M 2660.0,970.0 L 2623.0,970.0" transform="translate(0,-1.0)" stroke="#FFFFFF" stroke-opacity="0.40" stroke-width="1.8"/>
     </g>
-    <circle cx="2616.5" cy="970.8" r="4.8" fill="#000000" fill-opacity="0.18"/>
-    <circle cx="2616.0" cy="970.0" r="4.5" fill="#464C54" stroke="#282C32" stroke-width="0.8"/>
-    <circle cx="2615.2" cy="969.2" r="2.2" fill="#B8C0CA" fill-opacity="0.75"/>
-    <line x1="2613.5" y1="970.0" x2="2618.5" y2="970.0" stroke="#1E2226" stroke-width="1.0"/>
     <circle cx="2661.2" cy="971.6" r="10.2" fill="#000000" fill-opacity="0.18"/>
     <circle cx="2660.0" cy="970.0" r="9.8" fill="#1F7828"/>
     <circle cx="2660.0" cy="970.0" r="8.2" fill="#35B03B"/>
