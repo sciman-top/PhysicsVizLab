@@ -4,11 +4,97 @@
   <g id="layer-base">
     <image xlink:href="base_clean.png" x="0" y="0" width="2720" height="1530"/>
   </g>
+
+  <!-- Non-destructive foreground matte black cord for Right Wall AC (zero raster bite) -->
+  <defs>
+    <clipPath id="clip-right-ac-cord">
+      <path d="M 1890,940 L 2030,940 L 2030,1065 L 1982,1065 L 1982,1036 L 1890,1036 Z"/>
+    </clipPath>
+  </defs>
+  <g id="layer-fg-cords" clip-path="url(#clip-right-ac-cord)" fill="none" stroke-linecap="round">
+    <path d="M 1919.5,980 C 1920,1012 2016,1012 1980,1048" transform="translate(2.2,2.8)" stroke="#12100E" stroke-opacity="0.22" stroke-width="10.0"/>
+    <path d="M 1919.5,980 C 1920,1012 2016,1012 1980,1048" stroke="#101114" stroke-width="9.2"/>
+    <path d="M 1919.5,980 C 1920,1012 2016,1012 1980,1048" stroke="#222428" stroke-width="7.0"/>
+    <path d="M 1919.5,980 C 1920,1012 2016,1012 1980,1048" transform="translate(-1.0,-1.1)" stroke="#484C54" stroke-opacity="0.72" stroke-width="2.1"/>
+  </g>
+  <g id="layer-fg-plug-tail">
+    <image xlink:href="fg_right_plug_tail.png" x="1904" y="942" width="32" height="44"/>
+  </g>
+
+  <!-- Precision vector typography & technical symbols (GB 3100 / IEC / CHNT real nameplates) -->
   <g id="layer-precision-text-corrections" font-family="'Arial', 'Microsoft YaHei', sans-serif">
-    <text x="844" y="357.5" font-size="9.5" font-weight="600" fill="#464C54">6000A GB/T 10963.1</text>
-    <text x="1440" y="308.5" font-size="11.5" font-weight="600" fill="#323840">230V~ 50Hz</text>
+
+    <!-- 1. Electricity Meter (DDS666) standardized parameters -->
+    <text x="280" y="352" font-size="14.2" font-weight="700" fill="#1860B8" letter-spacing="0.2">220 V  5(60) A  50 Hz</text>
+    <text x="280" y="373" font-size="12.6" font-weight="700" fill="#2A2F36" letter-spacing="0.1">1600 imp/(kW·h)  1级</text>
+
+    <!-- 2. Main Breaker: DZ47-63 C40 + standardized spacing -->
+    <text x="843" y="323" font-size="22.5" font-weight="800" fill="#262A30">C40</text>
+    <text x="843" y="341.5" font-size="11.8" font-weight="700" fill="#323840">230/400 V~  50 Hz</text>
+    <text x="843" y="356.5" font-size="9.4" font-weight="600" fill="#464C54">6000 A  GB/T 10963.1</text>
+
+    <!-- 3. 1# Kitchen Wide RCBO (DZ47LE-63 C25) -->
+    <text x="1152" y="308.5" font-size="11.2" font-weight="700" fill="#323840">230 V~  50 Hz</text>
+    <text x="1152" y="324.5" font-size="9.4" font-weight="600" fill="#464C54">6000 A  GB/T 16917.1</text>
+    <text x="1352" y="256" font-size="9.8" font-weight="700" fill="#2A3038">I<tspan dy="2.2" font-size="7.2">Δn</tspan><tspan dy="-2.2"> = 30 mA</tspan></text>
+    <text x="1352" y="271.5" font-size="8.6" font-weight="600" fill="#3A4048">t ≤ 0.1 s  230 V~</text>
+    <text x="1348" y="346" text-anchor="middle" font-size="9.0" font-weight="600" fill="#323840">每月按一次试验</text>
+
+    <!-- 4. 2# Bathroom Wide RCBO (DZ47LE-63 C25) -->
+    <text x="1436" y="308.5" font-size="11.2" font-weight="700" fill="#323840">230 V~  50 Hz</text>
+    <text x="1436" y="324.5" font-size="9.4" font-weight="600" fill="#464C54">6000 A  GB/T 16917.1</text>
+    <text x="1642" y="256" font-size="9.8" font-weight="700" fill="#2A3038">I<tspan dy="2.2" font-size="7.2">Δn</tspan><tspan dy="-2.2"> = 30 mA</tspan></text>
+    <text x="1642" y="271.5" font-size="8.6" font-weight="600" fill="#3A4048">t ≤ 0.1 s  230 V~</text>
+    <text x="1636" y="346" text-anchor="middle" font-size="9.0" font-weight="600" fill="#323840">每月按一次试验</text>
+
+    <!-- 5. 3# Living Room Wide RCBO (DZ47LE-63 C20) -->
+    <text x="1736" y="308.5" font-size="11.2" font-weight="700" fill="#323840">230 V~  50 Hz</text>
+    <text x="1736" y="324.5" font-size="9.4" font-weight="600" fill="#464C54">6000 A  GB/T 16917.1</text>
+    <text x="1943" y="256" font-size="9.8" font-weight="700" fill="#2A3038">I<tspan dy="2.2" font-size="7.2">Δn</tspan><tspan dy="-2.2"> = 30 mA</tspan></text>
+    <text x="1943" y="271.5" font-size="8.6" font-weight="600" fill="#3A4048">t ≤ 0.1 s  230 V~</text>
+    <text x="1926" y="346" text-anchor="middle" font-size="9.0" font-weight="600" fill="#323840">每月按一次试验</text>
+
+    <!-- 6. 4# Wall AC Narrow 18mm RCBO: CHNT NB2LE — mathematically centered on measured CHNT bar center x=2082.0! -->
+    <text x="2042" y="175" font-size="7.5" font-weight="700" fill="#1860B8">N</text>
+    <text x="2042" y="471" font-size="7.5" font-weight="700" fill="#1860B8">N</text>
+    <text x="2082" y="262.5" text-anchor="middle" font-size="12.2" font-weight="800" fill="#22262C" letter-spacing="0.4">NB2LE</text>
+    <text x="2066" y="278" text-anchor="middle" font-size="11.6" font-weight="800" fill="#22262C">C25</text>
+    <!-- Type A residual current symbol balanced on right -->
+    <g transform="translate(2084, 267)">
+      <rect x="0" y="0" width="26" height="12" rx="1.2" fill="none" stroke="#363C44" stroke-width="0.9"/>
+      <path d="M 3,4.0 Q 5.4,1.3 7.8,4.0 T 12.6,4.0" fill="none" stroke="#363C44" stroke-width="0.9"/>
+      <path d="M 14.5,9.3 Q 17,4.4 19.5,9.3 M 19.5,9.3 Q 22,4.4 24.5,9.3" fill="none" stroke="#363C44" stroke-width="0.9"/>
+    </g>
+    <text x="2082" y="290.5" text-anchor="middle" font-size="7.8" font-weight="700" fill="#2E343C">I<tspan dy="1.8" font-size="5.8">Δn</tspan><tspan dy="-1.8"> = 30 mA</tspan></text>
+    <text x="2082" y="301.5" text-anchor="middle" font-size="7.6" font-weight="600" fill="#3A4048">230 V~  50 Hz</text>
+    <text x="2070" y="313.5" text-anchor="middle" font-size="7.4" font-weight="700" fill="#424850">6000 A</text>
+    <text x="2070" y="323" text-anchor="middle" font-size="6.0" font-weight="600" fill="#525860">GB/T 16917.1</text>
+    <text x="2101" y="319.5" text-anchor="middle" font-size="11.2" font-weight="800" fill="#FFFFFF">T</text>
+
+    <!-- 7. 5# Cabinet AC Wide RCBO (DZ47LE-63 C25) -->
+    <text x="2152" y="308.5" font-size="11.2" font-weight="700" fill="#323840">230 V~  50 Hz</text>
+    <text x="2152" y="324.5" font-size="9.4" font-weight="600" fill="#464C54">6000 A  GB/T 16917.1</text>
+    <text x="2356" y="256" font-size="9.8" font-weight="700" fill="#2A3038">I<tspan dy="2.2" font-size="7.2">Δn</tspan><tspan dy="-2.2"> = 30 mA</tspan></text>
+    <text x="2356" y="271.5" font-size="8.6" font-weight="600" fill="#3A4048">t ≤ 0.1 s  230 V~</text>
+    <text x="2352" y="346" text-anchor="middle" font-size="9.0" font-weight="600" fill="#323840">每月按一次试验</text>
+
+    <!-- 8. 6# Lighting Breaker (DZ47-63 C10) -->
+    <text x="2478" y="309" text-anchor="middle" font-size="9.4" font-weight="700" fill="#323840">230 V~  50 Hz</text>
+    <text x="2478" y="324" text-anchor="middle" font-size="9.2" font-weight="600" fill="#464C54">6000 A</text>
+
+    <!-- 9. Two Wall ACs (moved up 115 px): unified "26 ℃" LED display -->
+    <text x="1577" y="1014" text-anchor="middle" font-size="19.5" font-weight="700" fill="#FFFFFF" opacity="0.94" letter-spacing="0.3">26 ℃</text>
+    <text x="1853" y="1014" text-anchor="middle" font-size="19.5" font-weight="700" fill="#FFFFFF" opacity="0.94" letter-spacing="0.3">26 ℃</text>
+
+    <!-- 10. Cabinet AC Dedicated Power Protection Switch box markings -->
+    <text x="2286" y="1080.5" text-anchor="middle" font-size="9.2" font-weight="800" fill="#FFFFFF" letter-spacing="0.4">CHNT 正泰</text>
+    <text x="2300" y="1097.5" text-anchor="middle" font-size="8.2" font-weight="700" fill="#38404A">空调专用开关  25 A</text>
+
+    <!-- 11. Existing verified appliance brand logos -->
     <text x="456" y="1174" text-anchor="middle" font-size="9.5" font-weight="700" fill="#464A52" letter-spacing="0.4">Haier</text>
     <text x="823" y="1189" text-anchor="middle" font-size="9.2" font-weight="700" fill="#383D44" letter-spacing="0.3">Haier</text>
     <text x="1429" y="1402.5" text-anchor="middle" font-size="7.5" font-weight="600" fill="#A4AAB4" letter-spacing="0.7">Hisense</text>
+
+    <text x="1726" y="1136" text-anchor="middle" font-family="'Microsoft YaHei', 'SimHei', sans-serif" font-size="52" font-weight="900" fill="#181A1E" letter-spacing="2">壁挂空调支路</text>
   </g>
 </svg>
