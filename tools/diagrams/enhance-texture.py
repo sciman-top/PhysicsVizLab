@@ -84,7 +84,7 @@ def enhance_micro_detail(
 def run_upscayl(
     src: str,
     dst: str,
-    model: str = 'ultrasharp-4x',
+    model: str = 'high-fidelity-4x',
     target_scale: float = 4.0,
     gpu_id: str = '0',
 ) -> None:
@@ -139,7 +139,7 @@ def main() -> int:
     p_up = sub.add_parser('upscale', help='Vulkan GPU 4x upscale via Upscayl (Unicode-safe)')
     p_up.add_argument('--src', required=True, help='Input image path')
     p_up.add_argument('--dst', required=True, help='Output image path')
-    p_up.add_argument('--model', default='ultrasharp-4x', help='Model name in Upscayl models dir (default: ultrasharp-4x)')
+    p_up.add_argument('--model', default='high-fidelity-4x', help='Model name in Upscayl models dir (default: high-fidelity-4x; also remacri-4x, digital-art-4x)')
     p_up.add_argument('--target-scale', type=float, default=4.0, help='Final scale factor, e.g. 2 or 4 (default: 4.0)')
     p_up.add_argument('--gpu-id', default='0', help='Vulkan GPU index (default: 0)')
 
