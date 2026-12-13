@@ -12,15 +12,24 @@
     <image xlink:href="base_clean.png" x="0" y="0" width="2720" height="1530"/>
   </g>
 
-  <!-- Crisp restored enclosure-ground Yellow-Green PE wire at right end of brass PE busbar (exits clean at x=2556, never overlaps screw!) -->
+  <!-- Crisp restored enclosure-ground Yellow-Green PE wire terminating onto a realistic 3D metal box-grounding screw lug (never floating!) -->
   <g id="layer-pe-enclosure-ground" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M 2556.0,603.0 L 2566.0,603.0 Q 2573.5,603.0 2573.5,595.5 L 2573.5,568.0" transform="translate(1.4,1.8)" stroke="#000000" stroke-opacity="0.24" stroke-width="11.0"/>
-    <path d="M 2556.0,603.0 L 2566.0,603.0 Q 2573.5,603.0 2573.5,595.5 L 2573.5,568.0" stroke="#1E6B24" stroke-width="10.4"/>
-    <path d="M 2556.0,603.0 L 2566.0,603.0 Q 2573.5,603.0 2573.5,595.5 L 2573.5,568.0" stroke="#2FA034" stroke-width="8.6"/>
-    <path d="M 2556.0,603.0 L 2566.0,603.0 Q 2573.5,603.0 2573.5,595.5 L 2573.5,568.0" stroke="#F2D418" stroke-width="8.2" stroke-dasharray="10 10" stroke-linecap="butt"/>
-    <path d="M 2556.0,603.0 L 2566.0,603.0 Q 2573.5,603.0 2573.5,595.5 L 2573.5,568.0" transform="translate(-0.8,-0.8)" stroke="#FFFFFF" stroke-opacity="0.42" stroke-width="1.8"/>
-    <circle cx="2573.5" cy="567.5" r="5.5" fill="#1F7828" stroke="#103814" stroke-width="0.9"/>
-    <circle cx="2572.5" cy="566.5" r="2.2" fill="#A2F080" fill-opacity="0.8"/>
+    <path d="M 2556.0,603.0 L 2564.5,603.0 Q 2571.5,603.0 2571.5,596.0 L 2571.5,571.0" transform="translate(1.2,1.6)" stroke="#000000" stroke-opacity="0.24" stroke-width="10.4"/>
+    <path d="M 2556.0,603.0 L 2564.5,603.0 Q 2571.5,603.0 2571.5,596.0 L 2571.5,571.0" stroke="#1E6B24" stroke-width="9.8"/>
+    <path d="M 2556.0,603.0 L 2564.5,603.0 Q 2571.5,603.0 2571.5,596.0 L 2571.5,571.0" stroke="#2FA034" stroke-width="8.2"/>
+    <path d="M 2556.0,603.0 L 2564.5,603.0 Q 2571.5,603.0 2571.5,596.0 L 2571.5,571.0" stroke="#F2D418" stroke-width="7.8" stroke-dasharray="9 9" stroke-linecap="butt"/>
+    <path d="M 2556.0,603.0 L 2564.5,603.0 Q 2571.5,603.0 2571.5,596.0 L 2571.5,571.0" transform="translate(-0.7,-0.7)" stroke="#FFFFFF" stroke-opacity="0.40" stroke-width="1.6"/>
+    <!-- Brass ring terminal lug + 3D chrome grounding screw bolted onto the metal enclosure backplane -->
+    <circle cx="2571.5" cy="568.5" r="7.6" fill="#C99C54" stroke="#6E4E1C" stroke-width="1.0"/>
+    <circle cx="2571.5" cy="568.5" r="5.6" fill="#B8C0C8" stroke="#363C44" stroke-width="0.9"/>
+    <circle cx="2570.3" cy="567.3" r="2.3" fill="#F4F8FC" fill-opacity="0.82"/>
+    <line x1="2568.0" y1="568.5" x2="2575.0" y2="568.5" stroke="#262A30" stroke-width="1.4"/>
+    <line x1="2571.5" y1="565.0" x2="2571.5" y2="572.0" stroke="#262A30" stroke-width="1.4"/>
+    <!-- Restore 100% crisp full-width vertical blue wire segment at x=2587.8 (zero shaved left edge, zero old green bleed!) -->
+    <path d="M 2587.8,554.0 L 2587.8,613.0" stroke="#0B447B" stroke-width="10.6" stroke-linecap="butt"/>
+    <path d="M 2587.8,554.0 L 2587.8,613.0" stroke="#1365B3" stroke-width="8.6" stroke-linecap="butt"/>
+    <path d="M 2587.8,554.0 L 2587.8,613.0" stroke="#187BD0" stroke-width="5.8" stroke-linecap="butt"/>
+    <path d="M 2587.8,554.0 L 2587.8,613.0" stroke="#48A4EC" stroke-opacity="0.35" stroke-width="2.0" stroke-linecap="butt"/>
   </g>
 
   <!-- Uniform-width 3D Yellow-Green PE branch connected flush to Middle LED round base rim (x=2623, clean without dark dot!) -->
