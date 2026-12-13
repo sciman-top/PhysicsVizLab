@@ -13,7 +13,7 @@
 | 资产与内容类别 | 涵盖范围 | 适用许可证（SPDX） | 说明 |
 | :--- | :--- | :--- | :--- |
 | **软件代码与工程工具** | `src/`、`tools/`、`tests/`、`schemas/` 与构建配置文件中的**程序逻辑、物理计算内核、渲染管线与工程脚本**（不含下列原创教学文案） | **MIT License**（`MIT`，见根目录 [LICENSE](./LICENSE)） | 可自由学习、修改、复用与再分发，须保留版权声明与 MIT 许可文本。 |
-| **原创教学内容、3D 模型与视听交付物** | `assets/models/`（`.blend` / `.glb`）、`assets/library/`（公制实验室母件库 `.blend` 与清单）、`assets/nameplates/`（铭牌与纹理源图）、`scenes/`（含 `scene.json` 与分镜文档）及 `src/` 中内嵌的**原创中文教学讲解、原理说明弹窗文案与模型边界说明**、`deliverables/` 中的独立教学动画视觉内容、关键帧截图及导出 MP4 / GIF 成片 | **CC BY-NC-SA 4.0**（`CC-BY-NC-SA-4.0`，署名-非商业性使用-相同方式共享 4.0 国际许可协议） | 须按 CC BY-NC-SA 4.0 给予适当署名、提供许可链接并标明修改情况，限于非商业性使用情境，改编作品须以相同方式共享。 |
+| **原创教学内容、3D 模型与视听交付物** | `assets/models/`（`.blend` / `.glb`）、`assets/library/`（公制实验室母件库 `.blend` 与清单）、`assets/nameplates/`（铭牌与纹理源图）、`assets/diagrams/`（AI 辅助精修教学配图，AI 参与情况逐张登记于同目录 `source.json`）、`scenes/`（含 `scene.json` 与分镜文档）及 `src/` 中内嵌的**原创中文教学讲解、原理说明弹窗文案与模型边界说明**、`deliverables/` 中的独立教学动画视觉内容、关键帧截图及导出 MP4 / GIF 成片 | **CC BY-NC-SA 4.0**（`CC-BY-NC-SA-4.0`，署名-非商业性使用-相同方式共享 4.0 国际许可协议） | 须按 CC BY-NC-SA 4.0 给予适当署名、提供许可链接并标明修改情况，限于非商业性使用情境，改编作品须以相同方式共享。 |
 | **第三方开源依赖与字体** | React、Three.js、Inter / Noto Sans SC 字体子集等 | 各自原许可证 | 完整清单与 NOTICE 见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)。 |
 | **原始只读参考资料** | `references/` | 原始资料只读归档（不按 MIT / CC 再分发） | 完整性受 `CONTENTS_AND_SHA256.json` 校验，仅作项目内部核对与授权追溯依据。 |
 

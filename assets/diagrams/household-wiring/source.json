@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "slug": "household-wiring",
+  "license": "CC BY-NC-SA 4.0",
+  "copyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+  "author": "广州番禺王耀强 (sciman逸居)",
+  "title": "家庭配电线路示意图",
+  "origin": {
+    "kind": "ai-assisted",
+    "aiBaseImage": true,
+    "generator": {
+      "service": null,
+      "model": null,
+      "prompt": null
+    },
+    "recordStatus": "partial",
+    "note": "本登记于 2026-12-14 补建。底图为 AI 生成（器材、家电、墙面与光照），生成服务、模型与提示词未记录；导线、节点、分支名称与图例为 SVG 矢量层。作者如记得所用服务与模型，请补填 generator。"
+  },
+  "processing": [
+    "LaMa 清除与底板整理（提交 4f48c51、f50899f、3c1d220）",
+    "rembg 前景抠图（fg_plugs.png）",
+    "SVG 矢量重绘导线、节点与标注（家庭配电线路示意图_矢量可编辑.svg）",
+    "Upscayl 4× 超分（提交 20f5e38）",
+    "pngquant / oxipng 压缩（提交 29301af）"
+  ],
+  "verification": {
+    "status": "unrecorded",
+    "items": [],
+    "note": "尚未记录人工核对项。发布前按技能 diagram-precision-retouch 的家庭配电清单逐项核对，并把核对过的项写入 items。"
+  },
+  "thirdPartyMarks": "图中电能表（人民电器）、断路器（正泰 CHNT）与家电含真实品牌与型号。商标权归各自权利人，不在本仓许可范围内；接线与铭牌以厂家资料和现行国家标准为准。",
+  "files": [
+    {
+      "path": "base_clean.png",
+      "role": "layer",
+      "sha256": "c461cd4351b9d46c2e0eb18b2d5c436ad99011f88d65bffeda1815f9ead1fec1",
+      "sizeBytes": 1729108,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "path": "fg_plugs.png",
+      "role": "layer",
+      "sha256": "786ea048dcf71be28f7bcf7e2845f1648a4f7bfaebb631e04d26c036fc5508ea",
+      "sizeBytes": 56689,
+      "width": 1672,
+      "height": 941
+    },
+    {
+      "path": "家庭配电线路示意图_矢量可编辑.svg",
+      "role": "svg",
+      "sha256": "66c425fca9727b12691020cf74866c65289906d44ccda13277f118a8a34ac7d8",
+      "sizeBytes": 13409,
+      "width": null,
+      "height": null
+    },
+    {
+      "path": "家庭配电线路示意图_高质感终极定稿.png",
+      "role": "final",
+      "sha256": "847678b868df31ca9eb1253638b9a266e586004eb49fd1b24e4f738eb8f63d4f",
+      "sizeBytes": 785076,
+      "width": 1920,
+      "height": 1080
+    }
+  ],
+  "refreshedAt": "2026-12-14T01:42:32+08:00"
+}

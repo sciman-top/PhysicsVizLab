@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "slug": "household-wiring-2",
+  "license": "CC BY-NC-SA 4.0",
+  "copyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+  "author": "广州番禺王耀强 (sciman逸居)",
+  "title": "家庭配电线路示意图 2",
+  "origin": {
+    "kind": "ai-assisted",
+    "aiBaseImage": true,
+    "generator": {
+      "service": null,
+      "model": null,
+      "prompt": null
+    },
+    "recordStatus": "partial",
+    "note": "本登记于 2026-12-14 补建。底图为 AI 生成，生成服务、模型与提示词未记录；导线、节点与 GB 铭牌标注为 SVG 矢量层（提交 f8137ad）。作者如记得所用服务与模型，请补填 generator。"
+  },
+  "processing": [
+    "LaMa 清除与无器件底板 base_clean.png",
+    "SVG 矢量重绘导线、节点与 GB 铭牌标注（家庭配电线路示意图2_矢量可编辑.svg）",
+    "棚拍级超分定稿（提交 4dec46f）"
+  ],
+  "verification": {
+    "status": "unrecorded",
+    "items": [],
+    "note": "尚未记录人工核对项。发布前按技能 diagram-precision-retouch 的家庭配电清单逐项核对，并把核对过的项写入 items。"
+  },
+  "thirdPartyMarks": "图中断路器含正泰 CHNT NXBLE-63、NB2LE 等真实品牌与型号。商标权归其权利人，不在本仓许可范围内；接线与铭牌以厂家资料和现行国家标准为准。",
+  "files": [
+    {
+      "path": "base_clean.png",
+      "role": "layer",
+      "sha256": "177749061e5923a728db1198d5477b32e8aa670dd18ed72626a4de04fddc10cf",
+      "sizeBytes": 6036518,
+      "width": 2720,
+      "height": 1530
+    },
+    {
+      "path": "家庭配电线路示意图2_矢量可编辑.svg",
+      "role": "svg",
+      "sha256": "9ac92243bbd85f17ccc64bf6e714000f4a23fc3d4796f1c763c54f0c08aec481",
+      "sizeBytes": 23122,
+      "width": null,
+      "height": null
+    },
+    {
+      "path": "家庭配电线路示意图2_精修定稿.png",
+      "role": "final",
+      "sha256": "9660f44850b9cb0dd617f1921bfbdd29ce9366d18bde1522afb240b495ad2afb",
+      "sizeBytes": 6299728,
+      "width": 2720,
+      "height": 1530
+    }
+  ],
+  "refreshedAt": "2026-12-14T01:42:32+08:00"
+}

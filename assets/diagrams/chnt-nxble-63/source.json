@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "slug": "chnt-nxble-63",
+  "license": "CC BY-NC-SA 4.0",
+  "copyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+  "author": "广州番禺王耀强 (sciman逸居)",
+  "title": "正泰 NXBLE-63 漏电断路器产品示意",
+  "origin": {
+    "kind": "ai-assisted",
+    "aiBaseImage": true,
+    "generator": {
+      "service": null,
+      "model": null,
+      "prompt": null
+    },
+    "recordStatus": "partial",
+    "note": "本登记于 2026-12-14 补建。AI 底图的生成服务、模型与提示词在 2026-12-11 首次入库时未记录；判定为 AI 底图的依据是图中二维码呈不可解码噪点。作者如记得所用服务与模型，请补填 generator。"
+  },
+  "processing": [
+    "LaMa 清除（IOPaint/LaMa；层文件 upscayl_3x_lama_clean.png）",
+    "Upscayl 3× 超分（层文件名所示）",
+    "SVG 矢量标注层（正泰NXBLE-63_矢量可编辑.svg，引用上述层 PNG）"
+  ],
+  "verification": {
+    "status": "unrecorded",
+    "items": [],
+    "note": "尚未记录人工核对项。发布前按技能 diagram-precision-retouch 的铭牌与国标清单对照厂家资料逐项核对，并把核对过的项写入 items。"
+  },
+  "thirdPartyMarks": "图为正泰 CHNT NXBLE-63 的外观示意，含 CHNT 商标与型号。商标权归其权利人，不在本仓许可范围内；额定参数、端子定义与内部结构以厂家资料为准。",
+  "files": [
+    {
+      "path": "upscayl_3x_lama_clean.png",
+      "role": "layer",
+      "sha256": "e6a7ae128baaf2b483be0d96a48186b1425e1f94c5d73ca65213b5995c551abd",
+      "sizeBytes": 2212893,
+      "width": 1347,
+      "height": 1593
+    },
+    {
+      "path": "正泰NXBLE-63_矢量可编辑.svg",
+      "role": "svg",
+      "sha256": "80fcc7b4a7eea90f5735713d503c20de93594cd13bf860cf2e3da74cb9afeb77",
+      "sizeBytes": 6884,
+      "width": null,
+      "height": null
+    },
+    {
+      "path": "正泰NXBLE-63_高清精修版.png",
+      "role": "final",
+      "sha256": "1b07f11a9ee65d8bc679bcf3f096ec8791dd6941e45e479eeb7f37f058aee23c",
+      "sizeBytes": 802832,
+      "width": 1347,
+      "height": 1593
+    }
+  ],
+  "refreshedAt": "2026-12-14T01:42:32+08:00"
+}

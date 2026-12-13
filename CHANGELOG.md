@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.5 — 2026-12-14 · AI 配图线收口：锁定环境、来源登记、发布审计与许可/文档补全（ADR-062）
+
+- **锁定 Python 环境（替代全局安装）**：`tools/diagrams/` 与 `tools/diagrams/iopaint-env/` 两个 uv 项目（`uv.lock` + `.python-version` 3.11）。IOPaint 上游已归档且元数据自相矛盾（`Pillow==9.5.0` vs rembg `pillow>=13`；忠实解析落 transformers 5.x），iopaint-env 用 override 钉版复现实测可用版本集；实测同 ROI 同掩膜下新旧环境 LaMa 输出 SHA-256 逐字节一致，掩膜外 0 像素变化。`lama-erase.py` 自动经 `uv run --project tools/diagrams/iopaint-env --frozen` 调用（`PVL_IOPAINT_BIN` 可覆盖）；`.venv/` 入 `.gitignore`/`.antigravityignore`/eslint（`**/.venv/`，flat config 模式为根相对，嵌套目录需 glob）。
+- **来源登记 sidecar**：`tools/diagrams/diagram_source.py` 为每张配图维护 `assets/diagrams/<slug>/source.json`（origin/processing/verification/thirdPartyMarks 人填段 + files[] 机器段），三张既有配图已补建并如实标注 `recordStatus: partial`（生成服务/提示词未记录）；机器段由新增契约测试 `src/contracts/diagram-source.test.ts` 门禁与磁盘一致（含 SVG 引用层完整性）。
+- **发布审计（review aid）**：`publish-diagram.py` 新增与上一版的改动区域高亮（ImageMagick `compare`）与 OCR 标签清单（Tesseract chi_sim+eng，`--audit-only` 可单跑，外部工具缺失自动跳过）；标定记录在册：小铭牌召回 12/13、描边大标题仅 2/11，人工 GB 清单不因此免除。中文 OCR 词库 `chi_sim.traineddata`（tessdata_fast，Apache-2.0）落 `.tools/tessdata/`（gitignored）。
+- **许可与登记面**：`REUSE.toml` 与 `CONTENT_LICENSE.md` 将 `assets/diagrams/**` 纳入 CC BY-NC-SA 4.0；docs/07 登记配图工具链（IOPaint 归档状态、迁移触发）、AI 配图线专节与四个增量标杆（Carbon Motion / OSP Tracker / fast-check / 课标条目映射）；docs/04 删除退役视频轨与失效脚本引用、qualityGovernor 三档画质写入正文；docs/08 登记 ComfyUI 模板"未验证、无环境"并把已落地技能更新为三项；`diagram-precision-retouch` 技能拆分为 SKILL.md + 2 references，新增 `tools/diagrams/README.md`。
+- **验证（改动后全量实测）**：`py_compile` 14 文件、`lint` 0、`typecheck` 0、`test` 277/277（33 文件）、`deadcode` 0、`fonts:check` 通过（6 文件 / 693 码位）、`build` 0、`build:deliverables` 0（4 单课并发重建）、`verify:attribution` PASSED（5 checks，绑定 BUILD_SHA256）、`test:e2e` 12/12（38.6 s）；环境等价性与 OCR 标定数字见 ADR-062。
+
 ## 0.9.4 — 2026-12-06 · 二轮审计收口：矛盾修复、媒体证据链重批核清与 0.9.3 残留入库
 
 - **文档矛盾与引用失真修复（三路只读审计 + 逐项亲核）**：`tasks/T12` 冻结基准哈希 `9D266797…` 改指真实载体 `references/legacy/`（合集文件现哈希 `4cfbb798…`，改述为 V3 同源构建产物）；`docs/07` 专项授权登记更新为 `references/legacy/` 现路径（保留 2026-12-04 登记时点括注），并统一四处 `assets/SOURCES.md` 旧口径为 `THIRD_PARTY_NOTICES.md` 唯一登记载体、技能附文路径补全防与根 `references/` 混淆；`docs/02` 目录树补 `src/lookdev/`、`tools/lookdev/` 与 ADR-050 模块；`docs/09` ADR-041 补 `build:offline` 收口注记；`.gitignore` 两处过时注释更正；`.antigravityignore` 补三个守卫模式（`deliverables/qa/`、`deliverables/releases/*/`、`.dsh-acl-recovery/`）并声明以 `.gitignore` 为准。
