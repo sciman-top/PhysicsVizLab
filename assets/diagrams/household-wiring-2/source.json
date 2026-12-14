@@ -39,8 +39,8 @@
     {
       "path": "家庭配电线路示意图2_矢量可编辑.svg",
       "role": "svg",
-      "sha256": "9ac92243bbd85f17ccc64bf6e714000f4a23fc3d4796f1c763c54f0c08aec481",
-      "sizeBytes": 23122,
+      "sha256": "c44f903b53fa64a3b8d35e3288372ebc6f4cf32e6cfb7ac9e08bce84739c61c1",
+      "sizeBytes": 22908,
       "width": null,
       "height": null
     },
@@ -53,5 +53,5 @@
       "height": 1530
     }
   ],
-  "refreshedAt": "2026-12-14T01:42:32+08:00"
+  "refreshedAt": "2026-12-14T20:52:41+08:00"
 }

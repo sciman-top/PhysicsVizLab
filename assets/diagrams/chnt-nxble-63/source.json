@@ -39,8 +39,8 @@
     {
       "path": "正泰NXBLE-63_矢量可编辑.svg",
       "role": "svg",
-      "sha256": "80fcc7b4a7eea90f5735713d503c20de93594cd13bf860cf2e3da74cb9afeb77",
-      "sizeBytes": 6884,
+      "sha256": "2145e242226ac200a5abc2f8b4a510c2494f981a3168f69d9baaaf58cd3d8cb7",
+      "sizeBytes": 6771,
       "width": null,
       "height": null
     },
@@ -53,5 +53,5 @@
       "height": 1593
     }
   ],
-  "refreshedAt": "2026-12-14T01:42:32+08:00"
+  "refreshedAt": "2026-12-14T20:52:40+08:00"
 }
