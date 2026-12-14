@@ -21,11 +21,22 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from pathlib import Path
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from pbr_materials import (  # noqa: E402
+    create_principled_material,
+    hex_to_linear_rgba,
+    load_physical_materials_registry,
+)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -519,25 +530,48 @@ def build_binding_post(
     return link_mesh(name, bm, mat_brass, parent=parent, bevel=0.008, bevel_segments=1, weighted=True, uv_scale=0.9)
 
 
+def make_teaching_material(
+    name: str,
+    teaching_hex: str,
+    physics_id: str,
+    registry: dict,
+) -> bpy.types.Material:
+    """Teaching-encoded variant of a registry material (docs/04: 颜色是教学编码).
+
+    PBR physics (metallic/roughness/coat/IOR) comes from the shared registry
+    entry; only the base color is overridden with the declared teaching color,
+    e.g. the red/blue coil halves and commutator rings that must stay visually
+    distinguishable while shading like real lacquered copper.
+    """
+    mat = create_principled_material(bpy, physics_id, blender_name=name, registry=registry)
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Base Color"].default_value = hex_to_linear_rgba(teaching_hex)
+    mat["pvl_teaching_base_color"] = teaching_hex
+    return mat
+
+
 def build_dc_motor() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     reset_scene()
 
-    # Materials calibrated for studioLookDev.ts + NeutralToneMapping
-    mat_pole_south = make_material("Pole_South_Blue", "#1e3a8a", metallic=0.18, roughness=0.34, coat=0.25)
-    mat_pole_north = make_material("Pole_North_Red", "#dc2626", metallic=0.18, roughness=0.34, coat=0.25)
-    mat_coil_red = make_material("Coil_Red_Copper", "#ef4444", metallic=0.58, roughness=0.26, coat=0.15)
-    mat_coil_blue = make_material("Coil_Blue_Copper", "#3b82f6", metallic=0.58, roughness=0.26, coat=0.15)
-    mat_comm_red = make_material("Commutator_Red_Copper", "#f97316", metallic=0.86, roughness=0.22)
-    mat_comm_blue = make_material("Commutator_Blue_Copper", "#2563eb", metallic=0.82, roughness=0.24)
-    mat_insulator = make_material("Bakelite_Insulator", "#161b26", metallic=0.05, roughness=0.48)
-    mat_shaft = make_material("Stainless_Shaft", "#d4dde8", metallic=0.92, roughness=0.18)
-    mat_brush_carbon = make_material("Graphite_Brush", "#475569", metallic=0.28, roughness=0.46)
-    mat_brush_brass = make_material("Brass_Holder", "#d4a44a", metallic=0.88, roughness=0.26)
-    mat_spring_steel = make_material("Spring_Steel", "#cbd5e1", metallic=0.90, roughness=0.24)
-    mat_base_cast = make_material("LabBase_CastIron", "#2e3f58", metallic=0.26, roughness=0.46)
-    mat_power_body = make_material("PowerPack_Slate", "#182438", metallic=0.16, roughness=0.44)
-    mat_bearing = make_material("Bearing_Bronze", "#b78b3e", metallic=0.85, roughness=0.28)
+    # Materials from the shared physical registry (src/design/physicalMaterials.json),
+    # AgX + studioLookDev IBL; per-entry teaching-color overrides are declared explicitly.
+    reg = load_physical_materials_registry()
+    mat_pole_south = create_principled_material(bpy, "magnet-south", blender_name="Pole_South_Blue", registry=reg)
+    mat_pole_north = create_principled_material(bpy, "magnet-north", blender_name="Pole_North_Red", registry=reg)
+    mat_coil_red = make_teaching_material("Coil_Red_Copper", "#ef4444", "copper", reg)
+    mat_coil_blue = make_teaching_material("Coil_Blue_Copper", "#3b82f6", "copper", reg)
+    mat_comm_red = make_teaching_material("Commutator_Red_Copper", "#f97316", "copper", reg)
+    mat_comm_blue = make_teaching_material("Commutator_Blue_Copper", "#2563eb", "copper", reg)
+    mat_insulator = create_principled_material(bpy, "bakelite", blender_name="Bakelite_Insulator", registry=reg)
+    mat_shaft = create_principled_material(bpy, "steel-rod", blender_name="Stainless_Shaft", registry=reg)
+    mat_brush_carbon = create_principled_material(bpy, "graphite", blender_name="Graphite_Brush", registry=reg)
+    mat_brush_brass = create_principled_material(bpy, "brass", blender_name="Brass_Holder", registry=reg)
+    mat_spring_steel = create_principled_material(bpy, "steel-rod", blender_name="Spring_Steel", registry=reg)
+    mat_base_cast = create_principled_material(bpy, "cast-iron", blender_name="LabBase_CastIron", registry=reg)
+    mat_bearing = create_principled_material(bpy, "brass", blender_name="Bearing_Bronze", registry=reg)
+    mat_power_body = create_principled_material(bpy, "lab-bench", blender_name="PowerPack_Slate", registry=reg)
 
     # Root hierarchy
     root = make_empty("DCMotor_Root")
