@@ -126,122 +126,6 @@ def ensure_ceramic_cylindrical_uv(obj: bpy.types.Object) -> None:
             uv_layer[loop_idx].uv = (u, w)
 
 
-def make_ceramic_ao_image() -> bpy.types.Image:
-    """Load version-controlled 1024x1024 glazed porcelain albedo with AO & underglaze maker stamps.
-
-    Fails closed if the source texture is missing so clean-machine rebuilds can never
-    silently drop author attribution from the primary `Ceramic_Core` material.
-    """
-    baked_png = ROOT / "assets" / "nameplates" / "rheostat-v3-ceramic-albedo.png"
-    if not baked_png.exists():
-        raise FileNotFoundError(
-            f"Missing required ceramic albedo texture: {baked_png}. "
-            "Run `python tools/models/render-nameplates.py` first."
-        )
-    img = bpy.data.images.load(str(baked_png))
-    img.name = "Ceramic_Glaze_AO_Albedo"
-    img.colorspace_settings.name = "sRGB"
-    img.pack()
-    return img
-
-
-def make_ceramic_orm_image() -> bpy.types.Image:
-    """Load version-controlled 1024x1024 glTF ORM roughness laser-etching map for `Ceramic_Core`.
-
-    Encodes smooth porcelain glaze (G≈0.16) vs matte laser-etched shoulder stamps (G≈0.53)
-    in the linear metallicRoughnessTexture channel so attribution lives in BOTH Albedo and
-    Roughness PBR channels (fail-closed if missing).
-    """
-    orm_png = ROOT / "assets" / "nameplates" / "rheostat-v3-ceramic-orm.png"
-    if not orm_png.exists():
-        raise FileNotFoundError(
-            f"Missing required ceramic ORM texture: {orm_png}. "
-            "Run `python tools/models/render-nameplates.py` first."
-        )
-    img = bpy.data.images.load(str(orm_png))
-    img.name = "Ceramic_Glaze_ORM"
-    img.colorspace_settings.name = "Non-Color"
-    img.pack()
-    return img
-
-
-def make_nameplate_image() -> bpy.types.Image:
-    """Load version-controlled etched aluminum slider nameplate ('20Ω 2A' + maker stamp).
-
-    Fails closed if the source texture is missing so clean-machine rebuilds can never
-    silently fall back to an unsigned rating-only plate.
-    """
-    baked_png = ROOT / "assets" / "nameplates" / "rheostat-v3-nameplate.png"
-    if not baked_png.exists():
-        raise FileNotFoundError(
-            f"Missing required slider nameplate texture: {baked_png}. "
-            "Run `python tools/models/render-nameplates.py` first."
-        )
-    img = bpy.data.images.load(str(baked_png))
-    img.name = "Slider_Nameplate_20Ohm2A"
-    img.colorspace_settings.name = "sRGB"
-    img.pack()
-    return img
-
-
-def make_cast_iron_mr_image(size: int = 256) -> bpy.types.Image:
-    """256x256 glTF MetallicRoughness texture for deep matte-black cast iron (G=rough, B=metal)."""
-    img = bpy.data.images.new("CastIron_MetallicRoughness", width=size, height=size, alpha=False)
-    img.colorspace_settings.name = "Non-Color"
-    pixels = [0.0] * (size * size * 4)
-
-    for y in range(size):
-        for x in range(size):
-            h1 = math.sin(x * 0.43 + y * 0.31) * math.cos(x * 0.27 - y * 0.39)
-            h2 = math.sin(x * 1.17 - y * 0.91) * 0.5
-            grain = 0.5 * (h1 + h2)
-            rough = max(0.32, min(0.58, 0.44 + 0.07 * grain))
-            metal = 0.24
-            idx = (y * size + x) * 4
-            pixels[idx] = 1.0
-            pixels[idx + 1] = rough
-            pixels[idx + 2] = metal
-            pixels[idx + 3] = 1.0
-
-    img.pixels.foreach_set(pixels)
-    img.pack()
-    return img
-
-
-def make_material(
-    name: str,
-    base_color: tuple[float, float, float, float],
-    metallic: float,
-    roughness: float,
-    *,
-    albedo_image: bpy.types.Image | None = None,
-    mr_image: bpy.types.Image | None = None,
-) -> bpy.types.Material:
-    mat = bpy.data.materials.new(name=name)
-    mat.diffuse_color = base_color
-    mat.use_nodes = True
-    nt = mat.node_tree
-    bsdf = nt.nodes.get("Principled BSDF")
-    bsdf.inputs["Base Color"].default_value = base_color
-    bsdf.inputs["Metallic"].default_value = metallic
-    bsdf.inputs["Roughness"].default_value = roughness
-
-    if albedo_image is not None:
-        tex = nt.nodes.new("ShaderNodeTexImage")
-        tex.image = albedo_image
-        nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
-
-    if mr_image is not None:
-        tex = nt.nodes.new("ShaderNodeTexImage")
-        tex.image = mr_image
-        sep = nt.nodes.new("ShaderNodeSeparateColor")
-        nt.links.new(tex.outputs["Color"], sep.inputs["Color"])
-        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
-        nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
-
-    return mat
-
-
 def assign_mat(obj: bpy.types.Object, mat: bpy.types.Material) -> None:
     if obj.data.materials:
         obj.data.materials[0] = mat
@@ -830,23 +714,13 @@ def create_slider_assembly(
 
 
 def create_model() -> dict:
-    ceramic_img = make_ceramic_ao_image()
-    ceramic_orm_img = make_ceramic_orm_image()
-    iron_mr_img = make_cast_iron_mr_image(256)
-    nameplate_img = make_nameplate_image()
-
     # Physical params from the shared registry (ADR-053 migration; 2026-12-14).
-    # Texture-carrier materials (ceramic glaze AO, cast-iron MR, nameplate) keep
-    # their custom make_material wiring and are registered as follow-up work.
+    # Texture-carrier materials (ceramic glaze AO, cast-iron MR, slider nameplate)
+    # are registry-driven too since the ADR-064 follow-up (2026-12-14): pbr_materials
+    # links the albedo/ORM nodes exactly like the legacy make_material wiring, so
+    # the exported GLB material block stays byte-identical.
     _reg = load_physical_materials_registry()
-    ceramic_mat = make_material(
-        "Ceramic_Glaze_PBR",
-        (0.96, 0.96, 0.95, 1.0),
-        metallic=0.0,
-        roughness=0.16,
-        albedo_image=ceramic_img,
-        mr_image=ceramic_orm_img,
-    )
+    ceramic_mat = create_principled_material(bpy, "rheostat-ceramic-glaze", blender_name="Ceramic_Glaze_PBR", registry=_reg)
     # Enamelled resistance wire: registry nichrome physics under a declared
     # near-black enamel coat (the classroom apparatus look is enamelled wire;
     # the red effective-segment highlight stays a Three.js-side teaching code).
@@ -855,24 +729,12 @@ def create_model() -> dict:
     _wire_bsdf.inputs["Base Color"].default_value = (0.010, 0.010, 0.010, 1.0)
     wire_mat["pvl_teaching_base_color_linear"] = "enamel-black"
     scratch_mat = create_principled_material(bpy, "steel-rod", blender_name="Contact_Scratch_Bright", registry=_reg)
-    cast_iron_mat = make_material(
-        "Cast_Iron_Painted",
-        (0.06, 0.072, 0.095, 1.0),
-        metallic=0.30,
-        roughness=0.40,
-        mr_image=iron_mr_img,
-    )
+    cast_iron_mat = create_principled_material(bpy, "rheostat-cast-iron-painted", blender_name="Cast_Iron_Painted", registry=_reg)
     chrome_rod_mat = create_principled_material(bpy, "steel-rod", blender_name="Chrome_Conducting_Rod", registry=_reg)
     chrome_hw_mat = create_principled_material(bpy, "steel-rod", blender_name="Chrome_Hardware", registry=_reg)
     brass_mat = create_principled_material(bpy, "brass", blender_name="Brass_Terminal", registry=_reg)
     knob_mat = create_principled_material(bpy, "bakelite", blender_name="Bakelite_Black", registry=_reg)
-    plaque_mat = make_material(
-        "Nameplate_Aluminum",
-        (1.0, 1.0, 1.0, 1.0),
-        metallic=0.35,
-        roughness=0.28,
-        albedo_image=nameplate_img,
-    )
+    plaque_mat = create_principled_material(bpy, "rheostat-nameplate-aluminum", blender_name="Nameplate_Aluminum", registry=_reg)
     bronze_mat = create_principled_material(bpy, "copper", blender_name="Phosphor_Bronze_Wiper", registry=_reg)
 
     # 1. Hollow glazed ceramic tube

@@ -34,7 +34,7 @@ corepack pnpm optimize:models       # 对 3D GLB 执行 dedup + weld + quantize 
 corepack pnpm build:lab-library     # 构建公制 Blender 通用实验室资产库 assets/library/lab_kit.blend
 corepack pnpm validate:lab-library  # 校验通用实验室资产库与 15 项跨引擎 PBR 材质
 corepack pnpm scaffold:scene        # 一键生成通过 v1.2 schema 校验的新课目录与物理骨架
-corepack pnpm nameplates:build      # 确定性生成 3D/2D 教具本体可见铭牌与 ORM 蚀刻贴图
+corepack pnpm nameplates:build      # 确定性生成 3D/2D 教具本体可见铭牌与 ORM 蚀刻贴图（注意：2026-12-14 实测其输出与已提交贴图不一致，重建模型前请勿重跑，见 ADR-066）
 corepack pnpm fonts:build           # 自动扫描画布与物理语料重建自托管字体子集
 corepack pnpm fonts:check           # 校验字体子集覆盖当前画布语料
 corepack pnpm verify:integrity      # 校验 references/ 只读原始资料 SHA256

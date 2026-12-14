@@ -1,10 +1,11 @@
 {
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "unitScale": "1 unit = 1 meter (Khronos glTF 2.0 Asset Creation Guidelines)",
   "references": [
     "https://physicallybased.info/ (real-world IOR, Abbe dispersion, metalness, roughness and dielectric albedo bounds)",
     "ASWF OpenPBR Surface / Khronos glTF 2.0 KHR_materials_dispersion & KHR_materials_volume",
-    "PhysicsVizLab ADR-050, ADR-053 & ADR-056 (teaching studio lookdev legibility on dark laboratory cyclorama)"
+    "PhysicsVizLab ADR-050, ADR-053 & ADR-056 (teaching studio lookdev legibility on dark laboratory cyclorama)",
+    "PhysicsVizLab ADR-064 follow-up (texture carriers: baseColor texture -> sRGB, ORM texture -> Non-Color with Separate Color G->Roughness, B->Metallic; occlusion stays unlinked like the legacy wiring)"
   ],
   "guardrails": {
     "metallicThreshold": 0.5,
@@ -242,6 +243,115 @@
       "dispersion": 0.0,
       "subsurfaceWeight": 0.0,
       "sourceNote": "Gloss-enamel coated alnico south pole painted blue per Chinese textbook convention"
+    },
+    "rheostat-ceramic-glaze": {
+      "label": "变阻器釉面瓷筒（AO 贴图载体）",
+      "category": "dielectric",
+      "baseColor": "#eeeeee",
+      "metallic": 0.0,
+      "roughness": 0.16,
+      "ior": 1.5,
+      "coatWeight": 0.0,
+      "coatRoughness": 0.0,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
+      "baseColorLinear": [0.96, 0.96, 0.95, 1.0],
+      "doubleSided": true,
+      "textures": {
+        "baseColor": {
+          "path": "assets/nameplates/rheostat-v3-ceramic-albedo.png",
+          "colorSpace": "sRGB",
+          "blenderImageName": "Ceramic_Glaze_AO_Albedo"
+        },
+        "metallicRoughness": {
+          "path": "assets/nameplates/rheostat-v3-ceramic-orm.png",
+          "colorSpace": "Non-Color",
+          "blenderImageName": "Ceramic_Glaze_ORM",
+          "linkOcclusion": false
+        }
+      },
+      "sourceNote": "GLB carrier (ADR-064): baseColorLinear is the bit-exact legacy socket default; linked textures make the glTF factors resolve to 1 and the hex above is only a guardrail-safe display approximation"
+    },
+    "rheostat-cast-iron-painted": {
+      "label": "变阻器涂漆铸铁支架（MR 贴图载体）",
+      "category": "dielectric",
+      "baseColor": "#39424e",
+      "metallic": 0.3,
+      "roughness": 0.4,
+      "ior": 1.5,
+      "coatWeight": 0.0,
+      "coatRoughness": 0.0,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
+      "baseColorLinear": [0.06, 0.072, 0.095, 1.0],
+      "doubleSided": true,
+      "textures": {
+        "metallicRoughness": {
+          "procedural": "cast-iron-mr-256",
+          "colorSpace": "Non-Color",
+          "blenderImageName": "CastIron_MetallicRoughness",
+          "linkOcclusion": false
+        }
+      },
+      "sourceNote": "GLB carrier (ADR-064): flat linear paint color times the procedural 256px MetallicRoughness grain (G=0.32-0.58 rough, B=0.24 metal); hex above is a display approximation"
+    },
+    "rheostat-nameplate-aluminum": {
+      "label": "变阻器滑块铭牌（铝蚀刻贴图载体）",
+      "category": "dielectric",
+      "baseColor": "#eeeeee",
+      "metallic": 0.35,
+      "roughness": 0.28,
+      "ior": 1.5,
+      "coatWeight": 0.0,
+      "coatRoughness": 0.0,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
+      "baseColorLinear": [1.0, 1.0, 1.0, 1.0],
+      "doubleSided": true,
+      "textures": {
+        "baseColor": {
+          "path": "assets/nameplates/rheostat-v3-nameplate.png",
+          "colorSpace": "sRGB",
+          "blenderImageName": "Slider_Nameplate_20Ohm2A"
+        }
+      },
+      "sourceNote": "GLB carrier (ADR-064): unmodulated etched-aluminum albedo with scalar metallic/roughness factors; hex above is a guardrail-safe display approximation"
+    },
+    "dc-motor-power-housing": {
+      "label": "电动机电源模块面板（铭牌贴图载体）",
+      "category": "dielectric",
+      "baseColor": "#eeeeee",
+      "metallic": 0.45,
+      "roughness": 0.34,
+      "ior": 1.5,
+      "coatWeight": 0.0,
+      "coatRoughness": 0.0,
+      "transmission": 0.0,
+      "thicknessMeters": 0.0,
+      "dispersion": 0.0,
+      "subsurfaceWeight": 0.0,
+      "baseColorLinear": [1.0, 1.0, 1.0, 1.0],
+      "doubleSided": true,
+      "textures": {
+        "baseColor": {
+          "path": "assets/nameplates/dc-motor-power-front.png",
+          "colorSpace": "sRGB",
+          "blenderImageName": "DC_Motor_PowerFront_Nameplate"
+        },
+        "metallicRoughness": {
+          "path": "assets/nameplates/dc-motor-power-front-orm.png",
+          "colorSpace": "Non-Color",
+          "blenderImageName": "DC_Motor_PowerFront_ORM",
+          "linkOcclusion": false
+        }
+      },
+      "sourceNote": "GLB carrier (ADR-064): integrated front-panel nameplate with ORM-driven factors (linked textures make the glTF factors resolve to 1); hex above is a guardrail-safe display approximation"
     }
   }
 }

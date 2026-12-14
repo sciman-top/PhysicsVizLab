@@ -156,55 +156,6 @@ def apply_bevel_and_weighted_normal(
         bpy.ops.object.modifier_apply(modifier=wn.name)
 
 
-def make_material(
-    name: str,
-    hex_color: str,
-    metallic: float,
-    roughness: float,
-    coat: float = 0.0,
-    coat_roughness: float = 0.15,
-    image_tex: bpy.types.Image | None = None,
-    mr_image: bpy.types.Image | None = None,
-) -> bpy.types.Material:
-    mat = bpy.data.materials.new(name=name)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    bsdf = nt.nodes.get("Principled BSDF")
-    assert bsdf is not None
-
-    r = int(hex_color[1:3], 16) / 255.0
-    g = int(hex_color[3:5], 16) / 255.0
-    b = int(hex_color[5:7], 16) / 255.0
-
-    def srgb_to_lin(c: float) -> float:
-        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-    lin = (srgb_to_lin(r), srgb_to_lin(g), srgb_to_lin(b), 1.0)
-    bsdf.inputs["Base Color"].default_value = lin
-    bsdf.inputs["Metallic"].default_value = metallic
-    bsdf.inputs["Roughness"].default_value = roughness
-    if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.5
-    if coat > 0 and "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = coat
-        bsdf.inputs["Coat Roughness"].default_value = coat_roughness
-
-    if image_tex is not None:
-        tex_node = nt.nodes.new("ShaderNodeTexImage")
-        tex_node.image = image_tex
-        nt.links.new(tex_node.outputs["Color"], bsdf.inputs["Base Color"])
-
-    if mr_image is not None:
-        mr_node = nt.nodes.new("ShaderNodeTexImage")
-        mr_node.image = mr_image
-        sep = nt.nodes.new("ShaderNodeSeparateColor")
-        nt.links.new(mr_node.outputs["Color"], sep.inputs["Color"])
-        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
-        nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
-
-    return mat
-
-
 def create_brushed_lamination_texture() -> bpy.types.Image:
     """Create a tiny 128x128 procedural silicon-steel lamination texture packed in GLB."""
     w, h = 128, 128
@@ -864,30 +815,12 @@ def build_dc_motor() -> None:
     # -----------------------------------------------------------------------
     # 4. 3D Laboratory DC Power Supply Block (front-lower foreground)
     # -----------------------------------------------------------------------
-    # Fail-closed: load version-controlled front-panel texture containing the
-    # integrated maker nameplate directly on `PowerSupply_Housing` (primary mesh).
-    power_front_png = ROOT / "assets" / "nameplates" / "dc-motor-power-front.png"
-    power_front_orm_png = ROOT / "assets" / "nameplates" / "dc-motor-power-front-orm.png"
-    if not power_front_png.exists() or not power_front_orm_png.exists():
-        raise FileNotFoundError(
-            f"Missing required DC motor power-panel texture(s): {power_front_png}, {power_front_orm_png}. "
-            "Run `python tools/models/render-nameplates.py` first."
-        )
-    power_front_img = bpy.data.images.load(str(power_front_png))
-    power_front_img.name = "DC_Motor_PowerFront_Nameplate"
-    power_front_img.colorspace_settings.name = "sRGB"
-    power_front_img.pack()
-    power_front_orm_img = bpy.data.images.load(str(power_front_orm_png))
-    power_front_orm_img.name = "DC_Motor_PowerFront_ORM"
-    power_front_orm_img.colorspace_settings.name = "Non-Color"
-    power_front_orm_img.pack()
-    mat_power_housing = make_material(
-        "PowerSupply_Housing_Mat",
-        "#ffffff",
-        metallic=0.45,
-        roughness=0.34,
-        image_tex=power_front_img,
-        mr_image=power_front_orm_img,
+    # Registry texture carrier (ADR-064 follow-up): the integrated maker nameplate
+    # front panel is wired by `pbr_materials.create_principled_material` from the
+    # `dc-motor-power-housing` registry entry (albedo sRGB + ORM Non-Color,
+    # fail-closed when the version-controlled nameplate textures are missing).
+    mat_power_housing = create_principled_material(
+        bpy, "dc-motor-power-housing", blender_name="PowerSupply_Housing_Mat", registry=reg
     )
 
     bm_pwr = bmesh.new()

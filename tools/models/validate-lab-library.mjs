@@ -93,6 +93,13 @@ if (errors.length === 0) {
   const byId = new Map((source.materials ?? []).map((m) => [m.id, m]));
   for (const id of PHYSICAL_MATERIAL_IDS) {
     const expected = getPhysicalMaterial(id);
+    if (expected.textures) {
+      // ADR-064 follow-up: texture-carrier materials (ceramic AO, cast-iron MR,
+      // nameplates) are apparatus-specific and live only in the scene GLBs under
+      // assets/models/** — they are intentionally not part of the shared lab kit,
+      // so there is no lab_kit.blend material to drift against.
+      continue;
+    }
     const actual = byId.get(id);
     if (!actual) {
       errors.push(
