@@ -58,3 +58,10 @@ For new or heavily revised diagrams, build a **true 3-layer source of truth** fr
 ## Inkscape 1.4.4 CLI
 
 - Do **NOT** use SVG2 `<feDropShadow>` inside `<g>` layers — Inkscape 1.4.4 emits `WARNING: unknown type: svg:feDropShadow` and skips rendering the filtered group. Use dual `<path>` layers (`transform="translate(1.5,2)" opacity="0.22"` shadow + base + `-0.4,-0.7` specular highlight) instead.
+
+## 生图调用与来源登记纪律
+
+- **代码原生优先、生成兜底**（吸收 `openai/skills` 的 `skills/.system/imagegen/SKILL.md` 做法；该仓库经 GitHub API 未检出许可证，只吸收做法、不复制文本）：项目内已有可编辑原生格式的源文件、或需要确定性代码原生输出（本仓如 SVG 矢量层、Canvas 绘制）时，不使用生成图；仅当明确需要照片/插画/精灵图等位图素材且原生手段无法产出时才用生成，并照常登记 `source.json`。
+- **外部/付费生成调用流程**（借鉴 `AgriciDaniel/banana-claude`，MIT，2026-12-14 核实）：每次付费调用前先给出计划并取得明确批准；单次尝试，“Never silently auto-retry.”——失败即如实记录失败原因，不静默换参数或换出口重试。
+- **本机环境事实与技能正文分离**（借鉴 `SlavaSexton/ComfyUI-Agent-Kit`，Apache-2.0，2026-12-14 核实）：`machine.md` 式本机安装记录 “written once and never overwritten”，一次写成、后续只增不改；动手前先读其 `KNOWN_ISSUES.md` 式已知问题清单。本仓对应实践即上文“Locked Python environments”一节：环境事实带日期固化在锁定清单里。
+- **元数据与标识**：清除、重编码等处理环节会丢失文件元数据，隐式标识不能只依赖单一文件字段。《人工智能生成合成内容标识办法》要点：第五条＝服务提供者在生成合成内容的文件元数据中添加隐式标识；第十条＝用户使用网络信息内容传播服务发布生成合成内容应主动声明并使用平台标识功能，任何组织和个人不得恶意删除、篡改、伪造、隐匿标识。技术参照 [C2PA 规范](https://spec.c2pa.org/specifications/specifications/2.1/specs/C2PA_Specification.html)（2026-12-14 核对可达；`contentauth/c2patool` 为 Apache-2.0）。对外发布如何处理由发布者评估，本仓登记不构成法律意见。

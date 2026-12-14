@@ -13,6 +13,7 @@ description: >-
 
 > **按需加载参考（Progressive Disclosure）**：
 > - 涉及跨引擎 PBR 材质真源（`src/design/physicalMaterials.json` / `tools/blender/pbr_materials.py`）、Khronos glTF 2.0 尺度规范或 `assets/library/lab_kit.blend` 链接复用时，先阅读 [物理 PBR 材质标准与实验室通用资产库规范](./references/pbr-and-asset-library.md)。
+> - 涉及装配陷阱与连接校验、发光面 lookdev、数据贴图色彩空间/法线方向或 GLB 导出验证回执（`export-verification.json`）时，先阅读 [社区装配、贴图色彩空间与导出验证纪律](./references/assembly-pbr-and-export-verification.md)。
 
 ---
 

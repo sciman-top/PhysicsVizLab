@@ -57,3 +57,14 @@
 1. **单帧四态快检**：抓取首帧、临界点帧、极值帧与高风险局部超近景（接点/刻度/铭牌/遮挡面）；
 2. **动态转折抽帧**：对换向、折射临界、滑片起止等转折窗口做连续 3–5 帧抽帧核对无穿模、无漂浮、无跳变；
 3. **教学清晰度终检**：确认后排可读字号、颜色非唯一编码、关键边界角标清晰不挡核心物理主体。
+
+---
+
+## 五、界面动效时长与 reduced-motion
+
+1. **只减弱非必要的界面/相机过渡**：系统要求减弱动效时，关闭的是界面动画与相机弹簧过渡；被演示的物理运动本身不变——它是教学内容，仍由物理模型驱动（见第二节）。
+2. **当前实现（2026-12-14）**：`src/runtime/reducedMotion.ts` 的 `prefersReducedMotion()` 读取 `matchMedia('(prefers-reduced-motion: reduce)')`，无 `window`/`matchMedia` 时返回 false；`src/styles.css` 含 `@media (prefers-reduced-motion: reduce) { .lesson-page { animation: none; } }`。电动机课“复位”与变阻器课视角复位在减弱动效时**直接吸附到默认视角**，不再走弹簧过渡。
+3. **界面过渡时长规范**：现存唯一界面过渡是 `.lesson-page` 的 `260ms ease-out`；今后新增界面过渡从 `50/100/150/200/250/400ms` 档取值；同一时长出现 ≥2 处使用时才提升为 CSS 变量，当前不新增令牌。物理运动不套用缓动。
+4. **公开规范页取值参考（2026-12-14 核对可达）**：[Atlassian Design: Motion](https://atlassian.design/foundations/motion) 所述时长 50–700ms，以 150/100/200/250ms 为主；[Fluent 2: Motion](https://fluent2.microsoft.design/motion) 指出时长取决于元素大小与位移距离，linear 即恒速；[Adobe Spectrum: Motion](https://spectrum.adobe.com/page/motion/) 含 reduced-motion 条款。
+5. **规格单源 + 取值来源标注**：借鉴 `joonsp/threejs-skills` 的 `science-visualiser` 技能（MIT，2026-12-14 核实）：“Physics drives the animation; nothing is hand-keyed.” 与 “One spec file is the source of truth”（`specs/<device>.json` 含取值、provenance、零件、几何）。动效取值与出处写进可核对的单源，不散落硬编码。
+6. **PhET think-aloud 访谈**：[PhET 研究页](https://phet.colorado.edu/en/research)原文：“think-aloud style interviews with individual students are done with each simulation”，同页另有 “real equipment” 与 “hands-on labs that simulations do not address” 字样。仅陈述页面做法，不据此外推学习效果结论。
