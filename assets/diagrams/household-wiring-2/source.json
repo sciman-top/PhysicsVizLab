@@ -17,9 +17,9 @@
     "note": "2026-12-14 作者口述补充：底图为 AI 生成，由多个生成服务混用产出，具体每张的服务、模型与提示词未记录、已不可追忆；导线、节点与 GB 铭牌标注为 SVG 矢量层（提交 f8137ad）。recordStatus 保持 partial：来源类别已确认，逐张参数永久缺失。"
   },
   "processing": [
-    "LaMa 清除与无器件底板 base_clean.png",
-    "SVG 矢量重绘导线、节点与 GB 铭牌标注（家庭配电线路示意图2_矢量可编辑.svg）",
-    "棚拍级超分定稿（提交 4dec46f）"
+    "基于 2K 底图（references/legacy/家庭电路教学示意图_2K.png，无品牌/无厂商电能表版）按材质分区擦除旧字、失真二维码与窄体断路器红圈橙色小块，生成洁净底板 base_clean.png（保留窄体断路器手柄下方橙色按钮）",
+    "SVG 分层矢量重构（家庭配电线路示意图2_矢量可编辑.svg）：4 个宽体断路器按下态复位键、6 个立体闭合态开关（3 个 16A 插座开关 + 3 个照明墙壁开关，含下边沿阴影）及 GB 铭牌/符号/家电品牌矫正",
+    "Inkscape 1.4.4 导出 2560x1440 无损精修定稿"
   ],
   "verification": {
     "status": "unrecorded",
@@ -31,27 +31,27 @@
     {
       "path": "base_clean.png",
       "role": "layer",
-      "sha256": "177749061e5923a728db1198d5477b32e8aa670dd18ed72626a4de04fddc10cf",
-      "sizeBytes": 6036518,
-      "width": 2720,
-      "height": 1530
+      "sha256": "7df3ba84ccb59ad0d8414f7a6ab6d176653e3b3e9f1c4547e6d48dd29f4ef29d",
+      "sizeBytes": 4277310,
+      "width": 2560,
+      "height": 1440
     },
     {
       "path": "家庭配电线路示意图2_矢量可编辑.svg",
       "role": "svg",
-      "sha256": "c44f903b53fa64a3b8d35e3288372ebc6f4cf32e6cfb7ac9e08bce84739c61c1",
-      "sizeBytes": 22908,
+      "sha256": "4efdf7845910b38fab51e46960601d0005cca4857383e298944039f689f84b7e",
+      "sizeBytes": 21023,
       "width": null,
       "height": null
     },
     {
       "path": "家庭配电线路示意图2_精修定稿.png",
       "role": "final",
-      "sha256": "9660f44850b9cb0dd617f1921bfbdd29ce9366d18bde1522afb240b495ad2afb",
-      "sizeBytes": 6299728,
-      "width": 2720,
-      "height": 1530
+      "sha256": "131722a9aee1e275f83291b9759d940b2a1c326df34be74467e5b8644b4c649e",
+      "sizeBytes": 4885397,
+      "width": 2560,
+      "height": 1440
     }
   ],
-  "refreshedAt": "2026-12-14T20:52:41+08:00"
+  "refreshedAt": "2026-12-14T22:05:22+08:00"
 }

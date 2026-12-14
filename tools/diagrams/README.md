@@ -24,6 +24,7 @@ IOPaint 上游仓库已归档（最后推送 2025-04-29）；迁移触发与目�
 | `enhance-texture.py` | `micro-detail`（零幻觉微质感）与 `upscale`（Upscayl 超分） |
 | `lama-erase.py` | 掩膜预检 overlay + 单趟 LaMa 清除（自动经 `uv run --project iopaint-env --frozen` 调 IOPaint；`PVL_IOPAINT_BIN` 可覆盖） |
 | `publish-diagram.py` | 发布定稿 + 归档旧版 + 两项审计 + 刷新 `source.json` |
+| `verify-retouch.py` | 闭环文字墨水包围盒对齐（Orig vs Final）、保护区零越界（Orig vs Base）与底图残墨自动校验 |
 | `diagram_source.py` | 配图来源登记 `source.json` 的创建/刷新/检查（`--check` 可作只读检查） |
 
 标准调用形：
@@ -31,6 +32,7 @@ IOPaint 上游仓库已归档（最后推送 2025-04-29）；迁移触发与目�
 ```bash
 uv run --project tools/diagrams python tools/diagrams/lama-erase.py --src in.png --mask mask.png --preview overlay.png
 uv run --project tools/diagrams python tools/diagrams/cutout.py --src in.png --dst fg.png
+uv run --project tools/diagrams python tools/diagrams/verify-retouch.py --orig orig.png --base base_clean.png --final final.png --spec spec.json
 uv run --project tools/diagrams python tools/diagrams/publish-diagram.py --slug <slug> --src final.png --svg diagram.svg --layers base_clean.png
 ```
 

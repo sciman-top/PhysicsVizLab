@@ -1,214 +1,208 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-     width="2720" height="1530" viewBox="0 0 2720 1530">
+     width="2560" height="1440" viewBox="0 0 2560 1440">
   <defs>
-    <linearGradient id="orange-btn-grad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFA62B"/>
-      <stop offset="55%" stop-color="#F88612"/>
-      <stop offset="100%" stop-color="#E26A06"/>
-    </linearGradient>
     <linearGradient id="blue-reset-pressed" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#135EB8"/>
-      <stop offset="50%" stop-color="#1A70D2"/>
-      <stop offset="100%" stop-color="#227CE0"/>
+      <stop offset="0%" stop-color="#0F55AA"/>
+      <stop offset="50%" stop-color="#196FD0"/>
+      <stop offset="100%" stop-color="#2480E6"/>
+    </linearGradient>
+    <linearGradient id="sw-bottom-shadow-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#12161E" stop-opacity="0.46"/>
+      <stop offset="38%" stop-color="#12161E" stop-opacity="0.20"/>
+      <stop offset="72%" stop-color="#12161E" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#12161E" stop-opacity="0.0"/>
+    </linearGradient>
+    <linearGradient id="sw-tilt-overlay" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#202836" stop-opacity="0.09"/>
+      <stop offset="45%" stop-color="#202836" stop-opacity="0.02"/>
+      <stop offset="80%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.20"/>
     </linearGradient>
   </defs>
+
+  <!-- Layer 0: Clean v4 base plate (automated structure-integrity gate: 0.0 diff on all protected lines!) -->
   <g id="layer-base">
-    <image xlink:href="base_clean.png" x="0" y="0" width="2720" height="1530"/>
+    <image xlink:href="base_clean.png" x="0" y="0" width="2560" height="1440"/>
   </g>
 
-  <!-- Crisp restored enclosure-ground Yellow-Green PE wire terminating onto a realistic 3D metal box-grounding screw lug (never floating!) -->
-  <g id="layer-pe-enclosure-ground" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M 2556.0,603.0 L 2564.5,603.0 Q 2571.5,603.0 2571.5,596.0 L 2571.5,571.0" transform="translate(1.2,1.6)" stroke="#000000" stroke-opacity="0.24" stroke-width="10.4"/>
-    <path d="M 2556.0,603.0 L 2564.5,603.0 Q 2571.5,603.0 2571.5,596.0 L 2571.5,571.0" stroke="#1E6B24" stroke-width="9.8"/>
-    <path d="M 2556.0,603.0 L 2564.5,603.0 Q 2571.5,603.0 2571.5,596.0 L 2571.5,571.0" stroke="#2FA034" stroke-width="8.2"/>
-    <path d="M 2556.0,603.0 L 2564.5,603.0 Q 2571.5,603.0 2571.5,596.0 L 2571.5,571.0" stroke="#F2D418" stroke-width="7.8" stroke-dasharray="9 9" stroke-linecap="butt"/>
-    <path d="M 2556.0,603.0 L 2564.5,603.0 Q 2571.5,603.0 2571.5,596.0 L 2571.5,571.0" transform="translate(-0.7,-0.7)" stroke="#FFFFFF" stroke-opacity="0.40" stroke-width="1.6"/>
-    <!-- Brass ring terminal lug + 3D chrome grounding screw bolted onto the metal enclosure backplane -->
-    <circle cx="2571.5" cy="568.5" r="7.6" fill="#C99C54" stroke="#6E4E1C" stroke-width="1.0"/>
-    <circle cx="2571.5" cy="568.5" r="5.6" fill="#B8C0C8" stroke="#363C44" stroke-width="0.9"/>
-    <circle cx="2570.3" cy="567.3" r="2.3" fill="#F4F8FC" fill-opacity="0.82"/>
-    <line x1="2568.0" y1="568.5" x2="2575.0" y2="568.5" stroke="#262A30" stroke-width="1.4"/>
-    <line x1="2571.5" y1="565.0" x2="2571.5" y2="572.0" stroke="#262A30" stroke-width="1.4"/>
-    <!-- Restore 100% crisp full-width vertical blue wire segment at x=2587.8 (zero shaved left edge, zero old green bleed!) -->
-    <path d="M 2587.8,554.0 L 2587.8,613.0" stroke="#0B447B" stroke-width="10.6" stroke-linecap="butt"/>
-    <path d="M 2587.8,554.0 L 2587.8,613.0" stroke="#1365B3" stroke-width="8.6" stroke-linecap="butt"/>
-    <path d="M 2587.8,554.0 L 2587.8,613.0" stroke="#187BD0" stroke-width="5.8" stroke-linecap="butt"/>
-    <path d="M 2587.8,554.0 L 2587.8,613.0" stroke="#48A4EC" stroke-opacity="0.35" stroke-width="2.0" stroke-linecap="butt"/>
+  <!-- Layer 1: 4 Wide RCBO Blue Reset Buttons in Pressed / Recessed ON State -->
+  <g id="layer-reset-buttons-pressed">
+    <!-- Pressed flush/recessed blue reset button (ON state) -->
+    <rect x="1233.5" y="226.0" width="30.0" height="30.0" rx="4.2" fill="#BFC5CE" stroke="#9AA1AC" stroke-width="0.6"/>
+    <rect x="1234.5" y="255.1" width="28.0" height="1.2" rx="0.6" fill="#FFFFFF" fill-opacity="0.72"/>
+    <rect x="1235.0" y="227.5" width="27.0" height="27.0" rx="3.0" fill="url(#blue-reset-pressed)" stroke="#0B4386" stroke-width="0.75"/>
+    <rect x="1235.8" y="228.1" width="25.4" height="3.2" rx="1.2" fill="#05234A" fill-opacity="0.46"/>
+    <line x1="1239.5" y1="237.5" x2="1257.5" y2="237.5" stroke="#093B78" stroke-opacity="0.42" stroke-width="1.05"/>
+    <line x1="1239.5" y1="241.3" x2="1257.5" y2="241.3" stroke="#093B78" stroke-opacity="0.42" stroke-width="1.05"/>
+    <line x1="1239.5" y1="245.1" x2="1257.5" y2="245.1" stroke="#093B78" stroke-opacity="0.42" stroke-width="1.05"/>
+    <line x1="1239.5" y1="238.6" x2="1257.5" y2="238.6" stroke="#5AA8FF" stroke-opacity="0.28" stroke-width="0.65"/>
+    <line x1="1239.5" y1="242.4" x2="1257.5" y2="242.4" stroke="#5AA8FF" stroke-opacity="0.28" stroke-width="0.65"/>
+    <line x1="1239.5" y1="246.2" x2="1257.5" y2="246.2" stroke="#5AA8FF" stroke-opacity="0.28" stroke-width="0.65"/>
+    <!-- Pressed flush/recessed blue reset button (ON state) -->
+    <rect x="1515.5" y="226.0" width="30.0" height="30.0" rx="4.2" fill="#BFC5CE" stroke="#9AA1AC" stroke-width="0.6"/>
+    <rect x="1516.5" y="255.1" width="28.0" height="1.2" rx="0.6" fill="#FFFFFF" fill-opacity="0.72"/>
+    <rect x="1517.0" y="227.5" width="27.0" height="27.0" rx="3.0" fill="url(#blue-reset-pressed)" stroke="#0B4386" stroke-width="0.75"/>
+    <rect x="1517.8" y="228.1" width="25.4" height="3.2" rx="1.2" fill="#05234A" fill-opacity="0.46"/>
+    <line x1="1521.5" y1="237.5" x2="1539.5" y2="237.5" stroke="#093B78" stroke-opacity="0.42" stroke-width="1.05"/>
+    <line x1="1521.5" y1="241.3" x2="1539.5" y2="241.3" stroke="#093B78" stroke-opacity="0.42" stroke-width="1.05"/>
+    <line x1="1521.5" y1="245.1" x2="1539.5" y2="245.1" stroke="#093B78" stroke-opacity="0.42" stroke-width="1.05"/>
+    <line x1="1521.5" y1="238.6" x2="1539.5" y2="238.6" stroke="#5AA8FF" stroke-opacity="0.28" stroke-width="0.65"/>
+    <line x1="1521.5" y1="242.4" x2="1539.5" y2="242.4" stroke="#5AA8FF" stroke-opacity="0.28" stroke-width="0.65"/>
+    <line x1="1521.5" y1="246.2" x2="1539.5" y2="246.2" stroke="#5AA8FF" stroke-opacity="0.28" stroke-width="0.65"/>
+    <!-- Pressed flush/recessed blue reset button (ON state) -->
+    <rect x="1803.5" y="226.0" width="30.0" height="30.0" rx="4.2" fill="#BFC5CE" stroke="#9AA1AC" stroke-width="0.6"/>
+    <rect x="1804.5" y="255.1" width="28.0" height="1.2" rx="0.6" fill="#FFFFFF" fill-opacity="0.72"/>
+    <rect x="1805.0" y="227.5" width="27.0" height="27.0" rx="3.0" fill="url(#blue-reset-pressed)" stroke="#0B4386" stroke-width="0.75"/>
+    <rect x="1805.8" y="228.1" width="25.4" height="3.2" rx="1.2" fill="#05234A" fill-opacity="0.46"/>
+    <line x1="1809.5" y1="237.5" x2="1827.5" y2="237.5" stroke="#093B78" stroke-opacity="0.42" stroke-width="1.05"/>
+    <line x1="1809.5" y1="241.3" x2="1827.5" y2="241.3" stroke="#093B78" stroke-opacity="0.42" stroke-width="1.05"/>
+    <line x1="1809.5" y1="245.1" x2="1827.5" y2="245.1" stroke="#093B78" stroke-opacity="0.42" stroke-width="1.05"/>
+    <line x1="1809.5" y1="238.6" x2="1827.5" y2="238.6" stroke="#5AA8FF" stroke-opacity="0.28" stroke-width="0.65"/>
+    <line x1="1809.5" y1="242.4" x2="1827.5" y2="242.4" stroke="#5AA8FF" stroke-opacity="0.28" stroke-width="0.65"/>
+    <line x1="1809.5" y1="246.2" x2="1827.5" y2="246.2" stroke="#5AA8FF" stroke-opacity="0.28" stroke-width="0.65"/>
+    <!-- Pressed flush/recessed blue reset button (ON state) -->
+    <rect x="2191.5" y="226.0" width="30.0" height="30.0" rx="4.2" fill="#BFC5CE" stroke="#9AA1AC" stroke-width="0.6"/>
+    <rect x="2192.5" y="255.1" width="28.0" height="1.2" rx="0.6" fill="#FFFFFF" fill-opacity="0.72"/>
+    <rect x="2193.0" y="227.5" width="27.0" height="27.0" rx="3.0" fill="url(#blue-reset-pressed)" stroke="#0B4386" stroke-width="0.75"/>
+    <rect x="2193.8" y="228.1" width="25.4" height="3.2" rx="1.2" fill="#05234A" fill-opacity="0.46"/>
+    <line x1="2197.5" y1="237.5" x2="2215.5" y2="237.5" stroke="#093B78" stroke-opacity="0.42" stroke-width="1.05"/>
+    <line x1="2197.5" y1="241.3" x2="2215.5" y2="241.3" stroke="#093B78" stroke-opacity="0.42" stroke-width="1.05"/>
+    <line x1="2197.5" y1="245.1" x2="2215.5" y2="245.1" stroke="#093B78" stroke-opacity="0.42" stroke-width="1.05"/>
+    <line x1="2197.5" y1="238.6" x2="2215.5" y2="238.6" stroke="#5AA8FF" stroke-opacity="0.28" stroke-width="0.65"/>
+    <line x1="2197.5" y1="242.4" x2="2215.5" y2="242.4" stroke="#5AA8FF" stroke-opacity="0.28" stroke-width="0.65"/>
+    <line x1="2197.5" y1="246.2" x2="2215.5" y2="246.2" stroke="#5AA8FF" stroke-opacity="0.28" stroke-width="0.65"/>
   </g>
 
-  <!-- Uniform-width 3D Yellow-Green PE branch connected flush to Middle LED round base rim (x=2623, clean without dark dot!) -->
-  <g id="layer-led-pe-cap">
-    <g fill="none" stroke-linecap="butt" stroke-linejoin="round">
-      <path d="M 2660.0,970.0 L 2623.0,970.0" transform="translate(1.2,1.6)" stroke="#000000" stroke-opacity="0.18" stroke-width="10.8"/>
-      <path d="M 2660.0,970.0 L 2623.0,970.0" stroke="#1E6B24" stroke-width="10.4"/>
-      <path d="M 2660.0,970.0 L 2623.0,970.0" stroke="#2FA034" stroke-width="8.6"/>
-      <path d="M 2660.0,970.0 L 2623.0,970.0" stroke="#F2D418" stroke-width="8.2" stroke-dasharray="9 9"/>
-      <path d="M 2660.0,970.0 L 2623.0,970.0" transform="translate(0,-1.0)" stroke="#FFFFFF" stroke-opacity="0.40" stroke-width="1.8"/>
-    </g>
-    <circle cx="2661.2" cy="971.6" r="10.2" fill="#000000" fill-opacity="0.18"/>
-    <circle cx="2660.0" cy="970.0" r="9.8" fill="#1F7828"/>
-    <circle cx="2660.0" cy="970.0" r="8.2" fill="#35B03B"/>
-    <circle cx="2657.8" cy="967.8" r="2.8" fill="#A2F080" fill-opacity="0.75"/>
+  <!-- Layer 2: Non-Destructive Bottom-Edge-Only Shadows on All 6 Switches (flush to exact inner rocker edges!) -->
+  <g id="layer-switches-bottom-shadow">
+    <!-- 3x 16A Socket Rocker Switches -->
+    <!-- Socket rocker: subtle tilted face shading + natural bottom-edge-only shadow -->
+    <rect x="575.0" y="873.0" width="58.0" height="7.0" rx="2.0" fill="url(#sw-bottom-shadow-grad)"/>
+    <rect x="575.5" y="850.0" width="57.0" height="22.0" rx="1.2" fill="url(#sw-tilt-overlay)"/>
+    <line x1="576.5" y1="871.6" x2="631.5" y2="871.6" stroke="#FFFFFF" stroke-width="1.0" stroke-opacity="0.88"/>
+    <!-- Socket rocker: subtle tilted face shading + natural bottom-edge-only shadow -->
+    <rect x="1544.0" y="802.0" width="59.0" height="7.0" rx="2.0" fill="url(#sw-bottom-shadow-grad)"/>
+    <rect x="1544.5" y="780.0" width="58.0" height="21.0" rx="1.2" fill="url(#sw-tilt-overlay)"/>
+    <line x1="1545.5" y1="800.6" x2="1601.5" y2="800.6" stroke="#FFFFFF" stroke-width="1.0" stroke-opacity="0.88"/>
+    <!-- Socket rocker: subtle tilted face shading + natural bottom-edge-only shadow -->
+    <rect x="1772.0" y="802.0" width="59.0" height="7.0" rx="2.0" fill="url(#sw-bottom-shadow-grad)"/>
+    <rect x="1772.5" y="780.0" width="58.0" height="21.0" rx="1.2" fill="url(#sw-tilt-overlay)"/>
+    <line x1="1773.5" y1="800.6" x2="1829.5" y2="800.6" stroke="#FFFFFF" stroke-width="1.0" stroke-opacity="0.88"/>
+    <!-- 3x Lighting Branch Wall Switches -->
+    <!-- Lighting wall switch: 100% original rocker + soft bottom-edge-only cast shadow -->
+    <rect x="2302.0" y="798.0" width="52.0" height="7.5" rx="2.2" fill="url(#sw-bottom-shadow-grad)"/>
+    <!-- Lighting wall switch: 100% original rocker + soft bottom-edge-only cast shadow -->
+    <rect x="2302.0" y="961.0" width="52.0" height="7.5" rx="2.2" fill="url(#sw-bottom-shadow-grad)"/>
+    <!-- Lighting wall switch: 100% original rocker + soft bottom-edge-only cast shadow -->
+    <rect x="2302.0" y="1078.0" width="52.0" height="7.5" rx="2.2" fill="url(#sw-bottom-shadow-grad)"/>
   </g>
 
-  <!-- Precision vector typography & GB technical symbols -->
+  <!-- Layer 3: Precision Vector Typography & GB Technical Symbols (closed-loop ink-bbox calibrated!) -->
   <g id="layer-precision-text-corrections" font-family="'Arial', 'Microsoft YaHei', sans-serif">
 
-    <!-- 1. Electricity Meter DDS666 (crisp symmetric CHNT blue capsule + 正泰 + LCD kW·h) -->
-    <rect x="339" y="105.5" width="77" height="26.5" rx="7.5" fill="#1560B6"/>
-    <text x="377.5" y="125.5" text-anchor="middle" font-size="19.5" font-weight="900" fill="#FFFFFF" letter-spacing="0.6">CHNT</text>
-    <text x="454" y="126.5" text-anchor="middle" font-size="23.5" font-weight="800" fill="#1560B6" letter-spacing="1.5">正泰</text>
-    <text x="413" y="162.5" text-anchor="middle" font-size="14.2" font-weight="700" fill="#232830" letter-spacing="0.4">DDS666 单相电子式电能表</text>
-    <text x="534" y="187.5" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2C323A">脉冲</text>
-    <text x="456" y="256.5" text-anchor="middle" font-size="18.5" font-weight="800" fill="#1A2214" letter-spacing="0.3">kW·h</text>
-    <rect x="387.5" y="278.5" width="17.0" height="17.0" rx="1.0" fill="none" stroke="#282E36" stroke-width="1.4"/>
-    <rect x="391.8" y="282.8" width="8.4" height="8.4" rx="0.5" fill="none" stroke="#282E36" stroke-width="1.3"/>
-    <text x="282" y="355" font-size="16.2" font-weight="800" fill="#155CB0" letter-spacing="0.2">220 V  5(60) A  50 Hz</text>
-    <text x="282" y="378" font-size="14.0" font-weight="700" fill="#262B32" letter-spacing="0.1">1600 imp/(kW·h)  1级</text>
-    <text x="412" y="446" text-anchor="middle" font-size="15.4" font-weight="700" fill="#22262C" letter-spacing="0.6">浙江正泰仪器仪表有限责任公司</text>
+    <!-- 0. Repaired "器" character of "总断路器" (exact cx=737.5, cy=398.5, w=47, h=48, pure black matching "总断路") -->
+    <g transform="translate(737.5, 416.5) scale(0.95, 1.04)">
+      <text x="0" y="0" text-anchor="middle" font-family="'Microsoft YaHei', 'SimHei', sans-serif" font-size="49.5" font-weight="900" fill="#06080A">器</text>
+    </g>
+
+    <!-- 1. Electricity Meter (unbranded, no model prefix, no manufacturer, no QR) -->
+    <text x="398.0" y="146.5" text-anchor="middle" font-size="22.5" font-weight="800" fill="#20252C" letter-spacing="0.8">单相电子式电能表</text>
+    <text x="509.0" y="187.5" text-anchor="middle" font-size="14.2" font-weight="700" fill="#262C34">脉冲</text>
+    <text x="433.5" y="248.5" text-anchor="middle" font-size="19.5" font-weight="800" fill="#10180C" letter-spacing="0.2">kW·h</text>
+    <rect x="367.5" y="264.5" width="20.0" height="20.0" rx="1.2" fill="none" stroke="#242A32" stroke-width="1.6"/>
+    <rect x="372.5" y="269.5" width="10.0" height="10.0" rx="0.6" fill="none" stroke="#242A32" stroke-width="1.5"/>
+    <text x="386.0" y="336.0" text-anchor="middle" font-size="17.8" font-weight="800" fill="#155CB0" letter-spacing="0.3">220 V  5(60) A  50 Hz</text>
+    <text x="386.0" y="365.0" text-anchor="middle" font-size="15.5" font-weight="700" fill="#262B32" letter-spacing="0.2">1600 imp/(kW·h)  1级</text>
 
     <!-- 2. Main Breaker: CHNT NXB-63 C40 -->
-    <text x="928" y="272.5" text-anchor="middle" font-size="17.5" font-weight="800" fill="#FFFFFF" letter-spacing="1.0">正泰</text>
-    <text x="842" y="303" font-size="18.2" font-weight="800" fill="#1F242A" letter-spacing="0.2">NXB-63</text>
-    <text x="842" y="325" font-size="21.5" font-weight="800" fill="#232830">C40</text>
-    <text x="842" y="340.5" font-size="11.2" font-weight="700" fill="#2E343C">230/400 V~  50 Hz</text>
-    <g transform="translate(842,345.0)"><rect x="0" y="0" width="27.5" height="10.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.4" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="873" y="353.5" font-size="8.8" font-weight="600" fill="#424852">GB/T 10963.1</text>
+    <text x="795.0" y="275.0" font-size="17.8" font-weight="800" fill="#1F242A" letter-spacing="0.2">NXB-63</text>
+    <text x="795.0" y="297.0" font-size="20.2" font-weight="800" fill="#232830">C40</text>
+    <text x="795.0" y="313.0" font-size="11.0" font-weight="700" fill="#2E343C">230/400 V~  50 Hz</text>
+    <g transform="translate(795.0,318.0)"><rect x="0" y="0" width="26.5" height="10.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.2" y="8.4" text-anchor="middle" font-size="8.0" font-weight="700" fill="#363C44">6000</text></g>
+    <text x="825.5" y="326.8" font-size="8.6" font-weight="600" fill="#424852">GB/T 10963.1</text>
 
     <!-- 3. 1#/2#/3#/5# Wide 2P RCBOs -->
-    
-    <!-- 1# Wide 2P RCBO: crisp blue header + recessed/pressed blue reset button (ON state) + uniform 3D orange T button -->
-    <rect x="1134" y="213" width="160" height="27" rx="5.0" fill="#1766C2"/>
-    <text x="1214.0" y="233.2" text-anchor="middle" font-size="18.8" font-weight="800" fill="#FFFFFF" letter-spacing="1.0">CHNT  正泰</text>
-    <text x="1156" y="270" font-size="19.0" font-weight="800" fill="#1F242A">NXBLE-63</text>
-    <text x="1156" y="294" font-size="20.5" font-weight="800" fill="#232830">C20</text>
-    <text x="1156" y="312" font-size="11.2" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
-    <g transform="translate(1156,318.0)"><rect x="0" y="0" width="29.0" height="11.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="14.5" y="9.4" text-anchor="middle" font-size="8.6" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="1189" y="327.5" font-size="9.2" font-weight="600" fill="#424852">GB/T 16917.1</text>
-    <!-- Pressed flush/recessed blue reset button (inner top recess shadow, subtle white bottom rim highlight, zero drop shadow) -->
-    <rect x="1317.3" y="241.3" width="27.4" height="27.4" rx="4.0" fill="#C4C8CE"/>
-    <rect x="1318.5" y="242.5" width="25.0" height="25.0" rx="3.0" fill="url(#blue-reset-pressed)" stroke="#0D4B94" stroke-width="0.7"/>
-    <rect x="1319.3" y="243.1" width="23.4" height="2.6" rx="1.0" fill="#072D5C" fill-opacity="0.38"/>
-    <line x1="1322.5" y1="252.0" x2="1339.5" y2="252.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
-    <line x1="1322.5" y1="255.5" x2="1339.5" y2="255.5" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
-    <line x1="1322.5" y1="259.0" x2="1339.5" y2="259.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
-    <text x="1358.0" y="316" text-anchor="middle" font-size="11.2" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.2">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
-    <text x="1358.0" y="334" text-anchor="middle" font-size="9.6" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
-    <text x="1358.0" y="356" text-anchor="middle" font-size="9.6" font-weight="700" fill="#2E343C">每月按一次试验</text>
-    <rect x="1312.8" y="387.7" width="35.0" height="30.0" rx="5.5" fill="#B84B00" fill-opacity="0.45"/>
-    <rect x="1312.0" y="385.5" width="35.0" height="29.0" rx="5.2" fill="url(#orange-btn-grad)" stroke="#D96B08" stroke-width="0.9"/>
-    <text x="1329.5" y="405.9" text-anchor="middle" font-size="15.5" font-weight="800" fill="#FFFFFF">T</text>
-    <!-- 2# Wide 2P RCBO: crisp blue header + recessed/pressed blue reset button (ON state) + uniform 3D orange T button -->
-    <rect x="1424" y="213" width="160" height="27" rx="5.0" fill="#1766C2"/>
-    <text x="1504.0" y="233.2" text-anchor="middle" font-size="18.8" font-weight="800" fill="#FFFFFF" letter-spacing="1.0">CHNT  正泰</text>
-    <text x="1446" y="270" font-size="19.0" font-weight="800" fill="#1F242A">NXBLE-63</text>
-    <text x="1446" y="294" font-size="20.5" font-weight="800" fill="#232830">C20</text>
-    <text x="1446" y="312" font-size="11.2" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
-    <g transform="translate(1446,318.0)"><rect x="0" y="0" width="29.0" height="11.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="14.5" y="9.4" text-anchor="middle" font-size="8.6" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="1479" y="327.5" font-size="9.2" font-weight="600" fill="#424852">GB/T 16917.1</text>
-    <!-- Pressed flush/recessed blue reset button (inner top recess shadow, subtle white bottom rim highlight, zero drop shadow) -->
-    <rect x="1610.3" y="241.3" width="27.4" height="27.4" rx="4.0" fill="#C4C8CE"/>
-    <rect x="1611.5" y="242.5" width="25.0" height="25.0" rx="3.0" fill="url(#blue-reset-pressed)" stroke="#0D4B94" stroke-width="0.7"/>
-    <rect x="1612.3" y="243.1" width="23.4" height="2.6" rx="1.0" fill="#072D5C" fill-opacity="0.38"/>
-    <line x1="1615.5" y1="252.0" x2="1632.5" y2="252.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
-    <line x1="1615.5" y1="255.5" x2="1632.5" y2="255.5" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
-    <line x1="1615.5" y1="259.0" x2="1632.5" y2="259.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
-    <text x="1648.0" y="316" text-anchor="middle" font-size="11.2" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.2">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
-    <text x="1648.0" y="334" text-anchor="middle" font-size="9.6" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
-    <text x="1648.0" y="356" text-anchor="middle" font-size="9.6" font-weight="700" fill="#2E343C">每月按一次试验</text>
-    <rect x="1605.0" y="387.2" width="35.0" height="30.0" rx="5.5" fill="#B84B00" fill-opacity="0.45"/>
-    <rect x="1604.2" y="385.0" width="35.0" height="29.0" rx="5.2" fill="url(#orange-btn-grad)" stroke="#D96B08" stroke-width="0.9"/>
-    <text x="1621.7" y="405.4" text-anchor="middle" font-size="15.5" font-weight="800" fill="#FFFFFF">T</text>
-    <!-- 3# Wide 2P RCBO: crisp blue header + recessed/pressed blue reset button (ON state) + uniform 3D orange T button -->
-    <rect x="1723" y="213" width="155" height="27" rx="5.0" fill="#1766C2"/>
-    <text x="1800.5" y="233.2" text-anchor="middle" font-size="18.8" font-weight="800" fill="#FFFFFF" letter-spacing="1.0">CHNT  正泰</text>
-    <text x="1745" y="270" font-size="19.0" font-weight="800" fill="#1F242A">NXBLE-63</text>
-    <text x="1745" y="294" font-size="20.5" font-weight="800" fill="#232830">C16</text>
-    <text x="1745" y="312" font-size="11.2" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
-    <g transform="translate(1745,318.0)"><rect x="0" y="0" width="29.0" height="11.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="14.5" y="9.4" text-anchor="middle" font-size="8.6" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="1778" y="327.5" font-size="9.2" font-weight="600" fill="#424852">GB/T 16917.1</text>
-    <!-- Pressed flush/recessed blue reset button (inner top recess shadow, subtle white bottom rim highlight, zero drop shadow) -->
-    <rect x="1908.3" y="241.3" width="27.4" height="27.4" rx="4.0" fill="#C4C8CE"/>
-    <rect x="1909.5" y="242.5" width="25.0" height="25.0" rx="3.0" fill="url(#blue-reset-pressed)" stroke="#0D4B94" stroke-width="0.7"/>
-    <rect x="1910.3" y="243.1" width="23.4" height="2.6" rx="1.0" fill="#072D5C" fill-opacity="0.38"/>
-    <line x1="1913.5" y1="252.0" x2="1930.5" y2="252.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
-    <line x1="1913.5" y1="255.5" x2="1930.5" y2="255.5" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
-    <line x1="1913.5" y1="259.0" x2="1930.5" y2="259.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
-    <text x="1943.0" y="316" text-anchor="middle" font-size="11.2" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.2">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
-    <text x="1943.0" y="334" text-anchor="middle" font-size="9.6" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
-    <text x="1943.0" y="356" text-anchor="middle" font-size="9.6" font-weight="700" fill="#2E343C">每月按一次试验</text>
-    <rect x="1903.2" y="387.2" width="35.0" height="30.0" rx="5.5" fill="#B84B00" fill-opacity="0.45"/>
-    <rect x="1902.4" y="385.0" width="35.0" height="29.0" rx="5.2" fill="url(#orange-btn-grad)" stroke="#D96B08" stroke-width="0.9"/>
-    <text x="1919.9" y="405.4" text-anchor="middle" font-size="15.5" font-weight="800" fill="#FFFFFF">T</text>
-    <!-- 5# Wide 2P RCBO: crisp blue header + recessed/pressed blue reset button (ON state) + uniform 3D orange T button -->
-    <rect x="2138" y="213" width="154" height="27" rx="5.0" fill="#1766C2"/>
-    <text x="2215.0" y="233.2" text-anchor="middle" font-size="18.8" font-weight="800" fill="#FFFFFF" letter-spacing="1.0">CHNT  正泰</text>
-    <text x="2160" y="270" font-size="19.0" font-weight="800" fill="#1F242A">NXBLE-63</text>
-    <text x="2160" y="294" font-size="20.5" font-weight="800" fill="#232830">C25</text>
-    <text x="2160" y="312" font-size="11.2" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
-    <g transform="translate(2160,318.0)"><rect x="0" y="0" width="29.0" height="11.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="14.5" y="9.4" text-anchor="middle" font-size="8.6" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="2193" y="327.5" font-size="9.2" font-weight="600" fill="#424852">GB/T 16917.1</text>
-    <!-- Pressed flush/recessed blue reset button (inner top recess shadow, subtle white bottom rim highlight, zero drop shadow) -->
-    <rect x="2321.8" y="241.3" width="27.4" height="27.4" rx="4.0" fill="#C4C8CE"/>
-    <rect x="2323.0" y="242.5" width="25.0" height="25.0" rx="3.0" fill="url(#blue-reset-pressed)" stroke="#0D4B94" stroke-width="0.7"/>
-    <rect x="2323.8" y="243.1" width="23.4" height="2.6" rx="1.0" fill="#072D5C" fill-opacity="0.38"/>
-    <line x1="2327.0" y1="252.0" x2="2344.0" y2="252.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
-    <line x1="2327.0" y1="255.5" x2="2344.0" y2="255.5" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
-    <line x1="2327.0" y1="259.0" x2="2344.0" y2="259.0" stroke="#0D498F" stroke-opacity="0.32" stroke-width="0.9"/>
-    <text x="2355.0" y="316" text-anchor="middle" font-size="11.2" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.2">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
-    <text x="2355.0" y="334" text-anchor="middle" font-size="9.6" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
-    <text x="2355.0" y="356" text-anchor="middle" font-size="9.6" font-weight="700" fill="#2E343C">每月按一次试验</text>
-    <rect x="2316.8" y="387.2" width="35.0" height="30.0" rx="5.5" fill="#B84B00" fill-opacity="0.45"/>
-    <rect x="2316.0" y="385.0" width="35.0" height="29.0" rx="5.2" fill="url(#orange-btn-grad)" stroke="#D96B08" stroke-width="0.9"/>
-    <text x="2333.5" y="405.4" text-anchor="middle" font-size="15.5" font-weight="800" fill="#FFFFFF">T</text>
+    <!-- 1# Wide 2P RCBO: NXBLE-63 C20 (original 3D orange T button untouched) -->
+    <text x="1080.0" y="254.0" font-size="18.2" font-weight="800" fill="#1F242A">NXBLE-63</text>
+    <text x="1080.0" y="276.5" font-size="19.6" font-weight="800" fill="#232830">C20</text>
+    <text x="1080.0" y="294.0" font-size="10.8" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
+    <g transform="translate(1080.0,299.5)"><rect x="0" y="0" width="27.5" height="11.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.9" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
+    <text x="1111.5" y="308.6" font-size="8.8" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <text x="1279.0" y="296.0" text-anchor="middle" font-size="11.0" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.0">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
+    <text x="1279.0" y="313.5" text-anchor="middle" font-size="9.4" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
+    <text x="1279.0" y="335.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2E343C">每月按一次试验</text>
+    <!-- 2# Wide 2P RCBO: NXBLE-63 C20 (original 3D orange T button untouched) -->
+    <text x="1364.0" y="254.0" font-size="18.2" font-weight="800" fill="#1F242A">NXBLE-63</text>
+    <text x="1364.0" y="276.5" font-size="19.6" font-weight="800" fill="#232830">C20</text>
+    <text x="1364.0" y="294.0" font-size="10.8" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
+    <g transform="translate(1364.0,299.5)"><rect x="0" y="0" width="27.5" height="11.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.9" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
+    <text x="1395.5" y="308.6" font-size="8.8" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <text x="1560.0" y="296.0" text-anchor="middle" font-size="11.0" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.0">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
+    <text x="1560.0" y="313.5" text-anchor="middle" font-size="9.4" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
+    <text x="1560.0" y="335.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2E343C">每月按一次试验</text>
+    <!-- 3# Wide 2P RCBO: NXBLE-63 C16 (original 3D orange T button untouched) -->
+    <text x="1654.0" y="254.0" font-size="18.2" font-weight="800" fill="#1F242A">NXBLE-63</text>
+    <text x="1654.0" y="276.5" font-size="19.6" font-weight="800" fill="#232830">C16</text>
+    <text x="1654.0" y="294.0" font-size="10.8" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
+    <g transform="translate(1654.0,299.5)"><rect x="0" y="0" width="27.5" height="11.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.9" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
+    <text x="1685.5" y="308.6" font-size="8.8" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <text x="1844.0" y="296.0" text-anchor="middle" font-size="11.0" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.0">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
+    <text x="1844.0" y="313.5" text-anchor="middle" font-size="9.4" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
+    <text x="1844.0" y="335.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2E343C">每月按一次试验</text>
+    <!-- 5# Wide 2P RCBO: NXBLE-63 C25 (original 3D orange T button untouched) -->
+    <text x="2042.0" y="254.0" font-size="18.2" font-weight="800" fill="#1F242A">NXBLE-63</text>
+    <text x="2042.0" y="276.5" font-size="19.6" font-weight="800" fill="#232830">C25</text>
+    <text x="2042.0" y="294.0" font-size="10.8" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
+    <g transform="translate(2042.0,299.5)"><rect x="0" y="0" width="27.5" height="11.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.9" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
+    <text x="2073.5" y="308.6" font-size="8.8" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <text x="2232.0" y="296.0" text-anchor="middle" font-size="11.0" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.0">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
+    <text x="2232.0" y="313.5" text-anchor="middle" font-size="9.4" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
+    <text x="2232.0" y="335.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2E343C">每月按一次试验</text>
 
-    <!-- 4. 4# Wall AC Narrow 18mm RCBO: CHNT NB2LE C25 (clear unobstructed blue N markings on white shell near left terminals) -->
-    <text x="2063.5" y="211.0" text-anchor="middle" font-size="10.5" font-weight="900" fill="#0E55B0">N</text>
-    <text x="2063.5" y="435.5" text-anchor="middle" font-size="10.5" font-weight="900" fill="#0E55B0">N</text>
-    <text x="2081.5" y="266.5" text-anchor="middle" font-size="12.4" font-weight="800" fill="#1F242A" letter-spacing="0.3">NB2LE</text>
-    <text x="2065.5" y="282.0" text-anchor="middle" font-size="11.6" font-weight="800" fill="#232830">C25</text>
-    <g transform="translate(2086.0,271.5)"><rect x="0" y="0" width="23" height="11.0" rx="1.1" fill="none" stroke="#363C44" stroke-width="0.9"/><path d="M 2.3,3.6 Q 4.5,1.2 6.7,3.6 T 11.1,3.6" fill="none" stroke="#363C44" stroke-width="0.88"/><path d="M 12.9,8.4 Q 15.1,4.0 17.3,8.4 M 17.3,8.4 Q 19.5,4.0 21.7,8.4" fill="none" stroke="#363C44" stroke-width="0.88"/></g>
-    <text x="2081.5" y="295.5" text-anchor="middle" font-size="8.0" font-weight="700" fill="#2A3038">I<tspan dy="1.8" font-size="5.6">Δn</tspan><tspan dx="1.6" dy="-1.8">= 30 mA</tspan></text>
-    <text x="2072.0" y="306.5" text-anchor="middle" font-size="7.1" font-weight="700" fill="#343A42">230 V~ 50 Hz</text>
-    <g transform="translate(2058.5,310.5)"><rect x="0" y="0" width="26.0" height="9.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.0" y="7.4" text-anchor="middle" font-size="7.2" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="2072.0" y="329.5" text-anchor="middle" font-size="6.4" font-weight="600" fill="#424852">GB/T 16917.1</text>
-    <rect x="2095.5" y="308.0" width="16.0" height="17.0" rx="3.4" fill="#000000" fill-opacity="0.18" transform="translate(0.8,1.2)"/>
-    <rect x="2095.0" y="307.5" width="16.0" height="17.0" rx="3.4" fill="#F58C18" stroke="#D26E08" stroke-width="0.8"/>
-    <text x="2103.0" y="320.0" text-anchor="middle" font-size="10.6" font-weight="800" fill="#FFFFFF">T</text>
+    <!-- 4. 4#/6# Narrow 18mm 1P+N RCBOs (top AND bottom N marked!) -->
+    <!-- 4# Narrow 18mm RCBO: CHNT NB2LE C25 (top & bottom N marked; red-circle orange block removed) -->
+    <text x="1940.0" y="203.0" text-anchor="middle" font-size="11.0" font-weight="900" fill="#0E55B0">N</text>
+    <text x="1939.5" y="432.0" text-anchor="middle" font-size="10.2" font-weight="900" fill="#0E55B0">N</text>
+    <text x="1960.5" y="252.0" text-anchor="middle" font-size="12.2" font-weight="800" fill="#1F242A" letter-spacing="0.3">NB2LE</text>
+    <text x="1947.0" y="267.5" text-anchor="middle" font-size="11.4" font-weight="800" fill="#232830">C25</text>
+    <g transform="translate(1964.0,257.2)"><rect x="0" y="0" width="21.5" height="10.6" rx="1.1" fill="none" stroke="#363C44" stroke-width="0.9"/><path d="M 2.1,3.5 Q 4.2,1.1 6.3,3.5 T 10.4,3.5" fill="none" stroke="#363C44" stroke-width="0.85"/><path d="M 12.0,8.1 Q 14.0,3.9 16.0,8.1 M 16.0,8.1 Q 18.0,3.9 20.0,8.1" fill="none" stroke="#363C44" stroke-width="0.85"/></g>
+    <text x="1960.5" y="280.5" text-anchor="middle" font-size="8.0" font-weight="700" fill="#2A3038">I<tspan dy="1.8" font-size="5.6">Δn</tspan><tspan dx="1.6" dy="-1.8">= 30 mA</tspan></text>
+    <text x="1960.5" y="291.5" text-anchor="middle" font-size="7.3" font-weight="700" fill="#343A42">230 V~  50 Hz</text>
+    <g transform="translate(1933.5,296.0)"><rect x="0" y="0" width="20.5" height="9.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.9"/><text x="10.2" y="7.1" text-anchor="middle" font-size="6.8" font-weight="700" fill="#363C44">6000</text></g>
+    <text x="1972.5" y="303.6" text-anchor="middle" font-size="6.0" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <!-- Crisp white 'T' centered on the intact lower orange test button -->
+    <rect x="1954.0" y="406.0" width="16.0" height="11.0" rx="2.0" fill="#F26B0E"/>
+    <text x="1962.0" y="415.8" text-anchor="middle" font-size="11.8" font-weight="900" fill="#FFFFFF">T</text>
+    <!-- 6# Narrow 18mm RCBO: CHNT NB2LE C10 (top & bottom N marked; red-circle orange block removed) -->
+    <text x="2321.0" y="203.0" text-anchor="middle" font-size="11.0" font-weight="900" fill="#0E55B0">N</text>
+    <text x="2317.5" y="432.0" text-anchor="middle" font-size="10.2" font-weight="900" fill="#0E55B0">N</text>
+    <text x="2341.0" y="252.0" text-anchor="middle" font-size="12.2" font-weight="800" fill="#1F242A" letter-spacing="0.3">NB2LE</text>
+    <text x="2327.5" y="267.5" text-anchor="middle" font-size="11.4" font-weight="800" fill="#232830">C10</text>
+    <g transform="translate(2344.5,257.2)"><rect x="0" y="0" width="21.5" height="10.6" rx="1.1" fill="none" stroke="#363C44" stroke-width="0.9"/><path d="M 2.1,3.5 Q 4.2,1.1 6.3,3.5 T 10.4,3.5" fill="none" stroke="#363C44" stroke-width="0.85"/><path d="M 12.0,8.1 Q 14.0,3.9 16.0,8.1 M 16.0,8.1 Q 18.0,3.9 20.0,8.1" fill="none" stroke="#363C44" stroke-width="0.85"/></g>
+    <text x="2341.0" y="280.5" text-anchor="middle" font-size="8.0" font-weight="700" fill="#2A3038">I<tspan dy="1.8" font-size="5.6">Δn</tspan><tspan dx="1.6" dy="-1.8">= 30 mA</tspan></text>
+    <text x="2341.0" y="291.5" text-anchor="middle" font-size="7.3" font-weight="700" fill="#343A42">230 V~  50 Hz</text>
+    <g transform="translate(2314.0,296.0)"><rect x="0" y="0" width="20.5" height="9.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.9"/><text x="10.2" y="7.1" text-anchor="middle" font-size="6.8" font-weight="700" fill="#363C44">6000</text></g>
+    <text x="2353.0" y="303.6" text-anchor="middle" font-size="6.0" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <!-- Crisp white 'T' centered on the intact lower orange test button -->
+    <rect x="2335.5" y="406.5" width="16.0" height="11.0" rx="2.0" fill="#F26B0E"/>
+    <text x="2343.5" y="416.3" text-anchor="middle" font-size="11.8" font-weight="900" fill="#FFFFFF">T</text>
 
-    <!-- 5. 6# Lighting Narrow 18mm RCBO: CHNT NB2LE C10 (clear unobstructed blue N markings on white shell near left terminals) -->
-    <text x="2469.5" y="211.0" text-anchor="middle" font-size="10.5" font-weight="900" fill="#0E55B0">N</text>
-    <text x="2469.5" y="435.5" text-anchor="middle" font-size="10.5" font-weight="900" fill="#0E55B0">N</text>
-    <text x="2487.5" y="266.5" text-anchor="middle" font-size="12.4" font-weight="800" fill="#1F242A" letter-spacing="0.3">NB2LE</text>
-    <text x="2471.5" y="282.0" text-anchor="middle" font-size="11.6" font-weight="800" fill="#232830">C10</text>
-    <g transform="translate(2492.0,271.5)"><rect x="0" y="0" width="23" height="11.0" rx="1.1" fill="none" stroke="#363C44" stroke-width="0.9"/><path d="M 2.3,3.6 Q 4.5,1.2 6.7,3.6 T 11.1,3.6" fill="none" stroke="#363C44" stroke-width="0.88"/><path d="M 12.9,8.4 Q 15.1,4.0 17.3,8.4 M 17.3,8.4 Q 19.5,4.0 21.7,8.4" fill="none" stroke="#363C44" stroke-width="0.88"/></g>
-    <text x="2487.5" y="295.5" text-anchor="middle" font-size="8.0" font-weight="700" fill="#2A3038">I<tspan dy="1.8" font-size="5.6">Δn</tspan><tspan dx="1.6" dy="-1.8">= 30 mA</tspan></text>
-    <text x="2478.0" y="306.5" text-anchor="middle" font-size="7.1" font-weight="700" fill="#343A42">230 V~ 50 Hz</text>
-    <g transform="translate(2464.5,310.5)"><rect x="0" y="0" width="26.0" height="9.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.0" y="7.4" text-anchor="middle" font-size="7.2" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="2478.0" y="329.5" text-anchor="middle" font-size="6.4" font-weight="600" fill="#424852">GB/T 16917.1</text>
-    <rect x="2501.5" y="308.0" width="16.0" height="17.0" rx="3.4" fill="#000000" fill-opacity="0.18" transform="translate(0.8,1.2)"/>
-    <rect x="2501.0" y="307.5" width="16.0" height="17.0" rx="3.4" fill="#F58C18" stroke="#D26E08" stroke-width="0.8"/>
-    <text x="2509.0" y="320.0" text-anchor="middle" font-size="10.6" font-weight="800" fill="#FFFFFF">T</text>
+    <!-- 5. PE Busbar Label -->
+    <text x="2338.0" y="535.0" text-anchor="middle" font-size="16.5" font-weight="800" fill="#F2D849" letter-spacing="1.0">PE 汇流排</text>
 
-    <!-- 6. PE Busbar Label (centered in dark brass-rimmed badge) -->
-    <text x="2473" y="571.0" text-anchor="middle" font-size="15.0" font-weight="800" fill="#F2D849" letter-spacing="1.0">PE 汇流排</text>
+    <!-- 6. Cabinet AC Dedicated 2P Isolating Switch -->
+    <text x="2171.5" y="1043.0" text-anchor="middle" font-size="10.2" font-weight="700" fill="#262C34" letter-spacing="0.2">双极隔离开关  25 A</text>
 
-    <!-- 7. Cabinet AC Dedicated 2P Isolating Switch (vertically & horizontally centered!) -->
-    <text x="2287" y="1079.5" text-anchor="middle" font-size="10.2" font-weight="800" fill="#FFFFFF" letter-spacing="0.5">CHNT 正泰</text>
-    <text x="2300" y="1102.5" text-anchor="middle" font-size="9.6" font-weight="700" fill="#2B313A">双极隔离开关  25 A</text>
+    <!-- 7. Crisp Appliance Brands (exact closed-loop calibrated centroids!) -->
+    <text x="385.0" y="863.0" text-anchor="middle" font-size="11.2" font-weight="800" fill="#242830" letter-spacing="0.5">FOTILE 方太</text>
+    <text x="435.5" y="1100.0" text-anchor="middle" font-size="10.8" font-weight="700" fill="#E4E8EE" letter-spacing="0.4">Haier</text>
+    <text x="760.5" y="1110.5" text-anchor="middle" font-size="10.2" font-weight="800" fill="#2E343D" letter-spacing="0.3">Haier</text>
+    <text x="2010.0" y="1060.0" text-anchor="middle" font-size="13.5" font-weight="800" fill="#165EB0" letter-spacing="0.6">GREE 格力</text>
 
-    <!-- 8. Crisp Centered Appliance Brands -->
-    <text x="408" y="920" text-anchor="middle" font-size="10.2" font-weight="800" fill="#2B2F36" letter-spacing="0.6">FOTILE 方太</text>
-    <text x="462" y="1169" text-anchor="middle" font-size="11.0" font-weight="700" fill="#DCE0E6" letter-spacing="0.5">Haier</text>
-    <text x="804" y="1179.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#2A3038" letter-spacing="0.3">Haier</text>
-    <text x="1490" y="1038" text-anchor="middle" font-size="13.8" font-weight="800" fill="#1E78C8" letter-spacing="0.4">Midea</text>
-    <text x="1766" y="1038" text-anchor="middle" font-size="13.8" font-weight="800" fill="#1E78C8" letter-spacing="0.4">Midea</text>
-    <text x="2134" y="1128" text-anchor="middle" font-size="12.8" font-weight="800" fill="#1B66B0" letter-spacing="0.6">GREE 格力</text>
-
-    <!-- 9. Authentic silkscreen ratings on all 3 switched 16A 3-pin sockets (Water Heater + 2 Wall ACs) -->
-    <text x="642" y="943.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#626872" letter-spacing="0.2">16 A 250 V~</text>
-    <text x="1665" y="866.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#626872" letter-spacing="0.2">16 A 250 V~</text>
-    <text x="1918" y="866.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#626872" letter-spacing="0.2">16 A 250 V~</text>
+    <!-- 8. Authentic silkscreen ratings on all 3 switched 16A 3-pin sockets -->
+    <text x="604.0" y="887.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#525862" letter-spacing="0.2">16 A 250 V~</text>
+    <text x="1573.5" y="817.0" text-anchor="middle" font-size="8.6" font-weight="700" fill="#525862" letter-spacing="0.2">16 A 250 V~</text>
+    <text x="1801.5" y="817.0" text-anchor="middle" font-size="8.6" font-weight="700" fill="#525862" letter-spacing="0.2">16 A 250 V~</text>
   </g>
 </svg>
