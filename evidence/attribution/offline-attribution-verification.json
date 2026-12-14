@@ -1,33 +1,33 @@
 {
   "schemaVersion": "2.0",
-  "generatedAt": "2026-12-14T12:26:33.344Z",
+  "generatedAt": "2026-12-14T12:30:56.716Z",
   "buildManifest": {
     "path": "deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json",
-    "sha256": "b2fdd402fc7346193ed70fbb8f3cd304d2c55d8d7cee6ef1dea500f7e9465082",
-    "builtAt": "2026-12-14T12:25:42.980Z",
+    "sha256": "2f39616d480ccba3900aa188bc95dfec7a5847476119c936c6bdf945bc74cd5b",
+    "builtAt": "2026-12-14T12:30:26.036Z",
     "gitCommit": null,
     "gitDirty": true
   },
   "artifacts": {
     "catalog": {
       "path": "deliverables/PhysicsVizLab合集/index.html",
-      "sha256": "66a33a16752792a96c4dc7002247783f946e61e15b3593d3140b179f6c3e6d83"
+      "sha256": "a4f707987810b3679074cf3931798ae9811e386b5e0e2df6c6dbc0da7240aa47"
     },
     "rheostat": {
       "path": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
-      "sha256": "b61c896111d7b225c27e2b10d13da0939086ec060d1e12cf49c3abfc308c17d6"
+      "sha256": "4cd68a236ae980e996e24c8f6d17f3cf5f43904f5ba8453d072c18cce21f28b0"
     },
     "joule": {
       "path": "deliverables/PhysicsVizLab合集/电学/焦耳定律.html",
-      "sha256": "fdcd7c603889a9d4c79c0e02cc3ad130a79fb92f23a41f3fbc807c9f270543c3"
+      "sha256": "182143ddd60e79eba61aaff99a9a859a6b277022460c7538cad1322a812cf3d2"
     },
     "dc-motor": {
       "path": "deliverables/PhysicsVizLab合集/电学/直流电动机.html",
-      "sha256": "6a9b2fee3be2624bb08dcd1137fb1580151b35b0396a917a35747859fc02bc22"
+      "sha256": "4a9e2ac061341e7b847402c1d9abf2fdefda5e9311aba45bf9ef849f9675e73c"
     },
     "convex-lens": {
       "path": "deliverables/PhysicsVizLab合集/光学/凸透镜成像.html",
-      "sha256": "01fe087180a11cdf01c4dbc91cea8cdbfd7625d649a77f3a8dd79d4b842dbc39"
+      "sha256": "f3f465deabcc5544d06b59de68135c88637fd1d881887b7384cee35ce5e75c7f"
     }
   },
   "checks": [
@@ -45,10 +45,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 971129,
+        "bytes": 996205,
         "width": 1920,
         "height": 1080,
-        "sha256": "a8ad983e0de773907dee83b0651abb1c4f14ce7b9b077272a9b96186ca1450e4"
+        "sha256": "44071500d605808db57be770525b9c8b35f331210494ede203806937d4069c0d"
       },
       "status": "VERIFIED"
     },
@@ -66,10 +66,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 1107023,
+        "bytes": 1112724,
         "width": 1920,
         "height": 1080,
-        "sha256": "7a429e9e9b2892d017e3401e2fddd0f437b8425fc0679c14afa1cd714708e5d2"
+        "sha256": "76dd07a545a9ee42da535537a285d3fcd040e70aa6a37c5a1f1df5b7312f69be"
       },
       "status": "VERIFIED"
     },
@@ -87,10 +87,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 853246,
+        "bytes": 853245,
         "width": 1920,
         "height": 1080,
-        "sha256": "a928b8569f012d0bbcb301691353870b39349737d3f1ac6abeea164dcd5ba808"
+        "sha256": "b3ae30081d7cfad5bab8a4b0d0b6682ebbe8b56face819409703495be33bf29f"
       },
       "status": "VERIFIED"
     },
@@ -122,10 +122,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 468398,
+        "bytes": 478512,
         "width": 1280,
         "height": 720,
-        "sha256": "08c6f468f26c9f5e7fc9a1beae3abeddbc54347a461c383b5735f2edf33e768a"
+        "sha256": "14f0921d19764c8115fe7190e2f260ec2c982d4cecf5f232920ecf79901298ca"
       },
       "status": "VERIFIED"
     }
