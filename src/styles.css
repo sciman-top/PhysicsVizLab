@@ -613,6 +613,13 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* The entrance reveal is decoration; the physics on the stage is teaching
+   content and never yields. Camera resets snap instead of flying
+   (src/runtime/reducedMotion.ts). */
+@media (prefers-reduced-motion: reduce) {
+  .lesson-page { animation: none; }
+}
+
 @media (max-width: 1050px) {
   .lesson-grid,
   .joule-layout { grid-template-columns: minmax(0, 1fr); }

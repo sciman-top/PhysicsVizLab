@@ -81,6 +81,36 @@ test('3D DC motor lesson switches commutation modes and B/I/F layers cleanly', a
   g.assertClean();
 });
 
+test.describe('prefers-reduced-motion', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('drops the page entrance animation while the lesson stays usable', async ({ page }) => {
+    const g = await guard(page);
+    await page.goto('/?scene=joule');
+
+    await expect(page.getByTestId('joule-boundary-hint')).toBeVisible();
+    await expect(page.locator('.lesson-page')).toHaveCSS('animation-name', 'none');
+    g.assertClean();
+  });
+
+  test('3D camera reset lands on the default view without a page error', async ({ page }) => {
+    const g = await guard(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: '直流电动机' }).click();
+
+    await expect(page.getByTestId('motor-phase-hint')).toBeVisible();
+    await page.getByRole('button', { name: '复位' }).click();
+    await expect(page.getByTestId('motor-phase-hint')).toBeVisible();
+    g.assertClean();
+  });
+});
+
+test('page entrance animation still runs when motion is not restricted', async ({ page }) => {
+  await page.goto('/?scene=joule');
+
+  await expect(page.locator('.lesson-page')).toHaveCSS('animation-name', 'reveal');
+});
+
 test('Convex lens 2D lesson renders optical bench, presets, and boundary hint', async ({ page }) => {
   const g = await guard(page);
   await page.goto('/');

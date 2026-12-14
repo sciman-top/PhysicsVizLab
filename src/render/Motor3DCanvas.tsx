@@ -32,6 +32,7 @@ import {
   type MotorState,
 } from '../domain/dc-motor';
 import { COLORS } from '../design/tokens';
+import { prefersReducedMotion } from '../runtime/reducedMotion';
 import { createSafeFrameLoop } from './frameScheduler';
 import {
   bindWebGLContextRecovery,
@@ -756,6 +757,14 @@ export function Motor3DCanvas({
     requestRenderRef.current = requestRender;
 
     const triggerCameraReset = () => {
+      if (prefersReducedMotion()) {
+        // OS "reduce motion": land on the default view with no spring flight.
+        camera.position.copy(DEFAULT_CAM_POS);
+        controls.target.copy(DEFAULT_CAM_TARGET);
+        camResetActive = false;
+        requestRender();
+        return;
+      }
       resetSecondOrderVec3(camPosSpring, camera.position.x, camera.position.y, camera.position.z);
       resetSecondOrderVec3(camTargetSpring, controls.target.x, controls.target.y, controls.target.z);
       camResetActive = true;

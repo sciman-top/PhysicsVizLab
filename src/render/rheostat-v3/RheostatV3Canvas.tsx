@@ -35,6 +35,7 @@ import {
   stepSecondOrderVec3,
   type SecondOrderVec3State,
 } from '../../domain/dynamics';
+import { prefersReducedMotion } from '../../runtime/reducedMotion';
 import {
   bindPageVisibilityPause,
   computeCappedPixelRatio,
@@ -1063,6 +1064,15 @@ export function RheostatV3Canvas(props: Props) {
   useEffect(() => {
     const rt = runtimeRef.current;
     if (!rt || props.resetSignal === 0) return;
+    if (prefersReducedMotion()) {
+      // OS "reduce motion": jump to the default view instead of flying there.
+      rt.cameraTargetPos = null;
+      rt.cameraTargetLook = null;
+      rt.camera.position.set(...DEFAULT_VIEW.pos);
+      rt.controls.target.set(...DEFAULT_VIEW.target);
+      rt.requestRender();
+      return;
+    }
     resetSecondOrderVec3(rt.cameraPosDyn, rt.camera.position.x, rt.camera.position.y, rt.camera.position.z);
     resetSecondOrderVec3(rt.cameraLookDyn, rt.controls.target.x, rt.controls.target.y, rt.controls.target.z);
     rt.cameraTargetPos = new Vector3(...DEFAULT_VIEW.pos);
