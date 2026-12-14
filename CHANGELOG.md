@@ -7,6 +7,7 @@
 - **发布审计（review aid）**：`publish-diagram.py` 新增与上一版的改动区域高亮（ImageMagick `compare`）与 OCR 标签清单（Tesseract chi_sim+eng，`--audit-only` 可单跑，外部工具缺失自动跳过）；标定记录在册：小铭牌召回 12/13、描边大标题仅 2/11，人工 GB 清单不因此免除。中文 OCR 词库 `chi_sim.traineddata`（tessdata_fast，Apache-2.0）落 `.tools/tessdata/`（gitignored）。
 - **许可与登记面**：`REUSE.toml` 与 `CONTENT_LICENSE.md` 将 `assets/diagrams/**` 纳入 CC BY-NC-SA 4.0；docs/07 登记配图工具链（IOPaint 归档状态、迁移触发）、AI 配图线专节与四个增量标杆（Carbon Motion / OSP Tracker / fast-check / 课标条目映射）；docs/04 删除退役视频轨与失效脚本引用、qualityGovernor 三档画质写入正文；docs/08 登记 ComfyUI 模板"未验证、无环境"并把已落地技能更新为三项；`diagram-precision-retouch` 技能拆分为 SKILL.md + 2 references，新增 `tools/diagrams/README.md`。
 - **验证（改动后全量实测）**：`py_compile` 14 文件、`lint` 0、`typecheck` 0、`test` 277/277（33 文件）、`deadcode` 0、`fonts:check` 通过（6 文件 / 693 码位）、`build` 0、`build:deliverables` 0（4 单课并发重建）、`verify:attribution` PASSED（5 checks，绑定 BUILD_SHA256）、`test:e2e` 12/12（38.6 s）；环境等价性与 OCR 标定数字见 ADR-062。
+- **同日第三切片（ADR-063）**：三张 `source.json` 的 origin 按作者口述补填（多个 AI 生成服务混用、逐张参数未记录，`recordStatus` 如实保持 partial）；新增 `tools/blender/compare_hdri_lookdev.py` 用 Blender 自带 8 张 CC0 棚拍 EXR 对母件子集做三变体同机位渲染（`_external/lookdev/hdri-compare/`），裁决"HDRI 只作 IBL 反射源、背景与接触阴影保持程序化"，实施时机绑定母件库迁移教具重建切片；本切片零交付像素改动。
 
 ## 0.9.4 — 2026-12-06 · 二轮审计收口：矛盾修复、媒体证据链重批核清与 0.9.3 残留入库
 

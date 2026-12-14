@@ -9,12 +9,12 @@
     "kind": "ai-assisted",
     "aiBaseImage": true,
     "generator": {
-      "service": null,
+      "service": "多个 AI 生成服务混用（作者 2026-12-14 口述：当时几个服务混用，未逐张记录）",
       "model": null,
       "prompt": null
     },
     "recordStatus": "partial",
-    "note": "本登记于 2026-12-14 补建。底图为 AI 生成（器材、家电、墙面与光照），生成服务、模型与提示词未记录；导线、节点、分支名称与图例为 SVG 矢量层。作者如记得所用服务与模型，请补填 generator。"
+    "note": "2026-12-14 作者口述补充：底图为 AI 生成（器材、家电、墙面与光照），由多个生成服务混用产出，具体每张的服务、模型与提示词未记录、已不可追忆；导线、节点、分支名称与图例为 SVG 矢量层。recordStatus 保持 partial：来源类别已确认，逐张参数永久缺失。"
   },
   "processing": [
     "LaMa 清除与底板整理（提交 4f48c51、f50899f、3c1d220）",
