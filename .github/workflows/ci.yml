@@ -28,6 +28,12 @@ jobs:
         with:
           python-version: '3.12'
 
+      # `fonts:check` needs the font-subset toolchain (docs/07 production-time
+      # deps). Runner images stopped pre-installing fontTools (2026-12-13 run
+      # #49121725124 failed with ModuleNotFoundError), so install explicitly.
+      - name: Install Python font-subset toolchain
+        run: python -m pip install --disable-pip-version-check fonttools brotli
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
