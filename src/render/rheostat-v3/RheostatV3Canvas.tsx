@@ -49,6 +49,7 @@ import {
   createStudioBackdropTexture,
   createTeachingStudioEnv,
   tunePhysicalLabMaterials,
+  upgradeStudioEnvironment,
 } from '../studioLookDev';
 import {
   ASSEMBLY_STEPS,
@@ -279,9 +280,21 @@ export function RheostatV3Canvas(props: Props) {
     rim.position.set(0.5, 4.4, -7.2);
     scene.add(hemi, key, fill, frontBrassFill, rim);
 
-    const studioEnv = createTeachingStudioEnv(renderer);
+    let studioEnv = createTeachingStudioEnv(renderer);
     scene.environment = studioEnv.texture;
     scene.environmentIntensity = BASE_ENV_INTENSITY;
+    // ADR-063: upgrade reflections to the CC0 studio HDRI once decoded;
+    // canvas[data-studio-env] records the final source for deterministic
+    // screenshot verification. The backdrop/bench/contact shadows stay.
+    const canvasEl = renderer.domElement;
+    void upgradeStudioEnvironment(renderer, scene, studioEnv).then((env) => {
+      if (cancelled) {
+        if (env.handle !== studioEnv) env.handle.dispose();
+        return;
+      }
+      studioEnv = env.handle;
+      canvasEl.dataset.studioEnv = env.source;
+    });
 
     const contactShadow = createLabBenchContactShadow({
       width: 12.2,

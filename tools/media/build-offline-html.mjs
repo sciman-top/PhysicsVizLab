@@ -145,11 +145,15 @@ const ALL_SCENE_ENTRY_FILES = new Set(
  */
 function extractGzipGlbPayloads(jsSource) {
   const payloads = [];
-  const pattern = /(["'`])data:(?:application\/octet-stream|model\/gltf-binary);base64,([A-Za-z0-9+/=]{16384,})\1/g;
+  const pattern = /(["'`])data:(?:application\/octet-stream|model\/gltf-binary|image\/vnd\.radiance);base64,([A-Za-z0-9+/=]{16384,})\1/g;
   const transformed = jsSource.replace(pattern, (fullMatch, quote, b64) => {
     const raw = Buffer.from(b64, 'base64');
-    // Verify GLB binary magic ("glTF" = 0x67 0x6C 0x54 0x46) before transforming
-    if (raw.byteLength < 12 || raw[0] !== 0x67 || raw[1] !== 0x6c || raw[2] !== 0x54 || raw[3] !== 0x46) {
+    // Verify payload magic before transforming: GLB ("glTF") or Radiance HDR
+    // ("#?RADIANCE", the CC0 studio environment inlined for offline 3D lessons).
+    const isGlb =
+      raw.byteLength >= 12 && raw[0] === 0x67 && raw[1] === 0x6c && raw[2] === 0x54 && raw[3] === 0x46;
+    const isRadianceHdr = raw.byteLength >= 12 && raw[0] === 0x23 && raw[1] === 0x3f && raw[2] === 0x52 && raw[3] === 0x41;
+    if (!isGlb && !isRadianceHdr) {
       return fullMatch;
     }
     const gz = gzipSync(raw, { level: 9 });

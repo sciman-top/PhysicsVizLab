@@ -64,6 +64,7 @@ import {
   createStudioBackdropTexture,
   createTeachingStudioEnv,
   tunePhysicalLabMaterials,
+  upgradeStudioEnvironment,
 } from './studioLookDev';
 
 export type MotorStepRequest = {
@@ -252,10 +253,21 @@ export function Motor3DCanvas({
     const renderer = createStudioRenderer({ canvas, alpha: false, toneMappingExposure: 1.06, shadowMapEnabled: false });
 
     const scene = new Scene();
-    const studioEnv = createTeachingStudioEnv(renderer);
+    let studioEnv = createTeachingStudioEnv(renderer);
     const backdrop = createStudioBackdropTexture();
     scene.environment = studioEnv.texture;
     scene.background = backdrop.texture;
+    // ADR-063: paint the procedural softbox first, then upgrade reflections to
+    // the CC0 studio HDRI once decoded; canvas[data-studio-env] records the
+    // final source so screenshot verification can wait deterministically.
+    void upgradeStudioEnvironment(renderer, scene, studioEnv).then((env) => {
+      if (disposed) {
+        if (env.handle !== studioEnv) env.handle.dispose();
+        return;
+      }
+      studioEnv = env.handle;
+      canvas.dataset.studioEnv = env.source;
+    });
 
     const camera = new PerspectiveCamera(34, 16 / 9, 0.1, 60);
     camera.position.copy(DEFAULT_CAM_POS);

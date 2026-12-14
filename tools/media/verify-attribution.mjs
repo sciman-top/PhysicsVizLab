@@ -124,6 +124,14 @@ for (const scene of SCENES) {
     console.log(`[VERIFY-ATTRIBUTION] checking ${scene.slug} -> ${rel}`);
     await page.goto(toFileUrl(rel), { waitUntil: 'load' });
     await page.locator('canvas').first().waitFor({ state: 'visible', timeout: 25_000 });
+    // 3D lessons upgrade their IBL to the CC0 studio HDRI asynchronously
+    // (ADR-063); wait until the final environment source is recorded so the
+    // screenshot is deterministic regardless of decode speed.
+    await page
+      .waitForFunction(() => Boolean(document.querySelector('canvas')?.dataset?.studioEnv), undefined, {
+        timeout: 8_000,
+      })
+      .catch(() => {});
     await page.waitForTimeout(scene.renderEngine === '3d' ? 1200 : 500);
     await page.addStyleTag({ content: HIDE_CSS });
     await page.waitForTimeout(200);

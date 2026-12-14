@@ -13,7 +13,15 @@ import {
   Scene,
   ShadowMaterial,
   SRGBColorSpace,
+  DataTexture,
+  EquirectangularReflectionMapping,
+  HalfFloatType,
+  LinearFilter,
+  RepeatWrapping,
+  RGBAFormat,
+  LinearSRGBColorSpace,
   type DirectionalLight,
+  type TextureDataType,
   type Object3D,
   type Texture,
   type WebGLRenderer,
@@ -23,6 +31,8 @@ import {
   PHYSICAL_MATERIAL_GUARDRAILS,
   type PhysicalMaterialId,
 } from '../design/materials';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import studioHdrUrl from '../assets/studio-512.hdr?url';
 
 export type StudioEnvHandle = {
   texture: Texture;
@@ -139,6 +149,80 @@ export function createTeachingStudioEnv(renderer: WebGLRenderer): StudioEnvHandl
  * (soft overhead spotlight pool + subtle photographic vignette + satin horizon),
  * replacing flat single-colour WebGL clears without extra geometry passes.
  */
+/**
+ * Upgrade an already-painted scene from the procedural softbox IBL to the CC0
+ * studio HDRI as the reflection source (ADR-063: HDRI is IBL-only — the
+ * programmatic backdrop, bench and contact shadows stay).
+ *
+ * Decoding is async (gzip payload / fetch), so callers paint the procedural
+ * environment first and swap when this resolves; the returned source string is
+ * also written to the canvas `data-studio-env` attribute by the canvases so
+ * screenshot verification can wait for the final environment deterministically.
+ * Any failure falls back to the already-painted procedural environment.
+ */
+export async function upgradeStudioEnvironment(
+  renderer: WebGLRenderer,
+  scene: Scene,
+  previous: StudioEnvHandle,
+): Promise<{ source: 'hdri-studio-512' | 'procedural-softbox'; handle: StudioEnvHandle }> {
+  try {
+    let buffer: ArrayBuffer;
+    // Branch with a regex, not `startsWith`: rolldown const-folds startsWith
+    // on lazily-initialized import bindings (it folded this check to false and
+    // dead-code-eliminated the offline gzip branch), while a regexp execution
+    // on the runtime value survives minification.
+    const gzMatch = /^pvl-gz-asset:(.+)$/.exec(studioHdrUrl);
+    if (gzMatch) {
+      const el = typeof document !== 'undefined' ? document.getElementById(gzMatch[1]!) : null;
+      const payload = el?.textContent?.trim() ?? '';
+      if (!payload) throw new Error(`missing offline HDR payload ${studioHdrUrl}`);
+      const bytes = Uint8Array.from(atob(payload), (ch) => ch.charCodeAt(0));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      buffer = await new Response(stream).arrayBuffer();
+    } else {
+      const res = await fetch(studioHdrUrl);
+      if (!res.ok) throw new Error(`HDR fetch failed: ${res.status}`);
+      buffer = await res.arrayBuffer();
+    }
+    if (renderer.getContext().isContextLost()) {
+      return { source: 'procedural-softbox', handle: previous };
+    }
+    // HDRLoader.parse (like every DataTextureLoader) returns raw texData, not
+    // a Texture — assemble the equirect DataTexture exactly as the loader's
+    // load() path would.
+    const texData = new HDRLoader().parse(buffer) as unknown as {
+      data: Float32Array | Uint16Array;
+      width: number;
+      height: number;
+      type?: TextureDataType;
+      colorSpace?: typeof LinearSRGBColorSpace | typeof SRGBColorSpace;
+    };
+    const equirect = new DataTexture(texData.data, texData.width, texData.height, RGBAFormat, texData.type ?? HalfFloatType);
+    equirect.mapping = EquirectangularReflectionMapping;
+    equirect.colorSpace = texData.colorSpace ?? LinearSRGBColorSpace;
+    equirect.minFilter = LinearFilter;
+    equirect.magFilter = LinearFilter;
+    equirect.wrapS = RepeatWrapping;
+    equirect.wrapT = RepeatWrapping;
+    equirect.generateMipmaps = false;
+    equirect.flipY = true;
+    equirect.needsUpdate = true;
+    const pmrem = new PMREMGenerator(renderer);
+    const renderTarget = pmrem.fromEquirectangular(equirect);
+    equirect.dispose();
+    pmrem.dispose();
+    scene.environment = renderTarget.texture;
+    previous.dispose();
+    return {
+      source: 'hdri-studio-512',
+      handle: { texture: renderTarget.texture, dispose: () => renderTarget.dispose() },
+    };
+  } catch (err) {
+    console.warn('[studioLookDev] HDRI environment upgrade failed, keeping procedural softbox', err);
+    return { source: 'procedural-softbox', handle: previous };
+  }
+}
+
 export function createStudioBackdropTexture(): StudioEnvHandle {
   const w = 512;
   const h = 288;
