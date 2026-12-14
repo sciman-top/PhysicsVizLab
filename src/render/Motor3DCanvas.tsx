@@ -260,6 +260,12 @@ export function Motor3DCanvas({
     // ADR-063: paint the procedural softbox first, then upgrade reflections to
     // the CC0 studio HDRI once decoded; canvas[data-studio-env] records the
     // final source so screenshot verification can wait deterministically.
+    // The studio HDRI is brighter in its specular spots than the procedural
+    // softbox this scene was calibrated against — with scene.environmentIntensity
+    // left at the default 1.0 the coated stator magnets catch washed-out white
+    // reflections, so the HDRI state is scaled down (fallback keeps the
+    // original calibration). Eyeballed against 1080p shots, 2026-12-14.
+    const HDRI_ENV_INTENSITY_SCALE = 0.32;
     void upgradeStudioEnvironment(renderer, scene, studioEnv).then((env) => {
       if (disposed) {
         if (env.handle !== studioEnv) env.handle.dispose();
@@ -267,6 +273,9 @@ export function Motor3DCanvas({
       }
       studioEnv = env.handle;
       canvas.dataset.studioEnv = env.source;
+      if (env.source === 'hdri-studio-512') {
+        scene.environmentIntensity = HDRI_ENV_INTENSITY_SCALE;
+      }
     });
 
     const camera = new PerspectiveCamera(34, 16 / 9, 0.1, 60);

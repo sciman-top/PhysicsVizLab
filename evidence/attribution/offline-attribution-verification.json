@@ -1,17 +1,17 @@
 {
   "schemaVersion": "2.0",
-  "generatedAt": "2026-12-14T12:30:56.716Z",
+  "generatedAt": "2026-12-14T12:38:45.271Z",
   "buildManifest": {
     "path": "deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json",
-    "sha256": "2f39616d480ccba3900aa188bc95dfec7a5847476119c936c6bdf945bc74cd5b",
-    "builtAt": "2026-12-14T12:30:26.036Z",
+    "sha256": "4c955927bea88468db709666971495beacd5f97cd69f7e6f45fed3d6dd77adb6",
+    "builtAt": "2026-12-14T12:37:23.612Z",
     "gitCommit": null,
     "gitDirty": true
   },
   "artifacts": {
     "catalog": {
       "path": "deliverables/PhysicsVizLab合集/index.html",
-      "sha256": "a4f707987810b3679074cf3931798ae9811e386b5e0e2df6c6dbc0da7240aa47"
+      "sha256": "ffe44943d2ff8928d809510fbd692b9a9d2cc3eb38328caee9464a483a8317ab"
     },
     "rheostat": {
       "path": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
@@ -23,7 +23,7 @@
     },
     "dc-motor": {
       "path": "deliverables/PhysicsVizLab合集/电学/直流电动机.html",
-      "sha256": "4a9e2ac061341e7b847402c1d9abf2fdefda5e9311aba45bf9ef849f9675e73c"
+      "sha256": "da3f77d3052cb506badf424e7c07d5b4b8e7524cc263b67b57167739f92975fa"
     },
     "convex-lens": {
       "path": "deliverables/PhysicsVizLab合集/光学/凸透镜成像.html",
@@ -45,10 +45,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 996205,
+        "bytes": 996199,
         "width": 1920,
         "height": 1080,
-        "sha256": "44071500d605808db57be770525b9c8b35f331210494ede203806937d4069c0d"
+        "sha256": "8379656c2e15aa275d6395f7db59c7da3fc49e35e93b1050f2fd8c8fb0a3ae55"
       },
       "status": "VERIFIED"
     },
@@ -66,10 +66,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 1112724,
+        "bytes": 1104758,
         "width": 1920,
         "height": 1080,
-        "sha256": "76dd07a545a9ee42da535537a285d3fcd040e70aa6a37c5a1f1df5b7312f69be"
+        "sha256": "c0b9cbb7a7959975d511b4ea6b8bc086dcd03cd92237f690b45c6ee8bf405e24"
       },
       "status": "VERIFIED"
     },
@@ -87,10 +87,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 853245,
+        "bytes": 836361,
         "width": 1920,
         "height": 1080,
-        "sha256": "b3ae30081d7cfad5bab8a4b0d0b6682ebbe8b56face819409703495be33bf29f"
+        "sha256": "839b4edd3698fdca1ab97aec34f06c02a802ad2fe8463b4e5ae24500092efe41"
       },
       "status": "VERIFIED"
     },
