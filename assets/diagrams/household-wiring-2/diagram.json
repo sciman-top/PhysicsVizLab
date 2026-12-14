@@ -1,0 +1,799 @@
+{
+  "$schema": "../../../schemas/diagram.schema.json",
+  "schemaVersion": "1.0",
+  "slug": "household-wiring-2",
+  "title": "家庭配电线路示意图 2",
+  "canvas": {
+    "width": 2560,
+    "height": 1440,
+    "baseLayer": "base_clean.png",
+    "svgFile": "家庭配电线路示意图2_矢量可编辑.svg",
+    "finalPng": "家庭配电线路示意图2_精修定稿_2K.png",
+    "finalWebp": "家庭配电线路示意图2_精修定稿_2K.webp",
+    "final4kPng": "家庭配电线路示意图2_精修定稿_4K.png",
+    "final4kWebp": "家庭配电线路示意图2_精修定稿_4K.webp",
+    "viewerHtml": "家庭配电线路示意图2_离线展示.html"
+  },
+  "layers": [
+    {
+      "id": "layer-base",
+      "name": "无损洁净底板 (2K 4×SSAA)",
+      "kind": "raster",
+      "locked": true,
+      "description": "保留原图真实材质、光照、阴影与稳定布线的 2560x1440 洁净底板"
+    },
+    {
+      "id": "layer-reset-buttons-pressed",
+      "name": "宽体漏电断路器复位键（按下态）",
+      "kind": "vector",
+      "locked": false,
+      "description": "4 个 NXBLE-63 宽体漏电断路器蓝色复位按钮矢量层"
+    },
+    {
+      "id": "layer-switches-bottom-shadow",
+      "name": "插座与墙壁开关立体闭合态微阴影",
+      "kind": "vector",
+      "locked": false,
+      "description": "3 个 16A 带开关插座与 3 个照明墙壁开关的非破坏性闭合态微阴影层"
+    },
+    {
+      "id": "layer-precision-text-corrections",
+      "name": "矢量铭牌、品牌与国标技术符号",
+      "kind": "vector",
+      "locked": false,
+      "description": "由 diagram.json 驱动同步与校验的全部高清可编辑文字与国标符号"
+    },
+    {
+      "id": "layer-wire-repairs",
+      "name": "局部导线与端子精密修补层",
+      "kind": "vector",
+      "locked": false,
+      "description": "总断路器顶部进线、PE 汇流排右侧接地尾线与上方避让中性线"
+    }
+  ],
+  "components": [
+    {
+      "id": "meter-main",
+      "name": "单相电子式电能表",
+      "category": "meter",
+      "brand": null,
+      "model": null,
+      "specs": {
+        "ratedVoltage": "220 V",
+        "ratedCurrent": "5(60) A",
+        "frequency": "50 Hz",
+        "meterConstant": "1600 imp/(kW·h)",
+        "accuracyClass": "1级",
+        "insulationClass": "II类双回字绝缘"
+      },
+      "bbox": [210, 58, 575, 535],
+      "state": {
+        "readingKwh": "0128.6"
+      },
+      "editableProps": ["specs", "state.readingKwh", "labels"],
+      "svgIds": [
+        "lbl-meter-title",
+        "lbl-meter-pulse",
+        "lbl-meter-unit",
+        "lbl-meter-voltage-current",
+        "lbl-meter-constant"
+      ],
+      "verificationStatus": "verified",
+      "notes": "无厂商/无型号前缀教学通用版；进出线为 1进2出(L)、3进4出(N)"
+    },
+    {
+      "id": "breaker-main",
+      "name": "总断路器",
+      "category": "mcb",
+      "brand": "CHNT 正泰",
+      "model": "NXB-63",
+      "specs": {
+        "poles": "2P",
+        "curve": "C",
+        "ratedCurrent": "C40",
+        "ratedVoltage": "230/400 V~",
+        "frequency": "50 Hz",
+        "breakingCapacity": "6000",
+        "standard": "GB/T 10963.1"
+      },
+      "bbox": [700, 170, 932, 488],
+      "state": {
+        "handle": "on"
+      },
+      "editableProps": ["brand", "model", "specs", "state.handle", "labels"],
+      "svgIds": [
+        "lbl-main-title-char",
+        "lbl-main-brand",
+        "lbl-main-model",
+        "lbl-main-current",
+        "lbl-main-voltage",
+        "lbl-main-breaking",
+        "lbl-main-standard",
+        "main-breaker-inlets"
+      ],
+      "verificationStatus": "verified",
+      "notes": "顶部 L/N 进线经矢量层补全到位至端子螺钉腔内"
+    },
+    {
+      "id": "rcbo-1",
+      "name": "1# 漏电断路器（厨房支路）",
+      "category": "rcbo",
+      "brand": "CHNT 正泰",
+      "model": "NXBLE-63",
+      "specs": {
+        "poles": "2P",
+        "ratedCurrent": "C20",
+        "ratedVoltage": "230 V~",
+        "frequency": "50 Hz",
+        "breakingCapacity": "6000",
+        "standard": "GB/T 16917.1",
+        "residualCurrent": "30 mA",
+        "tripTime": "≤ 0.1 s"
+      },
+      "bbox": [1052, 145, 1340, 485],
+      "state": {
+        "handle": "on",
+        "resetButton": "pressed"
+      },
+      "editableProps": ["brand", "model", "specs", "state", "labels"],
+      "svgIds": [
+        "lbl-rcbo1-brand",
+        "lbl-rcbo1-model",
+        "lbl-rcbo1-current",
+        "lbl-rcbo1-voltage",
+        "lbl-rcbo1-breaking",
+        "lbl-rcbo1-standard",
+        "lbl-rcbo1-rcd-current",
+        "lbl-rcbo1-trip-time",
+        "lbl-rcbo1-test-hint"
+      ],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "rcbo-2",
+      "name": "2# 漏电断路器（卫生间支路）",
+      "category": "rcbo",
+      "brand": "CHNT 正泰",
+      "model": "NXBLE-63",
+      "specs": {
+        "poles": "2P",
+        "ratedCurrent": "C20",
+        "ratedVoltage": "230 V~",
+        "frequency": "50 Hz",
+        "breakingCapacity": "6000",
+        "standard": "GB/T 16917.1",
+        "residualCurrent": "30 mA",
+        "tripTime": "≤ 0.1 s"
+      },
+      "bbox": [1340, 145, 1622, 485],
+      "state": {
+        "handle": "on",
+        "resetButton": "pressed"
+      },
+      "editableProps": ["brand", "model", "specs", "state", "labels"],
+      "svgIds": [
+        "lbl-rcbo2-brand",
+        "lbl-rcbo2-model",
+        "lbl-rcbo2-current",
+        "lbl-rcbo2-voltage",
+        "lbl-rcbo2-breaking",
+        "lbl-rcbo2-standard",
+        "lbl-rcbo2-rcd-current",
+        "lbl-rcbo2-trip-time",
+        "lbl-rcbo2-test-hint"
+      ],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "rcbo-3",
+      "name": "3# 漏电断路器（客厅支路）",
+      "category": "rcbo",
+      "brand": "CHNT 正泰",
+      "model": "NXBLE-63",
+      "specs": {
+        "poles": "2P",
+        "ratedCurrent": "C16",
+        "ratedVoltage": "230 V~",
+        "frequency": "50 Hz",
+        "breakingCapacity": "6000",
+        "standard": "GB/T 16917.1",
+        "residualCurrent": "30 mA",
+        "tripTime": "≤ 0.1 s"
+      },
+      "bbox": [1622, 145, 1906, 485],
+      "state": {
+        "handle": "on",
+        "resetButton": "pressed"
+      },
+      "editableProps": ["brand", "model", "specs", "state", "labels"],
+      "svgIds": [
+        "lbl-rcbo3-brand",
+        "lbl-rcbo3-model",
+        "lbl-rcbo3-current",
+        "lbl-rcbo3-voltage",
+        "lbl-rcbo3-breaking",
+        "lbl-rcbo3-standard",
+        "lbl-rcbo3-rcd-current",
+        "lbl-rcbo3-trip-time",
+        "lbl-rcbo3-test-hint"
+      ],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "rcbo-4",
+      "name": "4# 窄体漏电断路器（壁挂空调支路）",
+      "category": "rcbo",
+      "brand": "CHNT",
+      "model": "NB2LE",
+      "specs": {
+        "poles": "1P+N (18mm)",
+        "ratedCurrent": "C25",
+        "ratedVoltage": "230 V~",
+        "frequency": "50 Hz",
+        "breakingCapacity": "6000",
+        "standard": "GB/T 16917.1",
+        "residualCurrent": "30 mA",
+        "rcdType": "Type A"
+      },
+      "bbox": [1912, 150, 2004, 485],
+      "state": {
+        "handle": "on"
+      },
+      "editableProps": ["brand", "model", "specs", "state", "labels"],
+      "svgIds": [
+        "lbl-rcbo4-brand",
+        "lbl-rcbo4-n-top",
+        "lbl-rcbo4-n-bot",
+        "lbl-rcbo4-model",
+        "lbl-rcbo4-current",
+        "lbl-rcbo4-rcd-current",
+        "lbl-rcbo4-voltage",
+        "lbl-rcbo4-breaking",
+        "lbl-rcbo4-standard",
+        "lbl-rcbo4-test-t"
+      ],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "rcbo-5",
+      "name": "5# 漏电断路器（柜式空调支路）",
+      "category": "rcbo",
+      "brand": "CHNT 正泰",
+      "model": "NXBLE-63",
+      "specs": {
+        "poles": "2P",
+        "ratedCurrent": "C25",
+        "ratedVoltage": "230 V~",
+        "frequency": "50 Hz",
+        "breakingCapacity": "6000",
+        "standard": "GB/T 16917.1",
+        "residualCurrent": "30 mA",
+        "tripTime": "≤ 0.1 s"
+      },
+      "bbox": [2010, 145, 2296, 485],
+      "state": {
+        "handle": "on",
+        "resetButton": "pressed"
+      },
+      "editableProps": ["brand", "model", "specs", "state", "labels"],
+      "svgIds": [
+        "lbl-rcbo5-brand",
+        "lbl-rcbo5-model",
+        "lbl-rcbo5-current",
+        "lbl-rcbo5-voltage",
+        "lbl-rcbo5-breaking",
+        "lbl-rcbo5-standard",
+        "lbl-rcbo5-rcd-current",
+        "lbl-rcbo5-trip-time",
+        "lbl-rcbo5-test-hint"
+      ],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "rcbo-6",
+      "name": "6# 窄体漏电断路器（照明支路）",
+      "category": "rcbo",
+      "brand": "CHNT",
+      "model": "NB2LE",
+      "specs": {
+        "poles": "1P+N (18mm)",
+        "ratedCurrent": "C10",
+        "ratedVoltage": "230 V~",
+        "frequency": "50 Hz",
+        "breakingCapacity": "6000",
+        "standard": "GB/T 16917.1",
+        "residualCurrent": "30 mA",
+        "rcdType": "Type A"
+      },
+      "bbox": [2298, 150, 2390, 485],
+      "state": {
+        "handle": "on"
+      },
+      "editableProps": ["brand", "model", "specs", "state", "labels"],
+      "svgIds": [
+        "lbl-rcbo6-brand",
+        "lbl-rcbo6-n-top",
+        "lbl-rcbo6-n-bot",
+        "lbl-rcbo6-model",
+        "lbl-rcbo6-current",
+        "lbl-rcbo6-rcd-current",
+        "lbl-rcbo6-voltage",
+        "lbl-rcbo6-breaking",
+        "lbl-rcbo6-standard",
+        "lbl-rcbo6-test-t"
+      ],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "pe-busbar",
+      "name": "PE 保护接地汇流排",
+      "category": "busbar",
+      "brand": null,
+      "model": null,
+      "specs": {
+        "material": "紫铜/黄铜排",
+        "function": "保护接地线 (PE) 汇接与配电箱体等电位接地"
+      },
+      "bbox": [2265, 495, 2445, 590],
+      "editableProps": ["labels"],
+      "svgIds": [
+        "pe-nameplate-right-bevel",
+        "lbl-pe-title",
+        "pe-above-blue-wire",
+        "pe-ground-wire-tail"
+      ],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "socket-kitchen-hood",
+      "name": "厨房油烟机插座（10A 五孔）",
+      "category": "socket",
+      "brand": null,
+      "model": null,
+      "specs": { "ratedCurrent": "10 A", "ratedVoltage": "250 V~" },
+      "bbox": [125, 825, 255, 955],
+      "editableProps": ["specs"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "socket-kitchen-fridge",
+      "name": "厨房冰箱插座（10A 五孔）",
+      "category": "socket",
+      "brand": null,
+      "model": null,
+      "specs": { "ratedCurrent": "10 A", "ratedVoltage": "250 V~" },
+      "bbox": [125, 1040, 255, 1170],
+      "editableProps": ["specs"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "socket-bath-heater",
+      "name": "卫生间热水器带开关插座（16A 三孔）",
+      "category": "socket",
+      "brand": null,
+      "model": null,
+      "specs": { "ratedCurrent": "16 A", "ratedVoltage": "250 V~" },
+      "bbox": [535, 825, 670, 960],
+      "state": { "rocker": "closed" },
+      "editableProps": ["specs", "state.rocker", "labels"],
+      "svgIds": ["lbl-socket-bath-rating"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "socket-bath-washer",
+      "name": "卫生间洗衣机插座（10A 五孔）",
+      "category": "socket",
+      "brand": null,
+      "model": null,
+      "specs": { "ratedCurrent": "10 A", "ratedVoltage": "250 V~" },
+      "bbox": [535, 1040, 670, 1170],
+      "editableProps": ["specs"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "socket-living-fan",
+      "name": "客厅落地扇插座（10A 五孔）",
+      "category": "socket",
+      "brand": null,
+      "model": null,
+      "specs": { "ratedCurrent": "10 A", "ratedVoltage": "250 V~" },
+      "bbox": [940, 990, 1070, 1120],
+      "editableProps": ["specs"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "socket-living-tv",
+      "name": "客厅电视插座（10A 五孔）",
+      "category": "socket",
+      "brand": null,
+      "model": null,
+      "specs": { "ratedCurrent": "10 A", "ratedVoltage": "250 V~" },
+      "bbox": [1205, 990, 1335, 1120],
+      "editableProps": ["specs"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "socket-ac-wall-1",
+      "name": "壁挂空调 1# 带开关插座（16A 三孔）",
+      "category": "socket",
+      "brand": null,
+      "model": null,
+      "specs": { "ratedCurrent": "16 A", "ratedVoltage": "250 V~" },
+      "bbox": [1508, 755, 1640, 888],
+      "state": { "rocker": "closed" },
+      "editableProps": ["specs", "state.rocker", "labels"],
+      "svgIds": ["lbl-socket-ac1-rating"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "socket-ac-wall-2",
+      "name": "壁挂空调 2# 带开关插座（16A 三孔）",
+      "category": "socket",
+      "brand": null,
+      "model": null,
+      "specs": { "ratedCurrent": "16 A", "ratedVoltage": "250 V~" },
+      "bbox": [1735, 755, 1868, 888],
+      "state": { "rocker": "closed" },
+      "editableProps": ["specs", "state.rocker", "labels"],
+      "svgIds": ["lbl-socket-ac2-rating"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "switch-cabinet-ac",
+      "name": "柜式空调专用双极隔离开关",
+      "category": "isolator",
+      "brand": "CHNT 正泰",
+      "model": "2P 隔离开关",
+      "specs": { "poles": "2P", "ratedCurrent": "25 A" },
+      "bbox": [2105, 990, 2240, 1135],
+      "state": { "handle": "on" },
+      "editableProps": ["brand", "specs", "state.handle", "labels"],
+      "svgIds": ["lbl-ac-isolator-brand", "lbl-ac-isolator-spec"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "wall-switch-1",
+      "name": "照明开关 1#（控制壁灯）",
+      "category": "wall-switch",
+      "brand": null,
+      "model": null,
+      "specs": { "type": "单控开关" },
+      "bbox": [2280, 725, 2375, 818],
+      "state": { "rocker": "closed" },
+      "editableProps": ["state.rocker"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "wall-switch-2",
+      "name": "照明开关 2#（控制 LED 球泡灯）",
+      "category": "wall-switch",
+      "brand": null,
+      "model": null,
+      "specs": { "type": "单控开关" },
+      "bbox": [2280, 888, 2375, 982],
+      "state": { "rocker": "closed" },
+      "editableProps": ["state.rocker"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "wall-switch-3",
+      "name": "照明开关 3#（控制吊灯）",
+      "category": "wall-switch",
+      "brand": null,
+      "model": null,
+      "specs": { "type": "单控开关" },
+      "bbox": [2280, 1005, 2375, 1098],
+      "state": { "rocker": "closed" },
+      "editableProps": ["state.rocker"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "appliance-range-hood",
+      "name": "侧吸式抽油烟机",
+      "category": "appliance",
+      "brand": "FOTILE 方太",
+      "model": null,
+      "bbox": [265, 780, 505, 1025],
+      "editableProps": ["brand", "labels"],
+      "svgIds": ["lbl-brand-fotile"],
+      "verificationStatus": "verified",
+      "notes": "已清除底部 2 处错误多余底灯与墙面光晕"
+    },
+    {
+      "id": "appliance-fridge",
+      "name": "对开门电冰箱",
+      "category": "appliance",
+      "brand": "Haier",
+      "model": null,
+      "bbox": [310, 1072, 468, 1328],
+      "editableProps": ["brand", "labels"],
+      "svgIds": ["lbl-brand-haier-fridge"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "appliance-water-heater",
+      "name": "储水式电热水器",
+      "category": "appliance",
+      "brand": "Haier",
+      "model": null,
+      "specs": { "displayTemp": "60°C" },
+      "bbox": [690, 862, 926, 1060],
+      "editableProps": ["brand", "specs"],
+      "verificationStatus": "verified",
+      "notes": "已清除右下方黑色伪影圆点"
+    },
+    {
+      "id": "appliance-washer",
+      "name": "滚筒洗衣机",
+      "category": "appliance",
+      "brand": "Haier",
+      "model": null,
+      "bbox": [695, 1090, 895, 1325],
+      "editableProps": ["brand", "labels"],
+      "svgIds": ["lbl-brand-haier-washer"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "appliance-fan",
+      "name": "落地电风扇",
+      "category": "appliance",
+      "brand": null,
+      "model": null,
+      "bbox": [1062, 980, 1208, 1345],
+      "editableProps": [],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "appliance-tv",
+      "name": "液晶电视",
+      "category": "appliance",
+      "brand": null,
+      "model": null,
+      "bbox": [1225, 1185, 1470, 1345],
+      "editableProps": [],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "appliance-wall-ac-1",
+      "name": "壁挂式空调 1#",
+      "category": "appliance",
+      "brand": "Midea",
+      "model": null,
+      "specs": { "displayTemp": "26 °C" },
+      "bbox": [1365, 905, 1625, 1010],
+      "editableProps": ["brand", "specs"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "appliance-wall-ac-2",
+      "name": "壁挂式空调 2#",
+      "category": "appliance",
+      "brand": "Midea",
+      "model": null,
+      "specs": { "displayTemp": "26 °C" },
+      "bbox": [1630, 905, 1885, 1010],
+      "editableProps": ["brand", "specs"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "appliance-cabinet-ac",
+      "name": "立式柜机空调",
+      "category": "appliance",
+      "brand": "GREE 格力",
+      "model": null,
+      "bbox": [1942, 945, 2075, 1328],
+      "editableProps": ["brand", "labels"],
+      "svgIds": ["lbl-brand-gree"],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "luminaire-wall-lamp",
+      "name": "壁灯",
+      "category": "luminaire",
+      "brand": null,
+      "model": null,
+      "bbox": [2385, 650, 2498, 815],
+      "editableProps": [],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "luminaire-led-bulb",
+      "name": "LED 球泡灯",
+      "category": "luminaire",
+      "brand": null,
+      "model": null,
+      "bbox": [2390, 822, 2480, 980],
+      "editableProps": [],
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "luminaire-chandelier",
+      "name": "多头吊灯",
+      "category": "luminaire",
+      "brand": null,
+      "model": null,
+      "bbox": [2315, 1110, 2545, 1270],
+      "editableProps": [],
+      "verificationStatus": "verified"
+    }
+  ],
+  "labels": [
+    { "id": "lbl-main-title-char", "componentId": "breaker-main", "kind": "scaled-char", "text": "器", "x": 737.5, "y": 416.5, "fontSize": 49.5, "fontWeight": 900, "fill": "#06080A", "anchor": "middle", "editable": true },
+    { "id": "lbl-meter-title", "componentId": "meter-main", "kind": "text", "text": "单相电子式电能表", "x": 398.0, "y": 146.5, "fontSize": 22.5, "fontWeight": 800, "fill": "#20252C", "anchor": "middle", "letterSpacing": 0.8, "editable": true },
+    { "id": "lbl-meter-pulse", "componentId": "meter-main", "kind": "text", "text": "脉冲", "x": 509.0, "y": 187.5, "fontSize": 14.2, "fontWeight": 700, "fill": "#262C34", "anchor": "middle", "editable": true },
+    { "id": "lbl-meter-unit", "componentId": "meter-main", "kind": "text", "text": "kW·h", "x": 433.5, "y": 248.5, "fontSize": 19.5, "fontWeight": 800, "fill": "#10180C", "anchor": "middle", "letterSpacing": 0.2, "editable": true },
+    { "id": "lbl-meter-voltage-current", "componentId": "meter-main", "kind": "text", "text": "220 V  5(60) A  50 Hz", "x": 386.0, "y": 336.0, "fontSize": 17.8, "fontWeight": 800, "fill": "#155CB0", "anchor": "middle", "letterSpacing": 0.3, "editable": true },
+    { "id": "lbl-meter-constant", "componentId": "meter-main", "kind": "text", "text": "1600 imp/(kW·h)  1级", "x": 386.0, "y": 365.0, "fontSize": 15.5, "fontWeight": 700, "fill": "#262B32", "anchor": "middle", "letterSpacing": 0.2, "editable": true },
+
+    { "id": "lbl-main-brand", "componentId": "breaker-main", "kind": "text", "text": "CHNT 正泰", "x": 845.0, "y": 248.3, "fontSize": 17.0, "fontWeight": 900, "fill": "#FFFFFF", "anchor": "middle", "letterSpacing": 0.5, "editable": true },
+    { "id": "lbl-rcbo1-brand", "componentId": "rcbo-1", "kind": "text", "text": "CHNT 正泰", "x": 1132.0, "y": 221.3, "fontSize": 18.5, "fontWeight": 900, "fill": "#FFFFFF", "anchor": "middle", "letterSpacing": 0.5, "editable": true },
+    { "id": "lbl-rcbo2-brand", "componentId": "rcbo-2", "kind": "text", "text": "CHNT 正泰", "x": 1417.0, "y": 220.8, "fontSize": 18.5, "fontWeight": 900, "fill": "#FFFFFF", "anchor": "middle", "letterSpacing": 0.5, "editable": true },
+    { "id": "lbl-rcbo3-brand", "componentId": "rcbo-3", "kind": "text", "text": "CHNT 正泰", "x": 1700.5, "y": 220.8, "fontSize": 18.5, "fontWeight": 900, "fill": "#FFFFFF", "anchor": "middle", "letterSpacing": 0.5, "editable": true },
+    { "id": "lbl-rcbo4-brand", "componentId": "rcbo-4", "kind": "text", "text": "CHNT", "x": 1961.5, "y": 228.1, "fontSize": 13.5, "fontWeight": 900, "fill": "#FFFFFF", "anchor": "middle", "letterSpacing": 0.5, "editable": true },
+    { "id": "lbl-rcbo5-brand", "componentId": "rcbo-5", "kind": "text", "text": "CHNT 正泰", "x": 2090.0, "y": 221.3, "fontSize": 18.5, "fontWeight": 900, "fill": "#FFFFFF", "anchor": "middle", "letterSpacing": 0.5, "editable": true },
+    { "id": "lbl-rcbo6-brand", "componentId": "rcbo-6", "kind": "text", "text": "CHNT", "x": 2343.0, "y": 228.1, "fontSize": 13.5, "fontWeight": 900, "fill": "#FFFFFF", "anchor": "middle", "letterSpacing": 0.5, "editable": true },
+
+    { "id": "lbl-main-model", "componentId": "breaker-main", "kind": "text", "text": "NXB-63", "x": 795.0, "y": 275.0, "fontSize": 17.8, "fontWeight": 800, "fill": "#1F242A", "anchor": "start", "letterSpacing": 0.2, "editable": true },
+    { "id": "lbl-main-current", "componentId": "breaker-main", "kind": "text", "text": "C40", "x": 795.0, "y": 297.0, "fontSize": 20.2, "fontWeight": 800, "fill": "#232830", "anchor": "start", "editable": true },
+    { "id": "lbl-main-voltage", "componentId": "breaker-main", "kind": "text", "text": "230/400 V~  50 Hz", "x": 795.0, "y": 313.0, "fontSize": 11.0, "fontWeight": 700, "fill": "#2E343C", "anchor": "start", "editable": true },
+    { "id": "lbl-main-breaking", "componentId": "breaker-main", "kind": "breaking-cap", "text": "6000", "x": 795.0, "y": 318.0, "fontSize": 8.0, "fontWeight": 700, "fill": "#363C44", "editable": true },
+    { "id": "lbl-main-standard", "componentId": "breaker-main", "kind": "text", "text": "GB/T 10963.1", "x": 825.5, "y": 326.8, "fontSize": 8.6, "fontWeight": 600, "fill": "#424852", "anchor": "start", "editable": true },
+
+    { "id": "lbl-rcbo1-model", "componentId": "rcbo-1", "kind": "text", "text": "NXBLE-63", "x": 1080.0, "y": 254.0, "fontSize": 18.2, "fontWeight": 800, "fill": "#1F242A", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo1-current", "componentId": "rcbo-1", "kind": "text", "text": "C20", "x": 1080.0, "y": 276.5, "fontSize": 19.6, "fontWeight": 800, "fill": "#232830", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo1-voltage", "componentId": "rcbo-1", "kind": "text", "text": "230 V~  50 Hz", "x": 1080.0, "y": 294.0, "fontSize": 10.8, "fontWeight": 700, "fill": "#2E343C", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo1-breaking", "componentId": "rcbo-1", "kind": "breaking-cap", "text": "6000", "x": 1080.0, "y": 299.5, "fontSize": 8.2, "fontWeight": 700, "fill": "#363C44", "editable": true },
+    { "id": "lbl-rcbo1-standard", "componentId": "rcbo-1", "kind": "text", "text": "GB/T 16917.1", "x": 1111.5, "y": 308.6, "fontSize": 8.8, "fontWeight": 600, "fill": "#424852", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo1-rcd-current", "componentId": "rcbo-1", "kind": "rcd-current", "text": "IΔn = 30 mA", "x": 1279.0, "y": 296.0, "fontSize": 11.0, "fontWeight": 700, "fill": "#242930", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo1-trip-time", "componentId": "rcbo-1", "kind": "text", "text": "t ≤ 0.1 s  230 V~", "x": 1279.0, "y": 313.5, "fontSize": 9.4, "fontWeight": 600, "fill": "#343A42", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo1-test-hint", "componentId": "rcbo-1", "kind": "text", "text": "每月按一次试验", "x": 1279.0, "y": 355.0, "fontSize": 9.5, "fontWeight": 700, "fill": "#2E343C", "anchor": "middle", "editable": true },
+
+    { "id": "lbl-rcbo2-model", "componentId": "rcbo-2", "kind": "text", "text": "NXBLE-63", "x": 1364.0, "y": 254.0, "fontSize": 18.2, "fontWeight": 800, "fill": "#1F242A", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo2-current", "componentId": "rcbo-2", "kind": "text", "text": "C20", "x": 1364.0, "y": 276.5, "fontSize": 19.6, "fontWeight": 800, "fill": "#232830", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo2-voltage", "componentId": "rcbo-2", "kind": "text", "text": "230 V~  50 Hz", "x": 1364.0, "y": 294.0, "fontSize": 10.8, "fontWeight": 700, "fill": "#2E343C", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo2-breaking", "componentId": "rcbo-2", "kind": "breaking-cap", "text": "6000", "x": 1364.0, "y": 299.5, "fontSize": 8.2, "fontWeight": 700, "fill": "#363C44", "editable": true },
+    { "id": "lbl-rcbo2-standard", "componentId": "rcbo-2", "kind": "text", "text": "GB/T 16917.1", "x": 1395.5, "y": 308.6, "fontSize": 8.8, "fontWeight": 600, "fill": "#424852", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo2-rcd-current", "componentId": "rcbo-2", "kind": "rcd-current", "text": "IΔn = 30 mA", "x": 1560.0, "y": 296.0, "fontSize": 11.0, "fontWeight": 700, "fill": "#242930", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo2-trip-time", "componentId": "rcbo-2", "kind": "text", "text": "t ≤ 0.1 s  230 V~", "x": 1560.0, "y": 313.5, "fontSize": 9.4, "fontWeight": 600, "fill": "#343A42", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo2-test-hint", "componentId": "rcbo-2", "kind": "text", "text": "每月按一次试验", "x": 1560.0, "y": 355.0, "fontSize": 9.5, "fontWeight": 700, "fill": "#2E343C", "anchor": "middle", "editable": true },
+
+    { "id": "lbl-rcbo3-model", "componentId": "rcbo-3", "kind": "text", "text": "NXBLE-63", "x": 1654.0, "y": 254.0, "fontSize": 18.2, "fontWeight": 800, "fill": "#1F242A", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo3-current", "componentId": "rcbo-3", "kind": "text", "text": "C16", "x": 1654.0, "y": 276.5, "fontSize": 19.6, "fontWeight": 800, "fill": "#232830", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo3-voltage", "componentId": "rcbo-3", "kind": "text", "text": "230 V~  50 Hz", "x": 1654.0, "y": 294.0, "fontSize": 10.8, "fontWeight": 700, "fill": "#2E343C", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo3-breaking", "componentId": "rcbo-3", "kind": "breaking-cap", "text": "6000", "x": 1654.0, "y": 299.5, "fontSize": 8.2, "fontWeight": 700, "fill": "#363C44", "editable": true },
+    { "id": "lbl-rcbo3-standard", "componentId": "rcbo-3", "kind": "text", "text": "GB/T 16917.1", "x": 1685.5, "y": 308.6, "fontSize": 8.8, "fontWeight": 600, "fill": "#424852", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo3-rcd-current", "componentId": "rcbo-3", "kind": "rcd-current", "text": "IΔn = 30 mA", "x": 1844.0, "y": 296.0, "fontSize": 11.0, "fontWeight": 700, "fill": "#242930", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo3-trip-time", "componentId": "rcbo-3", "kind": "text", "text": "t ≤ 0.1 s  230 V~", "x": 1844.0, "y": 313.5, "fontSize": 9.4, "fontWeight": 600, "fill": "#343A42", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo3-test-hint", "componentId": "rcbo-3", "kind": "text", "text": "每月按一次试验", "x": 1844.0, "y": 355.0, "fontSize": 9.5, "fontWeight": 700, "fill": "#2E343C", "anchor": "middle", "editable": true },
+
+    { "id": "lbl-rcbo5-model", "componentId": "rcbo-5", "kind": "text", "text": "NXBLE-63", "x": 2042.0, "y": 254.0, "fontSize": 18.2, "fontWeight": 800, "fill": "#1F242A", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo5-current", "componentId": "rcbo-5", "kind": "text", "text": "C25", "x": 2042.0, "y": 276.5, "fontSize": 19.6, "fontWeight": 800, "fill": "#232830", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo5-voltage", "componentId": "rcbo-5", "kind": "text", "text": "230 V~  50 Hz", "x": 2042.0, "y": 294.0, "fontSize": 10.8, "fontWeight": 700, "fill": "#2E343C", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo5-breaking", "componentId": "rcbo-5", "kind": "breaking-cap", "text": "6000", "x": 2042.0, "y": 299.5, "fontSize": 8.2, "fontWeight": 700, "fill": "#363C44", "editable": true },
+    { "id": "lbl-rcbo5-standard", "componentId": "rcbo-5", "kind": "text", "text": "GB/T 16917.1", "x": 2073.5, "y": 308.6, "fontSize": 8.8, "fontWeight": 600, "fill": "#424852", "anchor": "start", "editable": true },
+    { "id": "lbl-rcbo5-rcd-current", "componentId": "rcbo-5", "kind": "rcd-current", "text": "IΔn = 30 mA", "x": 2232.0, "y": 296.0, "fontSize": 11.0, "fontWeight": 700, "fill": "#242930", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo5-trip-time", "componentId": "rcbo-5", "kind": "text", "text": "t ≤ 0.1 s  230 V~", "x": 2232.0, "y": 313.5, "fontSize": 9.4, "fontWeight": 600, "fill": "#343A42", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo5-test-hint", "componentId": "rcbo-5", "kind": "text", "text": "每月按一次试验", "x": 2232.0, "y": 355.0, "fontSize": 9.5, "fontWeight": 700, "fill": "#2E343C", "anchor": "middle", "editable": true },
+
+    { "id": "lbl-rcbo4-n-top", "componentId": "rcbo-4", "kind": "text", "text": "N", "x": 1940.0, "y": 203.0, "fontSize": 11.0, "fontWeight": 900, "fill": "#0E55B0", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo4-n-bot", "componentId": "rcbo-4", "kind": "text", "text": "N", "x": 1939.5, "y": 432.0, "fontSize": 10.2, "fontWeight": 900, "fill": "#0E55B0", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo4-model", "componentId": "rcbo-4", "kind": "text", "text": "NB2LE", "x": 1960.5, "y": 252.0, "fontSize": 12.2, "fontWeight": 800, "fill": "#1F242A", "anchor": "middle", "letterSpacing": 0.3, "editable": true },
+    { "id": "lbl-rcbo4-current", "componentId": "rcbo-4", "kind": "text", "text": "C25", "x": 1947.0, "y": 267.5, "fontSize": 11.4, "fontWeight": 800, "fill": "#232830", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo4-rcd-current", "componentId": "rcbo-4", "kind": "rcd-current", "text": "IΔn = 30 mA", "x": 1960.5, "y": 280.5, "fontSize": 8.0, "fontWeight": 700, "fill": "#2A3038", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo4-voltage", "componentId": "rcbo-4", "kind": "text", "text": "230 V~  50 Hz", "x": 1960.5, "y": 291.5, "fontSize": 7.3, "fontWeight": 700, "fill": "#343A42", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo4-breaking", "componentId": "rcbo-4", "kind": "breaking-cap", "text": "6000", "x": 1933.5, "y": 296.0, "fontSize": 6.8, "fontWeight": 700, "fill": "#363C44", "editable": true },
+    { "id": "lbl-rcbo4-standard", "componentId": "rcbo-4", "kind": "text", "text": "GB/T 16917.1", "x": 1972.5, "y": 303.6, "fontSize": 6.0, "fontWeight": 600, "fill": "#424852", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo4-test-t", "componentId": "rcbo-4", "kind": "text", "text": "T", "x": 1962.0, "y": 415.8, "fontSize": 11.8, "fontWeight": 900, "fill": "#FFFFFF", "anchor": "middle", "editable": true },
+
+    { "id": "lbl-rcbo6-n-top", "componentId": "rcbo-6", "kind": "text", "text": "N", "x": 2321.0, "y": 203.0, "fontSize": 11.0, "fontWeight": 900, "fill": "#0E55B0", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo6-n-bot", "componentId": "rcbo-6", "kind": "text", "text": "N", "x": 2317.5, "y": 432.0, "fontSize": 10.2, "fontWeight": 900, "fill": "#0E55B0", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo6-model", "componentId": "rcbo-6", "kind": "text", "text": "NB2LE", "x": 2341.0, "y": 252.0, "fontSize": 12.2, "fontWeight": 800, "fill": "#1F242A", "anchor": "middle", "letterSpacing": 0.3, "editable": true },
+    { "id": "lbl-rcbo6-current", "componentId": "rcbo-6", "kind": "text", "text": "C10", "x": 2327.5, "y": 267.5, "fontSize": 11.4, "fontWeight": 800, "fill": "#232830", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo6-rcd-current", "componentId": "rcbo-6", "kind": "rcd-current", "text": "IΔn = 30 mA", "x": 2341.0, "y": 280.5, "fontSize": 8.0, "fontWeight": 700, "fill": "#2A3038", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo6-voltage", "componentId": "rcbo-6", "kind": "text", "text": "230 V~  50 Hz", "x": 2341.0, "y": 291.5, "fontSize": 7.3, "fontWeight": 700, "fill": "#343A42", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo6-breaking", "componentId": "rcbo-6", "kind": "breaking-cap", "text": "6000", "x": 2314.0, "y": 296.0, "fontSize": 6.8, "fontWeight": 700, "fill": "#363C44", "editable": true },
+    { "id": "lbl-rcbo6-standard", "componentId": "rcbo-6", "kind": "text", "text": "GB/T 16917.1", "x": 2353.0, "y": 303.6, "fontSize": 6.0, "fontWeight": 600, "fill": "#424852", "anchor": "middle", "editable": true },
+    { "id": "lbl-rcbo6-test-t", "componentId": "rcbo-6", "kind": "text", "text": "T", "x": 2343.5, "y": 416.3, "fontSize": 11.8, "fontWeight": 900, "fill": "#FFFFFF", "anchor": "middle", "editable": true },
+
+    { "id": "lbl-pe-title", "componentId": "pe-busbar", "kind": "text", "text": "PE 汇流排", "x": 2334.5, "y": 535.0, "fontSize": 16.5, "fontWeight": 800, "fill": "#F2D849", "anchor": "middle", "letterSpacing": 1.0, "editable": true },
+    { "id": "lbl-ac-isolator-brand", "componentId": "switch-cabinet-ac", "kind": "text", "text": "CHNT 正泰", "x": 2170.5, "y": 1017.2, "fontSize": 15.0, "fontWeight": 900, "fill": "#FFFFFF", "anchor": "middle", "letterSpacing": 0.5, "editable": true },
+    { "id": "lbl-ac-isolator-spec", "componentId": "switch-cabinet-ac", "kind": "text", "text": "双极隔离开关  25 A", "x": 2171.5, "y": 1043.0, "fontSize": 10.2, "fontWeight": 700, "fill": "#262C34", "anchor": "middle", "letterSpacing": 0.2, "editable": true },
+
+    { "id": "lbl-brand-fotile", "componentId": "appliance-range-hood", "kind": "text", "text": "FOTILE 方太", "x": 385.0, "y": 863.0, "fontSize": 11.2, "fontWeight": 800, "fill": "#242830", "anchor": "middle", "letterSpacing": 0.5, "editable": true },
+    { "id": "lbl-brand-haier-fridge", "componentId": "appliance-fridge", "kind": "text", "text": "Haier", "x": 435.5, "y": 1100.0, "fontSize": 10.8, "fontWeight": 700, "fill": "#E4E8EE", "anchor": "middle", "letterSpacing": 0.4, "editable": true },
+    { "id": "lbl-brand-haier-washer", "componentId": "appliance-washer", "kind": "text", "text": "Haier", "x": 760.5, "y": 1110.5, "fontSize": 10.2, "fontWeight": 800, "fill": "#2E343D", "anchor": "middle", "letterSpacing": 0.3, "editable": true },
+    { "id": "lbl-brand-gree", "componentId": "appliance-cabinet-ac", "kind": "text", "text": "GREE 格力", "x": 2010.0, "y": 1060.0, "fontSize": 13.5, "fontWeight": 800, "fill": "#165EB0", "anchor": "middle", "letterSpacing": 0.6, "editable": true },
+
+    { "id": "lbl-socket-bath-rating", "componentId": "socket-bath-heater", "kind": "text", "text": "16 A 250 V~", "x": 604.0, "y": 887.5, "fontSize": 8.6, "fontWeight": 700, "fill": "#525862", "anchor": "middle", "letterSpacing": 0.2, "editable": true },
+    { "id": "lbl-socket-ac1-rating", "componentId": "socket-ac-wall-1", "kind": "text", "text": "16 A 250 V~", "x": 1573.5, "y": 817.0, "fontSize": 8.6, "fontWeight": 700, "fill": "#525862", "anchor": "middle", "letterSpacing": 0.2, "editable": true },
+    { "id": "lbl-socket-ac2-rating", "componentId": "socket-ac-wall-2", "kind": "text", "text": "16 A 250 V~", "x": 1801.5, "y": 817.0, "fontSize": 8.6, "fontWeight": 700, "fill": "#525862", "anchor": "middle", "letterSpacing": 0.2, "editable": true }
+  ],
+  "wireRepairs": [
+    {
+      "id": "pe-above-blue-wire",
+      "componentId": "pe-busbar",
+      "conductorType": "N",
+      "bbox": [2306, 494, 2444, 534],
+      "description": "6# 照明支路中性线（蓝线）上移避让 PE 汇流排上边框与上方红线"
+    },
+    {
+      "id": "pe-ground-wire-tail",
+      "componentId": "pe-busbar",
+      "conductorType": "PE",
+      "bbox": [2404, 538, 2428, 573],
+      "description": "PE 汇流排右端至箱体接地螺钉的等宽 10px 黄绿双色保护接地尾线"
+    },
+    {
+      "id": "main-breaker-inlets",
+      "componentId": "breaker-main",
+      "conductorType": "L+N",
+      "bbox": [805, 172, 888, 196],
+      "description": "总断路器顶部相线(红)与中性线(蓝)进线补全到位至接线端子螺钉腔"
+    }
+  ],
+  "circuits": [
+    {
+      "id": "circuit-main",
+      "name": "入户主干回路",
+      "breakerId": "breaker-main",
+      "conductors": ["L", "N", "PE"],
+      "loads": ["rcbo-1", "rcbo-2", "rcbo-3", "rcbo-4", "rcbo-5", "rcbo-6", "pe-busbar"],
+      "hiddenWiring": "partial",
+      "notes": "外部可见进户线→电能表→总断路器→配电箱内上部 L/N 汇流分支与底部 PE 铜排；电能表内部采样分流及断路器内部触头不可见"
+    },
+    {
+      "id": "circuit-kitchen",
+      "name": "厨房支路",
+      "breakerId": "rcbo-1",
+      "conductors": ["L", "N", "PE"],
+      "loads": ["socket-kitchen-hood", "appliance-range-hood", "socket-kitchen-fridge", "appliance-fridge"],
+      "hiddenWiring": "partial",
+      "notes": "插座背面左零右火上接地端子接线及电器内部接线为不可见隐藏接线（教学口径按 GB 规定左 N 右 L 上 PE）"
+    },
+    {
+      "id": "circuit-bathroom",
+      "name": "卫生间支路",
+      "breakerId": "rcbo-2",
+      "conductors": ["L", "N", "PE"],
+      "loads": ["socket-bath-heater", "appliance-water-heater", "socket-bath-washer", "appliance-washer"],
+      "hiddenWiring": "partial",
+      "notes": "16A 带开关插座内部开关串联于相线侧（背面隐藏接线未直接绘出）"
+    },
+    {
+      "id": "circuit-living",
+      "name": "客厅支路",
+      "breakerId": "rcbo-3",
+      "conductors": ["L", "N", "PE"],
+      "loads": ["socket-living-fan", "appliance-fan", "socket-living-tv", "appliance-tv"],
+      "hiddenWiring": "partial",
+      "notes": "两处五孔插座并联供电；插头及插座背面隐藏接线未直接绘出"
+    },
+    {
+      "id": "circuit-wall-ac",
+      "name": "壁挂空调支路",
+      "breakerId": "rcbo-4",
+      "conductors": ["L", "N", "PE"],
+      "loads": ["socket-ac-wall-1", "appliance-wall-ac-1", "socket-ac-wall-2", "appliance-wall-ac-2"],
+      "hiddenWiring": "partial",
+      "notes": "由 18mm 窄体 1P+N C25 漏电断路器供两台壁挂空调 16A 带开关插座；高负荷下两台同时满载需注意线径与同时系数（详见科学性审查报告）"
+    },
+    {
+      "id": "circuit-cabinet-ac",
+      "name": "柜式空调支路",
+      "breakerId": "rcbo-5",
+      "conductors": ["L", "N", "PE"],
+      "loads": ["switch-cabinet-ac", "appliance-cabinet-ac"],
+      "hiddenWiring": "partial",
+      "notes": "经专用 25A 双极隔离开关后直连柜式空调；隔离开关底部至柜机内部接线端子及 PE 线接壳细节在机背不可见"
+    },
+    {
+      "id": "circuit-lighting",
+      "name": "照明支路",
+      "breakerId": "rcbo-6",
+      "conductors": ["L", "N", "PE"],
+      "loads": ["wall-switch-1", "luminaire-wall-lamp", "wall-switch-2", "luminaire-led-bulb", "wall-switch-3", "luminaire-chandelier"],
+      "hiddenWiring": "partial",
+      "notes": "三路照明并联，墙壁开关均串联于相线(红线)控制；灯具金属外壳接地至 PE 线，灯座内部接线不可见"
+    }
+  ]
+}

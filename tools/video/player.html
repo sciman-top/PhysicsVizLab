@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PhysicsVizLab 程序化教学讲解舞台 V2</title>
+<style>
+  :root {
+    --bg: #080d1a;
+    --accent: #38bdf8;
+    --accent-warm: #facc15;
+    --text-main: #f8fafc;
+    --text-sub: #cbd5e1;
+    --font-sans: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    user-select: none;
+  }
+  #stage {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  /* Minimalist Top Bar (zero pill clutter) */
+  #topbar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 5.2%;
+    padding: 0 2.4%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(180deg, rgba(8,13,26,0.78) 0%, rgba(8,13,26,0.0) 100%);
+    z-index: 22;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .top-left {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .brand-pill {
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.48);
+    color: #7dd3fc;
+    font-weight: 700;
+    font-size: clamp(12px, 0.98vw, 22px);
+    padding: 3px 12px;
+    border-radius: 999px;
+    letter-spacing: 0.04em;
+  }
+  #chapter-title {
+    font-size: clamp(14px, 1.25vw, 28px);
+    font-weight: 700;
+    color: #f8fafc;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.75);
+  }
+  #step-badge {
+    font-size: clamp(12px, 0.95vw, 21px);
+    font-weight: 700;
+    color: #cbd5e1;
+    background: rgba(15, 23, 42, 0.68);
+    border: 1px solid rgba(148, 163, 184, 0.26);
+    padding: 3px 12px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 4K Diagram Viewport */
+  #viewport {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+  #world {
+    position: absolute;
+    top: 0; left: 0;
+    width: 2560px;
+    height: 1440px;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+  #diagram-img {
+    position: absolute;
+    top: 0; left: 0;
+    width: 2560px;
+    height: 1440px;
+    display: block;
+  }
+  #overlay-svg {
+    position: absolute;
+    top: 0; left: 0;
+    width: 2560px;
+    height: 1440px;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  /* Cover & Question Fullscreen Editorial Overlays */
+  #editorial-layer {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 5% 8%;
+    background: radial-gradient(circle at 50% 45%, rgba(15, 23, 42, 0.80) 0%, rgba(8, 13, 26, 0.94) 100%);
+    z-index: 28;
+    opacity: 0;
+    pointer-events: none;
+    text-align: center;
+  }
+  .ed-kicker {
+    display: inline-block;
+    padding: 5px 18px;
+    border-radius: 999px;
+    font-size: clamp(13px, 1.15vw, 26px);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    background: rgba(56, 189, 248, 0.18);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    color: #7dd3fc;
+    margin-bottom: 18px;
+  }
+  .ed-title {
+    font-size: clamp(32px, 3.6vw, 84px);
+    font-weight: 900;
+    line-height: 1.24;
+    color: #ffffff;
+    max-width: 86%;
+    text-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+    margin-bottom: 18px;
+  }
+  .ed-sub {
+    font-size: clamp(16px, 1.55vw, 36px);
+    font-weight: 500;
+    line-height: 1.55;
+    color: #cbd5e1;
+    max-width: 74%;
+  }
+  .ed-answer {
+    margin-top: 26px;
+    padding: 14px 28px;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.90);
+    border: 1.5px solid rgba(250, 204, 21, 0.55);
+    font-size: clamp(18px, 1.75vw, 40px);
+    font-weight: 800;
+    color: #fef08a;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  }
+
+  /* Compact Staggered Callout Card with Highlighter Spans */
+  #callout {
+    position: absolute;
+    max-width: 28.5%;
+    min-width: 20.5%;
+    padding: 1.1% 1.35%;
+    border-radius: 14px;
+    background: linear-gradient(155deg, rgba(13, 20, 38, 0.92) 0%, rgba(9, 14, 28, 0.88) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.30);
+    box-shadow: 0 16px 38px rgba(2, 6, 23, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    z-index: 25;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #callout.pos-top-left { top: 8%; left: 2.4%; }
+  #callout.pos-top-right { top: 8%; right: 2.4%; }
+  #callout.pos-bottom-left { bottom: 13.5%; left: 2.4%; }
+  #callout.pos-bottom-right { bottom: 13.5%; right: 2.4%; }
+  #callout.pos-left { top: 22%; left: 2.4%; }
+  #callout.pos-right { top: 22%; right: 2.4%; }
+
+  .callout-badge {
+    display: inline-block;
+    font-size: clamp(11px, 0.85vw, 19px);
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 6px;
+    margin-bottom: 6px;
+    letter-spacing: 0.04em;
+  }
+  .callout-title {
+    font-size: clamp(17px, 1.55vw, 36px);
+    font-weight: 800;
+    line-height: 1.28;
+    margin-bottom: 8px;
+    color: #ffffff;
+  }
+  .callout-bullets {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .callout-bullets li {
+    position: relative;
+    padding-left: 15px;
+    font-size: clamp(13px, 1.12vw, 25px);
+    line-height: 1.48;
+    color: #e2e8f0;
+  }
+  .callout-bullets li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.56em;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .hl {
+    display: inline;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(56, 189, 248, 0.24);
+    color: #e0f2fe;
+    font-weight: 800;
+  }
+  .hl-warm {
+    display: inline;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: rgba(250, 204, 21, 0.24);
+    color: #fef08a;
+    font-weight: 800;
+  }
+  .callout-formula {
+    margin-top: 10px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    background: rgba(2, 6, 23, 0.72);
+    border-left: 3px solid var(--accent-warm);
+    font-family: "Cambria Math", "Times New Roman", serif;
+    font-size: clamp(15px, 1.32vw, 30px);
+    font-weight: 700;
+    color: #fde047;
+    letter-spacing: 0.02em;
+  }
+
+  /* Compact Panoramic Minimap */
+  #minimap {
+    position: absolute;
+    right: 2.2%;
+    bottom: 13.5%;
+    width: 13.5%;
+    aspect-ratio: 16 / 9;
+    border-radius: 9px;
+    overflow: hidden;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1.5px solid rgba(148, 163, 184, 0.4);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+    z-index: 22;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #minimap.top-right {
+    bottom: auto;
+    top: 8%;
+  }
+  #minimap-img {
+    width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.86;
+  }
+  #minimap-box {
+    position: absolute;
+    border: 2px solid #38bdf8;
+    background: rgba(56, 189, 248, 0.16);
+  }
+  .minimap-tag {
+    position: absolute;
+    left: 5px; bottom: 3px;
+    font-size: clamp(9px, 0.68vw, 15px);
+    background: rgba(2, 6, 23, 0.78);
+    color: #cbd5e1;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* Clean Bottom Subtitle */
+  #subtitle-wrap {
+    position: absolute;
+    left: 0; right: 0;
+    bottom: 3.0%;
+    display: flex;
+    justify-content: center;
+    padding: 0 7%;
+    z-index: 32;
+    pointer-events: none;
+  }
+  #subtitle-text {
+    display: inline-block;
+    max-width: 82%;
+    padding: 7px 22px;
+    border-radius: 10px;
+    background: rgba(4, 9, 20, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.20);
+    color: #ffffff;
+    font-size: clamp(18px, 1.88vw, 42px);
+    font-weight: 700;
+    line-height: 1.36;
+    text-align: center;
+    letter-spacing: 0.03em;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    opacity: 0;
+  }
+
+  /* Thin Bottom Progress Line */
+  #progress-track {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 3.5px;
+    background: rgba(148, 163, 184, 0.20);
+    z-index: 35;
+  }
+  #progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #facc15);
+  }
+
+  /* Interactive Teacher HUD (hidden in ?render=1) */
+  #teacher-hud {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    z-index: 40;
+  }
+  body.interactive #teacher-hud { display: flex; }
+  body.interactive.hud-hidden #teacher-hud { display: none; }
+  body.interactive #subtitle-wrap { bottom: 72px; }
+  body.interactive #world { transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1); }
+  #teacher-hud button {
+    background: rgba(51, 65, 85, 0.82);
+    color: #f8fafc;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: var(--font-sans);
+  }
+  #teacher-hud button:hover {
+    background: rgba(56, 189, 248, 0.32);
+    border-color: #38bdf8;
+  }
+  #hud-counter {
+    font-size: 13px;
+    color: #cbd5e1;
+    min-width: 72px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="topbar">
+    <div class="top-left">
+      <span class="brand-pill" id="brand-pill">初中物理 · 生活用电</span>
+      <span id="chapter-title">家庭配电线路</span>
+    </div>
+    <span id="step-badge">01 / 01</span>
+  </div>
+
+  <div id="viewport">
+    <div id="world">
+      <img id="diagram-img" alt="家庭配电线路示意图" />
+      <svg id="overlay-svg" viewBox="0 0 2560 1440" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="soft-glow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="4.5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <mask id="spotlight-mask">
+            <rect x="0" y="0" width="2560" height="1440" fill="white" />
+            <g id="mask-cutouts"></g>
+          </mask>
+        </defs>
+        <rect id="dim-layer" x="0" y="0" width="2560" height="1440" fill="#030712" opacity="0" mask="url(#spotlight-mask)" />
+        <g id="state-layer"></g>
+        <g id="wire-layer"></g>
+        <g id="highlight-layer"></g>
+        <g id="annotation-layer"></g>
+      </svg>
+    </div>
+  </div>
+
+  <div id="editorial-layer"></div>
+  <div id="callout"></div>
+
+  <div id="minimap">
+    <img id="minimap-img" alt="全景定位" />
+    <div id="minimap-box"></div>
+    <span class="minimap-tag">全景定位</span>
+  </div>
+
+  <div id="subtitle-wrap">
+    <div id="subtitle-text"></div>
+  </div>
+
+  <div id="progress-track"><div id="progress-fill"></div></div>
+
+  <div id="teacher-hud">
+    <button id="btn-prev" title="上一镜头 (←)">◀ 上一步</button>
+    <button id="btn-play" title="播放/暂停本镜配音与动画 (P)">▶ 播放</button>
+    <span id="hud-counter">1 / 1</span>
+    <button id="btn-next" title="下一镜头 (→ / 空格)">下一步 ▶</button>
+    <button id="btn-zoom" title="全景/特写切换 (Z)">全景</button>
+    <button id="btn-full" title="全屏 (F)">全屏</button>
+    <button id="btn-hide" title="隐藏控制栏 (H)">隐栏</button>
+  </div>
+</div>
+
+<!-- __EMBEDDED_DATA__ -->
+
+<script>
+(() => {
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const params = new URLSearchParams(location.search);
+  const isRenderMode = params.get("render") === "1";
+
+  const stage = document.getElementById("stage");
+  const topbar = document.getElementById("topbar");
+  const world = document.getElementById("world");
+  const diagramImg = document.getElementById("diagram-img");
+  const minimapImg = document.getElementById("minimap-img");
+  const minimapEl = document.getElementById("minimap");
+  const minimapBox = document.getElementById("minimap-box");
+  const chapterTitleEl = document.getElementById("chapter-title");
+  const stepBadgeEl = document.getElementById("step-badge");
+  const maskCutouts = document.getElementById("mask-cutouts");
+  const dimLayer = document.getElementById("dim-layer");
+  const stateLayer = document.getElementById("state-layer");
+  const wireLayer = document.getElementById("wire-layer");
+  const highlightLayer = document.getElementById("highlight-layer");
+  const annotationLayer = document.getElementById("annotation-layer");
+  const editorialLayer = document.getElementById("editorial-layer");
+  const calloutEl = document.getElementById("callout");
+  const subtitleEl = document.getElementById("subtitle-text");
+  const progressFill = document.getElementById("progress-fill");
+
+  let TIMELINE = null;
+  let CANVAS_W = 2560;
+  let CANVAS_H = 1440;
+  let currentInteractiveIdx = 0;
+
+  function easeInOutCubic(t) {
+    const x = Math.max(0, Math.min(1, t));
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  }
+  function easeOutCubic(t) {
+    const x = Math.max(0, Math.min(1, t));
+    return 1 - Math.pow(1 - x, 3);
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function formatHighlightedText(str) {
+    // Support ==cyan highlight== (allowing single '=' inside like ==IΔn = 30 mA==) and !!warm yellow highlight!!
+    return String(str || "")
+      .replace(/!!((?:(?!!).|!(?!!))+)!!/g, '<span class="hl-warm">$1</span>')
+      .replace(/==((?:(?!=).|=(?!=))+)==/g, '<span class="hl">$1</span>');
+  }
+
+  function applyCameraRect(rect) {
+    const vw = stage.clientWidth || window.innerWidth;
+    const vh = stage.clientHeight || window.innerHeight;
+    const [x1, y1, x2, y2] = rect;
+    const rw = Math.max(1, x2 - x1);
+    const rh = Math.max(1, y2 - y1);
+    const scale = Math.min(vw / rw, vh / rh);
+    const tx = (vw - rw * scale) / 2 - x1 * scale;
+    const ty = (vh - rh * scale) / 2 - y1 * scale;
+    world.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${scale.toFixed(5)})`;
+
+    minimapBox.style.left = `${(x1 / CANVAS_W) * 100}%`;
+    minimapBox.style.top = `${(y1 / CANVAS_H) * 100}%`;
+    minimapBox.style.width = `${(rw / CANVAS_W) * 100}%`;
+    minimapBox.style.height = `${(rh / CANVAS_H) * 100}%`;
+  }
+
+  function renderEditorial(shot, localSec, totalDur) {
+    const kind = shot.kind || "diagram";
+    if (kind !== "cover" && kind !== "question") {
+      editorialLayer.style.opacity = "0";
+      topbar.style.opacity = "1";
+      return false;
+    }
+    topbar.style.opacity = kind === "cover" ? "0" : "0.9";
+    const data = shot.cardData || {};
+    const key = `${shot.id}:${data.title || ""}`;
+    if (editorialLayer.dataset.key !== key) {
+      editorialLayer.dataset.key = key;
+      const kickerHtml = data.kicker ? `<div class="ed-kicker">${formatHighlightedText(data.kicker)}</div>` : "";
+      const titleHtml = `<div class="ed-title">${formatHighlightedText(data.title || shot.chapter)}</div>`;
+      const hintHtml = kind === "question" ? `<div class="ed-kicker" id="ed-think-hint" style="margin-top:8px;margin-bottom:0;background:rgba(250,204,21,0.14);border-color:rgba(250,204,21,0.45);color:#fde047;">想一想：保护装置能替代规范操作吗？</div>` : "";
+      const subHtml = data.subtitle ? `<div class="ed-sub" id="ed-sub">${formatHighlightedText(data.subtitle)}</div>` : "";
+      const ansHtml = data.answer ? `<div class="ed-answer" id="ed-answer">${formatHighlightedText(data.answer)}</div>` : "";
+      editorialLayer.innerHTML = `${kickerHtml}${titleHtml}${hintHtml}${subHtml}${ansHtml}`;
+    }
+
+    const enterT = easeOutCubic(Math.min(1, localSec / 0.55));
+    const exitT = kind === "cover" && localSec > totalDur - 0.45
+      ? easeOutCubic(Math.max(0, (totalDur - localSec) / 0.45))
+      : 1;
+    editorialLayer.style.opacity = (enterT * exitT).toFixed(3);
+
+    if (kind === "question") {
+      const revealRatio = typeof data.revealRatio === "number" ? data.revealRatio : 0.46;
+      const revStart = totalDur * revealRatio;
+      const subEl = document.getElementById("ed-sub");
+      const ansEl = document.getElementById("ed-answer");
+      const hintEl = document.getElementById("ed-think-hint");
+      const subT = easeOutCubic(Math.max(0, Math.min(1, (localSec - revStart) / 0.60)));
+      const ansT = easeOutCubic(Math.max(0, Math.min(1, (localSec - (revStart + 1.4)) / 0.60)));
+      if (hintEl) {
+        const hintOp = localSec < revStart ? (0.65 + 0.35 * Math.sin(localSec * Math.PI * 2)) : Math.max(0, 1 - (localSec - revStart) / 0.4);
+        hintEl.style.opacity = hintOp.toFixed(3);
+        hintEl.style.display = hintOp < 0.02 ? "none" : "inline-block";
+      }
+      if (subEl) {
+        subEl.style.opacity = subT.toFixed(3);
+        subEl.style.transform = `translate3d(0, ${((1 - subT) * 16).toFixed(1)}px, 0)`;
+      }
+      if (ansEl) {
+        ansEl.style.opacity = ansT.toFixed(3);
+        ansEl.style.transform = `translate3d(0, ${((1 - ansT) * 18).toFixed(1)}px, 0)`;
+      }
+    }
+    return true;
+  }
+
+  function renderCallout(callout, localSec, totalDur, enterT) {
+    if (!callout) {
+      calloutEl.style.opacity = "0";
+      return;
+    }
+    const posClass = "pos-" + (callout.position || "top-left");
+    if (!calloutEl.classList.contains(posClass) || calloutEl.dataset.title !== callout.title) {
+      calloutEl.className = posClass;
+      calloutEl.dataset.title = callout.title || "";
+      const accent = callout.accent || "#38bdf8";
+      const badgeHtml = callout.badge
+        ? `<div class="callout-badge" style="color:${accent};border:1px solid ${accent}66;background:${accent}22">${callout.badge}</div>`
+        : "";
+      const bulletsHtml = (callout.bullets || [])
+        .map((b, i) => `<li data-bidx="${i}">${formatHighlightedText(b)}</li>`)
+        .join("");
+      const formulaHtml = callout.formula
+        ? `<div class="callout-formula" id="callout-formula">${callout.formula}</div>`
+        : "";
+      calloutEl.innerHTML = `${badgeHtml}<div class="callout-title">${formatHighlightedText(callout.title || "")}</div><ul class="callout-bullets">${bulletsHtml}</ul>${formulaHtml}`;
+    }
+
+    const e = easeOutCubic(enterT);
+    calloutEl.style.opacity = e.toFixed(3);
+    calloutEl.style.transform = `translate3d(0, ${((1 - e) * 14).toFixed(1)}px, 0)`;
+
+    // Staggered bullet reveal synchronized across shot progress
+    const items = calloutEl.querySelectorAll("li[data-bidx]");
+    const n = items.length;
+    if (n > 0) {
+      const span = Math.max(2.0, totalDur * 0.62);
+      items.forEach((li, idx) => {
+        const start = 0.45 + (idx / Math.max(1, n)) * span;
+        const bt = easeOutCubic(Math.max(0, Math.min(1, (localSec - start) / 0.45)));
+        li.style.opacity = (0.18 + 0.82 * bt).toFixed(3);
+        li.style.transform = `translate3d(${((1 - bt) * 10).toFixed(1)}px, 0, 0)`;
+      });
+    }
+    const fEl = document.getElementById("callout-formula");
+    if (fEl) {
+      const ft = easeOutCubic(Math.max(0, Math.min(1, (localSec - Math.min(3.5, totalDur * 0.42)) / 0.5)));
+      fEl.style.opacity = ft.toFixed(3);
+    }
+  }
+
+  function drawCornerBrackets(x1, y1, x2, y2, color, strokeW, opacity) {
+    const len = Math.min(34, (x2 - x1) * 0.24, (y2 - y1) * 0.24);
+    const d = [
+      `M ${x1} ${y1 + len} L ${x1} ${y1} L ${x1 + len} ${y1}`,
+      `M ${x2 - len} ${y1} L ${x2} ${y1} L ${x2} ${y1 + len}`,
+      `M ${x1} ${y2 - len} L ${x1} ${y2} L ${x1 + len} ${y2}`,
+      `M ${x2 - len} ${y2} L ${x2} ${y2} L ${x2} ${y2 - len}`,
+    ].join(" ");
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", d);
+    p.setAttribute("fill", "none");
+    p.setAttribute("stroke", color);
+    p.setAttribute("stroke-width", strokeW);
+    p.setAttribute("stroke-linecap", "round");
+    p.setAttribute("stroke-linejoin", "round");
+    p.setAttribute("opacity", opacity);
+    p.setAttribute("filter", "url(#soft-glow)");
+    return p;
+  }
+
+  function rangeFactor(progress, range, fade = 0.04) {
+    if (!range || range.length < 2) return 1;
+    const [s, e] = range;
+    if (progress < s) return 0;
+    if (progress > e) return 0;
+    const fin = Math.min(1, (progress - s) / Math.max(0.005, fade));
+    const fout = e >= 0.999 ? 1 : Math.min(1, (e - progress) / Math.max(0.005, fade));
+    return Math.max(0, Math.min(fin, fout));
+  }
+
+  function renderStateEvents(shot, localSec, totalDur, enterT) {
+    stateLayer.innerHTML = "";
+    const events = shot.stateEvents || [];
+    if (!events.length) return;
+    const progress = Math.max(0, Math.min(1, localSec / Math.max(0.01, totalDur)));
+
+    for (const ev of events) {
+      const f = rangeFactor(progress, ev.range || [0, 1], 0.035) * easeOutCubic(enterT);
+      if (f <= 0.01) continue;
+
+      if (ev.type === "dimRect") {
+        const [x1, y1, x2, y2] = ev.rect;
+        const r = document.createElementNS(SVG_NS, "rect");
+        r.setAttribute("x", x1);
+        r.setAttribute("y", y1);
+        r.setAttribute("width", x2 - x1);
+        r.setAttribute("height", y2 - y1);
+        r.setAttribute("rx", String(ev.rx ?? 10));
+        r.setAttribute("fill", ev.fill || "#0b1120");
+        r.setAttribute("opacity", (f * (ev.opacity ?? 0.78)).toFixed(3));
+        stateLayer.appendChild(r);
+        if (ev.label) {
+          const cx = (x1 + x2) / 2;
+          const cy = (y1 + y2) / 2;
+          const bw = Math.max(110, ev.label.length * 20 + 26);
+          const bh = 36;
+          const bg = document.createElementNS(SVG_NS, "rect");
+          bg.setAttribute("x", cx - bw / 2);
+          bg.setAttribute("y", cy - bh / 2);
+          bg.setAttribute("width", bw);
+          bg.setAttribute("height", bh);
+          bg.setAttribute("rx", "8");
+          bg.setAttribute("fill", "rgba(15, 23, 42, 0.92)");
+          bg.setAttribute("stroke", ev.color || "#94a3b8");
+          bg.setAttribute("stroke-width", "2");
+          bg.setAttribute("opacity", f.toFixed(3));
+          stateLayer.appendChild(bg);
+          const t = document.createElementNS(SVG_NS, "text");
+          t.setAttribute("x", cx);
+          t.setAttribute("y", cy + 7);
+          t.setAttribute("text-anchor", "middle");
+          t.setAttribute("fill", ev.color || "#e2e8f0");
+          t.setAttribute("font-size", "19");
+          t.setAttribute("font-weight", "800");
+          t.setAttribute("opacity", f.toFixed(3));
+          t.textContent = ev.label;
+          stateLayer.appendChild(t);
+        }
+      } else if (ev.type === "breakerOff") {
+        // Overlay realistic tripped/off handle & green OFF indicator on a breaker
+        const [x1, y1, x2, y2] = ev.rect;
+        const w = x2 - x1;
+        const h = y2 - y1;
+        // Dark recess where ON handle used to sit
+        const recess = document.createElementNS(SVG_NS, "rect");
+        recess.setAttribute("x", x1);
+        recess.setAttribute("y", y1);
+        recess.setAttribute("width", w);
+        recess.setAttribute("height", h);
+        recess.setAttribute("rx", "8");
+        recess.setAttribute("fill", "rgba(15, 23, 42, 0.72)");
+        recess.setAttribute("opacity", f.toFixed(3));
+        stateLayer.appendChild(recess);
+        // Green OFF status strip at top of handle slot
+        const strip = document.createElementNS(SVG_NS, "rect");
+        strip.setAttribute("x", x1 + 6);
+        strip.setAttribute("y", y1 + 5);
+        strip.setAttribute("width", w - 12);
+        strip.setAttribute("height", 14);
+        strip.setAttribute("rx", "4");
+        strip.setAttribute("fill", "#22c55e");
+        strip.setAttribute("opacity", f.toFixed(3));
+        stateLayer.appendChild(strip);
+        // Handle toggled downward
+        const handle = document.createElementNS(SVG_NS, "rect");
+        handle.setAttribute("x", x1 + 4);
+        handle.setAttribute("y", y1 + h * 0.46);
+        handle.setAttribute("width", w - 8);
+        handle.setAttribute("height", h * 0.50);
+        handle.setAttribute("rx", "7");
+        handle.setAttribute("fill", "#1d4ed8");
+        handle.setAttribute("stroke", "#93c5fd");
+        handle.setAttribute("stroke-width", "2");
+        handle.setAttribute("opacity", f.toFixed(3));
+        stateLayer.appendChild(handle);
+        // OFF text badge
+        const badge = document.createElementNS(SVG_NS, "text");
+        badge.setAttribute("x", x1 + w / 2);
+        badge.setAttribute("y", y1 + h * 0.78);
+        badge.setAttribute("text-anchor", "middle");
+        badge.setAttribute("fill", "#ffffff");
+        badge.setAttribute("font-size", "16");
+        badge.setAttribute("font-weight", "900");
+        badge.setAttribute("opacity", f.toFixed(3));
+        badge.textContent = ev.label || "OFF 已断开";
+        stateLayer.appendChild(badge);
+      } else if (ev.type === "switchOff") {
+        // Overlay open/off state on wall rocker switch
+        const [x1, y1, x2, y2] = ev.rect;
+        const w = x2 - x1;
+        const h = y2 - y1;
+        // Subtle top-pressed rocker shadow indicating OFF
+        const rock = document.createElementNS(SVG_NS, "rect");
+        rock.setAttribute("x", x1 + 10);
+        rock.setAttribute("y", y1 + 10);
+        rock.setAttribute("width", w - 20);
+        rock.setAttribute("height", h * 0.42);
+        rock.setAttribute("rx", "4");
+        rock.setAttribute("fill", "rgba(15, 23, 42, 0.22)");
+        rock.setAttribute("opacity", f.toFixed(3));
+        stateLayer.appendChild(rock);
+        // Crisp red open-circuit indicator pill on switch
+        const pill = document.createElementNS(SVG_NS, "rect");
+        pill.setAttribute("x", x1 + 6);
+        pill.setAttribute("y", y2 - 28);
+        pill.setAttribute("width", w - 12);
+        pill.setAttribute("height", 22);
+        pill.setAttribute("rx", "6");
+        pill.setAttribute("fill", "rgba(220, 38, 38, 0.92)");
+        pill.setAttribute("opacity", f.toFixed(3));
+        stateLayer.appendChild(pill);
+        const t = document.createElementNS(SVG_NS, "text");
+        t.setAttribute("x", x1 + w / 2);
+        t.setAttribute("y", y2 - 12);
+        t.setAttribute("text-anchor", "middle");
+        t.setAttribute("fill", "#ffffff");
+        t.setAttribute("font-size", "14");
+        t.setAttribute("font-weight", "900");
+        t.setAttribute("opacity", f.toFixed(3));
+        t.textContent = ev.label || "断开";
+        stateLayer.appendChild(t);
+      }
+    }
+  }
+
+  function renderHighlights(shot, localSec, totalDur, enterT) {
+    maskCutouts.innerHTML = "";
+    highlightLayer.innerHTML = "";
+    wireLayer.innerHTML = "";
+    annotationLayer.innerHTML = "";
+
+    const hls = shot.highlightRects || [];
+    const wires = shot.wirePaths || [];
+    const anns = shot.annotations || [];
+    const lamps = shot.lampGlows || [];
+    const style = shot.highlightStyle || "spotlight";
+    const progress = Math.max(0, Math.min(1, localSec / Math.max(0.01, totalDur)));
+    const hasFocus = hls.length > 0 || wires.length > 0 || lamps.length > 0;
+    const dimOp = hasFocus ? (shot.dimOpacity ?? 0.46) * easeOutCubic(enterT) : 0;
+    dimLayer.setAttribute("opacity", dimOp.toFixed(3));
+
+    const pulse = 0.5 + 0.5 * Math.sin(localSec * Math.PI * 1.6);
+
+    for (const lp of lamps) {
+      const [cx, cy] = lp.center;
+      const r = lp.radius || 72;
+      const act = rangeFactor(progress, lp.activeRange || [0, 1], 0.03);
+      const cut = document.createElementNS(SVG_NS, "circle");
+      cut.setAttribute("cx", cx);
+      cut.setAttribute("cy", cy);
+      cut.setAttribute("r", r);
+      cut.setAttribute("fill", "black");
+      maskCutouts.appendChild(cut);
+      if (act <= 0.01) continue;
+
+      const onRatio = 0.48 + 0.52 * (0.5 + 0.5 * Math.sin(localSec * Math.PI * 1.2 + (lp.phase || 0)));
+      const halo = document.createElementNS(SVG_NS, "circle");
+      halo.setAttribute("cx", cx);
+      halo.setAttribute("cy", cy);
+      halo.setAttribute("r", (r * (0.88 + 0.14 * onRatio)).toFixed(1));
+      halo.setAttribute("fill", lp.color || "#fde047");
+      halo.setAttribute("opacity", (easeOutCubic(enterT) * act * 0.28 * onRatio).toFixed(3));
+      halo.setAttribute("filter", "url(#soft-glow)");
+      highlightLayer.appendChild(halo);
+    }
+
+    for (const h of hls) {
+      const [x1, y1, x2, y2] = h.rect;
+      const pad = 12;
+      const rx1 = x1 - pad, ry1 = y1 - pad, rx2 = x2 + pad, ry2 = y2 + pad;
+
+      const cut = document.createElementNS(SVG_NS, "rect");
+      cut.setAttribute("x", rx1);
+      cut.setAttribute("y", ry1);
+      cut.setAttribute("width", rx2 - rx1);
+      cut.setAttribute("height", ry2 - ry1);
+      cut.setAttribute("rx", "14");
+      cut.setAttribute("fill", "black");
+      maskCutouts.appendChild(cut);
+
+      const op = (easeOutCubic(enterT) * (0.76 + pulse * 0.20)).toFixed(3);
+      if (style === "brackets") {
+        highlightLayer.appendChild(drawCornerBrackets(rx1, ry1, rx2, ry2, h.color || "#38bdf8", (4.2 + pulse * 1.4).toFixed(2), op));
+      } else if (style === "outline") {
+        const box = document.createElementNS(SVG_NS, "rect");
+        box.setAttribute("x", rx1);
+        box.setAttribute("y", ry1);
+        box.setAttribute("width", rx2 - rx1);
+        box.setAttribute("height", ry2 - ry1);
+        box.setAttribute("rx", "14");
+        box.setAttribute("fill", "none");
+        box.setAttribute("stroke", h.color || "#38bdf8");
+        box.setAttribute("stroke-width", (3.2 + pulse * 1.2).toFixed(2));
+        box.setAttribute("opacity", op);
+        box.setAttribute("filter", "url(#soft-glow)");
+        highlightLayer.appendChild(box);
+      }
+      // style === "spotlight": pure soft spotlight cutout with no harsh frame
+    }
+
+    for (const w of wires) {
+      const pts = (w.points || []).map((p) => `${p[0]},${p[1]}`).join(" ");
+      if (!pts) continue;
+      const cutWire = document.createElementNS(SVG_NS, "polyline");
+      cutWire.setAttribute("points", pts);
+      cutWire.setAttribute("fill", "none");
+      cutWire.setAttribute("stroke", "black");
+      cutWire.setAttribute("stroke-width", "36");
+      cutWire.setAttribute("stroke-linecap", "round");
+      cutWire.setAttribute("stroke-linejoin", "round");
+      maskCutouts.appendChild(cutWire);
+
+      const act = rangeFactor(progress, w.activeRange || [0, 1], 0.03);
+      if (act <= 0.01) continue;
+
+      const mode = w.mode || "pulse"; // "pulse" (soft AC glow band) | "ac" (slow oscillating dashes)
+      const glowLine = document.createElementNS(SVG_NS, "polyline");
+      glowLine.setAttribute("points", pts);
+      glowLine.setAttribute("fill", "none");
+      glowLine.setAttribute("stroke", w.color || "#fde047");
+      glowLine.setAttribute("stroke-width", String(w.width || 8));
+      glowLine.setAttribute("stroke-linecap", "round");
+      glowLine.setAttribute("stroke-linejoin", "round");
+      if (mode === "pulse") {
+        const pGlow = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(localSec * Math.PI * 2.2));
+        glowLine.setAttribute("opacity", (easeOutCubic(enterT) * act * 0.78 * pGlow).toFixed(3));
+      } else {
+        // Slow-motion bidirectional AC oscillation (never unidirectional DC flow)
+        const dashOffset = Math.sin(localSec * Math.PI * 3.2) * 24;
+        glowLine.setAttribute("stroke-dasharray", w.dash || "18 16");
+        glowLine.setAttribute("stroke-dashoffset", dashOffset.toFixed(1));
+        glowLine.setAttribute("opacity", (easeOutCubic(enterT) * act * 0.88).toFixed(3));
+      }
+      glowLine.setAttribute("filter", "url(#soft-glow)");
+      wireLayer.appendChild(glowLine);
+    }
+
+    // Dynamic leader-line annotations (supports optional activeRange)
+    for (const a of anns) {
+      const [ax, ay] = a.anchor;
+      const [lx, ly] = a.labelPos;
+      const act = a.activeRange ? rangeFactor(progress, a.activeRange, 0.03) : easeOutCubic(Math.max(0, Math.min(1, (localSec - 0.5) / 0.45)));
+      if (act <= 0.01) continue;
+      const op = act.toFixed(3);
+      const color = a.color || "#facc15";
+
+      const dot = document.createElementNS(SVG_NS, "circle");
+      dot.setAttribute("cx", ax);
+      dot.setAttribute("cy", ay);
+      dot.setAttribute("r", "7");
+      dot.setAttribute("fill", color);
+      dot.setAttribute("opacity", op);
+      annotationLayer.appendChild(dot);
+
+      const line = document.createElementNS(SVG_NS, "line");
+      line.setAttribute("x1", ax);
+      line.setAttribute("y1", ay);
+      line.setAttribute("x2", lx);
+      line.setAttribute("y2", ly);
+      line.setAttribute("stroke", color);
+      line.setAttribute("stroke-width", "3");
+      line.setAttribute("stroke-dasharray", "8 6");
+      line.setAttribute("opacity", op);
+      annotationLayer.appendChild(line);
+
+      const textStr = a.text || "";
+      const boxW = Math.max(120, textStr.length * 24 + 34);
+      const boxH = 44;
+      const bx = lx >= ax ? lx : lx - boxW;
+      const by = ly - boxH / 2;
+
+      const bg = document.createElementNS(SVG_NS, "rect");
+      bg.setAttribute("x", bx);
+      bg.setAttribute("y", by);
+      bg.setAttribute("width", boxW);
+      bg.setAttribute("height", boxH);
+      bg.setAttribute("rx", "10");
+      bg.setAttribute("fill", "rgba(8, 13, 26, 0.90)");
+      bg.setAttribute("stroke", color);
+      bg.setAttribute("stroke-width", "2.5");
+      bg.setAttribute("opacity", op);
+      annotationLayer.appendChild(bg);
+
+      const txt = document.createElementNS(SVG_NS, "text");
+      txt.setAttribute("x", bx + boxW / 2);
+      txt.setAttribute("y", by + boxH / 2 + 8);
+      txt.setAttribute("text-anchor", "middle");
+      txt.setAttribute("fill", "#f8fafc");
+      txt.setAttribute("font-size", "22");
+      txt.setAttribute("font-weight", "800");
+      txt.setAttribute("opacity", op);
+      txt.textContent = textStr;
+      annotationLayer.appendChild(txt);
+    }
+  }
+
+  function renderSubtitle(shot, localSec) {
+    const subs = shot.subtitles || [];
+    let activeText = "";
+    for (const s of subs) {
+      if (localSec >= s.startSec - 0.05 && localSec <= s.endSec + 0.08) {
+        activeText = s.text;
+        break;
+      }
+    }
+    if (activeText) {
+      subtitleEl.textContent = activeText;
+      subtitleEl.style.opacity = "1";
+    } else {
+      subtitleEl.style.opacity = "0";
+    }
+  }
+
+  function computeZoomedRect(rect, mult) {
+    if (!mult || Math.abs(mult - 1) < 1e-4) return rect;
+    const [x1, y1, x2, y2] = rect;
+    const cx = (x1 + x2) / 2;
+    const cy = (y1 + y2) / 2;
+    const nw = (x2 - x1) / mult;
+    const nh = (y2 - y1) / mult;
+    return [
+      Math.max(0, cx - nw / 2),
+      Math.max(0, cy - nh / 2),
+      Math.min(CANVAS_W, cx + nw / 2),
+      Math.min(CANVAS_H, cy + nh / 2),
+    ];
+  }
+
+  window.setShotFrame = function (shotIndex, localFrame) {
+    if (!TIMELINE) return;
+    const shot = TIMELINE.shots[shotIndex];
+    const prevShot = shotIndex > 0 ? TIMELINE.shots[shotIndex - 1] : null;
+    const fps = TIMELINE.fps || 30;
+    const localSec = localFrame / fps;
+    const totalDur = Math.max(0.01, shot.durationFrames / fps);
+
+    const transDur = shotIndex === 0 ? 0.0 : 0.72;
+    const startRect = prevShot
+      ? computeZoomedRect(prevShot.cameraRect, prevShot.zoomEndMultiplier || 1.0)
+      : shot.cameraRect;
+    const endRect = computeZoomedRect(shot.cameraRect, shot.zoomEndMultiplier || 1.0);
+
+    let camRect;
+    if (transDur > 0 && localSec < transDur) {
+      const t = easeInOutCubic(localSec / transDur);
+      camRect = [
+        lerp(startRect[0], shot.cameraRect[0], t),
+        lerp(startRect[1], shot.cameraRect[1], t),
+        lerp(startRect[2], shot.cameraRect[2], t),
+        lerp(startRect[3], shot.cameraRect[3], t),
+      ];
+    } else {
+      const kenT = Math.max(0, Math.min(1, (localSec - transDur) / Math.max(0.1, totalDur - transDur)));
+      camRect = [
+        lerp(shot.cameraRect[0], endRect[0], kenT),
+        lerp(shot.cameraRect[1], endRect[1], kenT),
+        lerp(shot.cameraRect[2], endRect[2], kenT),
+        lerp(shot.cameraRect[3], endRect[3], kenT),
+      ];
+    }
+
+    applyCameraRect(camRect);
+    chapterTitleEl.textContent = shot.chapter;
+    stepBadgeEl.textContent = `${String(shotIndex + 1).padStart(2, "0")} / ${String(TIMELINE.shots.length).padStart(2, "0")}`;
+
+    const isEditorial = renderEditorial(shot, localSec, totalDur);
+    if (isEditorial) {
+      calloutEl.style.opacity = "0";
+      minimapEl.style.opacity = "0";
+      dimLayer.setAttribute("opacity", "0");
+      stateLayer.innerHTML = "";
+      highlightLayer.innerHTML = "";
+      wireLayer.innerHTML = "";
+      annotationLayer.innerHTML = "";
+    } else {
+      const enterT = Math.max(0, Math.min(1, (localSec - Math.min(0.32, transDur * 0.45)) / 0.42));
+      renderHighlights(shot, localSec, totalDur, enterT);
+      renderStateEvents(shot, localSec, totalDur, enterT);
+      renderCallout(shot.callout, localSec, totalDur, enterT);
+
+      const isZoomed = (camRect[2] - camRect[0]) < CANVAS_W * 0.92;
+      const showMini = shot.minimap !== false && isZoomed;
+      minimapEl.style.opacity = showMini ? easeOutCubic(enterT).toFixed(3) : "0";
+      if (shot.callout && shot.callout.position === "bottom-right") {
+        minimapEl.classList.add("top-right");
+      } else {
+        minimapEl.classList.remove("top-right");
+      }
+    }
+
+    renderSubtitle(shot, localSec);
+
+    const globalFrame = shot.startFrame + localFrame;
+    const pct = (globalFrame / Math.max(1, TIMELINE.totalFrames - 1)) * 100;
+    progressFill.style.width = `${pct.toFixed(2)}%`;
+  };
+
+  let interactiveAudio = null;
+  let interactiveRaf = null;
+  let interactivePlaying = false;
+  let interactiveForceFull = false;
+  let interactiveStartTs = 0;
+
+  function stopInteractivePlayback() {
+    interactivePlaying = false;
+    if (interactiveRaf) { cancelAnimationFrame(interactiveRaf); interactiveRaf = null; }
+    if (interactiveAudio) { interactiveAudio.pause(); interactiveAudio = null; }
+    const btn = document.getElementById("btn-play");
+    if (btn) btn.textContent = "▶ 播放";
+  }
+
+  function renderInteractiveAt(idx, localSec) {
+    const shot = TIMELINE.shots[idx];
+    const totalDur = Math.max(2.0, shot.durationSec || 10);
+    const cam = interactiveForceFull ? [0, 0, CANVAS_W, CANVAS_H] : shot.cameraRect;
+    applyCameraRect(cam);
+    chapterTitleEl.textContent = shot.chapter;
+    stepBadgeEl.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(TIMELINE.shots.length).padStart(2, "0")}`;
+
+    const isEditorial = renderEditorial(shot, localSec, totalDur);
+    if (isEditorial) {
+      calloutEl.style.opacity = "0";
+      minimapEl.style.opacity = "0";
+      dimLayer.setAttribute("opacity", "0");
+      stateLayer.innerHTML = "";
+      highlightLayer.innerHTML = "";
+      wireLayer.innerHTML = "";
+      annotationLayer.innerHTML = "";
+    } else {
+      renderHighlights(shot, localSec, totalDur, 1.0);
+      renderStateEvents(shot, localSec, totalDur, 1.0);
+      renderCallout(shot.callout, localSec, totalDur, 1.0);
+      const isZoomed = (cam[2] - cam[0]) < CANVAS_W * 0.92;
+      minimapEl.style.opacity = (shot.minimap !== false && isZoomed) ? "1" : "0";
+      if (shot.callout && shot.callout.position === "bottom-right") {
+        minimapEl.classList.add("top-right");
+      } else {
+        minimapEl.classList.remove("top-right");
+      }
+    }
+    if (shot.subtitles && shot.subtitles.length && interactivePlaying) {
+      renderSubtitle(shot, localSec);
+    } else if (shot.narration) {
+      subtitleEl.textContent = shot.narration;
+      subtitleEl.style.opacity = "1";
+    } else {
+      subtitleEl.style.opacity = "0";
+    }
+    const pct = ((idx + 1) / TIMELINE.shots.length) * 100;
+    progressFill.style.width = `${pct.toFixed(2)}%`;
+    document.getElementById("hud-counter").textContent = `${idx + 1} / ${TIMELINE.shots.length}`;
+  }
+
+  function startInteractivePlayback() {
+    if (!TIMELINE) return;
+    stopInteractivePlayback();
+    const shot = TIMELINE.shots[currentInteractiveIdx];
+    const totalDur = Math.max(2.0, shot.durationSec || 10);
+    interactivePlaying = true;
+    const btn = document.getElementById("btn-play");
+    if (btn) btn.textContent = "⏸ 暂停";
+
+    if (shot.audioDataUri) {
+      interactiveAudio = new Audio(shot.audioDataUri);
+      interactiveAudio.play().catch(() => {});
+      interactiveAudio.onended = () => {
+        if (interactivePlaying && currentInteractiveIdx < TIMELINE.shots.length - 1) {
+          showInteractiveShot(currentInteractiveIdx + 1, true);
+        } else {
+          stopInteractivePlayback();
+        }
+      };
+    }
+    interactiveStartTs = performance.now();
+    const tick = (now) => {
+      if (!interactivePlaying) return;
+      const elapsed = interactiveAudio
+        ? (interactiveAudio.currentTime + (shot.padStartSec || 0))
+        : (now - interactiveStartTs) / 1000;
+      renderInteractiveAt(currentInteractiveIdx, Math.min(totalDur, elapsed));
+      if (!interactiveAudio && elapsed >= totalDur) {
+        if (currentInteractiveIdx < TIMELINE.shots.length - 1) {
+          showInteractiveShot(currentInteractiveIdx + 1, true);
+        } else {
+          stopInteractivePlayback();
+        }
+        return;
+      }
+      interactiveRaf = requestAnimationFrame(tick);
+    };
+    interactiveRaf = requestAnimationFrame(tick);
+  }
+
+  function showInteractiveShot(idx, autoPlay = false) {
+    if (!TIMELINE) return;
+    stopInteractivePlayback();
+    currentInteractiveIdx = Math.max(0, Math.min(TIMELINE.shots.length - 1, idx));
+    const shot = TIMELINE.shots[currentInteractiveIdx];
+    const pseudoSec = Math.max(4.0, (shot.durationSec || 10) * 0.65);
+    renderInteractiveAt(currentInteractiveIdx, autoPlay ? 0.0 : pseudoSec);
+    if (autoPlay) startInteractivePlayback();
+  }
+
+  window.initStage = async function (timelineData, imageSrc) {
+    TIMELINE = timelineData;
+    CANVAS_W = timelineData.canvas?.width || 2560;
+    CANVAS_H = timelineData.canvas?.height || 1440;
+    document.title = timelineData.title || document.title;
+    if (timelineData.subtitle) {
+      document.getElementById("brand-pill").textContent = timelineData.subtitle;
+    }
+
+    await new Promise((resolve, reject) => {
+      diagramImg.onload = resolve;
+      diagramImg.onerror = reject;
+      diagramImg.src = imageSrc;
+    });
+    minimapImg.src = imageSrc;
+    await document.fonts.ready;
+
+    if (!isRenderMode) {
+      document.body.classList.add("interactive");
+      showInteractiveShot(0);
+      document.getElementById("btn-prev").onclick = () => showInteractiveShot(currentInteractiveIdx - 1);
+      document.getElementById("btn-next").onclick = () => showInteractiveShot(currentInteractiveIdx + 1);
+      document.getElementById("btn-play").onclick = () => {
+        if (interactivePlaying) stopInteractivePlayback();
+        else startInteractivePlayback();
+      };
+      document.getElementById("btn-zoom").onclick = () => {
+        interactiveForceFull = !interactiveForceFull;
+        document.getElementById("btn-zoom").textContent = interactiveForceFull ? "特写" : "全景";
+        renderInteractiveAt(currentInteractiveIdx, interactivePlaying ? 0 : Math.max(4.0, (TIMELINE.shots[currentInteractiveIdx].durationSec || 10) * 0.65));
+      };
+      document.getElementById("btn-full").onclick = () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      };
+      document.getElementById("btn-hide").onclick = () => document.body.classList.toggle("hud-hidden");
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
+          e.preventDefault();
+          showInteractiveShot(currentInteractiveIdx + 1);
+        } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+          e.preventDefault();
+          showInteractiveShot(currentInteractiveIdx - 1);
+        } else if (e.key.toLowerCase() === "p") {
+          if (interactivePlaying) stopInteractivePlayback();
+          else startInteractivePlayback();
+        } else if (e.key.toLowerCase() === "z") {
+          interactiveForceFull = !interactiveForceFull;
+          document.getElementById("btn-zoom").textContent = interactiveForceFull ? "特写" : "全景";
+          renderInteractiveAt(currentInteractiveIdx, Math.max(4.0, (TIMELINE.shots[currentInteractiveIdx].durationSec || 10) * 0.65));
+        } else if (e.key.toLowerCase() === "h") {
+          document.body.classList.toggle("hud-hidden");
+        } else if (e.key.toLowerCase() === "f") {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+          else document.exitFullscreen?.();
+        }
+      });
+      window.addEventListener("resize", () => showInteractiveShot(currentInteractiveIdx));
+    }
+    window.__videoReady = true;
+  };
+
+  if (window.__EMBEDDED_TIMELINE__ && window.__EMBEDDED_IMAGE__) {
+    window.initStage(window.__EMBEDDED_TIMELINE__, window.__EMBEDDED_IMAGE__);
+  }
+})();
+</script>
+</body>
+</html>

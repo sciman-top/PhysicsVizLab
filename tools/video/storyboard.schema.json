@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://physicsvizlab.local/schemas/storyboard.schema.json",
+  "title": "PhysicsVizLab Diagram Video Storyboard",
+  "type": "object",
+  "required": ["schemaVersion", "slug", "title", "diagramPath", "imagePath", "tts", "shots"],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "1.0" },
+    "slug": { "type": "string" },
+    "title": { "type": "string" },
+    "subtitle": { "type": "string" },
+    "diagramPath": { "type": "string" },
+    "imagePath": { "type": "string" },
+    "fps": { "type": "integer", "minimum": 15, "maximum": 60, "default": 30 },
+    "tts": {
+      "type": "object",
+      "required": ["voice"],
+      "properties": {
+        "voice": { "type": "string" },
+        "rate": { "type": "string", "default": "+6%" },
+        "pitch": { "type": "string", "default": "+0Hz" },
+        "padStartSec": { "type": "number", "default": 0.25 },
+        "padEndSec": { "type": "number", "default": 0.35 }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "chapter", "narration", "camera"],
+        "properties": {
+          "id": { "type": "string" },
+          "chapter": { "type": "string" },
+          "narration": { "type": "string" },
+          "audioOverride": { "type": ["string", "null"] },
+          "camera": {
+            "type": "object",
+            "properties": {
+              "mode": { "type": "string", "enum": ["full", "focus", "rect"] },
+              "targetIds": { "type": "array", "items": { "type": "string" } },
+              "rect": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "pad": { "type": "number", "default": 120 },
+              "zoomEndMultiplier": { "type": "number", "default": 1.03 }
+            }
+          },
+          "highlightIds": { "type": "array", "items": { "type": "string" } },
+          "highlightRects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["rect"],
+              "properties": {
+                "rect": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+                "color": { "type": "string" },
+                "label": { "type": "string" }
+              }
+            }
+          },
+          "wirePaths": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["points", "color"],
+              "properties": {
+                "points": { "type": "array", "items": { "type": "array", "items": { "type": "number" } } },
+                "color": { "type": "string" },
+                "label": { "type": "string" }
+              }
+            }
+          },
+          "dimOpacity": { "type": "number", "minimum": 0, "maximum": 0.85, "default": 0.52 },
+          "minimap": { "type": "boolean", "default": true },
+          "callout": {
+            "type": ["object", "null"],
+            "properties": {
+              "position": { "type": "string", "enum": ["top-left", "top-right", "bottom-left", "bottom-right", "left", "right"] },
+              "badge": { "type": "string" },
+              "title": { "type": "string" },
+              "bullets": { "type": "array", "items": { "type": "string" } },
+              "formula": { "type": "string" },
+              "accent": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

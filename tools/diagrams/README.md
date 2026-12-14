@@ -23,8 +23,9 @@ IOPaint 上游仓库已归档（最后推送 2025-04-29）；迁移触发与目�
 | `cutout.py` | rembg/BiRefNet 前景抠图（RGBA） |
 | `enhance-texture.py` | `micro-detail`（零幻觉微质感）与 `upscale`（Upscayl 超分） |
 | `lama-erase.py` | 掩膜预检 overlay + 单趟 LaMa 清除（自动经 `uv run --project iopaint-env --frozen` 调 IOPaint；`PVL_IOPAINT_BIN` 可覆盖） |
-| `publish-diagram.py` | 发布定稿 + 归档旧版 + 两项审计 + 刷新 `source.json` |
-| `verify-retouch.py` | 闭环文字墨水包围盒对齐（Orig vs Final）、保护区零越界（Orig vs Base）与底图残墨自动校验 |
+| `publish-diagram.py` | 发布定稿 + 归档旧版 + 两项审计 + 刷新 `source.json`；支持 `--webp`、`--quant`（`pngquant` 极限视觉无损轻量 PNG）、`--html`（单文件零 CDN 离线展示）与 `--deliver-dir`（镜像至教师纯净交付目录） |
+| `sync-diagram.py` | `diagram.json`（遵循 `schemas/diagram.schema.json`）与可编辑 SVG 的结构校验（`--validate`）、双向零漂移检查（`--check`）与精准同步（`--sync`） |
+| `verify-retouch.py` | 闭环文字墨水包围盒对齐、保护区零越界、残墨门禁，以及基于 `diagram.json` 的对象白名单越界门禁（`--allow-ids`）、全局/分器材 SSIM+PSNR 对比报告（`--report`）与差异热力图（`--heatmap`） |
 | `diagram_source.py` | 配图来源登记 `source.json` 的创建/刷新/检查（`--check` 可作只读检查） |
 
 标准调用形：

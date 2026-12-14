@@ -19,6 +19,64 @@
       <stop offset="80%" stop-color="#FFFFFF" stop-opacity="0.08"/>
       <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.20"/>
     </linearGradient>
+    <pattern id="pe-stripe-pattern" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(-42)">
+      <rect x="0" y="0" width="13" height="13" fill="#F4DF16"/>
+      <rect x="0" y="0" width="6.5" height="13" fill="#18B61E"/>
+    </pattern>
+    <linearGradient id="main-red-wire-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#9B0408"/>
+      <stop offset="18%" stop-color="#DA0A0E"/>
+      <stop offset="42%" stop-color="#FF3638"/>
+      <stop offset="65%" stop-color="#D20C10"/>
+      <stop offset="86%" stop-color="#B80408"/>
+      <stop offset="100%" stop-color="#8A0204"/>
+    </linearGradient>
+    <linearGradient id="main-blue-wire-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0034AA"/>
+      <stop offset="20%" stop-color="#046CF8"/>
+      <stop offset="48%" stop-color="#22A4FF"/>
+      <stop offset="72%" stop-color="#0676FA"/>
+      <stop offset="88%" stop-color="#0044CE"/>
+      <stop offset="100%" stop-color="#002E9A"/>
+    </linearGradient>
+    <linearGradient id="inlet-top-fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="32%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1"/>
+    </linearGradient>
+    <mask id="inlet-fade-mask">
+      <rect x="800" y="172" width="100" height="26" fill="url(#inlet-top-fade)"/>
+    </mask>
+    <linearGradient id="terminal-insert-shadow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.0"/>
+      <stop offset="55%" stop-color="#000000" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.42"/>
+    </linearGradient>
+    <linearGradient id="pe-wire-top-shadow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.50"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.0"/>
+    </linearGradient>
+    <linearGradient id="pe-wire-left-shadow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.0"/>
+    </linearGradient>
+    <linearGradient id="pe-bevel-fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#6A7066" stop-opacity="0.0"/>
+      <stop offset="35%" stop-color="#6A7066" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#767C72" stop-opacity="1.0"/>
+    </linearGradient>
+    <linearGradient id="pe-blue-wire-vfade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="16%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="86%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="pe-blue-wire-mask">
+      <rect x="2306" y="494" width="138" height="40" fill="url(#pe-blue-wire-vfade)"/>
+    </mask>
+    <clipPath id="pe-wire-clip">
+      <rect x="2404.0" y="538.5" width="24.0" height="34.0"/>
+    </clipPath>
   </defs>
 
   <!-- Layer 0: Clean v4 base plate (automated structure-integrity gate: 0.0 diff on all protected lines!) -->
@@ -102,107 +160,173 @@
   <g id="layer-precision-text-corrections" font-family="'Arial', 'Microsoft YaHei', sans-serif">
 
     <!-- 0. Repaired "器" character of "总断路器" (exact cx=737.5, cy=398.5, w=47, h=48, pure black matching "总断路") -->
-    <g transform="translate(737.5, 416.5) scale(0.95, 1.04)">
+    <g id="lbl-main-title-char" transform="translate(737.5, 416.5) scale(0.95, 1.04)">
       <text x="0" y="0" text-anchor="middle" font-family="'Microsoft YaHei', 'SimHei', sans-serif" font-size="49.5" font-weight="900" fill="#06080A">器</text>
     </g>
 
     <!-- 1. Electricity Meter (unbranded, no model prefix, no manufacturer, no QR) -->
-    <text x="398.0" y="146.5" text-anchor="middle" font-size="22.5" font-weight="800" fill="#20252C" letter-spacing="0.8">单相电子式电能表</text>
-    <text x="509.0" y="187.5" text-anchor="middle" font-size="14.2" font-weight="700" fill="#262C34">脉冲</text>
-    <text x="433.5" y="248.5" text-anchor="middle" font-size="19.5" font-weight="800" fill="#10180C" letter-spacing="0.2">kW·h</text>
+    <text id="lbl-meter-title" x="398.0" y="146.5" text-anchor="middle" font-size="22.5" font-weight="800" fill="#20252C" letter-spacing="0.8">单相电子式电能表</text>
+    <text id="lbl-meter-pulse" x="509.0" y="187.5" text-anchor="middle" font-size="14.2" font-weight="700" fill="#262C34">脉冲</text>
+    <text id="lbl-meter-unit" x="433.5" y="248.5" text-anchor="middle" font-size="19.5" font-weight="800" fill="#10180C" letter-spacing="0.2">kW·h</text>
     <rect x="367.5" y="264.5" width="20.0" height="20.0" rx="1.2" fill="none" stroke="#242A32" stroke-width="1.6"/>
     <rect x="372.5" y="269.5" width="10.0" height="10.0" rx="0.6" fill="none" stroke="#242A32" stroke-width="1.5"/>
-    <text x="386.0" y="336.0" text-anchor="middle" font-size="17.8" font-weight="800" fill="#155CB0" letter-spacing="0.3">220 V  5(60) A  50 Hz</text>
-    <text x="386.0" y="365.0" text-anchor="middle" font-size="15.5" font-weight="700" fill="#262B32" letter-spacing="0.2">1600 imp/(kW·h)  1级</text>
+    <text id="lbl-meter-voltage-current" x="386.0" y="336.0" text-anchor="middle" font-size="17.8" font-weight="800" fill="#155CB0" letter-spacing="0.3">220 V  5(60) A  50 Hz</text>
+    <text id="lbl-meter-constant" x="386.0" y="365.0" text-anchor="middle" font-size="15.5" font-weight="700" fill="#262B32" letter-spacing="0.2">1600 imp/(kW·h)  1级</text>
+
+    <!-- 2B. Crisp Vector CHNT Brand Bars on Main & All 6 Branch Breakers -->
+    <text id="lbl-main-brand" x="845.0" y="248.3" text-anchor="middle" font-family="'Arial', 'Microsoft YaHei', sans-serif" font-size="17.0" font-weight="900" fill="#FFFFFF" letter-spacing="0.5">CHNT 正泰</text>
+    <text id="lbl-rcbo1-brand" x="1132.0" y="221.3" text-anchor="middle" font-family="'Arial', 'Microsoft YaHei', sans-serif" font-size="18.5" font-weight="900" fill="#FFFFFF" letter-spacing="0.5">CHNT 正泰</text>
+    <text id="lbl-rcbo2-brand" x="1417.0" y="220.8" text-anchor="middle" font-family="'Arial', 'Microsoft YaHei', sans-serif" font-size="18.5" font-weight="900" fill="#FFFFFF" letter-spacing="0.5">CHNT 正泰</text>
+    <text id="lbl-rcbo3-brand" x="1700.5" y="220.8" text-anchor="middle" font-family="'Arial', 'Microsoft YaHei', sans-serif" font-size="18.5" font-weight="900" fill="#FFFFFF" letter-spacing="0.5">CHNT 正泰</text>
+    <text id="lbl-rcbo4-brand" x="1961.5" y="228.1" text-anchor="middle" font-family="'Arial', 'Microsoft YaHei', sans-serif" font-size="13.5" font-weight="900" fill="#FFFFFF" letter-spacing="0.5">CHNT</text>
+    <text id="lbl-rcbo5-brand" x="2090.0" y="221.3" text-anchor="middle" font-family="'Arial', 'Microsoft YaHei', sans-serif" font-size="18.5" font-weight="900" fill="#FFFFFF" letter-spacing="0.5">CHNT 正泰</text>
+    <text id="lbl-rcbo6-brand" x="2343.0" y="228.1" text-anchor="middle" font-family="'Arial', 'Microsoft YaHei', sans-serif" font-size="13.5" font-weight="900" fill="#FFFFFF" letter-spacing="0.5">CHNT</text>
 
     <!-- 2. Main Breaker: CHNT NXB-63 C40 -->
-    <text x="795.0" y="275.0" font-size="17.8" font-weight="800" fill="#1F242A" letter-spacing="0.2">NXB-63</text>
-    <text x="795.0" y="297.0" font-size="20.2" font-weight="800" fill="#232830">C40</text>
-    <text x="795.0" y="313.0" font-size="11.0" font-weight="700" fill="#2E343C">230/400 V~  50 Hz</text>
-    <g transform="translate(795.0,318.0)"><rect x="0" y="0" width="26.5" height="10.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.2" y="8.4" text-anchor="middle" font-size="8.0" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="825.5" y="326.8" font-size="8.6" font-weight="600" fill="#424852">GB/T 10963.1</text>
+    <text id="lbl-main-model" x="795.0" y="275.0" font-size="17.8" font-weight="800" fill="#1F242A" letter-spacing="0.2">NXB-63</text>
+    <text id="lbl-main-current" x="795.0" y="297.0" font-size="20.2" font-weight="800" fill="#232830">C40</text>
+    <text id="lbl-main-voltage" x="795.0" y="313.0" font-size="11.0" font-weight="700" fill="#2E343C">230/400 V~  50 Hz</text>
+    <g id="lbl-main-breaking" transform="translate(795.0,318.0)"><rect x="0" y="0" width="26.5" height="10.5" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.2" y="8.4" text-anchor="middle" font-size="8.0" font-weight="700" fill="#363C44">6000</text></g>
+    <text id="lbl-main-standard" x="825.5" y="326.8" font-size="8.6" font-weight="600" fill="#424852">GB/T 10963.1</text>
 
     <!-- 3. 1#/2#/3#/5# Wide 2P RCBOs -->
     <!-- 1# Wide 2P RCBO: NXBLE-63 C20 (original 3D orange T button untouched) -->
-    <text x="1080.0" y="254.0" font-size="18.2" font-weight="800" fill="#1F242A">NXBLE-63</text>
-    <text x="1080.0" y="276.5" font-size="19.6" font-weight="800" fill="#232830">C20</text>
-    <text x="1080.0" y="294.0" font-size="10.8" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
-    <g transform="translate(1080.0,299.5)"><rect x="0" y="0" width="27.5" height="11.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.9" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="1111.5" y="308.6" font-size="8.8" font-weight="600" fill="#424852">GB/T 16917.1</text>
-    <text x="1279.0" y="296.0" text-anchor="middle" font-size="11.0" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.0">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
-    <text x="1279.0" y="313.5" text-anchor="middle" font-size="9.4" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
-    <text x="1279.0" y="335.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2E343C">每月按一次试验</text>
+    <text id="lbl-rcbo1-model" x="1080.0" y="254.0" font-size="18.2" font-weight="800" fill="#1F242A">NXBLE-63</text>
+    <text id="lbl-rcbo1-current" x="1080.0" y="276.5" font-size="19.6" font-weight="800" fill="#232830">C20</text>
+    <text id="lbl-rcbo1-voltage" x="1080.0" y="294.0" font-size="10.8" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
+    <g id="lbl-rcbo1-breaking" transform="translate(1080.0,299.5)"><rect x="0" y="0" width="27.5" height="11.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.9" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
+    <text id="lbl-rcbo1-standard" x="1111.5" y="308.6" font-size="8.8" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <text id="lbl-rcbo1-rcd-current" x="1279.0" y="296.0" text-anchor="middle" font-size="11.0" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.0">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
+    <text id="lbl-rcbo1-trip-time" x="1279.0" y="313.5" text-anchor="middle" font-size="9.4" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
+    <text id="lbl-rcbo1-test-hint" x="1279.0" y="355.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2E343C">每月按一次试验</text>
     <!-- 2# Wide 2P RCBO: NXBLE-63 C20 (original 3D orange T button untouched) -->
-    <text x="1364.0" y="254.0" font-size="18.2" font-weight="800" fill="#1F242A">NXBLE-63</text>
-    <text x="1364.0" y="276.5" font-size="19.6" font-weight="800" fill="#232830">C20</text>
-    <text x="1364.0" y="294.0" font-size="10.8" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
-    <g transform="translate(1364.0,299.5)"><rect x="0" y="0" width="27.5" height="11.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.9" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="1395.5" y="308.6" font-size="8.8" font-weight="600" fill="#424852">GB/T 16917.1</text>
-    <text x="1560.0" y="296.0" text-anchor="middle" font-size="11.0" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.0">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
-    <text x="1560.0" y="313.5" text-anchor="middle" font-size="9.4" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
-    <text x="1560.0" y="335.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2E343C">每月按一次试验</text>
+    <text id="lbl-rcbo2-model" x="1364.0" y="254.0" font-size="18.2" font-weight="800" fill="#1F242A">NXBLE-63</text>
+    <text id="lbl-rcbo2-current" x="1364.0" y="276.5" font-size="19.6" font-weight="800" fill="#232830">C20</text>
+    <text id="lbl-rcbo2-voltage" x="1364.0" y="294.0" font-size="10.8" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
+    <g id="lbl-rcbo2-breaking" transform="translate(1364.0,299.5)"><rect x="0" y="0" width="27.5" height="11.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.9" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
+    <text id="lbl-rcbo2-standard" x="1395.5" y="308.6" font-size="8.8" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <text id="lbl-rcbo2-rcd-current" x="1560.0" y="296.0" text-anchor="middle" font-size="11.0" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.0">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
+    <text id="lbl-rcbo2-trip-time" x="1560.0" y="313.5" text-anchor="middle" font-size="9.4" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
+    <text id="lbl-rcbo2-test-hint" x="1560.0" y="355.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2E343C">每月按一次试验</text>
     <!-- 3# Wide 2P RCBO: NXBLE-63 C16 (original 3D orange T button untouched) -->
-    <text x="1654.0" y="254.0" font-size="18.2" font-weight="800" fill="#1F242A">NXBLE-63</text>
-    <text x="1654.0" y="276.5" font-size="19.6" font-weight="800" fill="#232830">C16</text>
-    <text x="1654.0" y="294.0" font-size="10.8" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
-    <g transform="translate(1654.0,299.5)"><rect x="0" y="0" width="27.5" height="11.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.9" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="1685.5" y="308.6" font-size="8.8" font-weight="600" fill="#424852">GB/T 16917.1</text>
-    <text x="1844.0" y="296.0" text-anchor="middle" font-size="11.0" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.0">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
-    <text x="1844.0" y="313.5" text-anchor="middle" font-size="9.4" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
-    <text x="1844.0" y="335.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2E343C">每月按一次试验</text>
+    <text id="lbl-rcbo3-model" x="1654.0" y="254.0" font-size="18.2" font-weight="800" fill="#1F242A">NXBLE-63</text>
+    <text id="lbl-rcbo3-current" x="1654.0" y="276.5" font-size="19.6" font-weight="800" fill="#232830">C16</text>
+    <text id="lbl-rcbo3-voltage" x="1654.0" y="294.0" font-size="10.8" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
+    <g id="lbl-rcbo3-breaking" transform="translate(1654.0,299.5)"><rect x="0" y="0" width="27.5" height="11.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.9" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
+    <text id="lbl-rcbo3-standard" x="1685.5" y="308.6" font-size="8.8" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <text id="lbl-rcbo3-rcd-current" x="1844.0" y="296.0" text-anchor="middle" font-size="11.0" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.0">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
+    <text id="lbl-rcbo3-trip-time" x="1844.0" y="313.5" text-anchor="middle" font-size="9.4" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
+    <text id="lbl-rcbo3-test-hint" x="1844.0" y="355.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2E343C">每月按一次试验</text>
     <!-- 5# Wide 2P RCBO: NXBLE-63 C25 (original 3D orange T button untouched) -->
-    <text x="2042.0" y="254.0" font-size="18.2" font-weight="800" fill="#1F242A">NXBLE-63</text>
-    <text x="2042.0" y="276.5" font-size="19.6" font-weight="800" fill="#232830">C25</text>
-    <text x="2042.0" y="294.0" font-size="10.8" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
-    <g transform="translate(2042.0,299.5)"><rect x="0" y="0" width="27.5" height="11.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.9" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="2073.5" y="308.6" font-size="8.8" font-weight="600" fill="#424852">GB/T 16917.1</text>
-    <text x="2232.0" y="296.0" text-anchor="middle" font-size="11.0" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.0">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
-    <text x="2232.0" y="313.5" text-anchor="middle" font-size="9.4" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
-    <text x="2232.0" y="335.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2E343C">每月按一次试验</text>
+    <text id="lbl-rcbo5-model" x="2042.0" y="254.0" font-size="18.2" font-weight="800" fill="#1F242A">NXBLE-63</text>
+    <text id="lbl-rcbo5-current" x="2042.0" y="276.5" font-size="19.6" font-weight="800" fill="#232830">C25</text>
+    <text id="lbl-rcbo5-voltage" x="2042.0" y="294.0" font-size="10.8" font-weight="700" fill="#2E343C">230 V~  50 Hz</text>
+    <g id="lbl-rcbo5-breaking" transform="translate(2042.0,299.5)"><rect x="0" y="0" width="27.5" height="11.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.95"/><text x="13.8" y="8.9" text-anchor="middle" font-size="8.2" font-weight="700" fill="#363C44">6000</text></g>
+    <text id="lbl-rcbo5-standard" x="2073.5" y="308.6" font-size="8.8" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <text id="lbl-rcbo5-rcd-current" x="2232.0" y="296.0" text-anchor="middle" font-size="11.0" font-weight="700" fill="#242930">I<tspan dy="2.2" font-size="8.0">Δn</tspan><tspan dx="2.0" dy="-2.2">= 30 mA</tspan></text>
+    <text id="lbl-rcbo5-trip-time" x="2232.0" y="313.5" text-anchor="middle" font-size="9.4" font-weight="600" fill="#343A42">t ≤ 0.1 s  230 V~</text>
+    <text id="lbl-rcbo5-test-hint" x="2232.0" y="355.0" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2E343C">每月按一次试验</text>
 
     <!-- 4. 4#/6# Narrow 18mm 1P+N RCBOs (top AND bottom N marked!) -->
     <!-- 4# Narrow 18mm RCBO: CHNT NB2LE C25 (top & bottom N marked; red-circle orange block removed) -->
-    <text x="1940.0" y="203.0" text-anchor="middle" font-size="11.0" font-weight="900" fill="#0E55B0">N</text>
-    <text x="1939.5" y="432.0" text-anchor="middle" font-size="10.2" font-weight="900" fill="#0E55B0">N</text>
-    <text x="1960.5" y="252.0" text-anchor="middle" font-size="12.2" font-weight="800" fill="#1F242A" letter-spacing="0.3">NB2LE</text>
-    <text x="1947.0" y="267.5" text-anchor="middle" font-size="11.4" font-weight="800" fill="#232830">C25</text>
+    <text id="lbl-rcbo4-n-top" x="1940.0" y="203.0" text-anchor="middle" font-size="11.0" font-weight="900" fill="#0E55B0">N</text>
+    <text id="lbl-rcbo4-n-bot" x="1939.5" y="432.0" text-anchor="middle" font-size="10.2" font-weight="900" fill="#0E55B0">N</text>
+    <text id="lbl-rcbo4-model" x="1960.5" y="252.0" text-anchor="middle" font-size="12.2" font-weight="800" fill="#1F242A" letter-spacing="0.3">NB2LE</text>
+    <text id="lbl-rcbo4-current" x="1947.0" y="267.5" text-anchor="middle" font-size="11.4" font-weight="800" fill="#232830">C25</text>
     <g transform="translate(1964.0,257.2)"><rect x="0" y="0" width="21.5" height="10.6" rx="1.1" fill="none" stroke="#363C44" stroke-width="0.9"/><path d="M 2.1,3.5 Q 4.2,1.1 6.3,3.5 T 10.4,3.5" fill="none" stroke="#363C44" stroke-width="0.85"/><path d="M 12.0,8.1 Q 14.0,3.9 16.0,8.1 M 16.0,8.1 Q 18.0,3.9 20.0,8.1" fill="none" stroke="#363C44" stroke-width="0.85"/></g>
-    <text x="1960.5" y="280.5" text-anchor="middle" font-size="8.0" font-weight="700" fill="#2A3038">I<tspan dy="1.8" font-size="5.6">Δn</tspan><tspan dx="1.6" dy="-1.8">= 30 mA</tspan></text>
-    <text x="1960.5" y="291.5" text-anchor="middle" font-size="7.3" font-weight="700" fill="#343A42">230 V~  50 Hz</text>
-    <g transform="translate(1933.5,296.0)"><rect x="0" y="0" width="20.5" height="9.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.9"/><text x="10.2" y="7.1" text-anchor="middle" font-size="6.8" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="1972.5" y="303.6" text-anchor="middle" font-size="6.0" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <text id="lbl-rcbo4-rcd-current" x="1960.5" y="280.5" text-anchor="middle" font-size="8.0" font-weight="700" fill="#2A3038">I<tspan dy="1.8" font-size="5.6">Δn</tspan><tspan dx="1.6" dy="-1.8">= 30 mA</tspan></text>
+    <text id="lbl-rcbo4-voltage" x="1960.5" y="291.5" text-anchor="middle" font-size="7.3" font-weight="700" fill="#343A42">230 V~  50 Hz</text>
+    <g id="lbl-rcbo4-breaking" transform="translate(1933.5,296.0)"><rect x="0" y="0" width="20.5" height="9.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.9"/><text x="10.2" y="7.1" text-anchor="middle" font-size="6.8" font-weight="700" fill="#363C44">6000</text></g>
+    <text id="lbl-rcbo4-standard" x="1972.5" y="303.6" text-anchor="middle" font-size="6.0" font-weight="600" fill="#424852">GB/T 16917.1</text>
     <!-- Crisp white 'T' centered on the intact lower orange test button -->
     <rect x="1954.0" y="406.0" width="16.0" height="11.0" rx="2.0" fill="#F26B0E"/>
-    <text x="1962.0" y="415.8" text-anchor="middle" font-size="11.8" font-weight="900" fill="#FFFFFF">T</text>
+    <text id="lbl-rcbo4-test-t" x="1962.0" y="415.8" text-anchor="middle" font-size="11.8" font-weight="900" fill="#FFFFFF">T</text>
     <!-- 6# Narrow 18mm RCBO: CHNT NB2LE C10 (top & bottom N marked; red-circle orange block removed) -->
-    <text x="2321.0" y="203.0" text-anchor="middle" font-size="11.0" font-weight="900" fill="#0E55B0">N</text>
-    <text x="2317.5" y="432.0" text-anchor="middle" font-size="10.2" font-weight="900" fill="#0E55B0">N</text>
-    <text x="2341.0" y="252.0" text-anchor="middle" font-size="12.2" font-weight="800" fill="#1F242A" letter-spacing="0.3">NB2LE</text>
-    <text x="2327.5" y="267.5" text-anchor="middle" font-size="11.4" font-weight="800" fill="#232830">C10</text>
+    <text id="lbl-rcbo6-n-top" x="2321.0" y="203.0" text-anchor="middle" font-size="11.0" font-weight="900" fill="#0E55B0">N</text>
+    <text id="lbl-rcbo6-n-bot" x="2317.5" y="432.0" text-anchor="middle" font-size="10.2" font-weight="900" fill="#0E55B0">N</text>
+    <text id="lbl-rcbo6-model" x="2341.0" y="252.0" text-anchor="middle" font-size="12.2" font-weight="800" fill="#1F242A" letter-spacing="0.3">NB2LE</text>
+    <text id="lbl-rcbo6-current" x="2327.5" y="267.5" text-anchor="middle" font-size="11.4" font-weight="800" fill="#232830">C10</text>
     <g transform="translate(2344.5,257.2)"><rect x="0" y="0" width="21.5" height="10.6" rx="1.1" fill="none" stroke="#363C44" stroke-width="0.9"/><path d="M 2.1,3.5 Q 4.2,1.1 6.3,3.5 T 10.4,3.5" fill="none" stroke="#363C44" stroke-width="0.85"/><path d="M 12.0,8.1 Q 14.0,3.9 16.0,8.1 M 16.0,8.1 Q 18.0,3.9 20.0,8.1" fill="none" stroke="#363C44" stroke-width="0.85"/></g>
-    <text x="2341.0" y="280.5" text-anchor="middle" font-size="8.0" font-weight="700" fill="#2A3038">I<tspan dy="1.8" font-size="5.6">Δn</tspan><tspan dx="1.6" dy="-1.8">= 30 mA</tspan></text>
-    <text x="2341.0" y="291.5" text-anchor="middle" font-size="7.3" font-weight="700" fill="#343A42">230 V~  50 Hz</text>
-    <g transform="translate(2314.0,296.0)"><rect x="0" y="0" width="20.5" height="9.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.9"/><text x="10.2" y="7.1" text-anchor="middle" font-size="6.8" font-weight="700" fill="#363C44">6000</text></g>
-    <text x="2353.0" y="303.6" text-anchor="middle" font-size="6.0" font-weight="600" fill="#424852">GB/T 16917.1</text>
+    <text id="lbl-rcbo6-rcd-current" x="2341.0" y="280.5" text-anchor="middle" font-size="8.0" font-weight="700" fill="#2A3038">I<tspan dy="1.8" font-size="5.6">Δn</tspan><tspan dx="1.6" dy="-1.8">= 30 mA</tspan></text>
+    <text id="lbl-rcbo6-voltage" x="2341.0" y="291.5" text-anchor="middle" font-size="7.3" font-weight="700" fill="#343A42">230 V~  50 Hz</text>
+    <g id="lbl-rcbo6-breaking" transform="translate(2314.0,296.0)"><rect x="0" y="0" width="20.5" height="9.0" rx="1.0" fill="none" stroke="#363C44" stroke-width="0.9"/><text x="10.2" y="7.1" text-anchor="middle" font-size="6.8" font-weight="700" fill="#363C44">6000</text></g>
+    <text id="lbl-rcbo6-standard" x="2353.0" y="303.6" text-anchor="middle" font-size="6.0" font-weight="600" fill="#424852">GB/T 16917.1</text>
     <!-- Crisp white 'T' centered on the intact lower orange test button -->
     <rect x="2335.5" y="406.5" width="16.0" height="11.0" rx="2.0" fill="#F26B0E"/>
-    <text x="2343.5" y="416.3" text-anchor="middle" font-size="11.8" font-weight="900" fill="#FFFFFF">T</text>
+    <text id="lbl-rcbo6-test-t" x="2343.5" y="416.3" text-anchor="middle" font-size="11.8" font-weight="900" fill="#FFFFFF">T</text>
 
-    <!-- 5. PE Busbar Label -->
-    <text x="2338.0" y="535.0" text-anchor="middle" font-size="16.5" font-weight="800" fill="#F2D849" letter-spacing="1.0">PE 汇流排</text>
+    <!-- 5. PE Busbar Label & Completed Right Rounded Border -->
+    <g id="pe-nameplate-right-bevel">
+      <!-- Outer dark casing edge -->
+      <path d="M 2384.0 513.6 L 2391.5 513.6 Q 2396.5 513.6 2396.5 518.6 L 2396.5 543.4 Q 2396.5 548.4 2391.5 548.4 L 2384.0 548.4"
+            fill="none" stroke="#161916" stroke-width="2.0" stroke-linecap="round"/>
+      <!-- Silver-gray metallic bevel highlight seamlessly joining top & bottom borders -->
+      <path d="M 2383.0 514.8 L 2391.0 514.8 Q 2395.0 514.8 2395.0 518.8 L 2395.0 543.2 Q 2395.0 547.2 2391.0 547.2 L 2383.0 547.2"
+            fill="none" stroke="url(#pe-bevel-fade)" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Inner subtle shadow groove -->
+      <path d="M 2385.0 516.2 L 2390.5 516.2 Q 2393.5 516.2 2393.5 519.2 L 2393.5 542.8 Q 2393.5 545.8 2390.5 545.8 L 2385.0 545.8"
+            fill="none" stroke="#222521" stroke-width="1.0" stroke-linecap="round"/>
+    </g>
+    <text id="lbl-pe-title" x="2334.5" y="535.0" text-anchor="middle" font-size="16.5" font-weight="800" fill="#F2D849" letter-spacing="1.0">PE 汇流排</text>
 
     <!-- 6. Cabinet AC Dedicated 2P Isolating Switch -->
-    <text x="2171.5" y="1043.0" text-anchor="middle" font-size="10.2" font-weight="700" fill="#262C34" letter-spacing="0.2">双极隔离开关  25 A</text>
+    <text id="lbl-ac-isolator-brand" x="2170.5" y="1017.2" text-anchor="middle" font-family="'Arial', 'Microsoft YaHei', sans-serif" font-size="15.0" font-weight="900" fill="#FFFFFF" letter-spacing="0.5">CHNT 正泰</text>
+    <text id="lbl-ac-isolator-spec" x="2171.5" y="1043.0" text-anchor="middle" font-size="10.2" font-weight="700" fill="#262C34" letter-spacing="0.2">双极隔离开关  25 A</text>
 
     <!-- 7. Crisp Appliance Brands (exact closed-loop calibrated centroids!) -->
-    <text x="385.0" y="863.0" text-anchor="middle" font-size="11.2" font-weight="800" fill="#242830" letter-spacing="0.5">FOTILE 方太</text>
-    <text x="435.5" y="1100.0" text-anchor="middle" font-size="10.8" font-weight="700" fill="#E4E8EE" letter-spacing="0.4">Haier</text>
-    <text x="760.5" y="1110.5" text-anchor="middle" font-size="10.2" font-weight="800" fill="#2E343D" letter-spacing="0.3">Haier</text>
-    <text x="2010.0" y="1060.0" text-anchor="middle" font-size="13.5" font-weight="800" fill="#165EB0" letter-spacing="0.6">GREE 格力</text>
+    <text id="lbl-brand-fotile" x="385.0" y="863.0" text-anchor="middle" font-size="11.2" font-weight="800" fill="#242830" letter-spacing="0.5">FOTILE 方太</text>
+    <text id="lbl-brand-haier-fridge" x="435.5" y="1100.0" text-anchor="middle" font-size="10.8" font-weight="700" fill="#E4E8EE" letter-spacing="0.4">Haier</text>
+    <text id="lbl-brand-haier-washer" x="760.5" y="1110.5" text-anchor="middle" font-size="10.2" font-weight="800" fill="#2E343D" letter-spacing="0.3">Haier</text>
+    <text id="lbl-brand-gree" x="2010.0" y="1060.0" text-anchor="middle" font-size="13.5" font-weight="800" fill="#165EB0" letter-spacing="0.6">GREE 格力</text>
 
     <!-- 8. Authentic silkscreen ratings on all 3 switched 16A 3-pin sockets -->
-    <text x="604.0" y="887.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#525862" letter-spacing="0.2">16 A 250 V~</text>
-    <text x="1573.5" y="817.0" text-anchor="middle" font-size="8.6" font-weight="700" fill="#525862" letter-spacing="0.2">16 A 250 V~</text>
-    <text x="1801.5" y="817.0" text-anchor="middle" font-size="8.6" font-weight="700" fill="#525862" letter-spacing="0.2">16 A 250 V~</text>
+    <text id="lbl-socket-bath-rating" x="604.0" y="887.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#525862" letter-spacing="0.2">16 A 250 V~</text>
+    <text id="lbl-socket-ac1-rating" x="1573.5" y="817.0" text-anchor="middle" font-size="8.6" font-weight="700" fill="#525862" letter-spacing="0.2">16 A 250 V~</text>
+    <text id="lbl-socket-ac2-rating" x="1801.5" y="817.0" text-anchor="middle" font-size="8.6" font-weight="700" fill="#525862" letter-spacing="0.2">16 A 250 V~</text>
+  </g>
+
+  <!-- Layer 2B: Precision Vector Wire Repairs (PE Busbar Ground Tail & Main Breaker Top Inlets) -->
+  <g id="layer-wire-repairs">
+    <!-- 3. Shifted-Up Blue Neutral Wire Above PE Nameplate (clear of red wire & PE bevel!) -->
+    <g id="pe-above-blue-wire" mask="url(#pe-blue-wire-mask)">
+      <!-- Outer dark blue contour -->
+      <path d="M 2316.0 494.0 L 2316.0 502.5 Q 2316.0 507.5 2321.0 507.5 L 2425.0 507.5 Q 2434.0 507.5 2434.0 516.5 L 2434.0 534.0"
+            fill="none" stroke="#002D94" stroke-width="9.4" stroke-linecap="butt" stroke-linejoin="round"/>
+      <!-- Main vivid GB neutral blue body -->
+      <path d="M 2316.0 494.0 L 2316.0 502.5 Q 2316.0 507.5 2321.0 507.5 L 2425.0 507.5 Q 2434.0 507.5 2434.0 516.5 L 2434.0 534.0"
+            fill="none" stroke="#046CF8" stroke-width="7.8" stroke-linecap="butt" stroke-linejoin="round"/>
+      <!-- 3D cylindrical specular highlight along top/left crest -->
+      <path d="M 2314.8 494.0 L 2314.8 502.5 Q 2314.8 506.2 2320.5 506.2 L 2425.0 506.2 Q 2432.6 506.2 2432.6 516.0 L 2432.6 534.0"
+            fill="none" stroke="#5AC8FF" stroke-opacity="0.72" stroke-width="2.1" stroke-linecap="butt" stroke-linejoin="round"/>
+    </g>
+
+    <!-- 1. PE Busbar Right-End Grounding Wire (uniform 10px GB yellow-green striped wire to chassis screw) -->
+    <g id="pe-ground-wire-tail" clip-path="url(#pe-wire-clip)">
+      <!-- Subtle dark outer rim for crisp anti-aliased edge against dark cabinet -->
+      <path d="M 2403.5 564.5 L 2414.5 564.5 Q 2420.5 564.5 2420.5 558.5 L 2420.5 538.0"
+            fill="none" stroke="#0B2C0B" stroke-width="10.8" stroke-linecap="butt" stroke-linejoin="round"/>
+      <!-- Main GB yellow-green striped insulation -->
+      <path d="M 2403.5 564.5 L 2414.5 564.5 Q 2420.5 564.5 2420.5 558.5 L 2420.5 538.0"
+            fill="none" stroke="url(#pe-stripe-pattern)" stroke-width="9.8" stroke-linecap="butt" stroke-linejoin="round"/>
+      <!-- 3D cylindrical specular highlight (upper-left lit) -->
+      <path d="M 2403.5 562.8 L 2414.2 562.8 Q 2418.8 562.8 2418.8 558.2 L 2418.8 538.0"
+            fill="none" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- 3D cylindrical lower-right core shadow -->
+      <path d="M 2403.5 567.8 L 2415.0 567.8 Q 2423.8 567.8 2423.8 559.0 L 2423.8 538.0"
+            fill="none" stroke="#062006" stroke-opacity="0.36" stroke-width="2.2" stroke-linecap="butt" stroke-linejoin="round"/>
+      <!-- Contact AO shadows at screw bottom and busbar right terminal -->
+      <rect x="2415.0" y="538.5" width="11.0" height="4.5" fill="url(#pe-wire-top-shadow)"/>
+      <rect x="2404.0" y="559.0" width="4.5" height="11.0" fill="url(#pe-wire-left-shadow)"/>
+    </g>
+
+    <!-- 2. Main Breaker (CHNT NXB-63 C40) Top Inlet Wires Seated Properly into Terminal Screws -->
+    <g id="main-breaker-inlets" mask="url(#inlet-fade-mask)">
+      <!-- Live (Red) wire extended cleanly into left terminal screw cavity -->
+      <rect x="807.4" y="172.0" width="10.8" height="21.8" rx="1.2" fill="url(#main-red-wire-grad)"/>
+      <rect x="807.4" y="188.5" width="10.8" height="5.5" fill="url(#terminal-insert-shadow)"/>
+      <!-- Neutral (Blue) wire extended cleanly into right terminal screw cavity -->
+      <rect x="875.9" y="172.0" width="10.2" height="21.8" rx="1.2" fill="url(#main-blue-wire-grad)"/>
+      <rect x="875.9" y="188.5" width="10.2" height="5.5" fill="url(#terminal-insert-shadow)"/>
+    </g>
   </g>
 </svg>

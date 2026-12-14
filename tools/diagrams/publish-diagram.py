@@ -20,7 +20,9 @@ Usage:
 """
 
 import argparse
+import base64
 import datetime
+import html
 import os
 import shutil
 import subprocess
@@ -34,24 +36,25 @@ AUDIT_ROOT = os.path.join(REPO_ROOT, '_external', 'diagrams-audit')
 TESSDATA_CANDIDATES = (os.environ.get('PVL_TESSDATA_DIR'), os.path.join(REPO_ROOT, '.tools', 'tessdata'))
 
 
-def compress_png(src_path: str, dst_path: str, skip_quant: bool = False, quality: str = '84-96') -> tuple[int, int]:
+def compress_png(src_path: str, dst_path: str, skip_quant: bool = False, quality: str = '75-98') -> tuple[int, int]:
     """Compress PNG via pngquant (Unicode-safe via ASCII temp staging) or copy directly when skip_quant=True."""
     sz_before = os.path.getsize(src_path)
     if skip_quant:
-        shutil.copyfile(src_path, dst_path)
+        if os.path.abspath(src_path) != os.path.abspath(dst_path):
+            shutil.copyfile(src_path, dst_path)
     else:
         with tempfile.TemporaryDirectory(prefix='pvl_quant_') as tmpdir:
             tmp_in = os.path.join(tmpdir, 'in.png')
             tmp_out = os.path.join(tmpdir, 'out.png')
             shutil.copyfile(src_path, tmp_in)
             res = subprocess.run(
-                ['pngquant', f'--quality={quality}', '--speed=1', '--force', '--output', tmp_out, tmp_in],
+                ['pngquant', f'--quality={quality}', '--speed=1', '--strip', '--force', '--output', tmp_out, tmp_in],
                 capture_output=True,
                 text=True,
             )
             if res.returncode == 0 and os.path.exists(tmp_out):
                 shutil.copyfile(tmp_out, dst_path)
-            else:
+            elif os.path.abspath(src_path) != os.path.abspath(dst_path):
                 shutil.copyfile(src_path, dst_path)
     sz_after = os.path.getsize(dst_path)
     return sz_before, sz_after
@@ -140,6 +143,126 @@ def run_audits(slug: str, final_png: str, baseline: str | None, stamp: str) -> N
         print(f'audit: OCR label audit ({langs}) -> {ocr_txt} ({len(lines)} text fragments)')
 
 
+def export_webp(src_png: str, dst_webp: str, quality: int = 94) -> tuple[int, int] | None:
+    """Export high-quality WebP alongside PNG using Pillow; None when Pillow is absent."""
+    try:
+        from PIL import Image
+    except ImportError:
+        print('WARNING: Pillow not installed; WebP export skipped', file=sys.stderr)
+        return None
+    sz0 = os.path.getsize(src_png)
+    with Image.open(src_png) as img:
+        img.save(dst_webp, format='WEBP', quality=quality, method=6)
+    return sz0, os.path.getsize(dst_webp)
+
+
+def build_offline_html(src_image: str, dst_html: str, title: str, native_w: int, native_h: int) -> int:
+    """Generate a self-contained, zero-CDN, zero-toolbar 16:9 teaching HTML viewer with one-click export."""
+    ext = os.path.splitext(src_image)[1].lower()
+    mime = 'image/webp' if ext == '.webp' else 'image/png'
+    with open(src_image, 'rb') as fh:
+        b64 = base64.b64encode(fh.read()).decode('ascii')
+    safe_title = html.escape(title)
+    stem = html.escape(os.path.splitext(os.path.basename(dst_html))[0].replace('_离线展示', ''))
+    is_4k = native_w >= 3840
+    alt_w, alt_h, alt_label = (2560, 1440, '2K PNG') if is_4k else (3840, 2160, '4K PNG')
+    primary_label = '4K' if is_4k else '2K'
+    doc = f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{safe_title}</title>
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0f1115; font-family: "Microsoft YaHei", system-ui, sans-serif;
+  }}
+  #stage {{
+    width: 100vw; height: 100vh; display: flex;
+    align-items: center; justify-content: center;
+    cursor: default; user-select: none;
+  }}
+  #diagram-img {{
+    max-width: 100vw; max-height: 100vh;
+    width: auto; height: auto; object-fit: contain;
+    display: block; transition: transform 0.18s ease;
+  }}
+  #stage.zoomed {{ overflow: auto; display: block; }}
+  #stage.zoomed #diagram-img {{ max-width: none; max-height: none; margin: 0 auto; }}
+  /* Zero-toolbar by default: subtle export drawer appears only on bottom-right hover or pressing E */
+  #hud-trigger {{
+    position: fixed; right: 12px; bottom: 12px; z-index: 20;
+    opacity: 0; transition: opacity 0.2s ease;
+    display: flex; gap: 6px; padding: 6px 8px;
+    background: rgba(18, 22, 30, 0.86); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 8px; backdrop-filter: blur(6px);
+  }}
+  #hud-trigger:hover, #hud-trigger.open {{ opacity: 1; }}
+  #hud-trigger button {{
+    background: rgba(255,255,255,0.10); color: #f1f5f9; border: 0;
+    border-radius: 5px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+  }}
+  #hud-trigger button:hover {{ background: rgba(56, 189, 248, 0.35); }}
+  #hud-note {{
+    color: #94a3b8; font-size: 11px; align-self: center; padding: 0 4px;
+  }}
+  @media print {{ #hud-trigger {{ display: none !important; }} body {{ background: #fff; }} }}
+</style>
+</head>
+<body>
+  <main id="stage" title="按 E 打开/隐藏导出菜单，按 F 全屏，双击切换 1:1 缩放">
+    <img id="diagram-img" src="data:{mime};base64,{b64}" width="{native_w}" height="{native_h}" alt="{safe_title}">
+  </main>
+  <aside id="hud-trigger" aria-label="导出与视图控制">
+    <span id="hud-note">原生 {native_w}×{native_h}</span>
+    <button type="button" onclick="exportImg({native_w},{native_h},'image/png','png')">导出 {primary_label} PNG</button>
+    <button type="button" onclick="exportImg({native_w},{native_h},'image/webp','webp')">导出 {primary_label} WebP</button>
+    <button type="button" onclick="exportImg({alt_w},{alt_h},'image/png','png')" title="基于 {native_w}×{native_h} 原图高质量导出">导出 {alt_label}</button>
+    <button type="button" onclick="toggleZoom()">1:1 / 适应</button>
+    <button type="button" onclick="toggleFs()">全屏</button>
+  </aside>
+<script>
+  const img = document.getElementById('diagram-img');
+  const stage = document.getElementById('stage');
+  const hud = document.getElementById('hud-trigger');
+  function exportImg(w, h, mime, ext) {{
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+    c.toBlob(blob => {{
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '{stem}_' + w + 'x' + h + '.' + ext;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }}, mime, 0.95);
+  }}
+  function toggleZoom() {{ stage.classList.toggle('zoomed'); }}
+  function toggleFs() {{
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {{}});
+    else document.exitFullscreen().catch(() => {{}});
+  }}
+  stage.addEventListener('dblclick', toggleZoom);
+  document.addEventListener('keydown', e => {{
+    if (e.key === 'e' || e.key === 'E') hud.classList.toggle('open');
+    else if (e.key === 'f' || e.key === 'F') toggleFs();
+    else if (e.key === 'z' || e.key === 'Z') toggleZoom();
+    else if (e.key === 'Escape') hud.classList.remove('open');
+  }});
+</script>
+</body>
+</html>
+"""
+    with open(dst_html, 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write(doc)
+    return os.path.getsize(dst_html)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description='Publish latest diagram and archive old/intermediate versions.')
     parser.add_argument('--slug', required=True, help='Diagram slug under assets/diagrams/<slug>/')
@@ -149,11 +272,17 @@ def main() -> int:
     parser.add_argument('--svg-name', help='Target SVG filename inside assets/diagrams/<slug>/ (defaults to basename of --svg)')
     parser.add_argument('--layers', nargs='*', default=[], help='Supporting layer PNGs referenced by --svg (e.g. base_clean.png, fg_hardware.png)')
     parser.add_argument('--no-compress', action='store_true', help='Skip pngquant and copy PNG directly (no lossless oxipng pass)')
-    parser.add_argument('--quality', default='84-96', help='pngquant quality range (default: 84-96)')
+    parser.add_argument('--quality', default='75-98', help='pngquant quality range (default: 75-98)')
+    parser.add_argument('--quant', action='store_true', help='Also emit a visually lossless quantized sibling (<stem>_轻量.png) alongside the lossless PNG')
+    parser.add_argument('--deliver-dir', help='Optional clean teacher-facing deliverable folder to mirror final PNG/quant/WebP/HTML only (zero source clutter)')
     parser.add_argument('--archive', nargs='*', default=[], help='Extra intermediate files to archive into _external/versions/diagrams/<slug>/')
     parser.add_argument('--baseline', help='PNG to diff against for the change-region audit (defaults to the previous published version)')
     parser.add_argument('--no-audit', action='store_true', help='Skip the change-region diff and the OCR label audit')
     parser.add_argument('--audit-only', action='store_true', help='Run the audits on --src and exit without publishing anything')
+    parser.add_argument('--webp', action='store_true', help='Also export a high-quality WebP sibling next to the final PNG')
+    parser.add_argument('--webp-quality', type=int, default=94, help='WebP export quality 1-100 (default: 94)')
+    parser.add_argument('--html', action='store_true', help='Also generate a self-contained offline teaching HTML viewer')
+    parser.add_argument('--html-name', help='Target offline HTML filename (defaults to <stem>_离线展示.html)')
     args = parser.parse_args()
 
     stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
@@ -209,12 +338,13 @@ def main() -> int:
             return 1
         svg_name = args.svg_name or os.path.basename(args.svg)
         dest_svg = os.path.join(dest_dir, svg_name)
-        if os.path.exists(dest_svg):
-            s_stem, s_ext = os.path.splitext(svg_name)
-            archived_svg = os.path.join(archive_dir, f'{s_stem}_prev_{stamp}{s_ext}')
-            shutil.copyfile(dest_svg, archived_svg)
-            print(f'Archived previous SVG -> {archived_svg}')
-        shutil.copyfile(args.svg, dest_svg)
+        if os.path.abspath(args.svg) != os.path.abspath(dest_svg):
+            if os.path.exists(dest_svg):
+                s_stem, s_ext = os.path.splitext(svg_name)
+                archived_svg = os.path.join(archive_dir, f'{s_stem}_prev_{stamp}{s_ext}')
+                shutil.copyfile(dest_svg, archived_svg)
+                print(f'Archived previous SVG -> {archived_svg}')
+            shutil.copyfile(args.svg, dest_svg)
         print(f'Published SVG -> {dest_svg}')
     else:
         print('WARNING: --svg not provided; assets/diagrams/<slug>/ should track an editable .svg source.', file=sys.stderr)
@@ -228,6 +358,47 @@ def main() -> int:
         dest_layer = os.path.join(dest_dir, lname)
         shutil.copyfile(layer_path, dest_layer)
         print(f'Published layer {dest_layer} ({os.path.getsize(dest_layer)/1024:.1f} KB)')
+
+    # Optional high-quality WebP sibling
+    dest_webp = None
+    if args.webp:
+        w_stem, _ = os.path.splitext(target_name)
+        dest_webp = os.path.join(dest_dir, f'{w_stem}.webp')
+        res_webp = export_webp(dest_file, dest_webp, quality=args.webp_quality)
+        if res_webp is not None:
+            print(f'Published WebP -> {dest_webp} ({res_webp[1]/1024:.1f} KB, q={args.webp_quality})')
+        else:
+            dest_webp = None
+
+    # Optional visually lossless quantized PNG sibling (<stem>_轻量.png)
+    dest_quant = None
+    if args.quant:
+        q_stem, _ = os.path.splitext(target_name)
+        dest_quant = os.path.join(dest_dir, f'{q_stem}_轻量.png')
+        q0, q1 = compress_png(dest_file, dest_quant, skip_quant=False, quality=args.quality)
+        q_pct = (1.0 - q1 / q0) * 100.0 if q0 else 0.0
+        print(f'Published quantized PNG -> {dest_quant} ({q1/1024:.1f} KB, -{q_pct:.1f}%)')
+
+    # Optional self-contained zero-toolbar offline teaching HTML viewer
+    dest_html = None
+    if args.html:
+        h_stem, _ = os.path.splitext(target_name)
+        html_name = args.html_name or f'{h_stem.replace("_精修定稿", "")}_离线展示.html'
+        dest_html = os.path.join(dest_dir, html_name)
+        w_px, h_px = diagram_source._image_size(dest_file)
+        existing_sidecar = diagram_source.load_sidecar(dest_dir)
+        title = (existing_sidecar.get('title') if existing_sidecar else None) or args.slug
+        embed_src = dest_webp if dest_webp and os.path.exists(dest_webp) else dest_file
+        sz_html = build_offline_html(embed_src, dest_html, title, w_px or 2560, h_px or 1440)
+        print(f'Published offline HTML -> {dest_html} ({sz_html/1024:.1f} KB, zero-CDN, self-contained)')
+
+    # Optional clean teacher-facing delivery mirror (final artifacts only, no source/JSON/MD/base_clean)
+    if args.deliver_dir:
+        os.makedirs(args.deliver_dir, exist_ok=True)
+        for fp in (dest_file, dest_quant, dest_webp, dest_html):
+            if fp and os.path.exists(fp):
+                shutil.copyfile(fp, os.path.join(args.deliver_dir, os.path.basename(fp)))
+        print(f'Mirrored clean deliverables -> {args.deliver_dir}')
 
     if not args.no_audit:
         run_audits(args.slug, dest_file, baseline, stamp)

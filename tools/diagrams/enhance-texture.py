@@ -52,31 +52,61 @@ def save_bgr_with_alpha(path: str, bgr: np.ndarray, alpha: np.ndarray | None) ->
 def enhance_micro_detail(
     src: str,
     dst: str,
-    clahe_clip: float = 1.6,
-    clahe_strength: float = 0.55,
-    fine_amount: float = 0.35,
-    depth_amount: float = 0.18,
+    clahe_clip: float = 1.45,
+    clahe_strength: float = 0.36,
+    fine_amount: float = 0.30,
+    depth_amount: float = 0.24,
+    protect_wires: bool = True,
+    protect_flat: bool = True,
 ) -> None:
-    """Enhance surface micro-texture and local lighting depth on luminance only (zero topology shift)."""
+    """Enhance surface micro-texture and local lighting depth on luminance only (zero topology shift).
+
+    When `protect_wires` is enabled, high-saturation GB wires (L/N/PE) are shielded from CLAHE
+    and large-radius depth darkening. When `protect_flat` is enabled, low-gradient painted walls
+    stay smooth without picking up grain.
+    """
     bgr, alpha = load_rgba_or_rgb(src)
+
+    # 1. Optional saturation-based wire protection mask (prevents crushing vivid red/blue/PE wires)
+    if protect_wires:
+        hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+        sat = hsv[:, :, 1].astype(np.float32)
+        val = hsv[:, :, 2].astype(np.float32)
+        wire_prot = np.clip((sat - 85.0) / 70.0, 0.0, 1.0) * np.clip((val - 45.0) / 40.0, 0.0, 1.0)
+        wire_prot = cv2.GaussianBlur(wire_prot, (9, 9), 2.5)
+    else:
+        wire_prot = np.zeros(bgr.shape[:2], dtype=np.float32)
+
+    # 2. Optional flat-wall smoothness mask (concentrates boost on bezels, metal, wood & appliances)
+    if protect_flat:
+        gray_f = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY).astype(np.float32)
+        gx = cv2.Sobel(gray_f, cv2.CV_32F, 1, 0, ksize=3)
+        gy = cv2.Sobel(gray_f, cv2.CV_32F, 0, 1, ksize=3)
+        grad_mag = np.sqrt(gx * gx + gy * gy)
+        struct_strength = cv2.GaussianBlur(np.clip(grad_mag / 28.0, 0.0, 1.0), (15, 15), 4.0)
+        struct_strength = np.clip(struct_strength * 1.4, 0.15, 1.0)
+    else:
+        struct_strength = np.ones(bgr.shape[:2], dtype=np.float32)
 
     lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)
     l_chan, a_chan, b_chan = cv2.split(lab)
 
-    # 1. Luminance-only CLAHE for subtle local micro-contrast without shifting wire colors
-    clahe = cv2.createCLAHE(clipLimit=clahe_clip, tileGridSize=(8, 8))
+    # 3. Luminance-only CLAHE modulated by wire & flat-wall masks
+    clahe = cv2.createCLAHE(clipLimit=clahe_clip, tileGridSize=(10, 10))
     l_clahe = clahe.apply(l_chan)
-    l_blend = cv2.addWeighted(l_chan, 1.0 - clahe_strength, l_clahe, clahe_strength, 0)
+    clahe_w = clahe_strength * (1.0 - 0.85 * wire_prot) * struct_strength
+    l_f = l_chan.astype(np.float32) * (1.0 - clahe_w) + l_clahe.astype(np.float32) * clahe_w
 
-    # 2. Multi-scale high-pass detail boost (fine surface grain + bezel/hardware depth)
-    l_f = l_blend.astype(np.float32)
-    blur_fine = cv2.GaussianBlur(l_f, (0, 0), sigmaX=1.2)
-    blur_depth = cv2.GaussianBlur(l_f, (0, 0), sigmaX=4.0)
+    # 4. Multi-scale high-pass detail boost (fine surface grain + bezel/hardware depth)
+    blur_fine = cv2.GaussianBlur(l_f, (0, 0), sigmaX=1.0)
+    blur_depth = cv2.GaussianBlur(l_f, (0, 0), sigmaX=4.5)
 
     detail_fine = l_f - blur_fine
     detail_depth = blur_fine - blur_depth
 
-    l_out = np.clip(l_f + fine_amount * detail_fine + depth_amount * detail_depth, 0, 255).astype(np.uint8)
+    fine_w = fine_amount * struct_strength
+    depth_w = depth_amount * (1.0 - 0.70 * wire_prot) * struct_strength
+    l_out = np.clip(l_f + fine_w * detail_fine + depth_w * detail_depth, 0, 255).astype(np.uint8)
 
     merged_lab = cv2.merge([l_out, a_chan, b_chan])
     out_bgr = cv2.cvtColor(merged_lab, cv2.COLOR_LAB2BGR)
@@ -134,10 +164,12 @@ def main() -> int:
     p_micro = sub.add_parser('micro-detail', help='Zero-hallucination luminance micro-texture & depth boost')
     p_micro.add_argument('--src', required=True, help='Input image path')
     p_micro.add_argument('--dst', required=True, help='Output image path')
-    p_micro.add_argument('--clahe-clip', type=float, default=1.6, help='CLAHE clip limit (default: 1.6)')
-    p_micro.add_argument('--clahe-strength', type=float, default=0.55, help='CLAHE blend weight 0..1 (default: 0.55)')
-    p_micro.add_argument('--fine', type=float, default=0.35, help='Fine texture boost (default: 0.35)')
-    p_micro.add_argument('--depth', type=float, default=0.18, help='Local shadow/bezel depth boost (default: 0.18)')
+    p_micro.add_argument('--clahe-clip', type=float, default=1.45, help='CLAHE clip limit (default: 1.45)')
+    p_micro.add_argument('--clahe-strength', type=float, default=0.36, help='CLAHE blend weight 0..1 (default: 0.36)')
+    p_micro.add_argument('--fine', type=float, default=0.30, help='Fine texture boost (default: 0.30)')
+    p_micro.add_argument('--depth', type=float, default=0.24, help='Local shadow/bezel depth boost (default: 0.24)')
+    p_micro.add_argument('--no-protect-wires', action='store_true', help='Disable HSV saturation wire protection')
+    p_micro.add_argument('--no-protect-flat', action='store_true', help='Disable gradient flat-wall protection')
 
     p_up = sub.add_parser('upscale', help='Vulkan GPU 4x upscale via Upscayl (Unicode-safe)')
     p_up.add_argument('--src', required=True, help='Input image path')
@@ -155,6 +187,8 @@ def main() -> int:
             clahe_strength=args.clahe_strength,
             fine_amount=args.fine,
             depth_amount=args.depth,
+            protect_wires=not args.no_protect_wires,
+            protect_flat=not args.no_protect_flat,
         )
     elif args.cmd == 'upscale':
         run_upscayl(

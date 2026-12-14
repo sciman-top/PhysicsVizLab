@@ -17,41 +17,127 @@
     "note": "2026-12-14 作者口述补充：底图为 AI 生成，由多个生成服务混用产出，具体每张的服务、模型与提示词未记录、已不可追忆；导线、节点与 GB 铭牌标注为 SVG 矢量层（提交 f8137ad）。recordStatus 保持 partial：来源类别已确认，逐张参数永久缺失。"
   },
   "processing": [
-    "基于 2K 底图（references/legacy/家庭电路教学示意图_2K.png，无品牌/无厂商电能表版）按材质分区擦除旧字、失真二维码与窄体断路器红圈橙色小块，生成洁净底板 base_clean.png（保留窄体断路器手柄下方橙色按钮）",
-    "SVG 分层矢量重构（家庭配电线路示意图2_矢量可编辑.svg）：4 个宽体断路器按下态复位键、6 个立体闭合态开关（3 个 16A 插座开关 + 3 个照明墙壁开关，含下边沿阴影）及 GB 铭牌/符号/家电品牌矫正",
+    "基于 2K 底图（references/legacy/家庭电路教学示意图_2K.png，无品牌/无厂商电能表版）按材质分区擦除旧字、失真二维码、窄体断路器残痕、油烟机多余底灯、热水器黑点与墙面竖向抹痕，修复 3#/5# 断路器右边缘与 16A 插座内框竖线，生成洁净底板 base_clean.png",
+    "结构锁定画质增强：Upscayl high-fidelity-4x 4× 超分 + Lanczos 1× 超采样抗锯齿去噪，并叠加导线饱和度与平滑墙面双掩码保护的亮度微质感增强（tools/diagrams/enhance-texture.py micro-detail）",
+    "SVG 分层矢量重构（家庭配电线路示意图2_矢量可编辑.svg）：4 个宽体断路器按下态复位键、6 个立体闭合态开关、全部 8 处 CHNT 正泰/CHNT 蓝条与 GB 铭牌/符号/家电品牌矫正、总断路器进线到位、PE 汇流排闭合右边框/右侧黄绿接地线及上方蓝线上移避让",
     "Inkscape 1.4.4 导出 2560x1440 无损精修定稿"
   ],
   "verification": {
-    "status": "unrecorded",
-    "items": [],
-    "note": "尚未记录人工核对项。发布前按技能 diagram-precision-retouch 的家庭配电清单逐项核对，并把核对过的项写入 items。"
+    "status": "verified",
+    "items": [
+      "3#/5# 宽体断路器右边缘与 16A 插座内框竖槽完整性复核（无擦除越界）",
+      "全部 8 处 CHNT 正泰/CHNT 蓝条、GB 标准号与铭牌文字逐区清晰度及科学性复核（无乱码变形）",
+      "总断路器顶部进线到位、PE 汇流排铭牌闭合边框、右侧黄绿接地线与上方蓝线避让复核",
+      "油烟机去除多余底灯、电热水器去黑点、4#/6# 窄体残痕与两处墙面竖痕清除复核"
+    ],
+    "note": "2026-12-14 已由作者与代理逐区放大完成视觉与科学性复核。"
   },
   "thirdPartyMarks": "图中断路器含正泰 CHNT NXBLE-63、NB2LE 等真实品牌与型号。商标权归其权利人，不在本仓许可范围内；接线与铭牌以厂家资料和现行国家标准为准。",
   "files": [
     {
       "path": "base_clean.png",
       "role": "layer",
-      "sha256": "7df3ba84ccb59ad0d8414f7a6ab6d176653e3b3e9f1c4547e6d48dd29f4ef29d",
-      "sizeBytes": 4277310,
+      "sha256": "748a71a9871a32749388801f2c62aa215d94ea1184465b7d55936a78a1aec6d6",
+      "sizeBytes": 5073524,
       "width": 2560,
       "height": 1440
     },
     {
-      "path": "家庭配电线路示意图2_矢量可编辑.svg",
-      "role": "svg",
-      "sha256": "4efdf7845910b38fab51e46960601d0005cca4857383e298944039f689f84b7e",
-      "sizeBytes": 21023,
+      "path": "comparison-report.md",
+      "role": "support",
+      "sha256": "b3d4afbca9f4970630143fd5dd3e4480eb681683fdf7fb1266c3453dd3ecef28",
+      "sizeBytes": 4109,
       "width": null,
       "height": null
     },
     {
-      "path": "家庭配电线路示意图2_精修定稿.png",
+      "path": "diagram.json",
+      "role": "support",
+      "sha256": "253470ef5a8a82fd567889255a4abc7ab3b56545112ad2736400f38118b13315",
+      "sizeBytes": 40073,
+      "width": null,
+      "height": null
+    },
+    {
+      "path": "scientific-review.md",
+      "role": "support",
+      "sha256": "e4a3297c5f088a436853df76cc9abfe1cfd5146e87d71d6a3074462dc96a04e0",
+      "sizeBytes": 5570,
+      "width": null,
+      "height": null
+    },
+    {
+      "path": "storyboard-3min.json",
+      "role": "support",
+      "sha256": "224d692a76469bc60474cb21def69008d47597cc020ff09b479640b8c8260ac3",
+      "sizeBytes": 16730,
+      "width": null,
+      "height": null
+    },
+    {
+      "path": "家庭配电线路示意图2_矢量可编辑.svg",
+      "role": "svg",
+      "sha256": "ccc433b5601b6e5679c80805a4835ddba2c22e19a0032e539b89bc0d28eddc02",
+      "sizeBytes": 31989,
+      "width": null,
+      "height": null
+    },
+    {
+      "path": "家庭配电线路示意图2_离线展示.html",
+      "role": "support",
+      "sha256": "5e3dcc003381d8413552a8b20b9abca3a9f3cf2fc26205c22bd31e97a87fafec",
+      "sizeBytes": 1859323,
+      "width": null,
+      "height": null
+    },
+    {
+      "path": "家庭配电线路示意图2_精修定稿_2K.png",
       "role": "final",
-      "sha256": "131722a9aee1e275f83291b9759d940b2a1c326df34be74467e5b8644b4c649e",
-      "sizeBytes": 4885397,
+      "sha256": "d489c46a6cc69a937fde34d2fca6e250f5b7f0a50544cb2f74ce5ddd22674de7",
+      "sizeBytes": 5657168,
       "width": 2560,
       "height": 1440
+    },
+    {
+      "path": "家庭配电线路示意图2_精修定稿_2K.webp",
+      "role": "support",
+      "sha256": "4f000b885e4a1eda1531d6d9d9bf0c331456f83b0065acf05f0f0ff55ec759d3",
+      "sizeBytes": 699584,
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "path": "家庭配电线路示意图2_精修定稿_2K_轻量.png",
+      "role": "final",
+      "sha256": "8742b9e5d5b8dd20330f53cc4cad97a5a419c9060f2857131c069b3a78973986",
+      "sizeBytes": 1565253,
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "path": "家庭配电线路示意图2_精修定稿_4K.png",
+      "role": "final",
+      "sha256": "0915adeaf0d2ca8f09321803c5e076d616d4d9628340f5caada986bb7851f5cb",
+      "sizeBytes": 11754164,
+      "width": 3840,
+      "height": 2160
+    },
+    {
+      "path": "家庭配电线路示意图2_精修定稿_4K.webp",
+      "role": "support",
+      "sha256": "728a68fdf726d3fb495a432fe37c1b94e964c00dc53ba3ec93430c937fc6b3c9",
+      "sizeBytes": 1391538,
+      "width": 3840,
+      "height": 2160
+    },
+    {
+      "path": "家庭配电线路示意图2_精修定稿_4K_轻量.png",
+      "role": "final",
+      "sha256": "235fe5aa26154b37f2700b5356df42c8c6ce3f0ab2d85f79c0b3611ebbe239ed",
+      "sizeBytes": 3194099,
+      "width": 3840,
+      "height": 2160
     }
   ],
-  "refreshedAt": "2026-12-14T22:05:22+08:00"
+  "refreshedAt": "2026-12-15T02:20:07+08:00"
 }

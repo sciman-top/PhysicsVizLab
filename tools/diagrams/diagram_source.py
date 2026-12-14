@@ -109,7 +109,7 @@ def collect_files(slug_dir: str) -> list[dict]:
             role = 'support'
         with open(full, 'rb') as fh:
             digest = hashlib.sha256(fh.read()).hexdigest()
-        width, height = _image_size(full) if lower.endswith('.png') else (None, None)
+        width, height = _image_size(full) if lower.endswith(('.png', '.webp')) else (None, None)
         files.append({
             'path': name,
             'role': role,

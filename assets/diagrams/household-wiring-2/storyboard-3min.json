@@ -1,0 +1,399 @@
+{
+  "$schema": "../../../tools/video/storyboard.schema.json",
+  "schemaVersion": "1.0",
+  "slug": "household-wiring-2-3min",
+  "title": "家庭电路的组成与工作原理（课堂精讲）",
+  "subtitle": "初中物理 · 生活用电",
+  "diagramPath": "diagram.json",
+  "imagePath": "家庭配电线路示意图2_精修定稿_4K.png",
+  "fps": 30,
+  "tts": {
+    "backend": "gemini",
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Leda",
+    "stylePrompt": "Speak in Mandarin Chinese warmly, naturally, and expressively like an experienced, approachable middle-school physics teacher in class, with lively curiosity on questions, gentle emphasis on key physics laws, and natural pauses. Strictly read ONLY the exact transcript word for word without adding any extra words, fillers, or trailing sentences",
+    "padStartSec": 0.20,
+    "padEndSec": 0.35
+  },
+  "shots": [
+    {
+      "id": "c00_cover",
+      "kind": "cover",
+      "chapter": "课堂导入",
+      "narration": "",
+      "silentDurationSec": 2.2,
+      "camera": {
+        "mode": "full",
+        "zoomEndMultiplier": 1.02
+      },
+      "cardData": {
+        "kicker": "初中物理 · 生活用电课堂精讲",
+        "title": "家庭电路的==组成==与==工作原理==",
+        "subtitle": "从进户三线到各支路用电器，厘清!!闭合回路!!、!!并联规律!!与!!安全原则!!"
+      }
+    },
+    {
+      "id": "c01_overview",
+      "kind": "diagram",
+      "chapter": "整体架构：干路串联与支路并联",
+      "narration": "按下开关，灯就亮了；打开电视，画面立刻出现。墙后面这套家庭电路，怎么让电器互不干扰？电能经左侧进户线，先依次串联通过电能表、总断路器和分路开关，再并联送到各支路，提供220伏、50赫兹交流电。",
+      "camera": {
+        "mode": "full",
+        "zoomEndMultiplier": 1.0
+      },
+      "highlightStyle": "spotlight",
+      "highlightIds": [],
+      "dimOpacity": 0.0,
+      "minimap": false,
+      "callout": {
+        "position": "bottom-left",
+        "badge": "整体结构",
+        "title": "干路==串联==，支路==并联==",
+        "bullets": [
+          "干路：进户线 → 电能表 → 总断路器 → 分路开关",
+          "支路：用电器!!并联!!，交流电 !!220 V / 50 Hz!!"
+        ],
+        "accent": "#38bdf8"
+      }
+    },
+    {
+      "id": "c02_closed_loop",
+      "kind": "diagram",
+      "chapter": "进户三线与完整闭合工作回路",
+      "narration": "看左侧进户三线：红色相线对地约220伏；蓝色中性线正常对地接近0伏，但不能认为它一定不带电。记住：有电压不等于有电流！只有接通用电器，经相线进、中性线回，形成完整闭合回路，才有工作电流，电能表串联最前端计量总电能。",
+      "stylePrompt": "Speak in Mandarin Chinese warmly, naturally, and expressively like an experienced middle-school physics teacher. Strictly read ONLY the exact transcript word for word without adding extra words, and clearly pronounce 闭合回路 (bì hé huí lù)",
+      "camera": {
+        "mode": "focus",
+        "targetIds": ["meter-main", "breaker-main"],
+        "pad": 170,
+        "zoomEndMultiplier": 1.0
+      },
+      "highlightStyle": "spotlight",
+      "highlightIds": ["meter-main"],
+      "wirePaths": [
+        {
+          "points": [[165, 558], [308, 558], [308, 490]],
+          "color": "#ff6b6b",
+          "mode": "ac",
+          "width": 7
+        },
+        {
+          "points": [[362, 490], [362, 558], [620, 558], [620, 122], [818, 122], [818, 180]],
+          "color": "#ff6b6b",
+          "mode": "ac",
+          "width": 7
+        },
+        {
+          "points": [[165, 594], [418, 594], [418, 490]],
+          "color": "#60a5fa",
+          "mode": "ac",
+          "width": 7
+        },
+        {
+          "points": [[472, 490], [472, 594], [678, 594], [678, 156], [875, 156], [875, 180]],
+          "color": "#60a5fa",
+          "mode": "ac",
+          "width": 7
+        }
+      ],
+      "annotations": [
+        { "anchor": [235, 558], "labelPos": [235, 650], "text": "相线 L (约220V)", "color": "#f87171" },
+        { "anchor": [235, 594], "labelPos": [470, 695], "text": "中性线 N (正常接近0V)", "color": "#60a5fa" }
+      ],
+      "dimOpacity": 0.44,
+      "minimap": true,
+      "callout": {
+        "position": "bottom-right",
+        "badge": "闭合回路",
+        "title": "有电压 ≠ 有电流",
+        "bullets": [
+          "相线进、中性线回，形成==完整闭合回路==",
+          "交流电方向周期性往复变化（!!50 Hz!!）",
+          "电能表串联最前端，计量总电能（==kW·h==）"
+        ],
+        "accent": "#38bdf8"
+      }
+    },
+    {
+      "id": "c03_parallel_branch",
+      "kind": "diagram",
+      "chapter": "并联独立工作与总断路器保护",
+      "narration": "各支路用电器彼此并联，两端电压约220伏。看客厅支路：断开它的断路器，这条支路断电，电流消失，电视随即关闭，而右侧照明支路照常亮着！反之，同时正常工作的用电器越多，干路电流通常越大；发生过载或短路时，40安总空气开关会自动断开。",
+      "stylePrompt": "Speak in Mandarin Chinese warmly, naturally, and expressively at a crisp, steady teaching pace like an experienced middle-school physics teacher. Strictly read ONLY the exact transcript word for word without adding any extra words, and clearly pronounce 过载 (guò zǎi)",
+      "camera": {
+        "mode": "rect",
+        "rect": [920, 115, 2560, 1380],
+        "pad": 20,
+        "zoomEndMultiplier": 1.0
+      },
+      "highlightStyle": "spotlight",
+      "highlightIds": ["rcbo-3", "appliance-tv", "luminaire-wall-lamp", "luminaire-led-bulb", "luminaire-chandelier"],
+      "wirePaths": [
+        {
+          "points": [[1662, 485], [1662, 648], [1380, 648], [1380, 763], [1286, 763], [1286, 990]],
+          "color": "#ff6b6b",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 0.34]
+        },
+        {
+          "points": [[1742, 485], [1742, 725], [1242, 725], [1242, 990]],
+          "color": "#60a5fa",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 0.34]
+        },
+        {
+          "points": [[2350, 485], [2350, 505], [2236, 505], [2236, 1050], [2280, 1050]],
+          "color": "#ff6b6b",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 1.0]
+        },
+        {
+          "points": [[2318, 485], [2318, 507], [2434, 507], [2434, 645], [2528, 645], [2528, 1076]],
+          "color": "#60a5fa",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 1.0]
+        }
+      ],
+      "lampGlows": [
+        { "center": [2442, 740], "radius": 65, "color": "#fde047", "phase": 0.0, "activeRange": [0.0, 1.0] },
+        { "center": [2435, 900], "radius": 60, "color": "#fef08a", "phase": 1.6, "activeRange": [0.0, 1.0] },
+        { "center": [2430, 1185], "radius": 84, "color": "#fde047", "phase": 3.1, "activeRange": [0.0, 1.0] }
+      ],
+      "stateEvents": [
+        {
+          "type": "breakerOff",
+          "rect": [1644, 322, 1784, 386],
+          "label": "OFF 已断开",
+          "range": [0.34, 1.0]
+        },
+        {
+          "type": "dimRect",
+          "rect": [1228, 1188, 1466, 1308],
+          "rx": 6,
+          "opacity": 0.86,
+          "label": "支路断电 · 已关闭",
+          "color": "#94a3b8",
+          "range": [0.34, 1.0]
+        }
+      ],
+      "annotations": [
+        { "anchor": [1714, 355], "labelPos": [1460, 560], "text": "断开客厅支路", "color": "#f97316", "activeRange": [0.34, 1.0] },
+        { "anchor": [2435, 900], "labelPos": [2120, 860], "text": "其他支路照常供电", "color": "#4ade80", "activeRange": [0.38, 1.0] }
+      ],
+      "dimOpacity": 0.42,
+      "minimap": false,
+      "callout": {
+        "position": "top-left",
+        "badge": "并联规律与过流保护",
+        "title": "支路==独立工作==，干路==电流相加==",
+        "bullets": [
+          "断开客厅支路：电视停电，==照明支路照常亮==",
+          "!!过载!! 或 !!短路!! 使电流过大，总空开自动断开"
+        ],
+        "formula": "并联等压 · 干路 I = I₁ + I₂ + … + Iₙ",
+        "accent": "#f97316"
+      }
+    },
+    {
+      "id": "c04_rcbo",
+      "kind": "diagram",
+      "chapter": "分路漏电保护与规范恢复供电",
+      "narration": "配电箱里的漏电断路器，兼顾过流与漏电保护。它持续对比相线与中性线的电流差：当剩余电流达到规定动作条件时，会迅速切断电路。平时定期按T键试验；故障跳闸后，必须先排故，再按型号要求恢复供电。",
+      "camera": {
+        "mode": "focus",
+        "targetIds": ["rcbo-1", "rcbo-2", "rcbo-3"],
+        "pad": 180,
+        "zoomEndMultiplier": 1.0
+      },
+      "highlightStyle": "spotlight",
+      "highlightIds": ["rcbo-1", "rcbo-2", "rcbo-3"],
+      "annotations": [
+        { "anchor": [1279, 412], "labelPos": [1320, 520], "text": "T 试验键：定期按压检验", "color": "#fb923c" }
+      ],
+      "dimOpacity": 0.44,
+      "minimap": true,
+      "callout": {
+        "position": "bottom-left",
+        "badge": "剩余电流保护",
+        "title": "漏电断路器（==RCBO==）",
+        "bullets": [
+          "剩余电流达动作条件时==迅速切断电路==",
+          "跳闸后：!!先查明排故!! → 按型号说明恢复供电"
+        ],
+        "formula": "I相 ≠ I中  →  触发剩余电流保护",
+        "accent": "#38bdf8"
+      }
+    },
+    {
+      "id": "c05_pe_sockets",
+      "kind": "diagram",
+      "chapter": "保护线 PE 与三孔插座规范",
+      "narration": "黄绿双色保护线正常不承载工作电流；绝缘故障时提供保护通路，并促使保护装置动作，降低触电风险。记牢插座口诀：左中右相，三孔插座上接保护线。需要保护接地的用电器应可靠接地；图中空调独立支路也是常见配电示例。",
+      "stylePrompt": "Speak in Mandarin Chinese warmly, naturally, and expressively like an experienced middle-school physics teacher. Strictly read ONLY the exact transcript word for word without adding extra words, and clearly pronounce 左中右相 (zuǒ zhōng yòu xiàng)",
+      "camera": {
+        "mode": "focus",
+        "targetIds": ["socket-bath-heater", "appliance-water-heater", "socket-bath-washer", "appliance-washer"],
+        "pad": 170,
+        "zoomEndMultiplier": 1.0
+      },
+      "highlightStyle": "spotlight",
+      "highlightIds": ["socket-bath-heater", "appliance-water-heater", "appliance-washer"],
+      "annotations": [
+        { "anchor": [604, 888], "labelPos": [410, 800], "text": "16A 带开关三孔插座", "color": "#facc15" }
+      ],
+      "dimOpacity": 0.44,
+      "minimap": true,
+      "callout": {
+        "position": "right",
+        "badge": "保护接地与插座",
+        "title": "插座：!!左中右相，上接保护线!!",
+        "bullets": [
+          "保护线正常==不承载工作电流==，故障时提供保护通路",
+          "需要保护接地的用电器应可靠连接 ==PE=="
+        ],
+        "formula": "左 N（蓝） · 右 L（红） · 上 PE（黄绿）",
+        "accent": "#22c55e"
+      }
+    },
+    {
+      "id": "c06_lighting",
+      "kind": "diagram",
+      "chapter": "照明支路：相线先接开关",
+      "narration": "再看右侧照明支路：三盏灯并联，最关键是相线先接开关！断开中间的开关，对应球泡灯立刻熄灭，该路工作电流消失，上下两灯照常亮着。注意：关掉墙壁开关后，开关前相线仍可能带电，更换灯具前必须切断支路电源并确认无电。",
+      "camera": {
+        "mode": "focus",
+        "targetIds": ["wall-switch-1", "wall-switch-2", "wall-switch-3", "luminaire-wall-lamp", "luminaire-led-bulb", "luminaire-chandelier"],
+        "pad": 175,
+        "zoomEndMultiplier": 1.0
+      },
+      "highlightStyle": "spotlight",
+      "highlightIds": ["wall-switch-1", "wall-switch-2", "wall-switch-3", "luminaire-wall-lamp", "luminaire-led-bulb", "luminaire-chandelier"],
+      "wirePaths": [
+        {
+          "points": [[2236, 610], [2236, 770], [2280, 770]],
+          "color": "#ff6b6b",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 1.0]
+        },
+        {
+          "points": [[2375, 770], [2395, 770]],
+          "color": "#ff6b6b",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 1.0]
+        },
+        {
+          "points": [[2490, 770], [2528, 770], [2528, 645]],
+          "color": "#60a5fa",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 1.0]
+        },
+        {
+          "points": [[2236, 770], [2236, 930], [2280, 930]],
+          "color": "#ff6b6b",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 1.0]
+        },
+        {
+          "points": [[2375, 930], [2398, 930]],
+          "color": "#ff6b6b",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 0.34]
+        },
+        {
+          "points": [[2476, 930], [2528, 930], [2528, 770]],
+          "color": "#60a5fa",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 0.34]
+        },
+        {
+          "points": [[2236, 930], [2236, 1050], [2280, 1050]],
+          "color": "#ff6b6b",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 1.0]
+        },
+        {
+          "points": [[2375, 1050], [2409, 1050], [2409, 1110]],
+          "color": "#ff6b6b",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 1.0]
+        },
+        {
+          "points": [[2445, 1110], [2445, 1076], [2528, 1076], [2528, 930]],
+          "color": "#60a5fa",
+          "mode": "pulse",
+          "width": 7,
+          "activeRange": [0.0, 1.0]
+        }
+      ],
+      "lampGlows": [
+        { "center": [2442, 740], "radius": 68, "color": "#fde047", "phase": 0.0, "activeRange": [0.0, 1.0] },
+        { "center": [2435, 900], "radius": 64, "color": "#fef08a", "phase": 1.8, "activeRange": [0.0, 0.34] },
+        { "center": [2430, 1185], "radius": 88, "color": "#fde047", "phase": 3.4, "activeRange": [0.0, 1.0] }
+      ],
+      "stateEvents": [
+        {
+          "type": "switchOff",
+          "rect": [2280, 888, 2375, 982],
+          "label": "开关断开",
+          "range": [0.34, 1.0]
+        },
+        {
+          "type": "dimRect",
+          "rect": [2392, 822, 2480, 968],
+          "rx": 28,
+          "opacity": 0.72,
+          "label": "熄灭",
+          "color": "#cbd5e1",
+          "range": [0.34, 1.0]
+        }
+      ],
+      "annotations": [
+        { "anchor": [2260, 770], "labelPos": [2005, 705], "text": "相线先接开关", "color": "#f87171", "activeRange": [0.06, 0.34] },
+        { "anchor": [2255, 930], "labelPos": [1995, 930], "text": "开关前相线仍可能带电", "color": "#fbbf24", "activeRange": [0.36, 1.0] }
+      ],
+      "dimOpacity": 0.44,
+      "minimap": false,
+      "callout": {
+        "position": "left",
+        "badge": "照明与检修安全",
+        "title": "!!相线先接开关!!，灯具并联",
+        "bullets": [
+          "开关断开：该灯熄灭，==其余两灯照常工作==",
+          "开关前相线仍可能带电，检修前!!断电源并验电!!"
+        ],
+        "formula": "相线（L）→ 开关 → 灯具 → 中性线（N）",
+        "accent": "#ef4444"
+      }
+    },
+    {
+      "id": "c07_question",
+      "kind": "question",
+      "chapter": "课堂思考与安全原则",
+      "narration": "最后留一道思考题：装了保护接地和漏电保护器，就绝对不会触电吗？先想一想。答案并不是！若同时接触相线和中性线发生双线触电，未产生足够剩余电流时，漏保可能不动作。请牢记：不接触低压带电体，不靠近高压带电体。",
+      "padEndSec": 0.65,
+      "camera": {
+        "mode": "full",
+        "zoomEndMultiplier": 1.0
+      },
+      "cardData": {
+        "kicker": "课堂思考 · 安全用电原则",
+        "title": "装了==保护接地==和==漏电保护器==，就绝对不会发生触电事故吗？",
+        "subtitle": "发生双线触电时若未产生足够剩余电流，漏电保护器可能不动作；保护装置不能替代规范操作。",
+        "answer": "安全原则：!!不接触低压带电体，不靠近高压带电体!!",
+        "revealRatio": 0.38
+      }
+    }
+  ]
+}
