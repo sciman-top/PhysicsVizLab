@@ -32,6 +32,15 @@ import bmesh
 import bpy
 from mathutils import Euler, Vector
 
+import sys
+from pathlib import Path as _Path
+
+_SCRIPT_DIR = _Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+
+from pbr_materials import create_principled_material, load_physical_materials_registry  # noqa: E402
+
 
 ROOT = Path(__file__).resolve().parents[2]
 CANDIDATE_DIR = ROOT / "assets" / "models" / "rheostat"
@@ -826,6 +835,10 @@ def create_model() -> dict:
     iron_mr_img = make_cast_iron_mr_image(256)
     nameplate_img = make_nameplate_image()
 
+    # Physical params from the shared registry (ADR-053 migration; 2026-12-14).
+    # Texture-carrier materials (ceramic glaze AO, cast-iron MR, nameplate) keep
+    # their custom make_material wiring and are registered as follow-up work.
+    _reg = load_physical_materials_registry()
     ceramic_mat = make_material(
         "Ceramic_Glaze_PBR",
         (0.96, 0.96, 0.95, 1.0),
@@ -834,18 +847,14 @@ def create_model() -> dict:
         albedo_image=ceramic_img,
         mr_image=ceramic_orm_img,
     )
-    wire_mat = make_material(
-        "Resistance_Wire_Enamel",
-        (0.010, 0.010, 0.010, 1.0),
-        metallic=0.0,
-        roughness=0.62,
-    )
-    scratch_mat = make_material(
-        "Contact_Scratch_Bright",
-        (0.88, 0.90, 0.94, 1.0),
-        metallic=0.92,
-        roughness=0.16,
-    )
+    # Enamelled resistance wire: registry nichrome physics under a declared
+    # near-black enamel coat (the classroom apparatus look is enamelled wire;
+    # the red effective-segment highlight stays a Three.js-side teaching code).
+    wire_mat = create_principled_material(bpy, "nichrome", blender_name="Resistance_Wire_Enamel", registry=_reg)
+    _wire_bsdf = next(n for n in wire_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    _wire_bsdf.inputs["Base Color"].default_value = (0.010, 0.010, 0.010, 1.0)
+    wire_mat["pvl_teaching_base_color_linear"] = "enamel-black"
+    scratch_mat = create_principled_material(bpy, "steel-rod", blender_name="Contact_Scratch_Bright", registry=_reg)
     cast_iron_mat = make_material(
         "Cast_Iron_Painted",
         (0.06, 0.072, 0.095, 1.0),
@@ -853,30 +862,10 @@ def create_model() -> dict:
         roughness=0.40,
         mr_image=iron_mr_img,
     )
-    chrome_rod_mat = make_material(
-        "Chrome_Conducting_Rod",
-        (0.90, 0.92, 0.94, 1.0),
-        metallic=0.98,
-        roughness=0.14,
-    )
-    chrome_hw_mat = make_material(
-        "Chrome_Hardware",
-        (0.85, 0.87, 0.90, 1.0),
-        metallic=0.95,
-        roughness=0.14,
-    )
-    brass_mat = make_material(
-        "Brass_Terminal",
-        (0.84, 0.65, 0.22, 1.0),
-        metallic=0.93,
-        roughness=0.20,
-    )
-    knob_mat = make_material(
-        "Bakelite_Black",
-        (0.035, 0.04, 0.05, 1.0),
-        metallic=0.05,
-        roughness=0.32,
-    )
+    chrome_rod_mat = create_principled_material(bpy, "steel-rod", blender_name="Chrome_Conducting_Rod", registry=_reg)
+    chrome_hw_mat = create_principled_material(bpy, "steel-rod", blender_name="Chrome_Hardware", registry=_reg)
+    brass_mat = create_principled_material(bpy, "brass", blender_name="Brass_Terminal", registry=_reg)
+    knob_mat = create_principled_material(bpy, "bakelite", blender_name="Bakelite_Black", registry=_reg)
     plaque_mat = make_material(
         "Nameplate_Aluminum",
         (1.0, 1.0, 1.0, 1.0),
@@ -884,12 +873,7 @@ def create_model() -> dict:
         roughness=0.28,
         albedo_image=nameplate_img,
     )
-    bronze_mat = make_material(
-        "Phosphor_Bronze_Wiper",
-        (0.86, 0.56, 0.26, 1.0),
-        metallic=0.92,
-        roughness=0.20,
-    )
+    bronze_mat = create_principled_material(bpy, "copper", blender_name="Phosphor_Bronze_Wiper", registry=_reg)
 
     # 1. Hollow glazed ceramic tube
     ceramic = create_hollow_cylinder_x(
