@@ -21,11 +21,12 @@ of the font software; both families are distributed without a Reserved Font Name
 that this tool would need to honour, and the OFL text is retained in
 `THIRD_PARTY_NOTICES.md`. See docs/07.
 
-Usage:
-    python tools/fonts/build-subset.py            # regenerate
-    python tools/fonts/build-subset.py --check    # fail if stale
+Usage (uv-locked env, provisioned by `uv sync --project tools/fonts`):
+    pnpm fonts:build                # regenerate
+    pnpm fonts:check                # fail if stale
 
-Dependencies: `fontTools` with woff2 support (`pip install fonttools brotli`).
+Dependencies: pinned in `tools/fonts/pyproject.toml` — `fontTools` with woff2
+support (`brotli`).
 """
 
 from __future__ import annotations

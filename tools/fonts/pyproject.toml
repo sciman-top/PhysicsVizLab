@@ -1,0 +1,21 @@
+# Locked Python environment for the canvas font subsetting gate
+# (`build-subset.py`, driven by `pnpm fonts:build` / `pnpm fonts:check`).
+#
+#   uv run --project tools/fonts python tools/fonts/build-subset.py [--check]
+#
+# Top-level pins are the versions proven on the author machine on 2026-12-16
+# (Python 3.11, Windows x64); transitive versions live in `uv.lock`. This is a
+# production-time tool set only: nothing here ships inside a lesson.
+#
+# `fontTools` provides the subset/merge machinery; `brotli` is its WOFF2
+# encoder — without it fontTools falls back to uncompressed output and the
+# `fonts:check` hashes would not match the committed subsets.
+[project]
+name = "pvl-font-tools"
+version = "0.1.0"
+description = "Locked Python environment for PhysicsVizLab canvas font subsetting (production-time only, never shipped)."
+requires-python = ">=3.11"
+dependencies = [
+  "fonttools==4.68.0",
+  "brotli==1.2.1",
+]

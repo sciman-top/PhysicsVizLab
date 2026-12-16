@@ -16,7 +16,8 @@
     "tools/models/validate-models.mjs",
     "tools/rebuild-integrity-manifest.mjs",
     "tools/scaffold-scene.mjs",
-    "tools/vite/scenes-virtual-plugin.mjs"
+    "tools/vite/scenes-virtual-plugin.mjs",
+    "tools/video/render-video.mjs"
   ],
   "project": [
     "src/**/*.{ts,tsx}",
@@ -26,6 +27,11 @@
   "ignoreDependencies": [
     "@fontsource-variable/inter",
     "@fontsource/noto-sans-sc"
+  ],
+  "ignoreBinaries": [
+    "uv",
+    "ffmpeg",
+    "ffprobe"
   ],
   "ignoreIssues": {
     "src/scenes/*Lesson.tsx": ["exports"]
