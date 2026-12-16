@@ -45,7 +45,7 @@ corepack pnpm verify:attribution    # 断网 file:// 隐藏角标后的全课 10
 corepack pnpm test:e2e              # 运行 Playwright 浏览器与 file:// 离线合集端到端测试
 ```
 
-环境要求：Node ≥ 22.18；Python 3.12（`PIL`、`fontTools`、`brotli`，用于铭牌与字体子集重建）；3D 资产重建模需 Blender 4.5 LTS。
+环境要求（双机维护：Git 只同步代码与锁文件，工具实体不随行，每台机器按下述对齐）：Node ≥ 22.18；Python 3.12（`PIL`、`fontTools`、`brotli`，用于铭牌与字体子集重建）；Blender 走仓库 `.tools/blender/` 便携版（gitignored，`tools/blender/resolve-blender.mjs` 按 `BLENDER_BIN` → `.tools/blender/` → PATH 解析），**补丁版本须对齐 `docs/09` 证据链基线（当前 4.5.9 LTS），两台不得各用各的**；video 线需本机 `ffmpeg`（含 libx264）与 `uv`（`uv sync --project tools/video`）；diagrams 线外部五件套（Upscayl、Inkscape 1.4.4、pngquant、Tesseract 5.5、ImageMagick 7.1.2）缺失时会**静默跳过**对应审计步骤，发布前须按 `tools/diagrams/README.md` 核对。
 
 ## 目录结构
 
