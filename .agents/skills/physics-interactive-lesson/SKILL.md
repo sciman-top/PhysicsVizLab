@@ -16,7 +16,7 @@ description: >-
 - [物理与视觉经验教训清单](./references/physics-pitfalls.md)：高频仿真、渲染与运动学红线；
 - [教学分镜前置卡](./references/pedagogical-shot-brief.md)：新课开工前 5 分钟锁定的立项模板（配合 `corepack pnpm scaffold:scene` 一键生成骨架）；
 - [分学科科学求解基准与 PhET 迷思对照库](./references/subject-solvers-and-misconceptions.md)：三层模型声明与电/光/力/热高频迷思及求解基准；
-- [视觉阶梯、镜头节奏与真实动作手感规范](./references/visual-ladder-and-motion.md)：5 阶 Visual Ladder、缓动/二阶阻尼手感与视觉自检闭环；
+- [视觉阶梯、镜头节奏与真实动作手感规范](./references/visual-ladder-and-motion.md)：5 阶 Visual Ladder、缓动/二阶阻尼手感、Mayer 十二原则对照与视觉自检闭环；
 - 涉及 Blender 4.2+/4.5 LTS 参数化建模或 `assets/library/lab_kit.blend` 复用时，协同加载仓内技能 `.agents/skills/blender-physics-studio/SKILL.md`。
 
 ---

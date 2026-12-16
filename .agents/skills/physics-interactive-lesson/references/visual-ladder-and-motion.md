@@ -68,3 +68,29 @@
 4. **公开规范页取值参考（2026-12-14 核对可达）**：[Atlassian Design: Motion](https://atlassian.design/foundations/motion) 所述时长 50–700ms，以 150/100/200/250ms 为主；[Fluent 2: Motion](https://fluent2.microsoft.design/motion) 指出时长取决于元素大小与位移距离，linear 即恒速；[Adobe Spectrum: Motion](https://spectrum.adobe.com/page/motion/) 含 reduced-motion 条款。
 5. **规格单源 + 取值来源标注**：借鉴 `joonsp/threejs-skills` 的 `science-visualiser` 技能（MIT，2026-12-14 核实）：“Physics drives the animation; nothing is hand-keyed.” 与 “One spec file is the source of truth”（`specs/<device>.json` 含取值、provenance、零件、几何）。动效取值与出处写进可核对的单源，不散落硬编码。
 6. **PhET think-aloud 访谈**：[PhET 研究页](https://phet.colorado.edu/en/research)原文：“think-aloud style interviews with individual students are done with each simulation”，同页另有 “real equipment” 与 “hands-on labs that simulations do not address” 字样。仅陈述页面做法，不据此外推学习效果结论。
+
+---
+
+## 六、Mayer 多媒体学习十二原则对照清单（2026-12-16 增补）
+
+按 Richard E. Mayer 认知多媒体学习理论（CTML，[2002 原文](https://www.jsu.edu/online/faculty/MULTIMEDIA%20LEARNING%20by%20Richard%20E.%20Mayer.pdf)；近期综述见 [Mayer 2021 教学视频设计原则](https://www.sciencedirect.com/science/article/abs/pii/S2211368121000231) 与 [Springer 2024 综述](https://link.springer.com/article/10.1007/s10648-023-09842-1)）逐条对照本仓既有实践，形成分镜与单课定稿自检清单。研究结论来自实验室与课堂文献，本清单是本仓的应用约定，不宣称对每一课自动成立。
+
+**A. 降低外在负荷（删减与组织）**
+1. **一致性（Coherence）**：画面只保留服务“本镜头要观众看懂什么”的元素，装饰性动效与无关故事默认为零（对齐 docs/03“动画叙事策略”与第一节第 5 阶认知停顿）；
+2. **信号化（Signaling）**：当前因果链用降噪分层、矢量箭头与同色公式映射锁定视线（第一节第 3–4 阶），颜色保持非唯一编码；
+3. **冗余（Redundancy）**：画面文字与旁白不逐字重复——文字只放必须精确复用的量与结论，解释交给语音或按需弹窗（tools/video 旁白线同理）；
+4. **空间邻近（Spatial Contiguity）**：读数/标注与被指对象就近布局，关键边界就近提示（对齐 docs/03 字号底线与“影响解读的关键边界就近提示”原则）；
+5. **时间邻近（Temporal Contiguity）**：旁白/字幕与对应画面状态同步出现，不先讲完全部再演示（player V3 `stateEvents` / `revealRatio` 即此机制的既有实现）。
+
+**B. 管理必要负荷（适配认知容量）**
+6. **分段（Segmenting）**：一个镜头一个核心解释任务；步进讲解用 `==关键词==` 卡片逐条显现，交互动画允许暂停按步推进（第一节第 5 阶）；
+7. **预训练（Pretraining）**：结构与部件认知先于动态过程（如变阻器模式序列“结构/组装”在前、电流路径在后）；
+8. **模态（Modality）**：解释优先“语音 + 动画”通道，长句不上画面，文字作为兜底与精确复用通道。
+
+**C. 促进生成加工（深化理解）**
+9. **个性化（Personalization）**：旁白用对话式短句而非书面语（tools/video 旁白文案口径）；
+10. **声音（Voice）**：标准、清晰、语速适中的统一人声（TTS `Leda` / `Xiaoxiao` 选型既有），不追求夸张表演腔；
+11. **图像（Image）**：镜头主体保持器材与物理过程本体，不引入与内容无关的卡通形象；
+12. **具身（Embodiment）**：优先让学生“动手”——画布直接操纵、临界点磁吸、POE 先猜后揭晓（见 [subject-solvers-and-misconceptions.md](./subject-solvers-and-misconceptions.md) 第二节第 5 条）。
+
+**自检用法**：新镜头/新单课定稿前过一遍 12 条；有违反时改分镜，或写明保留理由（如预训练与直观性冲突时的取舍），不设自动门禁。
