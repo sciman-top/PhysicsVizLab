@@ -52,7 +52,7 @@ function parseArgs(argv) {
 }
 
 function renderShotViaPipe(page, shotIndex, shot, fps, outMp4, keyframePng, opts) {
-  return new Promise(async (resolve, reject) => {
+  return new Promise((resolve, reject) => {
     fs.mkdirSync(path.dirname(outMp4), { recursive: true });
     fs.mkdirSync(path.dirname(keyframePng), { recursive: true });
     const tmpMp4 = `${outMp4}.tmp.mp4`;
@@ -111,31 +111,33 @@ function renderShotViaPipe(page, shotIndex, shot, fps, outMp4, keyframePng, opts
         fs.renameSync(tmpMp4, outMp4);
         resolve();
       } else {
-        try { fs.rmSync(tmpMp4, { force: true }); } catch {}
+        try { fs.rmSync(tmpMp4, { force: true }); } catch { /* cleanup is best-effort */ }
         reject(new Error(`ffmpeg exited ${code} on ${shot.id}:\n${stderrBuf.slice(-800)}`));
       }
     });
 
-    const keyFrameIdx = Math.min(shot.durationFrames - 1, Math.max(0, Math.floor(shot.durationFrames * 0.62)));
-    try {
-      for (let f = 0; f < shot.durationFrames; f++) {
-        await page.evaluate(({ idx, frame }) => window.setShotFrame(idx, frame), { idx: shotIndex, frame: f });
-        if (f === keyFrameIdx) {
-          const kfBuf = await page.screenshot({ type: "png" });
-          fs.writeFileSync(keyframePng, kfBuf);
+    (async () => {
+      const keyFrameIdx = Math.min(shot.durationFrames - 1, Math.max(0, Math.floor(shot.durationFrames * 0.62)));
+      try {
+        for (let f = 0; f < shot.durationFrames; f++) {
+          await page.evaluate(({ idx, frame }) => window.setShotFrame(idx, frame), { idx: shotIndex, frame: f });
+          if (f === keyFrameIdx) {
+            const kfBuf = await page.screenshot({ type: "png" });
+            fs.writeFileSync(keyframePng, kfBuf);
+          }
+          const buf = isJpeg
+            ? await page.screenshot({ type: "jpeg", quality: opts.jpegQuality })
+            : await page.screenshot({ type: "png" });
+          if (!ff.stdin.write(buf)) {
+            await new Promise((r) => ff.stdin.once("drain", r));
+          }
         }
-        const buf = isJpeg
-          ? await page.screenshot({ type: "jpeg", quality: opts.jpegQuality })
-          : await page.screenshot({ type: "png" });
-        if (!ff.stdin.write(buf)) {
-          await new Promise((r) => ff.stdin.once("drain", r));
-        }
+        ff.stdin.end();
+      } catch (err) {
+        ff.kill("SIGKILL");
+        reject(err);
       }
-      ff.stdin.end();
-    } catch (err) {
-      ff.kill("SIGKILL");
-      reject(err);
-    }
+    })();
   });
 }
 

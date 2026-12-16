@@ -14,6 +14,12 @@
   "engines": {
     "node": ">=22.18"
   },
+  "knip": {
+    "ignoreBinaries": [
+      "ffmpeg",
+      "ffprobe"
+    ]
+  },
   "scripts": {
     "dev": "vite",
     "preview": "vite preview --host 127.0.0.1 --strictPort",
@@ -40,7 +46,8 @@
     "verify:integrity": "node tools/rebuild-integrity-manifest.mjs --check",
     "fonts:build": "python tools/fonts/build-subset.py",
     "fonts:check": "python tools/fonts/build-subset.py --check",
-    "docs:review:electricity": "node tools/docs/capture-electricity-review.mjs"
+    "docs:review:electricity": "node tools/docs/capture-electricity-review.mjs",
+    "video:render": "node tools/video/render-video.mjs"
   },
   "dependencies": {
     "react": "19.3.1",
