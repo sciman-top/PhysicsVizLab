@@ -3,14 +3,24 @@
   "scope": [
     "references"
   ],
-  "generatedAt": "2026-12-14T13:41:56.604Z",
+  "generatedAt": "2026-12-17T08:43:12.680Z",
   "note": "Read-only user reference material only. Project sources and generated media are protected by Git, not by this manifest; see docs/07.",
-  "numberFilesExcludingManifest": 50,
+  "numberFilesExcludingManifest": 52,
   "files": [
     {
       "file": "references/legacy/变阻器-滑动变阻器教学动画-最终正式版.html",
       "bytes": 815664,
       "sha256": "9d2667975cf58129db594dc2091ef43bee1b336c427801b9e306425625672cd7"
+    },
+    {
+      "file": "references/legacy/图片1 - 副本.jpg",
+      "bytes": 347487,
+      "sha256": "0f7ef6adbae0d56323c19a3004bb59c931b40d7fb7f45c81f8541f9be8935707"
+    },
+    {
+      "file": "references/legacy/图片1.jpg",
+      "bytes": 126225,
+      "sha256": "fdc8f8eb5613d605dcee73ed13373d54549292b14af70dcb4f9265e092e1666d"
     },
     {
       "file": "references/legacy/家庭电路教学示意图_2K.png",
