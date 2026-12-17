@@ -22,18 +22,23 @@ from typing import Any
 
 
 def resolve_gemini_api_key() -> str:
-    """Safely read GEMINI_API_KEY from process env, falling back to Windows User env."""
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if key:
-        return key
+    """Safely read PHYSICSVIZLAB_GEMINI_API_KEY (or fallback GEMINI_API_KEY) from process or Windows User env."""
+    for env_name in ("PHYSICSVIZLAB_GEMINI_API_KEY", "GEMINI_API_KEY"):
+        key = os.environ.get(env_name, "").strip()
+        if key:
+            return key
     if platform.system() == "Windows":
         try:
             import winreg
 
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Environment") as reg:
-                val, _ = winreg.QueryValueEx(reg, "GEMINI_API_KEY")
-                if isinstance(val, str) and val.strip():
-                    return val.strip()
+                for env_name in ("PHYSICSVIZLAB_GEMINI_API_KEY", "GEMINI_API_KEY"):
+                    try:
+                        val, _ = winreg.QueryValueEx(reg, env_name)
+                        if isinstance(val, str) and val.strip():
+                            return val.strip()
+                    except OSError:
+                        continue
         except OSError:
             pass
     return ""
@@ -97,7 +102,7 @@ class GeminiTTSProvider:
     def __init__(self, api_version: str = "v1beta") -> None:
         api_key = resolve_gemini_api_key()
         if not api_key:
-            raise RuntimeError("GEMINI_API_KEY is not set in Process or Windows User environment.")
+            raise RuntimeError("PHYSICSVIZLAB_GEMINI_API_KEY (or GEMINI_API_KEY) is not set in Process or Windows User environment.")
         from google import genai
 
         self._client = genai.Client(api_key=api_key, http_options={"api_version": api_version})
