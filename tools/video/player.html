@@ -175,12 +175,85 @@
     opacity: 0;
     pointer-events: none;
   }
-  #callout.pos-top-left { top: 8%; left: 2.4%; }
-  #callout.pos-top-right { top: 8%; right: 2.4%; }
-  #callout.pos-bottom-left { bottom: 13.5%; left: 2.4%; }
-  #callout.pos-bottom-right { bottom: 13.5%; right: 2.4%; }
-  #callout.pos-left { top: 22%; left: 2.4%; }
-  #callout.pos-right { top: 22%; right: 2.4%; }
+  #callout.pos-top-left { top: 7.8%; left: 2.2%; }
+  #callout.pos-top-right { top: 7.8%; right: 2.2%; }
+  #callout.pos-bottom-left { bottom: 14.4%; left: 2.2%; }
+  #callout.pos-bottom-right { bottom: 14.4%; right: 2.2%; }
+  #callout.pos-left { top: 20%; left: 2.2%; }
+  #callout.pos-right { top: 20%; right: 2.2%; }
+
+  /* Reusable 2D Physics Principle Overlay Panel (e.g., RCBO residual current diagram) */
+  #principle-panel {
+    position: absolute;
+    width: 35.5%;
+    padding: 0.95% 1.15%;
+    border-radius: 14px;
+    background: linear-gradient(155deg, rgba(10, 17, 34, 0.95) 0%, rgba(7, 12, 24, 0.92) 100%);
+    border: 1px solid rgba(56, 189, 248, 0.36);
+    box-shadow: 0 18px 42px rgba(2, 6, 23, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    z-index: 26;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #principle-panel.pos-bottom-right { bottom: 14.4%; right: 2.2%; }
+  #principle-panel.pos-top-right { top: 7.8%; right: 2.2%; }
+  #principle-panel.pos-bottom-left { bottom: 14.4%; left: 2.2%; }
+  .pp-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .pp-title {
+    font-size: clamp(13px, 1.08vw, 24px);
+    font-weight: 800;
+    color: #f8fafc;
+    letter-spacing: 0.02em;
+  }
+  .pp-stage-pill {
+    font-size: clamp(11px, 0.88vw, 19px);
+    font-weight: 800;
+    padding: 2px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .pp-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .pp-steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .pp-step {
+    text-align: center;
+    font-size: clamp(10px, 0.78vw, 16px);
+    font-weight: 700;
+    padding: 3px 4px;
+    border-radius: 6px;
+    background: rgba(30, 41, 59, 0.72);
+    color: #94a3b8;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+  }
+  .pp-step.active {
+    color: #ffffff;
+    border-color: rgba(56, 189, 248, 0.65);
+    background: rgba(56, 189, 248, 0.24);
+  }
+  .pp-step.warn {
+    color: #fef08a;
+    border-color: rgba(249, 115, 22, 0.75);
+    background: rgba(249, 115, 22, 0.28);
+  }
+  .pp-step.trip {
+    color: #dcfce7;
+    border-color: rgba(34, 197, 94, 0.8);
+    background: rgba(22, 163, 74, 0.34);
+  }
 
   .callout-badge {
     display: inline-block;
@@ -412,6 +485,7 @@
 
   <div id="editorial-layer"></div>
   <div id="callout"></div>
+  <div id="principle-panel"></div>
 
   <div id="minimap">
     <img id="minimap-img" alt="全景定位" />
@@ -461,6 +535,7 @@
   const annotationLayer = document.getElementById("annotation-layer");
   const editorialLayer = document.getElementById("editorial-layer");
   const calloutEl = document.getElementById("callout");
+  const principlePanelEl = document.getElementById("principle-panel");
   const subtitleEl = document.getElementById("subtitle-text");
   const progressFill = document.getElementById("progress-fill");
 
@@ -636,10 +711,24 @@
     const progress = Math.max(0, Math.min(1, localSec / Math.max(0.01, totalDur)));
 
     for (const ev of events) {
-      const f = rangeFactor(progress, ev.range || [0, 1], 0.035) * easeOutCubic(enterT);
+      const fadeSpan = typeof ev.fade === "number" ? ev.fade : 0.035;
+      const f = rangeFactor(progress, ev.range || [0, 1], fadeSpan) * easeOutCubic(enterT);
       if (f <= 0.01) continue;
 
-      if (ev.type === "dimRect") {
+      if (ev.type === "imagePatch") {
+        const href = ev.dataUri || ev.assetUrl || ev.src;
+        if (!href) continue;
+        const [x1, y1, x2, y2] = ev.rect;
+        const im = document.createElementNS(SVG_NS, "image");
+        im.setAttribute("x", String(x1));
+        im.setAttribute("y", String(y1));
+        im.setAttribute("width", String(x2 - x1));
+        im.setAttribute("height", String(y2 - y1));
+        im.setAttribute("preserveAspectRatio", "none");
+        im.setAttribute("href", href);
+        im.setAttribute("opacity", easeOutCubic(f).toFixed(3));
+        stateLayer.appendChild(im);
+      } else if (ev.type === "dimRect") {
         const [x1, y1, x2, y2] = ev.rect;
         const r = document.createElementNS(SVG_NS, "rect");
         r.setAttribute("x", x1);
@@ -764,7 +853,128 @@
     }
   }
 
-  function renderHighlights(shot, localSec, totalDur, enterT) {
+  function renderPrincipleOverlay(overlay, localSec, totalDur, enterT) {
+    if (!overlay || overlay.type !== "rcboPrinciple") {
+      principlePanelEl.style.opacity = "0";
+      return;
+    }
+    const posClass = "pos-" + (overlay.position || "bottom-right");
+    if (!principlePanelEl.classList.contains(posClass)) {
+      principlePanelEl.className = posClass;
+    }
+    const progress = Math.max(0, Math.min(1, localSec / Math.max(0.01, totalDur)));
+    const e = easeOutCubic(enterT);
+    principlePanelEl.style.opacity = e.toFixed(3);
+    principlePanelEl.style.transform = `translate3d(0, ${((1 - e) * 12).toFixed(1)}px, 0)`;
+
+    // 4 clear pedagogical phases synchronized to narration
+    let stage = 0;
+    if (progress >= 0.78) stage = 3;
+    else if (progress >= 0.54) stage = 2;
+    else if (progress >= 0.28) stage = 1;
+
+    const pillMeta = [
+      { text: "① 正常供电：I相 = I中", bg: "rgba(34,197,94,0.22)", fg: "#86efac", bd: "rgba(34,197,94,0.55)" },
+      { text: "② 发生漏电：部分电流入地", bg: "rgba(250,204,21,0.22)", fg: "#fde047", bd: "rgba(250,204,21,0.55)" },
+      { text: "③ 剩余电流达动作条件", bg: "rgba(249,115,22,0.28)", fg: "#fdba74", bd: "rgba(249,115,22,0.75)" },
+      { text: "④ 迅速跳闸切断电路", bg: "rgba(34,197,94,0.28)", fg: "#bbf7d0", bd: "rgba(34,197,94,0.8)" },
+    ][stage];
+
+    const isTripped = stage === 3;
+    const isFault = stage === 1 || stage === 2;
+    const isDetect = stage === 2;
+    const osc = (localSec * 52) % 36;
+    const pulseAlpha = (0.55 + 0.45 * Math.sin(localSec * Math.PI * 4.5)).toFixed(2);
+    const contactRot = isTripped ? -28 : 0;
+    const coreStroke = isDetect ? "#f97316" : isTripped ? "#22c55e" : "#38bdf8";
+    const deltaText = stage === 0 ? "ΔI = 0（平衡）" : stage === 1 ? "I中 < I相（失衡）" : stage === 2 ? "ΔI ≥ IΔn（触发）" : "已切断电源";
+    const deltaColor = stage === 0 ? "#86efac" : stage === 1 ? "#fde047" : stage === 2 ? "#fb923c" : "#4ade80";
+
+    principlePanelEl.innerHTML = `
+      <div class="pp-header">
+        <span class="pp-title">漏电保护 2D 工作原理示意</span>
+        <span class="pp-stage-pill" style="background:${pillMeta.bg};color:${pillMeta.fg};border:1px solid ${pillMeta.bd}">${pillMeta.text}</span>
+      </div>
+      <svg class="pp-svg" viewBox="0 0 540 235" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="2" width="536" height="231" rx="10" fill="rgba(2,6,23,0.68)" stroke="rgba(148,163,184,0.18)" />
+        <!-- Source labels -->
+        <text x="16" y="54" fill="#f87171" font-size="15" font-weight="800">相线 L</text>
+        <text x="16" y="138" fill="#60a5fa" font-size="15" font-weight="800">中性线 N</text>
+
+        <!-- Supply wires (always live up to breaker contacts) -->
+        <line x1="72" y1="48" x2="112" y2="48" stroke="#ef4444" stroke-width="5" stroke-linecap="round" />
+        <line x1="72" y1="132" x2="112" y2="132" stroke="#3b82f6" stroke-width="5" stroke-linecap="round" />
+
+        <!-- Mechanical breaker contacts (open on stage 3) -->
+        <circle cx="112" cy="48" r="4.5" fill="#f8fafc" />
+        <circle cx="112" cy="132" r="4.5" fill="#f8fafc" />
+        <g transform="rotate(${contactRot} 112 48)">
+          <line x1="112" y1="48" x2="154" y2="48" stroke="#f8fafc" stroke-width="4.5" stroke-linecap="round" />
+        </g>
+        <g transform="rotate(${contactRot} 112 132)">
+          <line x1="112" y1="132" x2="154" y2="132" stroke="#f8fafc" stroke-width="4.5" stroke-linecap="round" />
+        </g>
+        <line x1="133" y1="48" x2="133" y2="168" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3" />
+        <circle cx="154" cy="48" r="4.5" fill="#cbd5e1" />
+        <circle cx="154" cy="132" r="4.5" fill="#cbd5e1" />
+
+        <!-- Load-side L & N wires passing through zero-sequence CT core -->
+        <path d="M 154 48 L 418 48 L 418 70" fill="none" stroke="#ef4444" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="${isTripped ? 0.35 : 0.95}" />
+        <path d="M 418 112 L 418 132 L 154 132" fill="none" stroke="#3b82f6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="${isTripped ? 0.35 : 0.95}" />
+
+        ${!isTripped ? `
+          <!-- Current flow dashes: L outgoing -->
+          <path d="M 158 48 L 416 48" fill="none" stroke="#fecaca" stroke-width="3.5" stroke-dasharray="10 14" stroke-dashoffset="${(-osc).toFixed(1)}" />
+          <!-- Current flow dashes: N returning (weaker/sparser during leakage fault) -->
+          <path d="M 416 132 L 158 132" fill="none" stroke="#bfdbfe" stroke-width="${isFault ? 2.2 : 3.5}" stroke-dasharray="${isFault ? "5 20" : "10 14"}" stroke-dashoffset="${(-osc * (isFault ? 0.65 : 1.0)).toFixed(1)}" opacity="${isFault ? 0.72 : 1.0}" />
+          <text x="312" y="36" fill="#fca5a5" font-size="14" font-weight="800">I相 →</text>
+          <text x="312" y="152" fill="#93c5fd" font-size="14" font-weight="800">${isFault ? "← I中（减小）" : "← I中"}</text>
+        ` : `
+          <rect x="276" y="75" width="112" height="30" rx="7" fill="rgba(6, 28, 18, 0.92)" stroke="#4ade80" stroke-width="1.6" />
+          <text x="332" y="95" fill="#4ade80" font-size="13.5" font-weight="900" text-anchor="middle">触头已断开</text>
+        `}
+
+        <!-- Zero-sequence current transformer (toroid ring) -->
+        <ellipse cx="242" cy="90" rx="22" ry="60" fill="none" stroke="${coreStroke}" stroke-width="7" opacity="0.92" />
+        ${isDetect ? `<ellipse cx="242" cy="90" rx="29" ry="67" fill="none" stroke="#fb923c" stroke-width="2.5" stroke-dasharray="6 5" opacity="${pulseAlpha}" />` : ""}
+        <text x="242" y="168" fill="#cbd5e1" font-size="12.5" font-weight="700" text-anchor="middle">零序互感器</text>
+
+        <!-- Trip coil / detection unit -->
+        <line x1="242" y1="150" x2="242" y2="188" stroke="${coreStroke}" stroke-width="2.5" />
+        <line x1="242" y1="188" x2="178" y2="188" stroke="${coreStroke}" stroke-width="2.5" />
+        <rect x="86" y="170" width="94" height="36" rx="7" fill="${isDetect ? "rgba(249,115,22,0.30)" : isTripped ? "rgba(22,163,74,0.28)" : "rgba(30,41,59,0.9)"}" stroke="${coreStroke}" stroke-width="2" />
+        <text x="133" y="193" fill="#f8fafc" font-size="13.5" font-weight="800" text-anchor="middle">脱扣机构</text>
+
+        <!-- Delta-I readout badge -->
+        <rect x="260" y="174" width="144" height="30" rx="7" fill="rgba(15,23,42,0.92)" stroke="${deltaColor}" stroke-width="1.6" />
+        <text x="332" y="194" fill="${deltaColor}" font-size="13.5" font-weight="800" text-anchor="middle">${deltaText}</text>
+
+        <!-- Appliance box -->
+        <rect x="394" y="64" width="122" height="54" rx="9" fill="rgba(30,41,59,0.95)" stroke="${isFault ? "#f97316" : "#64748b"}" stroke-width="${isFault ? 2.5 : 2}" />
+        <text x="455" y="96" fill="#f8fafc" font-size="15.5" font-weight="800" text-anchor="middle">用电器</text>
+
+        <!-- PE / Earth leakage path -->
+        <line x1="455" y1="118" x2="455" y2="192" stroke="${isFault ? "#facc15" : "#475569"}" stroke-width="${isFault ? 4 : 2.5}" stroke-dasharray="${isFault ? "7 5" : "none"}" />
+        ${isFault ? `
+          <line x1="455" y1="118" x2="455" y2="192" stroke="#fb923c" stroke-width="3.5" stroke-dasharray="8 10" stroke-dashoffset="${(-osc).toFixed(1)}" />
+          <text x="470" y="160" fill="#fde047" font-size="13.5" font-weight="800">I漏 ↓</text>
+        ` : ""}
+        <!-- Ground symbol -->
+        <line x1="438" y1="194" x2="472" y2="194" stroke="#94a3b8" stroke-width="2.5" />
+        <line x1="444" y1="201" x2="466" y2="201" stroke="#94a3b8" stroke-width="2.2" />
+        <line x1="450" y1="208" x2="460" y2="208" stroke="#94a3b8" stroke-width="2" />
+        <text x="455" y="224" fill="#94a3b8" font-size="12" font-weight="700" text-anchor="middle">大地 / PE</text>
+      </svg>
+      <div class="pp-steps">
+        <div class="pp-step ${stage === 0 ? "active" : ""}">① 正常工作</div>
+        <div class="pp-step ${stage === 1 ? "warn" : ""}">② 发生漏电</div>
+        <div class="pp-step ${stage === 2 ? "warn" : ""}">③ 达动作条件</div>
+        <div class="pp-step ${stage === 3 ? "trip" : ""}">④ 跳闸切断</div>
+      </div>
+    `;
+  }
+
+  function renderHighlights(shot, localSec, totalDur, enterT, camRect) {
     maskCutouts.innerHTML = "";
     highlightLayer.innerHTML = "";
     wireLayer.innerHTML = "";
@@ -876,14 +1086,42 @@
       wireLayer.appendChild(glowLine);
     }
 
-    // Dynamic leader-line annotations (supports optional activeRange)
+    // Dynamic leader-line annotations with automatic subtitle & topbar safe-zone avoidance
+    const activeCam = camRect || shot.cameraRect || [0, 0, CANVAS_W, CANVAS_H];
+    const [camX1, camY1, camX2, camY2] = activeCam;
+    const camW = Math.max(1, camX2 - camX1);
+    const camH = Math.max(1, camY2 - camY1);
+    const safeMinY = camY1 + camH * 0.078;
+    const safeMaxY = camY1 + camH * 0.835; // keep strictly above bottom subtitle safe zone
+    const safeMinX = camX1 + camW * 0.015;
+    const safeMaxX = camX1 + camW * 0.985;
+
     for (const a of anns) {
       const [ax, ay] = a.anchor;
-      const [lx, ly] = a.labelPos;
+      let [lx, ly] = a.labelPos;
       const act = a.activeRange ? rangeFactor(progress, a.activeRange, 0.03) : easeOutCubic(Math.max(0, Math.min(1, (localSec - 0.5) / 0.45)));
       if (act <= 0.01) continue;
       const op = act.toFixed(3);
       const color = a.color || "#facc15";
+
+      const textStr = a.text || "";
+      // Measure approximate pill width in 2560-canvas units (ASCII chars narrower than CJK)
+      let visualUnits = 0;
+      for (const ch of textStr) visualUnits += ch.charCodeAt(0) > 127 ? 1.0 : 0.58;
+      const boxW = Math.max(130, Math.round(visualUnits * 24 + 36));
+      const boxH = 44;
+
+      let bx = lx >= ax ? lx : lx - boxW;
+      let by = ly - boxH / 2;
+
+      // Enforce viewport safe-zone bounds so annotations never overlap subtitles or clip off-screen
+      if (by + boxH > safeMaxY) by = safeMaxY - boxH;
+      if (by < safeMinY) by = safeMinY;
+      if (bx + boxW > safeMaxX) bx = safeMaxX - boxW;
+      if (bx < safeMinX) bx = safeMinX;
+
+      const clampedLy = by + boxH / 2;
+      const clampedLx = bx + boxW / 2 >= ax ? bx : bx + boxW;
 
       const dot = document.createElementNS(SVG_NS, "circle");
       dot.setAttribute("cx", ax);
@@ -896,19 +1134,13 @@
       const line = document.createElementNS(SVG_NS, "line");
       line.setAttribute("x1", ax);
       line.setAttribute("y1", ay);
-      line.setAttribute("x2", lx);
-      line.setAttribute("y2", ly);
+      line.setAttribute("x2", clampedLx);
+      line.setAttribute("y2", clampedLy);
       line.setAttribute("stroke", color);
       line.setAttribute("stroke-width", "3");
       line.setAttribute("stroke-dasharray", "8 6");
       line.setAttribute("opacity", op);
       annotationLayer.appendChild(line);
-
-      const textStr = a.text || "";
-      const boxW = Math.max(120, textStr.length * 24 + 34);
-      const boxH = 44;
-      const bx = lx >= ax ? lx : lx - boxW;
-      const by = ly - boxH / 2;
 
       const bg = document.createElementNS(SVG_NS, "rect");
       bg.setAttribute("x", bx);
@@ -916,7 +1148,7 @@
       bg.setAttribute("width", boxW);
       bg.setAttribute("height", boxH);
       bg.setAttribute("rx", "10");
-      bg.setAttribute("fill", "rgba(8, 13, 26, 0.90)");
+      bg.setAttribute("fill", "rgba(8, 13, 26, 0.92)");
       bg.setAttribute("stroke", color);
       bg.setAttribute("stroke-width", "2.5");
       bg.setAttribute("opacity", op);
@@ -1007,6 +1239,7 @@
     const isEditorial = renderEditorial(shot, localSec, totalDur);
     if (isEditorial) {
       calloutEl.style.opacity = "0";
+      principlePanelEl.style.opacity = "0";
       minimapEl.style.opacity = "0";
       dimLayer.setAttribute("opacity", "0");
       stateLayer.innerHTML = "";
@@ -1015,9 +1248,10 @@
       annotationLayer.innerHTML = "";
     } else {
       const enterT = Math.max(0, Math.min(1, (localSec - Math.min(0.32, transDur * 0.45)) / 0.42));
-      renderHighlights(shot, localSec, totalDur, enterT);
+      renderHighlights(shot, localSec, totalDur, enterT, camRect);
       renderStateEvents(shot, localSec, totalDur, enterT);
       renderCallout(shot.callout, localSec, totalDur, enterT);
+      renderPrincipleOverlay(shot.principleOverlay, localSec, totalDur, enterT);
 
       const isZoomed = (camRect[2] - camRect[0]) < CANVAS_W * 0.92;
       const showMini = shot.minimap !== false && isZoomed;
@@ -1061,6 +1295,7 @@
     const isEditorial = renderEditorial(shot, localSec, totalDur);
     if (isEditorial) {
       calloutEl.style.opacity = "0";
+      principlePanelEl.style.opacity = "0";
       minimapEl.style.opacity = "0";
       dimLayer.setAttribute("opacity", "0");
       stateLayer.innerHTML = "";
@@ -1068,9 +1303,10 @@
       wireLayer.innerHTML = "";
       annotationLayer.innerHTML = "";
     } else {
-      renderHighlights(shot, localSec, totalDur, 1.0);
+      renderHighlights(shot, localSec, totalDur, 1.0, cam);
       renderStateEvents(shot, localSec, totalDur, 1.0);
       renderCallout(shot.callout, localSec, totalDur, 1.0);
+      renderPrincipleOverlay(shot.principleOverlay, localSec, totalDur, 1.0);
       const isZoomed = (cam[2] - cam[0]) < CANVAS_W * 0.92;
       minimapEl.style.opacity = (shot.minimap !== false && isZoomed) ? "1" : "0";
       if (shot.callout && shot.callout.position === "bottom-right") {
@@ -1157,6 +1393,27 @@
       diagramImg.src = imageSrc;
     });
     minimapImg.src = imageSrc;
+    // Preload all local apparatus state patches so first rendered frame never flashes blank
+    const patchUrls = new Set();
+    for (const s of timelineData.shots || []) {
+      for (const ev of s.stateEvents || []) {
+        if (ev.type === "imagePatch") {
+          const u = ev.dataUri || ev.assetUrl || ev.src;
+          if (u) patchUrls.add(u);
+        }
+      }
+    }
+    await Promise.all(
+      Array.from(patchUrls).map(
+        (u) =>
+          new Promise((resolve) => {
+            const im = new Image();
+            im.onload = resolve;
+            im.onerror = resolve;
+            im.src = u;
+          })
+      )
+    );
     await document.fonts.ready;
 
     if (!isRenderMode) {

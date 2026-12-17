@@ -386,6 +386,16 @@ async def build_timeline(
                 }
             )
 
+        resolved_events: list[dict[str, Any]] = []
+        for ev in shot.get("stateEvents", []):
+            ev_copy = dict(ev)
+            if ev_copy.get("type") == "imagePatch" and ev_copy.get("src"):
+                asset_abs = (sb_dir / ev_copy["src"]).resolve()
+                ev_copy["assetPath"] = str(asset_abs)
+                if asset_abs.exists():
+                    ev_copy["assetHash"] = hashlib.sha256(asset_abs.read_bytes()).hexdigest()[:12]
+            resolved_events.append(ev_copy)
+
         shot_payload = {
             "id": sid,
             "kind": shot.get("kind", "diagram"),
@@ -405,7 +415,8 @@ async def build_timeline(
             "wirePaths": shot.get("wirePaths", []),
             "annotations": shot.get("annotations", []),
             "lampGlows": shot.get("lampGlows", []),
-            "stateEvents": shot.get("stateEvents", []),
+            "stateEvents": resolved_events,
+            "principleOverlay": shot.get("principleOverlay"),
             "dimOpacity": float(shot.get("dimOpacity", 0.46)),
             "minimap": bool(shot.get("minimap", True)),
             "callout": shot.get("callout"),
@@ -415,7 +426,7 @@ async def build_timeline(
         shot_payload["shotHash"] = sha256_str(
             json.dumps(
                 {
-                    "v": "3.0",
+                    "v": "4.0-bt709",
                     "id": sid,
                     "kind": shot_payload["kind"],
                     "chapter": shot["chapter"],
@@ -428,7 +439,8 @@ async def build_timeline(
                     "wirePaths": shot_payload["wirePaths"],
                     "annotations": shot_payload["annotations"],
                     "lampGlows": shot_payload["lampGlows"],
-                    "stateEvents": shot_payload["stateEvents"],
+                    "stateEvents": resolved_events,
+                    "principleOverlay": shot_payload["principleOverlay"],
                     "dimOpacity": shot_payload["dimOpacity"],
                     "minimap": shot_payload["minimap"],
                     "callout": shot_payload["callout"],

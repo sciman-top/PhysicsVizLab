@@ -12,8 +12,8 @@
     "model": "gemini-3.8-flash-tts",
     "voice": "Leda",
     "stylePrompt": "Speak in Mandarin Chinese warmly, naturally, and expressively like an experienced, approachable middle-school physics teacher in class, with lively curiosity on questions, gentle emphasis on key physics laws, and natural pauses. Strictly read ONLY the exact transcript word for word without adding any extra words, fillers, or trailing sentences",
-    "padStartSec": 0.20,
-    "padEndSec": 0.35
+    "padStartSec": 0.14,
+    "padEndSec": 0.24
   },
   "shots": [
     {
@@ -21,7 +21,7 @@
       "kind": "cover",
       "chapter": "课堂导入",
       "narration": "",
-      "silentDurationSec": 2.2,
+      "silentDurationSec": 1.6,
       "camera": {
         "mode": "full",
         "zoomEndMultiplier": 1.02
@@ -60,12 +60,12 @@
       "id": "c02_closed_loop",
       "kind": "diagram",
       "chapter": "进户三线与完整闭合工作回路",
-      "narration": "看左侧进户三线：红色相线对地约220伏；蓝色中性线正常对地接近0伏，但不能认为它一定不带电。记住：有电压不等于有电流！只有接通用电器，经相线进、中性线回，形成完整闭合回路，才有工作电流，电能表串联最前端计量总电能。",
+      "narration": "看左侧进户三线：红色相线俗称火线，蓝色中性线俗称零线，两者之间的电压约为220伏；中性线正常对地接近0伏，但不能认为它一定不带电。记住：有电压不等于有电流！只有接通用电器，经相线进、中性线回，形成完整闭合回路，才有工作电流，电能表串联在干路最前端计量总电能。",
       "stylePrompt": "Speak in Mandarin Chinese warmly, naturally, and expressively like an experienced middle-school physics teacher. Strictly read ONLY the exact transcript word for word without adding extra words, and clearly pronounce 闭合回路 (bì hé huí lù)",
       "camera": {
-        "mode": "focus",
-        "targetIds": ["meter-main", "breaker-main"],
-        "pad": 170,
+        "mode": "rect",
+        "rect": [0, 30, 1210, 710],
+        "pad": 12,
         "zoomEndMultiplier": 1.0
       },
       "highlightStyle": "spotlight",
@@ -97,8 +97,8 @@
         }
       ],
       "annotations": [
-        { "anchor": [235, 558], "labelPos": [235, 650], "text": "相线 L (约220V)", "color": "#f87171" },
-        { "anchor": [235, 594], "labelPos": [470, 695], "text": "中性线 N (正常接近0V)", "color": "#60a5fa" }
+        { "anchor": [235, 558], "labelPos": [48, 452], "text": "相线 L 与中性线 N 间约 220 V", "color": "#f87171" },
+        { "anchor": [235, 594], "labelPos": [505, 515], "text": "中性线 N（正常对地接近 0 V）", "color": "#60a5fa" }
       ],
       "dimOpacity": 0.44,
       "minimap": true,
@@ -107,9 +107,9 @@
         "badge": "闭合回路",
         "title": "有电压 ≠ 有电流",
         "bullets": [
+          "相线（火线）与中性线（零线）间电压约 !!220 V!!",
           "相线进、中性线回，形成==完整闭合回路==",
-          "交流电方向周期性往复变化（!!50 Hz!!）",
-          "电能表串联最前端，计量总电能（==kW·h==）"
+          "交流电方向周期性往复变化（!!50 Hz!!），电能表计量总电能（==kW·h==）"
         ],
         "accent": "#38bdf8"
       }
@@ -117,13 +117,13 @@
     {
       "id": "c03_parallel_branch",
       "kind": "diagram",
-      "chapter": "并联独立工作与总断路器保护",
-      "narration": "各支路用电器彼此并联，两端电压约220伏。看客厅支路：断开它的断路器，这条支路断电，电流消失，电视随即关闭，而右侧照明支路照常亮着！反之，同时正常工作的用电器越多，干路电流通常越大；发生过载或短路时，40安总空气开关会自动断开。",
+      "chapter": "并联独立工作与过流保护",
+      "narration": "各支路用电器彼此并联，两端电压约220伏。看客厅支路：断开它的断路器，这条支路断电，电流消失，电视随即关闭，而右侧照明支路照常亮着！反之，同时正常工作的用电器越多，干路电流通常越大；当发生过载或短路并达到保护动作条件时，相应断路器会自动断开，切断故障电路。",
       "stylePrompt": "Speak in Mandarin Chinese warmly, naturally, and expressively at a crisp, steady teaching pace like an experienced middle-school physics teacher. Strictly read ONLY the exact transcript word for word without adding any extra words, and clearly pronounce 过载 (guò zǎi)",
       "camera": {
         "mode": "rect",
-        "rect": [920, 115, 2560, 1380],
-        "pad": 20,
+        "rect": [880, 105, 2560, 1435],
+        "pad": 10,
         "zoomEndMultiplier": 1.0
       },
       "highlightStyle": "spotlight",
@@ -165,34 +165,34 @@
       ],
       "stateEvents": [
         {
-          "type": "breakerOff",
-          "rect": [1644, 322, 1784, 386],
-          "label": "OFF 已断开",
+          "type": "imagePatch",
+          "src": "state_rcbo3_off.png",
+          "rect": [1628, 304, 1796, 424],
+          "fade": 0.014,
           "range": [0.34, 1.0]
         },
         {
-          "type": "dimRect",
-          "rect": [1228, 1188, 1466, 1308],
-          "rx": 6,
-          "opacity": 0.86,
-          "label": "支路断电 · 已关闭",
-          "color": "#94a3b8",
-          "range": [0.34, 1.0]
+          "type": "imagePatch",
+          "src": "state_tv_off.png",
+          "rect": [1222, 1184, 1472, 1330],
+          "fade": 0.022,
+          "range": [0.35, 1.0]
         }
       ],
       "annotations": [
-        { "anchor": [1714, 355], "labelPos": [1460, 560], "text": "断开客厅支路", "color": "#f97316", "activeRange": [0.34, 1.0] },
-        { "anchor": [2435, 900], "labelPos": [2120, 860], "text": "其他支路照常供电", "color": "#4ade80", "activeRange": [0.38, 1.0] }
+        { "anchor": [1712, 368], "labelPos": [1470, 560], "text": "断开客厅支路断路器", "color": "#f97316", "activeRange": [0.34, 1.0] },
+        { "anchor": [1348, 1184], "labelPos": [1495, 1095], "text": "客厅支路断电 · 电视关闭", "color": "#94a3b8", "activeRange": [0.37, 1.0] },
+        { "anchor": [2435, 900], "labelPos": [2120, 845], "text": "照明支路照常供电", "color": "#4ade80", "activeRange": [0.40, 1.0] }
       ],
-      "dimOpacity": 0.42,
+      "dimOpacity": 0.40,
       "minimap": false,
       "callout": {
         "position": "top-left",
         "badge": "并联规律与过流保护",
         "title": "支路==独立工作==，干路==电流相加==",
         "bullets": [
-          "断开客厅支路：电视停电，==照明支路照常亮==",
-          "!!过载!! 或 !!短路!! 使电流过大，总空开自动断开"
+          "断开客厅支路：电视关闭，==照明支路照常亮==",
+          "!!过载!! 或 !!短路!! 达保护动作条件，相应断路器自动断开"
         ],
         "formula": "并联等压 · 干路 I = I₁ + I₂ + … + Iₙ",
         "accent": "#f97316"
@@ -201,30 +201,34 @@
     {
       "id": "c04_rcbo",
       "kind": "diagram",
-      "chapter": "分路漏电保护与规范恢复供电",
+      "chapter": "分路漏电保护与工作原理",
       "narration": "配电箱里的漏电断路器，兼顾过流与漏电保护。它持续对比相线与中性线的电流差：当剩余电流达到规定动作条件时，会迅速切断电路。平时定期按T键试验；故障跳闸后，必须先排故，再按型号要求恢复供电。",
       "camera": {
         "mode": "focus",
         "targetIds": ["rcbo-1", "rcbo-2", "rcbo-3"],
-        "pad": 180,
+        "pad": 175,
         "zoomEndMultiplier": 1.0
       },
       "highlightStyle": "spotlight",
       "highlightIds": ["rcbo-1", "rcbo-2", "rcbo-3"],
       "annotations": [
-        { "anchor": [1279, 412], "labelPos": [1320, 520], "text": "T 试验键：定期按压检验", "color": "#fb923c" }
+        { "anchor": [1279, 412], "labelPos": [1295, 512], "text": "T 试验键：定期按压检验", "color": "#fb923c" }
       ],
+      "principleOverlay": {
+        "type": "rcboPrinciple",
+        "position": "bottom-right"
+      },
       "dimOpacity": 0.44,
-      "minimap": true,
+      "minimap": false,
       "callout": {
         "position": "bottom-left",
         "badge": "剩余电流保护",
         "title": "漏电断路器（==RCBO==）",
         "bullets": [
-          "剩余电流达动作条件时==迅速切断电路==",
+          "兼顾过载/短路与漏电保护，剩余电流达动作条件时==迅速跳闸==",
           "跳闸后：!!先查明排故!! → 按型号说明恢复供电"
         ],
-        "formula": "I相 ≠ I中  →  触发剩余电流保护",
+        "formula": "ΔI = |I相 − I中| ≥ IΔn  →  迅速切断电路",
         "accent": "#38bdf8"
       }
     },
@@ -232,7 +236,7 @@
       "id": "c05_pe_sockets",
       "kind": "diagram",
       "chapter": "保护线 PE 与三孔插座规范",
-      "narration": "黄绿双色保护线正常不承载工作电流；绝缘故障时提供保护通路，并促使保护装置动作，降低触电风险。记牢插座口诀：左中右相，三孔插座上接保护线。需要保护接地的用电器应可靠接地；图中空调独立支路也是常见配电示例。",
+      "narration": "黄绿双色保护线正常不承载工作电流；绝缘故障时提供保护通路，并促使保护装置动作，降低触电风险。记牢三孔插座接线：规范称左中右相、上接保护线，也就是教材常说的左零右火上接地。需要保护接地的用电器应可靠接地；图中空调独立支路也是常见配电示例。",
       "stylePrompt": "Speak in Mandarin Chinese warmly, naturally, and expressively like an experienced middle-school physics teacher. Strictly read ONLY the exact transcript word for word without adding extra words, and clearly pronounce 左中右相 (zuǒ zhōng yòu xiàng)",
       "camera": {
         "mode": "focus",
@@ -243,7 +247,7 @@
       "highlightStyle": "spotlight",
       "highlightIds": ["socket-bath-heater", "appliance-water-heater", "appliance-washer"],
       "annotations": [
-        { "anchor": [604, 888], "labelPos": [410, 800], "text": "16A 带开关三孔插座", "color": "#facc15" }
+        { "anchor": [604, 888], "labelPos": [410, 795], "text": "16A 带开关三孔插座", "color": "#facc15" }
       ],
       "dimOpacity": 0.44,
       "minimap": true,
@@ -252,8 +256,8 @@
         "badge": "保护接地与插座",
         "title": "插座：!!左中右相，上接保护线!!",
         "bullets": [
-          "保护线正常==不承载工作电流==，故障时提供保护通路",
-          "需要保护接地的用电器应可靠连接 ==PE=="
+          "教材常用口诀：==左零右火上接地==",
+          "保护线正常==不承载工作电流==，故障时提供保护通路"
         ],
         "formula": "左 N（蓝） · 右 L（红） · 上 PE（黄绿）",
         "accent": "#22c55e"
@@ -344,23 +348,22 @@
       ],
       "stateEvents": [
         {
-          "type": "switchOff",
-          "rect": [2280, 888, 2375, 982],
-          "label": "开关断开",
+          "type": "imagePatch",
+          "src": "state_switch2_off.png",
+          "rect": [2282, 888, 2374, 982],
+          "fade": 0.012,
           "range": [0.34, 1.0]
         },
         {
-          "type": "dimRect",
-          "rect": [2392, 822, 2480, 968],
-          "rx": 28,
-          "opacity": 0.72,
-          "label": "熄灭",
-          "color": "#cbd5e1",
+          "type": "imagePatch",
+          "src": "state_bulb2_off.png",
+          "rect": [2382, 816, 2492, 976],
+          "fade": 0.018,
           "range": [0.34, 1.0]
         }
       ],
       "annotations": [
-        { "anchor": [2260, 770], "labelPos": [2005, 705], "text": "相线先接开关", "color": "#f87171", "activeRange": [0.06, 0.34] },
+        { "anchor": [2260, 770], "labelPos": [2015, 705], "text": "相线先接开关", "color": "#f87171", "activeRange": [0.06, 0.34] },
         { "anchor": [2255, 930], "labelPos": [1995, 930], "text": "开关前相线仍可能带电", "color": "#fbbf24", "activeRange": [0.36, 1.0] }
       ],
       "dimOpacity": 0.44,
@@ -382,7 +385,7 @@
       "kind": "question",
       "chapter": "课堂思考与安全原则",
       "narration": "最后留一道思考题：装了保护接地和漏电保护器，就绝对不会触电吗？先想一想。答案并不是！若同时接触相线和中性线发生双线触电，未产生足够剩余电流时，漏保可能不动作。请牢记：不接触低压带电体，不靠近高压带电体。",
-      "padEndSec": 0.65,
+      "padEndSec": 2.2,
       "camera": {
         "mode": "full",
         "zoomEndMultiplier": 1.0

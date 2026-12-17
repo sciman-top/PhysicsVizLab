@@ -8,8 +8,8 @@
   - 零成本备选 `edge` 后端：`zh-CN-XiaoxiaoNeural`（4 GB 显存本机零压力，免 API Key）；
   - 教师真人录音：任意镜头设置 `audioOverride` 即可零改动替换音轨；
   - 统一物理术语发音词典：[pronunciation.json](pronunciation.json)（仅作用于 TTS 输入，不修改画面与字幕文字）。
-- **视觉与轻量物理过程引擎**（`player.html` V3）：支持 `cover` 极简封面、`diagram` 4K 图纸舞台（柔和聚光 `spotlight`、`wirePaths` 支持交流柔和脉动 `pulse` 与慢动作双向往复 `ac`、`stateEvents` 声明式物理状态联动如 `breakerOff`/`switchOff`/`dimRect` + `activeRange` 时间区间、`annotations` 动态引导线、`==关键词==`/`!!关键词!!` 逐条显现卡片）、`question` 结尾思辨卡（支持 `revealRatio` 先提问留白、再随配音揭示答案）。
-- **高质量编码与 EBU R128 质检**：`@playwright/test` + 本机 `ffmpeg`（`image2pipe` + 原子单镜头哈希缓存 + 终混 `loudnorm` `-16 LUFS` + 默认 `H.264 High Profile Level 4.1 / CRF 18 / medium / AAC 192k / faststart`）；配套 `check-audio.py` 检测综合响度 LUFS、真峰值 dBTP、中段异常静音与音视频时长一致性。
+- **视觉与轻量物理过程引擎**（`player.html` V4）：支持 `cover` 极简封面、`diagram` 4K 图纸舞台（柔和聚光 `spotlight`、`wirePaths` 支持交流柔和脉动 `pulse` 与慢动作双向往复 `ac`、`stateEvents` 支持高保真局部器材状态贴片 `imagePatch`——由 `generate-state-patches.py` 从 4K 底图程序化派生并自动内嵌进离线 HTML、`principleOverlay` 声明式 2D 物理过程原理动画如 `rcboPrinciple` 四阶段漏保演示、`annotations` 统一字幕安全区与顶部栏自动避让、`==关键词==`/`!!关键词!!` 逐条显现卡片）、`question` 结尾思辨卡（支持 `revealRatio` 先提问留白、再随配音揭示答案，结尾默认保留 2～3 秒定格）。
+- **高质量编码与 BT.709 / EBU R128 质检**：`@playwright/test` + 本机 `ffmpeg`（`image2pipe` + `BT.601 Full → BT.709 TV` 真实色彩矩阵转换 + 原子单镜头哈希缓存 + 终混 `loudnorm` `-16 LUFS` + 默认 `H.264 High Profile Level 4.1 / CRF 18 / medium / yuv420p bt709 / AAC 192k 48 kHz / faststart`）；配套 `check-audio.py` 自动校验综合响度 LUFS、真峰值 dBTP、中段异常静音、音视频时长一致性与 `bt709(tv)` 色彩合规性。
 - **一源两用（方案 A 单主版本）**：同一份 `storyboard-3min.json` 同时产出 ≤3 分钟课堂精讲 MP4 与零 CDN 单文件离线交互 HTML（支持 `--embed-audio` 内嵌同步配音、暂停/重播与全景/特写切换）。
 
 ## 快速命令（以 `household-wiring-2` 为例）

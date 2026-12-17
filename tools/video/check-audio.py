@@ -19,36 +19,40 @@ import subprocess
 import sys
 
 
-def probe_streams(media_path: pathlib.Path) -> tuple[float | None, float | None, str | None]:
+def probe_streams(media_path: pathlib.Path) -> tuple[float | None, float | None, dict[str, str], str | None]:
     cmd = [
         "ffprobe",
         "-v",
         "error",
         "-show_entries",
-        "stream=codec_type,codec_name,duration:format=duration",
+        "stream=codec_type,codec_name,duration,pix_fmt,color_space,color_primaries,color_transfer,color_range:format=duration",
         "-of",
         "json",
         str(media_path),
     ]
     proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
-        return None, None, f"ffprobe failed: {proc.stderr.strip()}"
+        return None, None, {}, f"ffprobe failed: {proc.stderr.strip()}"
     data = json.loads(proc.stdout)
     v_dur = None
     a_dur = None
+    v_meta: dict[str, str] = {}
     for s in data.get("streams", []):
         ct = s.get("codec_type")
         dur = float(s["duration"]) if s.get("duration") not in (None, "N/A") else None
         if ct == "video" and v_dur is None:
             v_dur = dur
+            for k in ("pix_fmt", "color_space", "color_primaries", "color_transfer", "color_range"):
+                if s.get(k):
+                    v_meta[k] = str(s[k])
         elif ct == "audio" and a_dur is None:
             a_dur = dur
     fmt_dur = float(data["format"]["duration"]) if data.get("format", {}).get("duration") not in (None, "N/A") else None
-    return v_dur or fmt_dur, a_dur, None
+    return v_dur or fmt_dur, a_dur, v_meta, None
 
 
 def inspect_audio(media_path: pathlib.Path, max_silence_sec: float = 2.8) -> int:
-    v_dur, a_dur, probe_err = probe_streams(media_path)
+    v_dur, a_dur, v_meta, probe_err = probe_streams(media_path)
     issues: list[str] = []
     if probe_err:
         issues.append(probe_err)
@@ -56,6 +60,13 @@ def inspect_audio(media_path: pathlib.Path, max_silence_sec: float = 2.8) -> int
         issues.append("missing audio stream")
     elif v_dur is not None and abs(v_dur - a_dur) > 0.25:
         issues.append(f"A/V duration mismatch: video={v_dur:.2f}s vs audio={a_dur:.2f}s (diff={abs(v_dur-a_dur):.2f}s)")
+    if v_meta:
+        cs = v_meta.get("color_space", "unknown")
+        cp = v_meta.get("color_primaries", "unknown")
+        ct = v_meta.get("color_transfer", "unknown")
+        cr = v_meta.get("color_range", "unknown")
+        if not (cs == "bt709" and cp == "bt709" and ct == "bt709" and cr == "tv"):
+            issues.append(f"non-BT.709 video color metadata: space={cs} primaries={cp} trc={ct} range={cr}")
 
     # 1. EBU R128 Integrated Loudness (LUFS) & True Peak (dBTP) from final Summary block
     r128_cmd = ["ffmpeg", "-i", str(media_path), "-af", "ebur128=peak=true", "-f", "null", "-"]
@@ -97,8 +108,13 @@ def inspect_audio(media_path: pathlib.Path, max_silence_sec: float = 2.8) -> int
 
     status = "PASS" if not issues else "WARN"
     dur_str = f"v={v_dur:.2f}s a={a_dur:.2f}s" if (v_dur and a_dur) else f"a={a_dur}"
-    print(f"[AUDIO QA: {status}] {media_path.name}")
-    print(f"  I={lufs:.1f} LUFS | TruePeak={true_peak:.1f} dBTP | LRA={lra:.1f} LU | {dur_str} | mid_silences={len(silences)}")
+    print(f"[AUDIO/VIDEO QA: {status}] {media_path.name}")
+    color_str = (
+        f" | color={v_meta.get('color_space','?')}/{v_meta.get('color_primaries','?')}/{v_meta.get('color_transfer','?')}({v_meta.get('color_range','?')})"
+        if v_meta
+        else ""
+    )
+    print(f"  I={lufs:.1f} LUFS | TruePeak={true_peak:.1f} dBTP | LRA={lra:.1f} LU | {dur_str} | mid_silences={len(silences)}{color_str}")
     for iss in issues:
         print(f"  ! {iss}")
     return 0 if not issues else 1

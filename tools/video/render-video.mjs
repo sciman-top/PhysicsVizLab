@@ -86,13 +86,25 @@ function renderShotViaPipe(page, shotIndex, shot, fps, outMp4, keyframePng, opts
       );
     }
 
+    // Real color conversion pipeline:
+    // - PNG frames arrive as sRGB -> convert to BT.709 limited range (tv) YUV420p
+    // - MJPEG frames arrive as full-range BT.601 -> convert explicitly to BT.709 tv YUV420p
+    const vfColor = isJpeg
+      ? "scale=in_color_matrix=bt601:in_range=full:out_color_matrix=bt709:out_range=tv,format=yuv420p"
+      : "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p";
+
     ffArgs.push(
+      "-vf", vfColor,
       "-c:v", "libx264",
       "-profile:v", "high",
       "-level", "4.1",
       "-preset", opts.preset,
       "-crf", String(opts.crf),
       "-pix_fmt", "yuv420p",
+      "-colorspace", "bt709",
+      "-color_primaries", "bt709",
+      "-color_trc", "bt709",
+      "-color_range", "tv",
       "-r", String(fps),
       "-c:a", "aac",
       "-b:a", "192k",
@@ -145,6 +157,14 @@ async function main() {
   const args = parseArgs(process.argv);
   const tlPath = path.resolve(args.timeline);
   const timeline = JSON.parse(fs.readFileSync(tlPath, "utf-8"));
+  // Resolve local stateEvent imagePatch assetPath -> file:// URL for Playwright browser
+  for (const s of timeline.shots) {
+    for (const ev of s.stateEvents || []) {
+      if (ev.type === "imagePatch" && ev.assetPath) {
+        ev.assetUrl = pathToFileURL(path.resolve(ev.assetPath)).href;
+      }
+    }
+  }
   const cacheDir = path.dirname(tlPath);
   const shotsCacheDir = path.join(cacheDir, `shots_${args.width}x${args.height}_crf${args.crf}`);
   const keyframesDir = path.join(cacheDir, `keyframes_${args.width}x${args.height}_v2`);
@@ -240,7 +260,7 @@ async function main() {
     "ffprobe",
     [
       "-v", "error",
-      "-show_entries", "format=duration,size:stream=codec_type,width,height,r_frame_rate",
+      "-show_entries", "format=duration,size:stream=codec_type,width,height,r_frame_rate,color_space,color_primaries,color_transfer,color_range",
       "-of", "json",
       outMp4,
     ],
@@ -252,7 +272,7 @@ async function main() {
   const mb = (Number(info.format.size) / (1024 * 1024)).toFixed(2);
   const totalSec = ((Date.now() - totalT0) / 1000).toFixed(1);
   console.log(`\n[VIDEO READY] ${outMp4}`);
-  console.log(`  Resolution: ${vStream.width}x${vStream.height} @ ${vStream.r_frame_rate} | Duration: ${dur}s | Size: ${mb} MB | Elapsed: ${totalSec}s`);
+  console.log(`  Resolution: ${vStream.width}x${vStream.height} @ ${vStream.r_frame_rate} | Color: ${vStream.color_space}/${vStream.color_primaries}/${vStream.color_transfer} (${vStream.color_range}) | Duration: ${dur}s | Size: ${mb} MB | Elapsed: ${totalSec}s`);
   console.log(`  Rendered: ${toRender.length} | Cache hits: ${selectedIndices.length - toRender.length}`);
 }
 

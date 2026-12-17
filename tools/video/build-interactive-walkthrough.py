@@ -65,6 +65,19 @@ def main() -> int:
             ap = pathlib.Path(s["audioFile"])
             if ap.exists():
                 audio_uri = encode_audio_data_uri(ap)
+        embedded_events = []
+        for ev in s.get("stateEvents", []):
+            ev_copy = dict(ev)
+            if ev_copy.get("type") == "imagePatch" and ev_copy.get("assetPath"):
+                p_path = pathlib.Path(ev_copy["assetPath"])
+                if p_path.exists():
+                    p_ext = p_path.suffix.lower()
+                    p_mime = "image/webp" if p_ext == ".webp" else "image/png"
+                    p_b64 = base64.b64encode(p_path.read_bytes()).decode("ascii")
+                    ev_copy["dataUri"] = f"data:{p_mime};base64,{p_b64}"
+                ev_copy.pop("assetPath", None)
+            embedded_events.append(ev_copy)
+
         embedded_shots.append(
             {
                 "id": s["id"],
@@ -82,7 +95,8 @@ def main() -> int:
                 "wirePaths": s.get("wirePaths", []),
                 "annotations": s.get("annotations", []),
                 "lampGlows": s.get("lampGlows", []),
-                "stateEvents": s.get("stateEvents", []),
+                "stateEvents": embedded_events,
+                "principleOverlay": s.get("principleOverlay"),
                 "dimOpacity": s.get("dimOpacity", 0.46),
                 "minimap": s.get("minimap", True),
                 "callout": s.get("callout"),

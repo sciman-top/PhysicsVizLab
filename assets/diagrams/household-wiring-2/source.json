@@ -67,10 +67,42 @@
       "height": null
     },
     {
+      "path": "state_bulb2_off.png",
+      "role": "final",
+      "sha256": "15eb3407b2e331311ff2c617de2ce364a56e067a093bb34ac57ee8140f0a8a61",
+      "sizeBytes": 61526,
+      "width": 165,
+      "height": 240
+    },
+    {
+      "path": "state_rcbo3_off.png",
+      "role": "final",
+      "sha256": "d34d37c7ad011ef96fb95624f1a206266d62653371a97a6997207f5ba489f2df",
+      "sizeBytes": 61115,
+      "width": 252,
+      "height": 180
+    },
+    {
+      "path": "state_switch2_off.png",
+      "role": "final",
+      "sha256": "9bc1d5ac3ee5ae0c8fc0163f8a6f643fcd51bb5f8d5ecb22fee0ad96fbe11b15",
+      "sizeBytes": 24425,
+      "width": 138,
+      "height": 141
+    },
+    {
+      "path": "state_tv_off.png",
+      "role": "final",
+      "sha256": "2dd688de8cca0c86b3d119563954dd852b7250af34abf196df5332eb88fc22e1",
+      "sizeBytes": 30354,
+      "width": 375,
+      "height": 219
+    },
+    {
       "path": "storyboard-3min.json",
       "role": "support",
-      "sha256": "224d692a76469bc60474cb21def69008d47597cc020ff09b479640b8c8260ac3",
-      "sizeBytes": 16730,
+      "sha256": "8e117d24d95f51fe4e97d228c75bfb4d02de7250c2170f5bea44a8ff77565db2",
+      "sizeBytes": 17222,
       "width": null,
       "height": null
     },
@@ -139,5 +171,5 @@
       "height": 2160
     }
   ],
-  "refreshedAt": "2026-12-15T02:20:07+08:00"
+  "refreshedAt": "2026-12-15T08:48:09+08:00"
 }
