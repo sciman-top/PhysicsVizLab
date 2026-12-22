@@ -566,3 +566,148 @@ export function createThreePhysicalMaterial(id: PhysicalMaterialId): MeshPhysica
     envMapIntensity,
   });
 }
+
+export type LabMicroSurfaceMaps = {
+  enamelBump: DataTexture;
+  enamelRoughness: DataTexture;
+  brushedBump: DataTexture;
+  brushedRoughness: DataTexture;
+  dispose: () => void;
+};
+
+/**
+ * Generate deterministic, DOM-free procedural micro-surface PBR maps shared across
+ * 3D laboratory apparatus:
+ * - `enamelBump` / `enamelRoughness`: fine factory baked-enamel powder coat (low-frequency
+ *   variation intentionally damped to prevent blotchy patches under clearcoat)
+ * - `brushedBump` / `brushedRoughness`: fine anisotropic brushed machined steel / brass streaks
+ */
+export function createLabMicroSurfaceMaps(options?: {
+  size?: number;
+  repeat?: number;
+  seed?: number;
+}): LabMicroSurfaceMaps {
+  const size = Math.max(32, Math.min(512, options?.size ?? 256));
+  const repeat = options?.repeat ?? 2;
+  let seed = (options?.seed ?? 424219) >>> 0;
+
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  const hash2 = (ix: number, iy: number, seedOffset: number) => {
+    const x = ((ix % size) + size) % size;
+    const y = ((iy % size) + size) % size;
+    let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seedOffset, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+
+  const smoothNoise = (x: number, y: number, period: number, seedOffset: number) => {
+    const fx = (x / size) * period;
+    const fy = (y / size) * period;
+    const ix = Math.floor(fx);
+    const iy = Math.floor(fy);
+    const tx = fx - ix;
+    const ty = fy - iy;
+    const ux = tx * tx * (3 - 2 * tx);
+    const uy = ty * ty * (3 - 2 * ty);
+    const ix0 = ((ix % period) + period) % period;
+    const iy0 = ((iy % period) + period) % period;
+    const ix1 = (ix0 + 1) % period;
+    const iy1 = (iy0 + 1) % period;
+    const a = hash2(ix0, iy0, seedOffset);
+    const b = hash2(ix1, iy0, seedOffset);
+    const c = hash2(ix0, iy1, seedOffset);
+    const d = hash2(ix1, iy1, seedOffset);
+    return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+  };
+
+  const pixelCount = size * size * 4;
+  const eBumpData = new Uint8Array(pixelCount);
+  const eRoughData = new Uint8Array(pixelCount);
+  const mBumpData = new Uint8Array(pixelCount);
+  const mRoughData = new Uint8Array(pixelCount);
+
+  // 1. Baked powder-coat enamel (subtle micro-grain, blotch-free under clearcoat)
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const idx = (y * size + x) * 4;
+      const low = smoothNoise(x, y, 10, 11) - 0.5;
+      const mid = smoothNoise(x, y, 36, 37) - 0.5;
+      const fine = (smoothNoise(x, y, 88, 91) - 0.5) * 0.72 + (rand() - 0.5) * 0.28;
+      const bVal = Math.max(0, Math.min(255, Math.round(128 + low * 9 + mid * 14 + fine * 12)));
+      const rVal = Math.max(58, Math.min(82, Math.round(69 + low * 7 + mid * 8 + fine * 6)));
+      eBumpData[idx] = bVal;
+      eBumpData[idx + 1] = bVal;
+      eBumpData[idx + 2] = bVal;
+      eBumpData[idx + 3] = 255;
+      eRoughData[idx] = rVal;
+      eRoughData[idx + 1] = rVal;
+      eRoughData[idx + 2] = rVal;
+      eRoughData[idx + 3] = 255;
+    }
+  }
+
+  // 2. Anisotropic brushed machined steel streaks
+  for (let y = 0; y < size; y += 1) {
+    const rowBump = Math.round(104 + rand() * 50);
+    const rowRough = Math.round(36 + rand() * 42);
+    for (let x = 0; x < size; x += 1) {
+      const idx = (y * size + x) * 4;
+      mBumpData[idx] = rowBump;
+      mBumpData[idx + 1] = rowBump;
+      mBumpData[idx + 2] = rowBump;
+      mBumpData[idx + 3] = 255;
+      mRoughData[idx] = rowRough;
+      mRoughData[idx + 1] = rowRough;
+      mRoughData[idx + 2] = rowRough;
+      mRoughData[idx + 3] = 255;
+    }
+  }
+  const streakCount = Math.round(size * 0.85);
+  for (let s = 0; s < streakCount; s += 1) {
+    const y = Math.floor(rand() * size);
+    const x0 = Math.floor(rand() * size);
+    const w = Math.max(8, Math.floor(size * (0.11 + rand() * 0.42)));
+    const delta = rand() > 0.5 ? 24 : -24;
+    for (let dx = 0; dx < w; dx += 1) {
+      const x = (x0 + dx) % size;
+      const idx = (y * size + x) * 4;
+      const v = Math.max(0, Math.min(255, (mBumpData[idx] ?? 128) + delta));
+      mBumpData[idx] = v;
+      mBumpData[idx + 1] = v;
+      mBumpData[idx + 2] = v;
+    }
+  }
+
+  const makeTex = (data: Uint8Array) => {
+    const tex = new DataTexture(data, size, size, RGBAFormat);
+    tex.wrapS = RepeatWrapping;
+    tex.wrapT = RepeatWrapping;
+    tex.repeat.set(repeat, repeat);
+    tex.minFilter = LinearFilter;
+    tex.magFilter = LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  const enamelBump = makeTex(eBumpData);
+  const enamelRoughness = makeTex(eRoughData);
+  const brushedBump = makeTex(mBumpData);
+  const brushedRoughness = makeTex(mRoughData);
+
+  return {
+    enamelBump,
+    enamelRoughness,
+    brushedBump,
+    brushedRoughness,
+    dispose: () => {
+      enamelBump.dispose();
+      enamelRoughness.dispose();
+      brushedBump.dispose();
+      brushedRoughness.dispose();
+    },
+  };
+}

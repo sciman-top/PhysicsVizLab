@@ -288,8 +288,8 @@ export function Motor3DCanvas({
       enablePan: false,
       minDistance: 2.8,
       maxDistance: 12.5,
-      maxPolarAngle: Math.PI * 0.84,
-      minPolarAngle: Math.PI * 0.08,
+      maxPolarAngle: Math.PI * 0.92,
+      minPolarAngle: 0.04,
     });
 
     // Soft studio 3-point lighting complementing PMREM softbox IBL

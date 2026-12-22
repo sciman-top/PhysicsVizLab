@@ -1,33 +1,37 @@
 {
   "schemaVersion": "2.0",
-  "generatedAt": "2026-12-14T14:32:28.959Z",
+  "generatedAt": "2026-12-22T18:33:58.294Z",
   "buildManifest": {
     "path": "deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json",
-    "sha256": "0a8f136882b8679a19419270df727e05352e190ecdf7dea3542d613130a52120",
-    "builtAt": "2026-12-14T14:31:57.897Z",
+    "sha256": "2a1244222a8a40b573c882f42d8a84fcdb64cd5f137f4d1f7adb4cad94cd1f33",
+    "builtAt": "2026-12-22T18:24:10.981Z",
     "gitCommit": null,
     "gitDirty": true
   },
   "artifacts": {
     "catalog": {
       "path": "deliverables/PhysicsVizLab合集/index.html",
-      "sha256": "d155c0e11eaf99b963b527bb1808e5990090811dd0f55f9340aafb9e164d364e"
+      "sha256": "f5931d9895bb2715f0e97719db16f1800b7c1070279a0625243e86305e3a9edb"
     },
     "rheostat": {
       "path": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
-      "sha256": "e0c62d8268bbccef6bcd7fd8e66533da91b8a8e5a1423bdc497585c8f6034414"
+      "sha256": "27526a724ff36355d806e96a6ac6cf52c8168cd9e8d03d9fd7c2d9df4870ed21"
     },
     "joule": {
       "path": "deliverables/PhysicsVizLab合集/电学/焦耳定律.html",
-      "sha256": "bafdc8793adf3bcbfa429b0498f0bb3d0e44546f1ce46706e309101e3c7fabdc"
+      "sha256": "20ef1d8da6c019c811b5417eaeecfea9a81ccdded706c7c0124b511e2e6e2d59"
     },
     "dc-motor": {
       "path": "deliverables/PhysicsVizLab合集/电学/直流电动机.html",
-      "sha256": "0e746a2f2481373dd150e04e61f5603943cdf8c7e5b5949aac60d8f928886fde"
+      "sha256": "9a851bd0c63bdc8cda78f56b12f75d9716900a7565299067a110e58b85397586"
+    },
+    "magnetic-field": {
+      "path": "deliverables/PhysicsVizLab合集/电学/磁场与磁感线.html",
+      "sha256": "3b6fc4d4d7c28c31ca9477cfc834691930b2fae5d53e0f93f69fa627c738254f"
     },
     "convex-lens": {
       "path": "deliverables/PhysicsVizLab合集/光学/凸透镜成像.html",
-      "sha256": "103b182d8fb45e781db685dd7c5f344b4c13c0caba1d7da772ebb65a19ac5b02"
+      "sha256": "399b047a0a1b3f83243dae47fbe06f199859541ecaa0b61457896837268f2539"
     }
   },
   "checks": [
@@ -45,10 +49,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 996193,
+        "bytes": 996196,
         "width": 1920,
         "height": 1080,
-        "sha256": "e5bdae6e549bd7e793ad9d14a3cc66e5640cc43aa2b80d378cc27e4f479eeb3d"
+        "sha256": "034f67f0add56cf52e09389fc22c90b752315afc69a889573672a3cb508be145"
       },
       "status": "VERIFIED"
     },
@@ -66,10 +70,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 1109695,
+        "bytes": 1105894,
         "width": 1920,
         "height": 1080,
-        "sha256": "6d185a9086e58ac165bf1e223d3270ad1063db7d286511fc8ac5954ae1d28161"
+        "sha256": "7afc815156fe6ca66ddad6b570b0d27858f008abec81e1e592a3a60db3cb099e"
       },
       "status": "VERIFIED"
     },
@@ -87,10 +91,31 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 836362,
+        "bytes": 836361,
         "width": 1920,
         "height": 1080,
-        "sha256": "e45305c30ab4b181fac4ccc3f6d34b6af0536c0525b6f0dfb3603ec3834f173c"
+        "sha256": "839b4edd3698fdca1ab97aec34f06c02a802ad2fe8463b4e5ae24500092efe41"
+      },
+      "status": "VERIFIED"
+    },
+    {
+      "id": "magnetic-field-standalone-1080p",
+      "artifact": "deliverables/PhysicsVizLab合集/电学/磁场与磁感线.html",
+      "renderEngine": "3d",
+      "domWatermarkHidden": true,
+      "canvas": {
+        "width": 1570,
+        "height": 882,
+        "cssWidth": 1570,
+        "cssHeight": 882
+      },
+      "externalRequests": 0,
+      "consoleErrors": 0,
+      "screenshot": {
+        "bytes": 770492,
+        "width": 1920,
+        "height": 1080,
+        "sha256": "73ae2637bd0fa35a52b76a95a368b3f1a4743a032a28e8d67ee906dbb1da1ea2"
       },
       "status": "VERIFIED"
     },
@@ -108,10 +133,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 631637,
+        "bytes": 631636,
         "width": 1920,
         "height": 1080,
-        "sha256": "a43cdf55d0562f35e89d60dbcd3cfdc1efc652e21fadd17d61a624af23e0ccdb"
+        "sha256": "facce1451d28b1fd549d7d2d37d89bb01563b35f97a2e4ecce38b67a72816c27"
       },
       "status": "VERIFIED"
     },

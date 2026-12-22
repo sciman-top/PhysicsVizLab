@@ -15,6 +15,7 @@ import { REPO_ROOT, resolveBlenderBinary } from './resolve-blender.mjs';
 const MODEL_BUILD_SCRIPTS = {
   rheostat: 'tools/blender/build_rheostat_v3.py',
   'dc-motor': 'tools/blender/build_dc_motor.py',
+  'magnetic-field': 'tools/blender/build_magnetic_field.py',
 };
 
 const argv = process.argv.slice(2);

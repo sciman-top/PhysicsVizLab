@@ -33,3 +33,19 @@
 
 - 本仓运行面为 **Blender 4.5 LTS、WebGL2、离线 `file://`**；任何社区条目落地前先过这条边界。
 - 任何 GLB 字节变化都必须同步对应 `scene.json` 的 `sizeBytes` 与 `sha256`（既有合同，经 `corepack pnpm validate:models` 校验）；重导入计数类回执（如社区的 `export-verification.json`）与该合同配合使用，不替代它。
+
+---
+
+## 六、硬表面工业教具平直倒角与无缝单网格纪律（《磁场与磁感线》沉淀）
+
+1. **避免 8 点 45° 倒角 + `smooth_angle=45°` 导致方柱“偏圆”与直/弯接驳折痕**：
+   - 反例：蹄形磁体直臂若采用 8 边形 45° 倒角且以 `45°` 拆边，平直大面会被平滑法线插值成枕状圆柱，且直臂与圆弧弯头交界会出现明显明暗接驳折痕；条形磁体若在中间额外插接金属分缝环也会显得生硬。
+   - 标准解法：矩形工业教具截面使用**平直主平面 + 小半径 3 段微圆角（`make_rounded_rect_profile`）**，将直臂与高密度圆弧（≥ 36 段）构建为**单一连续网格 + 双材质槽**（例如红 N / 蓝 S 零缝隙分色），并以 **`22°–26°` 低角度拆边**锁死主平面法线，既保方正工业体量感又彻底消除弯段接驳折痕。
+2. **教具铭牌主视面一体化贴附**：
+   - 除主视面立体浮雕极性字母（正面 `N/S`，避免顶面/背面多余字样干扰）外，在主视面安全区嵌贴 `[0, 1]` 满铺 UV 的拉丝铝蚀刻铭牌并登记 `nameplateSources` 与 `attributionMaterials`，随 3D 教具同步受光旋转且通过 `validate:models` 校验。
+3. **Weighted Normals（面积加权法线）+ Cycles 独立 `AO_UV`（`TEXCOORD_1`）分体烘焙**：
+   - 对带微圆角倒角的工业硬表面教具，优先使用 `WEIGHTED_NORMAL` 修改器（`mode='FACE_AREA'`, `weight=50`, `keep_sharp=True`）配合 `edge.smooth = False` 标记锐边（仅对独立圆柱/管段端盖保留 `split_edges` 防法线污染），兼顾大平面光学平整与倒角高光丝滑。
+   - 多组件同文件建库（如条形/蹄形磁体）烘焙缝隙环境光遮蔽时，先临时拉开各组件间距避免互相遮挡，在独立第二套 UV（`AO_UV` / `TEXCOORD_1`）上 `smart_project + pack_islands` 烘焙 1K Non-Color AO 贴图，连入 `glTF Material Output` 的 `Occlusion` 槽导出（经 `optimize-glb.mjs` 自动无损转 WebP），既不干扰 `TEXCOORD_0` 的平铺微噪点 UV，又为凸字根部、铭牌框与铆钉缝隙提供真实立体暗部。
+4. **杜绝“过时 Docstring 诱发反复回归” + GLB 材质绑定契约锁**：
+   - 反例：《磁场与磁感线》代码已将 `Horseshoe_PoleFace_N/S` 改为红/蓝涂漆，但脚本头部 docstring 仍残留旧描述 `bare-steel pole faces`，导致不同会话连续 3 次误把两极端面改回灰色裸钢。
+   - 铁律：修改模型外观意图时必须同步清理文件头 docstring 与前端材质注释中的旧描述；对易反复回归的关键材质/节点绑定，在 `src/contracts/scene-manifest.test.ts` 中直接解析 `.glb` 二进制 JSON chunk 断言 `node -> mesh -> primitive.material -> material.name`，用毫秒级自动化测试锁死不变量。

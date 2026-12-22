@@ -6,6 +6,7 @@ PhysicsVizLab bundles the following runtime libraries in its production build:
 - React DOM 19.3.1 — MIT
 - scheduler (React DOM runtime dependency) — MIT
 - three.js 0.187.0 — MIT
+- NASA Visible Earth / Three.js Blue Marble Earth textures (`src/assets/earth/*.webp`) — Public Domain / MIT
 - Inter (variable, latin + greek subsets) — SIL Open Font License 1.1
 - Noto Sans SC (subset, weights 400/600/700/800) — SIL Open Font License 1.1
 

@@ -65,6 +65,7 @@ description: >-
    - **真离线 PWA（ADR-059）**：`vite.config.ts` 的 `pvlPrecacheSwPlugin` 在构建 `dist/` 时自动生成带内容哈希的全量预缓存 `sw.js`（HTML 与静态 chunk/GLB 均使用本版本 Cache-First；全部预缓存成功才安装，旧标签关闭后升级，ADR-061）。
 2. **大屏触控与零遮挡布局红线**：
    - 按钮 `min-height ≥ 34–42 px` + `touch-action: manipulation`，滑条 `touch-action: pan-x`，画布 `touch-action: none` 且全链路 `user-select: none`；
+   - **教室后排字号下限（硬红线）**：面向 7–9 m 后排观看，舞台叠加标签（极点、城市、物理量读数、状态徽章）严禁出现 `< 15px` 的小字；常规叠加标签默认 `clamp(16px, 1.25vw, 22px)`（1280px≥16px / 1920px≈22px），辅助定位标签不低于 `clamp(15px, 1.15vw, 20px)`，并配合高对比描边/半透底色与足够偏移避免压住标注点；
    - 舞台锁定 `16:9` 且在 `1920×1080` 与 `1280×720`（含合集 `#embed=1` iframe）下**零滚动条、底栏零裁切、阶段提示胶囊（左上）与科学边界微注（左下）永不重叠**。
 3. **精简双层署名规范（ADR-057）**：
    - 版权信息唯一真源为 `src/design/attribution.json`（代码 MIT / 资产与内容 CC BY-NC-SA 4.0）；

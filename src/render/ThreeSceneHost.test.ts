@@ -1,6 +1,11 @@
 import { gzipSync } from 'node:zlib';
+import { PerspectiveCamera } from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { bindWebGLContextRecovery, decodeGzipBase64ToArrayBuffer } from './ThreeSceneHost';
+import {
+  bindWebGLContextRecovery,
+  createStudioOrbitControls,
+  decodeGzipBase64ToArrayBuffer,
+} from './ThreeSceneHost';
 
 describe('ThreeSceneHost helpers', () => {
   it('round-trips gzip+base64 binary payloads via native DecompressionStream', async () => {
@@ -34,5 +39,29 @@ describe('ThreeSceneHost helpers', () => {
 
     unbind();
     expect(listeners.size).toBe(0);
+  });
+
+  it('applies safe turntable defaults in createStudioOrbitControls (no pan, polar dead-zone)', () => {
+    const fakeDom = {
+      style: { touchAction: '' },
+      clientWidth: 1280,
+      clientHeight: 720,
+      ownerDocument: { addEventListener: vi.fn(), removeEventListener: vi.fn() },
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      setPointerCapture: vi.fn(),
+      releasePointerCapture: vi.fn(),
+      getRootNode: () => ({ addEventListener: vi.fn(), removeEventListener: vi.fn() }),
+    } as unknown as HTMLElement;
+    const camera = new PerspectiveCamera(38, 16 / 9, 0.1, 100);
+    camera.position.set(0, 2, 6);
+
+    const controls = createStudioOrbitControls(camera, fakeDom);
+    expect(controls.enableDamping).toBe(true);
+    expect(controls.enablePan).toBe(false);
+    expect(controls.rotateSpeed).toBeCloseTo(0.8, 5);
+    expect(controls.minPolarAngle).toBeCloseTo(0.04, 5);
+    expect(controls.maxPolarAngle).toBeCloseTo(Math.PI - 0.04, 5);
+    controls.dispose();
   });
 });

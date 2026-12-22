@@ -65,6 +65,6 @@ def link_lab_collection(collection_name: str, instance_name: str, location=(0.0,
 
 ### 新增母件入库准入标准
 1. 严格使用 **1 Blender unit = 1 meter** 真实公制尺度，教具底部严格贴地 `minZ = 0.0`；
-2. 所有硬棱边必须带微倒角，100% 网格基元必须带 `UVMap`，圆柱平端面 n-gon 保持 flat 着色防高光枕形畸变；
+2. 所有硬棱边必须带微倒角（烤漆金属教具优先使用 ≥5 段圆角截面 + 两段端面微弧倒角，金属铭牌框配四角微沉头铆钉，极性端面材质直接与本体极性材质同源），100% 网格基元必须带 `UVMap`，圆柱平端面 n-gon 保持 flat 着色防高光枕形畸变；
 3. 材质必须来自 `pbr_materials.py`（不透明实体自动开启单面裁剪，透射光学件自动接入 `KHR_materials_volume` 厚度），并在 `validate-lab-library.mjs` 补齐必填集合校验；
 4. 新 3D 课题专项校验器优先复用 `tools/models/lib/glb-audit.mjs`（共享 `gltf-validator`、SHA-256、世界坐标几何与 UV 统计），只编写课题专属间隙与拓扑断言。

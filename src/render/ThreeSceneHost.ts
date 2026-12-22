@@ -102,12 +102,14 @@ export function createStudioOrbitControls(
   const controls = new OrbitControls(camera, domElement);
   controls.enableDamping = true;
   controls.dampingFactor = options.dampingFactor ?? 0.085;
-  if (options.rotateSpeed !== undefined) controls.rotateSpeed = options.rotateSpeed;
-  if (options.enablePan !== undefined) controls.enablePan = options.enablePan;
+  // Safe classroom turntable defaults: lock world +Y up (zero roll), prevent right-click/two-finger pan-away,
+  // and keep a ~2.3° polar dead-zone so top/bottom inspection stays smooth without gimbal flip.
+  controls.rotateSpeed = options.rotateSpeed ?? 0.8;
+  controls.enablePan = options.enablePan ?? false;
+  controls.minPolarAngle = options.minPolarAngle ?? 0.04;
+  controls.maxPolarAngle = options.maxPolarAngle ?? Math.PI - 0.04;
   if (options.minDistance !== undefined) controls.minDistance = options.minDistance;
   if (options.maxDistance !== undefined) controls.maxDistance = options.maxDistance;
-  if (options.minPolarAngle !== undefined) controls.minPolarAngle = options.minPolarAngle;
-  if (options.maxPolarAngle !== undefined) controls.maxPolarAngle = options.maxPolarAngle;
   if (options.target) {
     if (Array.isArray(options.target)) {
       controls.target.set(options.target[0], options.target[1], options.target[2]);

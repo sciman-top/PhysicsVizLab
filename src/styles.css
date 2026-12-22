@@ -1047,7 +1047,29 @@ input[type="range"]::-moz-range-thumb {
   padding: 20px 28px 26px;
   overflow-y: auto;
   display: grid;
-  gap: 18px;
+  gap: 16px;
+  font-size: clamp(1.08rem, 1.35vw, 1.32rem);
+  line-height: 1.65;
+}
+
+.standalone-modal-body > h4 {
+  margin: 6px 0 2px;
+  font-size: clamp(1.22rem, 1.55vw, 1.5rem);
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.standalone-modal-body > ul {
+  margin: 0;
+  padding-left: 26px;
+  display: grid;
+  gap: 10px;
+}
+
+.standalone-modal-body > ul > li {
+  font-size: clamp(1.08rem, 1.35vw, 1.32rem);
+  line-height: 1.65;
+  color: #e2e8f0;
 }
 
 .standalone-note-block {

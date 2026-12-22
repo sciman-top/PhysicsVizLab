@@ -47,7 +47,8 @@
     "fonts:build": "uv run --project tools/fonts python tools/fonts/build-subset.py",
     "fonts:check": "uv run --project tools/fonts python tools/fonts/build-subset.py --check",
     "docs:review:electricity": "node tools/docs/capture-electricity-review.mjs",
-    "video:render": "node tools/video/render-video.mjs"
+    "video:render": "node tools/video/render-video.mjs",
+    "video:magnetic-field": "node tools/video/capture-magnetic-field-mp4.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

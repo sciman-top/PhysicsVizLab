@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BoxGeometry, DirectionalLight, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
 import {
   configureStudioKeyShadow,
+  createLabMicroSurfaceMaps,
   createSoftShadowFloor,
   createThreePhysicalMaterial,
   tunePhysicalLabMaterials,
@@ -93,5 +94,23 @@ describe('studioLookDev material calibration (ADR-050 & ADR-053)', () => {
     expect(floor.mesh.position.y).toBeCloseTo(-1.5, 5);
     expect(floor.mesh.position.z).toBeCloseTo(0.4, 5);
     floor.dispose();
+  });
+
+  it('generates deterministic, blotch-free procedural micro-surface PBR maps without DOM', () => {
+    const a = createLabMicroSurfaceMaps({ size: 64, repeat: 2, seed: 424219 });
+    const b = createLabMicroSurfaceMaps({ size: 64, repeat: 2, seed: 424219 });
+    const roughA = a.enamelRoughness.image.data as Uint8Array;
+    const roughB = b.enamelRoughness.image.data as Uint8Array;
+    expect(roughA.length).toBe(64 * 64 * 4);
+    expect(Array.from(roughA.slice(0, 32))).toEqual(Array.from(roughB.slice(0, 32)));
+    // Enamel roughness stays tightly bounded in satin-gloss range (58..82) to prevent blotchy patches
+    for (let i = 0; i < roughA.length; i += 4) {
+      expect(roughA[i]).toBeGreaterThanOrEqual(58);
+      expect(roughA[i]).toBeLessThanOrEqual(82);
+    }
+    expect(a.enamelBump.repeat.x).toBe(2);
+    expect(a.brushedRoughness.repeat.y).toBe(2);
+    a.dispose();
+    b.dispose();
   });
 });

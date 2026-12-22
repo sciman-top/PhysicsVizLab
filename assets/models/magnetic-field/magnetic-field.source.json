@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "1.0",
+  "sceneId": "electricity.magnetic-field",
+  "copyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+  "attributionMaterials": [
+    "MagneticField_Plaque_Mat",
+    "Magnet_North_Mat",
+    "Magnet_South_Mat"
+  ],
+  "nameplateSources": [
+    "assets/nameplates/magnetic-field-plaque.png"
+  ],
+  "glb": "assets/models/magnetic-field/magnetic-field.glb",
+  "blend": "assets/models/magnetic-field/magnetic-field.blend",
+  "blenderVersion": "4.5.9",
+  "coordinateSystem": "threejs-y-up (X=right, Y=up, Z=front)",
+  "barHalfLength": 1.6,
+  "barHalfHeight": 0.34,
+  "barHalfDepth": 0.34,
+  "horseshoeTipX": -1.25,
+  "horseshoeBendCenterX": 0.32,
+  "horseshoeArmY": 0.72,
+  "stableNodeNames": {
+    "root": "MagneticField_Root",
+    "barAssembly": "BarMagnet_Assembly",
+    "barBody": "Bar_Magnet_Body",
+    "horseshoeAssembly": "HorseshoeMagnet_Assembly",
+    "horseshoeBody": "Horseshoe_Magnet_Body",
+    "compassAssembly": "CompassProbe_Assembly",
+    "compassNeedleN": "Compass_Needle_N",
+    "compassNeedleS": "Compass_Needle_S",
+    "compassRing": "Compass_Gimbal_Ring"
+  }
+}

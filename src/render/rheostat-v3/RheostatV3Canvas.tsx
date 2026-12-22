@@ -267,6 +267,11 @@ export function RheostatV3Canvas(props: Props) {
       target: DEFAULT_VIEW.target,
       dampingFactor: 0.12,
       rotateSpeed: 0.85,
+      enablePan: false,
+      minDistance: 4.5,
+      maxDistance: 16.5,
+      minPolarAngle: 0.04,
+      maxPolarAngle: Math.PI - 0.04,
     });
 
     const hemi = new HemisphereLight(0xe0f2fe, 0x0f172a, 0.72);
@@ -802,6 +807,8 @@ export function RheostatV3Canvas(props: Props) {
       window.getSelection()?.removeAllRanges();
       cachedRect = canvas.getBoundingClientRect();
       if (e.button !== 0 || !hitSlider(e) || !runtime.slider) return;
+      // Intercept in capture phase so OrbitControls never starts a competing orbit drag on slider grab
+      e.stopPropagation();
       e.preventDefault();
       draggingSlider = true;
       controls.enabled = false;
@@ -822,6 +829,7 @@ export function RheostatV3Canvas(props: Props) {
 
     const onPointerMove = (e: PointerEvent) => {
       if (draggingSlider && runtime.slider) {
+        e.stopPropagation();
         updatePointerNdc(e);
         raycaster.setFromCamera(pointerNdc, camera);
         if (raycaster.ray.intersectPlane(dragPlane, dragHit)) {
@@ -864,6 +872,7 @@ export function RheostatV3Canvas(props: Props) {
 
     const onPointerUp = (e: PointerEvent) => {
       if (!draggingSlider) return;
+      e.stopPropagation();
       draggingSlider = false;
       controls.enabled = true;
       setCursor(hitSlider(e) ? 'grab' : 'default');
@@ -874,10 +883,10 @@ export function RheostatV3Canvas(props: Props) {
     };
 
     canvas.addEventListener('dragstart', onDragStart);
-    canvas.addEventListener('pointerdown', onPointerDown);
-    canvas.addEventListener('pointermove', onPointerMove);
-    canvas.addEventListener('pointerup', onPointerUp);
-    canvas.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('pointerdown', onPointerDown, true);
+    canvas.addEventListener('pointermove', onPointerMove, true);
+    canvas.addEventListener('pointerup', onPointerUp, true);
+    canvas.addEventListener('pointercancel', onPointerUp, true);
 
     const onStart = () => {
       draggingOrbit = true;
@@ -976,10 +985,10 @@ export function RheostatV3Canvas(props: Props) {
       controls.removeEventListener('end', onEnd);
       controls.removeEventListener('change', requestRender);
       canvas.removeEventListener('dragstart', onDragStart);
-      canvas.removeEventListener('pointerdown', onPointerDown);
-      canvas.removeEventListener('pointermove', onPointerMove);
-      canvas.removeEventListener('pointerup', onPointerUp);
-      canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('pointerdown', onPointerDown, true);
+      canvas.removeEventListener('pointermove', onPointerMove, true);
+      canvas.removeEventListener('pointerup', onPointerUp, true);
+      canvas.removeEventListener('pointercancel', onPointerUp, true);
       unbindContextRecovery();
       controls.dispose();
       disposeObject(activeRed.root);

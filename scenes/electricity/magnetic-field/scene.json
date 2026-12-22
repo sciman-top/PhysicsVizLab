@@ -1,0 +1,124 @@
+{
+  "schemaVersion": "1.2",
+  "id": "electricity.magnetic-field",
+  "title": "磁场与磁感线：条形、蹄形磁体与地磁场",
+  "grade": "初中",
+  "representation": [
+    "EXPLANATORY",
+    "SCHEMATIC"
+  ],
+  "scienceLevel": "S2",
+  "inputs": [
+    {
+      "id": "scene",
+      "label": "磁体类型",
+      "unit": "enum",
+      "enum": [
+        "bar",
+        "horseshoe",
+        "earth"
+      ],
+      "default": "bar"
+    },
+    {
+      "id": "translucent",
+      "label": "磁体透视",
+      "unit": "boolean",
+      "enum": [
+        "false",
+        "true"
+      ],
+      "default": "false"
+    },
+    {
+      "id": "section2d",
+      "label": "2D 剖面视图",
+      "unit": "boolean",
+      "enum": [
+        "false",
+        "true"
+      ],
+      "default": "false"
+    },
+    {
+      "id": "showCompass",
+      "label": "3D 小磁针探针",
+      "unit": "boolean",
+      "enum": [
+        "false",
+        "true"
+      ],
+      "default": "false"
+    },
+    {
+      "id": "showEarthLabels",
+      "label": "地理与地磁极标注",
+      "unit": "boolean",
+      "enum": [
+        "false",
+        "true"
+      ],
+      "default": "false"
+    }
+  ],
+  "assumptions": [
+    "条形与蹄形磁体使用 Blender 4.5 参数化倒角 3D GLB 模型（assets/models/magnetic-field/magnetic-field.glb），内外全空间统一由等效闭合束缚电流环 Biot-Savart 模型与 RK4 数值积分生成连续无散度磁感线（外部 N→S、内部 S→N）",
+    "小磁针探针与空间磁感线共享同一纯函数磁场求解器 B(r)；地球场景支持切换 3D 自由磁针（含磁倾角）与水平指南针（仅响应当地水平磁场分量）",
+    "地球磁场外部磁感线与小磁针探针统一采用内置 NOAA/BGS WMM2025 完整 12 阶球谐展开模型（90 组高斯系数与年变化率，有效期 2025–2030），按 RK4 数值积分生成外部磁感线并按弧长重采样，独立离线运行零外网请求"
+  ],
+  "nonInferences": [
+    "磁感线发光亮度、疏密与脉冲光点仅用于定性指示方向与大致强弱，不表示静态磁场本身在流动，也不代表真实磁通量或特斯拉数值",
+    "地球内部透视中的红蓝条形磁体仅为教学类比，不代表地球内部真实存在固体大磁铁（真实地磁场主要源于液态外核导电流体运动）",
+    "WMM2025 有效期为 2025.0–2030.0，超出有效期后仅作趋势参考；3D 球面模型未包含局部地壳磁异常（如需工程导航请以最新官方模型为准）",
+    "磁体半透明透视用于教学揭示磁感线内部 S→N 闭合规律，不代表真实永磁体光学透明"
+  ],
+  "clockMapping": {
+    "teachingClock": "播放、暂停与 360° 自动环绕录制共享连续时间基线",
+    "physicsClock": "静态场求解与脉冲粒子沿磁感线切线恒相推进",
+    "mapping": "相同日期、磁体类型与探针位置严格重建相同磁场方向与磁感线几何"
+  },
+  "randomSeed": 0,
+  "assets": [
+    {
+      "id": "magneticFieldModel",
+      "uri": "assets/models/magnetic-field/magnetic-field.glb",
+      "type": "model/gltf-binary",
+      "sha256": "999c79c64543a9d2278df401665bf69ac3681b713c914908a35781870f1976e7",
+      "sizeBytes": 474724
+    }
+  ],
+  "modelSpec": "assets/models/magnetic-field/magnetic-field.source.json",
+  "pedagogicalQuestions": [
+    "磁体外部和内部的磁感线分别从哪一极指向哪一极？",
+    "为什么蹄形磁体两极之间的磁场近似匀强，而条形磁体两极附近最密集？",
+    "地理北极附近是地磁的哪一极？为什么在中国地区小磁针北极会略微偏西？"
+  ],
+  "references": [
+    "references/magnetic-field/媒体1.mp4",
+    "references/magnetic-field/媒体2.mp4",
+    "references/magnetic-field/媒体3.mp4"
+  ],
+  "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md)",
+  "version": "0.1.0",
+  "catalog": {
+    "order": 4,
+    "topic": "electricity",
+    "topicLabel": "电学",
+    "label": "磁场与磁感线",
+    "chapter": "电与磁",
+    "summary": "3D 高质感演示条形磁体、蹄形磁体与地球磁场，支持磁体透视看内部 S→N 闭合磁感线、2D 剖面衔接铁屑图、可拖拽 3D 小磁针探针、WMM2025 实时地磁轴与 360° 环绕视频导出。",
+    "tags": [
+      "磁场",
+      "磁感线",
+      "条形磁体",
+      "蹄形磁体",
+      "地磁场",
+      "磁偏角",
+      "3D"
+    ],
+    "renderEngine": "3d",
+    "immersive": false,
+    "entry": "./MagneticFieldLesson",
+    "exportName": "MagneticFieldLesson"
+  }
+}

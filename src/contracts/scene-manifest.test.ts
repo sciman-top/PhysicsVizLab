@@ -45,4 +45,30 @@ describe('scene manifests and cross-layer contracts', () => {
     }
     expect(checkedAssets).toBeGreaterThanOrEqual(2);
   });
+
+  it('locks horseshoe magnet pole end faces to painted N-red / S-blue materials (never bare steel)', () => {
+    const buf = readFileSync(join(ROOT, 'assets', 'models', 'magnetic-field', 'magnetic-field.glb'));
+    // GLB header (12 bytes) + JSON chunk header (8 bytes): length at offset 12, type 0x4E4F534A at offset 16
+    expect(buf.readUInt32LE(0)).toBe(0x46546c67); // 'glTF'
+    const jsonLen = buf.readUInt32LE(12);
+    expect(buf.readUInt32LE(16)).toBe(0x4e4f534a); // 'JSON'
+    const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf-8')) as {
+      nodes?: Array<{ name?: string; mesh?: number }>;
+      meshes?: Array<{ primitives?: Array<{ material?: number }> }>;
+      materials?: Array<{ name?: string }>;
+    };
+
+    const materialNamesForNode = (nodeName: string): string[] => {
+      const node = gltf.nodes?.find((n) => n.name === nodeName);
+      expect(node, `missing GLB node ${nodeName}`).toBeDefined();
+      const mesh = node?.mesh !== undefined ? gltf.meshes?.[node.mesh] : undefined;
+      expect(mesh, `missing mesh for GLB node ${nodeName}`).toBeDefined();
+      return (mesh?.primitives ?? []).map((p) =>
+        p.material !== undefined ? (gltf.materials?.[p.material]?.name ?? '') : '',
+      );
+    };
+
+    expect(materialNamesForNode('Horseshoe_PoleFace_N')).toEqual(['Magnet_North_Mat']);
+    expect(materialNamesForNode('Horseshoe_PoleFace_S')).toEqual(['Magnet_South_Mat']);
+  });
 });
