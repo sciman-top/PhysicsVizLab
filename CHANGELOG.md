@@ -1,5 +1,7 @@
 # Changelog
 
+> 本文件按发版记录，版本号对应 `package.json`；未发版的变更不在这里逐条补记，见 `docs/09_决策记录.md` 与 git log。
+
 ## 0.9.5 — 2026-12-14 · AI 配图线收口：锁定环境、来源登记、发布审计与许可/文档补全（ADR-062）
 
 - **锁定 Python 环境（替代全局安装）**：`tools/diagrams/` 与 `tools/diagrams/iopaint-env/` 两个 uv 项目（`uv.lock` + `.python-version` 3.11）。IOPaint 上游已归档且元数据自相矛盾（`Pillow==9.5.0` vs rembg `pillow>=13`；忠实解析落 transformers 5.x），iopaint-env 用 override 钉版复现实测可用版本集；实测同 ROI 同掩膜下新旧环境 LaMa 输出 SHA-256 逐字节一致，掩膜外 0 像素变化。`lama-erase.py` 自动经 `uv run --project tools/diagrams/iopaint-env --frozen` 调用（`PVL_IOPAINT_BIN` 可覆盖）；`.venv/` 入 `.gitignore`/`.antigravityignore`/eslint（`**/.venv/`，flat config 模式为根相对，嵌套目录需 glob）。

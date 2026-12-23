@@ -1,16 +1,15 @@
 ---
 name: physics-interactive-lesson
 description: >-
-  Use this skill when designing, building, refactoring, or visually tuning any
-  standalone junior-high physics interactive lesson in PhysicsVizLab (e.g.
-  Joule's Law, DC Motor, Rheostat, Convex Lens, or new mechanics/optics/
-  thermodynamics/electricity lessons) and packaging it into
-  `deliverables/PhysicsVizLab合集/`.
+  Use when building, refactoring or visually tuning a standalone
+  junior-high physics interactive lesson in PhysicsVizLab (a scene under
+  scenes/<topic>/<slug>/): physics, rendering, offline packaging and
+  acceptance gates. Not for PPT, video or diagrams.
 ---
 
-# PhysicsVizLab 物理交互单课制作与优化工作流（ADR-057 / ADR-058 / ADR-059 单轨终态版）
+# PhysicsVizLab 物理交互单课制作与优化工作流（ADR-057 起的单轨流程）
 
-本技能将本仓经《滑动变阻器》《焦耳定律》《直流电动机》《凸透镜成像》验证的**单轨离线优先架构、物理建模、2D/3D 实时渲染、URL 预设、自动化校验与瘦身离线交付**固化为可复用的 6 步工作流。
+本技能将本仓已交付各课验证的**单轨离线优先架构、物理建模、2D/3D 实时渲染、URL 预设、自动化校验与瘦身离线交付**固化为可复用的 6 步工作流。
 
 遇到数值仿真、粒子碰撞、3D rAF 卡顿、Blender 坐标映射、角色贴地运动学或大屏教学视觉问题时，按需阅读以下模块化参考（Progressive Disclosure）：
 - [物理与视觉经验教训清单](./references/physics-pitfalls.md)：高频仿真、渲染与运动学红线；
@@ -69,7 +68,7 @@ description: >-
    - 舞台锁定 `16:9` 且在 `1920×1080` 与 `1280×720`（含合集 `#embed=1` iframe）下**零滚动条、底栏零裁切、阶段提示胶囊（左上）与科学边界微注（左下）永不重叠**。
 3. **精简双层署名规范（ADR-057）**：
    - 版权信息唯一真源为 `src/design/attribution.json`（代码 MIT / 资产与内容 CC BY-NC-SA 4.0）；
-   - 3D 教具在主视面融入可见铭牌/蚀刻并写入 GLB `asset.copyright`；2D 视图绘制与本体结构融为一体的铭牌贴图（`assets/nameplates/`，`corepack pnpm nameplates:build`）；右下角保留共享 `<Watermark>`（独立单课常显，Web 版可开关）。**不再引入双语言 DCT 盲水印或 `KHR_xmp_json_ld` 打包器。**
+   - 3D 教具在主视面融入可见铭牌/蚀刻并写入 GLB `asset.copyright`；2D 视图绘制与本体结构融为一体的铭牌贴图（`assets/nameplates/`，由 `corepack pnpm nameplates:build` 生成；该命令默认只比对不覆盖已提交贴图，见 ADR-072）；右下角保留共享 `<Watermark>`（独立单课常显，Web 版可开关）。**不再引入双语言 DCT 盲水印或 `KHR_xmp_json_ld` 打包器。**
 
 ---
 

@@ -202,7 +202,7 @@
 2. **现代打包器会把 `String.fromCharCode(...)` 常量折叠回明文**：
    - Vite 8 / Rolldown 实测会将纯常量 `String.fromCharCode(115, 99, ...)` 直接折叠成完整中文明文字符串写入离线 HTML。2D 画布落款应诚实写明文并每帧绘制进主画布帧缓冲（与右下角角标异侧），不写与成品不符的误导注释。
 3. **铭牌源图禁放 `.gitignore` 目录，建模脚本缺失必须 fail-closed**：
-   - 贴图放在被忽略的 `_external/` 且建模脚本在文件缺失时静默回退为无作者版本，会导致换机重建模型时悄悄丢掉署名。正确做法：源图由 `tools/models/render-nameplates.py` 确定性生成到受版本控制的 `assets/nameplates/`，Blender 脚本缺失文件直接 `raise FileNotFoundError`，并将 `asset.copyright` 与必需材质 `baseColorTexture` 纳入 `*.source.json` 与 `validate:model:*` 门禁。
+   - 贴图放在被忽略的 `_external/` 且建模脚本在文件缺失时静默回退为无作者版本，会导致换机重建模型时悄悄丢掉署名。正确做法：源图由 `tools/models/render-nameplates.py` 确定性生成到受版本控制的 `assets/nameplates/`，Blender 脚本缺失文件直接 `raise FileNotFoundError`，并将 `asset.copyright` 与必需材质 `baseColorTexture` 纳入 `*.source.json` 与 `pnpm validate:models` 门禁。
 4. **“模型里有铭牌”≠“默认视角可读”，且单纯 Blender `Join` 仍可按几何岛秒删**：
    - 仅把铭牌贴在滑片顶面等斜擦边视角，或挂一块独立薄片节点（`Nameplate`），会导致默认视角看不清或被轻易摘除；单纯 `Join` 合并对象若未融合拓扑与贴图，Edit Mode 下仍可一键删几何岛。
    - **最佳实践**：将原生署名直接烘焙融入**默认视角正面无遮挡的必需主体 PBR 材质**（如变阻器白瓷筒左右裸露肩部釉下印、电动机 `PowerSupply_Housing` 正面一体化面板），与教学规格（`20Ω 2A`）视觉区隔不冒充真实厂家；同时补齐 2D 视图（如 `RheostatQuad2D`）画布落款，避免切模式后丢失第二层署名。
@@ -211,8 +211,8 @@
    - **正确验收标准**：保留清晰 DOM 右下角角标 + 强化主画面第二层原生署名，并在交付前实测**注入 CSS 隐藏全部 DOM 角标后截取 1080p 默认视角与各主模式（含 2D 模式与组装第 1 步）**，肉眼确认原生署名清晰可读且不遮挡物理信息。
 6. **公开仓库双层许可须明确适用边界，不篡改标准 CC 条款**：
    - 根 `LICENSE`（MIT）与内容资产 `CC BY-NC-SA 4.0` 并不矛盾，关键是在根 `CONTENT_LICENSE.md`、`README`、HTML `<meta>`（零外链，不放宽离线自检）与 `LessonNotesModal` 中明确目录边界、声明不溯及既往，并区分**标准 CC 法律条款**与**作者推荐的合理署名展示方式**（不私自把“永久禁止移动原位置角标”写成标准 CC 附加限制）。
-7. **离线频域盲水印必须按实测置信度与主体底色约束落地（ADR-054 已自研实测）**：
-   - 本仓已自研零依赖 8×8 DCT 中频差分盲水印（`tools/models/blind_watermark.py` + `tools/models/lib/blind-watermark.mjs`），覆盖全部 5 张 3D/2D 主贴图（`pnpm verify:watermark` 实测 `conf >= 0.986`）并支持 `PVL_WATERMARK_SEED` 发布机私有种子；注意底色亮度须保持 `>= 22` 以防中频调制在纯黑区截断，且经典频域水印仅负责源图与 GLB 内嵌贴图取证，不等同于抗重采样录屏的 C2PA 签名。
+7. **盲水印与 XMP 打包已归档，不要再引入（ADR-054 的这部分已由 ADR-057 归档）**：
+   - ADR-054 期间自研的 8×8 DCT 中频盲水印与 `KHR_xmp_json_ld` 打包器因锁死 3D 体积压缩，已于 2026-12-07 随 ADR-057 归档至 `_external/archive-watermark-xmp-20261207/`。现行署名栈以 `src/design/attribution.json`、教具本体铭牌、GLB `asset.copyright` 与 `pnpm verify:attribution` 为准；不要再写盲水印种子、置信度之类的约束。
 8. **双轨物理参数严禁混改（媒体轨冻结隔离红线）**：
    - 调整课堂 3D 实时模拟手感（驱动力、反电动势、阻尼、库仑摩擦）时，严禁直接改动服务于媒体轨 `evaluate*()` 的共享常量，更不能以“未改 Canvas 渲染文件”推定媒体轨不受影响；必须显式拆分为 `MEDIA_DYNAMICS` 与 `LIVE_DYNAMICS` 并用单测锁定媒体轨关键时刻（如 3 s / 12 s）的数值基线。
 9. **3D 螺旋连续调阻近似与接触过渡边界**：

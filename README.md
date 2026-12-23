@@ -1,6 +1,8 @@
 # PhysicsVizLab · 理象工坊物理可视化实验室
 
-面向初中物理教学的离线优先、代码/合同驱动交互可视化课件实验室（滑动变阻器 / 焦耳定律 / 直流电动机 / 凸透镜成像）。
+[![CI](https://github.com/sciman-top/PhysicsVizLab/actions/workflows/ci.yml/badge.svg)](https://github.com/sciman-top/PhysicsVizLab/actions/workflows/ci.yml)
+
+面向初中物理教学的离线优先、代码/合同驱动交互可视化课件实验室。
 
 - 完整项目入口、制作流程与工程命令见 [README_先读我.md](./README_先读我.md)
 - 仓库规则与门禁约束见 [AGENTS.md](./AGENTS.md)

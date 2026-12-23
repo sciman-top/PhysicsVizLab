@@ -45,7 +45,7 @@ description: >-
    - **机械贴合、管段法线与动态避障**：电刷-换向器、绝缘套筒-转轴/半环等接触面应保留微过盈贴合（如 `0.001–0.003`）以抵消 `bevel` 倒角缝隙；独立延长管段须使用多环渐缩且内端不封盖，避免端盖法线污染平滑着色产生明暗色差；可动外接软导线在全周期旋转下须具备空间避障路径与回归测试兜底（参考 `computeSafeFlexWirePath`）。
 3. **精简原生署名与无损中间导出（ADR-057 / ADR-059）**：
    - 版权字符串唯一读取 `src/design/attribution.json`，通过 `export_copyright` 写入 GLB `asset.copyright`；
-   - 教具主视面融入可见铭牌与配对 ORM 蚀刻贴图（缺失即 fail-closed 报错）。贴图已受版本控制，**常规重建模型不要重跑 `corepack pnpm nameplates:build`**：2026-12-14 实测其输出与已提交贴图不一致，重跑会改动交付像素（ADR-066 遗留项，权威版本待作者裁决）；
+   - 教具主视面融入可见铭牌与配对 ORM 蚀刻贴图（缺失即 fail-closed 报错）。贴图已受版本控制，以已提交版本为权威；`corepack pnpm nameplates:build` 默认只比对不覆盖（与已提交贴图不一致时落到 `_external/nameplates-staging/` 并报错），确认采纳新渲染才加 `--write`（ADR-072）；
    - Blender 导出统一设 `export_image_format="AUTO"`（保留无损 PNG 中间态，严禁在 Blender 阶段直接有损转 WebP 以免跳过后续 ORM 无损 WebP 保护；不再调用已归档的 `gltf_xmp_helper.py` 或 DCT 盲水印）。
 4. **体积瘦身与统一自动校验**：
    - 细长螺旋线/弹簧截面控制在 `bevel_resolution=2`（八边形平滑着色）与 `~24 samples/turn`，避免单网格吞掉 50%+ 总面数；

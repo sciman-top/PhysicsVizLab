@@ -9,9 +9,41 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Three independent jobs (ADR-071): a failing toolchain step must not hide the
+# gates queued behind it. From 2026-12-17 to 2026-12-23 a missing `uv` failed
+# `fonts:check` first and skipped lint/typecheck/test for six days.
 jobs:
-  static-unit-assets:
-    name: Static, Unit, Contract & 3D Asset Gates
+  static:
+    name: Static Gates (lint, typecheck, unit & contract tests, deadcode)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (including architectural layer boundaries)
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit & contract tests
+        run: pnpm test
+
+      - name: Deadcode check (knip)
+        run: pnpm deadcode
+
+  python-references-assets:
+    name: Python, Font Subset, References & 3D Asset Gates
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -44,18 +76,6 @@ jobs:
 
       - name: Check self-hosted Canvas font subset coverage
         run: pnpm fonts:check
-
-      - name: Lint (including architectural layer boundaries)
-        run: pnpm lint
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Unit & contract tests
-        run: pnpm test
-
-      - name: Deadcode check (knip)
-        run: pnpm deadcode
 
       - name: Verify references integrity manifest
         run: pnpm verify:integrity

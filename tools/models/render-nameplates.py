@@ -1,50 +1,65 @@
 """Render 3D apparatus nameplate, dual-channel PBR ORM laser-etching maps, and 2D pre-baked stamps.
 
-Outputs version-controlled source PNGs into `assets/nameplates/`. Cross-machine
-reproducibility is anchored on the committed PNG files (system font rasterizers
-differ slightly across OSes); run this script on an authoring machine whenever
-updating nameplate artwork, then rebuild and validate the `.glb` binaries.
+Renders into a scratch directory first, then publishes into the version-controlled
+`assets/nameplates/` (ADR-072):
+  - a texture that does not exist yet is created;
+  - a texture whose rerender is byte-identical is left alone;
+  - a texture whose rerender differs is NOT overwritten: it is parked in
+    `_external/nameplates-staging/` (gitignored) and the run exits non-zero.
+    Pass `--write` to adopt the rerender deliberately, then rebuild and validate
+    the `.glb` binaries.
 
-Generated assets (all sourced from `src/design/attribution.json`):
+The guard exists because cross-machine reproducibility is anchored on the
+committed PNG files (system font rasterizers differ across OSes): an accidental
+rerun must never change delivered pixels.
+
+Generated assets (all sourced from `src/design/attribution.json`; each carries
+PNG iTXt metadata for title, author, copyright and license, and no blind
+watermark since ADR-057):
   1. `assets/nameplates/rheostat-v3-ceramic-albedo.png` (1024x1024 RGB)
      Glazed porcelain PBR albedo with baked contact AO, underglaze cobalt
-     shoulder maker stamps, 8x8 DCT blind forensic watermark & PNG metadata.
+     shoulder maker stamps & PNG metadata.
   2. `assets/nameplates/rheostat-v3-ceramic-orm.png` (1024x1024 RGB glTF ORM)
      Dual-channel roughness laser-etching map (R=1.0, G=Roughness, B=Metallic=0.0):
      smooth porcelain glaze (0.16) vs matte etched shoulder stamp strokes (0.50).
   3. `assets/nameplates/rheostat-v3-nameplate.png` (512x256 RGB)
-     Brushed anodized-aluminum slider top rating & maker nameplate + DCT blind watermark.
+     Brushed anodized-aluminum slider top rating & maker nameplate.
   4. `assets/nameplates/dc-motor-power-front.png` (1024x384 RGB)
      Integrated power-supply housing front panel texture with brushed-aluminum
-     maker nameplate + DCT blind watermark & PNG metadata.
+     maker nameplate & PNG metadata.
   5. `assets/nameplates/dc-motor-power-front-orm.png` (1024x384 RGB glTF ORM)
      Dual-channel metallic/roughness map (R=1.0, G=Roughness, B=Metallic):
      anodized brushed aluminum plaque vs matte laser-etched maker lettering.
   6. `assets/nameplates/joule-wall-stamp.png` (1920x56 RGB)
      Pre-baked full-span brushed metallic lower conductor wall with centered
-     laser-etched maker engraving + 8x8 DCT blind forensic watermark for
-     `JouleDrudeCanvas.tsx` (integral structural wall geometry: removing the
-     inlined Base64 PNG breaks the conductor wall itself, while centering resists
-     edge cropping and corner stickers).
+     laser-etched maker engraving for `JouleDrudeCanvas.tsx` (integral structural
+     wall geometry: removing the inlined Base64 PNG breaks the conductor wall
+     itself, while centering resists edge cropping and corner stickers).
   7. `assets/nameplates/quad-center-plaque.png` (1024x64 RGB)
      Pre-baked anodized brushed-metal center cross-divider bridge & riveted
-     maker plaque + 8x8 DCT blind forensic watermark for `RheostatQuad2D.tsx`
-     (integral 2x2 divider bridge: resists text replacement, Base64 removal &
-     edge cropping).
+     maker plaque for `RheostatQuad2D.tsx` (integral 2x2 divider bridge: resists
+     text replacement, Base64 removal & edge cropping).
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT = SCRIPT_DIR.parents[1]
-OUT_DIR = ROOT / "assets" / "nameplates"
+COMMITTED_DIR = ROOT / "assets" / "nameplates"
+STAGING_DIR = ROOT / "_external" / "nameplates-staging"
+# Builders write to OUT_DIR. `__main__` points it at a scratch directory so a
+# rerender can never replace the committed textures in place (ADR-072).
+OUT_DIR = COMMITTED_DIR
 ATTRIBUTION = json.loads((ROOT / "src" / "design" / "attribution.json").read_text(encoding="utf-8"))
 
 
@@ -123,7 +138,7 @@ def create_brushed_plate(w: int, h: int) -> Image.Image:
     return img
 
 
-def save_watermarked_rgb(img: Image.Image, out: Path, title: str) -> dict:
+def save_with_metadata(img: Image.Image, out: Path, title: str) -> dict:
     img.save(out, format="PNG", optimize=True, pnginfo=build_png_metadata(title))
     return {"bytes": out.stat().st_size}
 
@@ -208,14 +223,14 @@ def build_rheostat_ceramic_textures(font_path: Path) -> tuple[Path, Path, dict]:
 
     out_albedo = OUT_DIR / "rheostat-v3-ceramic-albedo.png"
     out_orm = OUT_DIR / "rheostat-v3-ceramic-orm.png"
-    wm_stats = save_watermarked_rgb(albedo, out_albedo, "Rheostat V3 Ceramic Albedo & Underglaze Maker Stamp")
+    stats = save_with_metadata(albedo, out_albedo, "Rheostat V3 Ceramic Albedo & Underglaze Maker Stamp")
     orm.save(
         out_orm,
         format="PNG",
         optimize=True,
         pnginfo=build_png_metadata("Rheostat V3 Ceramic ORM Roughness Etching Map"),
     )
-    return out_albedo, out_orm, wm_stats
+    return out_albedo, out_orm, stats
 
 
 def build_rheostat_v3_nameplate(font_path: Path) -> tuple[Path, dict]:
@@ -228,8 +243,8 @@ def build_rheostat_v3_nameplate(font_path: Path) -> tuple[Path, dict]:
     draw.line((58, 152, w - 58, 152), fill=(116, 138, 166), width=2)
     draw_centered_text(draw, w / 2.0, 194, "sciman逸居 · 王耀强", f_maker, (226, 206, 162), shadow=(8, 13, 22))
     out = OUT_DIR / "rheostat-v3-nameplate.png"
-    wm_stats = save_watermarked_rgb(img, out, "Rheostat V3 Slider Nameplate")
-    return out, wm_stats
+    stats = save_with_metadata(img, out, "Rheostat V3 Slider Nameplate")
+    return out, stats
 
 
 def build_dc_motor_power_front_textures(font_path: Path) -> tuple[Path, Path, dict]:
@@ -289,14 +304,14 @@ def build_dc_motor_power_front_textures(font_path: Path) -> tuple[Path, Path, di
 
     out_albedo = OUT_DIR / "dc-motor-power-front.png"
     out_orm = OUT_DIR / "dc-motor-power-front-orm.png"
-    wm_stats = save_watermarked_rgb(albedo, out_albedo, "DC Motor Power Supply Integrated Front Nameplate")
+    stats = save_with_metadata(albedo, out_albedo, "DC Motor Power Supply Integrated Front Nameplate")
     orm.save(
         out_orm,
         format="PNG",
         optimize=True,
         pnginfo=build_png_metadata("DC Motor Power Supply ORM Laser-Etching Map"),
     )
-    return out_albedo, out_orm, wm_stats
+    return out_albedo, out_orm, stats
 
 
 def _lerp_rgb_stops(t: float, stops: tuple[tuple[float, tuple[int, int, int]], ...]) -> tuple[int, int, int]:
@@ -316,7 +331,7 @@ def _lerp_rgb_stops(t: float, stops: tuple[tuple[float, tuple[int, int, int]], .
 
 
 def build_joule_wall_stamp(font_path: Path) -> tuple[Path, dict]:
-    """1920x56 RGB full-span brushed steel lower conductor wall + centered maker engraving + DCT blind watermark."""
+    """1920x56 RGB full-span brushed steel lower conductor wall + centered maker engraving."""
     w, h = 1920, 56
     img = Image.new("RGB", (w, h), (12, 20, 36))
     px = img.load()
@@ -376,12 +391,12 @@ def build_joule_wall_stamp(font_path: Path) -> tuple[Path, dict]:
         shadow_dy=1.5,
     )
     out = OUT_DIR / "joule-wall-stamp.png"
-    wm_stats = save_watermarked_rgb(img, out, "Joule Law Integral Lower Conductor Wall & Maker Engraving")
-    return out, wm_stats
+    stats = save_with_metadata(img, out, "Joule Law Integral Lower Conductor Wall & Maker Engraving")
+    return out, stats
 
 
 def build_quad_center_plaque(font_path: Path) -> tuple[Path, dict]:
-    """1024x64 RGB anodized center cross-divider bridge & riveted maker plaque + DCT blind watermark."""
+    """1024x64 RGB anodized center cross-divider bridge & riveted maker plaque."""
     w, h = 1024, 64
     img = Image.new("RGB", (w, h), (10, 21, 38))
     px = img.load()
@@ -409,7 +424,7 @@ def build_quad_center_plaque(font_path: Path) -> tuple[Path, dict]:
     for cap_x in (24, w - 25):
         draw.ellipse((cap_x - 5, h // 2 - 5, cap_x + 5, h // 2 + 5), fill=(116, 142, 172), outline=(14, 24, 42), width=2)
 
-    # Flush-mounted central machined maker plaque (base luminance kept >= 22 so DCT modulation never clips at 0)
+    # Flush-mounted central machined maker plaque (base luminance kept >= 22 so it never clips to pure black)
     pl_x0, pl_y0, pl_x1, pl_y1 = 224, 5, w - 224, h - 6
     draw.rounded_rectangle((pl_x0, pl_y0, pl_x1, pl_y1), radius=12, fill=(22, 36, 58), outline=(92, 134, 178), width=2)
     draw.rounded_rectangle((pl_x0 + 4, pl_y0 + 4, pl_x1 - 4, pl_y1 - 4), radius=9, outline=(148, 184, 218), width=1)
@@ -430,12 +445,45 @@ def build_quad_center_plaque(font_path: Path) -> tuple[Path, dict]:
         shadow_dy=2.0,
     )
     out = OUT_DIR / "quad-center-plaque.png"
-    wm_stats = save_watermarked_rgb(img, out, "Rheostat 2D Quad Integral Center Divider Bridge & Maker Plaque")
-    return out, wm_stats
+    stats = save_with_metadata(img, out, "Rheostat 2D Quad Integral Center Divider Bridge & Maker Plaque")
+    return out, stats
+
+
+def publish(rendered_dir: Path, allow_overwrite: bool) -> list[str]:
+    """Move rendered PNGs into ``assets/nameplates/`` and return the names parked in staging."""
+    COMMITTED_DIR.mkdir(parents=True, exist_ok=True)
+    parked: list[str] = []
+    for src in sorted(rendered_dir.glob("*.png")):
+        dst = COMMITTED_DIR / src.name
+        if not dst.exists():
+            shutil.move(str(src), str(dst))
+            status = "created"
+        elif dst.read_bytes() == src.read_bytes():
+            status = "unchanged"
+        elif allow_overwrite:
+            shutil.move(str(src), str(dst))
+            status = "overwrote"
+        else:
+            STAGING_DIR.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(src), str(STAGING_DIR / src.name))
+            status = "parked"
+            parked.append(src.name)
+        print(f"[NAMEPLATES] {status} {src.name}")
+    return parked
 
 
 if __name__ == "__main__":
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser(
+        description="Render nameplate textures without ever overwriting committed art by accident."
+    )
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="adopt a rerender that differs from the committed PNG instead of parking it in _external/nameplates-staging/",
+    )
+    args = parser.parse_args()
+
+    OUT_DIR = Path(tempfile.mkdtemp(prefix="pvl-nameplates-"))
     font = resolve_font_path()
     p1, p1_orm, s1 = build_rheostat_ceramic_textures(font)
     p2, s2 = build_rheostat_v3_nameplate(font)
@@ -452,3 +500,15 @@ if __name__ == "__main__":
         f"{p4.name} ({s4['bytes']} B), "
         f"{p5.name} ({s5['bytes']} B)"
     )
+    parked = publish(OUT_DIR, args.write)
+    shutil.rmtree(OUT_DIR, ignore_errors=True)
+    if args.write:
+        # Every differing texture has just been adopted, so staged copies are stale.
+        for stale in STAGING_DIR.glob("*.png"):
+            stale.unlink()
+    if parked:
+        sys.exit(
+            "[NAMEPLATES] rerender differs from the committed textures; nothing was overwritten: "
+            + ", ".join(parked)
+            + f". Compare them in {STAGING_DIR.relative_to(ROOT).as_posix()}/ and rerun with --write to adopt."
+        )

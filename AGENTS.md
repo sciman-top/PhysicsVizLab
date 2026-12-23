@@ -1,12 +1,12 @@
 # AGENTS.md — PhysicsVizLab
 **项目契约**: 2.0
 **全局规则复核**: 9.95
-**最后更新**: 2026-12-23
+**最后更新**: 2026-12-24
 
 本文件适用于仓库根目录及其所有子目录；子目录局部规范只可收紧、不得放松安全与验收要求。
 
 ## 1. 当前落点与目标归宿
-- source of truth：`docs/00~11`、`schemas/scene.schema.json`（v1.2）、`examples/*_golden_cases.json`、`scenes/<topic>/<slug>/scene.json`（当前含 `electricity/{rheostat,joule,dc-motor}` 与 `optics/convex-lens`，由 `tools/media/discover-scenes.mjs` 与 `virtual:pvl-scenes` 自动发现）、`src/design/physicalMaterials.json`（跨引擎物理 PBR 材质真源）、`src/design/attribution.json`（作者署名与双层许可真源）、`REUSE.toml` 与 `LICENSES/`（FSFE REUSE 3.2+ 机器可读双层许可）、`assets/library/lab_kit.source.json`（公制实验室母件库）、`assets/models/{rheostat,dc-motor}/*.source.json`（正式 3D 资产合同）。
+- source of truth：`docs/00~11`、`schemas/scene.schema.json`（v1.2）、`examples/*_golden_cases.json`、`scenes/<topic>/<slug>/scene.json`（由 `tools/media/discover-scenes.mjs` 与 `virtual:pvl-scenes` 自动发现；课程清单以 `scenes/` 目录为准，不在文档里手抄）、`src/design/physicalMaterials.json`（跨引擎物理 PBR 材质真源）、`src/design/attribution.json`（作者署名与双层许可真源）、`REUSE.toml` 与 `LICENSES/`（FSFE REUSE 3.2+ 机器可读双层许可）、`assets/library/lab_kit.source.json`（公制实验室母件库）、`assets/models/<slug>/*.source.json`（正式 3D 资产合同）。
 - entrypoint：`package.json` 脚本（`dev/preview/build/build:deliverables/build:catalog/typecheck/lint/test/test:e2e/deadcode/validate:models/optimize:models/build:lab-library/validate:lab-library/lookdev:lab-library/scaffold:scene/nameplates:build/verify:attribution/verify:lesson:rheostat/verify:integrity/fonts:build/fonts:check`，完整清单以 `package.json` 为准）。唯一主交付按 ADR-044/045/057 收口至 `deliverables/PhysicsVizLab合集/`（轻量按需目录壳 `index.html` + `<专题>/<中文名>.html` 16:9 极简独立单课离线 HTML）与同源 Web 版 `dist/`。`references/` 仅作只读历史基线，构建旧版本固定归档至 `_external/versions/<专题>/<动画名>/`；已退役的旧视频/分镜轨与双语言盲水印/XMP 脚本归档于 `_external/archive-*-20261207/`。
 - 目标归宿：面向初中物理教学的离线优先、代码/合同驱动交互可视化课件实验室（2D Canvas + Three.js/Blender 真 3D）；不自建通用物理/WebGL 引擎、不建通用在线教学平台/账号支付、不采用生成式 AI 视频（非目标见 `docs/00_项目章程.md` 与 ADR-057）。
 
@@ -22,7 +22,7 @@
 - TypeScript strict、核心物理纯函数、GPU 资源经 `src/render/ThreeSceneHost.ts` 可靠释放、画面读数与物理模型同源、视觉隐喻与定量方程分层声明。
 - 未经必要性论证不新增重依赖，新增依赖注明版本、许可证与替代方案；重要架构变化补写 ADR 至 `docs/09_决策记录.md`。
 - 终端记录不得包含 API Key、访问令牌或用户敏感文件路径内容。
-- 收口时只把下次会用到的已验证结论写回所属文档：工程教训与决策进 `docs/09_决策记录.md`（ADR）或对应规范；只出现一次的结论不新建文档。
+- 收口时只把下次会用到的已验证结论写回所属文档：工程教训与决策进 `docs/09_决策记录.md`（ADR，一事一条；修订旧条目时在被修订条目的标题括号里加"已由 ADR-xxx 修订"）或对应规范；只出现一次的结论不新建文档。规则、文档与技能里的 `pnpm` 脚本和仓库路径引用、技能 description 预算与 ADR 回指由 `src/contracts/docs-contract.test.ts` 校验；可从仓库推导的清单、数量与版本不在入口文档手抄。
 
 ## C. 门禁、证据与回滚
 - minimum gates：按变更面取最低充分层级，以仓库当前真实脚本为准，未执行的门禁不得假报。

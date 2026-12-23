@@ -1,6 +1,6 @@
 ---
 name: diagram-precision-retouch
-description: Use this skill when repairing, rewiring, relabeling, or enhancing scientific/physics/engineering diagrams (e.g. household electrical wiring, circuit schematics, optical/mechanics illustrations) without breaking component topology or introducing pixel artifacts.
+description: Use when repairing, rewiring, relabeling or enhancing scientific, physics or engineering diagrams (household wiring, circuit schematics, optical/mechanics illustrations) without breaking component topology or introducing pixel artifacts.
 ---
 
 # Diagram Precision Retouch & Vector Reconstruction Workflow
