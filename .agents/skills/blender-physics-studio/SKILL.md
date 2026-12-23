@@ -1,10 +1,10 @@
 ---
 name: blender-physics-studio
 description: >-
-  Use this skill when writing or iterating Blender 4.2+/4.5 LTS Python (`bpy`)
-  scripts in PhysicsVizLab for parametric GLB apparatus authoring
-  (`tools/blender/build_*.py`) and maintaining the shared metric lab library
-  (`assets/library/lab_kit.blend`).
+  Use when writing or iterating Blender 4.2+/4.5 LTS Python (bpy) scripts
+  (tools/blender/build_*.py) for parametric 3D GLB apparatus or
+  assets/library/lab_kit.blend (Blender 参数化 3D 教具建模、PBR 材质与母件库). Not for 2D
+  diagrams or web UI.
 ---
 
 # PhysicsVizLab Blender 4.x+ 参数化 3D 教具与母件库工作流（ADR-057 / ADR-059 终态版）

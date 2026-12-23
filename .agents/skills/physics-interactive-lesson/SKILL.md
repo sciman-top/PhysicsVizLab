@@ -1,10 +1,9 @@
 ---
 name: physics-interactive-lesson
 description: >-
-  Use when building, refactoring or visually tuning a standalone
-  junior-high physics interactive lesson in PhysicsVizLab (a scene under
-  scenes/<topic>/<slug>/): physics, rendering, offline packaging and
-  acceptance gates. Not for PPT, video or diagrams.
+  Use when building, refactoring or tuning a standalone junior-high physics
+  interactive lesson under scenes/<topic>/<slug>/ (初中物理交互单课/课件：物理建模、2D/3D
+  渲染、离线打包与验收). Not for PPT, video or static diagrams.
 ---
 
 # PhysicsVizLab 物理交互单课制作与优化工作流（ADR-057 起的单轨流程）
@@ -12,7 +11,9 @@ description: >-
 本技能将本仓已交付各课验证的**单轨离线优先架构、物理建模、2D/3D 实时渲染、URL 预设、自动化校验与瘦身离线交付**固化为可复用的 6 步工作流。
 
 遇到数值仿真、粒子碰撞、3D rAF 卡顿、Blender 坐标映射、角色贴地运动学或大屏教学视觉问题时，按需阅读以下模块化参考（Progressive Disclosure）：
-- [物理与视觉经验教训清单](./references/physics-pitfalls.md)：高频仿真、渲染与运动学红线；
+- [物理仿真、数值求解与科学边界红线](./references/pitfalls-simulation.md)：数值积分、粒子/电磁求解与教学边界；
+- [3D 渲染、Blender 几何与 2D Canvas 性能红线](./references/pitfalls-3d-and-canvas.md)：Three.js/rAF 调度、运动学、核显优化与录制；
+- [舞台排版、大屏交互、视觉配色与离线署名红线](./references/pitfalls-ui-and-delivery.md)：16:9 布局、公式排版、配色、瘦身交付与双层许可；
 - [教学分镜前置卡](./references/pedagogical-shot-brief.md)：新课开工前 5 分钟锁定的立项模板（配合 `corepack pnpm scaffold:scene` 一键生成骨架）；
 - [分学科科学求解基准与 PhET 迷思对照库](./references/subject-solvers-and-misconceptions.md)：三层模型声明与电/光/力/热高频迷思及求解基准；
 - [视觉阶梯、镜头节奏与真实动作手感规范](./references/visual-ladder-and-motion.md)：5 阶 Visual Ladder、缓动/二阶阻尼手感、Mayer 十二原则对照与视觉自检闭环；
@@ -41,7 +42,7 @@ description: >-
 
 1. **确定性求解与时间推进（`src/domain/dynamics.ts` & `src/domain/solvers/`）**：使用 seeded PRNG（`mulberry32`，禁 `Math.random()`），优先复用学科解析原语（如 `optics2d.ts`）或 `dynamics.ts` 原语（`stepRK4Pair`、`stepThermalRelaxation`、`bisectZeroCrossing`、`scaleFrameDelta`）。
 2. **物理方程与视觉映射分层**：先按单一公式求精确物理状态，只在最终输出层做有界单调视觉映射，并在 `scene.json` `nonInferences` 诚实声明不可推断边界。
-3. **强制排查 [physics-pitfalls.md](./references/physics-pitfalls.md) 红线**：变频率振动只累加相角；定向加速粒子严禁径向等比限速；2D 散射用几何倾角消除贯通走廊。
+3. **强制排查 [pitfalls-simulation.md](./references/pitfalls-simulation.md) 红线**：变频率振动只累加相角；定向加速粒子严禁径向等比限速；2D 散射用几何倾角消除贯通走廊。
 
 ---
 

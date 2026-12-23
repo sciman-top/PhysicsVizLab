@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -31,6 +31,12 @@ const MAX_TITLE_CHARS = 60;
  * drops a skill whose description exceeds 1024 (zcode-guide, `diagnosing-skills`). */
 const DESCRIPTION_SHOWN_CHARS = 250;
 const DESCRIPTION_MAX_CHARS = 1024;
+/** Knowledge-surface bloat budgets (ADR-073). */
+const AGENTS_MAX_LINES = 130;
+const AGENTS_MAX_BYTES = 16 * 1024;
+const SKILL_BODY_MAX_LINES = 300;
+const SKILL_REF_MAX_BYTES = 25 * 1024;
+const ROUTING_EVAL_PATH = '.agents/skills/routing-eval-cases.json';
 
 const PACKAGE_SCRIPTS: Record<string, string> = JSON.parse(
   readFileSync(join(ROOT, 'package.json'), 'utf-8'),
@@ -163,6 +169,76 @@ describe.each(skillDirs)('%s frontmatter', (skillDir) => {
     expect(description.length).toBeLessThanOrEqual(DESCRIPTION_MAX_CHARS);
     // Anything past this point never reaches the model, so move it into the body.
     expect(description.length).toBeLessThanOrEqual(DESCRIPTION_SHOWN_CHARS);
+  });
+
+  it(`keeps SKILL.md within ${SKILL_BODY_MAX_LINES} lines and all relative markdown links valid (ADR-073)`, () => {
+    const skillPath = `${skillDir}/SKILL.md`;
+    const text = readText(skillPath);
+    const lineCount = text.split(/\r?\n/).length;
+    expect(lineCount).toBeLessThanOrEqual(SKILL_BODY_MAX_LINES);
+
+    const brokenLinks: string[] = [];
+    for (const match of text.matchAll(/\[[^\]]+\]\((\.\.?\/[^)#\s]+)\)/g)) {
+      const target = match[1] ?? '';
+      const resolved = resolve(dirname(join(ROOT, skillPath)), target);
+      if (!existsSync(resolved)) brokenLinks.push(`${skillPath} -> ${target}`);
+    }
+    expect(brokenLinks).toEqual([]);
+  });
+
+  it(`keeps each reference file under ${SKILL_REF_MAX_BYTES} bytes to prevent context bloat (ADR-073)`, () => {
+    const refDir = `${skillDir}/references`;
+    if (!existsSync(join(ROOT, refDir))) return;
+    const oversized = markdownFilesUnder(refDir)
+      .map((file) => ({ file, bytes: statSync(join(ROOT, file)).size }))
+      .filter(({ bytes }) => bytes > SKILL_REF_MAX_BYTES)
+      .map(({ file, bytes }) => `${file}: ${bytes} bytes`);
+    expect(oversized).toEqual([]);
+  });
+});
+
+interface RoutingEvalCase {
+  id: string;
+  query: string;
+  expectedSkill: string | null;
+  rationale: string;
+}
+
+describe('knowledge surface budgets and skill routing eval baseline (ADR-073)', () => {
+  it(`keeps root AGENTS.md within ${AGENTS_MAX_LINES} lines and ${AGENTS_MAX_BYTES} bytes`, () => {
+    const text = readText('AGENTS.md');
+    const lines = text.split(/\r?\n/).length;
+    const bytes = statSync(join(ROOT, 'AGENTS.md')).size;
+    expect(lines).toBeLessThanOrEqual(AGENTS_MAX_LINES);
+    expect(bytes).toBeLessThanOrEqual(AGENTS_MAX_BYTES);
+  });
+
+  it('maintains a valid routing-eval-cases.json covering every installed skill and negative boundaries', () => {
+    expect(existsSync(join(ROOT, ROUTING_EVAL_PATH))).toBe(true);
+    const cases = JSON.parse(readText(ROUTING_EVAL_PATH)) as RoutingEvalCase[];
+    const installedSkills = new Set(
+      skillDirs.map((dir) => dir.slice(dir.lastIndexOf('/') + 1)),
+    );
+
+    expect(cases.length).toBeGreaterThanOrEqual(15);
+    expect(new Set(cases.map((c) => c.id)).size).toBe(cases.length);
+    expect(new Set(cases.map((c) => c.query)).size).toBe(cases.length);
+
+    for (const c of cases) {
+      expect(c.id.length).toBeGreaterThan(0);
+      expect(c.query.length).toBeGreaterThan(0);
+      expect(c.rationale.length).toBeGreaterThan(0);
+      if (c.expectedSkill !== null) {
+        expect(installedSkills.has(c.expectedSkill)).toBe(true);
+      }
+    }
+
+    for (const skill of installedSkills) {
+      const positives = cases.filter((c) => c.expectedSkill === skill);
+      expect(positives.length).toBeGreaterThanOrEqual(3);
+    }
+    const negatives = cases.filter((c) => c.expectedSkill === null);
+    expect(negatives.length).toBeGreaterThanOrEqual(3);
   });
 });
 

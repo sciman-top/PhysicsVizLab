@@ -1,0 +1,110 @@
+[
+  {
+    "id": "lesson-new-scene",
+    "query": "帮我新增一节初中物理交互单课：电磁继电器，支持 16:9 教室大屏离线打包。",
+    "expectedSkill": "physics-interactive-lesson",
+    "rationale": "新建 scenes/<topic>/<slug>/ 下的初中物理交互单课并离线打包。"
+  },
+  {
+    "id": "lesson-camera-tuning",
+    "query": "调一下直流电动机单课的镜头过渡和底栏按钮在大屏 720p 下的排版。",
+    "expectedSkill": "physics-interactive-lesson",
+    "rationale": "单课交互渲染、镜头手感与 16:9 舞台排版调优。"
+  },
+  {
+    "id": "lesson-physics-bug",
+    "query": "焦耳定律交互动画跑 2 分钟后电子全变直线了，排查一下物理仿真内核。",
+    "expectedSkill": "physics-interactive-lesson",
+    "rationale": "单课物理求解器与长时仿真退化修复。"
+  },
+  {
+    "id": "lesson-url-preset",
+    "query": "给磁场与磁感线课件加一个 URL 预设参数，方便 PPT 超链接直达地球磁场视图。",
+    "expectedSkill": "physics-interactive-lesson",
+    "rationale": "单课 URL 预设接入与离线交付能力。"
+  },
+  {
+    "id": "lesson-en-refactor",
+    "query": "Refactor the rheostat standalone interactive lesson under scenes/electricity/rheostat/ and run acceptance gates.",
+    "expectedSkill": "physics-interactive-lesson",
+    "rationale": "英文表述的单课重构与验收门禁。"
+  },
+  {
+    "id": "blender-new-apparatus",
+    "query": "用 Blender 4.5 Python 脚本参数化建一个蹄形磁体 3D 教具并导出压缩 GLB。",
+    "expectedSkill": "blender-physics-studio",
+    "rationale": "Blender bpy 参数化建模与 GLB 导出优化。"
+  },
+  {
+    "id": "blender-lab-kit",
+    "query": "往 assets/library/lab_kit.blend 通用母件库里新增一个接线柱并校验 PBR 材质。",
+    "expectedSkill": "blender-physics-studio",
+    "rationale": "维护共享公制实验室母件库与物理 PBR 材质真源。"
+  },
+  {
+    "id": "blender-shading-fix",
+    "query": "修一下 build_dc_motor.py 里圆柱管段端盖法线导致的接缝色差。",
+    "expectedSkill": "blender-physics-studio",
+    "rationale": "修改 tools/blender/build_*.py 建模拓扑与法线。"
+  },
+  {
+    "id": "blender-en-glb",
+    "query": "Update tools/blender/build_rheostat_v3.py to fix bevel seams and run validate:models.",
+    "expectedSkill": "blender-physics-studio",
+    "rationale": "英文表述的 Blender 脚本迭代与 GLB 校验。"
+  },
+  {
+    "id": "diagram-household-wiring",
+    "query": "帮我补画家庭配电箱示意图里的零线和漏电保护器标注，别破坏原图结构。",
+    "expectedSkill": "diagram-precision-retouch",
+    "rationale": "家庭配电物理配图重绘与标注修复。"
+  },
+  {
+    "id": "diagram-svg-nameplate",
+    "query": "把这张电路示意图里的模糊铭牌文字用矢量 SVG 重写并对齐像素质心。",
+    "expectedSkill": "diagram-precision-retouch",
+    "rationale": "配图铭牌矢量重建与闭环对齐。"
+  },
+  {
+    "id": "diagram-lama-erase",
+    "query": "用 IOPaint LaMa 擦掉这张光学示意图上多余的旧箭头，再导出精修定稿 PNG。",
+    "expectedSkill": "diagram-precision-retouch",
+    "rationale": "科学配图无痕擦除与交付定稿。"
+  },
+  {
+    "id": "diagram-en-schematic",
+    "query": "Retouch this circuit schematic PNG, fix the broken wire junctions in SVG, and verify labels.",
+    "expectedSkill": "diagram-precision-retouch",
+    "rationale": "英文表述的电路示意图精修与 SVG 重建。"
+  },
+  {
+    "id": "negative-ppt",
+    "query": "帮我做一份九年级电学期末复习 PPT 课件。",
+    "expectedSkill": null,
+    "rationale": "制作 PPT 不属于任何仓内物理交互单课/建模/配图精修技能。"
+  },
+  {
+    "id": "negative-video",
+    "query": "把这三段课堂实拍视频剪辑成一个 3 分钟的宣传片并配字幕。",
+    "expectedSkill": null,
+    "rationale": "通用视频剪辑超出三项仓内技能边界。"
+  },
+  {
+    "id": "negative-deploy",
+    "query": "帮我把网站部署到学校内网 Nginx 服务器并配 HTTPS 证书。",
+    "expectedSkill": null,
+    "rationale": "服务器运维与部署不属于三项仓内技能。"
+  },
+  {
+    "id": "negative-docs-only",
+    "query": "帮我核对一下 README.md 和 CHANGELOG.md 里的错别字。",
+    "expectedSkill": null,
+    "rationale": "纯文档校对无需加载重型制作技能。"
+  },
+  {
+    "id": "negative-general-git",
+    "query": "查看最近 10 次 git commit 记录并总结改动。",
+    "expectedSkill": null,
+    "rationale": "常规 Git 查询不触发专业技能。"
+  }
+]

@@ -1,6 +1,10 @@
 ---
 name: diagram-precision-retouch
-description: Use when repairing, rewiring, relabeling or enhancing scientific, physics or engineering diagrams (household wiring, circuit schematics, optical/mechanics illustrations) without breaking component topology or introducing pixel artifacts.
+description: >-
+  Use when repairing, rewiring, relabeling or vector-rebuilding
+  scientific/physics diagrams (科学/物理配图精修、电路图/家庭配电图重绘、矢量 SVG 与铭牌校对) without
+  breaking topology or adding pixel artifacts. Not for interactive scenes or 3D
+  GLB.
 ---
 
 # Diagram Precision Retouch & Vector Reconstruction Workflow
