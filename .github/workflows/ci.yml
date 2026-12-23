@@ -28,11 +28,13 @@ jobs:
         with:
           python-version: '3.12'
 
-      # `fonts:check` needs the font-subset toolchain (docs/07 production-time
-      # deps). Runner images stopped pre-installing fontTools (2026-12-13 run
-      # #49121725124 failed with ModuleNotFoundError), so install explicitly.
-      - name: Install Python font-subset toolchain
-        run: python -m pip install --disable-pip-version-check fonttools brotli
+      # `fonts:check` runs through the uv-locked `tools/fonts` project (489f90b):
+      # fontTools/brotli come from `uv.lock`, so the runner only needs `uv` itself,
+      # pinned to the machine anchor in docs/08 (bump both together). This workflow
+      # was not updated when the script moved to `uv`, and the gate failed with
+      # "uv: not found" on every push from b7b3025 (2026-12-17) to da66f4b (2026-12-23).
+      - name: Install uv for the uv-locked Python gates
+        run: python -m pip install --disable-pip-version-check uv==0.10.2
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
