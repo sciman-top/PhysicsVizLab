@@ -83,6 +83,21 @@ export default tseslint.config(
         }, {
           group: ['**/scenes/**', '../scenes/**', '../../scenes/**'],
           message: 'This layer must not import src/scenes/ (docs/02).',
+        }, {
+          group: ['**/TrackballControls*'],
+          message: 'Use createStudioOrbitControls from src/render/ThreeSceneHost.ts instead of TrackballControls to prevent roll drift.',
+        }],
+      }],
+    },
+  },
+  // 3D scenes must also stay on turntable OrbitControls.
+  {
+    files: ['src/scenes/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/TrackballControls*'],
+          message: 'Use createStudioOrbitControls from src/render/ThreeSceneHost.ts instead of TrackballControls to prevent roll drift.',
         }],
       }],
     },
@@ -101,7 +116,7 @@ export default tseslint.config(
       }],
     },
   },
-  // domain/ is the pure core: no upward imports at all.
+  // domain/ is the pure deterministic core: no upward imports, no Math.random().
   {
     files: ['src/domain/**/*.{ts,tsx}'],
     rules: {
@@ -112,6 +127,11 @@ export default tseslint.config(
             '../../ui/**', '../../render/**', '../../scenes/**', '../../runtime/**', '../../design/**', '../../contracts/**'],
           message: 'src/domain/ is the pure core; it must not import any upper layer (docs/02).',
         }],
+      }],
+      'no-restricted-properties': ['error', {
+        object: 'Math',
+        property: 'random',
+        message: 'src/domain/ must stay deterministic: use a seeded PRNG (e.g. mulberry32) instead of Math.random().',
       }],
     },
   },
