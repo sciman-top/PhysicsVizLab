@@ -3,50 +3,10 @@
   "scope": [
     "references"
   ],
-  "generatedAt": "2026-12-22T18:33:40.007Z",
+  "generatedAt": "2026-12-23T22:59:51.560Z",
   "note": "Read-only user reference material only. Project sources and generated media are protected by Git, not by this manifest; see docs/07.",
-  "numberFilesExcludingManifest": 57,
+  "numberFilesExcludingManifest": 49,
   "files": [
-    {
-      "file": "references/legacy/19生活用电（王耀强）.pdf",
-      "bytes": 15312734,
-      "sha256": "e27ca1f3a9421538ce464083b7adad9eab35cb27b47d7e48e46de49fc6e47689"
-    },
-    {
-      "file": "references/legacy/变阻器-滑动变阻器教学动画-最终正式版.html",
-      "bytes": 815664,
-      "sha256": "9d2667975cf58129db594dc2091ef43bee1b336c427801b9e306425625672cd7"
-    },
-    {
-      "file": "references/legacy/图片1 - 副本.jpg",
-      "bytes": 347487,
-      "sha256": "0f7ef6adbae0d56323c19a3004bb59c931b40d7fb7f45c81f8541f9be8935707"
-    },
-    {
-      "file": "references/legacy/图片1.jpg",
-      "bytes": 126225,
-      "sha256": "fdc8f8eb5613d605dcee73ed13373d54549292b14af70dcb4f9265e092e1666d"
-    },
-    {
-      "file": "references/legacy/家庭电路教学示意图_2K.png",
-      "bytes": 4408101,
-      "sha256": "897299802f8c6a31e03b7b397daa6fb412e3dc9a40d254d42353cca2ac24c405"
-    },
-    {
-      "file": "references/legacy/家庭电路的组成与工作原理-notebook.mp4",
-      "bytes": 26934094,
-      "sha256": "d23c665bddd98fd0c19e4019fb162d6139531e9288f169a0da101314252086de"
-    },
-    {
-      "file": "references/legacy/电流热效应原理模拟动画.html",
-      "bytes": 20045,
-      "sha256": "74bac0c28ac36ee36d1ac080c2892ae201e1821396318abced18f018769ac42e"
-    },
-    {
-      "file": "references/legacy/直流电动机原理演示.html",
-      "bytes": 45403,
-      "sha256": "c69ecd5011aa84c731f93103ec31ce25874340492c2ecd8bd3d8a6c5067bac83"
-    },
     {
       "file": "references/magnetic-field/媒体1.mp4",
       "bytes": 3113132,
