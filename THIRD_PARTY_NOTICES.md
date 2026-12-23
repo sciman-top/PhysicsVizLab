@@ -7,6 +7,8 @@ PhysicsVizLab bundles the following runtime libraries in its production build:
 - scheduler (React DOM runtime dependency) — MIT
 - three.js 0.187.0 — MIT
 - NASA Visible Earth / Three.js Blue Marble Earth textures (`src/assets/earth/*.webp`) — Public Domain / MIT
+- World Magnetic Model 2025 (WMM2025) Gauss coefficients, NOAA NCEI / British Geological Survey (embedded in `src/domain/wmm2025.ts`) — Public Domain (see the Geomagnetic model data section below)
+- MakeHuman / MPFB2 base mesh, default rig and weights (source of the hand mesh in the solenoid-ampere model) — CC0 1.0 Universal (see the CC0 asset sources section below)
 - Inter (variable, latin + greek subsets) — SIL Open Font License 1.1
 - Noto Sans SC (subset, weights 400/600/700/800) — SIL Open Font License 1.1
 
@@ -31,6 +33,45 @@ tooling), not as standalone font products.
 - Noto Sans SC — Copyright 2014-2021 Adobe — <https://github.com/notofonts/noto-cjk>
 
 Full licence text: <https://scripts.sil.org/OFL>
+
+---
+
+## Geomagnetic model data (Public Domain)
+
+`src/domain/wmm2025.ts` embeds the degree/order-12 Gauss coefficients (90
+terms, epoch 2025.0) of the **World Magnetic Model 2025**, published jointly
+by NOAA's National Centers for Environmental Information (NCEI) and the
+British Geological Survey (WMM2025COF.zip → WMM.COF; released 2024-12-17;
+valid 2025.0–2030.0).
+Source: <https://www.ncei.noaa.gov/products/world-magnetic-model>
+
+NOAA NCEI states: "The WMM source code is in the public domain and not
+licensed or under copyright. The information and software may be used freely
+by the public." In accordance with 17 U.S.C. § 403, notice is given that this
+product includes U.S. Government material — the WMM2025 coefficients produced
+by NOAA NCEI — and that this U.S. Government material is not subject to
+copyright protection. The spherical-harmonic evaluation around the
+coefficients is part of this repository's own `src/domain/` code.
+
+Recommended citation: NOAA NCEI Geomagnetic Modeling Team; British Geological
+Survey. 2024: World Magnetic Model 2025.
+<https://doi.org/10.25921/aqfd-sd83>
+
+The model is used here for teaching visualisation only; it is not a navigation
+reference.
+
+## CC0 asset sources
+
+- MakeHuman / MPFB2 anatomical base mesh, default rig and weights
+  (`base.obj`, `rig.default.json`, `weights.default.json`) — CC0 1.0 Universal,
+  MakeHuman Team / MakeHuman Community. Source:
+  <https://github.com/makehumancommunity/mpfb2> at commit
+  `30c159e4632ce72a6c0c6ec9650987cf432608cc` (2026-12-20); licence text:
+  `LICENSE.ASSETS.md` in that repository
+  (<https://creativecommons.org/publicdomain/zero/1.0/>). Extracted into
+  `assets/models/solenoid-ampere/vendor-mpfb2-hand-right.blend` and baked
+  into the derived hand mesh; the GPLv3-licensed MPFB add-on code itself is
+  not included.
 
 ---
 
