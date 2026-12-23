@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -20,6 +21,31 @@ function parseGlbAssetCopyright(buf: Buffer): string {
     asset?: { copyright?: string };
   };
   return String(gltf.asset?.copyright ?? '');
+}
+
+/** Keyword → text for every tEXt / iTXt / zTXt chunk of a PNG (no image decoding). */
+function readPngTextChunks(buf: Buffer): Record<string, string> {
+  const text: Record<string, string> = {};
+  for (let offset = 8; offset + 8 <= buf.length; ) {
+    const length = buf.readUInt32BE(offset);
+    const type = buf.subarray(offset + 4, offset + 8).toString('latin1');
+    const data = buf.subarray(offset + 8, offset + 8 + length);
+    const keywordEnd = data.indexOf(0);
+    const keyword = keywordEnd > 0 ? data.subarray(0, keywordEnd).toString('latin1') : '';
+    if (type === 'tEXt' && keyword) {
+      text[keyword] = data.subarray(keywordEnd + 1).toString('latin1');
+    } else if (type === 'zTXt' && keyword) {
+      text[keyword] = inflateSync(data.subarray(keywordEnd + 2)).toString('latin1');
+    } else if (type === 'iTXt' && keyword) {
+      // keyword \0 compressionFlag compressionMethod languageTag \0 translatedKeyword \0 text
+      const translatedEnd = data.indexOf(0, data.indexOf(0, keywordEnd + 3) + 1);
+      const body = data.subarray(translatedEnd + 1);
+      text[keyword] = (data[keywordEnd + 1] === 1 ? inflateSync(body) : body).toString('utf-8');
+    }
+    offset += length + 12;
+    if (type === 'IEND') break;
+  }
+  return text;
 }
 
 describe('attribution & dual-licensing single source of truth', () => {
@@ -81,6 +107,21 @@ describe('attribution & dual-licensing single source of truth', () => {
     expect(labKit.author).toBe(ATTRIBUTION.author.metaAuthor);
     for (const token of ATTRIBUTION.licenses.requiredAssetCopyrightTokens) {
       expect(labKit.copyright).toContain(token);
+    }
+  });
+
+  it('keeps author, copyright, license and software metadata inside every nameplate PNG', () => {
+    const dir = join(ROOT, 'assets/nameplates');
+    const plates = readdirSync(dir).filter((name) => name.endsWith('.png'));
+    expect(plates).not.toHaveLength(0);
+    for (const name of plates) {
+      const text = readPngTextChunks(readFileSync(join(dir, name)));
+      expect(text.Title, `${name} Title`).toBeTruthy();
+      expect(text.Author, `${name} Author`).toBe(ATTRIBUTION.author.metaAuthor);
+      expect(text.Copyright, `${name} Copyright`).toBe(ATTRIBUTION.licenses.assetCopyright);
+      expect(text.License, `${name} License`).toContain(ATTRIBUTION.licenses.content.name);
+      expect(text.License, `${name} License URL`).toContain(ATTRIBUTION.licenses.content.url);
+      expect(text.Software, `${name} Software`).toContain('PhysicsVizLab');
     }
   });
 

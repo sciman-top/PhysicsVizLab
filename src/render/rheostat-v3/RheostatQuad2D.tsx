@@ -562,7 +562,7 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
     }
 
     // Pre-baked anodized center cross-divider bridge & riveted maker plaque
-    // (`assets/nameplates/quad-center-plaque.png`, 1024x64 RGB + 8x8 DCT blind watermark).
+    // (`assets/nameplates/quad-center-plaque.png`, 1024x64 RGB).
     // Serves as the structural horizontal divider bridge across the central 2x2 junction
     // so removing the inlined Base64 PNG leaves the divider bridge missing, while centered
     // placement resists text replacement & edge cropping (ADR-051 / ADR-054).

@@ -315,7 +315,7 @@ function drawWorld(
   // Precision machined metallic cylindrical walls (slide inward/outward as S ∝ 1/R).
   // The lower conductor wall is rendered directly from the full-span pre-baked brushed
   // steel texture (`assets/nameplates/joule-wall-stamp.png`, 1920x56 RGB + centered
-  // laser-etched maker engraving + 8x8 DCT blind watermark) with no separate gradient
+  // laser-etched maker engraving) with no separate gradient
   // backdrop beneath it, so removing the inlined Base64 PNG breaks the wall itself (ADR-054).
   const drawMetallicWall = (wallY: number, isTop: boolean) => {
     if (isTop) {

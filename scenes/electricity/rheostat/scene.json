@@ -66,8 +66,8 @@
       "id": "rheostatModel",
       "uri": "assets/models/rheostat/rheostat.glb",
       "type": "model/gltf-binary",
-      "sha256": "6dd75cfb44b0c3e1469f45422db93f642d4b28bec8e3ca48083ebe78e1e7b1af",
-      "sizeBytes": 597596
+      "sha256": "643045831d1bbb857e7d5f5668c3692657baf9d5c602c008b995c0763268b4f1",
+      "sizeBytes": 567892
     }
   ],
   "modelSpec": "assets/models/rheostat/rheostat.source.json",

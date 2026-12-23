@@ -14,8 +14,8 @@ committed PNG files (system font rasterizers differ across OSes): an accidental
 rerun must never change delivered pixels.
 
 Generated assets (all sourced from `src/design/attribution.json`; each carries
-PNG iTXt metadata for title, author, copyright and license, and no blind
-watermark since ADR-057):
+PNG iTXt metadata for title, author, copyright, license with URL and software,
+and no blind watermark since ADR-057):
   1. `assets/nameplates/rheostat-v3-ceramic-albedo.png` (1024x1024 RGB)
      Glazed porcelain PBR albedo with baked contact AO, underglaze cobalt
      shoulder maker stamps & PNG metadata.
@@ -64,11 +64,17 @@ ATTRIBUTION = json.loads((ROOT / "src" / "design" / "attribution.json").read_tex
 
 
 def build_png_metadata(title: str) -> PngImagePlugin.PngInfo:
+    # Same five fields the retired watermark stage used to write (ADR-073 keeps
+    # them under test in `src/contracts/attribution.test.ts`). `add_text` stores
+    # Latin-1 values as tEXt and falls back to iTXt, which is the chunk layout of
+    # the committed files; `add_itxt` alone would rewrite every file.
     info = PngImagePlugin.PngInfo()
-    info.add_itxt("Title", title)
-    info.add_itxt("Author", ATTRIBUTION["author"]["metaAuthor"])
-    info.add_itxt("Copyright", ATTRIBUTION["licenses"]["assetCopyright"])
-    info.add_itxt("License", ATTRIBUTION["licenses"]["content"]["name"])
+    content = ATTRIBUTION["licenses"]["content"]
+    info.add_text("Title", title)
+    info.add_text("Author", ATTRIBUTION["author"]["metaAuthor"])
+    info.add_text("Copyright", ATTRIBUTION["licenses"]["assetCopyright"])
+    info.add_text("License", f'{content["name"]} ({content["url"]})')
+    info.add_text("Software", "PhysicsVizLab tools/models/render-nameplates.py")
     return info
 
 FONT_CANDIDATES = (

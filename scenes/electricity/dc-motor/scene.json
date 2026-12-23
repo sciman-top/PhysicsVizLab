@@ -83,8 +83,8 @@
       "id": "dcMotorModel",
       "uri": "assets/models/dc-motor/dc-motor.glb",
       "type": "model/gltf-binary",
-      "sha256": "471f8c546ef726bfb380a88c65f5396e2a8ceb6a7771549eca69d144d38f8fa0",
-      "sizeBytes": 313532
+      "sha256": "ba986c787fe0d563b09ae9a1b6751d1b9e6bd8899c3c5b2d92d2cfbd62b5beb2",
+      "sizeBytes": 301092
     }
   ],
   "modelSpec": "assets/models/dc-motor/dc-motor.source.json",

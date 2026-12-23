@@ -1,37 +1,37 @@
 {
   "schemaVersion": "2.0",
-  "generatedAt": "2026-12-22T18:33:58.294Z",
+  "generatedAt": "2026-12-23T22:55:27.498Z",
   "buildManifest": {
     "path": "deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json",
-    "sha256": "2a1244222a8a40b573c882f42d8a84fcdb64cd5f137f4d1f7adb4cad94cd1f33",
-    "builtAt": "2026-12-22T18:24:10.981Z",
+    "sha256": "fe11d7922e0b31d7c8e85dcf9c27f3f5ba44e9c6be26d4de7902800d8586d7ee",
+    "builtAt": "2026-12-23T22:54:51.059Z",
     "gitCommit": null,
     "gitDirty": true
   },
   "artifacts": {
     "catalog": {
       "path": "deliverables/PhysicsVizLab合集/index.html",
-      "sha256": "f5931d9895bb2715f0e97719db16f1800b7c1070279a0625243e86305e3a9edb"
+      "sha256": "7b7f87ff4db1ab874d8d9bf943013da4c21fc015417e1edea77bcace6e698f4f"
     },
     "rheostat": {
       "path": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
-      "sha256": "27526a724ff36355d806e96a6ac6cf52c8168cd9e8d03d9fd7c2d9df4870ed21"
+      "sha256": "fe128b54f437883cf065feab14f6c7bd15d0edfc3e59e41d87ad44f6feb3e8b4"
     },
     "joule": {
       "path": "deliverables/PhysicsVizLab合集/电学/焦耳定律.html",
-      "sha256": "20ef1d8da6c019c811b5417eaeecfea9a81ccdded706c7c0124b511e2e6e2d59"
+      "sha256": "1d954735edf636b33aa9677070afe6f943cee2ec12a29d756e8bf04052ff2403"
     },
     "dc-motor": {
       "path": "deliverables/PhysicsVizLab合集/电学/直流电动机.html",
-      "sha256": "9a851bd0c63bdc8cda78f56b12f75d9716900a7565299067a110e58b85397586"
+      "sha256": "8394b9873c0752f0351bbb27f38b139abce9f1551a5263e3598491518e1059f8"
     },
     "magnetic-field": {
       "path": "deliverables/PhysicsVizLab合集/电学/磁场与磁感线.html",
-      "sha256": "3b6fc4d4d7c28c31ca9477cfc834691930b2fae5d53e0f93f69fa627c738254f"
+      "sha256": "2eea6319057430c62ce4c549e8e19b808cd2262223c31f0deacc45111cacebf5"
     },
     "convex-lens": {
       "path": "deliverables/PhysicsVizLab合集/光学/凸透镜成像.html",
-      "sha256": "399b047a0a1b3f83243dae47fbe06f199859541ecaa0b61457896837268f2539"
+      "sha256": "d49f27c2e9b4f667b02eaf7c74fdef1c8b242308d336a325335a5e003f1f5409"
     }
   },
   "checks": [
@@ -49,10 +49,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 996196,
+        "bytes": 959030,
         "width": 1920,
         "height": 1080,
-        "sha256": "034f67f0add56cf52e09389fc22c90b752315afc69a889573672a3cb508be145"
+        "sha256": "6c96d800921d7000ca18f82a012ae3135ee7d7e492cec45141a5b09610ea46fc"
       },
       "status": "VERIFIED"
     },
@@ -70,10 +70,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 1105894,
+        "bytes": 1072572,
         "width": 1920,
         "height": 1080,
-        "sha256": "7afc815156fe6ca66ddad6b570b0d27858f008abec81e1e592a3a60db3cb099e"
+        "sha256": "e7394243aeebfc50dd99250b2e22dd02bd146e084ca5f09b0101833af8ebe84f"
       },
       "status": "VERIFIED"
     },
@@ -91,10 +91,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 836361,
+        "bytes": 832625,
         "width": 1920,
         "height": 1080,
-        "sha256": "839b4edd3698fdca1ab97aec34f06c02a802ad2fe8463b4e5ae24500092efe41"
+        "sha256": "3bf860b45dd7d817cb943b25d98e879e68af27c848e0cbcab88e09a3b019e200"
       },
       "status": "VERIFIED"
     },
@@ -133,10 +133,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 631636,
+        "bytes": 624937,
         "width": 1920,
         "height": 1080,
-        "sha256": "facce1451d28b1fd549d7d2d37d89bb01563b35f97a2e4ecce38b67a72816c27"
+        "sha256": "2da40b966652bd86c5eaf8ec7d317763a82d04e5c311368521427d7d545077ea"
       },
       "status": "VERIFIED"
     },
@@ -147,10 +147,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 478512,
+        "bytes": 467570,
         "width": 1280,
         "height": 720,
-        "sha256": "14f0921d19764c8115fe7190e2f260ec2c982d4cecf5f232920ecf79901298ca"
+        "sha256": "470772afa4638d96c5e234fc7c72ea82697da7f198fb9d2177b164ce8333a710"
       },
       "status": "VERIFIED"
     }
