@@ -25,11 +25,18 @@ const checkOnly = process.argv.includes('--check');
  */
 const TRACKED_ROOTS = ['references'];
 
+// `references/legacy/` is untracked by policy (user originals, not deliverables;
+// see .gitignore and docs/11) and exists only on authoring machines, so hashing
+// it would make `verify:integrity` fail on every clone. Git history plus the
+// machine-local archive protect it instead.
+const SKIPPED_SUBTREES = ['references/legacy/'];
+
 const files = [];
 function walk(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const fullPath = join(directory, entry.name);
     const localPath = relative(ROOT, fullPath).replaceAll('\\', '/');
+    if (SKIPPED_SUBTREES.some((prefix) => localPath === prefix.replace(/\/$/, '') || localPath.startsWith(prefix))) continue;
     if (entry.isDirectory()) {
       walk(fullPath);
       continue;
