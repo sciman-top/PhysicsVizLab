@@ -21,18 +21,43 @@ import wave
 from typing import Any
 
 
+def _read_dotenv_key(env_names: tuple[str, ...]) -> str:
+    """Read key from repo-root .env file without logging or printing."""
+    dotenv_path = pathlib.Path(__file__).resolve().parents[2] / ".env"
+    if not dotenv_path.is_file():
+        return ""
+    try:
+        for raw_line in dotenv_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            if k in env_names:
+                v = v.strip().strip('"').strip("'")
+                if v:
+                    return v
+    except OSError:
+        return ""
+    return ""
+
+
 def resolve_gemini_api_key() -> str:
-    """Safely read PHYSICSVIZLAB_GEMINI_API_KEY (or fallback GEMINI_API_KEY) from process or Windows User env."""
-    for env_name in ("PHYSICSVIZLAB_GEMINI_API_KEY", "GEMINI_API_KEY"):
+    """Safely read PHYSICSVIZLAB_GEMINI_API_KEY (or fallback GEMINI_API_KEY) from process env, repo .env, or Windows User env."""
+    env_names = ("PHYSICSVIZLAB_GEMINI_API_KEY", "GEMINI_API_KEY")
+    for env_name in env_names:
         key = os.environ.get(env_name, "").strip()
         if key:
             return key
+    dotenv_key = _read_dotenv_key(env_names)
+    if dotenv_key:
+        return dotenv_key
     if platform.system() == "Windows":
         try:
             import winreg
 
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Environment") as reg:
-                for env_name in ("PHYSICSVIZLAB_GEMINI_API_KEY", "GEMINI_API_KEY"):
+                for env_name in env_names:
                     try:
                         val, _ = winreg.QueryValueEx(reg, env_name)
                         if isinstance(val, str) and val.strip():

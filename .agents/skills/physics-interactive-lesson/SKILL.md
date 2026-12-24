@@ -63,10 +63,12 @@ description: >-
    - **标准化 URL 参数直达（ADR-058）**：接入 `src/runtime/urlPresets.ts`（`readMergedUrlParams` / `readUrlNumber` / `readUrlEnum` / `readUrlBoolean`），支持 PowerPoint / WPS 分页超链接直达任意教学预设状态；
    - **极简底栏（ADR-060）**：数据表与记录按钮已移出单课并归档，不在新课恢复 `ExperimentDataRecorder`。
    - **真离线 PWA（ADR-059）**：`vite.config.ts` 的 `pvlPrecacheSwPlugin` 在构建 `dist/` 时自动生成带内容哈希的全量预缓存 `sw.js`（HTML 与静态 chunk/GLB 均使用本版本 Cache-First；全部预缓存成功才安装，旧标签关闭后升级，ADR-061）。
-2. **大屏触控与零遮挡布局红线**：
-   - 按钮 `min-height ≥ 34–42 px` + `touch-action: manipulation`，滑条 `touch-action: pan-x`，画布 `touch-action: none` 且全链路 `user-select: none`；
-   - **教室后排字号下限（硬红线）**：面向 7–9 m 后排观看，舞台叠加标签（极点、城市、物理量读数、状态徽章）严禁出现 `< 15px` 的小字；常规叠加标签默认 `clamp(16px, 1.25vw, 22px)`（1280px≥16px / 1920px≈22px），辅助定位标签不低于 `clamp(15px, 1.15vw, 20px)`，并配合高对比描边/半透底色与足够偏移避免压住标注点；
-   - 舞台锁定 `16:9` 且在 `1920×1080` 与 `1280×720`（含合集 `#embed=1` iframe）下**零滚动条、底栏零裁切、阶段提示胶囊（左上）与科学边界微注（左下）永不重叠**。
+2. **整页 16:9 固定逻辑画板、大屏触控与零遮挡红线（ADR-076）**：
+   - 外壳 `src/App.tsx` 已统一将整页（顶栏 + 舞台 + 控制栏）锁定在 `1920×1080` 逻辑画板并由 `src/runtime/viewportScale.ts` 等比居中缩放（非 16:9 或高 DPI 屏上下/左右自动留深色边）；**画板内部严禁使用 `vw`/`vh`/`100vh` 与底栏 `flex-wrap: wrap`**，一律使用相对 `1920×1080` 的确定 `px` 尺寸；
+   - 按钮 `min-height ≥ 38–42 px` + `touch-action: manipulation`，滑条 `touch-action: pan-x`，画布 `touch-action: none` 且全链路 `user-select: none`；
+   - **教室后排字号下限（硬红线）**：面向 7–9 m 后排观看，在 `1920×1080` 逻辑画板上，常规叠加标签（极点、城市、物理量读数、状态徽章）统一 `19–22px`（3D 极标 `24–32px`），辅助提示微注不低于 `15px`，并配合高对比描边/半透底色与足够偏移避免压住标注点；
+   - **缩放容器 Canvas 契约**：2D 绘图与 3D DOM/SVG 标注投影统一读 `clientWidth / clientHeight`（禁以 `getBoundingClientRect()` 充当逻辑画布尺寸）；2D 拖拽用 `clientToLogicalPoint()` 换算；所有渲染器须监听 `window.resize` 并用 `getEffectiveCanvasScale()` 计算 DPR；
+   - 舞台在 4:3 / 16:10 / 21:9 / 150% DPI 缩放（含合集 `#embed=1` iframe）下**严格保持 16:9、零滚动条、底栏零换行零裁切、左上提示与左下边界微注永不重叠**。
 3. **精简双层署名规范（ADR-057）**：
    - 版权信息唯一真源为 `src/design/attribution.json`（代码 MIT / 资产与内容 CC BY-NC-SA 4.0）；
    - 3D 教具在主视面融入可见铭牌/蚀刻并写入 GLB `asset.copyright`；2D 视图绘制与本体结构融为一体的铭牌贴图（`assets/nameplates/`，由 `corepack pnpm nameplates:build` 生成；该命令默认只比对不覆盖已提交贴图，见 ADR-072）；右下角保留共享 `<Watermark>`（独立单课常显，Web 版可开关）。**不再引入双语言 DCT 盲水印或 `KHR_xmp_json_ld` 打包器。**
@@ -94,7 +96,7 @@ description: >-
    corepack pnpm validate:lab-library
    corepack pnpm verify:integrity
    ```
-2. **构建与真实浏览器断网验收**：
+2. **构建与真实浏览器断网验收**（`deliverables/PhysicsVizLab合集/` 是未入 Git 的构建产物；任何影响课内渲染的源码改动完成后，必须先执行 `build:deliverables` 刷新离线单课包再交付或请用户查看）：
    ```powershell
    corepack pnpm build
    corepack pnpm build:deliverables      # 并发 + 单课内容哈希增量缓存，自动生成 PPT联动工具/

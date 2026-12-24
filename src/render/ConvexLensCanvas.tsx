@@ -8,6 +8,7 @@ import {
   type ConvexLensState,
 } from '../domain/solvers/optics2d';
 import { computeCappedPixelRatio } from './qualityGovernor';
+import { clientToLogicalPoint, getEffectiveCanvasScale } from '../runtime/viewportScale';
 import { drawArrowHeadOnSegment, drawHudCard, drawRulerScale } from './primitives2d';
 
 export type ConvexLensCanvasProps = {
@@ -177,10 +178,10 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     if (!ctx) return;
 
     const p = propsRef.current;
-    const rect = canvas.getBoundingClientRect();
-    const cssW = Math.max(320, Math.round(rect.width || 1280));
-    const cssH = Math.max(180, Math.round(rect.height || 720));
-    const dpr = computeCappedPixelRatio(cssH, window.devicePixelRatio || 1, 'balanced');
+    const cssW = Math.max(320, Math.round(canvas.clientWidth || canvas.getBoundingClientRect().width || 1280));
+    const cssH = Math.max(180, Math.round(canvas.clientHeight || canvas.getBoundingClientRect().height || 720));
+    const effectiveScale = getEffectiveCanvasScale(canvas);
+    const dpr = computeCappedPixelRatio(cssH * effectiveScale, (window.devicePixelRatio || 1) * effectiveScale, 'balanced');
     const backW = Math.round(cssW * dpr);
     const backH = Math.round(cssH * dpr);
     if (canvas.width !== backW || canvas.height !== backH) {
@@ -635,12 +636,15 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     });
 
     const canvas = canvasRef.current;
-    const observer = canvas ? new ResizeObserver(() => drawFrame()) : null;
+    const onViewportResize = () => drawFrame();
+    const observer = canvas ? new ResizeObserver(onViewportResize) : null;
     if (canvas && observer) observer.observe(canvas);
+    window.addEventListener('resize', onViewportResize);
 
     return () => {
       disposed = true;
       observer?.disconnect();
+      window.removeEventListener('resize', onViewportResize);
     };
   }, [drawFrame]);
 
@@ -648,8 +652,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     const canvas = canvasRef.current;
     const target = draggingRef.current;
     if (!canvas || !target) return;
-    const rect = canvas.getBoundingClientRect();
-    const localX = clientX - rect.left;
+    const { x: localX } = clientToLogicalPoint(canvas, clientX, 0);
     const { cx, pxPerCm } = layoutRef.current;
     const xCm = (localX - cx) / Math.max(1, pxPerCm);
     const f = propsRef.current.focalLengthCm;
@@ -677,8 +680,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     window.getSelection()?.removeAllRanges();
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
+    const { x } = clientToLogicalPoint(canvas, e.clientX, e.clientY);
     const { candleX, screenX, cx } = layoutRef.current;
     const hitTol = e.pointerType === 'touch' ? 48 : 34;
 

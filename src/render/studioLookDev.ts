@@ -3,11 +3,13 @@ import {
   BoxGeometry,
   CanvasTexture,
   CircleGeometry,
+  ClampToEdgeWrapping,
   Color,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  NoColorSpace,
   PlaneGeometry,
   PMREMGenerator,
   Scene,
@@ -710,4 +712,207 @@ export function createLabMicroSurfaceMaps(options?: {
       brushedRoughness.dispose();
     },
   };
+}
+
+/**
+ * Generate an energy-conserving 64x64 Pre-Integrated Skin Subsurface Scattering LUT
+ * (Eric Penner / GPU Pro 2 & d'Eon 3-channel dermal diffusion kernel), shared across
+ * 3D physics lessons featuring anatomical human hands (Ampere's right-hand grip rule,
+ * left-hand Ampere-force rule, right-hand induction rule, electrostatic/mechanical touch).
+ *   - U axis [0..1]: rawDotNL * 0.5 + 0.5  (cosTheta in [-1, +1])
+ *   - V axis [0..1]: normalized surface curvature kappa in [0.06, 1.0]
+ * Guarantees strict energy conservation (frontal cosTheta = +1 never exceeds 1.0, preventing
+ * AgX highlight desaturation/washout) while softly wrapping red dermal scatter across shadow
+ * terminators for supple, living human skin.
+ */
+export function createPreIntegratedSkinLut(size = 64): DataTexture {
+  const n = Math.max(16, Math.min(256, Math.floor(size)));
+  const data = new Uint8Array(n * n * 4);
+  const steps = 72;
+  const dPhi = (Math.PI * 2) / steps;
+
+  for (let iy = 0; iy < n; iy += 1) {
+    const curv = 0.06 + (iy / Math.max(1, n - 1)) * 0.94;
+    const sigmaR = 0.14 + 0.70 * curv;
+    const sigmaG = 0.07 + 0.29 * curv;
+    const sigmaB = 0.04 + 0.16 * curv;
+
+    let normR = 0;
+    let normG = 0;
+    let normB = 0;
+    for (let k = 0; k < steps; k += 1) {
+      const phi = -Math.PI + (k + 0.5) * dPhi;
+      normR += Math.exp(-(phi * phi) / (2 * sigmaR * sigmaR));
+      normG += Math.exp(-(phi * phi) / (2 * sigmaG * sigmaG));
+      normB += Math.exp(-(phi * phi) / (2 * sigmaB * sigmaB));
+    }
+
+    for (let ix = 0; ix < n; ix += 1) {
+      const cosTheta = (ix / Math.max(1, n - 1)) * 2 - 1;
+      const theta = Math.acos(Math.max(-1, Math.min(1, cosTheta)));
+      let accR = 0;
+      let accG = 0;
+      let accB = 0;
+      for (let k = 0; k < steps; k += 1) {
+        const phi = -Math.PI + (k + 0.5) * dPhi;
+        const inc = Math.max(0, Math.cos(theta + phi));
+        if (inc <= 0) continue;
+        accR += inc * Math.exp(-(phi * phi) / (2 * sigmaR * sigmaR));
+        accG += inc * Math.exp(-(phi * phi) / (2 * sigmaG * sigmaG));
+        accB += inc * Math.exp(-(phi * phi) / (2 * sigmaB * sigmaB));
+      }
+      const r = Math.min(1, accR / Math.max(1e-6, normR));
+      const g = Math.min(1, accG / Math.max(1e-6, normG));
+      const b = Math.min(1, accB / Math.max(1e-6, normB));
+      const idx = (iy * n + ix) * 4;
+      data[idx] = Math.round(r * 255);
+      data[idx + 1] = Math.round(g * 255);
+      data[idx + 2] = Math.round(b * 255);
+      data[idx + 3] = 255;
+    }
+  }
+
+  const lut = new DataTexture(data, n, n, RGBAFormat);
+  lut.colorSpace = NoColorSpace;
+  lut.wrapS = ClampToEdgeWrapping;
+  lut.wrapT = ClampToEdgeWrapping;
+  lut.minFilter = LinearFilter;
+  lut.magFilter = LinearFilter;
+  lut.generateMipmaps = false;
+  lut.needsUpdate = true;
+  return lut;
+}
+
+/**
+ * Enhance a glTF human hand skin material with single-pass energy-conserving
+ * Pre-Integrated Skin Subsurface Scattering (LUT + hardware derivative surface curvature)
+ * + Raytraced Tissue Thickness Backscatter (carried via `KHR_materials_sheen` `sheenColorMap`)
+ * + Dual-Lobe Sebum Specular.
+ *
+ * Classroom 4K iGPU invariant: keeps `transmission === 0` (zero extra render passes and zero
+ * `transmissionRenderTarget` allocation), and registers any extracted `sheenColorMap` into
+ * `extractedTextures` for deterministic GPU disposal on unmount.
+ */
+export function enhanceRealisticSkinMaterial(
+  mat: MeshPhysicalMaterial | MeshStandardMaterial,
+  skinLut: DataTexture,
+  extractedTextures?: Set<Texture>,
+): void {
+  mat.color.set('#ffffff');
+  mat.roughness = 1.0; // Driven directly by baked dual-lobe ORM micro-roughness texture
+  let sssMap: Texture | null = null;
+  if ('sheen' in mat) {
+    if (mat.sheenColorMap) {
+      sssMap = mat.sheenColorMap;
+      sssMap.colorSpace = NoColorSpace;
+      sssMap.needsUpdate = true;
+      extractedTextures?.add(sssMap);
+      mat.sheenColorMap = null;
+    }
+    mat.transmission = 0;
+    mat.sheen = 0.22;
+    mat.sheenRoughness = 0.56;
+    mat.sheenColor = new Color('#ffe0d0');
+    // Delicate secondary sebum lipid specular lobe (Dual-Lobe Skin BRDF per Jimenez / d'Eon)
+    mat.clearcoat = 0.08;
+    mat.clearcoatRoughness = 0.36;
+    mat.specularIntensity = 0.46;
+    mat.ior = 1.41;
+  }
+  mat.aoMapIntensity = 0.88;
+  if (mat.normalScale) {
+    mat.normalScale.set(0.68, 0.68);
+  }
+  mat.envMapIntensity = 0.44;
+  const hasSss = sssMap ? 1.0 : 0.0;
+  mat.customProgramCacheKey = () => `pvl-human-skin-preint-sss-v5-${hasSss}`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSkinPreIntLut = { value: skinLut };
+    shader.uniforms.uSkinSssMap = { value: sssMap ?? skinLut };
+    shader.uniforms.uHasSkinSssMap = { value: hasSss };
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uSkinPreIntLut;
+        uniform sampler2D uSkinSssMap;
+        uniform float uHasSkinSssMap;`,
+      )
+      .replace(
+        'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
+        `{
+          float rawDotNL = dot( geometryNormal, directLight.direction );
+          float dN = length( fwidth( geometryNormal ) );
+          float dP = max( 1e-4, length( fwidth( geometryPosition ) ) );
+          float pvlCurv = clamp( ( dN / dP ) * 0.24, 0.08, 0.94 );
+          vec3 sssLut = texture2D( uSkinPreIntLut, vec2( rawDotNL * 0.5 + 0.5, pvlCurv ) ).rgb;
+
+          vec3 sssData = vec3( 0.35, 0.45, 0.65 );
+          #ifdef USE_MAP
+            if ( uHasSkinSssMap > 0.5 ) {
+              sssData = texture2D( uSkinSssMap, vMapUv ).rgb;
+            }
+          #endif
+          float thinness = sssData.r;
+          float perfusion = sssData.g;
+
+          // Back-scattered warm hemoglobin translucency through thin fingertips, finger webs & margins
+          vec3 transDir = normalize( directLight.direction + geometryNormal * 0.34 );
+          float backView = pow( clamp( dot( geometryViewDir, -transDir ), 0.0, 1.0 ), 2.5 );
+          vec3 transGlow = vec3( 0.94, 0.22, 0.11 ) * ( backView * thinness * ( 0.22 + 0.32 * perfusion ) );
+
+          vec3 pvlSkinIrr = directLight.color * ( mix( vec3( dotNL ), sssLut, 0.90 ) + transGlow );
+          reflectedLight.directDiffuse += pvlSkinIrr * diffuseBRDF * ( 1.0 - F );
+        }`,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        // Warm subdermal ambient scatter lift in deep crevices so shaded palms stay rosy & alive
+        {
+          float dirLum = dot( reflectedLight.directDiffuse, vec3( 0.299, 0.587, 0.114 ) );
+          float shadowMask = 1.0 - smoothstep( 0.0, 0.32, dirLum );
+          reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), vec3( 1.12, 0.96, 0.91 ), shadowMask * 0.75 );
+        }`,
+      );
+  };
+  mat.needsUpdate = true;
+}
+
+/**
+ * Calibrate glossy translucent 3D human keratin fingernails (IOR 1.50, crisp curved clearcoat,
+ * rosy vascular nail-bed subsurface warmth) without extra render passes.
+ */
+export function enhanceRealisticNailMaterial(mat: MeshPhysicalMaterial | MeshStandardMaterial): void {
+  mat.color.set('#ffffff');
+  mat.roughness = 1.0; // Driven by dedicated baked nail ORM map (~0.19 plate, ~0.40 cuticle)
+  if ('clearcoat' in mat) {
+    mat.transmission = 0;
+    mat.ior = 1.50;
+    mat.specularIntensity = 0.68;
+    mat.clearcoat = 0.82;
+    mat.clearcoatRoughness = 0.085;
+    mat.sheen = 0.08;
+    mat.sheenRoughness = 0.42;
+    mat.sheenColor = new Color('#ffe2da');
+  }
+  mat.aoMapIntensity = 0.92;
+  if (mat.normalScale) {
+    mat.normalScale.set(0.28, 0.28);
+  }
+  mat.envMapIntensity = 0.72;
+  mat.customProgramCacheKey = () => 'pvl-human-nail-keratin-v2';
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+      {
+        float lumN = dot( reflectedLight.directDiffuse, vec3( 0.299, 0.587, 0.114 ) );
+        float bedSss = smoothstep( 0.0, 0.48, lumN ) * ( 1.0 - smoothstep( 0.48, 1.15, lumN ) );
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3( 0.86, 0.28, 0.22 ) * ( bedSss * 0.16 );
+      }`,
+    );
+  };
+  mat.needsUpdate = true;
 }

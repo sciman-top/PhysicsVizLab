@@ -825,8 +825,10 @@ export function Motor3DCanvas({
       },
     );
 
-    const observer = new ResizeObserver(() => requestRender());
+    const onViewportResize = () => requestRender();
+    const observer = new ResizeObserver(onViewportResize);
     observer.observe(canvas);
+    window.addEventListener('resize', onViewportResize);
 
     // Load parametric Blender 4.5 GLB
     const loader = createStudioGltfLoader();
@@ -897,6 +899,7 @@ export function Motor3DCanvas({
       frameLoop.dispose();
       unbindVisibility();
       observer.disconnect();
+      window.removeEventListener('resize', onViewportResize);
       controls.removeEventListener('start', onControlStart);
       controls.removeEventListener('change', onControlChange);
       controls.dispose();

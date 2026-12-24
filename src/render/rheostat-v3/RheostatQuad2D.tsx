@@ -10,6 +10,7 @@ import {
   drawRealisticSwitch,
 } from '../circuit2d/components';
 import { bindPageVisibilityPause, computeCappedPixelRatio } from '../qualityGovernor';
+import { clientToLogicalPoint, getEffectiveCanvasScale } from '../../runtime/viewportScale';
 import {
   EQUIV_QUAD_CODES,
   FOUR_CONN_QUAD_CODES,
@@ -521,10 +522,10 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
   const drawAll = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const cssW = Math.max(320, Math.round(rect.width));
-    const cssH = Math.max(240, Math.round(rect.height));
-    const dpr = computeCappedPixelRatio(cssH, window.devicePixelRatio || 1, 'balanced');
+    const cssW = Math.max(320, Math.round(canvas.clientWidth || canvas.getBoundingClientRect().width || 1280));
+    const cssH = Math.max(240, Math.round(canvas.clientHeight || canvas.getBoundingClientRect().height || 720));
+    const effectiveScale = getEffectiveCanvasScale(canvas);
+    const dpr = computeCappedPixelRatio(cssH * effectiveScale, (window.devicePixelRatio || 1) * effectiveScale, 'balanced');
 
     if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
       canvas.width = Math.round(cssW * dpr);
@@ -689,17 +690,21 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const obs = new ResizeObserver(() => drawAll());
+    const onResize = () => drawAll();
+    const obs = new ResizeObserver(onResize);
     obs.observe(canvas);
-    return () => obs.disconnect();
+    window.addEventListener('resize', onResize);
+    return () => {
+      obs.disconnect();
+      window.removeEventListener('resize', onResize);
+    };
   }, [drawAll]);
 
   const updateFromClientX = (panelIdx: number, clientX: number) => {
     const canvas = canvasRef.current;
     const hr = hitRectsRef.current[panelIdx];
     if (!canvas || !hr) return;
-    const rect = canvas.getBoundingClientRect();
-    const localX = clientX - rect.left;
+    const { x: localX } = clientToLogicalPoint(canvas, clientX, 0);
     const nextP = Math.max(0, Math.min(1, (localX - hr.x0) / Math.max(1, hr.x1 - hr.x0)));
     onDragPosition(panelIdx, nextP);
   };
@@ -709,9 +714,7 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
     if (!independentDrag) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const { x, y } = clientToLogicalPoint(canvas, e.clientX, e.clientY);
     const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
     const padX = isTouch ? 34 : 20;
     const padY = isTouch ? 18 : 0;

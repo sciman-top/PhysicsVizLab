@@ -20,6 +20,7 @@ import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import v3ModelUrl from '../../../assets/models/rheostat/rheostat.glb?url';
 import v3Spec from '../../../assets/models/rheostat/rheostat.source.json';
 import { FONT_STACK } from '../../design/tokens';
+import { getEffectiveCanvasScale } from '../../runtime/viewportScale';
 import {
   bindWebGLContextRecovery,
   createStudioGltfLoader,
@@ -239,7 +240,8 @@ export function RheostatV3Canvas(props: Props) {
     const applySize = () => {
       const w = host.clientWidth || 1280;
       const h = host.clientHeight || 720;
-      const dpr = computeCappedPixelRatio(h, window.devicePixelRatio || 1, currentTier);
+      const effectiveScale = getEffectiveCanvasScale(host);
+      const dpr = computeCappedPixelRatio(h * effectiveScale, (window.devicePixelRatio || 1) * effectiveScale, currentTier);
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
       return { w, h };
@@ -392,8 +394,8 @@ export function RheostatV3Canvas(props: Props) {
     const updateStructureCalloutsDom = () => {
       const p = propsRef.current;
       if (p.mode !== 'structure' || !p.showLabels) return;
-      const w = cachedRect.width || host.clientWidth || 1280;
-      const h = cachedRect.height || host.clientHeight || 720;
+      const w = host.clientWidth || 1280;
+      const h = host.clientHeight || 720;
       for (const def of STRUCTURE_CALLOUTS) {
         const refs = calloutDomRefs.current[def.id];
         if (!refs) continue;
@@ -914,14 +916,16 @@ export function RheostatV3Canvas(props: Props) {
       },
     });
 
-    const resizeObs = new ResizeObserver(() => {
+    const onViewportResize = () => {
       const { w, h } = applySize();
       cachedRect = canvas.getBoundingClientRect();
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       requestRender();
-    });
+    };
+    const resizeObs = new ResizeObserver(onViewportResize);
     resizeObs.observe(host);
+    window.addEventListener('resize', onViewportResize);
 
     const unbindVisibility = bindPageVisibilityPause(
       () => {
@@ -981,6 +985,7 @@ export function RheostatV3Canvas(props: Props) {
       unbindVisibility();
       frameLoop.dispose();
       resizeObs.disconnect();
+      window.removeEventListener('resize', onViewportResize);
       controls.removeEventListener('start', onStart);
       controls.removeEventListener('end', onEnd);
       controls.removeEventListener('change', requestRender);

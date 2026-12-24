@@ -417,3 +417,59 @@ test('all auto-discovered standalone offline HTML deliverables run from file:// 
     g.assertClean();
   }
 });
+
+test('all electricity standalone lessons lock 16:9 letterbox/pillarbox without clipping across aspect ratios', async ({ page }) => {
+  test.setTimeout(180_000);
+  const electricityLessons = discoverOfflineLessons().filter((item) => item.topicLabel === '电学');
+  expect(electricityLessons.length).toBe(5);
+
+  const viewports = [
+    { name: '4:3', width: 1024, height: 768 },
+    { name: '21:9', width: 1920, height: 800 },
+    { name: '150%-dpi-1080p', width: 1280, height: 720 },
+  ] as const;
+
+  for (const lesson of electricityLessons) {
+    expect(existsSync(lesson.artifactPath)).toBe(true);
+    const g = await offlineGuard(page);
+    await page.goto(`file:///${lesson.artifactPath.replace(/\\/g, '/')}`);
+    const canvasRoot = page.locator('.pvl-fixed-canvas');
+    await expect(canvasRoot).toBeVisible();
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.waitForTimeout(80);
+      const metrics = await canvasRoot.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const bar = el.querySelector('.standalone-bar, footer');
+        const barRect = bar ? bar.getBoundingClientRect() : null;
+        const buttons = bar ? Array.from(bar.querySelectorAll('button, select')) : [];
+        const overflowBtn = buttons.some((b) => {
+          const br = b.getBoundingClientRect();
+          return br.width > 0 && (br.right > r.right + 2 || br.bottom > r.bottom + 2 || br.left < r.left - 2);
+        });
+        return {
+          width: r.width,
+          height: r.height,
+          left: r.left,
+          top: r.top,
+          right: r.right,
+          bottom: r.bottom,
+          ratio: r.width / Math.max(1, r.height),
+          barInside: barRect ? (barRect.bottom <= r.bottom + 2 && barRect.right <= r.right + 2) : true,
+          overflowBtn,
+        };
+      });
+
+      expect(Math.abs(metrics.ratio - 16 / 9), `${lesson.label} @ ${vp.name} ratio`).toBeLessThan(0.015);
+      expect(metrics.left, `${lesson.label} @ ${vp.name} left`).toBeGreaterThanOrEqual(-1.5);
+      expect(metrics.top, `${lesson.label} @ ${vp.name} top`).toBeGreaterThanOrEqual(-1.5);
+      expect(metrics.right, `${lesson.label} @ ${vp.name} right`).toBeLessThanOrEqual(vp.width + 1.5);
+      expect(metrics.bottom, `${lesson.label} @ ${vp.name} bottom`).toBeLessThanOrEqual(vp.height + 1.5);
+      expect(metrics.barInside, `${lesson.label} @ ${vp.name} barInside`).toBe(true);
+      expect(metrics.overflowBtn, `${lesson.label} @ ${vp.name} overflowBtn`).toBe(false);
+    }
+
+    g.assertClean();
+  }
+});

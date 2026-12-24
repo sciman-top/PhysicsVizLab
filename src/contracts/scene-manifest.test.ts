@@ -71,4 +71,34 @@ describe('scene manifests and cross-layer contracts', () => {
     expect(materialNamesForNode('Horseshoe_PoleFace_N')).toEqual(['Magnet_North_Mat']);
     expect(materialNamesForNode('Horseshoe_PoleFace_S')).toEqual(['Magnet_South_Mat']);
   });
+
+  it('locks solenoid-ampere right hand to separate skin mesh + independent 3D volumetric keratin nail mesh', () => {
+    const buf = readFileSync(join(ROOT, 'assets', 'models', 'solenoid-ampere', 'solenoid-ampere.glb'));
+    expect(buf.readUInt32LE(0)).toBe(0x46546c67);
+    const jsonLen = buf.readUInt32LE(12);
+    expect(buf.readUInt32LE(16)).toBe(0x4e4f534a);
+    const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf-8')) as {
+      nodes?: Array<{ name?: string; mesh?: number }>;
+      meshes?: Array<{ primitives?: Array<{ material?: number }> }>;
+      materials?: Array<{ name?: string; extensions?: Record<string, unknown> }>;
+    };
+
+    const materialForNode = (nodeName: string) => {
+      const node = gltf.nodes?.find((n) => n.name === nodeName);
+      expect(node, `missing GLB node ${nodeName}`).toBeDefined();
+      const mesh = node?.mesh !== undefined ? gltf.meshes?.[node.mesh] : undefined;
+      expect(mesh, `missing mesh for GLB node ${nodeName}`).toBeDefined();
+      return (mesh?.primitives ?? []).map((p) =>
+        p.material !== undefined ? gltf.materials?.[p.material] : undefined,
+      );
+    };
+
+    const skinMats = materialForNode('RightHand_Anatomical_Mesh');
+    expect(skinMats.map((m) => m?.name)).toEqual(['RightHand_Skin_Mat']);
+    expect(skinMats[0]?.extensions).toHaveProperty('KHR_materials_sheen');
+
+    const nailMats = materialForNode('RightHand_Nails_Mesh');
+    expect(nailMats.map((m) => m?.name)).toEqual(['RightHand_Nail_Mat']);
+    expect(nailMats[0]?.extensions).toHaveProperty('KHR_materials_clearcoat');
+  });
 });

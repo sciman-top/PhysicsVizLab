@@ -39,7 +39,7 @@ const BTN_STYLE: React.CSSProperties = {
   border: '1px solid #355070',
   background: '#13243a',
   color: '#eef4fb',
-  fontSize: 'clamp(15px, 1.05vw, 18px)',
+  fontSize: 17,
   fontWeight: 700,
   cursor: 'pointer',
   whiteSpace: 'nowrap',
@@ -69,7 +69,7 @@ const SELECT_STYLE: React.CSSProperties = {
 
 const FIELD_LABEL_STYLE: React.CSSProperties = {
   color: '#94a3b8',
-  fontSize: 'clamp(14px, 0.98vw, 17px)',
+  fontSize: 16,
   fontWeight: 600,
   whiteSpace: 'nowrap',
   flexShrink: 0,
@@ -289,7 +289,7 @@ export function RheostatLesson() {
         aria-label="滑动变阻器教学模式"
         style={{
           display: 'flex',
-          flexWrap: 'wrap',
+          flexWrap: 'nowrap',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 8,
@@ -299,7 +299,7 @@ export function RheostatLesson() {
           flexShrink: 0,
         }}
       >
-        <div style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'inline-flex', flexWrap: 'nowrap', alignItems: 'center', gap: 8 }}>
           {V3_MODES.map((m) => (
             <button
               key={m.id}
@@ -318,7 +318,7 @@ export function RheostatLesson() {
           ))}
         </div>
 
-        <div style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
+        <div style={{ display: 'inline-flex', flexWrap: 'nowrap', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
           {is3DMode && (
             <>
               <button
@@ -416,7 +416,7 @@ export function RheostatLesson() {
       <footer
         style={{
           display: 'flex',
-          flexWrap: 'wrap',
+          flexWrap: 'nowrap',
           alignItems: 'center',
           justifyContent: 'center',
           gap: 10,
@@ -424,7 +424,7 @@ export function RheostatLesson() {
           background: 'rgba(11, 21, 36, 0.96)',
           borderTop: '1px solid rgba(148, 163, 184, 0.18)',
           flexShrink: 0,
-          fontSize: 13.5,
+          fontSize: 15,
         }}
       >
         {mode === 'structure' && (

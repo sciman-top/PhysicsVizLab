@@ -1,37 +1,41 @@
 {
   "schemaVersion": "2.0",
-  "generatedAt": "2026-12-23T22:55:27.498Z",
+  "generatedAt": "2026-12-24T17:19:06.541Z",
   "buildManifest": {
     "path": "deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json",
-    "sha256": "fe11d7922e0b31d7c8e85dcf9c27f3f5ba44e9c6be26d4de7902800d8586d7ee",
-    "builtAt": "2026-12-23T22:54:51.059Z",
+    "sha256": "b16107a409e783eb923a41334184b1bd7525fd4e95b9d2e533153269629c8931",
+    "builtAt": "2026-12-24T17:18:29.322Z",
     "gitCommit": null,
     "gitDirty": true
   },
   "artifacts": {
     "catalog": {
       "path": "deliverables/PhysicsVizLab合集/index.html",
-      "sha256": "7b7f87ff4db1ab874d8d9bf943013da4c21fc015417e1edea77bcace6e698f4f"
+      "sha256": "35a2305a83115ec28b855a4aa7b83b96beae5504ae754475511b1fc5eebcc51e"
     },
     "rheostat": {
       "path": "deliverables/PhysicsVizLab合集/电学/滑动变阻器.html",
-      "sha256": "fe128b54f437883cf065feab14f6c7bd15d0edfc3e59e41d87ad44f6feb3e8b4"
+      "sha256": "1f36fda7172ac334fce9cddbf64ffe822a60cd14467b8b5f46912b6345a5a008"
     },
     "joule": {
       "path": "deliverables/PhysicsVizLab合集/电学/焦耳定律.html",
-      "sha256": "1d954735edf636b33aa9677070afe6f943cee2ec12a29d756e8bf04052ff2403"
+      "sha256": "027adfbbe449bbe3d2c586385faf538764bf3d2b2192396023371ed42fbed50a"
     },
     "dc-motor": {
       "path": "deliverables/PhysicsVizLab合集/电学/直流电动机.html",
-      "sha256": "8394b9873c0752f0351bbb27f38b139abce9f1551a5263e3598491518e1059f8"
+      "sha256": "ae227480a4c51837e6768304a0adca54d95cc88ceaf75a3fc29160ca80feb778"
     },
     "magnetic-field": {
       "path": "deliverables/PhysicsVizLab合集/电学/磁场与磁感线.html",
-      "sha256": "2eea6319057430c62ce4c549e8e19b808cd2262223c31f0deacc45111cacebf5"
+      "sha256": "f583b170d030dcf9f6fd39bfc7aacdfe22f0634a9c3c2bf3905cf54f3764a400"
     },
     "convex-lens": {
       "path": "deliverables/PhysicsVizLab合集/光学/凸透镜成像.html",
-      "sha256": "d49f27c2e9b4f667b02eaf7c74fdef1c8b242308d336a325335a5e003f1f5409"
+      "sha256": "f574b0483f8b7d2554ee52d86bd3de07e73ba2d7c7bcb5c67add0b8a68c85b1f"
+    },
+    "solenoid-ampere": {
+      "path": "deliverables/PhysicsVizLab合集/电学/通电螺线管与安培定则.html",
+      "sha256": "fa9173ac1dbcb431069203c53fd1ce8dbb53f05505f80a1bff83270aca2a47e5"
     }
   },
   "checks": [
@@ -41,18 +45,18 @@
       "renderEngine": "3d",
       "domWatermarkHidden": true,
       "canvas": {
-        "width": 1888,
-        "height": 892,
-        "cssWidth": 1888,
-        "cssHeight": 892
+        "width": 1884,
+        "height": 882,
+        "cssWidth": 1884,
+        "cssHeight": 882
       },
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 959030,
+        "bytes": 939987,
         "width": 1920,
         "height": 1080,
-        "sha256": "6c96d800921d7000ca18f82a012ae3135ee7d7e492cec45141a5b09610ea46fc"
+        "sha256": "d074d504bc167998126d9432f69aeed743676c13ecc95b7bf16f9030852e0897"
       },
       "status": "VERIFIED"
     },
@@ -62,18 +66,18 @@
       "renderEngine": "2d",
       "domWatermarkHidden": true,
       "canvas": {
-        "width": 1690,
-        "height": 950,
-        "cssWidth": 1690,
-        "cssHeight": 950
+        "width": 1662,
+        "height": 934,
+        "cssWidth": 1662,
+        "cssHeight": 934
       },
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 1072572,
+        "bytes": 1001888,
         "width": 1920,
         "height": 1080,
-        "sha256": "e7394243aeebfc50dd99250b2e22dd02bd146e084ca5f09b0101833af8ebe84f"
+        "sha256": "916dfeb2a0fa98a7c2561febd0626b9b573a7790e9af2dea119b4f50e90dbec8"
       },
       "status": "VERIFIED"
     },
@@ -83,18 +87,18 @@
       "renderEngine": "3d",
       "domWatermarkHidden": true,
       "canvas": {
-        "width": 1570,
-        "height": 882,
-        "cssWidth": 1570,
-        "cssHeight": 882
+        "width": 1662,
+        "height": 934,
+        "cssWidth": 1662,
+        "cssHeight": 934
       },
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 832625,
+        "bytes": 814599,
         "width": 1920,
         "height": 1080,
-        "sha256": "3bf860b45dd7d817cb943b25d98e879e68af27c848e0cbcab88e09a3b019e200"
+        "sha256": "7e513059c6781c3de0fcfb5b2f5fba707e28d3f5c8538811c6cba30be5b1fb74"
       },
       "status": "VERIFIED"
     },
@@ -104,18 +108,18 @@
       "renderEngine": "3d",
       "domWatermarkHidden": true,
       "canvas": {
-        "width": 1570,
-        "height": 882,
-        "cssWidth": 1570,
-        "cssHeight": 882
+        "width": 1666,
+        "height": 936,
+        "cssWidth": 1666,
+        "cssHeight": 936
       },
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 770492,
+        "bytes": 763137,
         "width": 1920,
         "height": 1080,
-        "sha256": "73ae2637bd0fa35a52b76a95a368b3f1a4743a032a28e8d67ee906dbb1da1ea2"
+        "sha256": "7ba363d6e50ef67daf6cc8312911731ad73413b40edef63322b6d81982286511"
       },
       "status": "VERIFIED"
     },
@@ -125,18 +129,39 @@
       "renderEngine": "2d",
       "domWatermarkHidden": true,
       "canvas": {
-        "width": 1690,
-        "height": 950,
-        "cssWidth": 1690,
-        "cssHeight": 950
+        "width": 1662,
+        "height": 934,
+        "cssWidth": 1662,
+        "cssHeight": 934
       },
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 624937,
+        "bytes": 563868,
         "width": 1920,
         "height": 1080,
-        "sha256": "2da40b966652bd86c5eaf8ec7d317763a82d04e5c311368521427d7d545077ea"
+        "sha256": "1e7581eb199eb8e3bb8927159ec433a429a0c297eb90aa9408f8281911b38b1a"
+      },
+      "status": "VERIFIED"
+    },
+    {
+      "id": "solenoid-ampere-standalone-1080p",
+      "artifact": "deliverables/PhysicsVizLab合集/电学/通电螺线管与安培定则.html",
+      "renderEngine": "3d",
+      "domWatermarkHidden": true,
+      "canvas": {
+        "width": 1564,
+        "height": 879,
+        "cssWidth": 1564,
+        "cssHeight": 879
+      },
+      "externalRequests": 0,
+      "consoleErrors": 0,
+      "screenshot": {
+        "bytes": 703783,
+        "width": 1920,
+        "height": 1080,
+        "sha256": "7bda85591a74685d2e870392e803965ad91e939927d913b682a2e82354465786"
       },
       "status": "VERIFIED"
     },
@@ -147,10 +172,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 467570,
+        "bytes": 493056,
         "width": 1280,
         "height": 720,
-        "sha256": "470772afa4638d96c5e234fc7c72ea82697da7f198fb9d2177b164ce8333a710"
+        "sha256": "455e87ca69b0a89903721991c9ac4b9ca107f320cd1689d00c2e0661bc190cd5"
       },
       "status": "VERIFIED"
     }

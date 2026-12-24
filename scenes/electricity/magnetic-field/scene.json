@@ -83,8 +83,8 @@
       "id": "magneticFieldModel",
       "uri": "assets/models/magnetic-field/magnetic-field.glb",
       "type": "model/gltf-binary",
-      "sha256": "999c79c64543a9d2278df401665bf69ac3681b713c914908a35781870f1976e7",
-      "sizeBytes": 474724
+      "sha256": "7fcb4452b2964e38dd353a6e401789e4b068b1ec3aea8561861fdc7202162a71",
+      "sizeBytes": 474572
     }
   ],
   "modelSpec": "assets/models/magnetic-field/magnetic-field.source.json",

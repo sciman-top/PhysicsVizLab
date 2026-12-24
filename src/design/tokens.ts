@@ -348,3 +348,16 @@ export function divergingFieldRgb(signedValue: number): Rgb255 {
   const u = span > 0 ? (clamped - left.t) / span : 0;
   return lerpOklab(left.lab, right.lab, u);
 }
+
+/**
+ * Single source of truth for classroom back-row legible 3D-projected badges (N/S/+/-).
+ * Fixed logical pixels inside the 1920x1080 stage (ADR-076). Never shrink per-badge in a scene.
+ */
+export const CLASSROOM_BADGE = {
+  size: 54,
+  paddingX: 12,
+  fontSize: 32,
+  borderWidth: 3,
+  /** Pixel gap below a 3D bottom-face anchor when using `translate(-50%, ${anchorGapPx}px)`. */
+  anchorGapPx: 6,
+} as const;

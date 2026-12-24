@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import './styles.css';
 import { SCENE_LABELS, type SceneId } from './scenes/manifest';
 import {
@@ -8,6 +8,7 @@ import {
   getRegisteredScene,
 } from './scenes/registry';
 import { getSceneDirector } from './runtime/sceneDirector';
+import { computeUniformStageScale } from './runtime/viewportScale';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { useWatermark } from './render/Watermark';
 
@@ -43,7 +44,27 @@ export function App() {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogTopic, setCatalogTopic] = useState<string>('all');
+  const [stageScale, setStageScale] = useState<number>(() =>
+    typeof window !== 'undefined'
+      ? computeUniformStageScale(window.innerWidth, window.innerHeight)
+      : 1,
+  );
   const watermark = useWatermark();
+
+  useEffect(() => {
+    const updateScale = () => {
+      const w = window.visualViewport?.width ?? window.innerWidth;
+      const h = window.visualViewport?.height ?? window.innerHeight;
+      setStageScale(computeUniformStageScale(w, h));
+    };
+    updateScale();
+    window.addEventListener('resize', updateScale);
+    window.visualViewport?.addEventListener('resize', updateScale);
+    return () => {
+      window.removeEventListener('resize', updateScale);
+      window.visualViewport?.removeEventListener('resize', updateScale);
+    };
+  }, []);
 
   const registered = getRegisteredScene(sceneId);
   const SceneComponent = registered.Component;
@@ -166,6 +187,7 @@ export function App() {
   const isImmersive = registered.immersive;
   const shellClasses = [
     'app-shell',
+    'pvl-fixed-canvas',
     isStandalone
       ? 'standalone-shell'
       : isImmersive
@@ -174,62 +196,103 @@ export function App() {
     isEmbedded ? 'embedded-shell' : '',
   ].filter(Boolean).join(' ');
 
+  const viewportStyle = {
+    '--pvl-stage-scale': stageScale.toFixed(6),
+  } as CSSProperties;
+
   return (
-    <main className={shellClasses} data-shell-mode={isStandalone ? 'standalone' : 'collection'} data-build-variant="full">
-      {!isEmbedded && (
-        <header className="topbar">
-          {isStandalone ? (
-            <h1 className="standalone-title">{standaloneTitle}</h1>
-          ) : (
-            <span className="brand">
-              <span className="brand-mark" aria-hidden="true">∿</span>
-              <span>PhysicsVizLab</span>
-            </span>
-          )}
-          {!isStandalone && AVAILABLE_SCENE_IDS.length > 1 && (
-            <div className="topbar-nav">
-              <nav className="scene-tabs" aria-label="动画场景">
-                {AVAILABLE_SCENE_IDS.map((id) => (
+    <>
+      <div
+        className="pvl-viewport-stage"
+        data-testid="viewport-stage"
+        data-stage-scale={stageScale.toFixed(4)}
+        style={viewportStyle}
+      >
+        <main className={shellClasses} data-shell-mode={isStandalone ? 'standalone' : 'collection'} data-build-variant="full">
+          {!isEmbedded && (
+            <header className="topbar">
+              {isStandalone ? (
+                <h1 className="standalone-title">{standaloneTitle}</h1>
+              ) : (
+                <span className="brand">
+                  <span className="brand-mark" aria-hidden="true">∿</span>
+                  <span>PhysicsVizLab</span>
+                </span>
+              )}
+              {!isStandalone && AVAILABLE_SCENE_IDS.length > 1 && (
+                <div className="topbar-nav">
+                  <nav className="scene-tabs" aria-label="动画场景">
+                    {AVAILABLE_SCENE_IDS.map((id) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className={sceneId === id ? 'active' : ''}
+                        aria-pressed={sceneId === id}
+                        onClick={() => selectScene(id)}
+                      >
+                        {SCENE_LABELS[id]}
+                      </button>
+                    ))}
+                  </nav>
                   <button
-                    key={id}
                     type="button"
-                    className={sceneId === id ? 'active' : ''}
-                    aria-pressed={sceneId === id}
-                    onClick={() => selectScene(id)}
+                    className="shell-btn catalog-trigger"
+                    aria-expanded={catalogOpen}
+                    title="浏览全部动画目录 (Ctrl+K)"
+                    onClick={() => setCatalogOpen((open) => !open)}
                   >
-                    {SCENE_LABELS[id]}
+                    目录
                   </button>
-                ))}
-              </nav>
-              <button
-                type="button"
-                className="shell-btn catalog-trigger"
-                aria-expanded={catalogOpen}
-                title="浏览全部动画目录 (Ctrl+K)"
-                onClick={() => setCatalogOpen((open) => !open)}
-              >
-                目录
-              </button>
-            </div>
+                </div>
+              )}
+              <div className="topbar-actions">
+                {!isStandalone && (
+                  <>
+                    <button type="button" className="shell-btn" onClick={toggleFullscreen}>
+                      全屏
+                    </button>
+                    <button type="button" className="shell-btn" onClick={openSnapshotPanel}>
+                      参数预设
+                    </button>
+                    <label className="switch-row watermark-toggle">
+                      <input type="checkbox" checked={watermark.visible} onChange={watermark.toggle} />
+                      <span>水印</span>
+                    </label>
+                  </>
+                )}
+              </div>
+            </header>
           )}
-          <div className="topbar-actions">
-            {!isStandalone && (
-              <>
-                <button type="button" className="shell-btn" onClick={toggleFullscreen}>
-                  全屏
-                </button>
-                <button type="button" className="shell-btn" onClick={openSnapshotPanel}>
-                  参数预设
-                </button>
-                <label className="switch-row watermark-toggle">
-                  <input type="checkbox" checked={watermark.visible} onChange={watermark.toggle} />
-                  <span>水印</span>
-                </label>
-              </>
+
+          <div id="main-content" className={isImmersive ? 'shell-content immersive-content' : 'shell-content standard-content'} tabIndex={-1}>
+            {snapshotOpen && (
+              <section className="snapshot-panel" aria-label="可序列化参数预设">
+                <div className="snapshot-header">
+                  <strong>场景参数预设（{SCENE_LABELS[sceneId]}，不含动态进度与相机位置）</strong>
+                  <div className="snapshot-actions">
+                    <button type="button" className="secondary-action" onClick={openSnapshotPanel}>刷新当前参数</button>
+                    <button type="button" className="secondary-action" onClick={applySnapshot}>导入并应用</button>
+                    <button type="button" className="secondary-action" onClick={() => setSnapshotOpen(false)}>关闭</button>
+                  </div>
+                </div>
+                <textarea
+                  aria-label="场景状态 JSON"
+                  value={snapshotText}
+                  onChange={(event) => setSnapshotText(event.target.value)}
+                  rows={7}
+                />
+                {snapshotStatus && <p className="snapshot-status" role="status">{snapshotStatus}</p>}
+              </section>
             )}
+
+            <ErrorBoundary key={sceneId} label={SCENE_LABELS[sceneId]}>
+              <Suspense fallback={<div className="scene-loading" role="status">正在装载场景…</div>}>
+                <SceneComponent />
+              </Suspense>
+            </ErrorBoundary>
           </div>
-        </header>
-      )}
+        </main>
+      </div>
 
       {catalogOpen && AVAILABLE_SCENE_IDS.length > 1 && (
         <div
@@ -304,34 +367,6 @@ export function App() {
           </section>
         </div>
       )}
-
-      <div id="main-content" className={isImmersive ? 'shell-content immersive-content' : 'shell-content standard-content'} tabIndex={-1}>
-        {snapshotOpen && (
-          <section className="snapshot-panel" aria-label="可序列化参数预设">
-            <div className="snapshot-header">
-              <strong>场景参数预设（{SCENE_LABELS[sceneId]}，不含动态进度与相机位置）</strong>
-              <div className="snapshot-actions">
-                <button type="button" className="secondary-action" onClick={openSnapshotPanel}>刷新当前参数</button>
-                <button type="button" className="secondary-action" onClick={applySnapshot}>导入并应用</button>
-                <button type="button" className="secondary-action" onClick={() => setSnapshotOpen(false)}>关闭</button>
-              </div>
-            </div>
-            <textarea
-              aria-label="场景状态 JSON"
-              value={snapshotText}
-              onChange={(event) => setSnapshotText(event.target.value)}
-              rows={7}
-            />
-            {snapshotStatus && <p className="snapshot-status" role="status">{snapshotStatus}</p>}
-          </section>
-        )}
-
-        <ErrorBoundary key={sceneId} label={SCENE_LABELS[sceneId]}>
-          <Suspense fallback={<div className="scene-loading" role="status">正在装载场景…</div>}>
-            <SceneComponent />
-          </Suspense>
-        </ErrorBoundary>
-      </div>
-    </main>
+    </>
   );
 }

@@ -1,0 +1,158 @@
+{
+  "schemaVersion": "1.2",
+  "id": "electricity.solenoid-ampere",
+  "title": "通电螺线管与安培定则",
+  "grade": "初中",
+  "representation": [
+    "EXPLANATORY",
+    "SCHEMATIC"
+  ],
+  "scienceLevel": "S2",
+  "inputs": [
+    {
+      "id": "stage",
+      "label": "课堂阶段",
+      "unit": "enum",
+      "enum": [
+        "winding",
+        "single",
+        "compare-winding",
+        "compare-current"
+      ],
+      "default": "single"
+    },
+    {
+      "id": "caseId",
+      "label": "绕线与电流组合",
+      "unit": "enum",
+      "enum": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "default": "1"
+    },
+    {
+      "id": "showHand",
+      "label": "显示三维右手",
+      "unit": "boolean",
+      "enum": [
+        "false",
+        "true"
+      ],
+      "default": "false"
+    },
+    {
+      "id": "handGrip",
+      "label": "右手握持角度",
+      "unit": "enum",
+      "enum": [
+        "default",
+        "alternate"
+      ],
+      "default": "default"
+    },
+    {
+      "id": "coreMode",
+      "label": "空心与铁芯模式",
+      "unit": "enum",
+      "enum": [
+        "hollow",
+        "iron",
+        "iron-xray"
+      ],
+      "default": "hollow"
+    },
+    {
+      "id": "showFieldLines",
+      "label": "显示闭环磁感线",
+      "unit": "boolean",
+      "enum": [
+        "false",
+        "true"
+      ],
+      "default": "false"
+    },
+    {
+      "id": "showCompasses",
+      "label": "显示两端与正上方小磁针",
+      "unit": "boolean",
+      "enum": [
+        "false",
+        "true"
+      ],
+      "default": "false"
+    },
+    {
+      "id": "showPoles",
+      "label": "显示 N/S 极标记",
+      "unit": "boolean",
+      "enum": [
+        "false",
+        "true"
+      ],
+      "default": "false"
+    }
+  ],
+  "assumptions": [
+    "绕法 A 与绕法 B 由两条真实不同手性的三维螺旋参数方程构成（7 根正面匝段、螺距约为线径的 2.1 倍），所有 4 种组合的 N/S 极均由三维导线相对螺线管轴线的有向环绕面积/闭合磁偶极矩 m = 1/2 ∫ (r - r_axis) × I dl 直接算得（与坐标原点选择无关），绝不硬编码",
+    "三维右手为基于 MakeHuman/MPFB2（CC0）解剖人手底模经 Blender 4.5 骨骼紧贴握持、法线/粗糙度/AO/厚度多通道贴图烘焙生成的真实右手 GLB（assets/models/solenoid-ampere/solenoid-ampere.glb），4 种组合与下方/上方握姿均使用同一只真右手做三维刚性旋转匹配，严禁镜像左手",
+    "三维闭合磁感线与三枚 3D 小磁针（左右轴线两端 + 正上方赤道面外部，理想化忽略地磁场）共享同一轴对称等效圆环电流 Biot-Savart + RK4 数值积分求解器（外部 N→S、内部 S→N 严格闭合）；插入实心软铁芯后叠加覆盖铁芯全长的等效磁化面电流，体现磁通汇聚至铁芯两端与磁性增强而不改变磁极方向"
+  ],
+  "nonInferences": [
+    "播放时的逐圈电流流动波属于 S1 路径追踪教学隐喻，仅用于帮助观察三维导线前后面绕向，不代表真实闭合电路中电流慢速逐圈建立（真实稳恒直流回路各处电流几乎瞬间同时建立且大小处处相等）",
+    "磁场求解采用轴对称等效同轴圆环电流近似，忽略了有限螺距引起的匝间漏磁波纹与螺旋轴向电流产生的微弱环向磁场分量；磁感线疏密、亮度与流动光点属于初中教学定性可视化表达，不代表物质形态磁感线或精确特斯拉数值",
+    "插入铁芯后的磁场增强系数（约 2.6 倍）及等效均匀磁化面电流为初中教学定性近似，不代表具体软铁牌号的非线性 B-H 磁化曲线、磁滞、剩磁或磁饱和仿真",
+    "半透明右手、半透明铁芯与四指指背红色箭头为教学透视与方向引导辅助，不代表真实人手或铁芯光学透明",
+    "电流方向箭头始终表示物理学约定的传统电流方向（正电荷定向移动方向），而非自由电子实际漂移方向"
+  ],
+  "clockMapping": {
+    "teachingClock": "绕线过程完全由教师手动操控（单独绕 A、单独绕 B、同步一起绕与暂停/重绕），绝不擅自自动播放",
+    "physicsClock": "电流寻径流动、磁感线脉冲与小磁针欠阻尼偏转共享连续时间基线",
+    "mapping": "相同的绕法、电流方向、握持角度与铁芯状态严格重建一致的三维几何与磁场分布"
+  },
+  "randomSeed": 0,
+  "assets": [
+    {
+      "id": "solenoidAmpereModel",
+      "uri": "assets/models/solenoid-ampere/solenoid-ampere.glb",
+      "type": "model/gltf-binary",
+      "sha256": "851811d0606cda870a285a596975a3bece314ab21edd63a45b475089d4cd05a7",
+      "sizeBytes": 2871700
+    }
+  ],
+  "modelSpec": "assets/models/solenoid-ampere/solenoid-ampere.source.json",
+  "pedagogicalQuestions": [
+    "当电源正负极接法相同时，为什么改变线圈的绕线方式会让螺线管两端的 N、S 极互换？",
+    "把螺线管旋转 180° 从背面观察时，正面看到的电流上下方向变了，为什么两端的 N、S 极没有改变？",
+    "插入实心铁芯后，通电螺线管的磁性如何变化？它的 N、S 极方向会改变吗？"
+  ],
+  "references": [
+    "references/legacy/20.2电生磁（王耀强）.pdf",
+    "references/legacy/安培定则.swf"
+  ],
+  "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md)",
+  "version": "0.1.0",
+  "catalog": {
+    "order": 5,
+    "topic": "electricity",
+    "topicLabel": "电学",
+    "label": "通电螺线管与安培定则",
+    "chapter": "电与磁",
+    "summary": "3D 真实绕线对比、可半透明真右手与四指指背三节箭头、下方/上方握姿切换、同电流不同绕法与同绕法不同电流双联同步旋转对比、闭环磁感线与铁芯演示。",
+    "tags": [
+      "通电螺线管",
+      "安培定则",
+      "右手螺旋定则",
+      "绕线方式",
+      "磁感线",
+      "铁芯",
+      "3D"
+    ],
+    "renderEngine": "3d",
+    "immersive": false,
+    "entry": "./SolenoidAmpereLesson",
+    "exportName": "SolenoidAmpereLesson"
+  }
+}

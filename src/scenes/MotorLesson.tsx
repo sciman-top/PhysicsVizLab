@@ -156,7 +156,7 @@ export function MotorLesson() {
                 background: 'rgba(8, 17, 30, 0.78)',
                 border: '1px solid rgba(148, 163, 184, 0.28)',
                 color: '#f1f5f9',
-                fontSize: 'clamp(13px, 1.0vw, 15px)',
+                fontSize: 15,
                 fontWeight: 600,
                 letterSpacing: '0.01em',
                 pointerEvents: 'none',

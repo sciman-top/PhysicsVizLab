@@ -25,7 +25,6 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   Plane,
-  PlaneGeometry,
   Points,
   Quaternion,
   Raycaster,
@@ -68,9 +67,7 @@ import {
   loadStudioGltf,
 } from './ThreeSceneHost';
 import {
-  configureStudioKeyShadow,
   createLabMicroSurfaceMaps,
-  createSoftShadowFloor,
   createTeachingStudioEnv,
   tunePhysicalLabMaterials,
   upgradeStudioEnvironment,
@@ -114,8 +111,8 @@ export interface MagneticFieldCanvasProps {
 }
 
 const DEFAULT_CAMERA: Record<MagneticSceneId, { pos: [number, number, number]; target: [number, number, number] }> = {
-  bar: { pos: [0.4, 2.75, 7.25], target: [0, 0, 0] },
-  horseshoe: { pos: [-0.25, 2.2, 6.75], target: [0, 0, 0] },
+  bar: { pos: [1.65, 2.15, 7.15], target: [0, -0.06, 0] },
+  horseshoe: { pos: [-1.65, 1.9, 6.7], target: [0, -0.06, 0] },
   // East Asia / China default framing (aligned with chinaCameraPosition)
   earth: { pos: [-0.18, 2.35, -5.35], target: [0, 0, 0] },
 };
@@ -300,81 +297,6 @@ function createEarthAtmosphereMaterial(): ShaderMaterial {
       }
     `,
   });
-}
-
-// Shaped soft contact shadow tailored to Bar or Horseshoe footprint (zero per-frame GPU cost)
-function createShapedContactShadow(
-  shape: 'bar' | 'horseshoe',
-  y: number,
-): { mesh: Mesh; dispose: () => void } {
-  const w = 512;
-  const h = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, w, h);
-    ctx.save();
-    ctx.filter = 'blur(26px)';
-    ctx.fillStyle = 'rgba(2, 6, 16, 0.78)';
-    if (shape === 'bar') {
-      // Elongated rounded rectangle matching bar magnet footprint
-      const rx = 108;
-      const ry = 88;
-      const rw = w - 216;
-      const rh = h - 176;
-      const rad = 32;
-      ctx.beginPath();
-      ctx.roundRect(rx, ry, rw, rh, rad);
-      ctx.fill();
-      ctx.filter = 'blur(11px)';
-      ctx.fillStyle = 'rgba(2, 5, 14, 0.62)';
-      ctx.beginPath();
-      ctx.roundRect(rx + 18, ry + 14, rw - 36, rh - 28, 22);
-      ctx.fill();
-    } else {
-      // U-shaped soft footprint matching horseshoe magnet arms & bend
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'rgba(2, 6, 16, 0.72)';
-      ctx.lineWidth = 44;
-      ctx.beginPath();
-      ctx.moveTo(126, 76);
-      ctx.lineTo(290, 76);
-      ctx.arc(290, 128, 52, -Math.PI * 0.5, Math.PI * 0.5);
-      ctx.lineTo(126, 180);
-      ctx.stroke();
-      ctx.filter = 'blur(12px)';
-      ctx.strokeStyle = 'rgba(2, 5, 14, 0.52)';
-      ctx.lineWidth = 24;
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-  const tex = new CanvasTexture(canvas);
-  tex.colorSpace = SRGBColorSpace;
-  tex.needsUpdate = true;
-
-  const geo = new PlaneGeometry(shape === 'bar' ? 5.6 : 4.8, shape === 'bar' ? 2.5 : 3.2);
-  geo.rotateX(-Math.PI / 2);
-  const mat = new MeshBasicMaterial({
-    map: tex,
-    transparent: true,
-    opacity: 0.72,
-    depthWrite: false,
-  });
-  const mesh = new Mesh(geo, mat);
-  mesh.position.y = y;
-  mesh.name = `Shaped_ContactShadow_${shape}`;
-  return {
-    mesh,
-    dispose: () => {
-      geo.dispose();
-      mat.dispose();
-      tex.dispose();
-    },
-  };
 }
 
 // 2D Cross-section glass plate + 3D InstancedMesh PBR metallic iron filings (1 draw call)
@@ -1313,7 +1235,6 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
 
     const keyLight = new DirectionalLight(0xfff3dc, 3.35);
     keyLight.position.set(4.8, 6.2, 4.4);
-    configureStudioKeyShadow(keyLight, { halfExtent: 4.5, mapSize: 2048 });
     scene.add(keyLight);
 
     const rimLight = new DirectionalLight(0x7dd3fc, 2.45);
@@ -1323,17 +1244,6 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     const fillLight = new DirectionalLight(0x60a5fa, 0.24);
     fillLight.position.set(-3.2, -3.8, 3.6);
     scene.add(fillLight);
-
-    const barContactShadow = createShapedContactShadow('bar', -1.28);
-    barContactShadow.mesh.visible = false;
-    scene.add(barContactShadow.mesh);
-
-    const hsContactShadow = createShapedContactShadow('horseshoe', -1.36);
-    hsContactShadow.mesh.visible = false;
-    scene.add(hsContactShadow.mesh);
-
-    const shadowFloor = createSoftShadowFloor({ radius: 4.2, y: -1.34, opacity: 0.44 });
-    scene.add(shadowFloor.mesh);
 
     // 2D Cross-section glass sheet + 3D InstancedMesh metallic iron filings
     const sectionAssembly = createSectionIronFilingsAssembly();
@@ -1722,8 +1632,6 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
 
         glbRoot.traverse((obj) => {
           if (obj instanceof Mesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
             if (Array.isArray(obj.material)) {
               obj.material = obj.material.map((m) =>
                 m instanceof MeshStandardMaterial ? (upgradeMaterial(m) ?? m) : m,
@@ -1808,9 +1716,8 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
 
       const profile = governor.getProfile();
       scene.environmentIntensity = profile.envIntensityScale;
-      renderer.shadowMap.enabled = profile.shadows;
-      keyLight.castShadow = profile.shadows;
-      shadowFloor.mesh.visible = profile.shadows && stateRef.current.sceneId !== 'earth';
+      renderer.shadowMap.enabled = false;
+      keyLight.castShadow = false;
       if (fieldVisual) {
         fieldVisual.pulseMat.uniforms.uPixelRatio!.value = dpr;
       }
@@ -1828,11 +1735,13 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     applyQuality(governor.getTier());
     rebuildFieldLines();
 
-    const resizeObserver = new ResizeObserver(() => {
+    const onViewportResize = () => {
       applyQuality(governor.getTier());
       requestRenderRef.current?.();
-    });
+    };
+    const resizeObserver = new ResizeObserver(onViewportResize);
     resizeObserver.observe(container);
+    window.addEventListener('resize', onViewportResize);
 
     // -----------------------------------------------------------------------
     // 3D Compass Probe Pointer Dragging (Mouse + Seewo Touch)
@@ -2225,10 +2134,6 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       sectionAssembly.group.visible = st.section2d && st.sceneId !== 'earth';
 
       const profile = governor.getProfile();
-      const showShapedGroundShadow = st.sceneId !== 'earth' && !st.section2d && !st.translucent;
-      barContactShadow.mesh.visible = showShapedGroundShadow && st.sceneId === 'bar';
-      hsContactShadow.mesh.visible = showShapedGroundShadow && st.sceneId === 'horseshoe';
-      shadowFloor.mesh.visible = profile.shadows && st.sceneId !== 'earth' && !st.section2d;
 
       // Sync magnet & Earth translucency (shows internal S->N closed loops & Earth core equivalent magnet)
       for (const m of magnetMaterials) {
@@ -2474,6 +2379,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       frameLoop.dispose();
       unbindVisibility();
       resizeObserver.disconnect();
+      window.removeEventListener('resize', onViewportResize);
       controls.removeEventListener('start', onControlStart);
       controls.removeEventListener('change', onControlChange);
       controls.removeEventListener('end', onControlEnd);
@@ -2494,9 +2400,6 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       disposeObject(starfield);
       sectionAssembly.dispose();
       if (glbRoot) disposeObject(glbRoot);
-      barContactShadow.dispose();
-      hsContactShadow.dispose();
-      shadowFloor.dispose();
       backdrop.dispose();
       studioEnv.dispose();
       renderer.dispose();
@@ -2546,7 +2449,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
             pointerEvents: 'none',
             padding: lbl.tone === 'city' ? '4px 12px' : '5px 14px',
             borderRadius: 999,
-            fontSize: lbl.tone === 'city' ? 'clamp(15px, 1.15vw, 20px)' : 'clamp(16px, 1.25vw, 22px)',
+            fontSize: lbl.tone === 'city' ? 19 : 21,
             fontWeight: lbl.tone === 'mag-s' || lbl.tone === 'mag-n' ? 800 : lbl.tone === 'geo' ? 500 : 700,
             whiteSpace: 'nowrap',
             border:

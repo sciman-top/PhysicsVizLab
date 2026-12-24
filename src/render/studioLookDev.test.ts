@@ -1,10 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { BoxGeometry, DirectionalLight, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial } from 'three';
+import {
+  BoxGeometry,
+  DataTexture,
+  DirectionalLight,
+  Group,
+  Mesh,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  NoColorSpace,
+  RGBAFormat,
+  SRGBColorSpace,
+  type Texture,
+} from 'three';
 import {
   configureStudioKeyShadow,
   createLabMicroSurfaceMaps,
+  createPreIntegratedSkinLut,
   createSoftShadowFloor,
   createThreePhysicalMaterial,
+  enhanceRealisticNailMaterial,
+  enhanceRealisticSkinMaterial,
   tunePhysicalLabMaterials,
 } from './studioLookDev';
 
@@ -112,5 +127,76 @@ describe('studioLookDev material calibration (ADR-050 & ADR-053)', () => {
     expect(a.brushedRoughness.repeat.y).toBe(2);
     a.dispose();
     b.dispose();
+  });
+
+  it('builds an energy-conserving Pre-Integrated Skin SSS LUT with warm hemoglobin shadow-terminator wrap (ADR-075)', () => {
+    const size = 64;
+    const lut = createPreIntegratedSkinLut(size);
+    const data = lut.image.data as Uint8Array;
+    expect(data.length).toBe(size * size * 4);
+    expect(lut.colorSpace).toBe(NoColorSpace);
+
+    for (let iy = 0; iy < size; iy += 1) {
+      let prevR = 0;
+      for (let ix = 0; ix < size; ix += 1) {
+        const idx = (iy * size + ix) * 4;
+        const r = data[idx] ?? 0;
+        const g = data[idx + 1] ?? 0;
+        const b = data[idx + 2] ?? 0;
+        // Strict energy conservation: never exceeds 255, monotonic along cosTheta
+        expect(r).toBeLessThanOrEqual(255);
+        expect(g).toBeLessThanOrEqual(255);
+        expect(b).toBeLessThanOrEqual(255);
+        expect(r).toBeGreaterThanOrEqual(prevR);
+        prevR = r;
+      }
+      // At shadow terminator (cosTheta ~ 0, ix = size / 2), red dermal scatter wraps deeper than green & blue
+      const midIdx = (iy * size + (size >> 1)) * 4;
+      expect(data[midIdx] ?? 0).toBeGreaterThan(data[midIdx + 1] ?? 0);
+      expect(data[midIdx + 1] ?? 0).toBeGreaterThan(data[midIdx + 2] ?? 0);
+      // At full frontal incidence (cosTheta = +1, ix = size - 1), converges without AgX over-exposure
+      // (wider red scatter sigma at high curvature physically distributes part of frontal red laterally)
+      const frontIdx = (iy * size + (size - 1)) * 4;
+      expect(data[frontIdx] ?? 0).toBeGreaterThanOrEqual(175);
+      expect(data[frontIdx] ?? 0).toBeLessThanOrEqual(255);
+    }
+    // Low-curvature skin (iy = 0) approaches pure Lambertian 1.0 (~252..255) at frontal incidence
+    expect(data[(size - 1) * 4] ?? 0).toBeGreaterThanOrEqual(250);
+    lut.dispose();
+  });
+
+  it('enhances glTF skin & keratin nail materials in single-pass iGPU-safe mode (transmission === 0) with clean SSS map extraction', () => {
+    const lut = createPreIntegratedSkinLut(32);
+    const sssCarrier = new DataTexture(new Uint8Array(4 * 4 * 4), 4, 4, RGBAFormat);
+    sssCarrier.colorSpace = SRGBColorSpace;
+    const extracted = new Set<Texture>();
+
+    const skinMat = new MeshPhysicalMaterial({
+      sheen: 0.24,
+      sheenColorMap: sssCarrier,
+    });
+    enhanceRealisticSkinMaterial(skinMat, lut, extracted);
+
+    // Extracted sheenColorMap is converted to linear NoColorSpace, detached from sheen, and tracked for disposal
+    expect(extracted.has(sssCarrier)).toBe(true);
+    expect(sssCarrier.colorSpace).toBe(NoColorSpace);
+    expect(skinMat.sheenColorMap).toBeNull();
+    // Classroom 4K iGPU invariant: NEVER enable transmissionRenderTarget on opaque skin
+    expect(skinMat.transmission).toBe(0);
+    expect(skinMat.ior).toBeCloseTo(1.41, 4);
+    expect(skinMat.customProgramCacheKey()).toBe('pvl-human-skin-preint-sss-v5-1');
+
+    const nailMat = new MeshPhysicalMaterial();
+    enhanceRealisticNailMaterial(nailMat);
+    expect(nailMat.transmission).toBe(0);
+    expect(nailMat.ior).toBeCloseTo(1.50, 4);
+    expect(nailMat.clearcoat).toBeCloseTo(0.82, 4);
+    expect(nailMat.clearcoatRoughness).toBeCloseTo(0.085, 4);
+    expect(nailMat.customProgramCacheKey()).toBe('pvl-human-nail-keratin-v2');
+
+    skinMat.dispose();
+    nailMat.dispose();
+    sssCarrier.dispose();
+    lut.dispose();
   });
 });

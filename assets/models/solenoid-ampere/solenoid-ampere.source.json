@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "1.0",
+  "sceneId": "electricity.solenoid-ampere",
+  "copyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+  "thirdPartyAssets": [
+    {
+      "name": "MakeHuman / MPFB2 Anatomical Human Base Mesh (Right Hand + Forearm + Default Rig/Weights)",
+      "source": "makehumancommunity/mpfb2 (src/mpfb/data/3dobjs/base.obj, rig.default.json, weights.default.json)",
+      "license": "CC0-1.0"
+    }
+  ],
+  "attributionMaterials": [
+    "SolenoidAmpere_Plaque_Mat",
+    "RightHand_Skin_Mat",
+    "RightHand_Nail_Mat",
+    "RightHand_Arrow_Mat"
+  ],
+  "nameplateSources": [
+    "assets/nameplates/magnetic-field-plaque.png"
+  ],
+  "glb": "assets/models/solenoid-ampere/solenoid-ampere.glb",
+  "blend": "assets/models/solenoid-ampere/solenoid-ampere.blend",
+  "blenderVersion": "4.5.9",
+  "coordinateSystem": "threejs-y-up (X=right, Y=up, Z=front)",
+  "coreRadius": 0.42,
+  "coreHalfLength": 1.34,
+  "coilRadius": 0.502,
+  "wireRadius": 0.066,
+  "stableNodeNames": {
+    "root": "SolenoidAmpere_Root",
+    "bobbinAssembly": "SolenoidBobbin_Assembly",
+    "ironCoreAssembly": "IronCore_Assembly",
+    "rightHandAssembly": "RightHand_Assembly",
+    "rightHandSkinGroup": "RightHand_Skin_Group",
+    "rightHandSkinMesh": "RightHand_Anatomical_Mesh",
+    "rightHandNailsMesh": "RightHand_Nails_Mesh",
+    "handFingerArrowsGroup": "Hand_FingerArrows_Group",
+    "compassAssembly": "Compass_Assembly",
+    "compassNeedlePivot": "Compass_Needle_Pivot"
+  }
+}

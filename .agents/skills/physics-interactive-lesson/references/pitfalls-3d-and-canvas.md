@@ -96,3 +96,8 @@
    - 初中永磁体教具两极末端端面须绑定对应红 N / 蓝 S 涂装材质，并在 `src/contracts/scene-manifest.test.ts` 解析 GLB JSON chunk 硬锁定两极节点材质名。
 9. **浏览器 `MediaRecorder` 码率陷阱与精确 360° 离线 FFmpeg 导出**：
    - Chromium `MediaRecorder` 常忽略高码率目标且易发糊；正式高清/PPT 视频走 Playwright 逐帧 PNG + FFmpeg `pipe:0`（`libx264` BT.709 `yuv420p` `+faststart`），经确定性角度钩子（如 `window.__PVL_SET_ORBIT_ANGLE__(p)`）匀速转满 `360°`。
+10. **AgX 色调映射下 3D 教学语义指示物防洗色红线（《通电螺线管与安培定则》沉淀）**：
+    - 真实物理教具走 `AgXToneMapping` + PBR；但高饱和**教学语义指示物**（电流箭头、流动电流胶囊、受力/方向标等）若从平面无光材质升级为带 3D 倒角或受光的 `MeshPhysicalMaterial`/`MeshStandardMaterial`，**必须保留 `toneMapped: false` 并收敛 `emissiveIntensity`（≤ 0.36）与 `envMapIntensity`（≤ 0.35）**。
+    - 反例：开启高自发光并走 AgX 时，高亮鲜红会被去饱和洗成灰粉色，亮明黄会被洗成接近人手肤色的浅奶油米色导致对比度骤降；迭代外观时严禁擅自删除原代码已有的 `toneMapped: false` 防护。
+11. **离线单课多 URL 预设 Playwright 批量截屏防 `#hash` 状态复用**：
+    - 基于 `readMergedUrlParams()` 在 React `useState` 初始函数读取参数的离线单课 HTML，在同一 Playwright `page` 中仅切换 `#hash` 不会重新触发组件初始化；批量截屏复核不同教学阶段（如 `#stage=winding` 与 `#stage=single&core=iron`）时，每个预设必须使用独立 `browser.newPage()`（或先导航至 `about:blank`），防止连续截出同一旧画面造成漏检。

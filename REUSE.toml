@@ -83,6 +83,16 @@ precedence = "override"
 SPDX-FileCopyrightText = "NASA Visible Earth / Three.js Authors"
 SPDX-License-Identifier = "MIT"
 
+# 4b. Third-party MakeHuman / MPFB2 CC0 anatomical right-hand base mesh, skeleton & photographic skin
+[[annotations]]
+path = [
+    "assets/models/solenoid-ampere/vendor-mpfb2-hand-right.blend",
+    "assets/models/solenoid-ampere/vendor-mpfb2-skin-diffuse-cc0.png",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "MakeHuman Community (makehumancommunity/mpfb2 & skins01_cc0)"
+SPDX-License-Identifier = "CC0-1.0"
+
 # 5. Read-only archived historical baselines (not redistributed under MIT or CC)
 [[annotations]]
 path = [

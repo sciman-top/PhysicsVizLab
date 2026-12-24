@@ -833,10 +833,12 @@ export function JouleDrudeCanvas({
       },
     );
 
-    const observer = new ResizeObserver(() => {
+    const onViewportResize = () => {
       if (!pageHidden) renderNow();
-    });
+    };
+    const observer = new ResizeObserver(onViewportResize);
     observer.observe(canvas);
+    window.addEventListener('resize', onViewportResize);
 
     kick();
     return () => {
@@ -845,6 +847,7 @@ export function JouleDrudeCanvas({
       kickRef.current = null;
       if (rafId !== 0) cancelAnimationFrame(rafId);
       observer.disconnect();
+      window.removeEventListener('resize', onViewportResize);
     };
   }, [randomSeed]);
 
