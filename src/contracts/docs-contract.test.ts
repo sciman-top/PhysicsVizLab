@@ -214,7 +214,9 @@ interface RoutingEvalCase {
 // a probe in fresh sessions: one query per new session, ask which skill it would
 // load, forbid tool use, and record the self-reported picks in the ADR evidence
 // boundary. Run it when a description, a skill or a case changes. The assertions
-// below only validate the data set itself.
+// below only validate the data set itself. Grade a case with `coLoad` by the set
+// of named skills, not by which one the answer lists first; open at most four
+// probe sessions at once (the 5th and 6th failed without output on 2026-12-27).
 
 describe('knowledge surface budgets and skill routing eval baseline (ADR-073)', () => {
   it(`keeps root AGENTS.md within ${AGENTS_MAX_LINES} lines and ${AGENTS_MAX_BYTES} bytes`, () => {
