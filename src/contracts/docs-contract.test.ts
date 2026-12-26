@@ -202,7 +202,19 @@ interface RoutingEvalCase {
   query: string;
   expectedSkill: string | null;
   rationale: string;
+  /** Project skills a correct answer must co-load besides `expectedSkill` (ADR-084). */
+  coLoad?: string[];
+  /** User-level skills whose descriptions also match the query; the probe must show
+   * the expected project skill still wins or co-loads (near-miss guard, ADR-084). */
+  competesWith?: string[];
 }
+
+// Routing eval executor (ADR-084): ZCode has no headless CLI and skills-manager's
+// `run_loop.py` drives `claude -p`, i.e. another host. The only faithful executor is
+// a probe in fresh sessions: one query per new session, ask which skill it would
+// load, forbid tool use, and record the self-reported picks in the ADR evidence
+// boundary. Run it when a description, a skill or a case changes. The assertions
+// below only validate the data set itself.
 
 describe('knowledge surface budgets and skill routing eval baseline (ADR-073)', () => {
   it(`keeps root AGENTS.md within ${AGENTS_MAX_LINES} lines and ${AGENTS_MAX_BYTES} bytes`, () => {
@@ -231,6 +243,14 @@ describe('knowledge surface budgets and skill routing eval baseline (ADR-073)', 
       if (c.expectedSkill !== null) {
         expect(installedSkills.has(c.expectedSkill)).toBe(true);
       }
+      for (const skill of c.coLoad ?? []) {
+        expect(installedSkills.has(skill)).toBe(true);
+      }
+      expect(c.coLoad ?? []).not.toContain(c.expectedSkill);
+      // `competesWith` names user-level skills by design; a project skill there is a typo.
+      for (const skill of c.competesWith ?? []) {
+        expect(installedSkills.has(skill)).toBe(false);
+      }
     }
 
     for (const skill of installedSkills) {
@@ -239,6 +259,11 @@ describe('knowledge surface budgets and skill routing eval baseline (ADR-073)', 
     }
     const negatives = cases.filter((c) => c.expectedSkill === null);
     expect(negatives.length).toBeGreaterThanOrEqual(3);
+    // v2 (ADR-084): multi-skill tasks and near-misses against user-level skills.
+    expect(cases.filter((c) => (c.coLoad ?? []).length > 0).length).toBeGreaterThanOrEqual(2);
+    expect(
+      negatives.filter((c) => (c.competesWith ?? []).length > 0).length,
+    ).toBeGreaterThanOrEqual(2);
   });
 });
 

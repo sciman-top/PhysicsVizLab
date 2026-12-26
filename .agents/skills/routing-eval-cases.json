@@ -9,13 +9,15 @@
     "id": "lesson-camera-tuning",
     "query": "调一下直流电动机单课的镜头过渡和底栏按钮在大屏 720p 下的排版。",
     "expectedSkill": "physics-interactive-lesson",
-    "rationale": "单课交互渲染、镜头手感与 16:9 舞台排版调优。"
+    "competesWith": ["ai-coding-workflow"],
+    "rationale": "单课交互渲染、镜头手感与 16:9 舞台排版调优；通用编码技能不应取代它。"
   },
   {
     "id": "lesson-physics-bug",
     "query": "焦耳定律交互动画跑 2 分钟后电子全变直线了，排查一下物理仿真内核。",
     "expectedSkill": "physics-interactive-lesson",
-    "rationale": "单课物理求解器与长时仿真退化修复。"
+    "competesWith": ["systematic-debugging"],
+    "rationale": "单课物理求解器与长时仿真退化修复；调试方法论可以协同，但领域红线在本技能。"
   },
   {
     "id": "lesson-url-preset",
@@ -27,7 +29,29 @@
     "id": "lesson-en-refactor",
     "query": "Refactor the rheostat standalone interactive lesson under scenes/electricity/rheostat/ and run acceptance gates.",
     "expectedSkill": "physics-interactive-lesson",
+    "competesWith": ["ai-coding-workflow"],
     "rationale": "英文表述的单课重构与验收门禁。"
+  },
+  {
+    "id": "lesson-character-seams",
+    "query": "凸透镜单课里哪吒角色脸上和胳膊上全是接缝黑线、皮肤发灰，帮我修好。",
+    "expectedSkill": "blender-physics-studio",
+    "coLoad": ["physics-interactive-lesson"],
+    "competesWith": ["systematic-debugging"],
+    "rationale": "ADR-080 实录：外部 GLB 接缝与皮肤管线漏复用，先走 Blender 减面与共享 lookdev，再回到单课渲染。"
+  },
+  {
+    "id": "lesson-new-3d-character",
+    "query": "给电磁继电器新课加一只会握持教具的 3D 人手，动作要自然不穿模。",
+    "expectedSkill": "physics-interactive-lesson",
+    "coLoad": ["blender-physics-studio"],
+    "rationale": "新课立项须协同加载建模技能（人手、握持、骨骼动画）。"
+  },
+  {
+    "id": "lesson-canvas-glyph-squares",
+    "query": "离线单课在教室电脑上画布里的中文显示成方块，查一下字体子集。",
+    "expectedSkill": "physics-interactive-lesson",
+    "rationale": "画布文案语料与 fonts:build 子集同步。"
   },
   {
     "id": "blender-new-apparatus",
@@ -106,5 +130,19 @@
     "query": "查看最近 10 次 git commit 记录并总结改动。",
     "expectedSkill": null,
     "rationale": "常规 Git 查询不触发专业技能。"
+  },
+  {
+    "id": "negative-review-only",
+    "query": "审查一下这个分支相对 main 的 diff，有没有回归和漏掉的测试，只给结论不要改代码。",
+    "expectedSkill": null,
+    "competesWith": ["code-review-and-quality"],
+    "rationale": "近邻负例：纯代码评审由用户级评审技能承接，不加载任何制作类技能。"
+  },
+  {
+    "id": "negative-powershell-sync",
+    "query": "写一个 PowerShell 7 脚本，把两台电脑的课件目录单向同步到移动硬盘。",
+    "expectedSkill": null,
+    "competesWith": ["custom-powershell-windows-automation"],
+    "rationale": "近邻负例：通用 Windows 自动化，与三项仓内技能无关。"
   }
 ]
