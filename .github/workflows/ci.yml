@@ -127,7 +127,11 @@ jobs:
       - name: Verify offline attribution & 1080p clean renders
         run: pnpm verify:attribution
 
+      # E2E_TIMEOUT: this runner renders WebGL in software and is ~3x slower
+      # than a developer machine; the two offline-file tests timed out at the
+      # 60 s local budget from e38639c (2026-12-25) onwards.
       - name: Run Playwright browser & file:// offline E2E suite
         env:
           PVL_SKIP_OFFLINE_BUILD: '1'
+          E2E_TIMEOUT: '180000'
         run: pnpm test:e2e

@@ -13,12 +13,16 @@ import { defineConfig, devices } from '@playwright/test';
 // 处置：每次运行都自建服务器；端口可用 E2E_PORT 覆盖，避免与同机其它服务冲突；
 // 关闭 trace，失败证据改用各用例自己落盘的截图与 error-context.md。
 const port = Number(process.env.E2E_PORT ?? 4173);
+// CI 在软件渲染的 runner 上跑整套用例比开发机慢约 3 倍（2026-12-25 e38639c 起：
+// 单条 60 s 预算在一次普通的 getAttribute 调用里耗尽，两条离线用例连续超时）。
+// CI 通过 E2E_TIMEOUT 放宽单条预算；开发机保持 60 s，不用 CI 的耗时冒充性能结论。
+const timeout = Number(process.env.E2E_TIMEOUT ?? 60_000);
 
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
   workers: 3,
-  timeout: 60_000,
+  timeout,
   expect: { timeout: 15_000 },
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'off', screenshot: 'only-on-failure' },
   webServer: {
