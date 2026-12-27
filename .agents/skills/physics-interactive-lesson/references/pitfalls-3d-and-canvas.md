@@ -109,7 +109,7 @@
 22. **3D 刚体 180° 旋转 vs 左手镜像与实像观测方向**：
     - 非对称发光体换至对侧须同步设 `scale.x = -1, scale.z = -1`（防左手镜像反字），底座指针保持 `scale.z = +1`；不透明 3D 实像视网膜相机置于 `+X` 朝 `-X` 观测“近”面。
 23. **3D 高清 `Sprite`、像差光路与实体光阑**：
-    - 中文 `Sprite` 统一 `≥ 640×160` + `LinearFilter` + `generateMipmaps = false` + `anisotropy = 16` + `depthWrite: false` + 高 `renderOrder`；F-LED 用无白框贴片阵；色差白光只画一遍（防 Z-fighting），焦点珠半径小于轴向色差并配垂线标尺防成团；后置畸变用全区间二分求近轴主光线；
+    - 中文/符号 `Sprite` 与文字 `CanvasTexture` 复用 `sharedOpticsPrimitives.ts`（`configureCrispTextTexture` / `createOpticsLabelSprite` / `createOpticsColorLegendSprite`：2×、`≥256 px`、`LinearFilter`、禁 Mipmap、`anisotropy=16`、`depthWrite:false`），禁本地手写（`src/contracts/crisp-text-texture.test.ts` 拦截）；F-LED 用无白框贴片阵；色差白光只画一遍（防 Z-fighting），焦点珠半径小于轴向色差并配垂线标尺防成团；后置畸变用全区间二分求近轴主光线；
     - 像散弧矢焦线沿 `(-dy, dx, 0)` 垂直**出射主光线**（禁硬编码竖直），配 3/4 立体斜视角防压扁 Z 向焦线与弧矢扇；彗差标出对称环带真实交点与焦面度量线，禁悬空孤点；
     - 可切前后的 3D 光阑禁 0 厚度 `RingGeometry` 且避开相机共面，改用实体厚板（`ExtrudeGeometry`）配偏置视角防压成细线。
 24. **外部 GLB 减面零接缝与去中性法线贴图**：

@@ -7,6 +7,7 @@ import {
   ConeGeometry,
   CylinderGeometry,
   Group,
+  LinearFilter,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -43,12 +44,14 @@ function createMathSpriteTexture(
   colorHex: string,
   isVector: boolean,
 ): CanvasTexture {
+  const dpr = 2;
   const size = 128;
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, size, size);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -62,6 +65,10 @@ function createMathSpriteTexture(
   }
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
+  tex.minFilter = LinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.generateMipmaps = false;
+  tex.anisotropy = 16;
   tex.needsUpdate = true;
   return tex;
 }
@@ -166,6 +173,10 @@ export function createFaceBadge(
   const ctx = canvas.getContext('2d');
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
+  tex.minFilter = LinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.generateMipmaps = false;
+  tex.anisotropy = 16;
 
   let currentText = '';
   let currentColor = '';

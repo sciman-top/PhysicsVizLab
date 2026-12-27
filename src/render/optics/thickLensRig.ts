@@ -9,7 +9,6 @@
  */
 
 import {
-  CanvasTexture,
   CylinderGeometry,
   DoubleSide,
   ExtrudeGeometry,
@@ -23,9 +22,6 @@ import {
   RingGeometry,
   Shape,
   SphereGeometry,
-  Sprite,
-  SpriteMaterial,
-  SRGBColorSpace,
   Vector2,
   Vector3,
 } from 'three';
@@ -56,6 +52,7 @@ import {
 import {
   createOpticalAxis,
   createOpticalGlassMaterial,
+  createOpticsColorLegendSprite,
   createOpticsLabelSprite,
   createRayBatchBuilder,
 } from './sharedOpticsPrimitives';
@@ -365,105 +362,13 @@ export function createThickLens3DRig(): ThickLens3DRig {
   focalPlaneDisc.visible = false;
   root.add(focalPlaneDisc);
 
-  const createColorLegendSprite = (
-    items: Array<{ swatchHex: string; textHex: string; text: string; dashed?: boolean }>,
-    borderHex = 'rgba(148, 163, 184, 0.72)',
-  ): Sprite => {
-    const baseH = 128;
-    const fontSizePx = 46;
-    const fontSpec = `700 ${fontSizePx}px "Noto Sans SC", "Microsoft YaHei", sans-serif`;
-    const swatchW = 36;
-    const swatchGap = 14;
-    const itemGap = 38;
-    const padX = 44;
-
-    const canvas = document.createElement('canvas');
-    canvas.height = baseH;
-    const measureCtx = canvas.getContext('2d');
-    const widths = items.map((it) => (measureCtx ? measureCtx.measureText(it.text).width : it.text.length * 42));
-    if (measureCtx) {
-      measureCtx.font = fontSpec;
-      items.forEach((it, i) => {
-        widths[i] = measureCtx.measureText(it.text).width;
-      });
-    }
-    const contentW =
-      widths.reduce((acc, w) => acc + swatchW + swatchGap + w, 0) +
-      Math.max(0, items.length - 1) * itemGap;
-    canvas.width = Math.max(320, Math.ceil(contentW + padX * 2));
-
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const w = canvas.width;
-      const h = canvas.height;
-      const r = 28;
-      ctx.fillStyle = 'rgba(10, 15, 28, 0.90)';
-      ctx.strokeStyle = borderHex;
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      const x0 = 6;
-      const y0 = 6;
-      const rw = w - 12;
-      const rh = h - 12;
-      ctx.moveTo(x0 + r, y0);
-      ctx.lineTo(x0 + rw - r, y0);
-      ctx.quadraticCurveTo(x0 + rw, y0, x0 + rw, y0 + r);
-      ctx.lineTo(x0 + rw, y0 + rh - r);
-      ctx.quadraticCurveTo(x0 + rw, y0 + rh, x0 + rw - r, y0 + rh);
-      ctx.lineTo(x0 + r, y0 + rh);
-      ctx.quadraticCurveTo(x0, y0 + rh, x0, y0 + rh - r);
-      ctx.lineTo(x0, y0 + r);
-      ctx.quadraticCurveTo(x0, y0, x0 + r, y0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.font = fontSpec;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      let cursorX = (w - contentW) * 0.5;
-      const cy = h * 0.52;
-      items.forEach((it, i) => {
-        if (it.dashed) {
-          ctx.strokeStyle = it.swatchHex;
-          ctx.lineWidth = 10;
-          ctx.setLineDash([12, 8]);
-          ctx.beginPath();
-          ctx.moveTo(cursorX, cy);
-          ctx.lineTo(cursorX + swatchW, cy);
-          ctx.stroke();
-          ctx.setLineDash([]);
-        } else {
-          ctx.fillStyle = it.swatchHex;
-          ctx.beginPath();
-          ctx.arc(cursorX + swatchW * 0.5, cy, 13, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        cursorX += swatchW + swatchGap;
-        ctx.fillStyle = it.textHex;
-        ctx.fillText(it.text, cursorX, cy);
-        cursorX += widths[i]! + itemGap;
-      });
-    }
-
-    const tex = new CanvasTexture(canvas);
-    tex.colorSpace = SRGBColorSpace;
-    tex.needsUpdate = true;
-    const mat = new SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false });
-    const sprite = new Sprite(mat);
-    const scaleH = 1.68;
-    sprite.scale.set(scaleH * (canvas.width / canvas.height), scaleH, 1);
-    sprite.renderOrder = 35;
-    return sprite;
-  };
-
   // 3D contextual feature labels (paraxial focus, marginal focus, C/d/F lines, astigmatic foci, field curves, stop)
   const thickLabelsGroup = new Group();
   const thickLabelScale: [number, number] = [6.2, 1.55];
   const lblParaxF = createOpticsLabelSprite('近轴焦点 F', { borderHex: 'rgba(56, 189, 248, 0.85)', textHex: '#bae6fd', scale: thickLabelScale, fontSizePx: 54 });
   const lblMargF = createOpticsLabelSprite('边缘焦点', { borderHex: 'rgba(249, 115, 22, 0.85)', textHex: '#ffedd5', scale: thickLabelScale, fontSizePx: 54 });
   const lblStop = createOpticsLabelSprite('孔径光阑', { borderHex: 'rgba(148, 163, 184, 0.85)', textHex: '#e2e8f0', scale: thickLabelScale, fontSizePx: 54 });
-  const lblChromatic = createColorLegendSprite(
+  const lblChromatic = createOpticsColorLegendSprite(
     [
       { swatchHex: '#38bdf8', textHex: '#7dd3fc', text: '蓝光' },
       { swatchHex: '#facc15', textHex: '#fef08a', text: '黄光' },
@@ -471,14 +376,14 @@ export function createThickLens3DRig(): ThickLens3DRig {
     ],
     'rgba(250, 204, 21, 0.72)',
   );
-  const lblAstig = createColorLegendSprite(
+  const lblAstig = createOpticsColorLegendSprite(
     [
       { swatchHex: '#38bdf8', textHex: '#7dd3fc', text: '子午焦线 FT' },
       { swatchHex: '#e879f9', textHex: '#f0abfc', text: '弧矢焦线 FS' },
     ],
     'rgba(148, 163, 184, 0.72)',
   );
-  const lblFieldCurv = createColorLegendSprite(
+  const lblFieldCurv = createOpticsColorLegendSprite(
     [
       { swatchHex: '#fbbf24', textHex: '#fde68a', text: '子午 T' },
       { swatchHex: '#e879f9', textHex: '#f0abfc', text: '弧矢 S' },

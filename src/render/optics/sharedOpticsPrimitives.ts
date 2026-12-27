@@ -45,6 +45,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
+import { canvasFont } from '../../design/tokens';
 import { F_LED_CHIPS } from '../../domain/optics/presets';
 import {
   createLuminousRayMaterial,
@@ -468,13 +469,33 @@ export const FOCAL_MARKER_STYLES: Record<'F' | '2F', FocalMarkerStyle> = {
   },
 };
 
+/**
+ * Apply crisp text-texture sampling settings to a CanvasTexture:
+ * disables mipmap generation (prevents GPU from sampling blurry low-res mips
+ * when 3D sprites/plaques occupy small screen-space heights) and enables
+ * 16x anisotropic filtering.
+ */
+export function configureCrispTextTexture(tex: CanvasTexture): CanvasTexture {
+  tex.colorSpace = SRGBColorSpace;
+  tex.minFilter = LinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.generateMipmaps = false;
+  tex.anisotropy = 16;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function createRailClipBadgeTexture(text: string, bgHex: string, fgHex: string): CanvasTexture {
+  const dpr = 2;
+  const logicalW = 180;
+  const logicalH = 88;
   const c = document.createElement('canvas');
-  c.width = 180;
-  c.height = 88;
+  c.width = logicalW * dpr;
+  c.height = logicalH * dpr;
   const ctx = c.getContext('2d');
   if (ctx) {
-    ctx.clearRect(0, 0, 180, 88);
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, logicalW, logicalH);
 
     const r = 20;
     ctx.beginPath();
@@ -501,10 +522,7 @@ export function createRailClipBadgeTexture(text: string, bgHex: string, fgHex: s
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 90, 46);
   }
-  const tex = new CanvasTexture(c);
-  tex.colorSpace = SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+  return configureCrispTextTexture(new CanvasTexture(c));
 }
 
 export interface SharedFocalMarkerOptions {
@@ -861,15 +879,16 @@ export function createOpticsLabelSprite(
     fontSizePx?: number;
   },
 ): Sprite {
+  const dpr = 2;
   const baseH = 128;
   const borderHex = options?.borderHex ?? 'rgba(125, 211, 252, 0.88)';
   const textHex = options?.textHex ?? '#f8fafc';
   const baseScale = options?.scale ?? [5.4, 1.35];
   const fontSizePx = options?.fontSizePx ?? 50;
-  const fontSpec = `700 ${fontSizePx}px "Noto Sans SC", "Microsoft YaHei", sans-serif`;
+  const fontSpec = canvasFont(fontSizePx, 700);
 
   const canvas = document.createElement('canvas');
-  canvas.height = baseH;
+  canvas.height = baseH * dpr;
   const measureCtx = canvas.getContext('2d');
   let measuredW = 420;
   if (measureCtx) {
@@ -878,10 +897,11 @@ export function createOpticsLabelSprite(
   }
   const W = Math.max(512, Math.ceil(measuredW + 96));
   const H = baseH;
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, W, H);
     const r = 28;
     ctx.beginPath();
@@ -908,18 +928,117 @@ export function createOpticsLabelSprite(
     ctx.fillText(text, W * 0.5, H * 0.52);
   }
 
-  const tex = new CanvasTexture(canvas);
-  tex.colorSpace = SRGBColorSpace;
-  tex.minFilter = LinearFilter;
-  tex.magFilter = LinearFilter;
-  tex.generateMipmaps = false;
-  tex.anisotropy = 16;
-  tex.needsUpdate = true;
+  const tex = configureCrispTextTexture(new CanvasTexture(canvas));
   const sprite = new Sprite(
     new SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }),
   );
   sprite.scale.set(baseScale[0] * (W / 512), baseScale[1], 1);
   sprite.renderOrder = 40;
+  return sprite;
+}
+
+export interface OpticsColorLegendItem {
+  readonly swatchHex: string;
+  readonly textHex: string;
+  readonly text: string;
+  readonly dashed?: boolean;
+}
+
+/**
+ * Shared crisp 3D multi-swatch legend pill sprite (2x supersampled + LinearFilter + no mipmaps).
+ */
+export function createOpticsColorLegendSprite(
+  items: readonly OpticsColorLegendItem[],
+  borderHex = 'rgba(148, 163, 184, 0.72)',
+): Sprite {
+  const dpr = 2;
+  const baseH = 128;
+  const fontSizePx = 46;
+  const fontSpec = canvasFont(fontSizePx, 700);
+  const swatchW = 36;
+  const swatchGap = 14;
+  const itemGap = 38;
+  const padX = 44;
+
+  const canvas = document.createElement('canvas');
+  canvas.height = baseH * dpr;
+  const measureCtx = canvas.getContext('2d');
+  const widths = items.map((it) => (measureCtx ? measureCtx.measureText(it.text).width : it.text.length * 42));
+  if (measureCtx) {
+    measureCtx.font = fontSpec;
+    items.forEach((it, i) => {
+      widths[i] = measureCtx.measureText(it.text).width;
+    });
+  }
+  const contentW =
+    widths.reduce((acc, w) => acc + swatchW + swatchGap + w, 0) +
+    Math.max(0, items.length - 1) * itemGap;
+  const logicalW = Math.max(320, Math.ceil(contentW + padX * 2));
+  const logicalH = baseH;
+  canvas.width = logicalW * dpr;
+  canvas.height = logicalH * dpr;
+
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.scale(dpr, dpr);
+    const w = logicalW;
+    const h = logicalH;
+    const r = 28;
+    ctx.fillStyle = 'rgba(10, 15, 28, 0.90)';
+    ctx.strokeStyle = borderHex;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    const x0 = 6;
+    const y0 = 6;
+    const rw = w - 12;
+    const rh = h - 12;
+    ctx.moveTo(x0 + r, y0);
+    ctx.lineTo(x0 + rw - r, y0);
+    ctx.quadraticCurveTo(x0 + rw, y0, x0 + rw, y0 + r);
+    ctx.lineTo(x0 + rw, y0 + rh - r);
+    ctx.quadraticCurveTo(x0 + rw, y0 + rh, x0 + rw - r, y0 + rh);
+    ctx.lineTo(x0 + r, y0 + rh);
+    ctx.quadraticCurveTo(x0, y0 + rh, x0, y0 + rh - r);
+    ctx.lineTo(x0, y0 + r);
+    ctx.quadraticCurveTo(x0, y0, x0 + r, y0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = fontSpec;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    let cursorX = (w - contentW) * 0.5;
+    const cy = h * 0.52;
+    items.forEach((it, i) => {
+      if (it.dashed) {
+        ctx.strokeStyle = it.swatchHex;
+        ctx.lineWidth = 10;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        ctx.moveTo(cursorX, cy);
+        ctx.lineTo(cursorX + swatchW, cy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        ctx.fillStyle = it.swatchHex;
+        ctx.beginPath();
+        ctx.arc(cursorX + swatchW * 0.5, cy, 13, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      cursorX += swatchW + swatchGap;
+      ctx.fillStyle = it.textHex;
+      ctx.fillText(it.text, cursorX, cy);
+      cursorX += widths[i]! + itemGap;
+    });
+  }
+
+  const tex = configureCrispTextTexture(new CanvasTexture(canvas));
+  const mat = new SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+  const sprite = new Sprite(mat);
+  const scaleH = 1.68;
+  sprite.scale.set(scaleH * (logicalW / logicalH), scaleH, 1);
+  sprite.renderOrder = 35;
   return sprite;
 }
 

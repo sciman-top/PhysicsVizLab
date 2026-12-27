@@ -22,6 +22,7 @@ import {
   DoubleSide,
   Group,
   LessEqualDepth,
+  LinearFilter,
   LoopRepeat,
   Matrix3,
   Matrix4,
@@ -194,6 +195,10 @@ function createSixFaceCubeAtlas(): CanvasTexture {
 
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
+  tex.minFilter = LinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.generateMipmaps = false;
+  tex.anisotropy = 16;
   tex.needsUpdate = true;
   return tex;
 }
@@ -255,6 +260,10 @@ function createConeTexture(): CanvasTexture {
   }
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
+  tex.minFilter = LinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.generateMipmaps = false;
+  tex.anisotropy = 16;
   tex.needsUpdate = true;
   return tex;
 }

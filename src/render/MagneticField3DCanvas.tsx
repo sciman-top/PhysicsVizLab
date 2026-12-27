@@ -16,6 +16,7 @@ import {
   EdgesGeometry,
   Group,
   InstancedMesh,
+  LinearFilter,
   LineBasicMaterial,
   LineSegments,
   Matrix4,
@@ -1284,6 +1285,10 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       }
       const tex = new CanvasTexture(c);
       tex.colorSpace = SRGBColorSpace;
+      tex.minFilter = LinearFilter;
+      tex.magFilter = LinearFilter;
+      tex.generateMipmaps = false;
+      tex.anisotropy = 16;
       tex.needsUpdate = true;
       return tex;
     };
