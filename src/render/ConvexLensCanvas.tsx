@@ -746,18 +746,11 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
       rig.lensAssembly.stemMesh.scale.set(1, lensStemLen, 1);
       rig.lensAssembly.stemMesh.position.y = stemBaseY + lensStemLen * 0.5;
       rig.lensAssembly.stemMesh.visible = !useEyeLensModel;
-      // Fit drag hitbox tightly to the compact cutaway eyeball in eye mode (avoid intercepting nearby orbit gestures!)
-      const eyeRetinaDist = p.modeBRetinaDistCm ?? p.focalLengthCm * EYE_N_VITREOUS;
-      rig.lensAssembly.dragHitbox.scale.set(
-        useEyeLensModel ? Math.max(0.62, (eyeRetinaDist + 0.45) / 2.2) : 1,
-        useEyeLensModel ? 0.19 : 1,
-        useEyeLensModel ? 0.24 : 1,
-      );
-      rig.lensAssembly.dragHitbox.position.set(
-        useEyeLensModel ? Math.max(0.45, (eyeRetinaDist - 0.3) * 0.5) : 0,
-        p.lensOffsetYCm,
-        0,
-      );
+      // Hide the wide lens drag hitbox in compact eye mode: the solid eyeball meshes in eyeLensGroup
+      // are directly pickable, so nearby empty space remains free for OrbitControls rotation.
+      rig.lensAssembly.dragHitbox.visible = !useEyeLensModel;
+      rig.lensAssembly.dragHitbox.scale.set(1, 1, 1);
+      rig.lensAssembly.dragHitbox.position.set(0, p.lensOffsetYCm, 0);
       rig.principalAxisLine.position.y = p.lensOffsetYCm;
 
       rig.sourceAssembly.group.position.x = p.lensXCm - xSign * p.objectDistanceCm;

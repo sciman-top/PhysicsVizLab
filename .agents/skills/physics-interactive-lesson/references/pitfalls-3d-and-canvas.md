@@ -146,11 +146,10 @@
     - **半透明虚像须 `depthWrite: false`** 并配后置 `renderOrder`，防未排序绘制黑缝；
     - **奇点近区禁整三角形硬剔除**：改用独立输出缓冲 + 6 平面 Sutherland-Hodgman AABB 平滑裁剪，整像越界时于 HUD 明示提示；
     - **双向拖拽同源限位与去“幽灵部件”约束**：物与透镜/器官共用领域层最小安全距真源，隐藏/拆下器材（如光屏）禁限死其他元件拖动。
-36. **3D 拖拽控制器、自适应平面与 E2E 拖拽门禁（全仓拖拽审计沉淀）**：
-    - **统一控制器**：3D 可拖场景复用 `src/render/threePointerDrag.ts`（捕获拦截、主指 `pointerId` 锁定、`lostpointercapture`/`blur` 复位、切视角清阻尼、拖动打断飞跃）；
-    - **自适应平面**：统一用 `ThreeSceneHost.ts` 的 `computeAdaptiveDragPlane`，防端视/俯视卡死或猛窜；
-    - **近距多物体拾取**：优先命中 `isObjectChainVisible` 可见实体，Hitbox 兜底；独立 Rig 显式入列，相对坐标部件拖动主件时反向补偿；近景大体积实体（如眼球特写）须置 `dragHitbox.visible = false`，防代理盒透视放大遮挡周边空白并劫持 `OrbitControls` 旋转；
-    - **浏览器门禁**：`tests/e2e/drag-interactions.spec.ts` 用 Playwright 实测悬停 `grab` 与拖动改值。
+36. **3D 拖拽与拾取红线（全仓拖拽审计沉淀）**：
+    - **统一控制器与平面**：复用 `src/render/threePointerDrag.ts` 与 `ThreeSceneHost.ts` 的 `computeAdaptiveDragPlane`，防端视/俯视卡死、失焦不复位或切视角阻尼漂移；
+    - **近距多物体拾取**：优先命中 `isObjectChainVisible` 可见实体，Hitbox 兜底；独立 Rig 显式入列，相对坐标部件反向补偿；近景大体积实体（如眼球特写）须置 `dragHitbox.visible = false`，防代理盒透视放大遮挡空白劫持 `OrbitControls` 旋转；
+    - **浏览器门禁**：`tests/e2e/drag-interactions.spec.ts` 实测悬停 `grab` 与拖动改值。
 37. **空间像导轨裁剪、相机预设构图与标尺徽章防碰撞（《凸透镜成像》沉淀）**：
     - 放大倒立空间像常驻挂接 `[benchTopClipPlane]` 防穿出标尺；挂 `clippingPlanes` 子树内的自定义 `ShaderMaterial` 须开 `clipping: true` 并补 `#include <clipping_planes_*>` chunks；镜像分屏（`xSign=-1`）须成对乘两轴 `scale.set(xSign*sx, sy, xSign*sz)` 保 `det>0` 防 `FrontSide` 内翻，且父层拖拽回调须对镜像轴取反；
     - 正面视图 `pos.x === target.x` 配温和俯角（`~5°`）；3D 正交特征线投影夹角 `>50°`；标尺徽章按最小缩放实际宽度判重叠，仅真重叠时下移。
