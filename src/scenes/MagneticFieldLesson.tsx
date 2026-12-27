@@ -441,7 +441,7 @@ export function MagneticFieldLesson() {
               {qualityLabel}
             </button>
             <button type="button" className="secondary-action" onClick={() => setShowNotes(true)}>
-              讲解
+              原理说明
             </button>
           </div>
         </LessonControlBar>

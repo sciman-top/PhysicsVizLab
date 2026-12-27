@@ -383,7 +383,7 @@ function main() {
 
   const catalogItems = [];
   for (const entry of entries) {
-    const lessonPath = join(PACK_DIR, entry.topicLabel, `${entry.label}.html`);
+    const lessonPath = join(PACK_DIR, entry.topicLabel, entry.fileName);
     if (!existsSync(lessonPath)) {
       console.log(`[CATALOG] Building missing standalone scene "${entry.id}"…`);
       execFileSync('node', ['tools/media/build-offline-html.mjs', '--scene', entry.id], { stdio: 'inherit' });
@@ -391,7 +391,7 @@ function main() {
     const bytes = statSync(lessonPath).size;
     catalogItems.push({
       ...entry,
-      href: `./${encodeURIComponent(entry.topicLabel)}/${encodeURIComponent(entry.label)}.html`,
+      href: `./${encodeURIComponent(entry.topicLabel)}/${encodeURIComponent(entry.fileName)}`,
       sizeBytes: bytes,
       sizeLabel: bytes >= 1024 * 1024
         ? `${(bytes / 1024 / 1024).toFixed(2)} MB`
@@ -479,7 +479,6 @@ function main() {
     '   - 滑动变阻器：`滑动变阻器.html?mode=path&conn=BC&p=0.25`（支持 `mode=structure|assembly|path|analysis|equiv|quad`、`conn`、`p`、`xray=1`）',
     '   - 焦耳定律：`焦耳定律.html?I=3&R=4&speed=1&tracer=1`',
     '   - 直流电动机：`直流电动机.html?mode=manual_swap&revB=1&B=1&I=1&F=1`',
-    '   - 凸透镜成像：`凸透镜成像.html?f=10&u=6&rays=1&cone=1`（直达放大镜虚像）',
     '',
     '## 方式二：在 PPT / WPS 幻灯片画框内直接交互（仅限固定授课电脑）',
     '',
@@ -519,8 +518,8 @@ function main() {
       };
     }),
     ...entries.map((entry) => {
-      const rel = `${entry.topicLabel}/${entry.label}.html`;
-      const abs = join(PACK_DIR, entry.topicLabel, `${entry.label}.html`);
+      const rel = `${entry.topicLabel}/${entry.fileName}`;
+      const abs = join(PACK_DIR, entry.topicLabel, entry.fileName);
       const buf = readFileSync(abs);
       return {
         id: entry.id,

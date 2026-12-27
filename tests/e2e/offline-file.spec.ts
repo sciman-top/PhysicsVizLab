@@ -27,6 +27,10 @@ type DiscoveredLesson = {
 function discoverOfflineLessons(): DiscoveredLesson[] {
   const scenesRoot = resolve('scenes');
   const results: DiscoveredLesson[] = [];
+  const attribution = JSON.parse(readFileSync(resolve('src/design/attribution.json'), 'utf-8')) as {
+    author: { legalName: string };
+  };
+  const suffix = `（${attribution.author.legalName}）`;
   for (const topicDir of readdirSync(scenesRoot, { withFileTypes: true })) {
     if (!topicDir.isDirectory()) continue;
     for (const slugDir of readdirSync(resolve(scenesRoot, topicDir.name), { withFileTypes: true })) {
@@ -44,7 +48,7 @@ function discoverOfflineLessons(): DiscoveredLesson[] {
         label,
         topicLabel,
         renderEngine: raw.catalog?.renderEngine ?? '2d',
-        artifactPath: resolve('deliverables/PhysicsVizLab合集', topicLabel, `${label}.html`),
+        artifactPath: resolve('deliverables/PhysicsVizLab合集', topicLabel, `${label}${suffix}.html`),
       });
     }
   }
@@ -385,34 +389,68 @@ test('all auto-discovered standalone offline HTML deliverables run from file:// 
     g.assertClean();
   }
 
-  // 4. Standalone Convex Lens (2D analytical optics, zero WebGL, optics topic verification)
+  // 4. Standalone Convex Lens (3D WebGL2 optical bench + 5 tabs + split view + robust input + offline Nezha GLB)
   expect(existsSync(ARTIFACT_CONVEX_LENS)).toBe(true);
   {
     const lensSource = readFileSync(ARTIFACT_CONVEX_LENS, 'utf-8');
-    expect(lensSource).not.toContain('WebGLRenderer');
     expect(lensSource).toContain('author');
     const g = await offlineGuard(page);
     await page.goto(`file:///${ARTIFACT_CONVEX_LENS.replace(/\\/g, '/')}`);
-    const lensCanvas = page.getByTestId('convex-lens-canvas');
-    await expect(lensCanvas).toBeVisible();
-    await expect(lensCanvas).toHaveAttribute('data-regime', 'u_gt_2f');
-    await expect(lensCanvas).toHaveAttribute('data-render-evidence', 'drawn');
+    await expect(page.getByTestId('convex-lens-3d-canvas')).toBeVisible();
 
-    // Preset regime transitions: projector (f < u < 2f), focal point (u = f), magnifying glass (u < f)
-    await page.getByRole('button', { name: '投影仪' }).click();
-    await expect(lensCanvas).toHaveAttribute('data-regime', 'f_lt_u_lt_2f');
-    await page.getByRole('button', { name: '焦点' }).click();
-    await expect(lensCanvas).toHaveAttribute('data-regime', 'u_eq_f');
-    await page.getByRole('button', { name: '放大镜' }).click();
-    await expect(lensCanvas).toHaveAttribute('data-regime', 'u_lt_f');
+    // Verify precise object-distance numeric input allows clearing, typing multi-digit value, and committing on Enter
+    const uInput = page.getByLabel('精确物距 (cm)');
+    await uInput.click();
+    await uInput.fill('');
+    await uInput.type('15');
+    await uInput.press('Enter');
+    await expect(uInput).toHaveValue('15');
 
+    // Toggle reversibility split-view and verify both panes render cleanly and exit cleanly
+    await page.getByRole('button', { name: '物屏互换' }).click();
+    await expect(page.getByTestId('convex-lens-3d-canvas')).toHaveCount(2);
+    await page.getByRole('button', { name: '退出双联' }).click();
+    await expect(page.getByTestId('convex-lens-3d-canvas')).toHaveCount(1);
+
+    // Switch across all 5 decoupled optical scenario tabs cleanly under file://
+    await page.getByRole('button', { name: '立体物的像' }).click();
+    await page.getByRole('button', { name: '眼观实像' }).click();
+    await page.getByRole('button', { name: '眼睛与眼镜' }).click();
+    await page.getByRole('button', { name: '厚透镜像差' }).click();
+    await page.getByRole('button', { name: '凸透镜成像' }).click();
+
+    await expect(page.getByTestId('watermark')).toBeVisible();
     await page.getByRole('button', { name: '原理说明' }).click();
-    const lensDialog = page.getByRole('dialog', { name: '原理与模型说明' });
+    const lensDialog = page.getByRole('dialog', { name: '凸透镜成像规律 · 科学模型与教学' });
     await expect(lensDialog).toBeVisible();
-    await expect(lensDialog).toContainText('薄透镜公式');
+    await expect(lensDialog).toContainText('约化眼');
+    await expect(lensDialog).toContainText('厚透镜');
     await expect(lensDialog.getByTestId('lesson-attribution-note')).toContainText('广州番禺王耀强');
+    await expect(lensDialog.getByTestId('lesson-attribution-note')).toContainText('CC BY-NC-SA 4.0');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Verify 16:9 letterbox/pillarbox without clipping across 4:3, 21:9, and 150%-dpi viewports
+    const canvasRoot = page.locator('.pvl-fixed-canvas');
+    for (const vp of [
+      { name: '4:3', width: 1024, height: 768 },
+      { name: '21:9', width: 1920, height: 800 },
+      { name: '150%-dpi-1080p', width: 1280, height: 720 },
+    ] as const) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.waitForTimeout(80);
+      const metrics = await canvasRoot.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const bar = el.querySelector('.standalone-bar, footer');
+        const barRect = bar ? bar.getBoundingClientRect() : null;
+        return {
+          ratio: r.width / Math.max(1, r.height),
+          barInside: barRect ? (barRect.bottom <= r.bottom + 2 && barRect.right <= r.right + 2) : true,
+        };
+      });
+      expect(Math.abs(metrics.ratio - 16 / 9), `凸透镜成像 @ ${vp.name} ratio`).toBeLessThan(0.015);
+      expect(metrics.barInside, `凸透镜成像 @ ${vp.name} barInside`).toBe(true);
+    }
 
     g.assertClean();
   }

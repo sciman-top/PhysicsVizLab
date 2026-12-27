@@ -35,7 +35,6 @@ function isUnrelatedSceneFile(relNorm, sceneMeta, allSceneEntryFiles) {
   // Skip scene-dedicated renderers for unrelated scenes.
   if (sceneMeta.slug !== 'dc-motor' && (relNorm === 'src/render/Motor3DCanvas.tsx' || relNorm === 'src/render/motor3dVisuals.ts')) return true;
   if (sceneMeta.slug !== 'joule' && relNorm === 'src/render/JouleDrudeCanvas.tsx') return true;
-  if (sceneMeta.slug !== 'convex-lens' && relNorm === 'src/render/ConvexLensCanvas.tsx') return true;
   return false;
 }
 
@@ -196,19 +195,28 @@ async function buildLesson({
 
   const sceneMeta = SCENE_BY_SLUG.get(onlyScene);
   const OUT_DIR = join('dist-offline', onlyScene);
-  const ARTIFACT = outOverride || join(COLLECTION_DIR, sceneMeta.topicLabel, `${sceneMeta.label}.html`);
+  const ARTIFACT = outOverride || join(COLLECTION_DIR, sceneMeta.topicLabel, sceneMeta.fileName);
   const startedAt = Date.now();
   const buildKey = computeSceneBuildKey(sceneMeta, useSystemFonts, ALL_SCENE_ENTRY_FILES);
   const cacheMetaPath = join(CACHE_DIR, `${onlyScene}.json`);
   const cacheHtmlPath = join(CACHE_DIR, `${onlyScene}.html`);
+
+  const prevSnapshotPath = process.env.PVL_PREV_SNAPSHOT_DIR
+    ? join(process.env.PVL_PREV_SNAPSHOT_DIR, `${onlyScene}.html`)
+    : '';
+  const readPreviousHtml = () => {
+    if (previousArtifacts.has(ARTIFACT)) return previousArtifacts.get(ARTIFACT);
+    if (prevSnapshotPath && existsSync(prevSnapshotPath)) return readFileSync(prevSnapshotPath, 'utf-8');
+    if (existsSync(ARTIFACT)) return readFileSync(ARTIFACT, 'utf-8');
+    return null;
+  };
 
   if (!forceRebuild && existsSync(cacheMetaPath) && existsSync(cacheHtmlPath)) {
     try {
       const cached = JSON.parse(readFileSync(cacheMetaPath, 'utf-8'));
       if (cached.buildKey === buildKey) {
         const html = readFileSync(cacheHtmlPath, 'utf-8');
-        const previousHtml = previousArtifacts.get(ARTIFACT)
-          ?? (existsSync(ARTIFACT) ? readFileSync(ARTIFACT, 'utf-8') : null);
+        const previousHtml = readPreviousHtml();
         if (previousHtml) {
           archiveIfChanged(sceneMeta.topicLabel, sceneMeta.label, previousHtml, html);
         }
@@ -270,7 +278,7 @@ async function buildLesson({
         jsContent = extracted.js;
         extractedGlbPayloads.push(...extracted.payloads);
       }
-      return `<script type="module">\n${scriptBanner}\n${jsContent.replace(/<\/script/gi, '<\\/script')}\n</script>`;
+      return `<script type="module">\n${scriptBanner}\n${jsContent.replace(/(?<!\\)<\/script/gi, '<\\/script')}\n</script>`;
     },
   );
 
@@ -296,7 +304,7 @@ async function buildLesson({
     },
     license: ATTRIBUTION.licenses.content.url,
     isBasedOn: ATTRIBUTION.repositoryUrl,
-  }, null, 2).replace(/<\/script/gi, '<\\/script');
+  }, null, 2).replace(/</g, '\\u003c');
 
   const WEBKIT_METAS = `    <meta name="renderer" content="webkit" />
     <meta name="force-rendering" content="webkit" />
@@ -307,8 +315,8 @@ async function buildLesson({
     <script type="application/ld+json">
 ${jsonLd}
     </script>`;
-  html = html.replace(/(<meta charset="UTF-8" \/>)/, `$1\n${WEBKIT_METAS}`);
-  html = html.replace(/<title>[^<]*<\/title>/i, `<title>${sceneMeta.label}</title>`);
+  html = html.replace(/<meta\s+charset=["']?utf-8["']?\s*\/?>/i, (m) => `${m}\n${WEBKIT_METAS}`);
+  html = html.replace(/<title>[^<]*<\/title>/i, () => `<title>${sceneMeta.label}</title>`);
 
   // Embed full local license texts (MIT + CONTENT_LICENSE + THIRD_PARTY_NOTICES)
   // so every standalone single-file HTML carries complete licensing terms even when
@@ -330,15 +338,20 @@ ${jsonLd}
     .join('\n');
   html = html.replace(
     '</body>',
-    `${gzAssetTags ? `${gzAssetTags}\n` : ''}<script type="text/plain" id="pvl-license-bundle">\n${licenseBundleText}\n</script>\n</body>`,
+    () => `${gzAssetTags ? `${gzAssetTags}\n` : ''}<script type="text/plain" id="pvl-license-bundle">\n${licenseBundleText}\n</script>\n</body>`,
   );
 
+  // Strip inert metadata/license text blocks before scanning for live external URLs
+  const executableHtml = html
+    .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi, '')
+    .replace(/<script type="text\/plain" id="pvl-license-bundle">[\s\S]*?<\/script>/gi, '');
   const attributeUrlPatterns = [
-    [/=\s*["']https?:\/\//gi, 'external http(s) attribute'],
+    [/\b(?:src|href|action|poster)\s*=\s*["'](?:https?:)?\/\//gi, 'external http(s) or protocol-relative attribute'],
+    [/url\(\s*["']?(?:https?:)?\/\//gi, 'external CSS url(...)'],
     [/=\s*["']\.\/assets\//gi, 'leftover asset reference'],
   ];
   for (const [pattern, label] of attributeUrlPatterns) {
-    const hits = html.match(pattern);
+    const hits = executableHtml.match(pattern);
     if (hits) {
       console.error(`[OFFLINE] self-check failed: ${hits.length} × ${label}`);
       process.exit(1);
@@ -390,8 +403,7 @@ ${jsonLd}
     }
   }
 
-  const previousHtml = previousArtifacts.get(ARTIFACT)
-    ?? (existsSync(ARTIFACT) ? readFileSync(ARTIFACT, 'utf-8') : null);
+  const previousHtml = readPreviousHtml();
   if (previousHtml) {
     archiveIfChanged(sceneMeta.topicLabel, sceneMeta.label, previousHtml, html);
   }
@@ -467,21 +479,30 @@ if (onlyScene) {
   await buildLesson({ onlyScene, useSystemFonts: !embedFonts, outOverride, forceRebuild });
 } else {
   const startedAll = Date.now();
-  const previousArtifacts = new Map();
+  const prevSnapshotDir = join('dist-offline', '.prev-snapshots');
+  rmSync(prevSnapshotDir, { recursive: true, force: true });
+  let hasPrevSnapshots = false;
   for (const scene of DISCOVERED_SCENES) {
-    const artifactPath = join(COLLECTION_DIR, scene.topicLabel, `${scene.label}.html`);
+    const artifactPath = join(COLLECTION_DIR, scene.topicLabel, scene.fileName);
     if (existsSync(artifactPath)) {
-      previousArtifacts.set(artifactPath, readFileSync(artifactPath, 'utf-8'));
+      if (!hasPrevSnapshots) {
+        mkdirSync(prevSnapshotDir, { recursive: true });
+        hasPrevSnapshots = true;
+      }
+      writeFileSync(join(prevSnapshotDir, `${scene.slug}.html`), readFileSync(artifactPath, 'utf-8'), 'utf-8');
     }
   }
   await cleanDeliverables();
-  // Archive changed previous builds right before parallel regeneration.
-  for (const [artifactPath, prevHtml] of previousArtifacts.entries()) {
-    mkdirSync(join(artifactPath, '..'), { recursive: true });
-    writeFileSync(artifactPath, prevHtml, 'utf-8');
+  if (hasPrevSnapshots) {
+    process.env.PVL_PREV_SNAPSHOT_DIR = prevSnapshotDir;
   }
   const concurrency = Math.max(1, Math.min(4, cpus().length));
-  await runPool(DISCOVERED_SCENES, concurrency, (scene) => runSceneWorker(scene.slug, embedFonts, forceRebuild));
+  try {
+    await runPool(DISCOVERED_SCENES, concurrency, (scene) => runSceneWorker(scene.slug, embedFonts, forceRebuild));
+  } finally {
+    delete process.env.PVL_PREV_SNAPSHOT_DIR;
+    rmSync(prevSnapshotDir, { recursive: true, force: true });
+  }
   console.log(
     `[OFFLINE] Built ${DISCOVERED_SCENES.length} scene(s) with concurrency=${concurrency} in `
     + `${((Date.now() - startedAll) / 1000).toFixed(1)}s`,

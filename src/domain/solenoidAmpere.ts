@@ -40,6 +40,7 @@ export interface SolenoidSpec {
   readonly pitch: number;
   readonly coilHalfLength: number;
   readonly coreHalfLength: number;
+  readonly ironCoreHalfLength: number;
   readonly leadBottomY: number;
   readonly ironCoreFieldMultiplier: number;
 }
@@ -59,6 +60,7 @@ export const SOLENOID_SPEC: Readonly<SolenoidSpec> = {
   pitch: 0.285,
   coilHalfLength: 0.92625, // (6.5 * 0.285) / 2
   coreHalfLength: 1.34,
+  ironCoreHalfLength: 1.39, // Matches Blender IronCore_Assembly (CORE_HALF_LEN + 0.05)
   leadBottomY: -0.98,
   ironCoreFieldMultiplier: 2.6,
 };
@@ -372,12 +374,11 @@ export function sampleWindingAnimationFrame(
 }
 
 /**
- * Compute solenoid magnetic moment, N/S poles, and front-strand current direction directly
- * from the 3D helical wire geometry using an origin-invariant closed-loop / axis-referenced
- * magnetic dipole moment integral:
- *   m = (1/2) * sum((r_mid - r_axis) x (I * dl))
+ * Compute solenoid axial magnetic moment, N/S poles, and front-strand current direction directly
+ * from the 3D helical wire geometry using the origin-invariant axial signed-area integral:
+ *   m_x = (1/2) * sum(((r_mid - r_axis) x (I * dl)) . x_hat)
  * where r_axis = (r_mid.x, 0, 0) lies on the solenoid symmetry axis.
- * Because (r_mid - r_axis) is purely radial in the Y-Z plane, the axial magnetic moment m_x
+ * Because (r_mid - r_axis) is purely radial in the Y-Z plane, the axial component m_x
  * equals sum_turns (I * signed_turn_area) and is strictly invariant under any 3D origin shift.
  */
 export function computeSolenoidPhysicsState(
@@ -556,15 +557,20 @@ function accumulateCoaxialRingsField(
  * axisymmetric coaxial equivalent current rings (ignoring finite-pitch ripple and the
  * weak azimuthal field B_phi from axial drift).
  *
+ * `currentScale` is the drive-current scale and enters LINEARLY (Biot-Savart is linear in I),
+ * with or without the iron core: the first-order bound magnetization current is proportional
+ * to the same coil current, so doubling I doubles B everywhere. It must never be overloaded
+ * with the iron enhancement factor, which comes only from `spec.ironCoreFieldMultiplier`.
+ *
  * When `withIronCore` is true, superimposes a coaxial bound magnetization surface current
- * spanning the full soft-iron core length [-coreHalfLength, +coreHalfLength] at radius
+ * spanning the full soft-iron core length [-ironCoreHalfLength, +ironCoreHalfLength] at radius
  * `ironCoreRadius`, modeling flux concentration through the protruding iron ends while
  * strictly preserving div(B) = 0 and pole polarity.
  */
 export function evaluateSolenoidMagneticField(
   pos: Vec3,
   northSignX: 1 | -1,
-  strengthScale = 1.0,
+  currentScale = 1.0,
   spec: SolenoidSpec = SOLENOID_SPEC,
   withIronCore = false,
 ): Vec3 {
@@ -576,25 +582,6 @@ export function evaluateSolenoidMagneticField(
   const eps2 = 0.016; // softening radius squared to avoid wire-core singularity
   const baseNorm = 0.54; // keeps output magnitude comparable to previous dimensionless scale
 
-  if (!withIronCore) {
-    const bCoil = accumulateCoaxialRingsField(
-      pos,
-      spec.coilHalfLength,
-      spec.coilRadius,
-      22,
-      20,
-      strengthScale,
-      loopSense,
-      eps2,
-    );
-    return vecScale(bCoil, baseNorm);
-  }
-
-  // Soft-iron core: coil current (weight 1.0) + magnetized bound surface current along full iron core
-  const effectiveMultiplier =
-    strengthScale > 1.001 ? strengthScale : spec.ironCoreFieldMultiplier;
-  const ironBoundWeight = Math.max(0.6, effectiveMultiplier - 1.0);
-
   const bCoil = accumulateCoaxialRingsField(
     pos,
     spec.coilHalfLength,
@@ -605,9 +592,15 @@ export function evaluateSolenoidMagneticField(
     loopSense,
     eps2,
   );
+  if (!withIronCore) {
+    return vecScale(bCoil, baseNorm * currentScale);
+  }
+
+  // Soft-iron core: coil current (weight 1.0) + magnetized bound surface current along full iron core
+  const ironBoundWeight = Math.max(0, spec.ironCoreFieldMultiplier - 1.0);
   const bIron = accumulateCoaxialRingsField(
     pos,
-    spec.coreHalfLength,
+    spec.ironCoreHalfLength,
     spec.ironCoreRadius,
     28,
     20,
@@ -615,7 +608,7 @@ export function evaluateSolenoidMagneticField(
     loopSense,
     eps2,
   );
-  return vecScale(vecAdd(bCoil, bIron), baseNorm);
+  return vecScale(vecAdd(bCoil, bIron), baseNorm * currentScale);
 }
 
 /**
@@ -626,11 +619,12 @@ export function evaluateSolenoidMagneticField(
  * Guarantees:
  *   - 100% left-right mirror symmetry (x <-> -x) and rotational symmetry around X
  *   - Every non-axial loop is strictly closed (inside S -> N, outside N -> S)
- *   - Uniform arc-length resampling so flowing pulses & arrowheads advance evenly
+ *   - Arc-length-proportional resampling so flowing pulses & arrowheads advance evenly while
+ *     the high-curvature pole-face region keeps a fine tangent fidelity
  */
 export function generateSolenoidFieldLines(
   northSignX: 1 | -1,
-  strengthScale = 1.0,
+  currentScale = 1.0,
   spec: SolenoidSpec = SOLENOID_SPEC,
   withIronCore = false,
 ): SolenoidFieldLineCurve[] {
@@ -639,7 +633,7 @@ export function generateSolenoidFieldLines(
   const maxHalfSteps = 1100;
 
   const evalUnitB = (p: Vec3) => {
-    const b = evaluateSolenoidMagneticField(p, northSignX, strengthScale, spec, withIronCore);
+    const b = evaluateSolenoidMagneticField(p, northSignX, currentScale, spec, withIronCore);
     const mag = vecLen(b);
     return { dir: mag > 1e-10 ? vecScale(b, 1 / mag) : { x: northSignX, y: 0, z: 0 }, mag };
   };
@@ -688,8 +682,6 @@ export function generateSolenoidFieldLines(
 
     if (pts.length < 8 || !closedAtEquator) return null;
 
-    // Resample half-loop (including both endpoints on x = 0) into 43 evenly-spaced points
-    const halfSamples = 43;
     const cum: number[] = [0];
     let total = 0;
     for (let i = 1; i < pts.length; i++) {
@@ -699,6 +691,11 @@ export function generateSolenoidFieldLines(
       cum.push(total);
     }
     if (total < 1e-8) return null;
+    // Resample half-loop (including both endpoints on x = 0) into evenly-spaced points whose
+    // count grows with arc length (~0.025 spacing near the pole faces, capped so far-reaching
+    // outer arcs stay cheap). A fixed 43-point budget bent the polyline up to ~10-15 deg away
+    // from B where the line curls around the coil end.
+    const halfSamples = Math.max(48, Math.min(240, Math.ceil(total / 0.025)));
     const halfUniform: Vec3[] = [];
     let seg = 0;
     for (let k = 0; k < halfSamples; k++) {
@@ -726,9 +723,10 @@ export function generateSolenoidFieldLines(
     return fullLoop;
   };
 
-  // Equal-flux radial spacing (r_k = R_eff * sqrt((k - 0.5) / M)) fills the solenoid bore
-  // uniformly from center to wall; when iron core is inserted, seeds concentrate inside
-  // ironCoreRadius (< 0.368) so field lines visually channel all the way to the iron ends.
+  // Classroom-framed radial seeds chosen so inner loops stay well inside the 16:9 viewport
+  // while filling the bore cleanly (not strictly equal-flux, as r -> 0 loops extend far off-screen);
+  // when the iron core is inserted, seeds concentrate inside ironCoreRadius (< 0.368) so field lines
+  // visibly channel through the iron core to its protruding ends.
   const shells: Array<{ rSeed: number; azimuths: number[]; ironOnly: boolean }> = withIronCore
     ? [
         { rSeed: 0.20, azimuths: [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2], ironOnly: false },
@@ -767,6 +765,7 @@ export function generateSolenoidFieldLines(
   const axialPts: SolenoidFieldLineSample[] = [];
   const axialHalf = withIronCore ? 2.75 : 2.45;
   const axialSteps = 48;
+  const activeCoreHalfLength = withIronCore ? spec.ironCoreHalfLength : spec.coreHalfLength;
   for (let i = 0; i <= axialSteps; i++) {
     const frac = i / axialSteps;
     const x = northSignX * (-axialHalf + frac * axialHalf * 2);
@@ -777,7 +776,7 @@ export function generateSolenoidFieldLines(
       direction: dir,
       magnitude: mag,
       strength01: Math.max(0.28, Math.min(1, Math.log1p(mag * 1.6) / 2.6)),
-      insideCore: Math.abs(x) <= spec.coreHalfLength,
+      insideCore: Math.abs(x) <= activeCoreHalfLength,
     });
   }
   curves.push({
@@ -792,23 +791,33 @@ export function generateSolenoidFieldLines(
     const baseLoop = traceMeridianLoop(shell.rSeed);
     if (!baseLoop) continue;
 
+    // Axisymmetry: solve B once per meridian-plane point and rotate it analytically for every
+    // azimuth copy. Re-integrating the ring sum at each rotated point cost 4x more and, because
+    // the discrete 20-segment ring is only symmetric under 18 deg steps, leaked a ~1% ripple
+    // into the 45 deg copies; the rotated meridian solution is exactly axisymmetric.
+    const baseSamples = baseLoop.map((bp) => {
+      const { dir, mag } = evalUnitB(bp);
+      return { bp, dir, mag };
+    });
+
     for (const phi of shell.azimuths) {
       idx += 1;
       const cosP = Math.cos(phi);
       const sinP = Math.sin(phi);
       const samples: SolenoidFieldLineSample[] = [];
-      for (const bp of baseLoop) {
+      for (const { bp, dir, mag } of baseSamples) {
         const pos: Vec3 = {
           x: bp.x,
           y: bp.y * cosP,
           z: bp.y * sinP,
         };
-        const { dir, mag } = evalUnitB(pos);
+        // Meridian-plane B has bz = 0 by symmetry; rotating around X carries its y-component into (y, z).
+        const rotatedDir: Vec3 = { x: dir.x, y: dir.y * cosP, z: dir.y * sinP };
         const insideCore =
-          Math.abs(pos.x) <= spec.coreHalfLength &&
+          Math.abs(pos.x) <= activeCoreHalfLength &&
           Math.hypot(pos.y, pos.z) <= spec.coilRadius * 1.04;
         const strength01 = Math.max(0.22, Math.min(1, Math.log1p(mag * 1.6) / 2.6));
-        samples.push({ position: pos, direction: dir, magnitude: mag, strength01, insideCore });
+        samples.push({ position: pos, direction: rotatedDir, magnitude: mag, strength01, insideCore });
       }
       curves.push({
         id: `solenoid-line-${idx}`,

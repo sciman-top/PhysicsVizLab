@@ -18,7 +18,7 @@ rig.default.json, and weights.default.json) with:
 Assemblies exported (aligned to Three.js Y-up via glTF auto-conversion):
   1. SolenoidBobbin_Assembly — Warm phenolic/kraft hollow winding tube with brass trim rings & plaque
   2. IronCore_Assembly       — Machined cylindrical soft-iron core with chamfered ends & lathe trim
-  3. RightHand_Assembly      — Realistic 1:1 anatomical 3D RIGHT HAND + 3D nails + sleek dorsal arrows
+  3. RightHand_Assembly      — Classroom-readable slender anatomical 3D RIGHT HAND + 3D nails + sleek dorsal arrows
   4. Compass_Assembly        — Precision lab 3D magnetic compass (brass ring, red N / blue S needle)
 
 Coordinate contract:
@@ -1229,12 +1229,9 @@ def bake_apparatus_procedural_textures() -> dict[str, Path]:
     dial[tick_card] = (0.98, 0.84, 0.42)
     dial[crosshair] = (0.38, 0.48, 0.62)
 
-    # Subtle red accent triangle at 0 deg (+X) & blue accent at 180 deg (-X)
-    accent_e = (rad >= 0.66) & (rad <= 0.86) & (np.abs(cy) < (0.86 - rad) * 0.42) & (cx > 0)
-    accent_w = (rad >= 0.66) & (rad <= 0.86) & (np.abs(cy) < (0.86 - rad) * 0.42) & (cx < 0)
-    dial[accent_e] = (0.90, 0.24, 0.22)
-    dial[accent_w] = (0.26, 0.54, 0.94)
-
+    # Keep the stationary compass dial strictly polarity-neutral (no fixed red/blue markers):
+    # the experiment idealizes away Earth's field, so fixed red/blue marks on the dial would
+    # visually clash with the rotating red-N / blue-S magnetic needle when polarity flips.
     dial_path = OUT_DIR / "_tex_compass_dial.png"
     write_png_rgb_np(dial_path, np.clip(dial * 255.0, 0, 255).astype(np.uint8))
     paths["compass_dial"] = dial_path
@@ -2825,7 +2822,7 @@ def build_real_right_hand(
     min_phalanx_min = min(patch_stats[b]["min"] for b in bone_names)
     mean_phalanx_p10 = float(np.mean([gaps_p10[b] for b in bone_names]))
     contact_report = {
-        "method": "1:1 physiological proportion sequential Gauss-Seidel cylindrical-arc tangency solver + 3D volumetric nails",
+        "method": "classroom-readable slender hand proportion sequential Gauss-Seidel cylindrical-arc tangency solver + 3D volumetric nails",
         "target": "outer cylindrical wire envelope (r = coilRadius + wireRadius = 0.568) + dual-winding 3D wire verification",
         "units": "scene units",
         "fingerLengthScales": finger_len_scales,
@@ -3310,6 +3307,8 @@ def build_solenoid_ampere() -> None:
         "coordinateSystem": "threejs-y-up (X=right, Y=up, Z=front)",
         "coreRadius": CORE_RADIUS,
         "coreHalfLength": CORE_HALF_LEN,
+        "ironCoreRadius": IRON_CORE_RADIUS,
+        "ironCoreHalfLength": round(CORE_HALF_LEN + 0.05, 4),
         "coilRadius": COIL_RADIUS,
         "wireRadius": WIRE_RADIUS,
         "stableNodeNames": {

@@ -1,0 +1,1137 @@
+/**
+ * Shared 3D Optics Primitives — Single Source of Truth for all convex-lens modes
+ * (Mode A optical bench, Mode B 3D conjugate imaging, Mode C human eye & eye-viewing-lens).
+ *
+ * Centralizes apparatus geometry & visual tokens that MUST remain visually identical across modes:
+ *   - F / 2F focal beacons (dual-ring + dark contrast outline + luminous core + vertical hairline + rail badge)
+ *   - Physical biconvex / biconcave lens LatheGeometry builders & optical glass/barrel materials
+ *   - Precision F-LED lamp housing & 23-chip glowing "F" image array
+ *   - Thin-cylinder reference strokes for every teaching line (THREE.Line is locked to 1 px on Windows/ANGLE)
+ *   - Unified 3D floating annotation label sprites & dashed optical axis line
+ */
+
+import {
+  BoxGeometry,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  ExtrudeGeometry,
+  Group,
+  LatheGeometry,
+  Line,
+  LineDashedMaterial,
+  LinearFilter,
+  Material,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  PlaneGeometry,
+  Shape,
+  SphereGeometry,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+} from 'three';
+import { F_LED_CHIPS } from '../../domain/optics/presets';
+
+/** Unified 3D magnification scale for the reduced-eye anatomical shell across Mode B & Mode C. */
+export const EYE_VIS_SCALE = 5.2;
+
+/** Shared vertical height (cm) of the half-lens opaque card in Mode A bench & blind-zone rays. */
+export const HALF_CARD_HEIGHT_CM = 8.2;
+
+/** Exact biconcave lens edge half-thickness (cm) matching buildBiconcaveLensGeometry(). */
+export function computeBiconcaveEdgeHalfThicknessCm(powerStrength: number): number {
+  const safeStrength = Number.isFinite(powerStrength) ? Math.max(0.1, Math.min(2.0, powerStrength)) : 0.6;
+  const halfCenter = 0.14;
+  return halfCenter + 0.0451 + 0.864 * safeStrength;
+}
+
+// ---------------------------------------------------------------------------
+// 1. Rounded rectangle helper
+// ---------------------------------------------------------------------------
+
+export function createRoundedRectShape(width: number, height: number, radius: number): Shape {
+  const s = new Shape();
+  const hw = width * 0.5;
+  const hh = height * 0.5;
+  const r = Math.min(radius, hw, hh);
+  s.moveTo(-hw + r, -hh);
+  s.lineTo(hw - r, -hh);
+  s.quadraticCurveTo(hw, -hh, hw, -hh + r);
+  s.lineTo(hw, hh - r);
+  s.quadraticCurveTo(hw, hh, hw - r, hh);
+  s.lineTo(-hw + r, hh);
+  s.quadraticCurveTo(-hw, hh, -hw, hh - r);
+  s.lineTo(-hw, -hh + r);
+  s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+  return s;
+}
+
+// ---------------------------------------------------------------------------
+// 2. Shared F-LED Lamp Housing & 23-chip Glowing "F" Array
+// ---------------------------------------------------------------------------
+
+/**
+ * Precision 3D F-LED lamp housing (anodized graphite body + matte-black optical baffle
+ * + 23 coplanar crimson SMD LEDs). Used by Mode A (`opticalBenchBuilder`) and Mode C
+ * secondary-imaging (`eyeViewingLensRig`) so the glowing "F" source is identical.
+ */
+export function createFLedLampAssembly(options?: {
+  centeredOnAxis?: boolean;
+  scale?: number;
+  facePlusZ?: boolean;
+}): Group {
+  const centeredOnAxis = options?.centeredOnAxis ?? false;
+  const scale = options?.scale ?? 1.0;
+  const facePlusZ = options?.facePlusZ ?? false;
+
+  const fLedGroup = new Group();
+  const housingMat = new MeshStandardMaterial({
+    color: 0x1e293b,
+    roughness: 0.32,
+    metalness: 0.62,
+  });
+  const baffleMat = new MeshStandardMaterial({
+    color: 0x090d14,
+    roughness: 0.85,
+    metalness: 0.1,
+  });
+
+  const yOffset = centeredOnAxis ? -1.775 : 0;
+
+  const boxShape = createRoundedRectShape(4.4, 6.4, 0.55);
+  const boxGeo = new ExtrudeGeometry(boxShape, {
+    depth: 1.05,
+    bevelEnabled: true,
+    bevelThickness: 0.14,
+    bevelSize: 0.12,
+    bevelSegments: 4,
+  });
+  boxGeo.rotateY(Math.PI / 2); // face +X
+  const lampBox = new Mesh(boxGeo, housingMat);
+  lampBox.position.set(-1.22, 1.75 + yOffset, 0);
+  fLedGroup.add(lampBox);
+
+  // Matte-black recessed optical front plate so the crimson red "F" LEDs pop with razor clarity
+  const frontBaffle = new Mesh(new BoxGeometry(0.08, 5.6, 3.6), baffleMat);
+  frontBaffle.position.set(-0.04, 1.75 + yOffset, 0);
+  fLedGroup.add(frontBaffle);
+
+  // 23 Protruding vivid crimson-red LED cuboids flush against the matte-black baffle (x = 0 .. 0.46):
+  // thick enough along +X that side/front oblique classroom sightlines see bold "F" strokes naturally.
+  const smdDieGeo = new BoxGeometry(0.46, 0.34, 0.34);
+  const smdDieMat = new MeshStandardMaterial({
+    color: 0xff2228,
+    emissive: 0xff1118,
+    emissiveIntensity: 0.72,
+    roughness: 0.3,
+    metalness: 0.05,
+  });
+
+  for (const c of F_LED_CHIPS) {
+    const die = new Mesh(smdDieGeo, smdDieMat);
+    die.position.set(0.23, c.y + yOffset, c.z);
+    fLedGroup.add(die);
+  }
+
+  if (facePlusZ) {
+    fLedGroup.rotation.y = -Math.PI / 2;
+  }
+  if (scale !== 1.0) {
+    fLedGroup.scale.setScalar(scale);
+  }
+  return fLedGroup;
+}
+
+/** 23-chip glowing "F" array plus the runtime opacity control its caller needs. */
+export interface FLedImageArray {
+  readonly group: Group;
+  readonly mat: MeshBasicMaterial;
+  /**
+   * Sets the opacity and keeps `depthWrite` on the creation-time rule (true while opacity >= 0.95).
+   * `opacity` is a shader uniform and `transparent` stays true, so neither the shader nor the render list
+   * changes and no `needsUpdate` is needed. (Flipping `mat.transparent` at runtime does change the shader
+   * define and the render list, so that path needs `mat.needsUpdate = true`.)
+   */
+  setOpacity: (opacity: number) => void;
+}
+
+/**
+ * Crisp 23-chip glowing "F" array centered at origin (half-height = 1.575 cm before scaling),
+ * facing +Z in the X-Y plane so primary images S' and retinal secondary images S'' render razor-sharp.
+ *
+ * The material starts `transparent: true` so a plain runtime write such as `mat.opacity = 0.45` takes
+ * effect: with `transparent: false` three defines `OPAQUE` and forces alpha to 1 in the shader, which
+ * silently ignored such writes. The default look is unchanged (depthWrite follows the >= 0.95 rule).
+ */
+export function createFLedImageArray(colorHex: number, opacity = 0.92): FLedImageArray {
+  const g = new Group();
+  const mat = new MeshBasicMaterial({
+    color: colorHex,
+    transparent: true,
+    opacity,
+    side: DoubleSide,
+    depthWrite: opacity >= 0.95,
+  });
+  const setOpacity = (value: number) => {
+    mat.opacity = value;
+    mat.depthWrite = value >= 0.95;
+  };
+  const chipGeo = new BoxGeometry(0.32, 0.32, 0.48);
+  for (const c of F_LED_CHIPS) {
+    const chip = new Mesh(chipGeo, mat);
+    chip.position.set(-c.z, c.y - 1.775, 0);
+    g.add(chip);
+  }
+  return { group: g, mat, setOpacity };
+}
+
+// ---------------------------------------------------------------------------
+// 2b. Thin-Cylinder Reference Strokes (THREE.Line is locked to 1 px on Windows/ANGLE)
+// ---------------------------------------------------------------------------
+
+/** Radius (cm) of the dashed optical axis: thinner than the ray tubes (0.048–0.135). */
+const AXIS_STROKE_RADIUS_CM = 0.05;
+/** Radius (cm) of the F / 2F vertical stem dashes. */
+const STEM_STROKE_RADIUS_CM = 0.05;
+/** Default radius (cm) of dashed ray extensions and reference planes. */
+const DASHED_STROKE_RADIUS_CM = 0.06;
+/** A trailing dash shorter than this (cm) is dropped instead of ending the stroke with a stray dot. */
+const MIN_DASH_LENGTH_CM = 0.12;
+
+/** Length axis of every unit-cylinder stroke. */
+const UP_Y = new Vector3(0, 1, 0);
+
+/** Dash options once defaults are resolved (all lengths in cm). */
+interface DashedStrokeSpec {
+  readonly dashSize: number;
+  readonly gapSize: number;
+  readonly radius: number;
+}
+
+/** Unit-Y cylinder (8 radial segments) shared by every segment of a stroke; scaled per placement. */
+function createUnitStrokeGeometry(): CylinderGeometry {
+  return new CylinderGeometry(1, 1, 1, 8, 1);
+}
+
+/**
+ * Lays dashes along a polyline by arc length the way `LineDashedMaterial` did: the first dash starts at
+ * the first point, the pattern repeats every dashSize + gapSize, and a trailing dash is clipped at the end.
+ * A dash that crosses a vertex is emitted as one piece per edge. Endpoints passed to `emit` are only
+ * valid during the call.
+ */
+function forEachDash(
+  points: readonly Vector3[],
+  dashSize: number,
+  gapSize: number,
+  emit: (a: Vector3, b: Vector3) => void,
+): void {
+  // Also rejects NaN and non-positive periods, which would otherwise never terminate.
+  if (points.length < 2 || !(dashSize > 1e-3) || !(gapSize >= 0)) return;
+  const lastEdge = points.length - 2;
+  const edgeLengths: number[] = [];
+  let total = 0;
+  for (let i = 0; i <= lastEdge; i++) {
+    edgeLengths.push(points[i]!.distanceTo(points[i + 1]!));
+    total += edgeLengths[i]!;
+  }
+  if (!Number.isFinite(total)) return;
+  const period = dashSize + gapSize;
+  const minDash = Math.min(MIN_DASH_LENGTH_CM, dashSize);
+  let edge = 0;
+  let edgeStartArc = 0;
+  const pointOnEdge = (arc: number, out: Vector3): void => {
+    const edgeLength = edgeLengths[edge]!;
+    const t = edgeLength > 1e-9 ? Math.min(1, Math.max(0, (arc - edgeStartArc) / edgeLength)) : 0;
+    out.lerpVectors(points[edge]!, points[edge + 1]!, t);
+  };
+  const start = new Vector3();
+  const end = new Vector3();
+  for (let k = 0; k * period <= total - minDash; k++) {
+    let arc = k * period;
+    const arcEnd = Math.min(arc + dashSize, total);
+    // One straight piece per edge the dash crosses, so corners are not cut and lengths stay arc-true.
+    while (arc < arcEnd) {
+      while (edge < lastEdge && arc >= edgeStartArc + edgeLengths[edge]!) {
+        edgeStartArc += edgeLengths[edge]!;
+        edge++;
+      }
+      const pieceEnd = Math.min(arcEnd, edgeStartArc + edgeLengths[edge]!);
+      if (!(pieceEnd > arc)) break;
+      pointOnEdge(arc, start);
+      pointOnEdge(pieceEnd, end);
+      emit(start, end);
+      arc = pieceEnd;
+    }
+  }
+}
+
+/**
+ * Stretches a unit-Y cylinder mesh between two endpoints: position = midpoint, scale = (radius, length,
+ * radius), quaternion rotates +Y onto the segment direction. Returns false for zero-length or non-finite
+ * segments. An exactly opposite direction (the F / 2F stem hangs straight down) is handled by
+ * `setFromUnitVectors` itself, which leaves UP_Y untouched.
+ */
+function placeStrokeSegment(mesh: Mesh, a: Vector3, b: Vector3, radius: number, scratchDir: Vector3): boolean {
+  scratchDir.subVectors(b, a);
+  const length = scratchDir.length();
+  if (!Number.isFinite(length) || length < 1e-4) return false;
+  mesh.position.addVectors(a, b).multiplyScalar(0.5);
+  mesh.scale.set(radius, length, radius);
+  mesh.quaternion.setFromUnitVectors(UP_Y, scratchDir.divideScalar(length));
+  return true;
+}
+
+/**
+ * Appends one dashed stroke to `parent`; `geometry` and `material` are shared by every dash, so the owner
+ * of the stroke releases each of them exactly once (callers' traverse-and-dispose reaches them through the
+ * child meshes).
+ */
+function appendDashedStroke(
+  parent: Object3D,
+  geometry: BufferGeometry,
+  material: Material,
+  points: readonly Vector3[],
+  spec: DashedStrokeSpec,
+  scratchDir: Vector3,
+): void {
+  forEachDash(points, spec.dashSize, spec.gapSize, (a, b) => {
+    const mesh = new Mesh(geometry, material);
+    if (placeStrokeSegment(mesh, a, b, spec.radius, scratchDir)) parent.add(mesh);
+  });
+}
+
+/** Standalone dashed stroke owned by one caller (label leaders and similar callouts). */
+export interface DashedStroke {
+  readonly group: Group;
+  dispose: () => void;
+}
+
+/**
+ * One standalone dashed stroke drawn as thin cylinders, laid out like the former `LineDashedMaterial`. The stroke
+ * owns its geometry and material: callers that release by traversal reach both through the child meshes, callers
+ * with an explicit teardown call `dispose()` instead (never both in a way that matters; three is idempotent here).
+ */
+export function createDashedStroke(
+  points: readonly Vector3[],
+  options: { colorHex: number; opacity?: number; dashSize: number; gapSize: number; radius?: number },
+): DashedStroke {
+  const group = new Group();
+  const geometry = createUnitStrokeGeometry();
+  const opacity = options.opacity ?? 1;
+  const material = new MeshBasicMaterial({ color: options.colorHex, transparent: opacity < 1, opacity });
+  appendDashedStroke(group, geometry, material, points, {
+    dashSize: options.dashSize,
+    gapSize: options.gapSize,
+    radius: options.radius ?? DASHED_STROKE_RADIUS_CM,
+  }, new Vector3());
+  const dispose = () => {
+    group.clear();
+    geometry.dispose();
+    material.dispose();
+  };
+  return { group, dispose };
+}
+
+// ---------------------------------------------------------------------------
+// 3. Shared F / 2F Focal Beacons & Rail Badges (identical across Mode A/B/C)
+// ---------------------------------------------------------------------------
+
+export interface FocalMarkerStyle {
+  readonly label: 'F' | '2F';
+  readonly bgHex: string;
+  readonly fgHex: string;
+  readonly ringHex: number;
+  readonly coreHex: number;
+  readonly outlineHex: number;
+  readonly isTwoF: boolean;
+}
+
+/** Canonical textbook F (electric cyan) & 2F (vivid warm orange-gold) visual tokens. */
+export const FOCAL_MARKER_STYLES: Record<'F' | '2F', FocalMarkerStyle> = {
+  F: {
+    label: 'F',
+    bgHex: '#0284c7',
+    fgHex: '#bae6fd',
+    ringHex: 0x22d3ee,
+    coreHex: 0xe0f2fe,
+    outlineHex: 0x082f49,
+    isTwoF: false,
+  },
+  '2F': {
+    label: '2F',
+    bgHex: '#c2410c',
+    fgHex: '#fed7aa',
+    ringHex: 0xf97316,
+    coreHex: 0xfef08a,
+    outlineHex: 0x431407,
+    isTwoF: true,
+  },
+};
+
+export function createRailClipBadgeTexture(text: string, bgHex: string, fgHex: string): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 180;
+  c.height = 88;
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, 180, 88);
+
+    const r = 20;
+    ctx.beginPath();
+    ctx.moveTo(5 + r, 5);
+    ctx.lineTo(175 - r, 5);
+    ctx.quadraticCurveTo(175, 5, 175, 5 + r);
+    ctx.lineTo(175, 83 - r);
+    ctx.quadraticCurveTo(175, 83, 175 - r, 83);
+    ctx.lineTo(5 + r, 83);
+    ctx.quadraticCurveTo(5, 83, 5, 83 - r);
+    ctx.lineTo(5, 5 + r);
+    ctx.quadraticCurveTo(5, 5, 5 + r, 5);
+    ctx.closePath();
+
+    ctx.fillStyle = bgHex;
+    ctx.fill();
+    ctx.strokeStyle = fgHex;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 50px ui-monospace, SFMono-Regular, Menlo, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 90, 46);
+  }
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export interface SharedFocalMarkerOptions {
+  readonly kind: 'F' | '2F';
+  /** Bottom Y coordinate where the vertical hairline terminates (e.g. rail top Y). */
+  readonly stemBottomY: number;
+  /** Y coordinate of the F/2F pill badge below the rail. */
+  readonly badgeY: number;
+  /** Z coordinate of the badge plane (e.g. 0.82 on optical bench, 0.25 on compact rail). */
+  readonly badgeZ?: number;
+  /** Badge plane size [width, height] in cm. Defaults to [3.4, 1.65]. */
+  readonly badgeSize?: [number, number];
+  /** Scale multiplier for the axis beacon ring & core dot (default 1.0). */
+  readonly beaconScale?: number;
+  /** Whether the axis beacon disables depthTest (for overlay pass). Defaults to false. */
+  readonly alwaysOnTop?: boolean;
+}
+
+export interface SharedFocalMarkerResult {
+  readonly group: Group;
+  readonly axisBeacon: Group;
+}
+
+/**
+ * Builds the canonical F / 2F focal marker used across ALL optical modes:
+ *   - High-contrast dual-ring beacon with dark outline halo + vivid ring + luminous core bead
+ *   - Vertical dashed hairline down to the rail
+ *   - Rounded high-contrast "F" / "2F" pill badge
+ */
+export function createSharedFocalMarker(options: SharedFocalMarkerOptions): SharedFocalMarkerResult {
+  const style = FOCAL_MARKER_STYLES[options.kind];
+  const beaconScale = options.beaconScale ?? 1.0;
+  const depthTest = !(options.alwaysOnTop ?? false);
+  const badgeSize = options.badgeSize ?? [3.4, 1.65];
+  const badgeZ = options.badgeZ ?? 0.82;
+
+  const grp = new Group();
+  const axisBeacon = new Group();
+  axisBeacon.name = 'axisBeacon';
+
+  // Dark contrast outline ring so F / 2F pops sharply against any background
+  const darkBacking = new Mesh(
+    new TorusGeometry(0.46 * beaconScale, 0.125 * beaconScale, 10, 32),
+    new MeshBasicMaterial({
+      color: style.outlineHex,
+      depthTest,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.92,
+    }),
+  );
+  darkBacking.renderOrder = 30;
+  axisBeacon.add(darkBacking);
+
+  const darkCoreBacking = new Mesh(
+    new SphereGeometry(0.27 * beaconScale, 16, 16),
+    new MeshBasicMaterial({
+      color: style.outlineHex,
+      depthTest,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.88,
+    }),
+  );
+  darkCoreBacking.renderOrder = 30;
+  axisBeacon.add(darkCoreBacking);
+
+  // Vivid colored outer ring
+  const axisRing = new Mesh(
+    new TorusGeometry(0.46 * beaconScale, 0.072 * beaconScale, 10, 32),
+    new MeshBasicMaterial({
+      color: style.ringHex,
+      depthTest,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.98,
+    }),
+  );
+  axisRing.renderOrder = 31;
+  axisBeacon.add(axisRing);
+
+  // Bright luminous center bead
+  const coreDot = new Mesh(
+    new SphereGeometry(0.21 * beaconScale, 16, 16),
+    new MeshBasicMaterial({
+      color: style.coreHex,
+      depthTest,
+      depthWrite: false,
+      transparent: true,
+      opacity: 1.0,
+    }),
+  );
+  coreDot.renderOrder = 32;
+  axisBeacon.add(coreDot);
+
+  grp.userData.axisBeacon = axisBeacon;
+
+  // Strictly vertical dashed hairline in the z = 0 optical plane, drawn as thin cylinders (THREE.Line is
+  // locked to 1 px on Windows/ANGLE). The stroke owns its geometry and material, so callers' generic
+  // traverse-and-dispose releases them through the child meshes.
+  appendDashedStroke(
+    grp,
+    createUnitStrokeGeometry(),
+    new MeshBasicMaterial({ color: style.ringHex, transparent: true, opacity: 0.48 }),
+    [new Vector3(0, 0, 0), new Vector3(0, options.stemBottomY, 0)],
+    { dashSize: 0.48, gapSize: 0.48, radius: STEM_STROKE_RADIUS_CM },
+    new Vector3(),
+  );
+
+  const badgeMat = new MeshBasicMaterial({
+    map: createRailClipBadgeTexture(style.label, style.bgHex, style.fgHex),
+    transparent: true,
+  });
+  const badge = new Mesh(new PlaneGeometry(badgeSize[0], badgeSize[1]), badgeMat);
+  badge.name = 'rulerBadge';
+  badge.userData.isTwoF = style.isTwoF;
+  badge.position.set(0, options.badgeY, badgeZ);
+  grp.add(badge);
+
+  return { group: grp, axisBeacon };
+}
+
+// ---------------------------------------------------------------------------
+// 4. Shared Lens Geometry & Material Builders
+// ---------------------------------------------------------------------------
+
+/**
+ * Shared biconvex crown-glass lens geometry (revolution axis rotated to +X).
+ * Used by opticalBenchBuilder (main lens) and eyeViewingLensRig (main convex lens).
+ */
+export function buildBiconvexGlassGeometry(focalLengthCm: number, radiusCm: number): LatheGeometry {
+  const sag = Math.min(radiusCm * 0.42, Math.max(0.32, (radiusCm * radiusCm) / (1.85 * focalLengthCm)));
+  const halfEdge = 0.16;
+  const halfCenter = halfEdge + sag;
+  const pts: Vector2[] = [];
+  const segs = 22;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const r = t * radiusCm;
+    const x = halfCenter - sag * t * t;
+    pts.push(new Vector2(r, x));
+  }
+  for (let i = segs; i >= 0; i--) {
+    const t = i / segs;
+    const r = t * radiusCm;
+    const x = -(halfCenter - sag * t * t);
+    pts.push(new Vector2(r, x));
+  }
+  const geo = new LatheGeometry(pts, 64);
+  geo.rotateZ(-Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Shared biconcave corrective glasses lens geometry (revolution axis rotated to +X).
+ * Used by both `humanEyeRig` and `eyeViewingLensRig`.
+ */
+export function buildBiconcaveLensGeometry(radius: number, powerStrength = 1.0): LatheGeometry {
+  const centerHalf = 0.09 * Math.max(0.75, radius / 1.75);
+  const edgeRise = 0.42 * (radius / 1.75) * Math.max(0.35, Math.min(1.6, powerStrength));
+  const pts: Vector2[] = [];
+  const segs = 18;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const r = t * radius;
+    const x = centerHalf + edgeRise * t * t;
+    pts.push(new Vector2(r, x));
+  }
+  for (let i = segs; i >= 0; i--) {
+    const t = i / segs;
+    const r = t * radius;
+    const x = -(centerHalf + edgeRise * t * t);
+    pts.push(new Vector2(r, x));
+  }
+  const geo = new LatheGeometry(pts, 44);
+  geo.rotateZ(-Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Shared biconvex corrective glasses lens geometry (revolution axis rotated to +X).
+ * Used by both `humanEyeRig` and `eyeViewingLensRig`.
+ */
+export function buildBiconvexGlassesGeometry(radius: number, powerStrength = 1.0): LatheGeometry {
+  const edgeHalf = 0.08 * Math.max(0.75, radius / 1.75);
+  const centerBulge = 0.36 * (radius / 1.75) * Math.max(0.35, Math.min(1.6, powerStrength));
+  const pts: Vector2[] = [];
+  const segs = 18;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const r = t * radius;
+    const x = edgeHalf + centerBulge * (1 - t * t);
+    pts.push(new Vector2(r, x));
+  }
+  for (let i = segs; i >= 0; i--) {
+    const t = i / segs;
+    const r = t * radius;
+    const x = -(edgeHalf + centerBulge * (1 - t * t));
+    pts.push(new Vector2(r, x));
+  }
+  const geo = new LatheGeometry(pts, 44);
+  geo.rotateZ(-Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Shared precision optical glass material matching the main bench convex lens. */
+export function createOpticalGlassMaterial(options?: { transparentLite?: boolean }): MeshPhysicalMaterial {
+  if (options?.transparentLite) {
+    return new MeshPhysicalMaterial({
+      color: 0xdbeafe,
+      transparent: true,
+      opacity: 0.36,
+      metalness: 0.04,
+      roughness: 0.07,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      depthWrite: false,
+    });
+  }
+  return new MeshPhysicalMaterial({
+    color: new Color(0xdbeafe),
+    transmission: 0.84,
+    opacity: 1,
+    transparent: true,
+    ior: 1.54,
+    thickness: 2.2,
+    roughness: 0.05,
+    metalness: 0,
+    reflectivity: 0.92,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    sheen: 0.6,
+    sheenColor: new Color(0x93c5fd),
+    sheenRoughness: 0.25,
+    attenuationColor: new Color(0x60a5fa),
+    attenuationDistance: 6.5,
+  });
+}
+
+/** Shared matte-dark anodized titanium lens barrel material. */
+export function createLensBarrelMaterial(): MeshStandardMaterial {
+  return new MeshStandardMaterial({
+    color: 0x161a20,
+    metalness: 0.55,
+    roughness: 0.26,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 5. Shared Dashed Optical Axis & 3D Floating Label Sprites
+// ---------------------------------------------------------------------------
+
+/** Dashed optical axis stroke; see `createOpticalAxis` for why it is wrapped in a `Line`. */
+export interface OpticalAxisStroke {
+  readonly line: Line;
+  /** Re-lays the dashes between xMin and xMax on the same geometry and material (no GPU churn). */
+  setExtent: (xMin: number, xMax: number) => void;
+  dispose: () => void;
+}
+
+/**
+ * Dashed optical axis drawn as thin cylinders (THREE.Line is locked to 1 px on Windows/ANGLE).
+ *
+ * `line` is only a `Line`-typed container: its material is invisible, which keeps the container itself out
+ * of the render list while its children (the dash meshes) are traversed as usual. That preserves the
+ * `principalAxisLine: Line` contract of `opticalBenchBuilder` / `offscreenPasses`, which toggle and offset
+ * the axis as one object. The stroke owns its geometry and material, so callers that instead release by
+ * traversal (`disposeObject`, the eye rigs) reach both through the child meshes.
+ */
+export function createOpticalAxis(xMin: number, xMax: number): OpticalAxisStroke {
+  const containerMat = new LineDashedMaterial({ visible: false });
+  const line = new Line(new BufferGeometry(), containerMat);
+  const geometry = createUnitStrokeGeometry();
+  const material = new MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.55 });
+  const scratchDir = new Vector3();
+  const spec: DashedStrokeSpec = { dashSize: 1.5, gapSize: 1.0, radius: AXIS_STROKE_RADIUS_CM };
+
+  const setExtent = (x0: number, x1: number) => {
+    line.clear();
+    appendDashedStroke(line, geometry, material, [new Vector3(x0, 0, 0), new Vector3(x1, 0, 0)], spec, scratchDir);
+  };
+  const dispose = () => {
+    line.clear();
+    line.geometry.dispose();
+    containerMat.dispose();
+    geometry.dispose();
+    material.dispose();
+  };
+
+  setExtent(xMin, xMax);
+  return { line, setExtent, dispose };
+}
+
+/** Convenience wrapper for consumers that only need the `Line`-typed container. */
+export function createOpticalAxisLine(xMin: number, xMax: number): Line {
+  return createOpticalAxis(xMin, xMax).line;
+}
+
+export function createOpticsLabelSprite(
+  text: string,
+  options?: {
+    borderHex?: string;
+    textHex?: string;
+    scale?: [number, number];
+    fontSizePx?: number;
+  },
+): Sprite {
+  const W = 512;
+  const H = 128;
+  const borderHex = options?.borderHex ?? 'rgba(125, 211, 252, 0.85)';
+  const textHex = options?.textHex ?? '#f8fafc';
+  const scale = options?.scale ?? [5.4, 1.35];
+  const fontSizePx = options?.fontSizePx ?? 50;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, W, H);
+    const r = 28;
+    ctx.beginPath();
+    ctx.moveTo(12 + r, 14);
+    ctx.lineTo(W - 12 - r, 14);
+    ctx.quadraticCurveTo(W - 12, 14, W - 12, 14 + r);
+    ctx.lineTo(W - 12, H - 14 - r);
+    ctx.quadraticCurveTo(W - 12, H - 14, W - 12 - r, H - 14);
+    ctx.lineTo(12 + r, H - 14);
+    ctx.quadraticCurveTo(12, H - 14, 12, H - 14 - r);
+    ctx.lineTo(12, 14 + r);
+    ctx.quadraticCurveTo(12, 14, 12 + r, 14);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fill();
+    ctx.strokeStyle = borderHex;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.fillStyle = textHex;
+    ctx.font = `700 ${fontSizePx}px "Noto Sans SC", "Microsoft YaHei", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, W * 0.5, H * 0.52);
+  }
+
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.minFilter = LinearFilter;
+  tex.magFilter = LinearFilter;
+  tex.generateMipmaps = false;
+  tex.anisotropy = 16;
+  tex.needsUpdate = true;
+  const sprite = new Sprite(
+    new SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }),
+  );
+  sprite.scale.set(scale[0], scale[1], 1);
+  sprite.renderOrder = 40;
+  return sprite;
+}
+
+// ---------------------------------------------------------------------------
+// 6. Shared 3D Ray Batch Builder (tubes, dashed extensions & GPU disposal)
+// ---------------------------------------------------------------------------
+
+/** Options of a dashed thin-cylinder stroke (lengths in cm). */
+export interface DashedStrokeOptions {
+  readonly dashSize?: number;
+  readonly gapSize?: number;
+  readonly opacity?: number;
+  /** Cylinder radius (default 0.06). */
+  readonly radius?: number;
+}
+
+export interface RayBatchBuilder {
+  clear: () => void;
+  dispose: () => void;
+  addTube: (a: Vector3, b: Vector3, hex: number, radius?: number, opacity?: number) => void;
+  addArrowCone: (
+    a: Vector3,
+    b: Vector3,
+    hex: number,
+    options?: { t?: number; radius?: number; length?: number; opacity?: number },
+  ) => void;
+  /** Dashed thin-cylinder stroke from a to b (THREE.Line is locked to 1 px on Windows/ANGLE). */
+  addDashed: (a: Vector3, b: Vector3, hex: number, options?: DashedStrokeOptions) => void;
+  /** Same, with the dash pattern continued by arc length across the vertices of a polyline. */
+  addDashedPolyline: (points: readonly Vector3[], hex: number, options?: DashedStrokeOptions) => void;
+}
+
+function isFiniteVec3(v: Vector3): boolean {
+  return Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
+}
+
+/**
+ * Unified 3D ray tube & dashed extension builder shared by all optical rigs
+ * (`opticalBenchBuilder`, `eyeViewingLensRig`, `humanEyeRig`, `thickLensRig`).
+ * Reuses unit Cylinder/Cone geometries and cached materials across frames to avoid GPU buffer churn.
+ * Children that callers add to the group on their own must own their geometry and material per update.
+ */
+export function createRayBatchBuilder(targetGroup: Group): RayBatchBuilder {
+  const unitCylinderGeo = createUnitStrokeGeometry();
+  const unitConeGeo = new ConeGeometry(1, 1, 12, 1);
+  const basicMatCache = new Map<string, MeshBasicMaterial>();
+  const dashedMatCache = new Map<string, MeshBasicMaterial>();
+  /** Every material owned by the two caches above; `clear()` never releases them as child materials. */
+  const cachedMats = new Set<Material>();
+  /**
+   * Caller-owned materials of the children removed by the previous `clear()`. They are released by the
+   * next `clear()` / `dispose()`, i.e. exactly one generation late. Reason: three destroys a shader
+   * program the moment its last material is disposed (`WebGLPrograms.releaseProgram`), and callers such as
+   * `benchRaysBuilder` rebuild their DoubleSide transparent materials on every update, so releasing on
+   * removal would drop the refcount to zero and force a recompile each frame. One generation later the
+   * replacement materials already hold the same program. Only `material.dispose()` is called: textures and
+   * render targets are not touched.
+   */
+  let pendingRelease: Material[] = [];
+  const scratchDir = new Vector3();
+
+  const getBasicMat = (hex: number, opacity: number): MeshBasicMaterial => {
+    const key = `${hex}_${Math.round(opacity * 1000)}`;
+    let mat = basicMatCache.get(key);
+    if (!mat) {
+      mat = new MeshBasicMaterial({
+        color: hex,
+        transparent: opacity < 1,
+        opacity,
+        depthWrite: opacity >= 0.95,
+      });
+      basicMatCache.set(key, mat);
+      cachedMats.add(mat);
+    }
+    return mat;
+  };
+
+  // Same look as the former LineDashedMaterial: translucent below opacity 1, depthWrite left at the default (true).
+  const getDashedMat = (hex: number, opacity: number): MeshBasicMaterial => {
+    const key = `${hex}_${Math.round(opacity * 1000)}`;
+    let mat = dashedMatCache.get(key);
+    if (!mat) {
+      mat = new MeshBasicMaterial({ color: hex, transparent: opacity < 1, opacity });
+      dashedMatCache.set(key, mat);
+      cachedMats.add(mat);
+    }
+    return mat;
+  };
+
+  const releasePending = () => {
+    for (const mat of pendingRelease) mat.dispose();
+    pendingRelease = [];
+  };
+
+  const clear = () => {
+    releasePending();
+    const released = new Set<Material>();
+    for (const child of targetGroup.children) {
+      const geo = (child as Mesh).geometry;
+      if (geo && geo !== unitCylinderGeo && geo !== unitConeGeo) {
+        geo.dispose();
+      }
+      const raw = (child as Mesh).material;
+      const mats = Array.isArray(raw) ? raw : raw ? [raw] : [];
+      for (const mat of mats) {
+        if (!cachedMats.has(mat)) released.add(mat);
+      }
+    }
+    targetGroup.clear();
+    pendingRelease = [...released];
+  };
+
+  const dispose = () => {
+    clear();
+    // `clear()` just parked the last children's materials as the pending generation. Release that generation
+    // now, while the caches are still intact (so cached materials stay skipped), then the caches themselves,
+    // so every geometry and material is released exactly once.
+    releasePending();
+    unitCylinderGeo.dispose();
+    unitConeGeo.dispose();
+    cachedMats.forEach((m) => m.dispose());
+    basicMatCache.clear();
+    dashedMatCache.clear();
+    cachedMats.clear();
+  };
+
+  const addTube = (a: Vector3, b: Vector3, hex: number, radius = 0.052, opacity = 1.0) => {
+    if (!Number.isFinite(radius) || radius <= 0) return;
+    const mesh = new Mesh(unitCylinderGeo, getBasicMat(hex, opacity));
+    if (placeStrokeSegment(mesh, a, b, radius, scratchDir)) targetGroup.add(mesh);
+  };
+
+  const addArrowCone = (
+    a: Vector3,
+    b: Vector3,
+    hex: number,
+    options?: { t?: number; radius?: number; length?: number; opacity?: number },
+  ) => {
+    if (!isFiniteVec3(a) || !isFiniteVec3(b)) return;
+    scratchDir.subVectors(b, a);
+    const len = scratchDir.length();
+    const arrowLen = options?.length ?? 0.85;
+    if (!Number.isFinite(len) || len < Math.max(1.8, arrowLen * 2.2)) return;
+    const t = options?.t ?? 0.52;
+    const radius = options?.radius ?? 0.34;
+    const opacity = options?.opacity ?? 1.0;
+    const cone = new Mesh(unitConeGeo, getBasicMat(hex, opacity));
+    cone.position.lerpVectors(a, b, t);
+    cone.scale.set(radius, arrowLen, radius);
+    cone.quaternion.setFromUnitVectors(UP_Y, scratchDir.divideScalar(len));
+    targetGroup.add(cone);
+  };
+
+  const addDashedPolyline = (points: readonly Vector3[], hex: number, options?: DashedStrokeOptions) => {
+    appendDashedStroke(
+      targetGroup,
+      unitCylinderGeo,
+      getDashedMat(hex, options?.opacity ?? 0.72),
+      points,
+      {
+        dashSize: options?.dashSize ?? 0.5,
+        gapSize: options?.gapSize ?? 0.32,
+        radius: options?.radius ?? DASHED_STROKE_RADIUS_CM,
+      },
+      scratchDir,
+    );
+  };
+
+  const addDashed = (a: Vector3, b: Vector3, hex: number, options?: DashedStrokeOptions) =>
+    addDashedPolyline([a, b], hex, options);
+
+  return { clear, dispose, addTube, addArrowCone, addDashed, addDashedPolyline };
+}
+
+// ---------------------------------------------------------------------------
+// 7. Shared Compact Single-Rail & Anodized Saddle Mount (consistent bench look)
+// ---------------------------------------------------------------------------
+
+/**
+ * Compact anodized single-rail matching Mode A/B's obsidian-aluminum + satin shoulder + chrome rod
+ * design language, for secondary-imaging scenes without full tabletop pedestals.
+ */
+export function createCompactBenchRail(xMin: number, xMax: number, railTopY: number): Group {
+  const g = new Group();
+  const length = xMax - xMin;
+  const centerX = 0.5 * (xMin + xMax);
+
+  const blackAnodizedMat = new MeshStandardMaterial({
+    color: 0x151c28,
+    metalness: 0.48,
+    roughness: 0.38,
+  });
+  const satinSilverMat = new MeshStandardMaterial({
+    color: 0xd8e2ee,
+    metalness: 0.78,
+    roughness: 0.24,
+  });
+  const chromeRodMat = new MeshStandardMaterial({
+    color: 0xf1f5f9,
+    metalness: 0.96,
+    roughness: 0.08,
+  });
+
+  const beam = new Mesh(new BoxGeometry(length, 0.9, 1.05), blackAnodizedMat);
+  beam.position.set(centerX, railTopY - 0.48, 0);
+  g.add(beam);
+
+  const shoulder = new Mesh(new BoxGeometry(length, 0.16, 1.16), satinSilverMat);
+  shoulder.position.set(centerX, railTopY - 0.02, 0);
+  g.add(shoulder);
+
+  const rod = new Mesh(new CylinderGeometry(0.24, 0.24, length + 0.4, 20), chromeRodMat);
+  rod.rotation.z = Math.PI / 2;
+  rod.position.set(centerX, railTopY + 0.14, 0);
+  g.add(rod);
+
+  return g;
+}
+
+/** Compact anodized aluminum saddle carriage with role accent stripe riding on a compact bench rail. */
+export function createCompactSaddleMount(accentHex: number, railTopY: number): Group {
+  const g = new Group();
+  const titaniumAlumMat = new MeshStandardMaterial({
+    color: 0xd8e2ee,
+    metalness: 0.76,
+    roughness: 0.24,
+  });
+  const accentMat = new MeshStandardMaterial({
+    color: accentHex,
+    metalness: 0.52,
+    roughness: 0.28,
+  });
+
+  const bridge = new Mesh(new BoxGeometry(2.0, 0.72, 1.48), titaniumAlumMat);
+  bridge.position.set(0, railTopY + 0.22, 0);
+  g.add(bridge);
+
+  const accentBand = new Mesh(new BoxGeometry(2.04, 0.18, 0.12), accentMat);
+  accentBand.position.set(0, railTopY + 0.48, 0.72);
+  g.add(accentBand);
+
+  const postBoss = new Mesh(new CylinderGeometry(0.42, 0.48, 0.75, 20), titaniumAlumMat);
+  postBoss.position.set(0, railTopY + 0.92, 0);
+  g.add(postBoss);
+
+  return g;
+}
+
+// ---------------------------------------------------------------------------
+// 8. Shared Realistic Wax Candle & Layered Teardrop Flame Primitives
+// ---------------------------------------------------------------------------
+
+/** Tapered teardrop flame LatheGeometry spanning y in [0, height]. */
+export function buildTeardropFlameGeo(height: number, maxRadius: number): LatheGeometry {
+  const pts: Vector2[] = [];
+  const segs = 20;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const y = t * height;
+    const r = Math.max(0.001, maxRadius * Math.sin(Math.PI * Math.pow(t, 0.72)) * (1 - 0.35 * t));
+    pts.push(new Vector2(r, y));
+  }
+  const geo = new LatheGeometry(pts, 24);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Shared 3-layer teardrop candle flame (orange outer halo + warm yellow core + blue combustion base).
+ * Base sits at local y = 0; tip reaches exact local y = height.
+ */
+export function createCandleFlameMeshGroup(options?: {
+  height?: number;
+  maxRadius?: number;
+  opacity?: number;
+  renderOrderBase?: number;
+  tintHex?: number;
+}): { group: Group; outerMat: MeshBasicMaterial; innerMat: MeshBasicMaterial; blueMat: MeshBasicMaterial } {
+  const height = options?.height ?? 1.8;
+  const maxRadius = options?.maxRadius ?? 0.46;
+  const opacity = options?.opacity ?? 1.0;
+  const ro = options?.renderOrderBase ?? 1;
+  const tint = options?.tintHex;
+
+  const group = new Group();
+  const outerMat = new MeshBasicMaterial({
+    color: tint ?? 0xff6b00,
+    transparent: true,
+    opacity: 0.9 * opacity,
+    depthWrite: false,
+  });
+  const outer = new Mesh(buildTeardropFlameGeo(height, maxRadius), outerMat);
+  outer.position.set(0, 0, 0);
+  outer.renderOrder = ro;
+
+  const innerMat = new MeshBasicMaterial({
+    color: tint ?? 0xfff6c2,
+    transparent: true,
+    opacity: 0.98 * opacity,
+    depthWrite: false,
+  });
+  const inner = new Mesh(buildTeardropFlameGeo(height * 0.62, maxRadius * 0.56), innerMat);
+  inner.position.set(0, height * 0.08, 0);
+  inner.renderOrder = ro + 1;
+
+  const blueMat = new MeshBasicMaterial({
+    color: tint ?? 0x38bdf8,
+    transparent: true,
+    opacity: 0.78 * opacity,
+    depthWrite: false,
+  });
+  const blue = new Mesh(buildTeardropFlameGeo(height * 0.24, maxRadius * 0.53), blueMat);
+  blue.position.set(0, 0, 0);
+  blue.renderOrder = ro + 2;
+
+  group.add(outer, inner, blue);
+  return { group, outerMat, innerMat, blueMat };
+}
+
+/**
+ * Compact wax candle with brass saucer, ivory body, charred wick, and 3-layer flame.
+ * Flame base sits at local y = flameBaseY and flame tip reaches exact local y = flameBaseY + flameHeight.
+ */
+export function createCompactCandleAssembly(options: {
+  flameBaseY: number;
+  flameHeight: number;
+  waxHeight: number;
+  flameMaxRadius?: number;
+}): Group {
+  const { flameBaseY, flameHeight, waxHeight, flameMaxRadius = 0.46 } = options;
+  const g = new Group();
+
+  const saucer = new Mesh(
+    new CylinderGeometry(1.05, 0.85, 0.24, 24),
+    new MeshStandardMaterial({ color: 0xd4a44a, metalness: 0.78, roughness: 0.28 }),
+  );
+  saucer.position.set(0, flameBaseY - waxHeight - 0.12, 0);
+
+  const wax = new Mesh(
+    new CylinderGeometry(0.46, 0.52, waxHeight, 24),
+    new MeshStandardMaterial({ color: 0xf7efe4, roughness: 0.44, metalness: 0.0 }),
+  );
+  wax.position.set(0, flameBaseY - waxHeight * 0.5, 0);
+
+  const wick = new Mesh(
+    new CylinderGeometry(0.036, 0.036, 0.22, 10),
+    new MeshStandardMaterial({ color: 0x111827, roughness: 0.95 }),
+  );
+  wick.position.set(0, flameBaseY + 0.06, 0);
+
+  const flame = createCandleFlameMeshGroup({
+    height: flameHeight,
+    maxRadius: flameMaxRadius,
+    renderOrderBase: 2,
+  });
+  flame.group.position.set(0, flameBaseY, 0);
+
+  g.add(saucer, wax, wick, flame.group);
+  return g;
+}

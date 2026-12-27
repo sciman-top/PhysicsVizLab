@@ -861,6 +861,11 @@ input[type="range"]::-moz-range-thumb {
   touch-action: manipulation;
 }
 
+/* Stage-embedded pills (reset view / loupe / screen views) are tapped on touch boards too. */
+.stage-frame button {
+  touch-action: manipulation;
+}
+
 .standalone-range output {
   min-width: 52px;
   color: var(--text);

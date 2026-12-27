@@ -24,6 +24,8 @@
   "coordinateSystem": "threejs-y-up (X=right, Y=up, Z=front)",
   "coreRadius": 0.42,
   "coreHalfLength": 1.34,
+  "ironCoreRadius": 0.368,
+  "ironCoreHalfLength": 1.39,
   "coilRadius": 0.502,
   "wireRadius": 0.066,
   "stableNodeNames": {

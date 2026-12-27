@@ -40,6 +40,7 @@ description: >-
    - **存量边界**：`build_rheostat_v3.py` 与 `build_dc_motor.py` 仍使用专用几何，未迁移至共享母件库；库校验通过不代表存量模型已采用。几何迁移须保留专项拓扑、节点和外观基线，并完成可辨认的前后视觉对照；不可仅为统一形式批量替换。材质已全部由注册表驱动：标量材质见 ADR-064，带贴图载体（陶瓷釉面 AO/ORM、涂漆铸铁 MR、两件铭牌）见 ADR-066。
    - 通过 `tools/blender/pbr_materials.py`（`create_principled_material(bpy, material_id)`）直接消费 `src/design/physicalMaterials.json` 中的 OpenPBR 物理材质（15 套标量材质 + 4 套带贴图载体条目）。载体条目用 `textures` 声明 albedo/ORM 的仓库路径或程序生成器、色彩空间与图像名，用 `baseColorLinear`/`doubleSided` 钉住导出因子；载体路径不接线 IOR/涂层/体积/次表面，条目写了非默认值会直接报错；
    - 通过 `bpy.data.libraries.load(lab_kit.blend, link=True)` 链接 `assets/library/lab_kit.blend` 中的公制底座、接线柱、开关、光学导轨与 Geometry Nodes 参数化 Rig（`PVL_Rig_VectorArrow` / `PVL_Rig_HelicalSpring` / `PVL_Rig_CatenaryLead`）。
+   - **角色/皮肤/人手/光照强制复用**：凡涉及 3D 角色、人手、皮肤或握持物体，动工前必须阅读 [open-3d-assets-and-industrial-pipeline.md](./references/open-3d-assets-and-industrial-pipeline.md)，直接复用 `src/render/studioLookDev.ts` 的 `createPreIntegratedSkinLut`、`enhanceRealisticSkinMaterial`、`upgradeStudioEnvironment` 与暖润人像三点光（压低冷环境光、配微暖轮廓逆光），握持手部骨骼须与所持器物轴向刚性联动并经多角度实时渲染审片。
 2. **正式输出路径与稳定节点合同**：
    - 输出至正式路径 `assets/models/<slug>/{<slug>.blend, <slug>.glb, <slug>.source.json}`（不再使用旧 `candidates/` 目录）；
    - 所有硬棱边部件加微倒角；平滑着色管状/圆柱件若有平端盖或需与其他段无缝对接，必须对端盖边界执行 `bmesh.ops.split_edges` 防止端盖法线污染柱面着色；100% 网格具备合法 `TEXCOORD_0`；按运行时显隐边界严格划分父节点，并在 `*.source.json` 声明 `stableNodeNames`、`attributionMaterials` 与 `nameplateSources`。

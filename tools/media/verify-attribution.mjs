@@ -30,7 +30,7 @@ const ARTIFACTS = {
   ...Object.fromEntries(
     SCENES.map((scene) => [
       scene.slug,
-      join(COLLECTION_DIR, scene.topicLabel, `${scene.label}.html`).replaceAll('\\', '/'),
+      join(COLLECTION_DIR, scene.topicLabel, scene.fileName).replaceAll('\\', '/'),
     ]),
   ),
 };

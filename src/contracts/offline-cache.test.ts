@@ -21,7 +21,7 @@ describe('offline incremental build inputs', () => {
       return scope.compute!({ slug: 'joule', entry: './JouleLesson', assets: [] }, true, new Set());
     };
     const baseline = compute();
-    for (const input of ['CONTENT_LICENSE.md', 'pnpm-lock.yaml', 'scenes/optics/convex-lens/scene.json']) {
+    for (const input of ['CONTENT_LICENSE.md', 'pnpm-lock.yaml', 'scenes/electricity/dc-motor/scene.json']) {
       expect(compute(input), input).not.toBe(baseline);
     }
   });

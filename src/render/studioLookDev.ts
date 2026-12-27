@@ -35,6 +35,7 @@ import {
 } from '../design/materials';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import studioHdrUrl from '../assets/studio-512.hdr?url';
+import { decodeGzipBase64ToArrayBuffer } from './ThreeSceneHost';
 
 export type StudioEnvHandle = {
   texture: Texture;
@@ -166,8 +167,12 @@ export async function upgradeStudioEnvironment(
   renderer: WebGLRenderer,
   scene: Scene,
   previous: StudioEnvHandle,
+  shouldAbort?: () => boolean,
 ): Promise<{ source: 'hdri-studio-512' | 'procedural-softbox'; handle: StudioEnvHandle }> {
   try {
+    if (shouldAbort?.()) {
+      return { source: 'procedural-softbox', handle: previous };
+    }
     let buffer: ArrayBuffer;
     // Branch with a regex, not `startsWith`: rolldown const-folds startsWith
     // on lazily-initialized import bindings (it folded this check to false and
@@ -178,15 +183,13 @@ export async function upgradeStudioEnvironment(
       const el = typeof document !== 'undefined' ? document.getElementById(gzMatch[1]!) : null;
       const payload = el?.textContent?.trim() ?? '';
       if (!payload) throw new Error(`missing offline HDR payload ${studioHdrUrl}`);
-      const bytes = Uint8Array.from(atob(payload), (ch) => ch.charCodeAt(0));
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-      buffer = await new Response(stream).arrayBuffer();
+      buffer = await decodeGzipBase64ToArrayBuffer(payload);
     } else {
       const res = await fetch(studioHdrUrl);
       if (!res.ok) throw new Error(`HDR fetch failed: ${res.status}`);
       buffer = await res.arrayBuffer();
     }
-    if (renderer.getContext().isContextLost()) {
+    if (shouldAbort?.() || renderer.getContext().isContextLost()) {
       return { source: 'procedural-softbox', handle: previous };
     }
     // HDRLoader.parse (like every DataTextureLoader) returns raw texData, not
@@ -234,27 +237,27 @@ export function createStudioBackdropTexture(): StudioEnvHandle {
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    // Deep photographic navy base with subtle vertical bench-to-sky studio gradient
+    // Neutral low-saturation graphite-charcoal studio gradient (zero blue tint eating cyan rays / F markers)
     const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
-    baseGrad.addColorStop(0, '#07101e');
-    baseGrad.addColorStop(0.54, '#0c1a30');
-    baseGrad.addColorStop(0.70, '#0e203b');
-    baseGrad.addColorStop(1, '#081222');
+    baseGrad.addColorStop(0, '#080a0e');
+    baseGrad.addColorStop(0.54, '#0f1218');
+    baseGrad.addColorStop(0.70, '#12161e');
+    baseGrad.addColorStop(1, '#090b10');
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Soft central studio spotlight bloom behind the apparatus
+    // Subtle neutral central studio key-light falloff behind the apparatus
     const spotGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 12, w * 0.5, h * 0.48, w * 0.52);
-    spotGrad.addColorStop(0, 'rgba(56, 130, 210, 0.18)');
-    spotGrad.addColorStop(0.45, 'rgba(30, 74, 130, 0.08)');
-    spotGrad.addColorStop(1, 'rgba(5, 11, 22, 0)');
+    spotGrad.addColorStop(0, 'rgba(210, 218, 232, 0.09)');
+    spotGrad.addColorStop(0.45, 'rgba(148, 160, 178, 0.035)');
+    spotGrad.addColorStop(1, 'rgba(6, 8, 12, 0)');
     ctx.fillStyle = spotGrad;
     ctx.fillRect(0, 0, w, h);
 
     // Subtle edge vignette to focus eye onto the physics apparatus
     const vigGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.28, w * 0.5, h * 0.5, w * 0.66);
     vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vigGrad.addColorStop(1, 'rgba(2, 6, 14, 0.48)');
+    vigGrad.addColorStop(1, 'rgba(2, 3, 5, 0.52)');
     ctx.fillStyle = vigGrad;
     ctx.fillRect(0, 0, w, h);
   }

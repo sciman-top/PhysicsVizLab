@@ -129,7 +129,7 @@ describe('solenoidAmpere pure physics & geometry kernel', () => {
       const bInsideIron = evaluateSolenoidMagneticField(
         { x: 0, y: 0, z: 0 },
         northSignX,
-        SOLENOID_SPEC.ironCoreFieldMultiplier,
+        1.0,
         SOLENOID_SPEC,
         true,
       );
@@ -155,7 +155,7 @@ describe('solenoidAmpere pure physics & geometry kernel', () => {
       const bProtrudingIron = evaluateSolenoidMagneticField(
         { x: 1.15, y: 0, z: 0 },
         northSignX,
-        SOLENOID_SPEC.ironCoreFieldMultiplier,
+        1.0,
         SOLENOID_SPEC,
         true,
       );
@@ -167,7 +167,7 @@ describe('solenoidAmpere pure physics & geometry kernel', () => {
       const bOutsideIron = evaluateSolenoidMagneticField(
         { x: 0, y: 1.14, z: 0 },
         northSignX,
-        SOLENOID_SPEC.ironCoreFieldMultiplier,
+        1.0,
         SOLENOID_SPEC,
         true,
       );
@@ -186,7 +186,7 @@ describe('solenoidAmpere pure physics & geometry kernel', () => {
       const hollowLines = generateSolenoidFieldLines(northSignX, 1.0, SOLENOID_SPEC, false);
       const ironLines = generateSolenoidFieldLines(
         northSignX,
-        SOLENOID_SPEC.ironCoreFieldMultiplier,
+        1.0,
         SOLENOID_SPEC,
         true,
       );
@@ -210,13 +210,110 @@ describe('solenoidAmpere pure physics & geometry kernel', () => {
       const bDivIron = evaluateSolenoidMagneticField(
         { x: 1.15, y: 0.25, z: 0 },
         northSignX,
-        SOLENOID_SPEC.ironCoreFieldMultiplier,
+        1.0,
         SOLENOID_SPEC,
         true,
       );
       const divRatioHollow = Math.abs(bDivHollow.y) / Math.abs(bDivHollow.x);
       const divRatioIron = Math.abs(bDivIron.y) / Math.abs(bDivIron.x);
       expect(divRatioIron).toBeLessThan(divRatioHollow * 0.7);
+    }
+  });
+
+  it('satisfies Maxwell div(B) = 0 and far-field 1/r^3 dipole scaling for both hollow and iron core', () => {
+    const h = 1e-4;
+    for (const withIronCore of [false, true]) {
+      const scale = 1.0; // iron enhancement comes from spec.ironCoreFieldMultiplier inside the solver
+
+      // Divergence-free check via central finite differences at generic off-symmetry points
+      for (const p of [
+        { x: 0.5, y: 0.25, z: 0.1 },
+        { x: 0.93, y: 0.37, z: 0.05 },
+        { x: 1.39, y: 0.32, z: -0.08 },
+        { x: 2.0, y: 0.12, z: 0.04 },
+      ]) {
+        const dBx =
+          (evaluateSolenoidMagneticField({ x: p.x + h, y: p.y, z: p.z }, 1, scale, SOLENOID_SPEC, withIronCore).x -
+            evaluateSolenoidMagneticField({ x: p.x - h, y: p.y, z: p.z }, 1, scale, SOLENOID_SPEC, withIronCore).x) /
+          (2 * h);
+        const dBy =
+          (evaluateSolenoidMagneticField({ x: p.x, y: p.y + h, z: p.z }, 1, scale, SOLENOID_SPEC, withIronCore).y -
+            evaluateSolenoidMagneticField({ x: p.x, y: p.y - h, z: p.z }, 1, scale, SOLENOID_SPEC, withIronCore).y) /
+          (2 * h);
+        const dBz =
+          (evaluateSolenoidMagneticField({ x: p.x, y: p.y, z: p.z + h }, 1, scale, SOLENOID_SPEC, withIronCore).z -
+            evaluateSolenoidMagneticField({ x: p.x, y: p.y, z: p.z - h }, 1, scale, SOLENOID_SPEC, withIronCore).z) /
+          (2 * h);
+        const gradScale = Math.abs(dBx) + Math.abs(dBy) + Math.abs(dBz);
+        expect(Math.abs(dBx + dBy + dBz) / gradScale).toBeLessThan(1e-6);
+      }
+
+      // Far-field point-dipole asymptotic laws: |B(2r)|/|B(r)| = 1/8 and |B_axis(r)|/|B_eq(r)| = 2
+      const bAxis50 = evaluateSolenoidMagneticField({ x: 50, y: 0, z: 0 }, 1, scale, SOLENOID_SPEC, withIronCore);
+      const bAxis100 = evaluateSolenoidMagneticField({ x: 100, y: 0, z: 0 }, 1, scale, SOLENOID_SPEC, withIronCore);
+      const bEq50 = evaluateSolenoidMagneticField({ x: 0, y: 50, z: 0 }, 1, scale, SOLENOID_SPEC, withIronCore);
+      expect(Math.abs(bAxis50.x) / Math.abs(bAxis100.x)).toBeCloseTo(8.0, 1);
+      expect(Math.abs(bAxis50.x) / Math.abs(bEq50.x)).toBeCloseTo(2.0, 1);
+    }
+
+    // Iron-core bound surface current spans exact Blender 3D iron core length (1.39)
+    expect(SOLENOID_SPEC.ironCoreHalfLength).toBeCloseTo(SOLENOID_SPEC.coreHalfLength + 0.05, 5);
+  });
+
+  it('scales B linearly with the drive current for hollow AND iron-core modes (currentScale is never the iron factor)', () => {
+    const probes = [
+      { x: 0, y: 0, z: 0 },
+      { x: 0.7, y: 0.3, z: 0.1 },
+      { x: 1.6, y: 0, z: 0 },
+      { x: 0, y: 1.14, z: 0 },
+    ];
+    for (const withIronCore of [false, true]) {
+      for (const p of probes) {
+        const base = evaluateSolenoidMagneticField(p, 1, 1.0, SOLENOID_SPEC, withIronCore);
+        const doubled = evaluateSolenoidMagneticField(p, 1, 2.0, SOLENOID_SPEC, withIronCore);
+        const halved = evaluateSolenoidMagneticField(p, 1, 0.5, SOLENOID_SPEC, withIronCore);
+        // Biot-Savart is linear in I and the first-order bound current follows the same I:
+        // doubling the current must double B everywhere, iron core inserted or not.
+        expect(doubled.x).toBeCloseTo(2 * base.x, 9);
+        expect(doubled.y).toBeCloseTo(2 * base.y, 9);
+        expect(doubled.z).toBeCloseTo(2 * base.z, 9);
+        expect(halved.x).toBeCloseTo(0.5 * base.x, 9);
+        expect(halved.y).toBeCloseTo(0.5 * base.y, 9);
+        expect(halved.z).toBeCloseTo(0.5 * base.z, 9);
+      }
+      // The iron enhancement itself comes only from the spec multiplier, not from currentScale.
+      const centerHollow = evaluateSolenoidMagneticField({ x: 0, y: 0, z: 0 }, 1, 1.0, SOLENOID_SPEC, false);
+      const centerIron = evaluateSolenoidMagneticField({ x: 0, y: 0, z: 0 }, 1, 1.0, SOLENOID_SPEC, true);
+      const ratio = Math.abs(centerIron.x) / Math.abs(centerHollow.x);
+      expect(ratio).toBeGreaterThan(SOLENOID_SPEC.ironCoreFieldMultiplier - 0.1);
+      expect(ratio).toBeLessThan(SOLENOID_SPEC.ironCoreFieldMultiplier + 0.2);
+    }
+  });
+
+  it('keeps every field-line chord within 10 deg of B, never reversed, after arc-length resampling', () => {
+    const sin10deg = Math.sin((10 * Math.PI) / 180);
+    for (const withIronCore of [false, true]) {
+      const curves = generateSolenoidFieldLines(1, 1.0, SOLENOID_SPEC, withIronCore);
+      for (const c of curves) {
+        const pts = c.points;
+        for (let i = 0; i < pts.length - 1; i += 1) {
+          const a = pts[i]!.position;
+          const b = pts[i + 1]!.position;
+          const tx = b.x - a.x;
+          const ty = b.y - a.y;
+          const tz = b.z - a.z;
+          const len = Math.hypot(tx, ty, tz);
+          if (len < 1e-9) continue;
+          const bv = evaluateSolenoidMagneticField(a, 1, 1.0, SOLENOID_SPEC, withIronCore);
+          const crossX = (bv.y * tz - bv.z * ty) / len;
+          const crossY = (bv.z * tx - bv.x * tz) / len;
+          const crossZ = (bv.x * ty - bv.y * tx) / len;
+          // Tangent deviation eps = |B x t| / |B| stays below sin(10 deg) on every chord
+          expect(Math.hypot(crossX, crossY, crossZ) / Math.hypot(bv.x, bv.y, bv.z)).toBeLessThan(sin10deg);
+          // and every chord runs along +B (inside S -> N, outside N -> S), never reversed
+          expect(bv.x * tx + bv.y * ty + bv.z * tz).toBeGreaterThan(0);
+        }
+      }
     }
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 export type LessonShortcutHandlers = {
   disabled?: boolean;
@@ -11,6 +11,8 @@ export type LessonShortcutHandlers = {
 /**
  * Shared classroom keyboard shortcut hook (P1-3).
  *
+ * Stores handlers in a ref so the window keydown listener stays stably bound across
+ * high-frequency state updates without tear-down/re-attach churn.
  * Ignores key events while a modal is open or when focus sits inside a native
  * interactive control so Space / Arrow keys never double-fire button clicks.
  */
@@ -21,26 +23,32 @@ export function useLessonShortcuts({
   onStepBackward,
   onReset,
 }: LessonShortcutHandlers): void {
+  const handlersRef = useRef({ onTogglePlay, onStepForward, onStepBackward, onReset });
+  useEffect(() => {
+    handlersRef.current = { onTogglePlay, onStepForward, onStepBackward, onReset };
+  });
+
   useEffect(() => {
     if (disabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(target.tagName)) return;
-      if (event.code === 'Space' && onTogglePlay) {
+      const h = handlersRef.current;
+      if (event.code === 'Space' && h.onTogglePlay) {
         event.preventDefault();
-        onTogglePlay();
-      } else if (event.code === 'ArrowRight' && onStepForward) {
+        h.onTogglePlay();
+      } else if (event.code === 'ArrowRight' && h.onStepForward) {
         event.preventDefault();
-        onStepForward();
-      } else if (event.code === 'ArrowLeft' && onStepBackward) {
+        h.onStepForward();
+      } else if (event.code === 'ArrowLeft' && h.onStepBackward) {
         event.preventDefault();
-        onStepBackward();
-      } else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey && onReset) {
+        h.onStepBackward();
+      } else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey && h.onReset) {
         event.preventDefault();
-        onReset();
+        h.onReset();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [disabled, onReset, onStepBackward, onStepForward, onTogglePlay]);
+  }, [disabled]);
 }

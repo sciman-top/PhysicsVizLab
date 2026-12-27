@@ -46,6 +46,7 @@ import {
   type HandGripMode,
   type SolenoidCaseId,
   type SolenoidFieldLineCurve,
+  type SolenoidPhysicsState,
   type WindingType,
 } from '../domain/solenoidAmpere';
 import {
@@ -83,7 +84,7 @@ import { createSafeFrameLoop } from './frameScheduler';
 import solenoidAmpereGlbUrl from '../../assets/models/solenoid-ampere/solenoid-ampere.glb?url';
 
 export type SolenoidStageMode = 'winding' | 'single' | 'compare-winding' | 'compare-current';
-export type SolenoidCameraCommandType = 'reset' | 'back180' | 'top' | 'end-left' | 'end-right';
+export type SolenoidCameraCommandType = 'reset' | 'back180' | 'top';
 
 export interface SolenoidViewportConfig {
   id: 'main' | 'left' | 'right';
@@ -136,8 +137,8 @@ interface ProjectedTag {
   visible: boolean;
 }
 
-const DEFAULT_CAM_POS = new Vector3(0.42, 0.78, 5.15);
-const DEFAULT_CAM_TARGET = new Vector3(0.06, -0.02, 0);
+const DEFAULT_CAM_POS = new Vector3(0.42, 0.68, 5.65);
+const DEFAULT_CAM_TARGET = new Vector3(0.06, -0.14, 0);
 
 const TAG_SLOTS = [
   'main-L',
@@ -181,6 +182,40 @@ function createPulseShaderMaterial(): ShaderMaterial {
         float hotCore = smoothstep(0.26, 0.02, d);
         vec3 col = mix(uColor, vec3(1.0, 1.0, 1.0), hotCore * 0.85);
         gl_FragColor = vec4(col, halo * uOpacity);
+      }
+    `,
+  });
+}
+
+/**
+ * Open (non-closed) field lines are truncated for display, not physics: fade the tube to zero
+ * alpha over the outer ~22% at both ends so the endpoints never read as physical stops.
+ * TubeGeometry stores the path parameter in uv.x (0 -> 1 along the line).
+ */
+function createTruncatedLineMaterial(color: Color, opacity: number): ShaderMaterial {
+  return new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uColor: { value: color },
+      uOpacity: { value: opacity },
+    },
+    vertexShader: `
+      varying float vAlong;
+      void main() {
+        vAlong = uv.x;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying float vAlong;
+      void main() {
+        float fade = smoothstep(0.0, 0.22, vAlong) * (1.0 - smoothstep(0.78, 1.0, vAlong));
+        gl_FragColor = vec4(uColor, uOpacity * fade);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -284,7 +319,6 @@ interface RigVisuals {
   shadowFloor: ContactShadowHandle;
   bobbinGroup: Object3D;
   ironCoreGroup: Object3D;
-  hollowGlassMesh: Mesh;
   rightHandGroup: Object3D;
   rightHandSkinMeshes: Mesh[];
   handArrowsGroup: Object3D;
@@ -371,7 +405,6 @@ function buildRigFromTemplate(
   copperMat: MeshPhysicalMaterial,
   brassMat: MeshPhysicalMaterial,
   arrowConeMat: MeshPhysicalMaterial,
-  hollowGlassMat: MeshPhysicalMaterial,
   skinLut: ReturnType<typeof createPreIntegratedSkinLut>,
   extractedSssTextures: Set<Texture>,
 ): RigVisuals {
@@ -515,19 +548,6 @@ function buildRigFromTemplate(
     }
   });
 
-  // Subtle translucent glass sleeve shown in hollow mode so bore geometry reads cleanly
-  const glassGeo = new CylinderGeometry(
-    SOLENOID_SPEC.coreRadius * 0.96,
-    SOLENOID_SPEC.coreRadius * 0.96,
-    SOLENOID_SPEC.coreHalfLength * 1.96,
-    40,
-    1,
-    true,
-  );
-  glassGeo.rotateZ(Math.PI * 0.5);
-  const hollowGlassMesh = new Mesh(glassGeo, hollowGlassMat);
-  root.add(hollowGlassMesh);
-
   // Three precision 3D compasses: flanking left/right solenoid ends + top equatorial exterior
   // (contrasting axial end alignment with opposite exterior N -> S direction above the coil)
   const compassLeft = compassTemplate.clone(true);
@@ -599,7 +619,9 @@ function buildRigFromTemplate(
   const fieldGroup = new Group();
   root.add(fieldGroup);
 
-  const maxPulses = 160;
+  // 250 pulse slots ensure inserting the iron core (25 curves vs 17 hollow) maintains or increases
+  // per-line luminous pulse density (10 pulses/line with iron vs 9 hollow) instead of thinning out.
+  const maxPulses = 250;
   const pulsePositions = new Float32Array(maxPulses * 3);
   const pulseSizes = new Float32Array(maxPulses);
   const pulseGeo = new BufferGeometry();
@@ -617,7 +639,6 @@ function buildRigFromTemplate(
     shadowFloor,
     bobbinGroup,
     ironCoreGroup,
-    hollowGlassMesh,
     rightHandGroup,
     rightHandSkinMeshes,
     handArrowsGroup,
@@ -738,9 +759,9 @@ function createFlatArrowGeometry(length = 0.24, headW = 0.135, shaftW = 0.048, d
 
 function rebuildFrontCoilArrows(
   rig: RigVisuals,
-  winding: WindingType,
-  currentDir: CurrentDirection,
+  phys: SolenoidPhysicsState,
 ): void {
+  const { winding, currentDir } = phys;
   const nextKey = `${winding}:${currentDir}`;
   if (rig.frontArrowsKey === nextKey) return;
   rig.frontArrowsKey = nextKey;
@@ -756,8 +777,9 @@ function rebuildFrontCoilArrows(
 
   const dirSign = currentDir === 'left-to-right' ? 1 : -1;
   const zSign = winding === 'A' ? -1 : 1;
-  // Front-face arrow direction: Winding A + left-to-right => DOWN (-1), Winding B + left-to-right => UP (+1)
-  const frontDirY = (winding === 'A' ? -1 : 1) * dirSign;
+  // Front-face arrow direction is the single domain truth computed from the 3D helix geometry
+  // (computeSolenoidPhysicsState.frontCurrentDirection); the renderer never re-derives the sign.
+  const frontDirY = phys.frontCurrentDirection === 'up' ? 1 : -1;
 
   const arrowGeo = createFlatArrowGeometry(0.30, 0.168, 0.068, 0.028);
   // 3D beveled vivid crimson & electric-gold lacquer (toneMapped: false prevents AgX washout
@@ -851,24 +873,31 @@ function rebuildRigFieldLines(
     }
   }
 
-  const strengthScale = isIron ? SOLENOID_SPEC.ironCoreFieldMultiplier : 1.0;
-  const curves = generateSolenoidFieldLines(northSignX, strengthScale, SOLENOID_SPEC, isIron);
+  // currentScale = 1: the lesson has no current-magnitude control, and the iron enhancement is
+  // applied inside the solver from spec.ironCoreFieldMultiplier (never via this argument).
+  const curves = generateSolenoidFieldLines(northSignX, 1.0, SOLENOID_SPEC, isIron);
   rig.fieldCurves = curves.filter((c) => isIron || !c.ironEnhancedOnly);
 
+  const lineColor = new Color(isIron ? '#38bdf8' : '#60a5fa');
+  const lineOpacity = isIron ? 0.78 : 0.52;
   const lineMatOuter = new MeshBasicMaterial({
-    color: isIron ? '#38bdf8' : '#60a5fa',
+    color: lineColor,
     transparent: true,
-    opacity: isIron ? 0.78 : 0.52,
+    opacity: lineOpacity,
     depthWrite: false,
   });
+  // The on-axis line is the only open curve; its far ends are a display truncation, so they fade
+  // out over the outer ~22% instead of ending in a physical-looking hard cut.
+  const truncatedLineMat = createTruncatedLineMaterial(lineColor.clone(), lineOpacity);
 
-  // Pure closed magnetic field line tubes; direction is shown solely by flowing luminous pulses
+  // Pure closed magnetic field line tubes; direction is shown solely by flowing luminous pulses.
+  // Tubular segments follow the resampled point count so dense pole-face regions stay smooth.
   for (const c of rig.fieldCurves) {
     const pts = c.points.map((p) => new Vector3(p.position.x, p.position.y, p.position.z));
     if (pts.length < 4) continue;
     const cat = new CatmullRomCurve3(pts, c.closed, 'centripetal', 0.25);
-    const tubeGeo = new TubeGeometry(cat, Math.min(96, pts.length * 2), isIron ? 0.016 : 0.012, 6, c.closed);
-    const tube = new Mesh(tubeGeo, lineMatOuter);
+    const tubeGeo = new TubeGeometry(cat, Math.min(400, pts.length * 2), isIron ? 0.016 : 0.012, 6, c.closed);
+    const tube = new Mesh(tubeGeo, c.closed ? lineMatOuter : truncatedLineMat);
     rig.fieldGroup.add(tube);
   }
 }
@@ -913,7 +942,20 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
     container.appendChild(renderer.domElement);
 
     const camera = new PerspectiveCamera(35, 16 / 9, 0.1, 60);
-    camera.position.copy(DEFAULT_CAM_POS);
+    // Dual comparison halves the viewport: pull the camera back just enough that both end
+    // compasses (|x| = coreHalfLength + 0.66, housing radius ≈ 0.45) stay fully inside each half
+    // instead of being clipped by the outer edge or the centre divider. Solved from the actual
+    // container aspect and the 40 deg dual FOV, so it also holds for URL-direct loads.
+    const dualFitScale = () => {
+      const halfW = Math.max(1, container.clientWidth) * 0.5;
+      const halfH = Math.max(1, container.clientHeight);
+      const baseDist = DEFAULT_CAM_POS.distanceTo(DEFAULT_CAM_TARGET);
+      const needHalfWidth = SOLENOID_SPEC.coreHalfLength + 0.66 + 0.45 + 0.08;
+      return Math.max(1.16, needHalfWidth / (Math.tan((40 * Math.PI) / 360) * (halfW / halfH) * baseDist));
+    };
+    camera.position
+      .copy(DEFAULT_CAM_POS)
+      .multiplyScalar(buildViewports(propsRef.current).length === 2 ? dualFitScale() : 1.0);
 
     const controls = createStudioOrbitControls(camera, renderer.domElement);
     controls.target.copy(DEFAULT_CAM_TARGET);
@@ -964,17 +1006,6 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       toneMapped: false,
     });
 
-    const hollowGlassMat = new MeshPhysicalMaterial({
-      color: new Color('#94c5ff'),
-      metalness: 0.0,
-      roughness: 0.16,
-      transparent: true,
-      opacity: 0.13,
-      depthWrite: false,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.1,
-    });
-
     let rigs: [RigVisuals, RigVisuals] | null = null;
     const skinLut = createPreIntegratedSkinLut(64);
     const extractedSssTextures = new Set<Texture>();
@@ -994,7 +1025,6 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
           copperMat,
           brassMat,
           arrowConeMat,
-          hollowGlassMat,
           skinLut,
           extractedSssTextures,
         );
@@ -1003,7 +1033,6 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
           copperMat,
           brassMat,
           arrowConeMat,
-          hollowGlassMat,
           skinLut,
           extractedSssTextures,
         );
@@ -1124,15 +1153,13 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         rig.terminalRightSleeveMat.color.set(phys.rightTerminal === '+' ? '#dc2626' : '#2563eb');
       }
 
-      // Bobbin vs Hollow (pure air-core, zero ghostly translucent cylinder) vs Iron Core
+      // Bobbin (winding demo only) vs pure air-core vs Iron Core
       if (cfg.isWindingDemo) {
         rig.bobbinGroup.visible = true;
         rig.ironCoreGroup.visible = false;
-        rig.hollowGlassMesh.visible = false;
       } else {
         const isIron = curProps.coreMode !== 'hollow';
         rig.bobbinGroup.visible = false;
-        rig.hollowGlassMesh.visible = false;
         rig.ironCoreGroup.visible = isIron || rig.ironSlideCur < 0.98;
         const targetSlide = isIron ? 0 : 1;
         rig.ironSlideCur += (targetSlide - rig.ironSlideCur) * Math.min(1, dt * 7.5);
@@ -1182,7 +1209,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
 
       if (!cfg.isWindingDemo) {
         const prevKey = rig.frontArrowsKey;
-        rebuildFrontCoilArrows(rig, cfg.winding, cfg.currentDir);
+        rebuildFrontCoilArrows(rig, phys);
         if (prevKey !== rig.frontArrowsKey && !curProps.playingFlow) {
           // If paused when switching cases, keep full static progress so toggling "电流" shows arrows immediately
           rig.currentWaveProgress = 1;
@@ -1262,6 +1289,11 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       // 3D Real Right Hand + Full-length 3-arrow dorsal tracks
       const showHand = !cfg.isWindingDemo && curProps.showHand;
       rig.rightHandGroup.visible = showHand;
+      // Hide tabletop contact shadow & ShadowMaterial receiver while the hand is shown:
+      // both are transparent planes (rendered after opaque meshes in Three.js) at benchY,
+      // which otherwise slice horizontally across the wrist and paint coil shadows onto it.
+      rig.contactShadow.mesh.visible = !showHand;
+      rig.shadowFloor.mesh.visible = !showHand && activeTier === 'high';
       if (showHand) {
         const pose = computeRightHandPose(phys.northSignX, curProps.handGrip);
         // Shortest-angle smooth interpolation for yaw & axial roll
@@ -1308,7 +1340,10 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         rebuildRigFieldLines(rig, phys.northSignX, curProps.coreMode);
         const nCurves = rig.fieldCurves.length;
         const maxP = rig.pulseSizes.length;
-        const pulsesPerCurve = nCurves > 0 ? Math.max(4, Math.floor(maxP / nCurves)) : 0;
+        // Cap hollow mode at 9 pulses/curve so inserting the iron core (25 curves -> 10 pulses/curve)
+        // visibly increases pulse density along every line rather than diluting it.
+        const maxPerCurve = curProps.coreMode !== 'hollow' ? 10 : 9;
+        const pulsesPerCurve = nCurves > 0 ? Math.max(4, Math.min(maxPerCurve, Math.floor(maxP / nCurves))) : 0;
         let pIdx = 0;
         for (let ci = 0; ci < nCurves; ci++) {
           const curve = rig.fieldCurves[ci];
@@ -1328,7 +1363,10 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
             rig.pulsePositions[pIdx * 3] = p0.x + (p1.x - p0.x) * frac;
             rig.pulsePositions[pIdx * 3 + 1] = p0.y + (p1.y - p0.y) * frac;
             rig.pulsePositions[pIdx * 3 + 2] = p0.z + (p1.z - p0.z) * frac;
-            rig.pulseSizes[pIdx] = curProps.coreMode !== 'hollow' ? 0.38 : 0.30;
+            // Open (display-truncated) lines fade their pulses to zero at the non-physical ends,
+            // in step with the tube alpha, so no pulse pops out at a hard-cut endpoint.
+            const endFade = curve.closed ? 1 : Math.max(0, Math.min(1, u / 0.22, (1 - u) / 0.22));
+            rig.pulseSizes[pIdx] = (curProps.coreMode !== 'hollow' ? 0.38 : 0.30) * endFade;
             pIdx += 1;
           }
         }
@@ -1350,7 +1388,6 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       rig.compassTop.visible = showComp;
       if (showComp) {
         const isIronCore = curProps.coreMode !== 'hollow';
-        const fieldScale = isIronCore ? SOLENOID_SPEC.ironCoreFieldMultiplier : 1.0;
         const handPoseNow = computeRightHandPose(phys.northSignX, curProps.handGrip);
         const targetTopY = showHand && handPoseNow.armSide === 'above' ? 1.34 : 1.14;
         rig.compassTopYCur += (targetTopY - rig.compassTopYCur) * Math.min(1, dt * 8.0);
@@ -1359,21 +1396,21 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         const bL = evaluateSolenoidMagneticField(
           { x: rig.compassLeft.position.x, y: 0, z: 0 },
           phys.northSignX,
-          fieldScale,
+          1.0, // currentScale; iron enhancement comes from spec inside the solver
           SOLENOID_SPEC,
           isIronCore,
         );
         const bR = evaluateSolenoidMagneticField(
           { x: rig.compassRight.position.x, y: 0, z: 0 },
           phys.northSignX,
-          fieldScale,
+          1.0, // currentScale; iron enhancement comes from spec inside the solver
           SOLENOID_SPEC,
           isIronCore,
         );
         const bT = evaluateSolenoidMagneticField(
           { x: 0, y: rig.compassTopYCur, z: 0 },
           phys.northSignX,
-          fieldScale,
+          1.0, // currentScale; iron enhancement comes from spec inside the solver
           SOLENOID_SPEC,
           isIronCore,
         );
@@ -1391,10 +1428,15 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
           rig.compassTopVelCur = 0;
           rig.compassInitialized = true;
         } else {
-          // Underdamped 2nd-order rotational oscillator mimicking magnetic restoring torque
-          const omega = isIronCore ? 14.5 : 11.5;
+          // Underdamped 2nd-order rotational oscillator whose restoring stiffness scales with
+          // sqrt(|B(r)|) at each compass's actual location (clamped for smooth classroom legibility).
+          const omegaForField = (bx: number, by: number, bz: number) => {
+            const bMag = Math.hypot(bx, by, bz);
+            const scaled = 11.2 * Math.sqrt(Math.max(0.25, bMag / 0.25));
+            return Math.max(9.0, Math.min(22.0, scaled));
+          };
           const zeta = 0.44;
-          const stepOsc = (cur: number, vel: number, target: number): [number, number] => {
+          const stepOsc = (cur: number, vel: number, target: number, omega: number): [number, number] => {
             let angle = cur;
             let v = vel;
             const subDt = dt * 0.5;
@@ -1411,16 +1453,19 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
             rig.compassLeftAngleCur,
             rig.compassLeftVelCur,
             targetL,
+            omegaForField(bL.x, bL.y, bL.z),
           );
           [rig.compassRightAngleCur, rig.compassRightVelCur] = stepOsc(
             rig.compassRightAngleCur,
             rig.compassRightVelCur,
             targetR,
+            omegaForField(bR.x, bR.y, bR.z),
           );
           [rig.compassTopAngleCur, rig.compassTopVelCur] = stepOsc(
             rig.compassTopAngleCur,
             rig.compassTopVelCur,
             targetT,
+            omegaForField(bT.x, bT.y, bT.z),
           );
         }
 
@@ -1450,7 +1495,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         fieldPulseClock += dt;
       }
 
-      // Handle camera commands (reset / back 180° / top / end views)
+      // Handle camera commands (reset / back 180° / top)
       const cmd = cameraCommandRef.current;
       if (cmd && cmd.id !== lastCamCmdId) {
         lastCamCmdId = cmd.id;
@@ -1459,7 +1504,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         camToTarget.copy(DEFAULT_CAM_TARGET);
 
         const viewportsNow = buildViewports(curProps);
-        const distScale = viewportsNow.length === 2 ? 1.16 : 1.0;
+        const distScale = viewportsNow.length === 2 ? dualFitScale() : 1.0;
 
         if (cmd.type === 'reset') {
           camToPos.copy(DEFAULT_CAM_POS).multiplyScalar(distScale);
@@ -1470,10 +1515,6 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
           camToPos.copy(controls.target).add(rel);
         } else if (cmd.type === 'top') {
           camToPos.set(0, 5.2 * distScale, 0.35);
-        } else if (cmd.type === 'end-left') {
-          camToPos.set(-4.9 * distScale, 0.45, 0.55);
-        } else if (cmd.type === 'end-right') {
-          camToPos.set(4.9 * distScale, 0.45, 0.55);
         }
         camAnimT = 0;
         camAnimActive = true;
@@ -1586,7 +1627,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
             const poleX =
               curProps.coreMode === 'hollow'
                 ? SOLENOID_SPEC.coilHalfLength + 0.25
-                : SOLENOID_SPEC.coreHalfLength + 0.16;
+                : SOLENOID_SPEC.ironCoreHalfLength + 0.14;
             // In end-on views, hide the far-side pole badge so N & S never stack inside the compass ring
             pushTag(
               `${vp.id}-L`,
@@ -1692,7 +1733,6 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       copperMat.dispose();
       brassMat.dispose();
       arrowConeMat.dispose();
-      hollowGlassMat.dispose();
       skinLut.dispose();
       for (const tex of extractedSssTextures) {
         tex.dispose();
@@ -1744,6 +1784,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       {TAG_SLOTS.map((key) => (
         <div
           key={key}
+          data-testid={`solenoid-tag-${key}`}
           ref={(el) => {
             if (el) tagElsRef.current.set(key, el);
             else tagElsRef.current.delete(key);

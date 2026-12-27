@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   SOLENOID_CASES,
   computeRightHandPose,
@@ -22,6 +22,7 @@ import {
 } from '../runtime/urlPresets';
 import { LessonControlBar, useQualityMode } from '../ui/LessonControlBar';
 import { LessonNotesModal } from '../ui/LessonNotesModal';
+import { Sym, Var } from '../ui/PhysMath';
 import { StageFrame } from '../ui/StageFrame';
 import { useLessonShortcuts } from '../ui/useLessonShortcuts';
 import { presetBoolean, presetEnum, validatePreset } from './presetValidation';
@@ -42,6 +43,20 @@ const CORE_LABELS: Record<CoreMode, string> = {
   hollow: '空心',
   iron: '实心铁芯',
   'iron-xray': '铁芯透视',
+};
+
+// Shared look of the bottom-left in-stage scientific boundary notes (classroom back-row floor: 15px)
+const STAGE_NOTE_STYLE: CSSProperties = {
+  padding: '6px 12px',
+  borderRadius: 10,
+  background: 'rgba(8, 17, 30, 0.78)',
+  color: '#e2e8f0',
+  fontSize: 15,
+  fontWeight: 500,
+  lineHeight: 1.35,
+  letterSpacing: '0.01em',
+  pointerEvents: 'none',
+  maxWidth: 760,
 };
 
 export function SolenoidAmpereLesson() {
@@ -266,11 +281,145 @@ export function SolenoidAmpereLesson() {
   const activePhysics = computeSolenoidPhysicsState(activeCase.winding, activeCase.currentDir);
   const activePose = computeRightHandPose(activePhysics.northSignX, handGrip);
 
-  const gripButtonLabel =
-    activePose.armSide === 'below' ? '下方握' : '上方握';
+  const isCompareStage = stage === 'compare-winding' || stage === 'compare-current';
+  const gripButtonLabel = isCompareStage
+    ? handGrip === 'default'
+      ? '手掌朝前'
+      : '手背朝前'
+    : activePose.armSide === 'below'
+      ? '下方握'
+      : '上方握';
+  const gripButtonTitle = isCompareStage
+    ? '切换握法（手掌朝前/手背朝前），证明拇指所指 N 极不变'
+    : '切换下方握/上方握，证明拇指所指 N 极不变';
 
   return (
-    <article className="lesson-page standalone-lesson">
+    <article className="lesson-page standalone-lesson" style={{ gap: 8 }}>
+      {/* Top stage navigation bar: aligns with RheostatLesson & ConvexLensLesson so bottom bar stays single-row */}
+      <nav
+        aria-label="通电螺线管教学阶段"
+        style={{
+          display: 'flex',
+          flexWrap: 'nowrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          padding: '6px 14px',
+          borderRadius: 12,
+          border: '1px solid rgba(148, 163, 184, 0.2)',
+          background: 'rgba(11, 21, 36, 0.94)',
+          flexShrink: 0,
+        }}
+      >
+        <div className="standalone-group" role="group" aria-label="教学阶段">
+          {STAGE_MODES.map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={stage === m ? 'primary-action' : 'secondary-action'}
+              style={{ minWidth: 108, minHeight: 38, height: 38, fontSize: 15 }}
+              onClick={() => switchStage(m)}
+            >
+              {STAGE_LABELS[m]}
+            </button>
+          ))}
+        </div>
+
+        <div className="standalone-group" role="group" aria-label="组合选择">
+          <select
+            aria-label="选择绕线与电流组合"
+            disabled={stage === 'winding'}
+            value={stage === 'single' ? String(caseId) : String(comparePairIndex)}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (stage === 'single') setCaseId(v as SolenoidCaseId);
+              else setComparePairIndex(v as 0 | 1);
+            }}
+            className="secondary-action"
+            style={{
+              width: 262,
+              minHeight: 38,
+              height: 38,
+              padding: '0 10px',
+              fontSize: 14,
+              fontWeight: 600,
+              cursor: stage === 'winding' ? 'not-allowed' : 'pointer',
+              opacity: stage === 'winding' ? 0.45 : 1,
+              background: '#132238',
+              color: '#f1f5f9',
+              border: '1px solid rgba(148, 197, 255, 0.32)',
+              borderRadius: 8,
+            }}
+          >
+            {stage === 'winding' ? (
+              <option value="0">手动绕线对比（A vs B）</option>
+            ) : stage === 'single' ? (
+              ([1, 2, 3, 4] as const).map((id) => (
+                <option key={id} value={id}>
+                  {SOLENOID_CASES[id].label}
+                </option>
+              ))
+            ) : stage === 'compare-winding' ? (
+              <>
+                <option value={0}>组合 1 / 2（左正右负 · A vs B）</option>
+                <option value={1}>组合 3 / 4（左负右正 · A vs B）</option>
+              </>
+            ) : (
+              <>
+                <option value={0}>组合 1 / 3（绕法 A · 电流相反）</option>
+                <option value={1}>组合 2 / 4（绕法 B · 电流相反）</option>
+              </>
+            )}
+          </select>
+        </div>
+
+        <div className="standalone-group" role="group" aria-label="视角与工具">
+          <button
+            type="button"
+            className="secondary-action"
+            style={{ minWidth: 64, minHeight: 38, height: 38, fontSize: 14.5 }}
+            onClick={resetView}
+          >
+            复位
+          </button>
+          <button
+            type="button"
+            className="secondary-action"
+            style={{ minWidth: 64, minHeight: 38, height: 38, fontSize: 14.5 }}
+            onClick={() => issueCameraCommand('back180')}
+            title="转到螺线管背面观察：正面电流的上下方向看起来反转，但 N、S 极所在的端不变（再点一次转回正面）"
+          >
+            背面
+          </button>
+          <button
+            type="button"
+            className="secondary-action"
+            style={{ minWidth: 64, minHeight: 38, height: 38, fontSize: 14.5 }}
+            onClick={() => issueCameraCommand('top')}
+            title="俯视：从正上方读出三枚小磁针的 N 极指向"
+          >
+            俯视
+          </button>
+          <button
+            type="button"
+            className="secondary-action"
+            style={{ minWidth: 122, minHeight: 38, height: 38, fontSize: 14.5 }}
+            onClick={cycleQualityMode}
+            title="切换渲染画质档位"
+          >
+            {qualityLabel}
+          </button>
+          <button
+            type="button"
+            className="secondary-action"
+            style={{ minWidth: 84, minHeight: 38, height: 38, fontSize: 14.5, borderColor: 'rgba(92, 224, 178, 0.52)', color: '#5ce0b2' }}
+            onClick={() => setShowNotes(true)}
+          >
+            原理说明
+          </button>
+        </div>
+      </nav>
+
       <section className="lesson-grid motor-layout">
         <StageFrame watermark={isStandalone || watermark.visible}>
           <div
@@ -309,6 +458,43 @@ export function SolenoidAmpereLesson() {
               onQualityTierChange={setActiveTier}
               onRenderStatusChange={setRenderStatus}
             />
+
+            {/* Bottom-left in-stage scientific boundary notes, stacked so they never overlap:
+                the turn-by-turn current tracking wave while it plays, and the magnetic field
+                visualisation whenever field lines are shown (the field itself is static). */}
+            {stage !== 'winding' && ((playingFlow && showCurrentArrows) || showFieldLines) && (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 18,
+                  bottom: 16,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  gap: 6,
+                  pointerEvents: 'none',
+                  zIndex: 6,
+                }}
+              >
+                {playingFlow && showCurrentArrows && (
+                  <div
+                    role="note"
+                    style={{ ...STAGE_NOTE_STYLE, border: '1px solid rgba(250, 204, 21, 0.34)' }}
+                  >
+                    逐圈路径追踪示意（非真实电流爬行速度；稳恒电路各处电流同时建立且大小相等）
+                  </div>
+                )}
+                {showFieldLines && (
+                  <div
+                    role="note"
+                    data-testid="solenoid-boundary-hint"
+                    style={{ ...STAGE_NOTE_STYLE, border: '1px solid rgba(148, 197, 255, 0.34)' }}
+                  >
+                    磁感线为假想闭合曲线 · 光点仅示方向，稳恒磁场本身不流动 · 轴线上的直线为示意截断（端部淡出，端点非物理起止点）· 疏密与亮度为定性参考
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Stage 1 floating manual teacher winding controls (never auto-plays) */}
             {stage === 'winding' && (
@@ -373,124 +559,15 @@ export function SolenoidAmpereLesson() {
           <div
             style={{
               display: 'flex',
-              flexDirection: 'column',
-              gap: 7,
+              flexDirection: 'row',
+              flexWrap: 'nowrap',
+              gap: 8,
               width: '100%',
               alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            {/* Row 1: Fixed-Slot Stage Tabs | Fixed-Width Case Selector | Fixed-Width Global Tools */}
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'nowrap',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                width: '100%',
-              }}
-            >
-              <div className="standalone-group" role="group" aria-label="教学阶段">
-                {STAGE_MODES.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    className={stage === m ? 'primary-action' : 'secondary-action'}
-                    style={{ minWidth: 104 }}
-                    onClick={() => switchStage(m)}
-                  >
-                    {STAGE_LABELS[m]}
-                  </button>
-                ))}
-              </div>
-
-              <div
-                aria-hidden="true"
-                style={{ width: 2, height: 22, borderRadius: 2, background: 'rgba(148, 197, 255, 0.36)', margin: '0 2px' }}
-              />
-
-              <div className="standalone-group" role="group" aria-label="组合选择">
-                <select
-                  aria-label="选择绕线与电流组合"
-                  disabled={stage === 'winding'}
-                  value={stage === 'single' ? String(caseId) : String(comparePairIndex)}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (stage === 'single') setCaseId(v as SolenoidCaseId);
-                    else setComparePairIndex(v as 0 | 1);
-                  }}
-                  className="secondary-action"
-                  style={{
-                    width: 248,
-                    minHeight: 34,
-                    padding: '0 10px',
-                    fontSize: 13.5,
-                    fontWeight: 600,
-                    cursor: stage === 'winding' ? 'not-allowed' : 'pointer',
-                    opacity: stage === 'winding' ? 0.45 : 1,
-                    background: '#132238',
-                    color: '#f1f5f9',
-                    border: '1px solid rgba(148, 197, 255, 0.32)',
-                    borderRadius: 8,
-                  }}
-                >
-                  {stage === 'winding' ? (
-                    <option value="0">手动绕线对比（A vs B）</option>
-                  ) : stage === 'single' ? (
-                    ([1, 2, 3, 4] as const).map((id) => (
-                      <option key={id} value={id}>
-                        {SOLENOID_CASES[id].label}
-                      </option>
-                    ))
-                  ) : stage === 'compare-winding' ? (
-                    <>
-                      <option value={0}>组合 1 / 2（左正右负 · A vs B）</option>
-                      <option value={1}>组合 3 / 4（左负右正 · A vs B）</option>
-                    </>
-                  ) : (
-                    <>
-                      <option value={0}>组合 1 / 3（绕法 A · 电流相反）</option>
-                      <option value={1}>组合 2 / 4（绕法 B · 电流相反）</option>
-                    </>
-                  )}
-                </select>
-              </div>
-
-              <div
-                aria-hidden="true"
-                style={{ width: 2, height: 22, borderRadius: 2, background: 'rgba(148, 197, 255, 0.36)', margin: '0 2px' }}
-              />
-
-              <div className="standalone-group" role="group" aria-label="视角与工具">
-                <button
-                  type="button"
-                  className="secondary-action"
-                  style={{ minWidth: 56 }}
-                  onClick={resetView}
-                >
-                  复位
-                </button>
-                <button
-                  type="button"
-                  className="secondary-action"
-                  style={{ minWidth: 118 }}
-                  onClick={cycleQualityMode}
-                  title="切换渲染画质档位"
-                >
-                  {qualityLabel}
-                </button>
-                <button
-                  type="button"
-                  className="secondary-action"
-                  style={{ minWidth: 56 }}
-                  onClick={() => setShowNotes(true)}
-                >
-                  说明
-                </button>
-              </div>
-            </div>
-
-            {/* Row 2: Always-Rendered Fixed-Slot 4 Functional Groups with Crisp Dividers */}
+            {/* Single-row fixed-slot 4 functional groups */}
             <div
               aria-disabled={stage === 'winding'}
               style={{
@@ -521,7 +598,7 @@ export function SolenoidAmpereLesson() {
                   className={playingFlow ? 'primary-action' : 'secondary-action'}
                   style={{ minWidth: 60 }}
                   onClick={togglePlayFlow}
-                  title="播放或暂停电流逐圈流动（快捷键 Space）"
+                  title="播放或暂停电流绕向逐圈路径追踪（快捷键 Space）"
                 >
                   {playingFlow ? '暂停' : '播放'}
                 </button>
@@ -530,12 +607,12 @@ export function SolenoidAmpereLesson() {
                   className="secondary-action"
                   style={{ minWidth: 56 }}
                   onClick={replayFlow}
-                  title="从正极重新逐圈演示电流流入线圈"
+                  title="从正极重新逐圈演示绕向路径追踪"
                 >
                   重播
                 </button>
                 <select
-                  aria-label="选择电流播放速度"
+                  aria-label="选择路径追踪演示倍速"
                   value={String(currentSpeed)}
                   onChange={(e) => setCurrentSpeed(Number(e.target.value) as 0.25 | 0.5 | 1 | 1.5 | 2 | 3)}
                   className="secondary-action"
@@ -551,7 +628,7 @@ export function SolenoidAmpereLesson() {
                     border: '1px solid rgba(148, 197, 255, 0.30)',
                     borderRadius: 7,
                   }}
-                  title="选择电流流动速度（6 档）"
+                  title="路径追踪演示倍速（仅调节动画节奏，不改变电流大小）"
                 >
                   <option value="0.25">极慢 0.25×</option>
                   <option value="0.5">慢 0.5×</option>
@@ -637,9 +714,9 @@ export function SolenoidAmpereLesson() {
                   type="button"
                   className="secondary-action"
                   disabled={!showHand}
-                  style={{ opacity: showHand ? 1 : 0.4, minWidth: 68 }}
+                  style={{ opacity: showHand ? 1 : 0.4, minWidth: isCompareStage ? 78 : 68 }}
                   onClick={() => setHandGrip((g) => (g === 'default' ? 'alternate' : 'default'))}
-                  title="切换下方握/上方握，证明拇指所指 N 极不变"
+                  title={gripButtonTitle}
                 >
                   {gripButtonLabel}
                 </button>
@@ -726,17 +803,18 @@ export function SolenoidAmpereLesson() {
             <strong>三维空间不变性：</strong>将螺线管旋转 180° 从背面观察，或切换“下方握 ↔ 上方握”，只要用真实右手让四指顺着线圈电流方向弯曲，拇指始终指向同一端（N 极）。
           </li>
           <li>
-            <strong>空心与铁芯：</strong>插入实心软铁芯后会被磁化并叠加覆盖铁芯全长的等效磁化面电流，使磁感线汇聚至铁芯两端面再向外发散、磁性显著增强，但不会改变正常工作下的磁极方向；在空心或铁芯透视状态下可观察到磁感线外部 <code>N → S</code>、内部 <code>S → N</code> 的闭合规律。
+            <strong>空心与铁芯：</strong>插入实心软铁芯后会被磁化并叠加覆盖铁芯全长的等效均匀磁化面电流，使磁感线沿铁芯内部汇聚、从两端区域向外发散、磁性显著增强，但不会改变正常工作下的磁极方向；在空心或铁芯透视状态下可观察到磁感线外部 <Sym>N → S</Sym>、内部 <Sym>S → N</Sym> 的闭合规律。
           </li>
           <li>
             <strong>小磁针对比：</strong>左右两端与正上方共三枚小磁针均受同源局部磁场驱动（理想化忽略地磁场），可直观对比“轴线两端小磁针 N 极与螺线管 N 极同向、侧面外部小磁针 N 极与螺线管 N 极反向”的规律。
           </li>
           <li>
             <strong>科学边界说明：</strong>
-            ① 播放时的“逐圈流入”动画仅为追踪三维导线绕向的教学寻径隐喻，真实闭合直流电路中各处电流几乎瞬间同时建立且大小处处相等，箭头表示约定传统电流方向而非自由电子漂移方向；
-            ② 磁感线由轴对称等效圆环电流的 Biot-Savart + RK4 数值积分生成（忽略有限螺距的匝间漏磁波纹与螺旋轴向电流引起的微弱环向分量），其疏密与发光脉冲仅作初中教学定性可视化；
-            ③ 铁芯约 2.6 倍磁性增强为教学定性近似，不模拟具体软铁牌号的非线性 B–H 磁化曲线、磁滞、剩磁或磁饱和；
-            ④ 半透明右手、半透明铁芯与指背红色箭头为空间透视与引导辅助。
+            ① 播放时的“逐圈追踪”动画及倍速选项仅用于帮助观察三维导线前后面绕向，不改变电流大小 <Var>I</Var>，也不代表真实电路中电流慢速逐圈建立（稳恒直流回路各处电流几乎瞬间同时建立且大小处处相等）；箭头表示物理学约定的传统电流方向，而非自由电子实际漂移方向；
+            ② 磁场按初中教材的<strong>理想密绕螺线管模型</strong>（轴对称等效圆环电流的 Biot-Savart + RK4 数值积分）求解；画面为看清绕向仅绘制 6.5 匝疏绕，求解时忽略由疏绕螺距与单层轴向净电流引起的匝间漏磁及环向磁场偏斜，磁感线疏密与光点仅作教学定性可视化（稳恒磁场本身不流动，光点仅示方向；轴线上的直线为示意截断、端部淡出，端点并非物理起止点）；
+            ③ 真实软铁芯的磁场增强倍数远大于 2.6 倍（常达数十至数百倍），本课采用约 2.6 倍教学尺幅压缩与全长均匀磁化面电流一阶近似以便空心/铁芯同屏对比，不模拟具体软铁牌号的非线性 <Var>B</Var>–<Var>H</Var> 磁化曲线、端面退磁衰减、磁滞、剩磁或磁饱和；
+            ④ 小磁针摆动采用按当地磁场强度缩放固有频率的定性欠阻尼响应（线性角差近似，避免 180° 不稳定平衡死锁），非真实刚体磁力矩标定仿真；
+            ⑤ 画面省略外部直流电源与开关以聚焦核心绕向关系，半透明右手、修长教学手部比例、半透明铁芯与指背红色箭头均为空间透视与引导辅助。
           </li>
         </ul>
       </LessonNotesModal>

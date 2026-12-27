@@ -1,741 +1,1753 @@
-import { useCallback, useEffect, useRef } from 'react';
-import railPlaqueUrl from '../../assets/nameplates/quad-center-plaque.png';
-import { ensureFontsReady } from '../design/fonts';
-import { COLORS, canvasFont, canvasMathFont } from '../design/tokens';
+import { useEffect, useRef } from 'react';
 import {
-  evaluateConvexLens,
+  AmbientLight,
+  DirectionalLight,
+  LinearFilter,
+  Mesh,
+  MeshBasicMaterial,
+  OrthographicCamera,
+  PerspectiveCamera,
+  Plane,
+  PlaneGeometry,
+  Raycaster,
+  RGBAFormat,
+  Scene,
+  UnsignedByteType,
+  Vector2,
+  Vector3,
+  WebGLRenderTarget,
+} from 'three';
+import { EYE_N_VITREOUS } from '../domain/optics/humanEyeEngine';
+import {
+  BENCH_MAX_X_CM,
+  BENCH_MIN_X_CM,
+  CANDLE_FLAME_HEIGHT_CM,
+  DEFAULT_LENS_RADIUS_CM,
+  MAX_OBJECT_DISTANCE_CM,
+  MAX_SCREEN_DISTANCE_CM,
+  MIN_OBJECT_DISTANCE_CM,
+  MIN_SCREEN_DISTANCE_CM,
+  SPHERE_MIN_U_CM,
+  type RayDisplayLevel,
+  type ScreenMaterialKind,
+  type SourceKind,
+} from '../domain/optics/presets';
+import { computeLensPlaneOpenFraction } from '../domain/optics/apertureIntegration';
+import { clipPrincipalRaysAtOccluder } from '../domain/optics/principalRayOcclusion';
+import {
+  computeThreePrincipalRays3D,
+  evaluateCandleBurnDown,
   snapOpticalDistance,
-  type ConvexLensState,
-} from '../domain/solvers/optics2d';
-import { computeCappedPixelRatio } from './qualityGovernor';
-import { clientToLogicalPoint, getEffectiveCanvasScale } from '../runtime/viewportScale';
-import { drawArrowHeadOnSegment, drawHudCard, drawRulerScale } from './primitives2d';
+  solveThinLensParaxial,
+} from '../domain/optics/thinLens3d';
+import { getEffectiveCanvasScale } from '../runtime/viewportScale';
+import { createSafeFrameLoop } from './frameScheduler';
+import {
+  buildOpticalBenchRig,
+  type OpticalBenchRig,
+} from './optics/opticalBenchBuilder';
+import {
+  createModeB3DRig,
+  type ModeBObjectKind,
+  type NezhaPoseId,
+} from './optics/modeB3dImage';
+import { createHumanEye3DRig } from './optics/humanEyeRig';
+import { createEyeViewingLens3DRig } from './optics/eyeViewingLensRig';
+import {
+  createLoupePass,
+  createRetinaWindowPass,
+  createVirtualPortalPass,
+  LAYER_VIRTUAL_IMAGE,
+} from './optics/offscreenPasses';
+import {
+  createThickLens3DRig,
+  type AberrationPresetId,
+} from './optics/thickLensRig';
+import type { OpticalMaterialId } from '../domain/optics/snellThickLens';
+import {
+  apertureExposureResponse,
+  buildLinearSourceTexture,
+  computeGpuSourceLod,
+  createScreenApertureMaterial,
+  type GpuOccluderMode,
+} from './optics/screenApertureShader';
+import { HALF_CARD_HEIGHT_CM } from './optics/sharedOpticsPrimitives';
+import {
+  QUALITY_PROFILES,
+  computeCappedPixelRatio,
+  createQualityGovernor,
+  type QualityMode,
+  type QualityTier,
+} from './qualityGovernor';
+import {
+  createStudioBackdropTexture,
+  createTeachingStudioEnv,
+  upgradeStudioEnvironment,
+} from './studioLookDev';
+import {
+  bindWebGLContextRecovery,
+  createStudioOrbitControls,
+  createStudioRenderer,
+} from './ThreeSceneHost';
 
-export type ConvexLensCanvasProps = {
+export type ConvexLensCameraPreset =
+  | 'studio'
+  | 'mode-b-eye'
+  | 'side-2d'
+  | 'screen-front'
+  | 'screen-rear'
+  | 'virtual-eye'
+  | 'eye-lab'
+  | 'eye-view-lens'
+  | 'thick-lens';
+
+export type FLedAlignmentMode = 'above-axis' | 'center-axis';
+
+export interface ConvexLensCanvasProps {
+  labMode: 'mode-a' | 'mode-b' | 'mode-c' | 'mode-d';
+  fLedAlign: FLedAlignmentMode;
+  modeBObject: ModeBObjectKind;
+  modeBSectionCut: boolean;
+  modeBNezhaPose?: NezhaPoseId;
+  modeBNezhaPlaying?: boolean;
+  modeBRetinaEnabled?: boolean;
+  modeBRetinaDistCm?: number;
+  modeBRetinaBlurFactor?: number;
+  overlayRightOffsetPx?: number;
+  // Phase 4A: Reduced-eye & glasses props
+  eyeFocalLengthCm: number;
+  eyeAxialElongationCm: number;
+  eyeGlassesEnabled: boolean;
+  eyeGlassesFocalCm: number;
+  eyeObjectAtInfinity: boolean;
+  eyeObjectDistCm: number;
+  eyeShowLabels?: boolean;
+  // Phase 4A-2: Eye directly viewing convex lens (secondary imaging)
+  eyeSubMode?: 'single-eye' | 'view-lens';
+  eyeViewSourceKind?: 'f-led' | 'candle';
+  eyeViewLensF?: number;
+  eyeViewObjU?: number;
+  eyeViewEyeX?: number;
+  eyeViewGlassesEnabled?: boolean;
+  eyeViewGlassesFocalCm?: number;
+  // Phase 4B: Thick-lens & 6-aberration lab props
+  aberrationPreset: AberrationPresetId;
+  thickLensMaterial: OpticalMaterialId;
+  thickLensRadiusCm: number;
+  thickLensStopSide: 'front' | 'rear';
   focalLengthCm: number;
+  lensXCm: number;
   objectDistanceCm: number;
   screenDistanceCm: number;
-  showPrincipalRays: boolean;
-  showLightCone: boolean;
-  onChangeObjectDistance: (uCm: number) => void;
-  onChangeScreenDistance: (screenCm: number) => void;
+  sourceKind: SourceKind;
+  sourceDiameterCm: number;
+  sourceOffsetYCm: number;
+  collimatedParallel: boolean;
+  screenMaterial: ScreenMaterialKind;
+  screenRemoved?: boolean;
+  showSpatialImage?: boolean;
+  screenLoupeEnabled?: boolean;
+  /** Normalized stage center [0..1, 0..1] of the draggable handheld magnifying glass */
+  loupeCenterNorm?: { x: number; y: number };
+  occluderMode: GpuOccluderMode;
+  occluderXCm: number;
+  occluderOffsetYCm: number;
+  showBlindZone?: boolean;
+  rayDisplayLevel: RayDisplayLevel;
+  candleBaseYCm: number;
+  waxHeightCm: number;
+  lensOffsetYCm: number;
+  screenOffsetYCm: number;
+  reversibilityGhostXCm: number | null;
+  // Optional split-view mirroring (places source on +X right, screen on -X left while keeping ruler unmirrored!)
+  mirrorOpticalX?: boolean;
+  // Optional compact split-view framing (widens camera distance so 32:9 half-height pane never clips the bench)
+  isSplitPane?: boolean;
+  // Optional minimum object distance override (used in split-view to enforce real-image u > f)
+  minObjectDistanceCm?: number;
+  // Shared camera synchronization across linked dual panes (imperative channel avoids per-frame React re-render)
+  externalCameraPose?: { id: number; pos: [number, number, number]; target: [number, number, number] } | null;
+  onCameraPoseChange?: (pos: [number, number, number], target: [number, number, number]) => void;
+  onRegisterPoseApplier?: (
+    applier: ((pos: [number, number, number], target: [number, number, number]) => void) | null,
+  ) => void;
+  qualityMode: QualityMode;
+  cameraCommand: { id: number; preset: ConvexLensCameraPreset } | null;
+  onActiveTierChange?: (tier: QualityTier) => void;
+  onDragObjectDistance?: (nextU: number) => void;
+  onDragSourceOffsetY?: (nextY: number) => void;
+  onDragCandleBaseY?: (nextY: number) => void;
+  onDragLensPosition?: (nextLensX: number, nextLensY: number) => void;
+  onDragScreenDistance?: (nextScreenX: number) => void;
+  onDragScreenOffsetY?: (nextY: number) => void;
+  onDragOccluderX?: (nextOccX: number) => void;
+  onDragOccluderOffsetY?: (nextOccY: number) => void;
+  onDragEyeViewX?: (nextEyeX: number) => void;
+  onRenderStatusChange?: (status: { ready: boolean; error?: string }) => void;
+}
+
+const CAMERA_PRESETS: Record<
+  ConvexLensCameraPreset,
+  { pos: [number, number, number]; target: [number, number, number] }
+> = {
+  studio: { pos: [0, 2.5, 76], target: [0, -2.0, 0] },
+  // Decoupled optical-zoom close-up for Mode B 1:1 physical reduced eye (preserves true cm ruler scale)
+  'mode-b-eye': { pos: [2.8, 1.0, 13.8], target: [1.0, 0, 0] },
+  'side-2d': { pos: [0, 0.5, 72], target: [0, -1.0, 0] },
+  'screen-front': { pos: [-8, 4, 24], target: [20, 0, 0] },
+  'screen-rear': { pos: [52, 6, 18], target: [20, 0, 0] },
+  'virtual-eye': { pos: [36, 3.0, 5.2], target: [-6, 1.5, 0] },
+  // Off-axis telephoto front view: camera X aligns with the glasses (-7.8) for <0.6° dead-on lens profile,
+  // while target X (+2.2) frames both glasses and full eyeball cleanly clear of the right drawer!
+  'eye-lab': { pos: [-6.5, 0.1, 132], target: [2.2, 0, 0] },
+  // Left-shifted classroom framing: F-LED (-20 cm) sits near the left edge, eye (+44 cm) sits near
+  // the right edge so dragging the eye left toward the convex lens has full unobstructed travel.
+  'eye-view-lens': { pos: [14, 0, 72], target: [14, 0, 0] },
+  'thick-lens': { pos: [4, 1.5, 44], target: [4, 0, 0] },
 };
 
-const BENCH_MIN_X = -46;
-const BENCH_MAX_X = 46;
-const OBJECT_HEIGHT_CM = 4.2;
-const LENS_HALF_APERTURE_CM = 7.4;
+const TIER_SAMPLE_COUNT: Record<QualityTier, number> = {
+  high: 144,
+  balanced: 96,
+  safe: 48,
+};
 
-let cachedRailPlaque: HTMLImageElement | null = null;
-function getRailPlaqueImage(onReady?: () => void): HTMLImageElement | null {
-  if (typeof Image === 'undefined') return null;
-  if (!cachedRailPlaque) {
-    const img = new Image();
-    img.src = railPlaqueUrl;
-    cachedRailPlaque = img;
-  }
-  if (!cachedRailPlaque.complete && onReady) {
-    cachedRailPlaque.addEventListener('load', onReady, { once: true });
-  }
-  return cachedRailPlaque;
-}
-
-function drawCandleFlame(
-  ctx: CanvasRenderingContext2D,
-  baseX: number,
-  baseY: number,
-  tipY: number,
-  scaleX: number,
-  flicker: number,
-  alpha: number,
-  blurPx = 0,
-): void {
-  const height = Math.abs(tipY - baseY);
-  if (height < 2) return;
-  const dir = tipY < baseY ? -1 : 1; // -1 upright, +1 inverted
-  const flameH = height * 0.44;
-  const bodyH = height - flameH;
-  const bodyW = Math.max(4, Math.min(20, height * 0.14 * scaleX));
-  const flameBaseY = baseY + dir * bodyH;
-  const sway = flicker * Math.min(2.6, flameH * 0.06);
-
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  if (blurPx > 0.5) {
-    ctx.filter = `blur(${Math.min(18, blurPx).toFixed(1)}px)`;
-  }
-
-  // Wax candle body (warm ivory cylinder gradient)
-  const waxGrad = ctx.createLinearGradient(baseX - bodyW * 0.6, 0, baseX + bodyW * 0.6, 0);
-  waxGrad.addColorStop(0, '#cbd5e1');
-  waxGrad.addColorStop(0.35, '#f8fafc');
-  waxGrad.addColorStop(0.72, '#e2e8f0');
-  waxGrad.addColorStop(1, '#94a3b8');
-  ctx.fillStyle = waxGrad;
-  const rectTop = Math.min(baseY, flameBaseY);
-  ctx.beginPath();
-  ctx.roundRect(baseX - bodyW * 0.5, rectTop, bodyW, bodyH, 3);
-  ctx.fill();
-
-  // Wick
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = Math.max(1.2, bodyW * 0.12);
-  ctx.beginPath();
-  ctx.moveTo(baseX, flameBaseY);
-  ctx.lineTo(baseX, flameBaseY + dir * Math.min(6, flameH * 0.14));
-  ctx.stroke();
-
-  // Outer warm glow halo
-  const flameCenterY = flameBaseY + dir * (flameH * 0.48);
-  const glowR = Math.max(12, flameH * 0.85);
-  const glow = ctx.createRadialGradient(baseX + sway * 0.5, flameCenterY, 2, baseX, flameCenterY, glowR);
-  glow.addColorStop(0, 'rgba(254, 240, 138, 0.52)');
-  glow.addColorStop(0.45, 'rgba(251, 146, 60, 0.24)');
-  glow.addColorStop(1, 'rgba(234, 88, 12, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(baseX + sway * 0.5, flameCenterY, glowR, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Outer teardrop flame
-  const fw = Math.max(4, flameH * 0.34);
-  const flameGrad = ctx.createLinearGradient(baseX, flameBaseY, baseX, tipY);
-  flameGrad.addColorStop(0, '#38bdf8');
-  flameGrad.addColorStop(0.18, '#f59e0b');
-  flameGrad.addColorStop(0.65, '#fde047');
-  flameGrad.addColorStop(1, '#fffbeb');
-  ctx.fillStyle = flameGrad;
-  ctx.beginPath();
-  ctx.moveTo(baseX, flameBaseY);
-  ctx.bezierCurveTo(
-    baseX - fw,
-    flameBaseY + dir * flameH * 0.28,
-    baseX - fw * 0.62 + sway,
-    flameBaseY + dir * flameH * 0.72,
-    baseX + sway,
-    tipY,
-  );
-  ctx.bezierCurveTo(
-    baseX + fw * 0.62 + sway,
-    flameBaseY + dir * flameH * 0.72,
-    baseX + fw,
-    flameBaseY + dir * flameH * 0.28,
-    baseX,
-    flameBaseY,
-  );
-  ctx.closePath();
-  ctx.fill();
-
-  // Inner bright core
-  ctx.fillStyle = 'rgba(255, 253, 235, 0.92)';
-  ctx.beginPath();
-  ctx.ellipse(
-    baseX + sway * 0.35,
-    flameBaseY + dir * flameH * 0.38,
-    fw * 0.32,
-    flameH * 0.22,
-    0,
-    0,
-    Math.PI * 2,
-  );
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawRayArrowHead(
-  ctx: CanvasRenderingContext2D,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  frac: number,
-  color: string,
-): void {
-  drawArrowHeadOnSegment(ctx, x0, y0, x1, y1, { color, fraction: frac, size: 11 });
-}
+const TIER_RT_SIZE: Record<QualityTier, number> = {
+  high: 512,
+  balanced: 512,
+  safe: 384,
+};
 
 export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const propsRef = useRef(props);
+
+  const requestRenderRef = useRef<(() => void) | null>(null);
+  const markScreenDirtyRef = useRef<(() => void) | null>(null);
+  const applyCameraPresetRef = useRef<((preset: ConvexLensCameraPreset) => void) | null>(null);
+  const externalPoseApplierRef = useRef<
+    ((pos: [number, number, number], target: [number, number, number]) => void) | null
+  >(null);
+  const setQualityModeRef = useRef<((mode: QualityMode) => void) | null>(null);
+  const syncSceneRef = useRef<(() => void) | null>(null);
+
   useEffect(() => {
-    propsRef.current = props;
-  }, [props]);
+    const container = containerRef.current;
+    if (!container) return;
 
-  const draggingRef = useRef<'candle' | 'screen' | null>(null);
-  const layoutRef = useRef({
-    cx: 640,
-    axisY: 360,
-    pxPerCm: 12,
-    candleX: 340,
-    screenX: 840,
-    railTopY: 500,
-  });
-
-  const drawFrame = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const p = propsRef.current;
-    const cssW = Math.max(320, Math.round(canvas.clientWidth || canvas.getBoundingClientRect().width || 1280));
-    const cssH = Math.max(180, Math.round(canvas.clientHeight || canvas.getBoundingClientRect().height || 720));
-    const effectiveScale = getEffectiveCanvasScale(canvas);
-    const dpr = computeCappedPixelRatio(cssH * effectiveScale, (window.devicePixelRatio || 1) * effectiveScale, 'balanced');
-    const backW = Math.round(cssW * dpr);
-    const backH = Math.round(cssH * dpr);
-    if (canvas.width !== backW || canvas.height !== backH) {
-      canvas.width = backW;
-      canvas.height = backH;
+    let renderer: ReturnType<typeof createStudioRenderer>;
+    try {
+      renderer = createStudioRenderer({
+        toneMappingExposure: 1.0,
+        shadowMapEnabled: false,
+        stencil: true,
+      });
+    } catch (err) {
+      propsRef.current.onRenderStatusChange?.({
+        ready: false,
+        error: err instanceof Error ? err.message : 'WebGL2 unavailable',
+      });
+      return;
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const state: ConvexLensState = evaluateConvexLens({
-      focalLengthCm: p.focalLengthCm,
-      objectDistanceCm: p.objectDistanceCm,
-      objectHeightCm: OBJECT_HEIGHT_CM,
-      screenDistanceCm: p.screenDistanceCm,
-      lensHalfApertureCm: LENS_HALF_APERTURE_CM,
-      benchMinXCm: BENCH_MIN_X,
-      benchMaxXCm: BENCH_MAX_X,
+    renderer.localClippingEnabled = true;
+    const canvas = renderer.domElement;
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.style.display = 'block';
+    canvas.style.touchAction = 'none';
+    container.appendChild(canvas);
+
+    const scene = new Scene();
+    const backdropHandle = createStudioBackdropTexture();
+    scene.background = backdropHandle.texture;
+
+    const camera = new PerspectiveCamera(35, 16 / 9, 0.5, 450);
+    camera.position.set(...CAMERA_PRESETS.studio.pos);
+
+    const controls = createStudioOrbitControls(camera, canvas, {
+      target: CAMERA_PRESETS.studio.target,
+      minDistance: 6,
+      maxDistance: 145,
+      enablePan: true,
+    });
+    controls.screenSpacePanning = true;
+    controls.panSpeed = 0.85;
+
+    let baseEnvIntensity = 0.85;
+    let envHandle = createTeachingStudioEnv(renderer);
+    scene.environment = envHandle.texture;
+    scene.environmentIntensity = baseEnvIntensity;
+
+    // Balanced warm studio lighting calibrated for HDRI + dark lab bench & Nezha SSS (no bench washout)
+    const ambient = new AmbientLight(0xdce6f5, 0.32);
+    const keyLight = new DirectionalLight(0xfff6eb, 1.55);
+    keyLight.position.set(24, 46, 36);
+    const fillLight = new DirectionalLight(0xcfe2fb, 0.55);
+    fillLight.position.set(-36, 22, 26);
+    const rimLight = new DirectionalLight(0xffe8d2, 0.78);
+    rimLight.position.set(0, 18, -42);
+    scene.add(ambient, keyLight, fillLight, rimLight);
+
+    // Off-screen RenderTarget for GPU Backward Aperture Integration
+    let currentTier: QualityTier =
+      propsRef.current.qualityMode === 'auto' ? 'balanced' : propsRef.current.qualityMode;
+    const screenRt = new WebGLRenderTarget(TIER_RT_SIZE[currentTier], TIER_RT_SIZE[currentTier], {
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+      format: RGBAFormat,
+      type: UnsignedByteType,
+      depthBuffer: false,
+      stencilBuffer: false,
     });
 
-    const s = Math.min(cssW / 1280, cssH / 720);
-    const cx = cssW * 0.5;
-    const axisY = cssH * 0.49;
-    const benchMargin = cssW * 0.055;
-    const pxPerCm = (cssW - benchMargin * 2) / (BENCH_MAX_X - BENCH_MIN_X);
-    const toX = (xCm: number) => cx + xCm * pxPerCm;
-    const toY = (yCm: number) => axisY - yCm * pxPerCm;
+    const fLedTex = buildLinearSourceTexture('f-led');
+    let candleTex = buildLinearSourceTexture('candle', 0, CANDLE_FLAME_HEIGHT_CM, 0);
+    const screenMat = createScreenApertureMaterial(fLedTex);
+    const screenQuadScene = new Scene();
+    const screenQuadCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const screenQuadMesh = new Mesh(new PlaneGeometry(2, 2), screenMat);
+    screenQuadScene.add(screenQuadMesh);
 
-    const railTopY = Math.min(cssH - 96 * s, axisY + (LENS_HALF_APERTURE_CM + 4.4) * pxPerCm);
-    const railH = Math.max(40, 48 * s);
-    const candlePxX = toX(-state.objectDistanceCm);
-    const screenPxX = toX(state.screenDistanceCm);
+    const loupePass = createLoupePass();
+    const retinaPass = createRetinaWindowPass();
+    // World-space sagittal clipping plane (z <= 0) for Mode B section-cut on main stage only;
+    // retinaPass renders with empty clippingPlanes so retinal/brain windows ALWAYS show the complete uncut image!
+    const modeBSectionClipPlanes = [new Plane(new Vector3(0, 0, -1), 0)];
 
-    layoutRef.current = {
-      cx,
-      axisY,
-      pxPerCm,
-      candleX: candlePxX,
-      screenX: screenPxX,
-      railTopY,
-    };
+    const rig: OpticalBenchRig = buildOpticalBenchRig(screenRt.texture, 4096);
+    scene.add(rig.root);
 
-    // 1. Photographic tabletop dark studio cyclorama backdrop
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, cssH);
-    bgGrad.addColorStop(0, '#07101f');
-    bgGrad.addColorStop(0.56, '#0c1b33');
-    bgGrad.addColorStop(0.84, '#091528');
-    bgGrad.addColorStop(1, '#060d1a');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, cssW, cssH);
-
-    // Subtle studio overhead spotlight behind optical lens
-    const spot = ctx.createRadialGradient(cx, axisY, 18, cx, axisY, cssW * 0.44);
-    spot.addColorStop(0, 'rgba(56, 189, 248, 0.12)');
-    spot.addColorStop(0.5, 'rgba(30, 64, 122, 0.05)');
-    spot.addColorStop(1, 'rgba(7, 16, 31, 0)');
-    ctx.fillStyle = spot;
-    ctx.fillRect(0, 0, cssW, cssH);
-
-    // 2. Principal optical axis (dashed) & optical landmarks (2F, F, O, F', 2F')
-    ctx.save();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
-    ctx.lineWidth = 1.4;
-    ctx.setLineDash([8, 6]);
-    ctx.beginPath();
-    ctx.moveTo(toX(BENCH_MIN_X), axisY);
-    ctx.lineTo(toX(BENCH_MAX_X), axisY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Vertical faint guide lines at ±f and ±2f
-    const marks = [
-      { xCm: -2 * state.focalLengthCm, label: '2F', accent: '#38bdf8' },
-      { xCm: -state.focalLengthCm, label: 'F', accent: '#f59e0b' },
-      { xCm: state.focalLengthCm, label: 'F', accent: '#f59e0b' },
-      { xCm: 2 * state.focalLengthCm, label: '2F', accent: '#38bdf8' },
-    ];
-    for (const m of marks) {
-      const mx = toX(m.xCm);
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(mx, axisY - LENS_HALF_APERTURE_CM * pxPerCm * 1.05);
-      ctx.lineTo(mx, railTopY);
-      ctx.stroke();
-
-      ctx.fillStyle = m.accent;
-      ctx.beginPath();
-      ctx.arc(mx, axisY, 4.4 * s, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.font = canvasMathFont(Math.round(18 * s), 700, 'italic');
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-      ctx.fillText(m.label, mx, axisY + 9 * s);
-    }
-
-    // Optical center O label
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = canvasMathFont(Math.round(18 * s), 700, 'normal');
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText('O', cx + 8 * s, axisY + 8 * s);
-    ctx.restore();
-
-    // 3. Full aperture translucent light cone + 4. Three principal rays (clipped cleanly above optical rail)
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, cssW, railTopY);
-    ctx.clip();
-
-    if (p.showLightCone && state.coneRays.length === 2) {
-      const [topRay, botRay] = state.coneRays;
-      if (topRay && botRay) {
-        const clipRightX = state.imageType === 'real' ? state.screenDistanceCm : BENCH_MAX_X;
-        const evalY = (ray: typeof topRay, xCm: number) => {
-          const [p0, p1] = ray.refracted;
-          const t = (xCm - p0.x) / Math.max(1e-9, p1.x - p0.x);
-          return p0.y + (p1.y - p0.y) * t;
-        };
-
-        ctx.save();
-        // Incident cone (candle tip -> lens aperture)
-        const incGrad = ctx.createLinearGradient(candlePxX, 0, cx, 0);
-        incGrad.addColorStop(0, 'rgba(253, 224, 71, 0.24)');
-        incGrad.addColorStop(1, 'rgba(253, 224, 71, 0.08)');
-        ctx.fillStyle = incGrad;
-        ctx.beginPath();
-        ctx.moveTo(toX(topRay.incident[0].x), toY(topRay.incident[0].y));
-        ctx.lineTo(toX(topRay.incident[1].x), toY(topRay.incident[1].y));
-        ctx.lineTo(toX(botRay.incident[1].x), toY(botRay.incident[1].y));
-        ctx.closePath();
-        ctx.fill();
-
-        // Refracted cone (lens aperture -> screen / bench right)
-        const refGrad = ctx.createLinearGradient(cx, 0, toX(clipRightX), 0);
-        refGrad.addColorStop(0, 'rgba(253, 224, 71, 0.14)');
-        refGrad.addColorStop(0.85, 'rgba(251, 191, 36, 0.18)');
-        refGrad.addColorStop(1, 'rgba(251, 191, 36, 0.06)');
-        ctx.fillStyle = refGrad;
-        ctx.beginPath();
-        ctx.moveTo(toX(topRay.refracted[0].x), toY(topRay.refracted[0].y));
-        ctx.lineTo(toX(clipRightX), toY(evalY(topRay, clipRightX)));
-        ctx.lineTo(toX(clipRightX), toY(evalY(botRay, clipRightX)));
-        ctx.lineTo(toX(botRay.refracted[0].x), toY(botRay.refracted[0].y));
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
-    // 4. Three principal rays (color-coded for clear causal tracking)
-    if (p.showPrincipalRays) {
-      const rayPalette = {
-        parallel: '#fbbf24', // amber: parallel -> F2
-        center: '#38bdf8',   // sky: straight through O
-        focal: '#34d399',    // emerald: through F1 -> parallel
-        cone: '#fde047',
-      };
-      for (const ray of state.principalRays) {
-        const color = rayPalette[ray.kind];
-        const [i0, i1] = ray.incident;
-        const [r0, r1] = ray.refracted;
-        const stopX = state.imageType === 'real' ? Math.max(state.screenDistanceCm, state.imageDistanceCm ?? state.screenDistanceCm) : BENCH_MAX_X;
-        const clampedStopX = Math.min(BENCH_MAX_X, stopX);
-        const rT = (clampedStopX - r0.x) / Math.max(1e-9, r1.x - r0.x);
-        const endRx = toX(clampedStopX);
-        const endRy = toY(r0.y + (r1.y - r0.y) * rT);
-
-        ctx.save();
-        ctx.strokeStyle = color;
-        ctx.lineWidth = Math.max(2, 2.4 * s);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(toX(i0.x), toY(i0.y));
-        ctx.lineTo(toX(i1.x), toY(i1.y));
-        ctx.lineTo(endRx, endRy);
-        ctx.stroke();
-
-        drawRayArrowHead(ctx, toX(i0.x), toY(i0.y), toX(i1.x), toY(i1.y), 0.52, color);
-        drawRayArrowHead(ctx, toX(r0.x), toY(r0.y), endRx, endRy, 0.45, color);
-
-        // Virtual backward extension (dashed) when u < f
-        if (ray.virtualExtension && state.imageDistanceCm !== null && state.imageHeightCm !== null) {
-          const [v0] = ray.virtualExtension;
-          ctx.setLineDash([7, 6]);
-          ctx.globalAlpha = 0.72;
-          ctx.beginPath();
-          ctx.moveTo(toX(v0.x), toY(v0.y));
-          ctx.lineTo(toX(state.imageDistanceCm), toY(state.imageHeightCm));
-          ctx.stroke();
-          ctx.setLineDash([]);
+    // Reusable clipping plane & material list for partial-occlusion clipping on Mode A spatial image
+    const spatialClipPlane = new Plane(new Vector3(0, 1, 0), 0);
+    const spatialClipMaterials: MeshBasicMaterial[] = [];
+    {
+      const seen = new Set<MeshBasicMaterial>();
+      rig.spatialImage.group.traverse((obj) => {
+        const m = (obj as Mesh).material;
+        if (m && !Array.isArray(m) && !seen.has(m as MeshBasicMaterial)) {
+          seen.add(m as MeshBasicMaterial);
+          spatialClipMaterials.push(m as MeshBasicMaterial);
         }
-        ctx.restore();
+      });
+    }
+    const setSpatialClipPlane = (active: boolean, normalY = 1, constant = 0) => {
+      if (active) {
+        spatialClipPlane.set(new Vector3(0, normalY, 0), constant);
       }
-    }
-    ctx.restore();
-
-    // 5. Realistic machined aluminum optical bench rail + centimeter ruler + integrated maker plate
-    const railX0 = toX(BENCH_MIN_X) - 16 * s;
-    const railW = toX(BENCH_MAX_X) - toX(BENCH_MIN_X) + 32 * s;
-    const railGrad = ctx.createLinearGradient(0, railTopY, 0, railTopY + railH);
-    railGrad.addColorStop(0, '#334155');
-    railGrad.addColorStop(0.28, '#1e293b');
-    railGrad.addColorStop(0.85, '#0f172a');
-    railGrad.addColorStop(1, '#09111f');
-    ctx.fillStyle = railGrad;
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.roundRect(railX0, railTopY, railW, railH, 8);
-    ctx.fill();
-    ctx.stroke();
-
-    // Centimeter ruler graduations along upper rail lip (shared primitives2d)
-    drawRulerScale(ctx, {
-      minValue: -45,
-      maxValue: 45,
-      step: 1,
-      majorStep: 10,
-      midStep: 5,
-      y: railTopY + 1,
-      scale: s,
-      valueToX: toX,
-    });
-
-    // Integrated anodized maker plaque flush-mounted at center of optical rail (ADR-051/054)
-    const plaqueImg = getRailPlaqueImage();
-    if (plaqueImg && plaqueImg.complete && plaqueImg.naturalWidth > 0) {
-      const pH = Math.max(20, Math.min(28, railH * 0.56));
-      const pW = Math.round(pH * (plaqueImg.naturalWidth / plaqueImg.naturalHeight));
-      ctx.drawImage(plaqueImg, Math.round(cx - pW / 2), Math.round(railTopY + railH - pH - 2), pW, pH);
-    }
-
-    // 6. Optical mounts (candle stand, lens holder, frosted screen stand)
-    const drawStand = (xPx: number, label: string, accent: string, interactive: boolean) => {
-      ctx.save();
-      // Vertical steel pillar
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(xPx - 3.5 * s, axisY, 7 * s, railTopY - axisY);
-      // Slider carriage saddle on rail
-      const saddleW = 46 * s;
-      const saddleH = 22 * s;
-      ctx.fillStyle = '#1e293b';
-      ctx.strokeStyle = interactive ? accent : '#64748b';
-      ctx.lineWidth = interactive ? 2.2 : 1.5;
-      ctx.beginPath();
-      ctx.roundRect(xPx - saddleW / 2, railTopY - saddleH + 4 * s, saddleW, saddleH, 6);
-      ctx.fill();
-      ctx.stroke();
-
-      // Label tag under saddle
-      ctx.fillStyle = interactive ? accent : '#cbd5e1';
-      ctx.font = canvasFont(Math.round(14 * s), 700);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(label, xPx, railTopY - saddleH - 2 * s);
-      ctx.restore();
+      for (const mat of spatialClipMaterials) {
+        const next = active ? [spatialClipPlane] : [];
+        const changed = (mat.clippingPlanes?.length ?? 0) !== next.length;
+        mat.clippingPlanes = next;
+        if (changed) mat.needsUpdate = true;
+      }
     };
 
-    // 7. Realistic BK7 transmissive biconvex glass lens at x = 0
-    const lensH = LENS_HALF_APERTURE_CM * pxPerCm;
-    const lensHalfThick = Math.max(12, 16 * s);
-    drawStand(cx, '凸透镜', '#94a3b8', false);
-    ctx.save();
-    const glassGrad = ctx.createLinearGradient(cx - lensHalfThick, axisY - lensH, cx + lensHalfThick, axisY + lensH);
-    glassGrad.addColorStop(0, 'rgba(186, 230, 253, 0.55)');
-    glassGrad.addColorStop(0.32, 'rgba(224, 242, 254, 0.24)');
-    glassGrad.addColorStop(0.68, 'rgba(125, 211, 252, 0.34)');
-    glassGrad.addColorStop(1, 'rgba(56, 189, 248, 0.52)');
-    ctx.fillStyle = glassGrad;
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.92)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(cx, axisY - lensH);
-    ctx.quadraticCurveTo(cx + lensHalfThick * 1.8, axisY, cx, axisY + lensH);
-    ctx.quadraticCurveTo(cx - lensHalfThick * 1.8, axisY, cx, axisY - lensH);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // Virtual-image optical stencil portal (clips virtual image strictly inside the glass lens rim)
+    rig.spatialImage.group.traverse((obj) => {
+      obj.layers.set(LAYER_VIRTUAL_IMAGE);
+    });
+    const virtualPortalPass = createVirtualPortalPass(backdropHandle.texture);
 
-    // Specular glass highlight ribbon
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cx - lensHalfThick * 0.38, axisY - lensH * 0.72);
-    ctx.quadraticCurveTo(cx - lensHalfThick * 0.95, axisY - lensH * 0.1, cx - lensHalfThick * 0.42, axisY + lensH * 0.54);
-    ctx.stroke();
-    ctx.restore();
+    // Pass 3: Dedicated always-on-top focal overlay scene (renders F / 2F beacons AFTER both
+    // Pass-1 objects AND Pass-2 Mode-B 3D conjugate images so right-side F / 2F are NEVER occluded!)
+    const overlayScene = new Scene();
+    overlayScene.add(rig.focalOverlayGroup);
 
-    // 8. Candle object (left, draggable) — steady-state crisp flame (0% idle CPU burn)
-    drawStand(candlePxX, '蜡烛（拖动）', '#fbbf24', true);
-    drawCandleFlame(ctx, candlePxX, axisY, toY(state.objectHeightCm), 1, 0, 1, 0);
+    // Phase 3: Mode B 3D conjugate image rig with Three.js 0.187.0 Two-Pass Transmission Isolation
+    const modeBRig = createModeB3DRig(() => {
+      syncSceneRef.current?.();
+      requestRenderRef.current?.();
+    });
+    scene.add(modeBRig.objectGroup);
+    const imageScene = new Scene();
+    imageScene.environment = envHandle.texture;
+    imageScene.environmentIntensity = 0.85;
+    let isDisposed = false;
+    let isContextLost = false;
+    const applyEnvironmentIntensity = () => {
+      const scaled = baseEnvIntensity * QUALITY_PROFILES[currentTier].envIntensityScale;
+      scene.environmentIntensity = scaled;
+      imageScene.environmentIntensity = scaled;
+    };
+    const triggerHdriUpgrade = () => {
+      void upgradeStudioEnvironment(renderer, scene, envHandle, () => isDisposed || isContextLost).then((res) => {
+        if (isDisposed || isContextLost) {
+          if (res.handle !== envHandle) res.handle.dispose();
+          return;
+        }
+        envHandle = res.handle;
+        imageScene.environment = envHandle.texture;
+        // Studio HDRI has higher dynamic luminance than procedural softbox; keep bench & rails crisp, never washed out
+        baseEnvIntensity = res.source === 'hdri-studio-512' ? 0.58 : 0.85;
+        applyEnvironmentIntensity();
+        requestRenderRef.current?.();
+      });
+    };
+    triggerHdriUpgrade();
+    const imgAmbient = new AmbientLight(0xdce6f5, 0.32);
+    const imgKey = new DirectionalLight(0xfff6eb, 1.55);
+    imgKey.position.set(24, 46, 36);
+    const imgFill = new DirectionalLight(0xcfe2fb, 0.55);
+    imgFill.position.set(-36, 22, 26);
+    const imgRim = new DirectionalLight(0xffe8d2, 0.78);
+    imgRim.position.set(0, 18, -42);
+    imageScene.add(imgAmbient, imgKey, imgFill, imgRim, modeBRig.imageGroup);
 
-    // 9. Virtual upright magnified image (left side when u < f)
-    if (state.imageType === 'virtual' && state.imageDistanceCm !== null && state.imageHeightCm !== null) {
-      const vx = toX(Math.max(BENCH_MIN_X + 2, state.imageDistanceCm));
-      const vTipY = toY(Math.min(LENS_HALF_APERTURE_CM * 1.45, state.imageHeightCm));
-      drawCandleFlame(ctx, vx, axisY, vTipY, 1.15, 0, 0.46, 0);
-      ctx.save();
-      ctx.fillStyle = '#c4b5fd';
-      ctx.font = canvasFont(Math.round(16 * s), 700);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText('正立放大虚像', vx, Math.max(66 * s, vTipY - 10 * s));
-      ctx.restore();
-    }
+    // Phase 4A: Decoupled Reduced-Eye & Myopia Correction Glasses Rig
+    const eyeRig = createHumanEye3DRig();
+    scene.add(eyeRig.group);
 
-    // 10. Real inverted image indicator in free space + interactive frosted glass screen
-    const screenH = Math.max(LENS_HALF_APERTURE_CM * pxPerCm * 1.18, 92 * s);
-    drawStand(screenPxX, '光屏（拖动）', state.screenSharpness > 0.85 ? '#34d399' : '#38bdf8', true);
+    // Phase 4A-2: Direct Eye Viewing Convex Lens (Secondary Imaging) Rig
+    const eyeViewingRig = createEyeViewingLens3DRig();
+    scene.add(eyeViewingRig.group);
 
-    // Draw translucent real image marker at exact v if off-screen
-    if (
-      state.imageType === 'real'
-      && state.imageDistanceCm !== null
-      && state.imageHeightCm !== null
-      && state.imageDistanceCm <= BENCH_MAX_X
-    ) {
-      const imgX = toX(state.imageDistanceCm);
-      const imgTipY = toY(Math.max(-LENS_HALF_APERTURE_CM * 1.35, state.imageHeightCm));
-      if (Math.abs(state.imageDistanceCm - state.screenDistanceCm) > 1.2) {
-        drawCandleFlame(ctx, imgX, axisY, imgTipY, 0.9, 0, 0.25, 0);
+    // Phase 4B: Exact 3D Spherical Thick-Lens & 6-Aberration Snell Rig
+    const thickLensRig = createThickLens3DRig();
+    scene.add(thickLensRig.root);
+
+    let lastLensF = -1;
+    let screenDirty = true;
+    let lastCandleUpdateMs = 0;
+    let lastCandleSignature = '';
+
+    const updateSize = () => {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      const dpr = computeCappedPixelRatio(h, (window.devicePixelRatio || 1) * getEffectiveCanvasScale(container), currentTier);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    };
+
+    const governor = createQualityGovernor({
+      initialMode: propsRef.current.qualityMode,
+      autoStartTier: 'balanced',
+      onTierChange: (tier) => {
+        currentTier = tier;
+        applyEnvironmentIntensity();
+        const rtSize = TIER_RT_SIZE[tier];
+        screenRt.setSize(rtSize, rtSize);
+        screenDirty = true;
+        updateSize();
+        propsRef.current.onActiveTierChange?.(tier);
+        loop.requestFrame();
+      },
+    });
+    currentTier = governor.getTier();
+    applyEnvironmentIntensity();
+    propsRef.current.onActiveTierChange?.(currentTier);
+    setQualityModeRef.current = (mode) => governor.setMode(mode);
+
+    const syncSceneFromProps = () => {
+      const p = propsRef.current;
+      const xSign = p.mirrorOpticalX ? -1 : 1;
+
+      // 1. Update lens geometry & markers if focal length or lens X changed
+      if (Math.abs(p.focalLengthCm - lastLensF) > 1e-4) {
+        rig.updateLensGeometry(p.focalLengthCm, DEFAULT_LENS_RADIUS_CM);
+        lastLensF = p.focalLengthCm;
       }
-    }
+      const useEyeLensModel = p.labMode === 'mode-b' && p.focalLengthCm <= 2.2;
+      rig.updateFocalMarkers(
+        p.focalLengthCm,
+        p.lensXCm,
+        p.lensOffsetYCm,
+        useEyeLensModel ? EYE_N_VITREOUS : 1,
+      );
 
-    // Frosted ground-glass screen panel
-    ctx.save();
-    const focused = state.screenSharpness > 0.85;
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.16)';
-    ctx.strokeStyle = focused ? '#34d399' : '#94a3b8';
-    ctx.lineWidth = focused ? 3 : 2;
-    ctx.beginPath();
-    ctx.roundRect(screenPxX - 5 * s, axisY - screenH * 0.48, 10 * s, screenH * 0.96, 4);
-    ctx.fill();
-    ctx.stroke();
+      // 2. Position lens, source, screen, principal axis (mirrored along X when mirrorOpticalX is true,
+      //    so the swapped upper pane physically puts Source on the RIGHT and Screen on the LEFT!)
+      const stemBaseY = -10.5 + 2.8; // top of carriage post boss (-7.7)
+      rig.updateEyeLensModel(
+        useEyeLensModel,
+        p.modeBRetinaDistCm ?? p.focalLengthCm,
+        p.lensOffsetYCm,
+      );
+      rig.lensAssembly.group.position.x = p.lensXCm;
+      rig.lensAssembly.glassMesh.position.y = p.lensOffsetYCm;
+      rig.lensAssembly.rimMesh.position.y = p.lensOffsetYCm;
+      rig.lensAssembly.bossMesh.position.y = -4.55 + p.lensOffsetYCm;
+      const lensStemTopY = -4.55 + p.lensOffsetYCm - 0.35;
+      const lensStemLen = Math.max(0.4, lensStemTopY - stemBaseY);
+      rig.lensAssembly.stemMesh.scale.set(1, lensStemLen, 1);
+      rig.lensAssembly.stemMesh.position.y = stemBaseY + lensStemLen * 0.5;
+      rig.lensAssembly.stemMesh.visible = !useEyeLensModel;
+      // Fit drag hitbox tightly to the compact cutaway eyeball in eye mode (avoid intercepting nearby orbit gestures!)
+      const eyeRetinaDist = p.modeBRetinaDistCm ?? p.focalLengthCm * EYE_N_VITREOUS;
+      rig.lensAssembly.dragHitbox.scale.set(
+        useEyeLensModel ? Math.max(0.62, (eyeRetinaDist + 0.45) / 3.6) : 1,
+        useEyeLensModel ? 0.19 : 1,
+        useEyeLensModel ? 0.24 : 1,
+      );
+      rig.lensAssembly.dragHitbox.position.set(
+        useEyeLensModel ? Math.max(0.45, (eyeRetinaDist - 0.3) * 0.5) : 0,
+        p.lensOffsetYCm,
+        0,
+      );
+      rig.principalAxisLine.position.y = p.lensOffsetYCm;
 
-    // Projected image directly on screen edge (sharp when v == screenX, blurred bokeh when defocused)
-    if (state.imageType === 'real') {
-      const projTipY = toY(Math.max(-LENS_HALF_APERTURE_CM * 1.15, Math.min(LENS_HALF_APERTURE_CM * 1.15, state.screenProjectedTipYCm)));
-      const blurPx = Math.min(14, state.screenBlurRadiusCm * pxPerCm * 0.42);
-      const imgAlpha = 0.28 + 0.72 * state.screenSharpness;
-      drawCandleFlame(ctx, screenPxX, axisY, projTipY, 0.95, 0, imgAlpha, blurPx);
-    }
-    ctx.restore();
+      rig.sourceAssembly.group.position.x = p.lensXCm - xSign * p.objectDistanceCm;
+      rig.sourceAssembly.group.scale.x = xSign;
+      // Flip optical face Z alongside X (equivalent to physical 180° Y-rotation) so the F-LED reads upright
+      // and left-right correct when swapped to the right side, while keeping the rail pointer facing +Z!
+      rig.sourceAssembly.fLedGroup.scale.z = xSign;
+      rig.screenAssembly.group.position.x = p.lensXCm + xSign * p.screenDistanceCm;
+      rig.screenAssembly.group.scale.x = xSign;
+      rig.screenAssembly.frameGroup.scale.z = xSign;
+      rig.screenAssembly.frameGroup.position.y = p.screenOffsetYCm;
+      const screenStemTopY = -8.5 + p.screenOffsetYCm;
+      const screenStemLen = Math.max(0.3, screenStemTopY - stemBaseY);
+      rig.screenAssembly.stemMesh.scale.set(1, screenStemLen, 1);
+      rig.screenAssembly.stemMesh.position.y = stemBaseY + screenStemLen * 0.5;
+      rig.screenAssembly.stemMesh.visible = screenStemTopY > stemBaseY + 0.1;
 
-    // 11. Top-left live status badge + Top-right frosted screen front-view inset
-    ctx.save();
-    const hudX = 26 * s;
-    const hudY = 20 * s;
-    const hudW = 486 * s;
-    const hudH = 96 * s;
-    drawHudCard(ctx, { x: hudX, y: hudY, width: hudW, height: hudH });
+      const isModeB = p.labMode === 'mode-b';
+      const isModeC = p.labMode === 'mode-c';
+      const isModeD = p.labMode === 'mode-d';
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = canvasFont(Math.round(22 * s), 800);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(state.regimeLabel, hudX + 18 * s, hudY + 14 * s);
+      // Mode C (Eye & Glasses) and Mode D (Thick-Lens Aberration Lab) are decoupled from bench
+      rig.root.visible = !isModeC && !isModeD;
+      thickLensRig.root.visible = isModeD;
+      if (isModeD) {
+        thickLensRig.update({
+          aberrationPreset: p.aberrationPreset,
+          materialId: p.thickLensMaterial,
+          curvatureRadiusCm: p.thickLensRadiusCm,
+          stopSide: p.thickLensStopSide,
+        });
+        eyeRig.update(false, p.eyeFocalLengthCm, p.eyeAxialElongationCm, p.eyeGlassesEnabled, p.eyeGlassesFocalCm, p.eyeObjectAtInfinity, p.eyeObjectDistCm, Boolean(p.eyeShowLabels));
+        eyeViewingRig.update({
+          enabled: false,
+          sourceKind: p.eyeViewSourceKind ?? 'f-led',
+          lensFocalLengthCm: p.eyeViewLensF ?? 10,
+          objectDistanceCm: p.eyeViewObjU ?? 20,
+          eyeXCm: p.eyeViewEyeX ?? 10,
+          glassesEnabled: Boolean(p.eyeViewGlassesEnabled),
+          glassesFocalCm: p.eyeViewGlassesFocalCm ?? -16.7,
+          showLabels: Boolean(p.eyeShowLabels),
+        });
+        modeBRig.update(false, p.modeBObject, p.focalLengthCm, p.objectDistanceCm, p.lensXCm, p.lensOffsetYCm);
+        return;
+      }
 
-    const outsideBench = state.imageDistanceCm !== null
-      && (state.imageDistanceCm > BENCH_MAX_X || state.imageDistanceCm < BENCH_MIN_X);
-    const vStr = state.imageDistanceCm === null ? '∞' : `${Math.abs(state.imageDistanceCm).toFixed(1)} cm${outsideBench ? '（像超出台面）' : ''}`;
-    const magStr = state.magnification === null ? '—' : `${state.magnification.toFixed(2)}×`;
-    ctx.fillStyle = '#93c5fd';
-    ctx.font = canvasFont(Math.round(16.5 * s), 600);
-    ctx.fillText(
-      `f = ${state.focalLengthCm} cm · u = ${state.objectDistanceCm.toFixed(1)} cm · v = ${vStr} · 放大率 ${magStr}`,
-      hudX + 18 * s,
-      hudY + 46 * s,
-    );
-    ctx.fillStyle = '#fbbf24';
-    ctx.font = canvasFont(Math.round(15 * s), 600);
-    ctx.fillText(`典型应用：${state.applicationLabel}`, hudX + 18 * s, hudY + 70 * s);
+      const isEyeViewLens = isModeC && p.eyeSubMode === 'view-lens';
+      eyeRig.update(
+        isModeC && !isEyeViewLens,
+        p.eyeFocalLengthCm,
+        p.eyeAxialElongationCm,
+        p.eyeGlassesEnabled,
+        p.eyeGlassesFocalCm,
+        p.eyeObjectAtInfinity,
+        p.eyeObjectDistCm,
+        Boolean(p.eyeShowLabels),
+      );
+      eyeViewingRig.update({
+        enabled: isEyeViewLens,
+        sourceKind: p.eyeViewSourceKind ?? 'f-led',
+        lensFocalLengthCm: p.eyeViewLensF ?? 10,
+        objectDistanceCm: p.eyeViewObjU ?? 20,
+        eyeXCm: p.eyeViewEyeX ?? 10,
+        glassesEnabled: Boolean(p.eyeViewGlassesEnabled),
+        glassesFocalCm: p.eyeViewGlassesFocalCm ?? -16.7,
+        showLabels: Boolean(p.eyeShowLabels),
+      });
+      if (isModeC) {
+        modeBRig.update(false, p.modeBObject, p.focalLengthCm, p.objectDistanceCm, p.lensXCm, p.lensOffsetYCm);
+        return;
+      }
 
-    // Top-right Screen Front-View Inset (shows students live frosted-glass focus clarity!)
-    const insetW = 196 * s;
-    const insetH = 148 * s;
-    const insetX = cssW - insetW - 26 * s;
-    const insetY = 20 * s;
-    drawHudCard(ctx, {
-      x: insetX,
-      y: insetY,
-      width: insetW,
-      height: insetH,
-      fill: 'rgba(9, 19, 36, 0.90)',
-      stroke: focused ? '#34d399' : 'rgba(148, 163, 184, 0.45)',
-      lineWidth: focused ? 2.2 : 1.5,
+      // In Mode B, hide Mode A plane source/screen/occluder/rays and show 3D conjugate object & image.
+      // For infinite collimated parallel light, hide the physical source object so parallel rays stream cleanly from far off-screen left!
+      rig.sourceAssembly.group.visible = !isModeB && !p.collimatedParallel;
+      rig.screenAssembly.group.visible = !isModeB && !p.screenRemoved;
+      rig.raysGroup.visible = !isModeB;
+      rig.coneGroup.visible = !isModeB;
+      rig.virtualImageGroup.visible = false;
+      rig.imagePointMarker.visible = false;
+
+      modeBRig.update(
+        isModeB,
+        p.modeBObject,
+        p.focalLengthCm,
+        p.objectDistanceCm,
+        p.lensXCm,
+        p.lensOffsetYCm,
+        p.modeBNezhaPose ?? 'stance',
+        Boolean(p.modeBNezhaPlaying),
+      );
+
+      if (isModeB) {
+        rig.occluderAssembly.group.visible = false;
+        rig.reversibilityGhostGroup.visible = false;
+        rig.blindZoneGroup.visible = false;
+        return;
+      }
+
+      // 3. Toggle source sub-models & vertical alignment ("above-axis" vs "center-axis" + vertical drag offset)
+      const fLedOffsetY = (p.fLedAlign === 'center-axis' ? -1.775 : 0) + p.sourceOffsetYCm;
+      rig.sourceAssembly.fLedGroup.visible = p.sourceKind === 'f-led';
+      rig.sourceAssembly.fLedGroup.position.y = fLedOffsetY;
+      rig.sourceAssembly.candleGroup.visible = p.sourceKind === 'candle';
+      rig.sourceAssembly.uniformDiskGroup.visible = p.sourceKind === 'uniform-disk';
+      rig.sourceAssembly.uniformDiskGroup.position.y = p.sourceOffsetYCm;
+
+      // Dynamically terminate source vertical rod cleanly underneath the active source (zero clipping!)
+      const stemTopY =
+        p.sourceKind === 'f-led'
+          ? -1.48 + fLedOffsetY
+          : p.sourceKind === 'candle'
+            ? p.candleBaseYCm - 0.15
+            : -p.sourceDiameterCm * 0.5 + p.sourceOffsetYCm;
+      const stemLen = Math.max(0.4, stemTopY - stemBaseY);
+      rig.sourceAssembly.stemMesh.scale.set(1, stemLen, 1);
+      rig.sourceAssembly.stemMesh.position.y = stemBaseY + stemLen * 0.5;
+      rig.sourceAssembly.stemMesh.visible = stemTopY > stemBaseY + 0.1;
+
+      if (p.sourceKind === 'candle') {
+        const waxH = Math.max(0.8, p.waxHeightCm);
+        rig.sourceAssembly.candleSaucerMesh.position.set(0, p.candleBaseYCm - 0.15, 0);
+        rig.sourceAssembly.candleWaxMesh.scale.set(1, waxH, 1);
+        rig.sourceAssembly.candleWaxMesh.position.set(0, p.candleBaseYCm + waxH * 0.5, 0);
+        rig.sourceAssembly.candleWickMesh.position.set(0, p.candleBaseYCm + waxH + 0.14, 0);
+        rig.sourceAssembly.candleFlameGroup.position.set(0, p.candleBaseYCm + waxH, 0);
+      } else if (p.sourceKind === 'uniform-disk') {
+        const scale = (p.sourceDiameterCm * 0.5) / 6.0;
+        rig.sourceAssembly.uniformDiskGroup.scale.set(1, scale, scale);
+      }
+
+      // 4. Screen material (black matte high-contrast vs white matte vs translucent frosted glass)
+      const isFrosted = p.screenMaterial === 'frosted-glass';
+      const isBlackScreen = p.screenMaterial === 'black-matte';
+      rig.screenAssembly.rearFace.visible = isFrosted;
+      rig.screenAssembly.backPlate.visible = !isFrosted;
+      const frontMat = rig.screenAssembly.frontFace.material as MeshBasicMaterial;
+      if (frontMat.transparent !== isFrosted || frontMat.depthWrite !== !isFrosted) {
+        frontMat.transparent = isFrosted;
+        frontMat.depthWrite = !isFrosted;
+        frontMat.needsUpdate = true;
+      }
+      const backMat = rig.screenAssembly.backPlate.material;
+      if (!Array.isArray(backMat) && 'color' in backMat && backMat.color) {
+        (backMat.color as { setHex: (h: number) => void }).setHex(isBlackScreen ? 0x111827 : 0xe2e8f0);
+      }
+
+      // 5. Occluder visibility, horizontal & vertical positioning
+      const hasOcc = p.occluderMode !== 0;
+      rig.occluderAssembly.group.visible = hasOcc;
+      rig.occluderAssembly.halfCardGroup.visible = p.occluderMode === 1;
+      rig.occluderAssembly.oneShapeGroup.visible = p.occluderMode === 2;
+      // Keep occluder between source and screen when detached from lens
+      const clampedOccX =
+        p.occluderMode === 2
+          ? Math.max(
+              p.collimatedParallel ? BENCH_MIN_X_CM + 2 : -p.objectDistanceCm + 1.5,
+              Math.min(p.screenDistanceCm - 1.5, p.occluderXCm),
+            )
+          : p.occluderMode === 1
+            ? Math.max(-p.objectDistanceCm + 1.5, Math.min(0, p.occluderXCm))
+            : p.occluderXCm;
+      rig.occluderAssembly.group.position.x = p.lensXCm + xSign * clampedOccX;
+      rig.occluderAssembly.group.scale.x = xSign;
+      rig.occluderAssembly.oneShapeGroup.scale.z = xSign;
+      rig.occluderAssembly.halfCardGroup.position.y = p.lensOffsetYCm + p.occluderOffsetYCm;
+      rig.occluderAssembly.oneShapeGroup.position.y = p.occluderOffsetYCm;
+      if (p.occluderMode === 2) {
+        rig.occluderAssembly.carriageGroup.visible = true;
+        const occStemTopY = -4.6 + p.occluderOffsetYCm;
+        const occStemLen = Math.max(0.4, occStemTopY - stemBaseY);
+        rig.occluderAssembly.stemMesh.visible = occStemTopY > stemBaseY + 0.1;
+        rig.occluderAssembly.stemMesh.scale.set(1, occStemLen, 1);
+        rig.occluderAssembly.stemMesh.position.y = stemBaseY + occStemLen * 0.5;
+      } else if (p.occluderMode === 1) {
+        // Handheld floating opaque card: NO rail carriage or stem, free vertical & horizontal drag
+        if (clampedOccX < -0.5) {
+          rig.occluderAssembly.halfCardGroup.position.x = 0;
+        } else {
+          // Held cleanly just in front of lens glass (zero penetration)
+          const sag = Math.min(DEFAULT_LENS_RADIUS_CM * 0.42, Math.max(0.32, (DEFAULT_LENS_RADIUS_CM * DEFAULT_LENS_RADIUS_CM) / (1.85 * p.focalLengthCm)));
+          rig.occluderAssembly.halfCardGroup.position.x = -(0.16 + sag + 0.28);
+        }
+        rig.occluderAssembly.carriageGroup.visible = false;
+        rig.occluderAssembly.stemMesh.visible = false;
+        rig.occluderAssembly.dragHitbox.position.y = p.lensOffsetYCm + p.occluderOffsetYCm + HALF_CARD_HEIGHT_CM * 0.5;
+      } else {
+        rig.occluderAssembly.carriageGroup.visible = false;
+        rig.occluderAssembly.stemMesh.visible = false;
+        rig.occluderAssembly.dragHitbox.position.y = 0;
+      }
+
+      // 6. Compute paraxial solution for rays, cone, and virtual image ghost
+      const candleEval = evaluateCandleBurnDown({
+        focalLengthCm: p.focalLengthCm,
+        objectDistanceCm: p.objectDistanceCm,
+        candleBaseYCm: p.candleBaseYCm,
+        waxHeightCm: p.waxHeightCm,
+        flameHeightCm: CANDLE_FLAME_HEIGHT_CM,
+        lensOffsetYCm: p.lensOffsetYCm,
+        screenOffsetYCm: p.screenOffsetYCm,
+      });
+      // For uniform-disk backlight, trace reference rays from its center (sourceOffsetYCm), not F-LED top!
+      const tipY =
+        p.sourceKind === 'candle'
+          ? candleEval.flameTopYCm
+          : p.sourceKind === 'uniform-disk'
+            ? p.sourceOffsetYCm
+            : 3.35 + fLedOffsetY;
+
+      const sol = solveThinLensParaxial(p.focalLengthCm, p.objectDistanceCm, p.lensOffsetYCm);
+      // Exact geometric blind-zone clipping for the opaque half-card (occluderMode === 1):
+      // rays from object point y_obj passing below the card's bottom edge (cutLineY) must satisfy
+      // (1 - tOcc) * y_obj + tOcc * (lensOffsetY - R) < cutLineY  =>  y_obj < yCritLow.
+      // Points with y_obj >= yCritLow (and <= yCritHigh) lie inside the dark blind zone and form NO image!
+      const srcMinY =
+        p.sourceKind === 'candle'
+          ? p.candleBaseYCm + p.waxHeightCm
+          : p.sourceKind === 'f-led'
+            ? 0.2 + fLedOffsetY
+            : p.sourceOffsetYCm - p.sourceDiameterCm * 0.5;
+      const srcMaxY =
+        p.sourceKind === 'candle'
+          ? p.candleBaseYCm + p.waxHeightCm + CANDLE_FLAME_HEIGHT_CM
+          : p.sourceKind === 'f-led'
+            ? 3.35 + fLedOffsetY
+            : p.sourceOffsetYCm + p.sourceDiameterCm * 0.5;
+      let isFullyOccluded = false;
+      let clipActive = false;
+      let clipNormalY = 1;
+      let clipConstant = 0;
+      if (
+        p.occluderMode === 1 &&
+        !p.collimatedParallel &&
+        clampedOccX < -0.05 &&
+        p.objectDistanceCm > 0.1 &&
+        sol.signedMagnification !== null
+      ) {
+        const m = sol.signedMagnification;
+        const tOcc = Math.max(0, Math.min(1, (clampedOccX + p.objectDistanceCm) / p.objectDistanceCm));
+        const oneMinusT = Math.max(1e-4, 1 - tOcc);
+        const cutLineY = p.lensOffsetYCm + p.occluderOffsetYCm;
+        const yCardTop = cutLineY + HALF_CARD_HEIGHT_CM;
+        const yCritLow = (cutLineY - tOcc * (p.lensOffsetYCm - DEFAULT_LENS_RADIUS_CM)) / oneMinusT;
+        const yCritHigh = (yCardTop - tOcc * (p.lensOffsetYCm + DEFAULT_LENS_RADIUS_CM)) / oneMinusT;
+        const lowBlocked = yCritLow <= srcMinY + 1e-3;
+        const highBlocked = yCritHigh >= srcMaxY - 1e-3;
+
+        if (lowBlocked && highBlocked) {
+          isFullyOccluded = true;
+        } else if (!lowBlocked && yCritLow < srcMaxY - 1e-3) {
+          // Only source points with y_obj <= yCritLow can reach the lens below the card edge.
+          const yImgCrit = p.lensOffsetYCm + m * (yCritLow - p.lensOffsetYCm);
+          clipActive = true;
+          clipNormalY = m < 0 ? 1 : -1;
+          clipConstant = m < 0 ? -yImgCrit : yImgCrit;
+        } else if (lowBlocked && !highBlocked && yCritHigh > srcMinY + 1e-3) {
+          // Only source points with y_obj >= yCritHigh can reach the lens above the card top edge.
+          const yImgCrit = p.lensOffsetYCm + m * (yCritHigh - p.lensOffsetYCm);
+          clipActive = true;
+          clipNormalY = m < 0 ? -1 : 1;
+          clipConstant = m < 0 ? yImgCrit : -yImgCrit;
+        }
+      }
+      setSpatialClipPlane(clipActive, clipNormalY, clipConstant);
+      // Lens-plane regime = the complement of the blind-zone clip condition above (mode 1) or an exactly centred
+      // "1"-plate (mode 2, same 0.01 cm tolerance as the screen shader). There the occluder removes aperture, not
+      // image parts: the image stays complete and the screen texture dims with the open fraction.
+      const occAtLensPlane =
+        p.occluderMode === 1
+          ? !p.collimatedParallel && clampedOccX >= -0.05
+          : p.occluderMode === 2 && Math.abs(clampedOccX) <= 0.01;
+      const canShowSpatial =
+        p.showSpatialImage !== false &&
+        !p.collimatedParallel &&
+        !isFullyOccluded &&
+        (p.sourceKind === 'f-led' || p.sourceKind === 'candle') &&
+        sol.imageDistanceCm !== null &&
+        sol.signedMagnification !== null &&
+        Math.abs(sol.imageDistanceCm) <= 65;
+
+      if (canShowSpatial) {
+        const m = sol.signedMagnification!;
+        const isVirtual = sol.imageType === 'virtual';
+        rig.spatialImage.group.visible = true;
+        rig.spatialImage.fLedGroup.visible = p.sourceKind === 'f-led';
+        rig.spatialImage.candleGroup.visible = p.sourceKind === 'candle';
+        rig.spatialImage.setVirtualStyle(isVirtual);
+        // The overlay sits on top of the screen texture (显示像 defaults to on), so it must follow the same
+        // exposure response or it hides exactly the dimming the class is meant to see.
+        rig.spatialImage.setOcclusionDim(
+          occAtLensPlane
+            ? apertureExposureResponse(
+                computeLensPlaneOpenFraction(
+                  DEFAULT_LENS_RADIUS_CM,
+                  p.occluderMode === 1
+                    ? { kind: 'half-lens-top', xCm: clampedOccX, cutEdgeYCm: p.occluderOffsetYCm }
+                    : { kind: 'one-shape', xCm: clampedOccX, centerYCm: p.occluderOffsetYCm },
+                  p.lensOffsetYCm,
+                ),
+              )
+            : 1,
+        );
+
+        if (p.sourceKind === 'f-led') {
+          rig.spatialImage.group.position.set(
+            p.lensXCm + xSign * sol.imageDistanceCm!,
+            p.lensOffsetYCm + m * (fLedOffsetY - p.lensOffsetYCm),
+            0,
+          );
+          rig.spatialImage.group.scale.set(xSign, m, xSign * m);
+        } else {
+          const waxH = Math.max(0.8, p.waxHeightCm);
+          rig.spatialImage.candleSaucerMesh.position.set(0, p.candleBaseYCm - 0.15, 0);
+          rig.spatialImage.candleWaxMesh.scale.set(1, waxH, 1);
+          rig.spatialImage.candleWaxMesh.position.set(0, p.candleBaseYCm + waxH * 0.5, 0);
+          rig.spatialImage.candleWickMesh.position.set(0, p.candleBaseYCm + waxH + 0.14, 0);
+          rig.spatialImage.candleFlameGroup.position.set(0, p.candleBaseYCm + waxH, 0);
+          const thicknessScale = Math.min(2.6, Math.max(0.25, Math.abs(m)));
+          rig.spatialImage.group.position.set(
+            p.lensXCm + xSign * sol.imageDistanceCm!,
+            p.lensOffsetYCm * (1 - m),
+            0,
+          );
+          rig.spatialImage.group.scale.set(xSign * thicknessScale, m, m);
+        }
+      } else {
+        rig.spatialImage.group.visible = false;
+      }
+
+      // Pinpoint image intersection marker removed to keep the optical bench visually clean
+      rig.imagePointMarker.visible = false;
+
+      // Reversibility ghost
+      if (p.reversibilityGhostXCm !== null) {
+        rig.reversibilityGhostGroup.visible = true;
+        rig.reversibilityGhostGroup.position.set(p.lensXCm + xSign * p.reversibilityGhostXCm, p.lensOffsetYCm, 0);
+      } else {
+        rig.reversibilityGhostGroup.visible = false;
+      }
+
+      // Principal rays & light cone (shifted to lensXCm, mirrored along X when mirrorOpticalX is true)
+      rig.raysGroup.position.x = p.lensXCm;
+      rig.raysGroup.scale.x = xSign;
+      rig.coneGroup.position.x = p.lensXCm;
+      rig.coneGroup.scale.x = xSign;
+      rig.blindZoneGroup.position.x = p.lensXCm;
+      rig.blindZoneGroup.scale.x = xSign;
+      rig.updateOcclusionBlindZone({
+        occluderMode: p.occluderMode,
+        occluderXCm: clampedOccX,
+        occluderOffsetYCm: p.occluderOffsetYCm,
+        lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
+        lensOffsetYCm: p.lensOffsetYCm,
+        visible: p.showBlindZone !== false && !p.collimatedParallel,
+      });
+      const showRays = p.rayDisplayLevel === 1 || p.rayDisplayLevel === 2 || p.rayDisplayLevel === 4;
+      const isLeftOneOccluder =
+        p.occluderMode === 2 && !p.collimatedParallel && clampedOccX < -0.5 && clampedOccX > -p.objectDistanceCm + 0.5;
+      const showCone = (p.rayDisplayLevel === 3 || p.rayDisplayLevel === 4) && !isLeftOneOccluder;
+      const effectiveScreenX = p.screenRemoved ? BENCH_MAX_X_CM : p.screenDistanceCm;
+      if (p.collimatedParallel) {
+        rig.updateCollimatedRays(
+          p.objectDistanceCm,
+          DEFAULT_LENS_RADIUS_CM,
+          p.lensOffsetYCm,
+          p.focalLengthCm,
+          effectiveScreenX,
+          p.occluderMode,
+          clampedOccX,
+          p.occluderOffsetYCm,
+          p.rayDisplayLevel,
+        );
+        rig.updateCollimatedBeam(
+          DEFAULT_LENS_RADIUS_CM,
+          p.lensOffsetYCm,
+          p.focalLengthCm,
+          effectiveScreenX,
+          showCone,
+        );
+      } else if (isLeftOneOccluder) {
+        // Physically exact grazing-edge equivalent point B imaging rays (王耀强论文原理):
+        // Uses valid special rays emitted by the actual source, falling back to real non-special rays when needed!
+        const srcMinY =
+          p.sourceKind === 'uniform-disk'
+            ? p.sourceOffsetYCm - p.sourceDiameterCm * 0.5
+            : p.sourceKind === 'candle'
+              ? p.candleBaseYCm + p.waxHeightCm
+              : 0.2 + fLedOffsetY;
+        const srcMaxY =
+          p.sourceKind === 'uniform-disk'
+            ? p.sourceOffsetYCm + p.sourceDiameterCm * 0.5
+            : p.sourceKind === 'candle'
+              ? p.candleBaseYCm + p.waxHeightCm + CANDLE_FLAME_HEIGHT_CM
+              : 3.35 + fLedOffsetY;
+        rig.updateOccluderEdgeRays({
+          objectDistanceCm: p.objectDistanceCm,
+          srcMinYCm: srcMinY,
+          srcMaxYCm: srcMaxY,
+          occluderXCm: clampedOccX,
+          edgeYCm: p.occluderOffsetYCm + 2.02,
+          lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
+          lensOffsetYCm: p.lensOffsetYCm,
+          focalLengthCm: p.focalLengthCm,
+          screenXCm: effectiveScreenX,
+          maxRays: p.rayDisplayLevel === 1 ? 2 : 3,
+          visible: showRays || p.rayDisplayLevel === 3,
+        });
+        rig.updateLightCone(
+          p.objectDistanceCm,
+          tipY,
+          DEFAULT_LENS_RADIUS_CM,
+          p.lensOffsetYCm,
+          p.focalLengthCm,
+          effectiveScreenX,
+          false,
+        );
+      } else {
+        // Strictly clip principal rays to the physical glass lens aperture (DEFAULT_LENS_RADIUS_CM)
+        // so rays NEVER bend in empty air outside the lens rim!
+        const allRays = computeThreePrincipalRays3D(
+          p.focalLengthCm,
+          p.objectDistanceCm,
+          tipY,
+          p.lensOffsetYCm,
+          BENCH_MIN_X_CM - p.lensXCm,
+          BENCH_MAX_X_CM - p.lensXCm,
+          DEFAULT_LENS_RADIUS_CM,
+        );
+        const visibleRays = p.rayDisplayLevel === 1 ? allRays.slice(0, 2) : allRays;
+        rig.updatePrincipalRays(
+          // A ray absorbed by an opaque card never refracts: stop it on the card (same occluder geometry
+          // as the screen shader and the 3D apparatus).
+          clipPrincipalRaysAtOccluder(visibleRays, {
+            occluderMode: p.occluderMode,
+            occluderXCm: clampedOccX,
+            occluderOffsetYCm: p.occluderOffsetYCm,
+            lensOffsetYCm: p.lensOffsetYCm,
+          }),
+          effectiveScreenX,
+          isFrosted,
+          showRays,
+          p.screenOffsetYCm,
+        );
+        rig.updateLightCone(
+          p.objectDistanceCm,
+          tipY,
+          DEFAULT_LENS_RADIUS_CM,
+          p.lensOffsetYCm,
+          p.focalLengthCm,
+          effectiveScreenX,
+          showCone,
+          p.occluderMode,
+          clampedOccX,
+          p.occluderOffsetYCm,
+        );
+      }
+
+      // Update GPU shader uniforms
+      const sampleCount = TIER_SAMPLE_COUNT[currentTier];
+      screenMat.uniforms.uFocalLength!.value = p.focalLengthCm;
+      screenMat.uniforms.uObjectDistance!.value = p.objectDistanceCm;
+      screenMat.uniforms.uScreenX!.value = p.screenDistanceCm;
+      screenMat.uniforms.uScreenOffsetY!.value = p.screenOffsetYCm;
+      screenMat.uniforms.uLensRadius!.value = DEFAULT_LENS_RADIUS_CM;
+      screenMat.uniforms.uLensOffsetY!.value = p.lensOffsetYCm;
+      screenMat.uniforms.uSourceKind!.value =
+        p.sourceKind === 'f-led' ? 0 : p.sourceKind === 'candle' ? 1 : 2;
+      screenMat.uniforms.uSourceRadius!.value = p.sourceDiameterCm * 0.5;
+      screenMat.uniforms.uSourceOffsetY!.value =
+        p.sourceKind === 'f-led'
+          ? fLedOffsetY
+          : p.sourceKind === 'uniform-disk'
+            ? p.sourceOffsetYCm
+            : 0;
+      screenMat.uniforms.uCollimated!.value = p.collimatedParallel ? 1 : 0;
+      screenMat.uniforms.uOccluderMode!.value = p.occluderMode;
+      screenMat.uniforms.uOccluderX!.value = clampedOccX;
+      screenMat.uniforms.uOccluderOffsetY!.value = p.occluderOffsetYCm;
+      screenMat.uniforms.uSamples!.value = sampleCount;
+      screenMat.uniforms.uIsFrosted!.value = isFrosted ? 1 : 0;
+      screenMat.uniforms.uIsBlackScreen!.value = isBlackScreen ? 1 : 0;
+      screenMat.uniforms.uLod!.value = computeGpuSourceLod(
+        p.objectDistanceCm,
+        p.focalLengthCm,
+        p.screenDistanceCm,
+        DEFAULT_LENS_RADIUS_CM,
+        sampleCount,
+      );
+      screenMat.uniforms.uSourceTex!.value = p.sourceKind === 'candle' ? candleTex : fLedTex;
+      screenDirty = true;
+    };
+
+    syncSceneRef.current = syncSceneFromProps;
+
+    let isApplyingExternalPose = false;
+    const applyCameraPoseRef = (pos: [number, number, number], target: [number, number, number]) => {
+      isApplyingExternalPose = true;
+      camera.position.set(pos[0], pos[1], pos[2]);
+      controls.target.set(target[0], target[1], target[2]);
+      controls.update();
+      isApplyingExternalPose = false;
+      loop.requestFrame();
+    };
+
+    applyCameraPresetRef.current = (preset: ConvexLensCameraPreset) => {
+      const p = propsRef.current;
+      const cfg = CAMERA_PRESETS[preset];
+      const targetFov = preset === 'eye-lab' ? 14 : p.isSplitPane ? 34 : 35;
+      if (Math.abs(camera.fov - targetFov) > 0.1) {
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+      }
+      controls.maxDistance = preset === 'eye-lab' ? 220 : 145;
+      const screenAbsX = p.lensXCm + (p.mirrorOpticalX ? -1 : 1) * p.screenDistanceCm;
+      isApplyingExternalPose = true;
+      if (preset === 'screen-front') {
+        camera.position.set(screenAbsX - 24, 3 + p.screenOffsetYCm, 18);
+        controls.target.set(screenAbsX, p.screenOffsetYCm, 0);
+      } else if (preset === 'screen-rear') {
+        camera.position.set(screenAbsX + 26, 3 + p.screenOffsetYCm, 16);
+        controls.target.set(screenAbsX, p.screenOffsetYCm, 0);
+      } else if (preset === 'mode-b-eye') {
+        camera.position.set(p.lensXCm + 2.8, p.lensOffsetYCm + 1.0, 13.8);
+        controls.target.set(p.lensXCm + 1.0, p.lensOffsetYCm, 0);
+      } else if (p.isSplitPane && (preset === 'side-2d' || preset === 'studio')) {
+        // Fit full optical bench (-50..+55 cm) cleanly in the upper-middle of each half-height split pane
+        // with generous bottom clearance above the bottom-left pills & bottom-right watermark!
+        const zPull = preset === 'side-2d' ? 84 : 88;
+        camera.position.set(0, preset === 'side-2d' ? -1.5 : 3.0, zPull);
+        controls.target.set(0, -5.5, 0);
+      } else {
+        camera.position.set(...cfg.pos);
+        controls.target.set(...cfg.target);
+      }
+      controls.update();
+      isApplyingExternalPose = false;
+      loop.requestFrame();
+    };
+
+    // 3D Direct Raycast Dragging with automatic horizontal/vertical axis lock so horizontal sliding never drifts Y!
+    const raycaster = new Raycaster();
+    const pointerNdc = new Vector2();
+    const dragPlane = new Plane(new Vector3(0, 0, 1), 0);
+    const dragHitPoint = new Vector3();
+    let activeDrag: 'source' | 'lens' | 'screen' | 'occluder' | 'eye-view-eye' | null = null;
+    let activePointerId: number | null = null;
+    let dragAxis: 'none' | 'x' | 'y' = 'none';
+    let dragStartHitX = 0;
+    let dragStartHitY = 0;
+    let dragStartValX = 0;
+    let dragStartValY = 0;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+
+    const getPointerNdc = (ev: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointerNdc.x = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+      pointerNdc.y = -((ev.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    };
+
+    const getDraggableTargets = () => {
+      const mode = propsRef.current.labMode;
+      if (mode === 'mode-b') {
+        return [rig.sourceAssembly.dragHitbox, rig.lensAssembly.dragHitbox];
+      }
+      if (mode === 'mode-a') {
+        return [
+          ...(rig.occluderAssembly.group.visible ? [rig.occluderAssembly.dragHitbox] : []),
+          ...(!propsRef.current.collimatedParallel ? [rig.sourceAssembly.dragHitbox] : []),
+          rig.lensAssembly.dragHitbox,
+          ...(!propsRef.current.screenRemoved ? [rig.screenAssembly.dragHitbox] : []),
+        ];
+      }
+      if (mode === 'mode-c' && propsRef.current.eyeSubMode === 'view-lens') {
+        return [eyeViewingRig.eyeDragHitbox];
+      }
+      return [];
+    };
+
+    const computeClampedOccX = (p: ConvexLensCanvasProps): number => {
+      if (p.occluderMode === 2) {
+        return Math.max(
+          p.collimatedParallel ? BENCH_MIN_X_CM + 2 : -p.objectDistanceCm + 1.5,
+          Math.min(p.screenDistanceCm - 1.5, p.occluderXCm),
+        );
+      }
+      if (p.occluderMode === 1) {
+        return Math.max(-p.objectDistanceCm + 1.5, Math.min(0, p.occluderXCm));
+      }
+      return p.occluderXCm;
+    };
+
+    const onDragStart = (ev: Event) => {
+      ev.preventDefault();
+    };
+
+    const onPointerDown = (ev: PointerEvent) => {
+      if (ev.button !== 0 || !ev.isPrimary || activePointerId !== null) return;
+      window.getSelection()?.removeAllRanges();
+      const targets = getDraggableTargets();
+      if (targets.length === 0) return;
+      getPointerNdc(ev);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(targets, false);
+      if (hits.length === 0) return;
+      // Abort drag cleanly if camera ray is nearly parallel to z=0 plane (prevents stale-offset teleport)
+      if (!raycaster.ray.intersectPlane(dragPlane, dragHitPoint)) return;
+      if (!Number.isFinite(dragHitPoint.x) || !Number.isFinite(dragHitPoint.y)) return;
+
+      const kind = hits[0]!.object.userData.dragTarget as 'source' | 'lens' | 'screen' | 'occluder' | 'eye-view-eye';
+      ev.stopImmediatePropagation();
+      activeDrag = kind;
+      activePointerId = ev.pointerId;
+      dragAxis = kind === 'eye-view-eye' ? 'x' : 'none';
+      controls.enabled = false;
+      try {
+        canvas.setPointerCapture(ev.pointerId);
+      } catch {
+        // Ignore NotFoundError on synthetic/interrupted pointer streams
+      }
+      canvas.style.cursor = 'grabbing';
+
+      const p = propsRef.current;
+      const xSign = p.mirrorOpticalX ? -1 : 1;
+      const curX =
+        kind === 'eye-view-eye'
+          ? (p.eyeViewEyeX ?? 10)
+          : kind === 'source'
+            ? p.lensXCm - xSign * p.objectDistanceCm
+            : kind === 'lens'
+              ? p.lensXCm
+              : kind === 'screen'
+                ? p.lensXCm + xSign * p.screenDistanceCm
+                : p.lensXCm + xSign * computeClampedOccX(p);
+      const curY =
+        kind === 'eye-view-eye'
+          ? 0
+          : kind === 'source'
+            ? p.sourceKind === 'candle'
+              ? p.candleBaseYCm
+              : p.sourceOffsetYCm
+            : kind === 'lens'
+              ? p.lensOffsetYCm
+              : kind === 'screen'
+                ? p.screenOffsetYCm
+                : p.occluderOffsetYCm;
+      dragStartHitX = dragHitPoint.x;
+      dragStartHitY = dragHitPoint.y;
+      dragStartValX = curX;
+      dragStartValY = curY;
+      dragOffsetX = curX - dragHitPoint.x;
+      dragOffsetY = curY - dragHitPoint.y;
+    };
+
+    const onPointerMove = (ev: PointerEvent) => {
+      if (activeDrag && activePointerId !== null && ev.pointerId !== activePointerId) return;
+      getPointerNdc(ev);
+      raycaster.setFromCamera(pointerNdc, camera);
+
+      // Provide instant hover cursor feedback ("grab") when hovering over any draggable 3D apparatus
+      if (!activeDrag) {
+        const targets = getDraggableTargets();
+        if (targets.length > 0) {
+          const hovered = raycaster.intersectObjects(targets, false).length > 0;
+          canvas.style.cursor = hovered ? 'grab' : 'default';
+        } else {
+          canvas.style.cursor = 'default';
+        }
+        return;
+      }
+
+      if (!raycaster.ray.intersectPlane(dragPlane, dragHitPoint)) return;
+      if (!Number.isFinite(dragHitPoint.x) || !Number.isFinite(dragHitPoint.y)) return;
+
+      const p = propsRef.current;
+      const dx = Math.abs(dragHitPoint.x - dragStartHitX);
+      const dy = Math.abs(dragHitPoint.y - dragStartHitY);
+      if (dragAxis === 'none') {
+        if (p.labMode === 'mode-b') {
+          // Mode B moves smoothly along the optical rail immediately with zero vertical-lock hesitation
+          dragAxis = 'x';
+        } else if (Math.hypot(dx, dy) > 0.18) {
+          // Prefer horizontal sliding unless user clearly drags vertically (>1.55x horizontal delta)
+          dragAxis = dy > dx * 1.55 ? 'y' : 'x';
+        }
+      }
+      if (dragAxis === 'none') return;
+
+      const rawX = dragAxis === 'x' ? dragHitPoint.x + dragOffsetX : dragStartValX;
+      const rawY = dragAxis === 'y' ? dragHitPoint.y + dragOffsetY : dragStartValY;
+      const xSign = p.mirrorOpticalX ? -1 : 1;
+
+      if (activeDrag === 'eye-view-eye') {
+        const nextEyeX = Math.max(3, Math.min(50, rawX));
+        p.onDragEyeViewX?.(Number(nextEyeX.toFixed(1)));
+      } else if (activeDrag === 'source') {
+        if (dragAxis === 'x') {
+          const baseMinU = p.labMode === 'mode-b' ? SPHERE_MIN_U_CM : MIN_OBJECT_DISTANCE_CM;
+          const minU = Math.max(baseMinU, p.minObjectDistanceCm ?? baseMinU);
+          const rawDist = xSign * (p.lensXCm - rawX);
+          const rawU = Math.max(minU, Math.min(MAX_OBJECT_DISTANCE_CM, rawDist));
+          const snappedU = snapOpticalDistance(rawU, p.focalLengthCm, 0.45);
+          p.onDragObjectDistance?.(Number(Math.max(minU, snappedU).toFixed(1)));
+        } else if (p.labMode === 'mode-a') {
+          if (p.sourceKind === 'candle') {
+            const nextBaseY = Math.max(-6.9, Math.min(-1.5, rawY));
+            p.onDragCandleBaseY?.(Number(nextBaseY.toFixed(1)));
+          } else {
+            const nextY = Math.max(-3.5, Math.min(3.5, rawY));
+            p.onDragSourceOffsetY?.(Number((Math.abs(nextY) < 0.18 ? 0 : nextY).toFixed(1)));
+          }
+        }
+      } else if (activeDrag === 'lens') {
+        const nextLensX =
+          dragAxis === 'x'
+            ? Number((Math.abs(Math.max(-20, Math.min(20, rawX))) < 0.25 ? 0 : Math.max(-20, Math.min(20, rawX))).toFixed(1))
+            : p.lensXCm;
+        const nextLensY =
+          dragAxis === 'y'
+            ? Number((Math.abs(Math.max(-3.0, Math.min(3.0, rawY))) < 0.18 ? 0 : Math.max(-3.0, Math.min(3.0, rawY))).toFixed(1))
+            : p.lensOffsetYCm;
+        p.onDragLensPosition?.(nextLensX, nextLensY);
+      } else if (activeDrag === 'screen') {
+        if (dragAxis === 'x') {
+          const rawDist = xSign * (rawX - p.lensXCm);
+          let clampedDist = Math.max(MIN_SCREEN_DISTANCE_CM, Math.min(MAX_SCREEN_DISTANCE_CM, rawDist));
+          const sol = solveThinLensParaxial(p.focalLengthCm, p.objectDistanceCm);
+          if (sol.imageType === 'real' && sol.imageDistanceCm !== null) {
+            if (Math.abs(clampedDist - sol.imageDistanceCm) <= 0.55) {
+              clampedDist = sol.imageDistanceCm;
+            }
+          }
+          p.onDragScreenDistance?.(Number(clampedDist.toFixed(1)));
+        } else {
+          const nextScreenY = Math.max(-3.5, Math.min(3.5, rawY));
+          p.onDragScreenOffsetY?.(Number((Math.abs(nextScreenY) < 0.18 ? 0 : nextScreenY).toFixed(1)));
+        }
+      } else if (activeDrag === 'occluder') {
+        if (dragAxis === 'x') {
+          const relX = xSign * (rawX - p.lensXCm);
+          const minOccX =
+            p.occluderMode === 2
+              ? p.collimatedParallel
+                ? BENCH_MIN_X_CM + 2
+                : -p.objectDistanceCm + 1.5
+              : -p.objectDistanceCm + 1.5;
+          const maxOccX = p.occluderMode === 2 ? p.screenDistanceCm - 1.5 : 0;
+          const clampedOcc = Math.max(minOccX, Math.min(maxOccX, relX));
+          const snappedOccX = p.occluderMode === 1 && Math.abs(clampedOcc) < 1.2 ? 0 : clampedOcc;
+          p.onDragOccluderX?.(Number(snappedOccX.toFixed(1)));
+        } else if (p.occluderMode === 1) {
+          const clampedCutY = Math.max(-6.5, Math.min(5.5, rawY));
+          p.onDragOccluderOffsetY?.(Number((Math.abs(clampedCutY) < 0.15 ? 0 : clampedCutY).toFixed(2)));
+        } else {
+          const clampedOneY = Math.max(-3.5, Math.min(3.5, rawY));
+          p.onDragOccluderOffsetY?.(Number((Math.abs(clampedOneY) < 0.18 ? 0 : clampedOneY).toFixed(1)));
+        }
+      }
+    };
+
+    const resetDragState = (pointerId?: number) => {
+      if (!activeDrag) return;
+      const pid = pointerId ?? activePointerId;
+      activeDrag = null;
+      activePointerId = null;
+      dragAxis = 'none';
+      controls.enabled = true;
+      canvas.style.cursor = 'default';
+      if (pid !== null && canvas.hasPointerCapture(pid)) {
+        try {
+          canvas.releasePointerCapture(pid);
+        } catch {
+          // Ignore already-released pointer capture
+        }
+      }
+    };
+
+    const endDrag = (ev: PointerEvent) => {
+      if (!activeDrag) return;
+      if (activePointerId !== null && ev.pointerId !== activePointerId) return;
+      resetDragState(ev.pointerId);
+    };
+
+    const onWindowBlur = () => {
+      resetDragState();
+    };
+
+    // Capture phase ensures direct 3D apparatus drag preempts OrbitControls rotation cleanly
+    canvas.addEventListener('dragstart', onDragStart);
+    canvas.addEventListener('pointerdown', onPointerDown, { capture: true });
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('lostpointercapture', endDrag);
+    window.addEventListener('blur', onWindowBlur);
+
+    let lastFrameTs = 0;
+    let wasAnimating = false;
+    const loop = createSafeFrameLoop((now) => {
+      if (document.hidden || isContextLost) {
+        lastFrameTs = 0;
+        wasAnimating = false;
+        return false;
+      }
+      const prevFrameTs = lastFrameTs;
+      // Only feed continuous animation frame intervals into QualityGovernor (never idle on-demand gaps!)
+      if (wasAnimating && prevFrameTs > 0) {
+        governor.recordFrameDuration(now - prevFrameTs);
+      }
+      lastFrameTs = now;
+
+      const p = propsRef.current;
+      let keepAnimating = false;
+
+      // Advance Nezha martial-arts choreography & real-time 3D conjugate image when playing
+      if (p.labMode === 'mode-b' && p.modeBObject === 'nezha' && p.modeBNezhaPlaying) {
+        const rawDt = prevFrameTs > 0 ? (now - prevFrameTs) / 1000 : 1 / 60;
+        const dtSec = rawDt > 0 ? Math.min(0.05, rawDt) : 1 / 60;
+        if (modeBRig.tick(dtSec)) {
+          keepAnimating = true;
+        }
+      }
+
+      // Dynamic candle flame subtle animation (strictly Mode A & non-collimated; zero idle spin in Mode B/C/D!)
+      const isModeA = !p.labMode || p.labMode === 'mode-a';
+      if (isModeA && !p.collimatedParallel && p.sourceKind === 'candle') {
+        keepAnimating = true;
+        const phase = now * 0.006;
+        rig.sourceAssembly.candleFlameGroup.rotation.x = Math.sin(phase) * 0.05;
+        rig.spatialImage.candleFlameGroup.rotation.x = Math.sin(phase) * 0.05;
+        const sig = `${p.candleBaseYCm.toFixed(2)}_${p.waxHeightCm.toFixed(2)}_${Math.floor(now / 55)}`;
+        if (now - lastCandleUpdateMs >= 55 && sig !== lastCandleSignature) {
+          lastCandleUpdateMs = now;
+          lastCandleSignature = sig;
+          const nextTex = buildLinearSourceTexture(
+            'candle',
+            p.candleBaseYCm + p.waxHeightCm,
+            CANDLE_FLAME_HEIGHT_CM,
+            phase,
+          );
+          candleTex.dispose();
+          candleTex = nextTex;
+          screenMat.uniforms.uSourceTex!.value = candleTex;
+          screenDirty = true;
+        }
+      }
+
+      if (isModeA) {
+        if (screenDirty) {
+          const prevTarget = renderer.getRenderTarget();
+          try {
+            renderer.setRenderTarget(screenRt);
+            renderer.render(screenQuadScene, screenQuadCam);
+            screenDirty = false;
+          } finally {
+            renderer.setRenderTarget(prevTarget);
+          }
+        }
+      }
+
+      controls.update();
+      // Compute whether the camera is viewing end-on along the optical axis (|dx|/dist >= 0.58)
+      // BEFORE Pass 1 so both object/image center markers and F / 2F beacons respect true 3D occlusion immediately!
+      const dxCam = camera.position.x - controls.target.x;
+      const dzCam = camera.position.z - controls.target.z;
+      const horizDist = Math.max(1e-3, Math.hypot(dxCam, dzCam));
+      const isEndOnView = Math.abs(dxCam) / horizDist >= 0.58;
+      if (p.labMode === 'mode-b') {
+        for (const g of [modeBRig.objCenterMarker, modeBRig.imgCenterMarker]) {
+          g.traverse((obj) => {
+            const m = (obj as Mesh).material as MeshBasicMaterial | undefined;
+            if (m && m.depthTest !== isEndOnView) {
+              m.depthTest = isEndOnView;
+              m.needsUpdate = true;
+            }
+          });
+        }
+      }
+      // Determine whether the viewer is looking through the convex lens from the image side
+      // while a virtual image (u < f) is active. In that view, physical reality shows ONLY the
+      // aperture-clipped magnified virtual image inside the lens rim — NOT the real object behind it!
+      const xSign = p.mirrorOpticalX ? -1 : 1;
+      const solView =
+        isModeA && !p.collimatedParallel
+          ? solveThinLensParaxial(p.focalLengthCm, p.objectDistanceCm, p.lensOffsetYCm)
+          : null;
+      const dxFromLens = camera.position.x - p.lensXCm;
+      const lensDistXZ = Math.max(1e-3, Math.hypot(dxFromLens, camera.position.z));
+      let virtualHitsAperture = false;
+      if (solView?.imageType === 'virtual' && solView.imageDistanceCm !== null) {
+        const imgX = p.lensXCm + xSign * solView.imageDistanceCm;
+        const denom = imgX - camera.position.x;
+        if (Math.abs(denom) > 1e-3) {
+          const tLens = (p.lensXCm - camera.position.x) / denom;
+          if (tLens > 0 && tLens < 1) {
+            const zAtLens = camera.position.z + tLens * (0 - camera.position.z);
+            virtualHitsAperture = Math.abs(zAtLens) < 3.1;
+          }
+        }
+      }
+      // Only activate the stencil lens portal when genuinely looking straight through the lens
+      // from the image side toward the virtual image; oblique 3D angles (e.g. rotating around the bench)
+      // must keep the 3D virtual image visible instead of clipping it completely outside the lens circle!
+      const isViewingFromImageSide =
+        dxFromLens * xSign > 2.0 &&
+        Math.abs(dxFromLens) / lensDistXZ >= 0.88 &&
+        virtualHitsAperture;
+      const useVirtualPortal = Boolean(
+        isModeA &&
+          !p.collimatedParallel &&
+          solView?.imageType === 'virtual' &&
+          solView.imageDistanceCm !== null &&
+          rig.spatialImage.group.visible &&
+          isViewingFromImageSide,
+      );
+
+      // Pass 1: Main scene (optical bench + physical glass lens transmission or virtual stencil portal)
+      if (useVirtualPortal) {
+        virtualPortalPass.render({
+          renderer,
+          scene,
+          camera,
+          rig,
+          lensXCm: p.lensXCm,
+          lensOffsetYCm: p.lensOffsetYCm,
+        });
+      } else {
+        camera.layers.enable(0);
+        camera.layers.enable(LAYER_VIRTUAL_IMAGE);
+        renderer.render(scene, camera);
+      }
+      // Pass 2: Mode B 3D conjugate image overlay sharing Pass 1 depth buffer (zero double-refraction)
+      let modeBBehindRetinaGhost = false;
+      if (p.labMode === 'mode-b') {
+        if (p.focalLengthCm <= 2.2) {
+          const solB = solveThinLensParaxial(p.focalLengthCm, p.objectDistanceCm, p.lensOffsetYCm);
+          const retinaCm = p.modeBRetinaDistCm ?? p.focalLengthCm * EYE_N_VITREOUS;
+          const vVitreous = solB.imageDistanceCm !== null ? solB.imageDistanceCm * EYE_N_VITREOUS : null;
+          modeBBehindRetinaGhost = Boolean(
+            solB.imageType === 'real' && vVitreous !== null && vVitreous > retinaCm + 0.08,
+          );
+        }
+        modeBRig.setRealImageAuxiliaryGhost(modeBBehindRetinaGhost);
+        const prevAutoClear = renderer.autoClear;
+        const prevClip = renderer.clippingPlanes;
+        try {
+          renderer.clippingPlanes = p.modeBSectionCut ? modeBSectionClipPlanes : [];
+          renderer.autoClear = false;
+          renderer.render(imageScene, camera);
+        } finally {
+          renderer.clippingPlanes = prevClip;
+          renderer.autoClear = prevAutoClear;
+        }
+      }
+      // Billboard shared F / 2F beacons in eye-viewing-lens mode so rings stay crisp from any camera angle
+      if (p.labMode === 'mode-c' && p.eyeSubMode === 'view-lens') {
+        for (const beacon of eyeViewingRig.focalBeacons) {
+          beacon.quaternion.copy(camera.quaternion);
+        }
+      }
+      // Pass 3: F / 2F optical-axis beacons (billboarded to face camera).
+      if (isModeA || p.labMode === 'mode-b') {
+        const isModeBOverlay = p.labMode === 'mode-b';
+        const useDepthTest = !isModeBOverlay;
+        const showAxisBeacons = p.focalLengthCm > 2.2;
+        const sourceAbsX = p.lensXCm - xSign * p.objectDistanceCm;
+        const screenAbsX = p.lensXCm + xSign * p.screenDistanceCm;
+        rig.setFocalBeaconsDepthTest(useDepthTest);
+        for (const beacon of rig.focalOverlayGroup.children) {
+          beacon.quaternion.copy(camera.quaternion);
+          const inRange = beacon.userData.inRange !== false;
+          if (!showAxisBeacons || !inRange) {
+            beacon.visible = false;
+          } else if (isModeBOverlay) {
+            beacon.visible = true;
+          } else {
+            const bx = beacon.position.x;
+            const hitsSource = !p.collimatedParallel && Math.abs(bx - sourceAbsX) < 0.78;
+            const hitsLens = Math.abs(bx - p.lensXCm) < 0.65;
+            const hitsScreen = !p.screenRemoved && Math.abs(bx - screenAbsX) < 0.78;
+            beacon.visible = !(hitsSource || hitsLens || hitsScreen);
+          }
+        }
+        const prevAutoClear = renderer.autoClear;
+        try {
+          renderer.autoClear = false;
+          renderer.render(overlayScene, camera);
+        } finally {
+          renderer.autoClear = prevAutoClear;
+        }
+      }
+      // Mode B optional independent Retina Imaging Window (shows full uncut inverted 3D real image on retina + circular bokeh defocus!)
+      if (p.labMode === 'mode-b' && p.modeBRetinaEnabled && !p.isSplitPane) {
+        modeBRig.setRealImageAuxiliaryGhost(false);
+        try {
+          retinaPass.render({
+            renderer,
+            imageScene,
+            quadCam: screenQuadCam,
+            viewportW: Math.max(1, container.clientWidth),
+            viewportH: Math.max(1, container.clientHeight),
+            focalLengthCm: p.focalLengthCm,
+            objectDistanceCm: p.objectDistanceCm,
+            lensXCm: p.lensXCm,
+            lensOffsetYCm: p.lensOffsetYCm,
+            blurFactor: p.modeBRetinaBlurFactor ?? 0,
+            rightOffsetPx: p.overlayRightOffsetPx ?? 346,
+            hideMarker: modeBRig.imgCenterMarker,
+          });
+        } finally {
+          modeBRig.setRealImageAuxiliaryGhost(modeBBehindRetinaGhost);
+        }
+      }
+
+      // Optional draggable circular brass magnifying glass lens (works across ALL modes A/B/C/D!)
+      if (p.screenLoupeEnabled && !p.isSplitPane) {
+        loupePass.render({
+          renderer,
+          scene,
+          imageScene,
+          mainCamera: camera,
+          quadCam: screenQuadCam,
+          viewportW: Math.max(1, container.clientWidth),
+          viewportH: Math.max(1, container.clientHeight),
+          normX: p.loupeCenterNorm?.x ?? 0.68,
+          normY: p.loupeCenterNorm?.y ?? 0.46,
+          labMode: p.labMode,
+          rig,
+          eyeLabelsVisibleObj: eyeRig.labelsGroup,
+          modeBObjMarker: modeBRig.objCenterMarker,
+          modeBImgMarker: modeBRig.imgCenterMarker,
+          imageClippingPlanes: p.labMode === 'mode-b' && p.modeBSectionCut ? modeBSectionClipPlanes : undefined,
+        });
+      }
+      wasAnimating = keepAnimating;
+      if (!keepAnimating) {
+        lastFrameTs = 0;
+      }
+      return keepAnimating;
     });
 
-    ctx.fillStyle = focused ? '#6ee7b7' : '#cbd5e1';
-    ctx.font = canvasFont(Math.round(15 * s), 700);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    const screenStatus = state.imageType === 'real'
-      ? (focused ? '光屏实景 · 对焦清晰' : `光屏实景 · 模糊 (${Math.round(state.screenSharpness * 100)}%)`)
-      : (state.imageType === 'virtual' ? '光屏实景 · 虚像不可承接' : '光屏实景 · 平行光斑');
-    ctx.fillText(screenStatus, insetX + insetW / 2, insetY + 10 * s);
+    requestRenderRef.current = () => loop.requestFrame();
+    markScreenDirtyRef.current = () => {
+      screenDirty = true;
+      loop.requestFrame();
+    };
 
-    // Clip inside inset frosted-glass aperture
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(insetX + 10 * s, insetY + 34 * s, insetW - 20 * s, insetH - 44 * s, 8);
-    ctx.clip();
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(insetX + 10 * s, insetY + 34 * s, insetW - 20 * s, insetH - 44 * s);
+    controls.addEventListener('change', () => {
+      // Keep right-click panning safely bounded around the optical bench so the scene can never be lost off-screen
+      controls.target.x = Math.max(-45, Math.min(45, controls.target.x));
+      controls.target.y = Math.max(-18, Math.min(18, controls.target.y));
+      controls.target.z = Math.max(-20, Math.min(20, controls.target.z));
+      loop.requestFrame();
+      if (!isApplyingExternalPose && propsRef.current.onCameraPoseChange) {
+        propsRef.current.onCameraPoseChange(
+          [camera.position.x, camera.position.y, camera.position.z],
+          [controls.target.x, controls.target.y, controls.target.z],
+        );
+      }
+    });
 
-    const insetCx = insetX + insetW / 2;
-    const insetAxisY = insetY + 56 * s;
-    if (state.imageType === 'real') {
-      const scaledH = Math.max(16 * s, Math.min(72 * s, Math.abs(state.screenProjectedTipYCm) * pxPerCm * 0.55));
-      const blurInset = Math.min(16, state.screenBlurRadiusCm * pxPerCm * 0.55);
-      drawCandleFlame(ctx, insetCx, insetAxisY, insetAxisY + scaledH, 1.0, 0, 0.35 + 0.65 * state.screenSharpness, blurInset);
-    } else {
-      // Soft diffused amber light patch on screen when no real image forms
-      const patchR = Math.max(22 * s, Math.min(48 * s, state.screenBlurRadiusCm * pxPerCm * 0.45));
-      const patchGrad = ctx.createRadialGradient(insetCx, insetY + 86 * s, 2, insetCx, insetY + 86 * s, patchR);
-      patchGrad.addColorStop(0, 'rgba(253, 224, 71, 0.36)');
-      patchGrad.addColorStop(0.6, 'rgba(251, 146, 60, 0.16)');
-      patchGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
-      ctx.fillStyle = patchGrad;
-      ctx.fillRect(insetX + 10 * s, insetY + 34 * s, insetW - 20 * s, insetH - 44 * s);
+    // Store external pose applier on ref & register imperative sibling sync handle
+    externalPoseApplierRef.current = applyCameraPoseRef;
+    propsRef.current.onRegisterPoseApplier?.(applyCameraPoseRef);
+
+    const unbindRecovery = bindWebGLContextRecovery(canvas, {
+      onLost: () => {
+        isContextLost = true;
+        resetDragState();
+        propsRef.current.onRenderStatusChange?.({
+          ready: false,
+          error: 'WebGL 上下文已丢失，正在尝试恢复…',
+        });
+      },
+      onRestored: () => {
+        isContextLost = false;
+        // Rebuild PMREM IBL environment (GPU-only RenderTarget lost on context loss) & re-upload CPU textures
+        envHandle.dispose();
+        baseEnvIntensity = 0.85;
+        envHandle = createTeachingStudioEnv(renderer);
+        scene.environment = envHandle.texture;
+        imageScene.environment = envHandle.texture;
+        applyEnvironmentIntensity();
+        triggerHdriUpgrade();
+        fLedTex.needsUpdate = true;
+        candleTex.needsUpdate = true;
+        backdropHandle.texture.needsUpdate = true;
+        updateSize();
+        screenDirty = true;
+        syncSceneFromProps();
+        loop.requestFrame();
+        propsRef.current.onRenderStatusChange?.({ ready: true });
+      },
+    });
+
+    const onResize = () => {
+      updateSize();
+      loop.requestFrame();
+    };
+    const onVisibility = () => {
+      if (!document.hidden) {
+        lastFrameTs = 0;
+        loop.requestFrame();
+      }
+    };
+    window.addEventListener('resize', onResize);
+    document.addEventListener('visibilitychange', onVisibility);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => onResize()) : null;
+    resizeObserver?.observe(container);
+
+    updateSize();
+    // Initial framing for split-view panes (strictly after `loop` is initialized — zero TDZ!)
+    if (propsRef.current.isSplitPane) {
+      camera.fov = 34;
+      camera.updateProjectionMatrix();
+      applyCameraPoseRef([0, 3.0, 88], [0, -5.5, 0]);
     }
-    ctx.restore();
-    ctx.restore();
+    syncSceneFromProps();
+    loop.requestFrame();
+    propsRef.current.onRenderStatusChange?.({ ready: true });
 
-    // Publish dataset attributes for E2E & verification
-    canvas.dataset.regime = state.regime;
-    canvas.dataset.uCm = state.objectDistanceCm.toFixed(1);
-    canvas.dataset.vCm = state.imageDistanceCm === null ? 'inf' : state.imageDistanceCm.toFixed(2);
-    canvas.dataset.sharpness = state.screenSharpness.toFixed(3);
-    canvas.dataset.renderEvidence = 'drawn';
+    return () => {
+      isDisposed = true;
+      propsRef.current.onRegisterPoseApplier?.(null);
+      loop.dispose();
+      unbindRecovery();
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('blur', onWindowBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
+      canvas.removeEventListener('dragstart', onDragStart);
+      canvas.removeEventListener('pointerdown', onPointerDown, { capture: true });
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', endDrag);
+      canvas.removeEventListener('pointercancel', endDrag);
+      canvas.removeEventListener('lostpointercapture', endDrag);
+      controls.dispose();
+      modeBRig.dispose();
+      eyeRig.dispose();
+      eyeViewingRig.dispose();
+      thickLensRig.dispose();
+      rig.dispose();
+      virtualPortalPass.dispose();
+      loupePass.dispose();
+      retinaPass.dispose();
+      screenQuadMesh.geometry.dispose();
+      screenMat.dispose();
+      fLedTex.dispose();
+      candleTex.dispose();
+      screenRt.dispose();
+      envHandle.dispose();
+      backdropHandle.dispose();
+      renderer.dispose();
+      if (canvas.parentElement === container) {
+        container.removeChild(canvas);
+      }
+    };
   }, []);
 
-  // Pure on-demand rendering: repaint immediately when optical parameters change (0% idle CPU/GPU)
+  // Keep propsRef synced after commit (runs before subsequent effects in declaration order)
   useEffect(() => {
-    drawFrame();
+    propsRef.current = props;
+  });
+
+  // Fine-grained scene sync: ONLY rebuild 3D apparatus/rays/shader when optical/scene inputs change
+  // (loupe drag, split-pane camera sync, section cut, or retina blur skip full rebuild and only request render!)
+  useEffect(() => {
+    syncSceneRef.current?.();
+    requestRenderRef.current?.();
   }, [
-    drawFrame,
+    props.labMode,
+    props.modeBObject,
+    props.modeBNezhaPose,
+    props.modeBNezhaPlaying,
+    props.modeBRetinaDistCm,
     props.focalLengthCm,
     props.objectDistanceCm,
     props.screenDistanceCm,
-    props.showPrincipalRays,
-    props.showLightCone,
+    props.lensXCm,
+    props.lensOffsetYCm,
+    props.sourceOffsetYCm,
+    props.screenOffsetYCm,
+    props.screenRemoved,
+    props.sourceKind,
+    props.fLedAlign,
+    props.sourceDiameterCm,
+    props.waxHeightCm,
+    props.candleBaseYCm,
+    props.screenMaterial,
+    props.collimatedParallel,
+    props.occluderMode,
+    props.occluderXCm,
+    props.occluderOffsetYCm,
+    props.rayDisplayLevel,
+    props.showSpatialImage,
+    props.showBlindZone,
+    props.reversibilityGhostXCm,
+    props.mirrorOpticalX,
+    props.eyeSubMode,
+    props.eyeFocalLengthCm,
+    props.eyeAxialElongationCm,
+    props.eyeGlassesEnabled,
+    props.eyeGlassesFocalCm,
+    props.eyeObjectAtInfinity,
+    props.eyeObjectDistCm,
+    props.eyeShowLabels,
+    props.eyeViewSourceKind,
+    props.eyeViewLensF,
+    props.eyeViewObjU,
+    props.eyeViewEyeX,
+    props.eyeViewGlassesEnabled,
+    props.eyeViewGlassesFocalCm,
+    props.aberrationPreset,
+    props.thickLensMaterial,
+    props.thickLensRadiusCm,
+    props.thickLensStopSide,
+  ]);
+
+  // Lightweight redraw for overlay-only / clipping-only props (zero ray/shader/geometry rebuild)
+  useEffect(() => {
+    requestRenderRef.current?.();
+  }, [
+    props.screenLoupeEnabled,
+    props.loupeCenterNorm,
+    props.modeBRetinaEnabled,
+    props.modeBRetinaBlurFactor,
+    props.modeBSectionCut,
+    props.overlayRightOffsetPx,
   ]);
 
   useEffect(() => {
-    let disposed = false;
-    getRailPlaqueImage(() => {
-      if (!disposed) drawFrame();
-    });
-    void ensureFontsReady().then(() => {
-      if (!disposed) drawFrame();
-    });
+    setQualityModeRef.current?.(props.qualityMode);
+  }, [props.qualityMode]);
 
-    const canvas = canvasRef.current;
-    const onViewportResize = () => drawFrame();
-    const observer = canvas ? new ResizeObserver(onViewportResize) : null;
-    if (canvas && observer) observer.observe(canvas);
-    window.addEventListener('resize', onViewportResize);
-
-    return () => {
-      disposed = true;
-      observer?.disconnect();
-      window.removeEventListener('resize', onViewportResize);
-    };
-  }, [drawFrame]);
-
-  const updateDrag = (clientX: number) => {
-    const canvas = canvasRef.current;
-    const target = draggingRef.current;
-    if (!canvas || !target) return;
-    const { x: localX } = clientToLogicalPoint(canvas, clientX, 0);
-    const { cx, pxPerCm } = layoutRef.current;
-    const xCm = (localX - cx) / Math.max(1, pxPerCm);
-    const f = propsRef.current.focalLengthCm;
-
-    if (target === 'candle') {
-      const rawU = Math.max(4, Math.min(42, -xCm));
-      const snapped = snapOpticalDistance(rawU, f, 0.7);
-      propsRef.current.onChangeObjectDistance(Math.round(snapped * 2) / 2);
-    } else {
-      const rawScreen = Math.max(6, Math.min(44, xCm));
-      // Magnetic snap to exact real image distance v if within 0.8 cm
-      const u = propsRef.current.objectDistanceCm;
-      let finalScreen = rawScreen;
-      if (u > f + 0.3) {
-        const exactV = (u * f) / (u - f);
-        if (Math.abs(rawScreen - exactV) <= 0.85) {
-          finalScreen = Math.max(6, Math.min(44, exactV));
-        }
-      }
-      propsRef.current.onChangeScreenDistance(Math.round(finalScreen * 2) / 2);
+  useEffect(() => {
+    if (props.cameraCommand) {
+      applyCameraPresetRef.current?.(props.cameraCommand.preset);
     }
-  };
+  }, [props.cameraCommand]);
 
-  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    window.getSelection()?.removeAllRanges();
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const { x } = clientToLogicalPoint(canvas, e.clientX, e.clientY);
-    const { candleX, screenX, cx } = layoutRef.current;
-    const hitTol = e.pointerType === 'touch' ? 48 : 34;
-
-    if (Math.abs(x - candleX) <= hitTol) {
-      draggingRef.current = 'candle';
-    } else if (Math.abs(x - screenX) <= hitTol) {
-      draggingRef.current = 'screen';
-    } else if (x < cx - 20) {
-      draggingRef.current = 'candle';
-    } else if (x > cx + 20) {
-      draggingRef.current = 'screen';
-    } else {
-      return;
+  useEffect(() => {
+    if (props.externalCameraPose) {
+      externalPoseApplierRef.current?.(
+        props.externalCameraPose.pos,
+        props.externalCameraPose.target,
+      );
     }
-    e.preventDefault();
-    canvas.setPointerCapture(e.pointerId);
-    updateDrag(e.clientX);
-  };
-
-  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!draggingRef.current) return;
-    updateDrag(e.clientX);
-  };
-
-  const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!draggingRef.current) return;
-    draggingRef.current = null;
-    try {
-      canvasRef.current?.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore if capture already released
-    }
-  };
+  }, [props.externalCameraPose]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="joule-canvas"
-      aria-label="凸透镜成像规律二维交互实验画面"
-      data-testid="convex-lens-canvas"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      onDragStart={(e) => e.preventDefault()}
+    <div
+      ref={containerRef}
       style={{
         width: '100%',
         height: '100%',
-        display: 'block',
-        background: COLORS.stageBg,
+        position: 'relative',
+        overflow: 'hidden',
         userSelect: 'none',
-        WebkitUserSelect: 'none',
-        touchAction: 'none',
-        cursor: 'ew-resize',
       }}
+      data-testid="convex-lens-3d-canvas"
     />
   );
 }

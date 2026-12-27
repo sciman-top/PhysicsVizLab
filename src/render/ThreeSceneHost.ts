@@ -9,10 +9,12 @@ import {
   type Vector3,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 
 export const PVL_GZIP_ASSET_PREFIX = 'pvl-gz-asset:';
 
+// Intentionally omits `envMap` so disposing a mesh never destroys a shared scene PMREM environment texture.
 const TEXTURE_SLOTS = [
   'map',
   'alphaMap',
@@ -20,7 +22,6 @@ const TEXTURE_SLOTS = [
   'bumpMap',
   'displacementMap',
   'emissiveMap',
-  'envMap',
   'lightMap',
   'metalnessMap',
   'normalMap',
@@ -60,6 +61,7 @@ export type StudioRendererOptions = {
   alpha?: boolean;
   toneMappingExposure?: number;
   shadowMapEnabled?: boolean;
+  stencil?: boolean;
 };
 
 /**
@@ -73,6 +75,7 @@ export function createStudioRenderer(options: StudioRendererOptions = {}): WebGL
     ...(options.canvas ? { canvas: options.canvas } : {}),
     antialias: true,
     alpha: options.alpha ?? false,
+    ...(options.stencil !== undefined ? { stencil: options.stencil } : {}),
     powerPreference: 'high-performance',
   });
   renderer.outputColorSpace = SRGBColorSpace;
@@ -132,8 +135,9 @@ export function createStudioGltfLoader(): GLTFLoader {
 }
 
 /**
- * Decode a base64-encoded gzip payload into a raw ArrayBuffer using the browser's
- * native `DecompressionStream('gzip')` (zero WASM, 100% `file://` compatible).
+ * Decode a base64-encoded gzip payload into a raw ArrayBuffer.
+ * Prefers the browser's native `DecompressionStream('gzip')` and transparently falls back
+ * to pure-JS `fflate.gunzipSync` (bundled with Three.js, zero WASM) on legacy classroom browsers.
  */
 export async function decodeGzipBase64ToArrayBuffer(base64: string): Promise<ArrayBuffer> {
   const cleaned = base64.replace(/\s+/g, '');
@@ -142,11 +146,16 @@ export async function decodeGzipBase64ToArrayBuffer(base64: string): Promise<Arr
   for (let i = 0; i < binary.length; i += 1) {
     bytes[i] = binary.charCodeAt(i);
   }
-  if (typeof DecompressionStream === 'undefined') {
-    throw new Error('Browser lacks native DecompressionStream required for offline gzip GLB assets');
+  if (typeof DecompressionStream !== 'undefined') {
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      return await new Response(stream).arrayBuffer();
+    } catch {
+      // Fall back to pure-JS gunzip below if native stream fails
+    }
   }
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Response(stream).arrayBuffer();
+  const inflated = gunzipSync(bytes);
+  return inflated.buffer.slice(inflated.byteOffset, inflated.byteOffset + inflated.byteLength);
 }
 
 /**

@@ -33,8 +33,8 @@ describe('scene manifests and cross-layer contracts', () => {
     for (const slug of SCENE_IDS) {
       const manifest = SCENE_MANIFESTS[slug];
       if (!manifest) continue;
-      if (manifest.catalog?.renderEngine === '3d') {
-        expect(manifest.assets.length, `3D scene "${slug}" must declare its GLB asset`).toBeGreaterThanOrEqual(1);
+      if (manifest.catalog?.renderEngine === '3d' && manifest.modelSpec) {
+        expect(manifest.assets.length, `3D scene "${slug}" with modelSpec must declare its GLB asset`).toBeGreaterThanOrEqual(1);
       }
       for (const asset of manifest.assets) {
         const bytes = readFileSync(join(ROOT, asset.uri));

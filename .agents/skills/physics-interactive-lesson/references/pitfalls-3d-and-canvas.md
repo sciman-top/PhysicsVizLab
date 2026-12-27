@@ -101,3 +101,64 @@
     - 反例：开启高自发光并走 AgX 时，高亮鲜红会被去饱和洗成灰粉色，亮明黄会被洗成接近人手肤色的浅奶油米色导致对比度骤降；迭代外观时严禁擅自删除原代码已有的 `toneMapped: false` 防护。
 11. **离线单课多 URL 预设 Playwright 批量截屏防 `#hash` 状态复用**：
     - 基于 `readMergedUrlParams()` 在 React `useState` 初始函数读取参数的离线单课 HTML，在同一 Playwright `page` 中仅切换 `#hash` 不会重新触发组件初始化；批量截屏复核不同教学阶段（如 `#stage=winding` 与 `#stage=single&core=iron`）时，每个预设必须使用独立 `browser.newPage()`（或先导航至 `about:blank`），防止连续截出同一旧画面造成漏检。
+12. **Three.js 0.187 `renderTransmissionPass` 双 Pass 透射隔离**：
+    - `renderTransmissionPass` 直接渲染 `opaqueObjects`，静态 `camera.layers` 无法把不透明虚拟像体排除出玻璃透射，亦禁改 `transparent: true` 破深度；须拆独立 `imageScene` 在 Pass 2 以 `autoClear = false` 叠加渲染并及时恢复。
+13. **WebGL2 GLSL 奇点、蒙皮 `onBeforeCompile` 与线性 Mipmap 纹理**：
+    - 分母禁 `sign(D) * max(abs(D), eps)`（`sign(0.0) == 0.0`），统一用 `sideSign = (D < 0.0) ? -1.0 : 1.0`；`smoothstep(edge0, edge1, x)` 严禁 `edge0 >= edge1`（GLSL UB），递减平滑一律写 `1.0 - smoothstep(lo, hi, x)`；
+    - `SkinnedMesh` `onBeforeCompile` 在 `#include <skinning_vertex>` 后替换 `#include <project_vertex>`，`DoubleSide` 勿重复翻转 `gl_FrontFacing`；物理强度查找纹理须配 `LinearSRGBColorSpace` + `LinearMipmapLinearFilter` + `textureLod` + `[0, 1]` 越界判零。
+14. **GLB 交错缓冲（`InterleavedBufferAttribute`）安全顶点提取**：
+    - `@gltf-transform` 导出的 GLB 常为交错缓冲，CPU 读顶点严禁 `new Float32Array(attr.array)`，必须用 `getX/Y/Z(i)` 逐元素解包，裁剪跳过越界三角形时同步紧缩 UV。
+15. **光学暗室白屏投影的线性色空间对齐与物像同色红线**：
+    - 在线性 `WebGLRenderTarget` + 色调映射宿主下，若未受光白屏基底设到 `0.78+`（sRGB 近 92% 纯白），再叠加亮红/亮黄光斑会被压缩洗白偏色；应将白屏未受光基底控制在光学暗室线性区间（约 `0.28–0.34`，视觉仍为干净珠光白），并按 `c_linear ≈ c_sRGB^2.2` 精确换算投影色（确保物体、实像、虚像 1:1 同色），同时光源纹理发光源半径与 3D 物理光源等大（禁加过宽外晕导致缩小实像笔画反而比原物体更粗）。
+16. **细长 3D 标尺反拉伸、透明透镜立体轮廓与动态支架防穿模**：
+    - 高长宽比 3D 标尺绘制 `CanvasTexture` 文字前须执行 `ctx.scale(canvasAspect / physicalAspect, 1)` 消除横向拉扁，并在两端预留保护边防端座裁切首尾刻度；
+    - 透明玻璃透镜禁在内部画静态 3D 轮廓线（斜视角穿帮），应靠 `ior`、`clearcoat`、`sheen` 与边缘倒角自然呈现厚薄；凹透镜禁在中段套粗黑环遮挡，改用前后外沿细环突出“中间薄、边缘厚”；
+    - 支持多高度对齐或燃短的教具支架立杆，须随教具底面高度实时缩放长度与中心位置，杜绝立杆戳穿灯箱。
+17. **3D 教具双轴拖拽须做「自动轴向锁死」防斜视角漂移**：
+    - 在斜侧 3D 视角下同时无锁更新 X/Y，水平拖动滑块会因投影携带 Y 分量导致元件高度意外漂移；起步超过阈值（约 `0.35 cm`）时按 `|dy| > |dx| * 1.25` 自动锁定纯水平或纯竖直单轴移动，再辅以一键「中心对齐」复位高度。
+18. **3D `useEffect` 内初始化顺序防 TDZ（Temporal Dead Zone）白屏**：
+    - 任何条件分支（如双联分屏的初始机位 `applyCameraPoseRef`）若内部调用了 `loop.requestFrame()`，严禁在 `const loop = createSafeFrameLoop(...)` 声明前执行，否则默认单窗不触发、切换特殊模式即抛 `Cannot access '...' before initialization`。
+19. **光学模拟光路三项科学视觉红线（全程同色、真实交点、有效掠射光束）**：
+    - **单条光线全程同色**：同一束光线穿过空气、眼镜、透镜、眼球直至光屏的整个过程只改方向不改颜色（仅未实际到达的虚延长线用同色虚线）；
+    - **精确表面交点与统一量纲**：厚透镜 Snell 追迹必须返回真实前球面交点（禁平面近似致边缘光线悬空）；物理坐标与 3D 缩放系数（`VIS_SCALE`）换算须严格量纲一致（防多乘系数致近距入射光反号提前交叉）；
+    - **遮挡边缘等效发光点真实光束**：涉及遮挡轮廓成像时，先求光源发光面与透镜孔径共同允许的真实斜率区间 `[mMin, mMax]`，优先画落入区间内的特殊光线，不足时自动补选区间内靠近极限边界与中部的真实非特殊光线，绝不画光源发不出的虚假特殊光线。
+20. **Pass 3 顶层锚点分层与离屏小窗纯净过滤**：
+    - Pass 2 叠加 `imageScene` 会覆盖 Pass 1 的 `depthTest: false` 锚点；须把顶层锚点抽入独立 `overlayScene` 作为 **Pass 3** 渲染，放大镜/视网膜小窗不渲染 `overlayScene` 与辅助元素；`loupeRt >= 1024×1024`（支持 WebGL2 时优先 `HalfFloatType` 按需懒分配防 HDR 截断），高压缩曲面开 `anisotropy = 16`。
+21. **正视零视差（单轨居中标尺 + `z = 0` 垂线 + 长焦镜头）**：
+    - 单轨居中使标尺紧贴主平面（`z ≈ 0.76 cm`），垂向虚线留在 `z = 0` 消除透视偏斜；并排对称光学件正视采用长焦镜头（`fov ≈ 14°`）配完整 3D 镜片。
+22. **3D 刚体 180° 旋转 vs 左手镜像与实像观测方向**：
+    - 非对称发光体换至对侧须同步设 `scale.x = -1, scale.z = -1`（防左手镜像反字），底座指针保持 `scale.z = +1`；不透明 3D 实像视网膜相机置于 `+X` 朝 `-X` 观测“近”面。
+23. **3D 高清 `Sprite` 标注、真实贴片光源与像差光路防错**：
+    - 中文标注 `Sprite` 统一 `≥ 640×160` + `LinearFilter` + `generateMipmaps = false` + `anisotropy = 16` + `depthWrite: false` + 高 `renderOrder`；F-LED 采用无白框方形贴片阵；色差白光入射段只画一遍（禁 3 波段叠加 Z-fighting），后置光阑畸变用全区间二分反求近轴主光线。
+24. **外部 GLB 减面零接缝与去中性法线贴图**：
+    - 减面前先 `bmesh.ops.remove_doubles`（保留 Loop UV）焊合水密闭流形、清自定义法线并设 `export_tangents=False`；Albedo 降采样前做 UV 扩边，90%+ 中性平法线贴图直接断开。
+25. **3D 骨骼动画四项铁律**：
+    - 武器握拳网格与武器骨骼刚性绑定；360° 旋身/滚轮每步 `≤ 90°` 且做四元数半球对齐（`dot < 0` 取反）；`createSafeFrameLoop` 先存 `prevFrameTs` 再覆写 `lastFrameTs` 防 `dtSec === 0`；演武切换用 `crossFadeTo`。
+26. **离线影棚 HDRI 桌面防泛白**：
+    - 升级 `studio-512.hdr` 后下调 `environmentIntensity`（如 `0.58`）并压暗大桌面（`roughness ≈ 0.80, envMapIntensity ≈ 0.22`），同步绑定 `imageScene` 并在升级完成后 `requestFrame()`；卸载时短路 `upgradeStudioEnvironment` 防操作已释放 Renderer。
+27. **多级光学正向光束与放大器官领域真源对齐（ADR-081）**：
+    - 前级光束严格由前级参数正向唯一决定，禁从后级瞳孔反推；3D 放大解剖器官内部汇聚/发散点必须直接由领域引擎（含真实折射率 $n'$）的 `vitreousImageDistCm / retinaDistCm` 按轴向比例映射并求交曲率视网膜，**严禁在渲染层另起简化薄透镜公式致 3D 画面与 HUD 结论矛盾**；器官轴向拉伸须以角膜缘为缩放锚点防接缝裂开。
+28. **带框镜片防 `transmission` 重影、外壳截断与跨背景正交配色**：
+    - 嵌套/带框玻璃件禁开多层 `transmission` 吞内部透明物体或产生重影边，改用 `transparent: true, clearcoat: 1.0, depthWrite: false`；未入瞳背景光对不透明外壳求交截断；跨暖色器官与暗背景二次像采用正交高对比色，动态诊断 HUD 锁定行高。
+29. **多模式单课复位单一真源**：
+    - 抽取唯一 `getDefaultCameraPreset()` 供切模式、复位视角与重置（含 `R` 键）复用，`resetAll()` 须完整复位当前子模式全部状态；正视默认机位保持 `pos.x === target.x, pos.y === target.y`。
+30. **后排可视性：薄片加厚与 `F/2F` 焦标分层遮挡**：
+    - `+X` 朝向超薄发光体加厚为 3D 块（`~0.46 cm`），光线加粗（`0.11–0.14 cm`）配交错圆锥箭头；含不透明器材时开启 `depthTest` 或隐藏重合轴上环，Pass 3 必须保留 `inRange` 标记防超界 `2F` 环悬空。
+31. **多 Pass 共享材质去重、Context 恢复与安全 GPU 释放**：
+    - 多 Mesh 共享同一材质做临时改写（如 Stencil 门户）时，必须用 `Map<Material, SavedState>` 按实例去重保存全部字段并在 `try/finally` 中恢复（防后续遍历把已污染状态写回原值导致物体永久隐身）；所有多 Pass 对 `autoClear`/`renderTarget`/`clippingPlanes`/`scissor`/`layers` 的改写均须包入 `try/finally`；
+    - `webglcontextlost` 期间停帧，**`webglcontextrestored` 必须重建无 CPU 备份的 `PMREMGenerator` IBL** 否则 PBR 反射永久全黑；
+    - 销毁 3D Rig 时须释放 `SpriteMaterial.map`、`SkinnedMesh.skeleton` 与异步晚到的 GLB 场景，并**跳过 Three.js 全局共享 `Sprite._geometry`**；高频动态射线池复用单位 `CylinderGeometry`/`ConeGeometry` + 缓存材质消除显存抖动。
+    - 运行期要改 `material.opacity` 的材质创建时必须 `transparent: true`（`false` + `NormalBlending` 会定义 `OPAQUE` 把 alpha 强制为 1，事后写 `opacity` 静默无效；翻转 `transparent` 才需 `needsUpdate`）；每帧 `clear()` 后重建的批次若即时 `dispose()` 子材质，`WebGLPrograms.releaseProgram` 在引用计数归零时立刻销毁程序、下一帧重编译，应把释放推迟到下一次 `clear()` / `dispose()`，每材质一次、跳过缓存材质（《凸透镜成像》审查）。
+32. **3D 拖拽多指/失焦防护、`QualityGovernor` 连续帧隔离与双联零重渲染**：
+    - 3D 拖拽统一 `{ capture: true }` 注册并校验 `ev.isPrimary`、`activePointerId` 及 `intersectPlane` 非空后再 `stopImmediatePropagation()`，`setPointerCapture` 加 `try/catch`，补绑 `lostpointercapture` 与 `window.blur` 防 `OrbitControls` 永久锁死；
+    - `QualityGovernor.recordFrameDuration` **仅在上一帧为连续动画时喂入**，休眠时清零 `lastFrameTs`（防慢速交互间隔被误判掉帧导致永久降级）；多窗联动相机同步走命令式 ref 回调通道，实现 0 React 重渲染。
+33. **多模式切换辅助层全量隐藏、CPU/GPU/3D 遮挡几何单一真源与跨态串测（《凸透镜成像》沉淀）**：
+    - 共用主舞台骨架的多模式单课，在切入另一模式并提前 `return` 前，必须将前序模式所有独占辅助分组（如 `raysGroup`、`coneGroup`、`blindZoneGroup`、`occluderAssembly`）显式置 `visible = false`，防切换后残留穿屏虚线；
+    - CPU 黄金测试、GPU 着色器与 3D 实体网格共用的遮挡/开孔几何须抽单一 `SPEC` 常量并在单测校验孔洞、板面与轮廓三处真值，杜绝三端形状漂移；
+    - 遮挡激活时三条特殊光线须用同一 `SPEC` 判定在遮挡面截断：被挡住的射线只留入射段，不画折射段与虚延长线（域层纯函数 `clipPrincipalRaysAtOccluder` 配手算端点单测），禁让光线穿过不透明挡板；
+    - Playwright 1080p 视觉验收应编排“前模式开辅助层 → 切后续模式”的状态迁移链并目视复核，专门捕获跨模式残留与相机复位遗漏。
+34. **教学符号消费领域真源、开放示意线端部淡出与双联视口独立适配（《通电螺线管与安培定则》沉淀）**：
+    - 正面电流箭头等方向性教学符号必须直接消费领域层输出（如 `phys.frontCurrentDirection`），严禁在渲染层按绕法 id 与电流方向重新推导，否则绕法、电池极性与观察面的组合一旦改动就会脱节；
+    - 轴向开放示意场线用 `TubeGeometry` 的 `uv.x` 驱动两端 `smoothstep` alpha 淡出（片元末尾补 `#include <tonemapping_fragment>` 与 `#include <colorspace_fragment>`），脉冲光点尺寸在两端同步收敛为 `0`，并在舞台微注与 `scene.json` 的 `nonInferences` 中声明“端点并非物理起止点”；
+    - 双联对比的每个视口只有单窗一半的宽度，相机距离须按容器宽高比单独计算适配倍率（如 `dualFitScale`），URL 直达双联与运行中切换走同一适配；默认视角读不到的器件（如针尖朝上的正上方小磁针）应提供显式「俯视」「背面」按钮，渲染器已支持但单课从未发出的相机命令要么接线、要么删除；
+    - 多条舞台微注（路径追踪提示 + 科学边界提示）放进同一左下角纵向堆叠容器（`role="note"` + `data-testid`），不要各自绝对定位互相遮挡。

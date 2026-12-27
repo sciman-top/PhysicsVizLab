@@ -13,6 +13,13 @@ const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 export const COLLECTION_DIR = join('deliverables', 'PhysicsVizLab合集');
 
+const ATTRIBUTION = JSON.parse(readFileSync(join(ROOT, 'src/design/attribution.json'), 'utf-8'));
+export const LESSON_FILENAME_SUFFIX = `（${ATTRIBUTION.author.legalName}）`;
+
+export function formatLessonFileName(label) {
+  return `${label}${LESSON_FILENAME_SUFFIX}.html`;
+}
+
 function toPascalCase(slug) {
   return slug
     .split(/[^a-zA-Z0-9]+/)
@@ -41,6 +48,7 @@ export function discoverScenes(rootDir = ROOT) {
         id: slug,
         slug,
         label,
+        fileName: formatLessonFileName(label),
         title: manifest.title ?? label,
         grade: manifest.grade ?? '初中',
         topic: catalog.topic ?? topicDir.name,

@@ -73,4 +73,3 @@ function requireManifest(slug: string): SceneManifest {
 export const rheostatManifest = requireManifest('rheostat');
 export const jouleManifest = requireManifest('joule');
 export const dcMotorManifest = requireManifest('dc-motor');
-export const convexLensManifest = requireManifest('convex-lens');
