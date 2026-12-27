@@ -3,9 +3,9 @@
   "scope": [
     "references"
   ],
-  "generatedAt": "2026-12-23T22:59:51.560Z",
+  "generatedAt": "2026-12-27T09:28:57.123Z",
   "note": "Read-only user reference material only. Project sources and generated media are protected by Git, not by this manifest; see docs/07.",
-  "numberFilesExcludingManifest": 49,
+  "numberFilesExcludingManifest": 70,
   "files": [
     {
       "file": "references/magnetic-field/媒体1.mp4",
@@ -251,6 +251,111 @@
       "file": "references/rheostat/滑动变阻器_前期审查V2.0.pdf",
       "bytes": 2994325,
       "sha256": "a481612669965001106a2d3fbd11607e4d7337d7acf236af06e1f2bb6e5c3d13"
+    },
+    {
+      "file": "references/凸透镜/convex_lens_plan_v2.3.1.md",
+      "bytes": 13210,
+      "sha256": "14a71c1395448094158de60a506307712e8683fb8f3238461f1fa28c139083fe"
+    },
+    {
+      "file": "references/凸透镜/convex_lens_v2.3.1_physics_tests.md",
+      "bytes": 6213,
+      "sha256": "a031b88ba15b2bd79021c3703269eccd83743b10b93cd5873faa6e0a2756d34b"
+    },
+    {
+      "file": "references/凸透镜/nezha_back.png",
+      "bytes": 369277,
+      "sha256": "9dc965f2a2358342cc19ae664c39a07ddd7e3234c8e9b280862059095bf9eafe"
+    },
+    {
+      "file": "references/凸透镜/nezha_front.png",
+      "bytes": 399621,
+      "sha256": "d91164038b9348db708ef4bfb68ade74f10c62fa141af52c2f4d211982fc8b29"
+    },
+    {
+      "file": "references/凸透镜/nezha_left.png",
+      "bytes": 315830,
+      "sha256": "209580f6e2bcc9c33d911415411f33765065b24ec31879a69fcfe0fb429926f4"
+    },
+    {
+      "file": "references/凸透镜/nezha_turnaround_apose_1798226095059.jpg",
+      "bytes": 424510,
+      "sha256": "18a58a42b3d52fe4798682683423e7ee65df0acd8979a6a008ade1204fcf9742"
+    },
+    {
+      "file": "references/凸透镜/nezha.glb",
+      "bytes": 60716536,
+      "sha256": "2b800db8d8f48756b1dd282c7fa074c4184de91e6cabdf80674789d253bfdfe0"
+    },
+    {
+      "file": "references/凸透镜/光具座.webp",
+      "bytes": 100002,
+      "sha256": "b902782d74d6ca4ca4d84a79679b13b2b5646fdd1d538ece16846578dd7d1131"
+    },
+    {
+      "file": "references/凸透镜/凸透镜成像.swf",
+      "bytes": 24954,
+      "sha256": "c4ebfba568383bc7c23071aeaa28cfa7609554dddd3ca4db91fecec2b85de876"
+    },
+    {
+      "file": "references/凸透镜/凸透镜成像的规律（王耀强）.pdf",
+      "bytes": 6253732,
+      "sha256": "40992aafc9b82f9782da7855d88bd826e2e19f1d281cee449a52036eeb35a4ff"
+    },
+    {
+      "file": "references/凸透镜/凸透镜成像规律（光路图和实验）.mp4",
+      "bytes": 4174369,
+      "sha256": "29b2231f06e3727dbea33766c3e9c6915967eed2e7cf505d0df9b092dece293c"
+    },
+    {
+      "file": "references/凸透镜/凸透镜成像规律（连续动态实验）.mp4",
+      "bytes": 13752519,
+      "sha256": "042577c9b5eb04ce20444c704f0f9e16fafc30ec32c2aefd833a450b601b222e"
+    },
+    {
+      "file": "references/凸透镜/凸透镜成像规律的光路图.mp4",
+      "bytes": 2257482,
+      "sha256": "9b41efa73c790d47e56397fab436b67160dae7a3ebc2c4a0cd040c93cfbb388f"
+    },
+    {
+      "file": "references/凸透镜/凸透镜的像点轨迹以及人眼观物的立体成像（王耀强）.pdf",
+      "bytes": 987146,
+      "sha256": "a959234d21a4506cf4479200bfa7842874996f86e03ff11e24c7327679e0d9b2"
+    },
+    {
+      "file": "references/凸透镜/哪吒.png",
+      "bytes": 34947,
+      "sha256": "ba61cbf7868fa03109e556869d4becbaf91c0f25d783071335137d4ab3808572"
+    },
+    {
+      "file": "references/凸透镜/模拟眼睛看清物体.mp4",
+      "bytes": 6690586,
+      "sha256": "577fca64eaf8fbb01545c442775dbe0f10ea9c755c2787acdfd11f1a6b879838"
+    },
+    {
+      "file": "references/凸透镜/物点轨迹为三四边形.mp4",
+      "bytes": 13649403,
+      "sha256": "c38eb778b173c606f22550d2f2a1b12f620cf48a400c9324e0e55d756dc4349a"
+    },
+    {
+      "file": "references/凸透镜/物点轨迹为动圆.mp4",
+      "bytes": 14749717,
+      "sha256": "e8e39d491a42aad20714e281e2bb07f080f04238634ab7c3af4928814310daa1"
+    },
+    {
+      "file": "references/凸透镜/物点轨迹为定圆.mp4",
+      "bytes": 12171826,
+      "sha256": "eea564e4b7bc5cc520cdd7eb48d5cd585f162fd3fb53d37fec360f58a10edfff"
+    },
+    {
+      "file": "references/凸透镜/眼睛直接观察凸透镜成像时的各种问题（王耀强）.pdf",
+      "bytes": 1380398,
+      "sha256": "3f202928900fc3dd5c542706a2b5729bc9fc378fb5ad7b185b490d0bb24f62df"
+    },
+    {
+      "file": "references/凸透镜/遮挡透镜成像的问题（王耀强）.pdf",
+      "bytes": 831488,
+      "sha256": "9871157f15cddd2ebf3697f6a5821518636c6d1ad7305ff019aaed9add202106"
     }
   ]
 }

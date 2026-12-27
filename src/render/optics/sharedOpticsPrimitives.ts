@@ -48,11 +48,21 @@ export const EYE_VIS_SCALE = 5.2;
 /** Shared vertical height (cm) of the half-lens opaque card in Mode A bench & blind-zone rays. */
 export const HALF_CARD_HEIGHT_CM = 8.2;
 
+function computeBiconcaveProfileParams(
+  powerStrength: number,
+  radius = 3.6,
+): { safeRadius: number; centerHalf: number; edgeRise: number } {
+  const safeRadius = Number.isFinite(radius) && radius > 0 ? Math.max(0.2, radius) : 3.6;
+  const safeStrength = Number.isFinite(powerStrength) ? Math.max(0.35, Math.min(1.6, powerStrength)) : 1.0;
+  const centerHalf = 0.09 * Math.max(0.75, safeRadius / 1.75);
+  const edgeRise = 0.42 * (safeRadius / 1.75) * safeStrength;
+  return { safeRadius, centerHalf, edgeRise };
+}
+
 /** Exact biconcave lens edge half-thickness (cm) matching buildBiconcaveLensGeometry(). */
-export function computeBiconcaveEdgeHalfThicknessCm(powerStrength: number): number {
-  const safeStrength = Number.isFinite(powerStrength) ? Math.max(0.1, Math.min(2.0, powerStrength)) : 0.6;
-  const halfCenter = 0.14;
-  return halfCenter + 0.0451 + 0.864 * safeStrength;
+export function computeBiconcaveEdgeHalfThicknessCm(powerStrength: number, radius = 3.6): number {
+  const { centerHalf, edgeRise } = computeBiconcaveProfileParams(powerStrength, radius);
+  return centerHalf + edgeRise;
 }
 
 // ---------------------------------------------------------------------------
@@ -132,9 +142,10 @@ export function createFLedLampAssembly(options?: {
   const smdDieMat = new MeshStandardMaterial({
     color: 0xff2228,
     emissive: 0xff1118,
-    emissiveIntensity: 0.72,
-    roughness: 0.3,
-    metalness: 0.05,
+    emissiveIntensity: 1.05,
+    roughness: 0.28,
+    metalness: 0.04,
+    toneMapped: false,
   });
 
   for (const c of F_LED_CHIPS) {
@@ -181,6 +192,7 @@ export function createFLedImageArray(colorHex: number, opacity = 0.92): FLedImag
     opacity,
     side: DoubleSide,
     depthWrite: opacity >= 0.95,
+    toneMapped: false,
   });
   const setOpacity = (value: number) => {
     mat.opacity = value;
@@ -207,6 +219,8 @@ const STEM_STROKE_RADIUS_CM = 0.05;
 const DASHED_STROKE_RADIUS_CM = 0.06;
 /** A trailing dash shorter than this (cm) is dropped instead of ending the stroke with a stray dot. */
 const MIN_DASH_LENGTH_CM = 0.12;
+/** Upper bound on emitted dash segments per stroke to prevent OOM on extreme extents or tiny dash sizes. */
+const MAX_DASH_SEGMENTS = 256;
 
 /** Length axis of every unit-cylinder stroke. */
 const UP_Y = new Vector3(0, 1, 0);
@@ -244,11 +258,17 @@ function forEachDash(
     edgeLengths.push(points[i]!.distanceTo(points[i + 1]!));
     total += edgeLengths[i]!;
   }
-  if (!Number.isFinite(total)) return;
-  const period = dashSize + gapSize;
-  const minDash = Math.min(MIN_DASH_LENGTH_CM, dashSize);
+  if (!Number.isFinite(total) || total <= 1e-6) return;
+  const rawPeriod = dashSize + gapSize;
+  if (!(rawPeriod > 1e-3)) return;
+  const estimatedDashes = Math.ceil(total / rawPeriod);
+  const strideScale = estimatedDashes > MAX_DASH_SEGMENTS ? estimatedDashes / MAX_DASH_SEGMENTS : 1;
+  const effDashSize = dashSize * strideScale;
+  const period = rawPeriod * strideScale;
+  const minDash = Math.min(MIN_DASH_LENGTH_CM, effDashSize);
   let edge = 0;
   let edgeStartArc = 0;
+  let emitted = 0;
   const pointOnEdge = (arc: number, out: Vector3): void => {
     const edgeLength = edgeLengths[edge]!;
     const t = edgeLength > 1e-9 ? Math.min(1, Math.max(0, (arc - edgeStartArc) / edgeLength)) : 0;
@@ -256,11 +276,11 @@ function forEachDash(
   };
   const start = new Vector3();
   const end = new Vector3();
-  for (let k = 0; k * period <= total - minDash; k++) {
+  for (let k = 0; k * period <= total - minDash && emitted < MAX_DASH_SEGMENTS; k++) {
     let arc = k * period;
-    const arcEnd = Math.min(arc + dashSize, total);
+    const arcEnd = Math.min(arc + effDashSize, total);
     // One straight piece per edge the dash crosses, so corners are not cut and lengths stay arc-true.
-    while (arc < arcEnd) {
+    while (arc < arcEnd && emitted < MAX_DASH_SEGMENTS) {
       while (edge < lastEdge && arc >= edgeStartArc + edgeLengths[edge]!) {
         edgeStartArc += edgeLengths[edge]!;
         edge++;
@@ -270,6 +290,7 @@ function forEachDash(
       pointOnEdge(arc, start);
       pointOnEdge(pieceEnd, end);
       emit(start, end);
+      emitted += 1;
       arc = pieceEnd;
     }
   }
@@ -294,7 +315,7 @@ function placeStrokeSegment(mesh: Mesh, a: Vector3, b: Vector3, radius: number, 
 /**
  * Appends one dashed stroke to `parent`; `geometry` and `material` are shared by every dash, so the owner
  * of the stroke releases each of them exactly once (callers' traverse-and-dispose reaches them through the
- * child meshes).
+ * child meshes). Returns the number of segment meshes added.
  */
 function appendDashedStroke(
   parent: Object3D,
@@ -303,11 +324,16 @@ function appendDashedStroke(
   points: readonly Vector3[],
   spec: DashedStrokeSpec,
   scratchDir: Vector3,
-): void {
+): number {
+  let added = 0;
   forEachDash(points, spec.dashSize, spec.gapSize, (a, b) => {
     const mesh = new Mesh(geometry, material);
-    if (placeStrokeSegment(mesh, a, b, spec.radius, scratchDir)) parent.add(mesh);
+    if (placeStrokeSegment(mesh, a, b, spec.radius, scratchDir)) {
+      parent.add(mesh);
+      added += 1;
+    }
   });
+  return added;
 }
 
 /** Standalone dashed stroke owned by one caller (label leaders and similar callouts). */
@@ -328,7 +354,7 @@ export function createDashedStroke(
   const group = new Group();
   const geometry = createUnitStrokeGeometry();
   const opacity = options.opacity ?? 1;
-  const material = new MeshBasicMaterial({ color: options.colorHex, transparent: opacity < 1, opacity });
+  const material = new MeshBasicMaterial({ color: options.colorHex, transparent: opacity < 1, opacity, toneMapped: false });
   appendDashedStroke(group, geometry, material, points, {
     dashSize: options.dashSize,
     gapSize: options.gapSize,
@@ -360,7 +386,7 @@ export interface FocalMarkerStyle {
 export const FOCAL_MARKER_STYLES: Record<'F' | '2F', FocalMarkerStyle> = {
   F: {
     label: 'F',
-    bgHex: '#0284c7',
+    bgHex: '#0369a1',
     fgHex: '#bae6fd',
     ringHex: 0x22d3ee,
     coreHex: 0xe0f2fe,
@@ -464,6 +490,7 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
       depthWrite: false,
       transparent: true,
       opacity: 0.92,
+      toneMapped: false,
     }),
   );
   darkBacking.renderOrder = 30;
@@ -477,6 +504,7 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
       depthWrite: false,
       transparent: true,
       opacity: 0.88,
+      toneMapped: false,
     }),
   );
   darkCoreBacking.renderOrder = 30;
@@ -491,6 +519,7 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
       depthWrite: false,
       transparent: true,
       opacity: 0.98,
+      toneMapped: false,
     }),
   );
   axisRing.renderOrder = 31;
@@ -505,6 +534,7 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
       depthWrite: false,
       transparent: true,
       opacity: 1.0,
+      toneMapped: false,
     }),
   );
   coreDot.renderOrder = 32;
@@ -515,14 +545,20 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
   // Strictly vertical dashed hairline in the z = 0 optical plane, drawn as thin cylinders (THREE.Line is
   // locked to 1 px on Windows/ANGLE). The stroke owns its geometry and material, so callers' generic
   // traverse-and-dispose releases them through the child meshes.
-  appendDashedStroke(
+  const stemGeo = createUnitStrokeGeometry();
+  const stemMat = new MeshBasicMaterial({ color: style.ringHex, transparent: true, opacity: 0.82, toneMapped: false });
+  const addedStemDashes = appendDashedStroke(
     grp,
-    createUnitStrokeGeometry(),
-    new MeshBasicMaterial({ color: style.ringHex, transparent: true, opacity: 0.48 }),
+    stemGeo,
+    stemMat,
     [new Vector3(0, 0, 0), new Vector3(0, options.stemBottomY, 0)],
     { dashSize: 0.48, gapSize: 0.48, radius: STEM_STROKE_RADIUS_CM },
     new Vector3(),
   );
+  if (addedStemDashes === 0) {
+    stemGeo.dispose();
+    stemMat.dispose();
+  }
 
   const badgeMat = new MeshBasicMaterial({
     map: createRailClipBadgeTexture(style.label, style.bgHex, style.fgHex),
@@ -543,83 +579,87 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
 
 /**
  * Shared biconvex crown-glass lens geometry (revolution axis rotated to +X).
+ * Profile runs monotonically from -x to +x (left face r = 0 -> R, right face r = R -> 0)
+ * so LatheGeometry's analytic outward normals face strictly outward under FrontSide materials.
  * Used by opticalBenchBuilder (main lens) and eyeViewingLensRig (main convex lens).
  */
 export function buildBiconvexGlassGeometry(focalLengthCm: number, radiusCm: number): LatheGeometry {
-  const sag = Math.min(radiusCm * 0.42, Math.max(0.32, (radiusCm * radiusCm) / (1.85 * focalLengthCm)));
+  const safeF = Number.isFinite(focalLengthCm) && focalLengthCm > 0 ? Math.max(0.5, focalLengthCm) : 10;
+  const safeR = Number.isFinite(radiusCm) && radiusCm > 0 ? Math.max(0.1, radiusCm) : 4.0;
+  const sag = Math.min(safeR * 0.42, Math.max(0.32, (safeR * safeR) / (1.85 * safeF)));
   const halfEdge = 0.16;
   const halfCenter = halfEdge + sag;
   const pts: Vector2[] = [];
   const segs = 22;
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
-    const r = t * radiusCm;
-    const x = halfCenter - sag * t * t;
+    const r = t * safeR;
+    const x = -(halfCenter - sag * t * t);
     pts.push(new Vector2(r, x));
   }
   for (let i = segs; i >= 0; i--) {
     const t = i / segs;
-    const r = t * radiusCm;
-    const x = -(halfCenter - sag * t * t);
+    const r = t * safeR;
+    const x = halfCenter - sag * t * t;
     pts.push(new Vector2(r, x));
   }
   const geo = new LatheGeometry(pts, 64);
   geo.rotateZ(-Math.PI / 2);
-  geo.computeVertexNormals();
   return geo;
 }
 
 /**
  * Shared biconcave corrective glasses lens geometry (revolution axis rotated to +X).
+ * Profile runs monotonically from -x to +x so FrontSide normals face strictly outward.
  * Used by both `humanEyeRig` and `eyeViewingLensRig`.
  */
 export function buildBiconcaveLensGeometry(radius: number, powerStrength = 1.0): LatheGeometry {
-  const centerHalf = 0.09 * Math.max(0.75, radius / 1.75);
-  const edgeRise = 0.42 * (radius / 1.75) * Math.max(0.35, Math.min(1.6, powerStrength));
+  const { safeRadius, centerHalf, edgeRise } = computeBiconcaveProfileParams(powerStrength, radius);
   const pts: Vector2[] = [];
   const segs = 18;
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
-    const r = t * radius;
-    const x = centerHalf + edgeRise * t * t;
+    const r = t * safeRadius;
+    const x = -(centerHalf + edgeRise * t * t);
     pts.push(new Vector2(r, x));
   }
   for (let i = segs; i >= 0; i--) {
     const t = i / segs;
-    const r = t * radius;
-    const x = -(centerHalf + edgeRise * t * t);
+    const r = t * safeRadius;
+    const x = centerHalf + edgeRise * t * t;
     pts.push(new Vector2(r, x));
   }
   const geo = new LatheGeometry(pts, 44);
   geo.rotateZ(-Math.PI / 2);
-  geo.computeVertexNormals();
   return geo;
 }
 
 /**
  * Shared biconvex corrective glasses lens geometry (revolution axis rotated to +X).
+ * Profile runs monotonically from -x to +x so FrontSide normals face strictly outward.
  * Used by both `humanEyeRig` and `eyeViewingLensRig`.
  */
 export function buildBiconvexGlassesGeometry(radius: number, powerStrength = 1.0): LatheGeometry {
-  const edgeHalf = 0.08 * Math.max(0.75, radius / 1.75);
-  const centerBulge = 0.36 * (radius / 1.75) * Math.max(0.35, Math.min(1.6, powerStrength));
+  const safeRadius = Number.isFinite(radius) && radius > 0 ? Math.max(0.2, radius) : 3.6;
+  const safeStrength = Number.isFinite(powerStrength) ? Math.max(0.35, Math.min(1.6, powerStrength)) : 1.0;
+  const edgeHalf = 0.08 * Math.max(0.75, safeRadius / 1.75);
+  const centerBulge = 0.36 * (safeRadius / 1.75) * safeStrength;
   const pts: Vector2[] = [];
   const segs = 18;
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
-    const r = t * radius;
-    const x = edgeHalf + centerBulge * (1 - t * t);
+    const r = t * safeRadius;
+    const x = -(edgeHalf + centerBulge * (1 - t * t));
     pts.push(new Vector2(r, x));
   }
   for (let i = segs; i >= 0; i--) {
     const t = i / segs;
-    const r = t * radius;
-    const x = -(edgeHalf + centerBulge * (1 - t * t));
+    const r = t * safeRadius;
+    const x = edgeHalf + centerBulge * (1 - t * t);
     pts.push(new Vector2(r, x));
   }
   const geo = new LatheGeometry(pts, 44);
   geo.rotateZ(-Math.PI / 2);
-  geo.computeVertexNormals();
   return geo;
 }
 
@@ -691,7 +731,7 @@ export function createOpticalAxis(xMin: number, xMax: number): OpticalAxisStroke
   const containerMat = new LineDashedMaterial({ visible: false });
   const line = new Line(new BufferGeometry(), containerMat);
   const geometry = createUnitStrokeGeometry();
-  const material = new MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.55 });
+  const material = new MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.62, toneMapped: false });
   const scratchDir = new Vector3();
   const spec: DashedStrokeSpec = { dashSize: 1.5, gapSize: 1.0, radius: AXIS_STROKE_RADIUS_CM };
 
@@ -713,7 +753,23 @@ export function createOpticalAxis(xMin: number, xMax: number): OpticalAxisStroke
 
 /** Convenience wrapper for consumers that only need the `Line`-typed container. */
 export function createOpticalAxisLine(xMin: number, xMax: number): Line {
-  return createOpticalAxis(xMin, xMax).line;
+  const containerMat = new LineDashedMaterial({ visible: false });
+  const line = new Line(new BufferGeometry(), containerMat);
+  const geometry = createUnitStrokeGeometry();
+  const material = new MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.62, toneMapped: false });
+  const added = appendDashedStroke(
+    line,
+    geometry,
+    material,
+    [new Vector3(xMin, 0, 0), new Vector3(xMax, 0, 0)],
+    { dashSize: 1.5, gapSize: 1.0, radius: AXIS_STROKE_RADIUS_CM },
+    new Vector3(),
+  );
+  if (added === 0) {
+    geometry.dispose();
+    material.dispose();
+  }
+  return line;
 }
 
 export function createOpticsLabelSprite(
@@ -725,14 +781,23 @@ export function createOpticsLabelSprite(
     fontSizePx?: number;
   },
 ): Sprite {
-  const W = 512;
-  const H = 128;
-  const borderHex = options?.borderHex ?? 'rgba(125, 211, 252, 0.85)';
+  const baseH = 128;
+  const borderHex = options?.borderHex ?? 'rgba(125, 211, 252, 0.88)';
   const textHex = options?.textHex ?? '#f8fafc';
-  const scale = options?.scale ?? [5.4, 1.35];
+  const baseScale = options?.scale ?? [5.4, 1.35];
   const fontSizePx = options?.fontSizePx ?? 50;
+  const fontSpec = `700 ${fontSizePx}px "Noto Sans SC", "Microsoft YaHei", sans-serif`;
 
   const canvas = document.createElement('canvas');
+  canvas.height = baseH;
+  const measureCtx = canvas.getContext('2d');
+  let measuredW = 420;
+  if (measureCtx) {
+    measureCtx.font = fontSpec;
+    measuredW = measureCtx.measureText(text).width;
+  }
+  const W = Math.max(512, Math.ceil(measuredW + 96));
+  const H = baseH;
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -750,14 +815,14 @@ export function createOpticsLabelSprite(
     ctx.lineTo(12, 14 + r);
     ctx.quadraticCurveTo(12, 14, 12 + r, 14);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillStyle = 'rgba(10, 14, 22, 0.94)';
     ctx.fill();
     ctx.strokeStyle = borderHex;
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 6;
     ctx.stroke();
 
     ctx.fillStyle = textHex;
-    ctx.font = `700 ${fontSizePx}px "Noto Sans SC", "Microsoft YaHei", sans-serif`;
+    ctx.font = fontSpec;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, W * 0.5, H * 0.52);
@@ -771,9 +836,9 @@ export function createOpticsLabelSprite(
   tex.anisotropy = 16;
   tex.needsUpdate = true;
   const sprite = new Sprite(
-    new SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }),
+    new SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }),
   );
-  sprite.scale.set(scale[0], scale[1], 1);
+  sprite.scale.set(baseScale[0] * (W / 512), baseScale[1], 1);
   sprite.renderOrder = 40;
   return sprite;
 }
@@ -811,6 +876,8 @@ function isFiniteVec3(v: Vector3): boolean {
   return Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
 }
 
+const MAX_RAY_MAT_CACHE_SIZE = 128;
+
 /**
  * Unified 3D ray tube & dashed extension builder shared by all optical rigs
  * (`opticalBenchBuilder`, `eyeViewingLensRig`, `humanEyeRig`, `thickLensRig`).
@@ -845,9 +912,12 @@ export function createRayBatchBuilder(targetGroup: Group): RayBatchBuilder {
         transparent: opacity < 1,
         opacity,
         depthWrite: opacity >= 0.95,
+        toneMapped: false,
       });
-      basicMatCache.set(key, mat);
-      cachedMats.add(mat);
+      if (basicMatCache.size < MAX_RAY_MAT_CACHE_SIZE) {
+        basicMatCache.set(key, mat);
+        cachedMats.add(mat);
+      }
     }
     return mat;
   };
@@ -857,9 +927,11 @@ export function createRayBatchBuilder(targetGroup: Group): RayBatchBuilder {
     const key = `${hex}_${Math.round(opacity * 1000)}`;
     let mat = dashedMatCache.get(key);
     if (!mat) {
-      mat = new MeshBasicMaterial({ color: hex, transparent: opacity < 1, opacity });
-      dashedMatCache.set(key, mat);
-      cachedMats.add(mat);
+      mat = new MeshBasicMaterial({ color: hex, transparent: opacity < 1, opacity, toneMapped: false });
+      if (dashedMatCache.size < MAX_RAY_MAT_CACHE_SIZE) {
+        dashedMatCache.set(key, mat);
+        cachedMats.add(mat);
+      }
     }
     return mat;
   };
@@ -873,17 +945,26 @@ export function createRayBatchBuilder(targetGroup: Group): RayBatchBuilder {
     releasePending();
     const released = new Set<Material>();
     for (const child of targetGroup.children) {
-      const geo = (child as Mesh).geometry;
-      if (geo && geo !== unitCylinderGeo && geo !== unitConeGeo) {
-        geo.dispose();
-      }
-      const raw = (child as Mesh).material;
-      const mats = Array.isArray(raw) ? raw : raw ? [raw] : [];
-      for (const mat of mats) {
-        if (!cachedMats.has(mat)) released.add(mat);
-      }
+      child.traverse((node) => {
+        const mesh = node as Mesh;
+        const geo = mesh.geometry;
+        if (!(node as { isSprite?: boolean }).isSprite && geo && geo !== unitCylinderGeo && geo !== unitConeGeo) {
+          geo.dispose();
+        }
+        const raw = mesh.material;
+        const mats = Array.isArray(raw) ? raw : raw ? [raw] : [];
+        for (const mat of mats) {
+          if (!cachedMats.has(mat)) released.add(mat);
+        }
+      });
     }
     targetGroup.clear();
+    if (basicMatCache.size >= MAX_RAY_MAT_CACHE_SIZE || dashedMatCache.size >= MAX_RAY_MAT_CACHE_SIZE) {
+      cachedMats.forEach((mat) => released.add(mat));
+      basicMatCache.clear();
+      dashedMatCache.clear();
+      cachedMats.clear();
+    }
     pendingRelease = [...released];
   };
 

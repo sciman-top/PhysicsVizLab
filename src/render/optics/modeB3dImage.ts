@@ -40,10 +40,12 @@ import { EYE_N_VITREOUS } from '../../domain/optics/humanEyeEngine';
 import { SPHERE_RADIUS_CM } from '../../domain/optics/presets';
 import {
   adaptiveFocalClipEps,
+  clipMappedTriangleToAABB,
   clipMeshAgainstFocalPlane,
   createFocalClipPool,
   mapNormalThinLens3D,
   mapPointThinLens3D,
+  MODE_B_IMAGE_BOUND_CM,
   type FocalClipPool,
 } from '../../domain/optics/thinLens3d';
 import { createPreIntegratedSkinLut, enhanceRealisticSkinMaterial } from '../studioLookDev';
@@ -263,6 +265,16 @@ interface SourceMeshCache {
 
 function extractSourceCache(geo: BufferGeometry): SourceMeshCache {
   const posAttr = geo.getAttribute('position');
+  if (!posAttr || posAttr.count === 0) {
+    return {
+      basePos: new Float32Array(0),
+      baseNorm: new Float32Array(0),
+      baseUv: new Float32Array(0),
+      indices: null,
+      translatedPos: new Float32Array(0),
+      triCount: 0,
+    };
+  }
   const normAttr = geo.getAttribute('normal');
   const uvAttr = geo.getAttribute('uv');
   const vCount = posAttr.count;
@@ -326,6 +338,11 @@ export interface ModeB3DRig {
   ) => void;
   /** Render the 3D real image as a translucent auxiliary guide (e.g. when rays would focus behind an opaque retina). */
   setRealImageAuxiliaryGhost: (ghost: boolean) => void;
+  /**
+   * Temporarily render the auxiliary ghost real image at full opacity (e.g. inside the retina inset window)
+   * by toggling only `opacity` and `depthWrite` without flipping `transparent` or setting `needsUpdate = true`.
+   */
+  setRealImageRetinaOpaqueOverride: (override: boolean) => void;
   /** Advance Nezha martial-arts choreography when playing; returns true if animating. */
   tick: (dtSeconds: number) => boolean;
   dispose: () => void;
@@ -340,6 +357,7 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
   const coneTex = createConeTexture();
 
   // Physically faithful: each object and its real/virtual image share the EXACT same texture & colors!
+  // Virtual images disable depthWrite so translucent double-sided surfaces never self-occlude with hard Z-seams.
   const makePair = (tex: CanvasTexture) => ({
     obj: new MeshStandardMaterial({ map: tex, roughness: 0.36, metalness: 0.1, side: DoubleSide }),
     real: new MeshStandardMaterial({ map: tex, roughness: 0.36, metalness: 0.1, side: DoubleSide }),
@@ -349,6 +367,7 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
       metalness: 0.08,
       transparent: true,
       opacity: 0.56,
+      depthWrite: false,
       side: DoubleSide,
     }),
   });
@@ -383,6 +402,12 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     restNorm: Float32Array;
     cache: SourceMeshCache;
     pool: FocalClipPool;
+    outRealPositions: Float32Array;
+    outRealNormals: Float32Array;
+    outRealUvs: Float32Array;
+    outVirtPositions: Float32Array;
+    outVirtNormals: Float32Array;
+    outVirtUvs: Float32Array;
     realGeo: BufferGeometry;
     realPosAttr: BufferAttribute;
     realNormAttr: BufferAttribute;
@@ -391,6 +416,7 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     realMat: Material;
     baseRealTransparent: boolean;
     baseRealOpacity: number;
+    baseRealDepthWrite: boolean;
     virtGeo: BufferGeometry;
     virtPosAttr: BufferAttribute;
     virtNormAttr: BufferAttribute;
@@ -410,6 +436,42 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
   let currentNezhaPlaying = false;
   let nezhaPoseSampled = false;
   let animAccumSec = 0;
+  let isRealGhost = false;
+  let retinaOpaqueOverride = false;
+
+  const GHOST_REAL_OPACITY = 0.42;
+
+  const applyStandardRealMatVisualState = (mat: MeshStandardMaterial, needsRecompile: boolean) => {
+    if (isRealGhost) {
+      mat.transparent = true;
+      mat.opacity = retinaOpaqueOverride ? 1.0 : GHOST_REAL_OPACITY;
+      mat.depthWrite = retinaOpaqueOverride;
+    } else {
+      mat.transparent = false;
+      mat.opacity = 1.0;
+      mat.depthWrite = true;
+    }
+    if (needsRecompile) {
+      mat.needsUpdate = true;
+    }
+  };
+
+  const applyNezhaPartRealMatVisualState = (part: NezhaSkinnedPart, needsRecompile: boolean) => {
+    if (isRealGhost) {
+      part.realMat.transparent = true;
+      part.realMat.opacity = retinaOpaqueOverride
+        ? part.baseRealOpacity
+        : Math.min(GHOST_REAL_OPACITY, part.baseRealOpacity);
+      part.realMat.depthWrite = retinaOpaqueOverride ? part.baseRealDepthWrite : false;
+    } else {
+      part.realMat.transparent = part.baseRealTransparent;
+      part.realMat.opacity = part.baseRealOpacity;
+      part.realMat.depthWrite = part.baseRealDepthWrite;
+    }
+    if (needsRecompile) {
+      part.realMat.needsUpdate = true;
+    }
+  };
 
   // Snapshot of latest Mode B optical params so tick() can refresh conjugate image smoothly
   let lastOptical = {
@@ -430,45 +492,68 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
 
   const tmpPos = new Vector3();
   const tmpNorm = new Vector3();
-  const tmpRootInv = new Matrix4();
+  const tmpObjInv = new Matrix4();
   const tmpRelMat = new Matrix4();
+  const tmpPostMat = new Matrix4();
   const tmpNormalMat = new Matrix3();
   const tmpBindNormalMat = new Matrix3();
+  const tmpPostNormalMat = new Matrix3();
 
   /** Sample skinned vertex positions & normals into objectGroup local space (+90 deg Y facing +X lens). */
   const sampleAllNezhaParts = () => {
     if (!nezhaRoot || nezhaParts.length === 0) return;
-    nezhaRoot.updateMatrixWorld(true);
-    tmpRootInv.copy(nezhaRoot.matrixWorld).invert();
+    objectGroup.updateMatrixWorld(true);
+    tmpObjInv.copy(objectGroup.matrixWorld).invert();
     for (const part of nezhaParts) {
-      const count = part.restPos.length / 3;
+      const count = Math.floor(part.restPos.length / 3);
+      if (count <= 0) continue;
       const dstPos = part.cache.basePos;
       const dstNorm = part.cache.baseNorm;
 
-      if (part.isSkinned) {
-        const sm = part.mesh as SkinnedMesh;
+      tmpRelMat.multiplyMatrices(tmpObjInv, part.mesh.matrixWorld);
+      tmpNormalMat.getNormalMatrix(tmpRelMat);
+
+      const sm = part.isSkinned ? (part.mesh as SkinnedMesh) : null;
+      const skinIdxAttr = sm?.geometry?.getAttribute('skinIndex');
+      const skinWgtAttr = sm?.geometry?.getAttribute('skinWeight');
+      const canSkin = Boolean(
+        sm &&
+          sm.skeleton &&
+          skinIdxAttr &&
+          skinWgtAttr &&
+          skinIdxAttr.count >= count &&
+          skinWgtAttr.count >= count,
+      );
+
+      if (canSkin && sm && sm.skeleton && skinIdxAttr && skinWgtAttr) {
         sm.skeleton.update();
         const boneMats = sm.skeleton.boneMatrices;
         const boneMatLen = boneMats ? boneMats.length : 0;
-        const skinIdxAttr = sm.geometry.getAttribute('skinIndex');
-        const skinWgtAttr = sm.geometry.getAttribute('skinWeight');
         tmpBindNormalMat.getNormalMatrix(sm.bindMatrix);
+        // boneMatrices already include bones[k].matrixWorld (which carries nezhaRoot.rotation.y = +PI/2).
+        // Multiplying by tmpRelMat * bindMatrixInverse matches Three.js's GPU skinning pipeline
+        // (modelMatrix * bindMatrixInverse * boneMatrix * bindMatrix) in objectGroup space without
+        // double-rotating by +90 deg around Y (supports both AttachedBindMode and DetachedBindMode).
+        tmpPostMat.multiplyMatrices(tmpRelMat, sm.bindMatrixInverse);
+        tmpPostNormalMat.getNormalMatrix(tmpPostMat);
 
         for (let i = 0; i < count; i++) {
           const i3 = i * 3;
           tmpPos.set(part.restPos[i3]!, part.restPos[i3 + 1]!, part.restPos[i3 + 2]!);
           sm.applyBoneTransform(i, tmpPos);
-          // Rotate +90 deg around Y so Nezha faces directly toward the convex lens (+X): (x, y, z) -> (z, y, -x)
-          dstPos[i3] = tmpPos.z;
+          tmpPos.applyMatrix4(tmpRelMat);
+          dstPos[i3] = tmpPos.x;
           dstPos[i3 + 1] = tmpPos.y;
-          dstPos[i3 + 2] = -tmpPos.x;
+          dstPos[i3 + 2] = tmpPos.z;
 
-          // Linear-blend 3x3 normal skinning with bindMatrix & bounds guards
-          tmpNorm.set(part.restNorm[i3]!, part.restNorm[i3 + 1]!, part.restNorm[i3 + 2]!).applyMatrix3(tmpBindNormalMat);
+          // Linear-blend 3x3 normal skinning with bindMatrix, boneMatrices & post-transform bounds guards
+          tmpNorm
+            .set(part.restNorm[i3]!, part.restNorm[i3 + 1]!, part.restNorm[i3 + 2]!)
+            .applyMatrix3(tmpBindNormalMat);
           const rnx = tmpNorm.x;
           const rny = tmpNorm.y;
           const rnz = tmpNorm.z;
-          if (boneMats && skinIdxAttr && skinWgtAttr) {
+          if (boneMats && boneMatLen >= 16) {
             let sx = 0;
             let sy = 0;
             let sz = 0;
@@ -512,38 +597,45 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
                 sz += w3 * (boneMats[o + 2]! * rnx + boneMats[o + 6]! * rny + boneMats[o + 10]! * rnz);
               }
             }
-            const len = Math.hypot(sx, sy, sz);
+            tmpNorm.set(sx, sy, sz).applyMatrix3(tmpPostNormalMat);
+            const len = tmpNorm.length();
             if (Number.isFinite(len) && len > 1e-8) {
-              const nx = sx / len;
-              const ny = sy / len;
-              const nz = sz / len;
-              dstNorm[i3] = nz;
-              dstNorm[i3 + 1] = ny;
-              dstNorm[i3 + 2] = -nx;
+              dstNorm[i3] = tmpNorm.x / len;
+              dstNorm[i3 + 1] = tmpNorm.y / len;
+              dstNorm[i3 + 2] = tmpNorm.z / len;
             } else {
-              dstNorm[i3] = rnz;
-              dstNorm[i3 + 1] = rny;
-              dstNorm[i3 + 2] = -rnx;
+              tmpNorm
+                .set(part.restNorm[i3]!, part.restNorm[i3 + 1]!, part.restNorm[i3 + 2]!)
+                .applyMatrix3(tmpNormalMat)
+                .normalize();
+              dstNorm[i3] = tmpNorm.x;
+              dstNorm[i3 + 1] = tmpNorm.y;
+              dstNorm[i3 + 2] = tmpNorm.z;
             }
           } else {
-            dstNorm[i3] = rnz;
-            dstNorm[i3 + 1] = rny;
-            dstNorm[i3 + 2] = -rnx;
+            tmpNorm
+              .set(part.restNorm[i3]!, part.restNorm[i3 + 1]!, part.restNorm[i3 + 2]!)
+              .applyMatrix3(tmpNormalMat)
+              .normalize();
+            dstNorm[i3] = tmpNorm.x;
+            dstNorm[i3 + 1] = tmpNorm.y;
+            dstNorm[i3 + 2] = tmpNorm.z;
           }
         }
       } else {
-        tmpRelMat.multiplyMatrices(tmpRootInv, part.mesh.matrixWorld);
-        tmpNormalMat.getNormalMatrix(tmpRelMat);
         for (let i = 0; i < count; i++) {
           const i3 = i * 3;
           tmpPos.set(part.restPos[i3]!, part.restPos[i3 + 1]!, part.restPos[i3 + 2]!).applyMatrix4(tmpRelMat);
-          dstPos[i3] = tmpPos.z;
+          dstPos[i3] = tmpPos.x;
           dstPos[i3 + 1] = tmpPos.y;
-          dstPos[i3 + 2] = -tmpPos.x;
-          tmpNorm.set(part.restNorm[i3]!, part.restNorm[i3 + 1]!, part.restNorm[i3 + 2]!).applyMatrix3(tmpNormalMat).normalize();
-          dstNorm[i3] = tmpNorm.z;
+          dstPos[i3 + 2] = tmpPos.z;
+          tmpNorm
+            .set(part.restNorm[i3]!, part.restNorm[i3 + 1]!, part.restNorm[i3 + 2]!)
+            .applyMatrix3(tmpNormalMat)
+            .normalize();
+          dstNorm[i3] = tmpNorm.x;
           dstNorm[i3 + 1] = tmpNorm.y;
-          dstNorm[i3 + 2] = -tmpNorm.x;
+          dstNorm[i3 + 2] = tmpNorm.z;
         }
       }
     }
@@ -639,10 +731,14 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
         if ('side' in realMat) (realMat as MeshStandardMaterial).side = DoubleSide;
 
         const virtMat = baseMat.clone();
+        if (virtMat instanceof MeshPhysicalMaterial) {
+          virtMat.sheenColorMap = null;
+        }
         if ('side' in virtMat) (virtMat as MeshStandardMaterial).side = DoubleSide;
         if ('transparent' in virtMat) {
           (virtMat as MeshStandardMaterial).transparent = true;
           (virtMat as MeshStandardMaterial).opacity = 0.54;
+          (virtMat as MeshStandardMaterial).depthWrite = false;
         }
 
         // Apply shared studioLookDev Pre-Integrated Skin SSS to both physical object & real conjugate image
@@ -650,19 +746,25 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
         maybeApplySkinSss(realMat, baseMat);
 
         const partPool = createFocalClipPool(Math.max(64, cache.triCount));
+        const outRealPositions = new Float32Array(partPool.maxVertices * 3);
+        const outRealNormals = new Float32Array(partPool.maxVertices * 3);
+        const outRealUvs = new Float32Array(partPool.maxVertices * 2);
         const pRealGeo = new BufferGeometry();
-        const pRealPos = new BufferAttribute(partPool.realPositions, 3);
-        const pRealNorm = new BufferAttribute(partPool.realNormals, 3);
-        const pRealUv = new BufferAttribute(partPool.realUvs, 2);
+        const pRealPos = new BufferAttribute(outRealPositions, 3);
+        const pRealNorm = new BufferAttribute(outRealNormals, 3);
+        const pRealUv = new BufferAttribute(outRealUvs, 2);
         pRealGeo.setAttribute('position', pRealPos);
         pRealGeo.setAttribute('normal', pRealNorm);
         pRealGeo.setAttribute('uv', pRealUv);
         pRealGeo.setDrawRange(0, 0);
 
+        const outVirtPositions = new Float32Array(partPool.maxVertices * 3);
+        const outVirtNormals = new Float32Array(partPool.maxVertices * 3);
+        const outVirtUvs = new Float32Array(partPool.maxVertices * 2);
         const pVirtGeo = new BufferGeometry();
-        const pVirtPos = new BufferAttribute(partPool.virtualPositions, 3);
-        const pVirtNorm = new BufferAttribute(partPool.virtualNormals, 3);
-        const pVirtUv = new BufferAttribute(partPool.virtualUvs, 2);
+        const pVirtPos = new BufferAttribute(outVirtPositions, 3);
+        const pVirtNorm = new BufferAttribute(outVirtNormals, 3);
+        const pVirtUv = new BufferAttribute(outVirtUvs, 2);
         pVirtGeo.setAttribute('position', pVirtPos);
         pVirtGeo.setAttribute('normal', pVirtNorm);
         pVirtGeo.setAttribute('uv', pVirtUv);
@@ -672,6 +774,7 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
         const pVirtMesh = new Mesh<BufferGeometry, Material>(pVirtGeo, virtMat);
         pRealMesh.frustumCulled = false;
         pVirtMesh.frustumCulled = false;
+        pVirtMesh.renderOrder = 4;
         nezhaImageGroup.add(pRealMesh, pVirtMesh);
 
         nezhaParts.push({
@@ -681,6 +784,12 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
           restNorm,
           cache,
           pool: partPool,
+          outRealPositions,
+          outRealNormals,
+          outRealUvs,
+          outVirtPositions,
+          outVirtNormals,
+          outVirtUvs,
           realGeo: pRealGeo,
           realPosAttr: pRealPos,
           realNormAttr: pRealNorm,
@@ -689,6 +798,7 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
           realMat,
           baseRealTransparent: realMat.transparent,
           baseRealOpacity: realMat.opacity,
+          baseRealDepthWrite: realMat.depthWrite,
           virtGeo: pVirtGeo,
           virtPosAttr: pVirtPos,
           virtNormAttr: pVirtNorm,
@@ -699,6 +809,13 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
       });
 
       if (nezhaParts.length === 0) return;
+
+      // Sync any auxiliary ghost / retina opaque override state set before async GLB load finished
+      if (isRealGhost) {
+        for (const part of nezhaParts) {
+          applyNezhaPartRealMatVisualState(part, true);
+        }
+      }
 
       if (gltf.animations && gltf.animations.length > 0) {
         nezhaMixer = new AnimationMixer(gltf.scene);
@@ -719,20 +836,27 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     },
   );
 
-  // Separate pre-allocated image BufferGeometries backed by `pool` typed arrays
+  // Separate pre-allocated image output BufferGeometries (decoupled from focal-clip input buffers
+  // so 6-plane AABB clipping can split boundary triangles smoothly without ever overwriting unread vertices)
+  const outRealPositions = new Float32Array(pool.maxVertices * 3);
+  const outRealNormals = new Float32Array(pool.maxVertices * 3);
+  const outRealUvs = new Float32Array(pool.maxVertices * 2);
   const realGeo = new BufferGeometry();
-  const realPosAttr = new BufferAttribute(pool.realPositions, 3);
-  const realNormAttr = new BufferAttribute(pool.realNormals, 3);
-  const realUvAttr = new BufferAttribute(pool.realUvs, 2);
+  const realPosAttr = new BufferAttribute(outRealPositions, 3);
+  const realNormAttr = new BufferAttribute(outRealNormals, 3);
+  const realUvAttr = new BufferAttribute(outRealUvs, 2);
   realGeo.setAttribute('position', realPosAttr);
   realGeo.setAttribute('normal', realNormAttr);
   realGeo.setAttribute('uv', realUvAttr);
   realGeo.setDrawRange(0, 0);
 
+  const outVirtPositions = new Float32Array(pool.maxVertices * 3);
+  const outVirtNormals = new Float32Array(pool.maxVertices * 3);
+  const outVirtUvs = new Float32Array(pool.maxVertices * 2);
   const virtGeo = new BufferGeometry();
-  const virtPosAttr = new BufferAttribute(pool.virtualPositions, 3);
-  const virtNormAttr = new BufferAttribute(pool.virtualNormals, 3);
-  const virtUvAttr = new BufferAttribute(pool.virtualUvs, 2);
+  const virtPosAttr = new BufferAttribute(outVirtPositions, 3);
+  const virtNormAttr = new BufferAttribute(outVirtNormals, 3);
+  const virtUvAttr = new BufferAttribute(outVirtUvs, 2);
   virtGeo.setAttribute('position', virtPosAttr);
   virtGeo.setAttribute('normal', virtNormAttr);
   virtGeo.setAttribute('uv', virtUvAttr);
@@ -743,6 +867,7 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
   // Mandatory per v2.3.1: transformed projective meshes disable stale frustum culling
   realMesh.frustumCulled = false;
   virtMesh.frustumCulled = false;
+  virtMesh.renderOrder = 4;
   imageGroup.add(realMesh, virtMesh);
 
   // High-contrast geometric center markers for sphere & cube (always visible via depthTest=false + dark outline)
@@ -751,12 +876,12 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     const g = new Group();
     const outline = new Mesh(
       new SphereGeometry(0.28, 16, 16),
-      new MeshBasicMaterial({ color: outlineHex, depthTest: false, depthWrite: false, transparent: true, opacity: 0.9 }),
+      new MeshBasicMaterial({ color: outlineHex, depthTest: false, depthWrite: false, transparent: true, opacity: 0.9, toneMapped: false }),
     );
     outline.renderOrder = 25;
     const dot = new Mesh(
       new SphereGeometry(0.2, 16, 16),
-      new MeshBasicMaterial({ color: hex, depthTest: false, depthWrite: false, transparent: true, opacity: 1.0 }),
+      new MeshBasicMaterial({ color: hex, depthTest: false, depthWrite: false, transparent: true, opacity: 1.0, toneMapped: false }),
     );
     dot.renderOrder = 26;
     g.add(outline, dot);
@@ -767,61 +892,61 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
   const imgCenterMarker = makeCenterMarker(0xec4899, 0x500724); // vivid magenta-pink = image geometric center
   imageGroup.add(imgCenterMarker);
 
-  const BOUND_LIMIT_CM = 75;
-
   const transformClippedBuffer = (
-    pos: Float32Array,
-    norm: Float32Array,
-    uv: Float32Array,
+    srcPos: Float32Array,
+    srcNorm: Float32Array,
+    srcUv: Float32Array,
     vertexCount: number,
+    clipPool: FocalClipPool,
+    outPos: Float32Array,
+    outNorm: Float32Array,
+    outUv: Float32Array,
+    maxOutVertices: number,
     focalLengthCm: number,
     lensOffsetYCm: number,
     clipEps: number,
     nPrime: number,
   ): number => {
-    let writeTri = 0;
+    let writeCursor = 0;
     const triCount = Math.floor(vertexCount / 3);
+    const polyA = clipPool._polyA;
     for (let t = 0; t < triCount; t++) {
       const b0 = t * 9;
       const u0 = t * 6;
-
-      let outOfBounds = false;
-      const dstBase = writeTri * 9;
-      const dstUvBase = writeTri * 6;
+      let valid = true;
       for (let v = 0; v < 3; v++) {
         const s = b0 + v * 3;
-        const p1 = { x: pos[s]!, y: pos[s + 1]!, z: pos[s + 2]! };
-        const n1 = { x: norm[s]!, y: norm[s + 1]!, z: norm[s + 2]! };
+        const p1 = { x: srcPos[s]!, y: srcPos[s + 1]!, z: srcPos[s + 2]! };
+        const n1 = { x: srcNorm[s]!, y: srcNorm[s + 1]!, z: srcNorm[s + 2]! };
         const p2 = mapPointThinLens3D(p1, focalLengthCm, lensOffsetYCm, clipEps, nPrime);
-        if (
-          !Number.isFinite(p2.x) ||
-          !Number.isFinite(p2.y) ||
-          !Number.isFinite(p2.z) ||
-          Math.abs(p2.x) > BOUND_LIMIT_CM ||
-          Math.abs(p2.y) > BOUND_LIMIT_CM ||
-          Math.abs(p2.z) > BOUND_LIMIT_CM
-        ) {
-          outOfBounds = true;
+        if (!Number.isFinite(p2.x) || !Number.isFinite(p2.y) || !Number.isFinite(p2.z)) {
+          valid = false;
           break;
         }
         const n2 = mapNormalThinLens3D(p1, n1, focalLengthCm, lensOffsetYCm, clipEps, nPrime);
-        const d = dstBase + v * 3;
-        pos[d] = p2.x;
-        pos[d + 1] = p2.y;
-        pos[d + 2] = p2.z;
-        norm[d] = n2.x;
-        norm[d + 1] = n2.y;
-        norm[d + 2] = n2.z;
+        const o = v * 8;
+        polyA[o] = p2.x;
+        polyA[o + 1] = p2.y;
+        polyA[o + 2] = p2.z;
+        polyA[o + 3] = n2.x;
+        polyA[o + 4] = n2.y;
+        polyA[o + 5] = n2.z;
         const us = u0 + v * 2;
-        const ud = dstUvBase + v * 2;
-        uv[ud] = uv[us]!;
-        uv[ud + 1] = uv[us + 1]!;
+        polyA[o + 6] = srcUv[us]!;
+        polyA[o + 7] = srcUv[us + 1]!;
       }
-      if (!outOfBounds) {
-        writeTri += 1;
-      }
+      if (!valid) continue;
+      writeCursor = clipMappedTriangleToAABB(
+        clipPool,
+        MODE_B_IMAGE_BOUND_CM,
+        outPos,
+        outNorm,
+        outUv,
+        writeCursor,
+        maxOutVertices,
+      );
     }
-    return writeTri * 3;
+    return writeCursor;
   };
 
   const updateNezhaConjugateImage = (
@@ -855,6 +980,11 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
         part.pool.realNormals,
         part.pool.realUvs,
         clipRes.realVertexCount,
+        part.pool,
+        part.outRealPositions,
+        part.outRealNormals,
+        part.outRealUvs,
+        part.pool.maxVertices,
         focalLengthCm,
         lensOffsetYCm,
         eps,
@@ -865,6 +995,11 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
         part.pool.virtualNormals,
         part.pool.virtualUvs,
         clipRes.virtualVertexCount,
+        part.pool,
+        part.outVirtPositions,
+        part.outVirtNormals,
+        part.outVirtUvs,
+        part.pool.maxVertices,
         focalLengthCm,
         lensOffsetYCm,
         eps,
@@ -967,6 +1102,11 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
       pool.realNormals,
       pool.realUvs,
       clipRes.realVertexCount,
+      pool,
+      outRealPositions,
+      outRealNormals,
+      outRealUvs,
+      pool.maxVertices,
       focalLengthCm,
       lensOffsetYCm,
       eps,
@@ -977,6 +1117,11 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
       pool.virtualNormals,
       pool.virtualUvs,
       clipRes.virtualVertexCount,
+      pool,
+      outVirtPositions,
+      outVirtNormals,
+      outVirtUvs,
+      pool.maxVertices,
       focalLengthCm,
       lensOffsetYCm,
       eps,
@@ -993,20 +1138,31 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     virtNormAttr.needsUpdate = true;
     virtUvAttr.needsUpdate = true;
 
-    // Position the image geometric-center marker at the exact midpoint of the closed real or virtual image
-    // (for a strict sphere in State 2, u = f + sqrt(f^2+r^2) = 20.44 cm, geometric center is ALSO at +20.44 cm != 2F!)
+    // Position the image marker:
+    // - For sphere: exact geometric center of the conjugate ellipsoid/sphere = midpoint of front & back poles
+    //   (for State 2 strict sphere, u = f + sqrt(f^2+r^2) = 20.44 cm, geometric center is ALSO at +20.44 cm != 2F!)
+    // - For cube: exact conjugate image of the cube's geometric center (-u, 0, 0), landing right on the center
+    //   of the mapped front/back face label instead of drifting into empty frustum space!
     if (showCenterMarkers) {
       const halfSpan = kind === 'sphere' ? SPHERE_RADIUS_CM : 2.8;
       const isClosedReal = objectDistanceCm > focalLengthCm + halfSpan + 0.05;
       const isClosedVirt = objectDistanceCm < focalLengthCm - halfSpan - 0.05;
       if (isClosedReal || isClosedVirt) {
-        const pFront = mapPointThinLens3D({ x: -objectDistanceCm + halfSpan, y: 0, z: 0 }, focalLengthCm, lensOffsetYCm, eps, nPrime);
-        const pBack = mapPointThinLens3D({ x: -objectDistanceCm - halfSpan, y: 0, z: 0 }, focalLengthCm, lensOffsetYCm, eps, nPrime);
-        const cx = 0.5 * (pFront.x + pBack.x);
-        const cy = 0.5 * (pFront.y + pBack.y);
+        let cx: number;
+        let cy: number;
+        if (kind === 'sphere') {
+          const pFront = mapPointThinLens3D({ x: -objectDistanceCm + halfSpan, y: 0, z: 0 }, focalLengthCm, lensOffsetYCm, eps, nPrime);
+          const pBack = mapPointThinLens3D({ x: -objectDistanceCm - halfSpan, y: 0, z: 0 }, focalLengthCm, lensOffsetYCm, eps, nPrime);
+          cx = 0.5 * (pFront.x + pBack.x);
+          cy = 0.5 * (pFront.y + pBack.y);
+        } else {
+          const pCenter = mapPointThinLens3D({ x: -objectDistanceCm, y: 0, z: 0 }, focalLengthCm, lensOffsetYCm, eps, nPrime);
+          cx = pCenter.x;
+          cy = pCenter.y;
+        }
         const scale = Math.min(1.0, Math.max(0.28, focalLengthCm / 8.0));
         // Hide pink image-center dot at eye focal lengths (f <= 2.2 cm) so it never occludes the tiny retinal 3D image!
-        imgCenterMarker.visible = focalLengthCm > 2.2 && Math.abs(cx) <= BOUND_LIMIT_CM;
+        imgCenterMarker.visible = focalLengthCm > 2.2 && Math.abs(cx) <= MODE_B_IMAGE_BOUND_CM;
         imgCenterMarker.position.set(cx, cy, 0);
         imgCenterMarker.scale.setScalar(scale);
       } else {
@@ -1018,19 +1174,29 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     }
   };
 
-  let isRealGhost = false;
   const setRealImageAuxiliaryGhost = (ghost: boolean) => {
     if (ghost === isRealGhost) return;
     isRealGhost = ghost;
+    if (!ghost) {
+      retinaOpaqueOverride = false;
+    }
     for (const mat of [sphereMats.real, cubeMats.real, coneMats.real]) {
-      mat.transparent = ghost;
-      mat.opacity = ghost ? 0.42 : 1.0;
-      mat.needsUpdate = true;
+      applyStandardRealMatVisualState(mat, true);
     }
     for (const part of nezhaParts) {
-      part.realMat.transparent = ghost || part.baseRealTransparent;
-      part.realMat.opacity = ghost ? Math.min(0.42, part.baseRealOpacity) : part.baseRealOpacity;
-      part.realMat.needsUpdate = true;
+      applyNezhaPartRealMatVisualState(part, true);
+    }
+  };
+
+  const setRealImageRetinaOpaqueOverride = (override: boolean) => {
+    if (!isRealGhost) return;
+    if (override === retinaOpaqueOverride) return;
+    retinaOpaqueOverride = override;
+    for (const mat of [sphereMats.real, cubeMats.real, coneMats.real]) {
+      applyStandardRealMatVisualState(mat, false);
+    }
+    for (const part of nezhaParts) {
+      applyNezhaPartRealMatVisualState(part, false);
     }
   };
 
@@ -1078,9 +1244,14 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     disposeObject(imgCenterMarker);
     extractedSssTextures.forEach((tex) => tex.dispose());
     extractedSssTextures.clear();
-    nezhaMixer?.stopAllAction();
+    if (nezhaMixer) {
+      nezhaMixer.stopAllAction();
+      nezhaMixer.uncacheRoot(nezhaMixer.getRoot());
+      nezhaMixer = null;
+    }
     const disposedTextures = new Set<Texture>();
     const disposedMats = new Set<Material>();
+    const disposedGeos = new Set<BufferGeometry>();
     const disposeMatAndTextures = (m: Material) => {
       if (disposedMats.has(m)) return;
       disposedMats.add(m);
@@ -1117,7 +1288,10 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
           sk.dispose();
         }
       }
-      part.mesh.geometry.dispose();
+      if (part.mesh.geometry && !disposedGeos.has(part.mesh.geometry)) {
+        disposedGeos.add(part.mesh.geometry);
+        part.mesh.geometry.dispose();
+      }
       const mat = part.mesh.material;
       if (Array.isArray(mat)) mat.forEach(disposeMatAndTextures);
       else if (mat) disposeMatAndTextures(mat);
@@ -1127,6 +1301,26 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
       disposeMatAndTextures(part.virtMat);
     }
     nezhaParts.length = 0;
+    if (nezhaRoot) {
+      nezhaRoot.traverse((child) => {
+        const sm = child as SkinnedMesh;
+        if (sm.isSkinnedMesh && sm.skeleton && !disposedSkeletons.has(sm.skeleton)) {
+          disposedSkeletons.add(sm.skeleton);
+          sm.skeleton.dispose();
+        }
+        const m = child as Mesh;
+        if (m.geometry && !disposedGeos.has(m.geometry)) {
+          disposedGeos.add(m.geometry);
+          m.geometry.dispose();
+        }
+        const rawMat = m.material;
+        if (Array.isArray(rawMat)) rawMat.forEach(disposeMatAndTextures);
+        else if (rawMat) disposeMatAndTextures(rawMat);
+      });
+      nezhaRoot.clear();
+      objectGroup.remove(nezhaRoot);
+      nezhaRoot = null;
+    }
   };
 
   objectGroup.visible = false;
@@ -1139,6 +1333,7 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     imgCenterMarker,
     update,
     setRealImageAuxiliaryGhost,
+    setRealImageRetinaOpaqueOverride,
     tick,
     dispose,
   };

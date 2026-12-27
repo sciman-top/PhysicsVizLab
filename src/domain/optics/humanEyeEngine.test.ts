@@ -4,11 +4,14 @@ import {
   EYE_F_MAX_CM,
   EYE_F_MIN_CM,
   EYE_GLASSES_TO_H_CM,
+  EYE_N_VITREOUS,
+  EYE_VIEWING_LENS_PRESETS,
   evaluateAxialMyopia,
   evaluateAxialRefractionError,
   evaluateEyeViewingConvexLens,
   evaluateHumanEyeABCD,
   solveExactGlassesFocalCm,
+  solveExactGlassesForPrimaryImageCm,
 } from './humanEyeEngine.ts';
 
 describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix (EYE-01~08)', () => {
@@ -305,5 +308,329 @@ describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix
     // Non-finite / non-positive f_eye falls back to the relaxed value instead of poisoning the result
     expect(evaluateAxialRefractionError(0, EYE_GLASSES_TO_H_CM, Number.NaN).kind).toBe('emmetropia');
     expect(evaluateAxialRefractionError(0, EYE_GLASSES_TO_H_CM, 0).kind).toBe('emmetropia');
+  });
+
+  it('EYE-12: symplectic chief-ray orientation at u_e = 0 with myopia glasses, standalone translation invariance, and Mode C FOV stop', () => {
+    // 1. Eye right at real image S' (u=15, f=10 -> v=30, eyeX=30 -> u_e=0) wearing myopia glasses (-16.7 cm):
+    //    Diverging glasses weaken convergence so effective virtual object stays behind H (M_toH[0][1] < 0),
+    //    vitreous focus falls IN FRONT of retina -> inverted retinal image / upright perceived tendency!
+    const atRealWithMyopia = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 15,
+      eyeXCm: 30,
+      glassesFocalLengthCm: -16.7,
+    });
+    expect(atRealWithMyopia.zone).toBe('virtual-object-in-front-of-retina');
+    expect(atRealWithMyopia.retinaOrientation).toBe('inverted');
+    expect(atRealWithMyopia.perceivedOrientation).toBe('upright');
+    expect(atRealWithMyopia.eyeResult.vitreousImageDistCm!).toBeLessThan(atRealWithMyopia.eyeResult.retinaDistCm);
+
+    // 2. Standalone eye without mainLensRadiusCm is strictly translation-invariant
+    const base = evaluateHumanEyeABCD({
+      objectCoordXCm: 10,
+      eyePrincipalPlaneXCm: 20,
+      eyeFocalLengthCm: EYE_F_MAX_CM,
+    });
+    const shifted = evaluateHumanEyeABCD({
+      objectCoordXCm: 500,
+      eyePrincipalPlaneXCm: 510,
+      eyeFocalLengthCm: EYE_F_MAX_CM,
+    });
+    expect(shifted.retinalBlurRadiusCm).toBeCloseTo(base.retinalBlurRadiusCm, 10);
+
+    // 3. Mode C cat's-eye field stop shrinks to 0 as eye approaches real image S'
+    expect(atRealWithMyopia.visiblePrimaryImageHalfHeightCm).toBeCloseTo(0, 8);
+    const far = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 40,
+      mainLensRadiusCm: 4,
+    });
+    expect(far.visiblePrimaryImageHalfHeightCm).toBeCloseTo(4 * (20 / 40), 8);
+  });
+
+  it('EYE-13: H-3/H-4/H-5 regression — extreme myopia never prescribes convex glasses, entry guards, SINGULARITY_EPS_CM & unresolvability', () => {
+    // [H-3] Far point <= d_gH: severe myopia must return null/0 rather than positive convex f_g
+    const extremeRefraction = evaluateAxialRefractionError(2.0, EYE_GLASSES_TO_H_CM, 1.0);
+    expect(extremeRefraction.kind).toBe('myopia');
+    expect(extremeRefraction.farPointDistanceCm).toBeLessThanOrEqual(EYE_GLASSES_TO_H_CM);
+    expect(extremeRefraction.correctionGlassesFocalCm).toBeNull();
+    expect(extremeRefraction.correctionDiopters).toBe(0);
+
+    const extremeMyopia = evaluateAxialMyopia(2.0, 5.0);
+    expect(extremeMyopia.farPointDistanceCm).toBeLessThan(5.0);
+    expect(extremeMyopia.correctionGlassesFocalCm).toBeNull();
+    expect(extremeMyopia.correctionDiopters).toBe(0);
+
+    // [H-4] Entry guards on solveExactGlassesFocalCm, solveExactGlassesForPrimaryImageCm, evaluateHumanEyeABCD, evaluateEyeViewingConvexLens
+    expect(
+      solveExactGlassesFocalCm({
+        objectDistCm: Number.NEGATIVE_INFINITY,
+        eyeFocalLengthCm: EYE_F_MAX_CM,
+        axialElongationCm: 0.1,
+      }),
+    ).toBeNull();
+    expect(
+      solveExactGlassesFocalCm({
+        objectDistCm: -10,
+        eyeFocalLengthCm: EYE_F_MAX_CM,
+        axialElongationCm: 0.1,
+      }),
+    ).toBeNull();
+    expect(
+      solveExactGlassesForPrimaryImageCm({
+        primaryImageXCm: Number.NaN,
+        eyeXCm: 20,
+      }),
+    ).toBeNull();
+    expect(
+      solveExactGlassesForPrimaryImageCm({
+        primaryImageXCm: 10,
+        eyeXCm: Number.NaN,
+      }),
+    ).toBeNull();
+    expect(() =>
+      evaluateHumanEyeABCD({
+        objectCoordXCm: 10,
+        eyePrincipalPlaneXCm: 20,
+        pupilRadiusCm: -0.1,
+      }),
+    ).toThrow(RangeError);
+    expect(() =>
+      evaluateEyeViewingConvexLens({
+        lensFocalLengthCm: 0,
+        objectDistanceCm: 20,
+        eyeXCm: 36,
+      }),
+    ).toThrow(RangeError);
+    expect(() =>
+      evaluateEyeViewingConvexLens({
+        lensFocalLengthCm: 10,
+        objectDistanceCm: 20,
+        eyeXCm: Number.NaN,
+      }),
+    ).toThrow(RangeError);
+
+    // [H-5] SINGULARITY_EPS_CM alignment: u = f + 5e-5 is real (not 'none'), while u = f + 5e-8 is 'none'
+    const nearReal = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 10 + 5e-5,
+      eyeXCm: 20,
+    });
+    expect(nearReal.primaryImageType).toBe('real');
+    const exactFocal = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 10 + 5e-8,
+      eyeXCm: 20,
+    });
+    expect(exactFocal.primaryImageType).toBe('none');
+
+    // [H-5] Unresolvability propagates to 'none' / 'virtual' / 'virtual-object-in-front-of-retina' / 'beyond-near-point-inverted'
+    const blurredParallel = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 10,
+      eyeXCm: 20,
+      glassesFocalLengthCm: -0.5,
+      autoAccommodate: false,
+      manualEyeFocalLengthCm: EYE_F_MAX_CM,
+    });
+    expect(blurredParallel.zone).toBe('parallel-at-focal-upright');
+    expect(blurredParallel.isImageUnresolvable).toBe(true);
+
+    const divergingParallel = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 10,
+      eyeXCm: 20,
+      glassesFocalLengthCm: 1.0,
+      autoAccommodate: false,
+      manualEyeFocalLengthCm: EYE_F_MAX_CM,
+    });
+    expect(divergingParallel.zone).toBe('parallel-at-focal-upright');
+    expect(divergingParallel.eyeResult.vitreousImageDistCm!).toBeLessThan(0);
+    expect(divergingParallel.isImageUnresolvable).toBe(true);
+    expect(divergingParallel.perceivedOrientation).toBe('none');
+
+    const blurredBeyondNear = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 36,
+      glassesFocalLengthCm: -0.5,
+      autoAccommodate: false,
+      manualEyeFocalLengthCm: EYE_F_MAX_CM,
+    });
+    expect(blurredBeyondNear.zone).toBe('beyond-near-point-inverted');
+    expect(blurredBeyondNear.isImageUnresolvable).toBe(true);
+
+    const divergingVirtual = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 8,
+      eyeXCm: 16,
+      glassesFocalLengthCm: 1.0,
+      autoAccommodate: false,
+      manualEyeFocalLengthCm: EYE_F_MAX_CM,
+    });
+    expect(divergingVirtual.zone).toBe('virtual-image-upright');
+    expect(divergingVirtual.eyeResult.vitreousImageDistCm!).toBeLessThan(0);
+    expect(divergingVirtual.isImageUnresolvable).toBe(true);
+    expect(divergingVirtual.perceivedOrientation).toBe('none');
+
+    const divergingLeftOfReal = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 10,
+      glassesFocalLengthCm: 0.8,
+      autoAccommodate: false,
+      manualEyeFocalLengthCm: EYE_F_MAX_CM,
+    });
+    expect(divergingLeftOfReal.eyeResult.vitreousImageDistCm!).toBeLessThan(0);
+    expect(divergingLeftOfReal.isImageUnresolvable).toBe(true);
+    expect(divergingLeftOfReal.retinaOrientation).toBe('none');
+    expect(divergingLeftOfReal.perceivedOrientation).toBe('none');
+
+    // [H-5] Pole-2 blind zone when wearing glasses that image S' directly onto H
+    const pole2Blind = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 18,
+      glassesFocalLengthCm: (3.63 * EYE_GLASSES_TO_H_CM) / 2,
+    });
+    expect(pole2Blind.zone).toBe('at-real-image-blind');
+    expect(pole2Blind.isImageUnresolvable).toBe(true);
+    expect(pole2Blind.perceivedOrientation).toBe('none');
+  });
+
+  it('EYE-14: EYE_VIEWING_LENS_PRESETS covers all 8 ordered physical regimes including near-point blur and Fig 9 concave correction', () => {
+    expect(EYE_VIEWING_LENS_PRESETS.map((p) => p.id)).toEqual([
+      'far-real-inverted',
+      'inside-near-point-blur',
+      'at-real-blind',
+      'fig8-blurry-upright',
+      'fig9-concave-clear-upright',
+      'fig7-near-f-clear',
+      'u-eq-f-parallel',
+      'eye-within-f-real',
+    ]);
+
+    const evalPreset = (id: string) => {
+      const p = EYE_VIEWING_LENS_PRESETS.find((x) => x.id === id);
+      if (!p) throw new Error(`Missing preset ${id}`);
+      return evaluateEyeViewingConvexLens({
+        lensFocalLengthCm: p.lensFocalLengthCm,
+        objectDistanceCm: p.objectDistanceCm,
+        eyeXCm: p.eyeXCm,
+        glassesFocalLengthCm: p.glassesEnabled ? p.glassesFocalCm : null,
+      });
+    };
+
+    const farReal = evalPreset('far-real-inverted');
+    expect(farReal.zone).toBe('beyond-near-point-inverted');
+    expect(farReal.perceivedOrientation).toBe('inverted');
+    expect(farReal.perceivedSharpnessPct).toBe(100);
+
+    const nearBlur = evalPreset('inside-near-point-blur');
+    expect(nearBlur.zone).toBe('inside-near-point-blur');
+    expect(nearBlur.perceivedOrientation).toBe('inverted');
+    expect(nearBlur.isImageUnresolvable).toBe(false);
+    expect(nearBlur.eyeResult.vitreousImageDistCm!).toBeGreaterThan(nearBlur.eyeResult.retinaDistCm);
+    expect(nearBlur.perceivedSharpnessPct).toBeLessThan(60);
+
+    const blind = evalPreset('at-real-blind');
+    expect(blind.zone).toBe('at-real-image-blind');
+    expect(blind.isImageUnresolvable).toBe(true);
+
+    const fig8 = evalPreset('fig8-blurry-upright');
+    expect(fig8.zone).toBe('virtual-object-in-front-of-retina');
+    expect(fig8.perceivedOrientation).toBe('upright');
+
+    const fig9 = evalPreset('fig9-concave-clear-upright');
+    expect(fig9.zone).toBe('virtual-object-in-front-of-retina');
+    expect(fig9.perceivedOrientation).toBe('upright');
+    expect(fig9.perceivedSharpnessPct).toBeGreaterThanOrEqual(98);
+    expect(fig9.perceivedSharpnessPct).toBeGreaterThan(fig8.perceivedSharpnessPct);
+
+    const fig7 = evalPreset('fig7-near-f-clear');
+    expect(fig7.perceivedOrientation).toBe('upright');
+    expect(fig7.perceivedSharpnessPct).toBeGreaterThan(fig8.perceivedSharpnessPct);
+
+    const atFocal = evalPreset('u-eq-f-parallel');
+    expect(atFocal.zone).toBe('parallel-at-focal-upright');
+    expect(atFocal.perceivedOrientation).toBe('upright');
+    expect(atFocal.perceivedSharpnessPct).toBe(100);
+
+    const withinF = evalPreset('eye-within-f-real');
+    expect(withinF.zone).toBe('virtual-object-in-front-of-retina');
+    expect(withinF.perceivedOrientation).toBe('upright');
+  });
+
+  it('EYE-15: exact ABCD orientation and diagnosis consistency hold across u < f, u = f, u > f and movable concave/convex lenses', () => {
+    const us = [6, 8, 10, 12, 15, 20, 30];
+    const eyeXs = [6, 15, 20, 25, 36, 44];
+    const glassesFs: Array<number | null> = [null, -25, -11.6, -5, 5, 10, 20];
+    const f = 10;
+
+    // Spot-check movable convex lens flipping u <= f into real intermediate image -> upright on retina, inverted perception
+    const u6ConvexFlip = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 6,
+      eyeXCm: 20,
+      glassesFocalLengthCm: 5,
+      glassesXCm: 2,
+    });
+    expect(u6ConvexFlip.retinaOrientation).toBe('upright');
+    expect(u6ConvexFlip.perceivedOrientation).toBe('inverted');
+
+    const u10ConvexFlip = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 10,
+      eyeXCm: 44,
+      glassesFocalLengthCm: 10,
+      glassesXCm: 15,
+    });
+    expect(u10ConvexFlip.retinaOrientation).toBe('upright');
+    expect(u10ConvexFlip.perceivedOrientation).toBe('inverted');
+
+    for (const u of us) {
+      for (const eyeX of eyeXs) {
+        for (const gF of glassesFs) {
+          const xGs =
+            gF === null
+              ? [null]
+              : [2, Math.max(2, eyeX * 0.4), Math.max(2, eyeX - EYE_GLASSES_TO_H_CM)].filter(
+                  (x, i, a) => x < eyeX - 1.3 && a.indexOf(x) === i,
+                );
+          for (const xG of xGs) {
+            const useG = gF !== null && xG !== null;
+            const dGH = useG ? Math.max(0.05, eyeX - xG) : EYE_GLASSES_TO_H_CM;
+            const res = evaluateEyeViewingConvexLens({
+              lensFocalLengthCm: f,
+              objectDistanceCm: u,
+              eyeXCm: eyeX,
+              glassesFocalLengthCm: useG ? gF : null,
+              glassesXCm: useG ? xG : null,
+            });
+            const vPhys = res.eyeResult.vitreousImageDistCm;
+            if (res.zone !== 'at-real-image-blind' && vPhys !== null && vPhys > 0 && res.retinaOrientation !== 'none') {
+              const P_e = 1 / res.effectiveEyeFocalLengthCm;
+              const P_g = useG ? 1 / gF : 0;
+              const sFocus = vPhys / EYE_N_VITREOUS;
+              const yNorm =
+                res.primaryImageXCm === null
+                  ? -(dGH + sFocus * (1 - P_e * dGH))
+                  : ((1 - dGH * P_g) + sFocus * (-P_e * (1 - dGH * P_g) - P_g)) * (res.primaryMagnification ?? -1);
+              if (Math.abs(yNorm) > 1e-5) {
+                expect(res.retinaOrientation).toBe(yNorm > 0 ? 'upright' : 'inverted');
+                expect(res.perceivedOrientation).toBe(yNorm > 0 ? 'inverted' : 'upright');
+              }
+            }
+            if (res.diagnosisText.includes('近点外（≥10 cm）')) {
+              expect(res.uEyeCm).toBeGreaterThanOrEqual(10 - 1e-6);
+            }
+            if (res.isImageUnresolvable) {
+              expect(res.diagnosisText).toMatch(/看不见|难以分辨|极度模糊/);
+            }
+          }
+        }
+      }
+    }
   });
 });

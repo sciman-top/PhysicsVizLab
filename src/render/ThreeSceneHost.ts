@@ -49,7 +49,7 @@ export function disposeMaterial(material: unknown): void {
 export function disposeObject(object: Object3D): void {
   object.traverse((child) => {
     const mesh = child as Mesh;
-    if (mesh.geometry) mesh.geometry.dispose();
+    if (!(child as { isSprite?: boolean }).isSprite && mesh.geometry) mesh.geometry.dispose();
     const material = mesh.material;
     if (Array.isArray(material)) material.forEach((item) => disposeMaterial(item));
     else if (material) disposeMaterial(material);

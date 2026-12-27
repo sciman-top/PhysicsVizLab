@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { RayDisplayLevel, SourceKind } from '../../domain/optics/presets';
+import type { OpticalMaterialId } from '../../domain/optics/snellThickLens';
 import type { SphereConjugateStateId } from '../../domain/optics/thinLens3d';
 import type { NezhaPoseId } from '../../render/optics/modeB3dImage';
 
@@ -47,17 +48,25 @@ export const RAY_LEVEL_LABELS: Record<RayDisplayLevel, string> = {
 export const TYPICAL_FOCAL_LENGTHS_CM = [5, 8, 10, 12, 15, 20] as const;
 export const MODE_B_TYPICAL_FOCAL_LENGTHS_CM = [1.7, 5, 8, 10, 12, 15, 20] as const;
 
+export const THICK_LENS_MATERIAL_META: Record<OpticalMaterialId, { shortCn: string; tip: string }> = {
+  'N-BK7': { shortCn: '冕牌玻璃', tip: 'N-BK7 冕牌光学玻璃（低色散，常作标准正透镜）' },
+  'N-SF11': { shortCn: '重火石玻璃', tip: 'N-SF11 重火石玻璃（高折射率、强色散，色差更明显）' },
+  PMMA: { shortCn: '有机玻璃', tip: 'PMMA 光学有机玻璃（轻质塑料镜片）' },
+  WATER_20C: { shortCn: '20℃ 纯水', tip: '20℃ 纯水折射介质' },
+};
+
 export const SOURCE_LABELS: Record<SourceKind, string> = {
   'f-led': 'F-LED 灯板',
   candle: '蜡烛',
+  'point-bulb': '小灯泡（点光源）',
   'uniform-disk': '均匀背光屏',
 };
 
 /**
  * Default classroom framing for "眼观实像" (Eye Viewing Convex Lens):
- *   f = 10 cm, u = 20 cm (F-LED near left edge, real image S' at +20 cm),
- *   eye initially at x = 44 cm (near open-stage right edge, clearly viewing inverted real image),
- *   so the teacher smoothly drags the eye LEFT toward the convex lens during demonstration.
+ *   f = 10 cm, u = 20 cm (2F default, real image S' at +20 cm),
+ *   eye initially at x = 44 cm (clearly viewing inverted real image),
+ *   so the teacher can freely drag either the object or the eye along the optical rail.
  */
 export const EYE_VIEW_DEFAULT_F_CM = 10;
 export const EYE_VIEW_DEFAULT_U_CM = 20;
@@ -76,7 +85,7 @@ export const NEZHA_POSE_META: Record<
   thrust: {
     label: '弓步直刺',
     badge: '纵深 / 跨焦面',
-    tip: '红缨枪沿主光轴直刺透镜：实像枪尖跑最远端，纵向拉长 m² 倍',
+    tip: '红缨枪沿主光轴直刺透镜：实像枪尖跑最远端，空气中轴向缩放为 m² 倍',
   },
   crane: {
     label: '金鸡独立',

@@ -40,6 +40,7 @@ import {
   type EyeViewingLensResult,
 } from '../../domain/optics/humanEyeEngine';
 import { createAnatomicalEyeballParts } from './humanEyeRig';
+import { LAYER_VIRTUAL_IMAGE } from './offscreenPasses';
 import {
   buildBiconcaveLensGeometry,
   buildBiconvexGlassGeometry,
@@ -110,6 +111,7 @@ export function computeEyeVisualFocus(params: {
   readonly eyeXCm: number;
   readonly glassesPowerInvCm: number;
   readonly mChiefAfterG: number;
+  readonly glassesToHCm?: number;
 }): EyeVisualFocusResult {
   const {
     isBlindAtReal,
@@ -120,6 +122,7 @@ export function computeEyeVisualFocus(params: {
     eyeXCm,
     glassesPowerInvCm: P_g,
     mChiefAfterG,
+    glassesToHCm: dGH = EYE_GLASSES_TO_H_CM,
   } = params;
 
   const retinaPhys = Math.max(1.5, retinaDistCm);
@@ -132,17 +135,17 @@ export function computeEyeVisualFocus(params: {
   // Incident vergence L2 entering the eye principal plane H at x = eyeX (L2 > 0 => converging beam).
   let L2: number;
   if (primaryImageXCm === null) {
-    const denom = 1 - EYE_GLASSES_TO_H_CM * P_g;
+    const denom = 1 - dGH * P_g;
     L2 = Math.abs(denom) > 1e-6 ? P_g / denom : 0;
   } else {
-    const xG = eyeXCm - EYE_GLASSES_TO_H_CM;
+    const xG = eyeXCm - dGH;
     const d1 = xG - primaryImageXCm;
     if (Math.abs(d1) < 1e-4) {
-      L2 = -1 / EYE_GLASSES_TO_H_CM;
+      L2 = -1 / dGH;
     } else {
       const L1 = -1 / d1;
       const L1Prime = L1 + P_g;
-      const denom = 1 - EYE_GLASSES_TO_H_CM * L1Prime;
+      const denom = 1 - dGH * L1Prime;
       L2 = Math.abs(denom) > 1e-6 ? L1Prime / denom : 0;
     }
   }
@@ -166,7 +169,7 @@ export function computeEyeVisualFocus(params: {
   const focusVisY = hasRealFocus || hasVirtualFocus ? mChiefInside * focusVisX : 0;
   const secondaryHalfHeight = Math.abs(focusVisY);
   const secondarySign: 1 | -1 = focusVisY >= 0 ? 1 : -1;
-  const showSecondaryReal = hasRealFocus && focusVisX <= 28 && secondaryHalfHeight <= 10.5;
+  const showSecondaryReal = hasRealFocus && focusVisX >= 1e-2 && focusVisX <= 28 && secondaryHalfHeight <= 10.5;
   const showSecondaryVirtual =
     hasVirtualFocus && focusVisX >= -28 && focusVisX < -0.15 && secondaryHalfHeight <= 10.5;
 
@@ -180,9 +183,65 @@ export function computeEyeVisualFocus(params: {
   };
 }
 
+/**
+ * Computes the chief ray slope entering the eye pupil center (eyeX, 0) after optional glasses refraction,
+ * smoothly degrading near Pole 2 (|denom| < 0.05 or |vitreousImageDistCm| < 1e-2) so yGChief / mChiefAfterG
+ * never produce numerical spikes when glasses image S' onto the eye principal plane H.
+ */
+export function computeChiefRaySlopeAfterGlasses(params: {
+  readonly objectTipYCm: number;
+  readonly lensFocalLengthCm: number;
+  readonly primaryImageXCm: number | null;
+  readonly primaryMagnification: number | null;
+  readonly eyeXCm: number;
+  readonly glassesPowerInvCm: number;
+  readonly vitreousImageDistCm: number | null;
+  readonly glassesToHCm?: number;
+}): number {
+  const {
+    objectTipYCm: y0,
+    lensFocalLengthCm: f,
+    primaryImageXCm,
+    primaryMagnification,
+    eyeXCm: eyeX,
+    glassesPowerInvCm: P_g,
+    vitreousImageDistCm: vEyePhys,
+    glassesToHCm: dGH = EYE_GLASSES_TO_H_CM,
+  } = params;
+  const nearZeroImageDist =
+    vEyePhys !== null && Number.isFinite(vEyePhys) && Math.abs(vEyePhys) < 1e-2;
+  const xG = eyeX - dGH;
+
+  if (primaryImageXCm === null) {
+    const mOut = -y0 / Math.max(0.1, f);
+    const denomG = 1 - dGH * P_g;
+    if (nearZeroImageDist || Math.abs(denomG) < 0.05) {
+      return mOut;
+    }
+    const yGChief = (-dGH * mOut) / denomG;
+    return mOut - yGChief * P_g;
+  }
+
+  const v = primaryImageXCm;
+  const yS = y0 * (primaryMagnification ?? -1);
+  const d1 = xG - v;
+  if (Math.abs(d1) < 0.05) {
+    // S' lies right on the glasses plane -> chief ray travels straight from (xG, yS) to (eyeX, 0)
+    return -yS / dGH;
+  }
+  const denom = 1 + dGH / d1 - dGH * P_g;
+  if (nearZeroImageDist || Math.abs(denom) < 0.05) {
+    // Smooth fallback near Pole 2 (glasses image S' onto pupil plane H): avoid 1/denom numerical spike
+    const dxEye = eyeX - v;
+    return Math.abs(dxEye) > 0.05 ? -yS / dxEye : 0;
+  }
+  const yGChief = ((dGH / d1) * yS) / denom;
+  const mBeforeG = (yGChief - yS) / d1;
+  return mBeforeG - yGChief * P_g;
+}
+
 const F_LED_EMIT_HEX = 0xff2228;
-const PRIMARY_MARKER_HEX = 0x0088ff; // Vivid royal blue (strong AgX contrast vs purple-magenta)
-const SECONDARY_MARKER_HEX = 0xd946ef; // Vivid magenta-violet (high separation from blue & red)
+const SECONDARY_MARKER_HEX = 0xe879f9; // Vivid magenta-violet (high separation from blue & red)
 
 /** Fixed fan of ray hit heights on the main convex lens (strictly inside glass aperture [-3.5, +3.5] cm). */
 const FIXED_LENS_RAY_YS = [-3.4, -2.55, -1.7, -0.85, 0, 0.85, 1.7, 2.55, 3.4] as const;
@@ -190,7 +249,19 @@ const FIXED_LENS_RAY_YS = [-3.4, -2.55, -1.7, -0.85, 0, 0.85, 1.7, 2.55, 3.4] as
 export interface EyeViewingLens3DRig {
   readonly group: Group;
   readonly eyeDragHitbox: Mesh;
+  readonly objectDragHitbox: Mesh;
+  readonly glassesDragHitbox: Mesh;
   readonly focalBeacons: readonly Group[];
+  readonly mainLensMesh: Mesh;
+  readonly primaryImageGroup: Group;
+  readonly getPortalState: () => {
+    isVirtual: boolean;
+    primaryImageXCm: number | null;
+    objectDistanceCm: number;
+    lensRadiusCm: number;
+    visible: boolean;
+  };
+  readonly setPortalStyle: (active: boolean) => void;
   update: (params: {
     enabled: boolean;
     sourceKind?: 'f-led' | 'candle';
@@ -199,6 +270,7 @@ export interface EyeViewingLens3DRig {
     eyeXCm: number;
     glassesEnabled: boolean;
     glassesFocalCm: number;
+    glassesXCm?: number;
     showLabels: boolean;
   }) => EyeViewingLensResult | null;
   dispose: () => void;
@@ -208,11 +280,11 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
   const group = new Group();
   group.visible = false;
 
-  // 1. Shared optical axis & compact anodized single-rail (-26 .. +54 cm, matches Mode A/B bench look)
-  const axisLine = createOpticalAxisLine(-26, 54);
+  // 1. Shared optical axis & compact anodized single-rail (-38 .. +54 cm, covers full u in [4, 35] cm & eyeX in [3, 50] cm)
+  const axisLine = createOpticalAxisLine(-38, 54);
   group.add(axisLine);
 
-  const railBar = createCompactBenchRail(-26, 54, RAIL_Y_CM);
+  const railBar = createCompactBenchRail(-38, 54, RAIL_Y_CM);
   group.add(railBar);
 
   // Shared F and 2F focal markers — 100% identical visual appearance to Mode A/B imaging experiment!
@@ -294,14 +366,20 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
   candleStem.visible = false;
   const objTip = new Mesh(
     new SphereGeometry(0.15, 12, 12),
-    new MeshBasicMaterial({ color: 0xfef08a }),
+    new MeshBasicMaterial({ color: 0xfef08a, toneMapped: false }),
   );
   objTip.position.set(0, OBJ_HALF_HEIGHT_CM, 0);
-  objectGroup.add(fLedLamp, candleLamp, objSaddle, objStem, candleStem, objTip);
+  // Invisible generous raycast hitbox around the F-LED / candle & saddle for smooth direct 3D dragging
+  const objectDragHitbox = new Mesh(
+    new BoxGeometry(4.4, 7.6, 4.4),
+    new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+  );
+  objectDragHitbox.position.set(0, -1.6, 0);
+  objectDragHitbox.userData.dragTarget = 'eye-view-object';
+  objectGroup.add(fLedLamp, candleLamp, objSaddle, objStem, candleStem, objTip, objectDragHitbox);
   group.add(objectGroup);
 
   // 4. Primary image S': matches source appearance (red F-LED 0xff2228 or natural candle flame)
-  //    plus a cyan marker dot floating cleanly above the image for quick visual distinction.
   const primaryImageGroup = new Group();
   const primaryImgF = createFLedImageArray(F_LED_EMIT_HEX, 1.0);
   primaryImgF.group.rotation.y = Math.PI / 2;
@@ -315,12 +393,10 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
   primaryImgCandle.group.visible = false;
   const primaryImgCandleWrap = new Group();
   primaryImgCandleWrap.add(primaryImgCandle.group);
-  const primaryMarkerDot = new Mesh(
-    new SphereGeometry(0.32, 16, 16),
-    new MeshBasicMaterial({ color: PRIMARY_MARKER_HEX, depthTest: false }),
-  );
-  primaryMarkerDot.renderOrder = 20;
-  primaryImageGroup.add(primaryImgF.group, primaryImgCandleWrap, primaryMarkerDot);
+  primaryImageGroup.add(primaryImgF.group, primaryImgCandleWrap);
+  primaryImageGroup.traverse((obj) => {
+    obj.layers.set(LAYER_VIRTUAL_IMAGE);
+  });
   group.add(primaryImageGroup);
 
   // 5. Reused Anatomical Cutaway Eyeball Assembly
@@ -331,7 +407,6 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
   const crystalLens = eyeballParts.crystalMesh;
 
   // Secondary image S'' formed by the eye: matches source appearance (red F-LED 0xff2228 or natural candle flame)
-  // plus an emerald marker dot floating cleanly above the image for distinction.
   const secondaryImageF = createFLedImageArray(F_LED_EMIT_HEX, 1.0);
   secondaryImageF.group.rotation.y = Math.PI / 2;
   secondaryImageF.group.position.set(EYE_VIS_LEN - 0.12, 0, 0);
@@ -346,34 +421,41 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
   secondaryImgCandleWrap.add(secondaryImgCandle.group);
   secondaryImgCandleWrap.position.set(EYE_VIS_LEN - 0.12, 0, 0);
   secondaryImgCandleWrap.visible = false;
-  const secondaryMarkerDot = new Mesh(
-    new SphereGeometry(0.28, 16, 16),
-    new MeshBasicMaterial({ color: SECONDARY_MARKER_HEX, depthTest: false }),
-  );
-  secondaryMarkerDot.renderOrder = 21;
-  secondaryMarkerDot.visible = false;
 
-  // Optional corrective glasses lens at x = -EYE_GLASSES_TO_H_CM relative to eye H (dynamically switches concave / convex)
+  // Optional second corrective lens (independently draggable on bench between main lens and eye)
   const glassesGroup = new Group();
-  glassesGroup.position.set(-EYE_GLASSES_TO_H_CM, 0, 0);
+  glassesGroup.position.set(10, 0, 0);
   const glassesMat = createOpticalGlassMaterial({ transparentLite: true });
   const glassesMesh = new Mesh(buildBiconcaveLensGeometry(1.75), glassesMat);
   const glassesRimMat = new MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.8, roughness: 0.25 });
   const glassesRim = new Mesh(new TorusGeometry(1.77, 0.06, 10, 40), glassesRimMat);
   glassesRim.rotation.y = Math.PI / 2;
-  glassesGroup.add(glassesMesh, glassesRim);
-  let lastGlassesConvex: boolean | null = false;
-
-  // Invisible generous raycast hitbox around the eyeball for smooth direct 3D dragging
-  const eyeDragHitbox = new Mesh(
-    new BoxGeometry(9.2, 7.6, 5.2),
+  const glassesSaddle = createCompactSaddleMount(0x38bdf8, RAIL_Y_CM);
+  const glassesStemLen = Math.abs(RAIL_Y_CM) - 1.77 - 1.15;
+  const glassesStem = new Mesh(
+    new CylinderGeometry(0.11, 0.11, Math.max(0.4, glassesStemLen), 12),
+    new MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.92, roughness: 0.12 }),
+  );
+  glassesStem.position.set(0, -1.77 - Math.max(0.4, glassesStemLen) * 0.5, 0);
+  const glassesDragHitbox = new Mesh(
+    new BoxGeometry(3.2, 8.6, 4.0),
     new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
   );
-  eyeDragHitbox.position.set(EYE_VIS_LEN * 0.42, 0, 0);
+  glassesDragHitbox.position.set(0, -1.5, 0);
+  glassesDragHitbox.userData.dragTarget = 'eye-view-glasses';
+  glassesGroup.add(glassesMesh, glassesRim, glassesStem, glassesSaddle, glassesDragHitbox);
+  let lastGlassesConvex: boolean | null = false;
+
+  // Tight raycast hitbox around the eyeball (clear of the second lens in front)
+  const eyeDragHitbox = new Mesh(
+    new BoxGeometry(7.0, 6.8, 5.2),
+    new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+  );
+  eyeDragHitbox.position.set(EYE_VIS_LEN * 0.5, 0, 0);
   eyeDragHitbox.userData.dragTarget = 'eye-view-eye';
 
-  eyeAssembly.add(secondaryImageF.group, secondaryImgCandleWrap, secondaryMarkerDot, glassesGroup, eyeDragHitbox);
-  group.add(eyeAssembly);
+  eyeAssembly.add(secondaryImageF.group, secondaryImgCandleWrap, eyeDragHitbox);
+  group.add(eyeAssembly, glassesGroup);
 
   // 6. Labels group (shared optics label sprites)
   const labelsGroup = new Group();
@@ -383,10 +465,12 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
   const lblMainLens = createOpticsLabelSprite('主凸透镜', { borderHex: 'rgba(56, 189, 248, 0.85)', textHex: '#e0f2fe' });
   lblMainLens.position.set(0, 5.7, 0);
   const lblPrimaryImg = createOpticsLabelSprite('一次实像 S′', { borderHex: 'rgba(56, 189, 248, 0.85)', textHex: '#bae6fd' });
+  const lblPrimaryVirtualImg = createOpticsLabelSprite('一次虚像 S′', { borderHex: 'rgba(56, 189, 248, 0.85)', textHex: '#bae6fd' });
+  lblPrimaryVirtualImg.visible = false;
   const lblEye = createOpticsLabelSprite('人眼（二次成像）', { borderHex: 'rgba(253, 224, 71, 0.88)', textHex: '#fef9c3' });
-  const lblConcaveGlasses = createOpticsLabelSprite('凹透镜', { borderHex: 'rgba(56, 189, 248, 0.9)', textHex: '#bae6fd' });
-  const lblConvexGlasses = createOpticsLabelSprite('凸透镜', { borderHex: 'rgba(251, 191, 36, 0.9)', textHex: '#fef3c7' });
-  labelsGroup.add(lblObject, lblCandleObj, lblMainLens, lblPrimaryImg, lblEye, lblConcaveGlasses, lblConvexGlasses);
+  const lblConcaveGlasses = createOpticsLabelSprite('凹透镜', { borderHex: 'rgba(203, 213, 225, 0.88)', textHex: '#f1f5f9' });
+  const lblConvexGlasses = createOpticsLabelSprite('凸透镜', { borderHex: 'rgba(203, 213, 225, 0.88)', textHex: '#f1f5f9' });
+  labelsGroup.add(lblObject, lblCandleObj, lblMainLens, lblPrimaryImg, lblPrimaryVirtualImg, lblEye, lblConcaveGlasses, lblConvexGlasses);
   group.add(labelsGroup);
 
   // 7. Dynamic rays group (shared ray batch builder)
@@ -394,7 +478,35 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
   group.add(raysGroup);
   const rayBatch = createRayBatchBuilder(raysGroup);
   const clearRays = () => rayBatch.clear();
-  const addTube = (a: Vector3, b: Vector3, hex: number, radius = 0.052, opacity = 1.0) =>
+  let lastPortalState = {
+    isVirtual: false,
+    primaryImageXCm: null as number | null,
+    objectDistanceCm: 20,
+    lensRadiusCm: LENS_RADIUS_CM,
+    visible: false,
+  };
+  let lastPrimaryIsVirtual = false;
+  let lastPrimaryIsCandle = false;
+
+  const setPortalStyle = (active: boolean) => {
+    if (active) {
+      if (lastPrimaryIsCandle) {
+        primaryImgCandle.outerMat.opacity = 0.95;
+        primaryImgCandle.innerMat.opacity = 1.0;
+        primaryImgCandle.blueMat.opacity = 0.85;
+      } else {
+        primaryImgF.setOpacity(0.95);
+      }
+    } else if (lastPrimaryIsCandle) {
+      primaryImgCandle.outerMat.opacity = lastPrimaryIsVirtual ? 0.42 : 0.98;
+      primaryImgCandle.innerMat.opacity = lastPrimaryIsVirtual ? 0.48 : 1.0;
+      primaryImgCandle.blueMat.opacity = lastPrimaryIsVirtual ? 0.36 : 0.85;
+    } else {
+      primaryImgF.setOpacity(lastPrimaryIsVirtual ? 0.45 : 1.0);
+    }
+  };
+
+  const addTube = (a: Vector3, b: Vector3, hex: number, radius = 0.032, opacity = 1.0) =>
     rayBatch.addTube(a, b, hex, radius, opacity);
   const addDashed = (a: Vector3, b: Vector3, hex: number, opacity = 0.55) =>
     rayBatch.addDashed(a, b, hex, { dashSize: 0.45, gapSize: 0.3, opacity });
@@ -407,6 +519,7 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
     eyeXCm: number;
     glassesEnabled: boolean;
     glassesFocalCm: number;
+    glassesXCm?: number;
     showLabels: boolean;
   }): EyeViewingLensResult | null => {
     group.visible = params.enabled;
@@ -419,18 +532,21 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
       eyeXCm: eyeX,
       glassesEnabled,
       glassesFocalCm,
+      glassesXCm,
       showLabels,
     } = params;
     const isCandle = sourceKind === 'candle';
 
-    const xG = eyeX - EYE_GLASSES_TO_H_CM;
-    const useGlasses = glassesEnabled && xG > 1.2;
+    const xG = glassesXCm ?? eyeX - EYE_GLASSES_TO_H_CM;
+    const dGH = Math.max(0.05, eyeX - xG);
+    const useGlasses = glassesEnabled && xG > 0.8 && dGH > 0.6;
 
     const res = evaluateEyeViewingConvexLens({
       lensFocalLengthCm: f,
       objectDistanceCm: u,
       eyeXCm: eyeX,
       glassesFocalLengthCm: useGlasses ? glassesFocalCm : null,
+      glassesXCm: useGlasses ? xG : null,
     });
 
     // Update F / 2F markers and main convex lens physical thickness for current focal length f
@@ -446,14 +562,14 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
 
     // Hide the floating F/2F beacon ring when it coincides with the F-LED lamp, main lens, glasses, eyeball,
     // or the primary image S' so it never covers foreground optics or the thick cyan 3D F-block image.
-    const glassesX = eyeX - EYE_GLASSES_TO_H_CM;
+    const glassesX = xG;
     const primaryXForBeacon =
       res.primaryImageXCm !== null && Math.abs(res.primaryImageXCm) <= 68 ? res.primaryImageXCm : null;
     const isBeaconClear = (mx: number) => {
       if (mx >= -u - 1.55 && mx <= -u + 0.65) return false;
       if (Math.abs(mx) < 0.65) return false;
       if (mx >= eyeX - 0.65 && mx <= eyeX + EYE_VIS_LEN + 0.65) return false;
-      if (glassesEnabled && Math.abs(mx - glassesX) < 0.65) return false;
+      if (useGlasses && Math.abs(mx - glassesX) < 0.65) return false;
       if (primaryXForBeacon !== null && Math.abs(mx - primaryXForBeacon) < 1.15) return false;
       return true;
     };
@@ -471,8 +587,9 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
     objectGroup.position.set(-u, 0, 0);
     objTip.position.set(0, OBJ_HALF_HEIGHT_CM, 0);
     eyeAssembly.position.set(eyeX, 0, 0);
-    glassesGroup.visible = glassesEnabled;
-    if (glassesEnabled) {
+    glassesGroup.visible = useGlasses;
+    glassesGroup.position.set(xG, 0, 0);
+    if (useGlasses) {
       const isConvex = glassesFocalCm > 0;
       if (lastGlassesConvex !== isConvex) {
         glassesMesh.geometry.dispose();
@@ -495,7 +612,7 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
       primaryImgF.group.visible = !isCandle;
       primaryImgCandle.group.visible = isCandle;
       primaryImgCandleWrap.visible = isCandle;
-      const isPrimaryVirtual = res.primaryImageType === 'virtual';
+      const isPrimaryVirtual = res.primaryImageType === 'virtual' || (useGlasses && res.primaryImageXCm! > xG);
       if (isCandle) {
         const cScale = halfH / OBJ_HALF_HEIGHT_CM;
         primaryImgCandleWrap.scale.set(cScale, sign * cScale, cScale);
@@ -506,14 +623,28 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
         const sMag = halfH / F_LED_HALF_HEIGHT_CM;
         primaryImgF.group.scale.set(sign * sMag, sign * sMag, 1);
         primaryImgF.mat.color.setHex(F_LED_EMIT_HEX);
-        primaryImgF.mat.transparent = isPrimaryVirtual;
-        primaryImgF.mat.depthWrite = !isPrimaryVirtual;
-        primaryImgF.mat.opacity = isPrimaryVirtual ? 0.45 : 1.0;
-        primaryImgF.mat.needsUpdate = true;
+        primaryImgF.setOpacity(isPrimaryVirtual ? 0.45 : 1.0);
       }
-      primaryMarkerDot.position.set(0, halfH + 1.45, 0);
+      lastPrimaryIsVirtual = isPrimaryVirtual;
+      lastPrimaryIsCandle = isCandle;
+      lastPortalState = {
+        isVirtual: isPrimaryVirtual,
+        primaryImageXCm: res.primaryImageXCm,
+        objectDistanceCm: u,
+        lensRadiusCm: LENS_RADIUS_CM,
+        visible: true,
+      };
     } else {
       primaryImageGroup.visible = false;
+      lastPrimaryIsVirtual = false;
+      lastPrimaryIsCandle = isCandle;
+      lastPortalState = {
+        isVirtual: false,
+        primaryImageXCm: null,
+        objectDistanceCm: u,
+        lensRadiusCm: LENS_RADIUS_CM,
+        visible: false,
+      };
     }
 
     // Update labels (stagger glasses label vertically when close to primary image S' to avoid overlap)
@@ -524,19 +655,23 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
       lblObject.position.set(-u, OBJ_HALF_HEIGHT_CM + 2.4, 0);
       lblCandleObj.position.set(-u, OBJ_HALF_HEIGHT_CM + 2.4, 0);
       lblEye.position.set(eyeX + EYE_VIS_LEN * 0.5, EYE_VIS_R + 1.8, 0);
-      const gX = eyeX - EYE_GLASSES_TO_H_CM;
+      const gX = xG;
       const nearPrimary =
         primaryImageGroup.visible && res.primaryImageXCm !== null && Math.abs(res.primaryImageXCm - gX) < 5.5;
       const glassesLblY = nearPrimary ? -EYE_VIS_R - 2.9 : -EYE_VIS_R - 1.3;
-      lblConcaveGlasses.visible = glassesEnabled && glassesFocalCm < 0;
+      lblConcaveGlasses.visible = useGlasses && glassesFocalCm < 0;
       lblConcaveGlasses.position.set(gX, glassesLblY, 0);
-      lblConvexGlasses.visible = glassesEnabled && glassesFocalCm > 0;
+      lblConvexGlasses.visible = useGlasses && glassesFocalCm > 0;
       lblConvexGlasses.position.set(gX, glassesLblY, 0);
       if (primaryImageGroup.visible && res.primaryImageXCm !== null) {
-        lblPrimaryImg.visible = true;
+        const isPrimaryVirt = res.primaryImageType === 'virtual';
+        lblPrimaryImg.visible = !isPrimaryVirt;
+        lblPrimaryVirtualImg.visible = isPrimaryVirt;
         lblPrimaryImg.position.set(res.primaryImageXCm, -4.6, 0);
+        lblPrimaryVirtualImg.position.set(res.primaryImageXCm, -4.6, 0);
       } else {
         lblPrimaryImg.visible = false;
+        lblPrimaryVirtualImg.visible = false;
       }
     }
 
@@ -563,26 +698,16 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
     const hasVirtualFocus = !isBlindAtReal && vEyePhys !== null && Number.isFinite(vEyePhys) && vEyePhys < -1e-4;
 
     // Exact chief ray slope entering eye pupil center (eyeX, 0) from primary image S' (or parallel if u=f)
-    let mChiefAfterG: number;
-    if (res.primaryImageXCm === null) {
-      const mOut = -y0 / Math.max(0.1, f);
-      const denomG = 1 - EYE_GLASSES_TO_H_CM * P_g;
-      const yGChief = Math.abs(denomG) > 0.08 ? (-EYE_GLASSES_TO_H_CM * mOut) / denomG : 0;
-      mChiefAfterG = mOut - yGChief * P_g;
-    } else {
-      const v = res.primaryImageXCm;
-      const yS = y0 * (res.primaryMagnification ?? -1);
-      const d1 = xG - v;
-      if (Math.abs(d1) < 0.05) {
-        // S' lies right on the glasses plane -> chief ray travels straight from (xG, yS) to (eyeX, 0)
-        mChiefAfterG = -yS / EYE_GLASSES_TO_H_CM;
-      } else {
-        const denom = 1 + EYE_GLASSES_TO_H_CM / d1 - EYE_GLASSES_TO_H_CM * P_g;
-        const yGChief = Math.abs(denom) > 1e-4 ? ((EYE_GLASSES_TO_H_CM / d1) * yS) / denom : 0;
-        const mBeforeG = (yGChief - yS) / d1;
-        mChiefAfterG = mBeforeG - yGChief * P_g;
-      }
-    }
+    const mChiefAfterG = computeChiefRaySlopeAfterGlasses({
+      objectTipYCm: y0,
+      lensFocalLengthCm: f,
+      primaryImageXCm: res.primaryImageXCm,
+      primaryMagnification: res.primaryMagnification,
+      eyeXCm: eyeX,
+      glassesPowerInvCm: P_g,
+      vitreousImageDistCm: vEyePhys,
+      glassesToHCm: dGH,
+    });
 
     // Internal chief ray slope in vitreous (Snell paraxial angle reduction 1/n'), mapped into visual eyeball scale
     const mChiefInside = mChiefAfterG / EYE_N_VITREOUS;
@@ -595,6 +720,7 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
       eyeXCm: eyeX,
       glassesPowerInvCm: P_g,
       mChiefAfterG,
+      glassesToHCm: dGH,
     });
     const { focusVisX, focusVisY, secondaryHalfHeight, secondarySign, showSecondaryReal, showSecondaryVirtual } =
       visFocus;
@@ -643,26 +769,110 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
       return null;
     };
 
-    // Pre-select the entered ray closest to the eye pupil center (the true chief ray!)
-    // so it always reads in high-contrast cyan at every eye position.
-    let chiefYL: number | null = null;
-    let bestAbsYAtEye = Infinity;
+    // 1. Always render the FIXED 9-ray slate background fan (never jumps when dragging the eye!)
+    const xRightEdge = Math.max(52, eyeX + 8);
+    const UNENTERED_RAY_HEX = 0x94a3b8;
+    const railClipY = RAIL_Y_CM + 0.35;
     for (const yL of FIXED_LENS_RAY_YS) {
+      const pLens = new Vector3(0, yL, 0);
       const m1 = (yL - y0) / u - yL / f;
       const yAtG = yL + m1 * xG;
-      const hitsG = useGlasses && Math.abs(yAtG) <= 1.72;
-      const mAfterG = hitsG ? m1 - yAtG * P_g : m1;
-      const yAtEye = hitsG ? yAtG + EYE_GLASSES_TO_H_CM * mAfterG : yL + m1 * eyeX;
-      if (Math.abs(yAtEye) <= EYE_PUPIL_VIS_R && Math.abs(yAtEye) < bestAbsYAtEye) {
-        bestAbsYAtEye = Math.abs(yAtEye);
-        chiefYL = yL;
+      const hitsGlasses = useGlasses && Math.abs(yAtG) <= 1.72;
+      const mAfterG = hitsGlasses ? m1 - yAtG * P_g : m1;
+
+      addTube(pObj, pLens, UNENTERED_RAY_HEX, 0.032, 0.52);
+      const startX = hitsGlasses ? xG : 0;
+      const startY = hitsGlasses ? yAtG : yL;
+      const pSegStart = hitsGlasses ? new Vector3(xG, yAtG, 0) : pLens;
+      const segSlope = hitsGlasses ? mAfterG : m1;
+      if (hitsGlasses) {
+        addTube(pLens, pSegStart, UNENTERED_RAY_HEX, 0.032, 0.52);
+      }
+      const eyeballHit = findOuterEyeballHit(startX, startY, segSlope);
+      if (eyeballHit) {
+        addTube(pSegStart, eyeballHit, UNENTERED_RAY_HEX, 0.032, 0.52);
+        continue;
+      }
+      const yEnd = startY + segSlope * (xRightEdge - startX);
+      if (yEnd <= 14 && yEnd >= railClipY) {
+        addTube(pSegStart, new Vector3(xRightEdge, yEnd, 0), UNENTERED_RAY_HEX, 0.032, 0.52);
+      } else if (Math.abs(segSlope) > 1e-6) {
+        const yClip = yEnd > 14 ? 14 : railClipY;
+        const xClip = startX + (yClip - startY) / segSlope;
+        if (xClip > startX + 0.05) {
+          addTube(pSegStart, new Vector3(xClip, yClip, 0), UNENTERED_RAY_HEX, 0.032, 0.52);
+        }
       }
     }
 
-    // Trace the FIXED fan of rays through the main convex lens
-    const xRightEdge = Math.max(52, eyeX + 8);
+    // 2. Analytically solve the exact continuous lens-aperture interval [yL_lo, yL_hi] that enters the pupil,
+    //    and always render a smooth, flicker-free 3-ray bundle (lower edge, pupil center, upper edge)!
+    const MAIN_APERTURE_R = 3.5;
+    const intersectLinearBound = (
+      lo: number,
+      hi: number,
+      a: number,
+      b: number,
+      boundR: number,
+    ): [number, number] => {
+      if (Math.abs(a) < 1e-9) {
+        return Math.abs(b) <= boundR ? [lo, hi] : [1, -1];
+      }
+      const r1 = (-boundR - b) / a;
+      const r2 = (boundR - b) / a;
+      return [Math.max(lo, Math.min(r1, r2)), Math.min(hi, Math.max(r1, r2))];
+    };
+
+    const A1 = 1 / u - 1 / f;
+    const B1 = -y0 / u;
+    let yLo = -MAIN_APERTURE_R;
+    let yHi = MAIN_APERTURE_R;
+
+    if (useGlasses) {
+      const aG = 1 + A1 * xG;
+      const bG = B1 * xG;
+      [yLo, yHi] = intersectLinearBound(yLo, yHi, aG, bG, 1.72);
+    }
+
+    const evalYAtEye = (yL: number): number => {
+      const m1 = A1 * yL + B1;
+      if (!useGlasses) return yL + m1 * eyeX;
+      const yAtG = yL + m1 * xG;
+      const mAfterG = m1 - yAtG * P_g;
+      return yAtG + dGH * mAfterG;
+    };
+    const bEye = evalYAtEye(0);
+    const aEye = evalYAtEye(1) - bEye;
+    [yLo, yHi] = intersectLinearBound(yLo, yHi, aEye, bEye, EYE_PUPIL_VIS_R);
+
+    const enteredRays: Array<{ yL: number; isCenter: boolean }> = [];
+    if (yHi >= yLo - 1e-4) {
+      const safeLo = Math.max(-MAIN_APERTURE_R, Math.min(MAIN_APERTURE_R, yLo));
+      const safeHi = Math.max(safeLo, Math.min(MAIN_APERTURE_R, yHi));
+      let yCenter = 0.5 * (safeLo + safeHi);
+      if (Math.abs(aEye) > 1e-9) {
+        const yZero = -bEye / aEye;
+        if (yZero >= safeLo && yZero <= safeHi) {
+          yCenter = yZero;
+        }
+      }
+      if (safeHi - safeLo >= 0.06) {
+        // Order: lower-pupil-edge, center chief ray, upper-pupil-edge
+        const yAtLo = evalYAtEye(safeLo);
+        const yAtHi = evalYAtEye(safeHi);
+        const yBot = yAtLo <= yAtHi ? safeLo : safeHi;
+        const yTop = yAtLo <= yAtHi ? safeHi : safeLo;
+        enteredRays.push({ yL: yBot, isCenter: false });
+        enteredRays.push({ yL: yCenter, isCenter: true });
+        enteredRays.push({ yL: yTop, isCenter: false });
+      } else {
+        enteredRays.push({ yL: yCenter, isCenter: true });
+      }
+    }
+
     let enteredCount = 0;
     const enteredDashOrigins: Vector3[] = [];
+    const enteredVirtualLensOrigins: Vector3[] = [];
     const arrowCandidates: Array<{
       isCenter: boolean;
       pObj: Vector3;
@@ -673,98 +883,68 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
       colorHex: number;
       innerHex: number;
     }> = [];
-    for (const yL of FIXED_LENS_RAY_YS) {
+    for (const { yL, isCenter: isCenterRay } of enteredRays) {
       const pLens = new Vector3(0, yL, 0);
-      // Exact thin-lens refraction at x = 0 (strictly independent of eyeX!)
-      const m1 = (yL - y0) / u - yL / f;
-
-      // Evaluate height at glasses plane (if enabled) and eye pupil plane x = eyeX
+      const m1 = A1 * yL + B1;
       const yAtG = yL + m1 * xG;
-      const hitsGlasses = useGlasses && Math.abs(yAtG) <= 1.72;
+      const hitsGlasses = useGlasses;
       const mAfterG = hitsGlasses ? m1 - yAtG * P_g : m1;
-      const yAtEye = hitsGlasses ? yAtG + EYE_GLASSES_TO_H_CM * mAfterG : yL + m1 * eyeX;
-      const entersPupil = Math.abs(yAtEye) <= EYE_PUPIL_VIS_R && (!useGlasses || hitsGlasses);
+      const yAtEye = hitsGlasses ? yAtG + dGH * mAfterG : yL + m1 * eyeX;
 
-      if (!entersPupil) {
-        // Unentered background ray: stays 100% FIXED, refracts if hitting glasses, and stops cleanly if blocked by opaque iris/sclera!
-        addTube(pObj, pLens, 0x94a3b8, 0.048, 0.44);
-        const startX = hitsGlasses ? xG : 0;
-        const startY = hitsGlasses ? yAtG : yL;
-        const pSegStart = hitsGlasses ? new Vector3(xG, yAtG, 0) : pLens;
-        const segSlope = hitsGlasses ? mAfterG : m1;
-        if (hitsGlasses) {
-          addTube(pLens, pSegStart, 0x60a5fa, 0.048, 0.4);
-        }
-        const eyeballHit = findOuterEyeballHit(startX, startY, segSlope);
-        if (eyeballHit) {
-          addTube(pSegStart, eyeballHit, 0x60a5fa, 0.048, 0.4);
-          continue;
-        }
-        const yEnd = startY + segSlope * (xRightEdge - startX);
-        if (Math.abs(yEnd) <= 14) {
-          addTube(pSegStart, new Vector3(xRightEdge, yEnd, 0), 0x60a5fa, 0.048, 0.4);
-        } else if (Math.abs(segSlope) > 1e-6) {
-          // Clip cleanly at y = ±14
-          const yClip = Math.sign(yEnd) * 14;
-          const xClip = startX + (yClip - startY) / segSlope;
-          if (xClip > startX + 0.05) {
-            addTube(pSegStart, new Vector3(xClip, yClip, 0), 0x60a5fa, 0.048, 0.4);
-          }
-        }
-        continue;
-      }
-
-      // Highlighted ray that physically enters the eye pupil!
-      // Distinguish the eye's chief ray (closest to pupil center) in bright electric cyan for back-row legibility.
-      const isCenterRay = chiefYL !== null && Math.abs(yL - chiefYL) < 1e-4;
       const rayHex = isCenterRay ? 0x00f0ff : 0xffdf20;
       const innerHex = isCenterRay ? 0x4df4ff : 0xffe84d;
       enteredCount += 1;
       const pGlass = new Vector3(xG, yAtG, 0);
       const pEyeIn = new Vector3(eyeX, yAtEye, 0);
-      addTube(pObj, pLens, rayHex, 0.11, 0.98);
+      addTube(pObj, pLens, rayHex, 0.055, 0.98);
 
       if (hitsGlasses) {
-        addTube(pLens, pGlass, rayHex, 0.11, 0.98);
-        addTube(pGlass, pEyeIn, innerHex, 0.11, 0.99);
+        addTube(pLens, pGlass, rayHex, 0.055, 0.98);
+        addTube(pGlass, pEyeIn, innerHex, 0.055, 0.99);
       } else {
-        addTube(pLens, pEyeIn, rayHex, 0.11, 0.98);
+        addTube(pLens, pEyeIn, rayHex, 0.055, 0.98);
       }
 
-      // Record origin for clean outer-boundary dashed continuation toward S' (only outer 2 rays drawn after loop!)
-      enteredDashOrigins.push(hitsGlasses ? pGlass : pEyeIn);
+      // Record outer-boundary origins for clean dashed extensions toward primary image S':
+      //   - real S' behind the intercepting element (eye if bare-eye, glasses if wearing glasses)
+      //   - virtual S' (u < f): backward dashed extension from main lens pLens to S'
+      if (!isCenterRay) {
+        enteredDashOrigins.push(hitsGlasses ? pGlass : pEyeIn);
+        enteredVirtualLensOrigins.push(pLens);
+      }
 
       // Inside eyeball: exact straight ray driven by the physical conjugate focus (focusVisX, focusVisY)
       // from humanEyeEngine.ts so 3D convergence/divergence matches HUD diagnosis 100%!
+      const isDegenerateFocus = vEyePhys !== null && Math.abs(vEyePhys) < 1e-2;
       let mInside: number;
-      if (isBlindAtReal) {
+      if (isBlindAtReal || isDegenerateFocus) {
         mInside = mAfterG / EYE_N_VITREOUS;
-      } else if (hasRealFocus || hasVirtualFocus) {
+      } else if ((hasRealFocus || hasVirtualFocus) && Math.abs(focusVisX) >= 1e-2) {
         mInside = (focusVisY - yAtEye) / focusVisX;
       } else {
         mInside = mChiefInside;
       }
       const pRetina = intersectRetinaWall(eyeX, yAtEye, mInside);
-      if (isBlindAtReal) {
-        addTube(pEyeIn, pRetina, innerHex, 0.095, 0.92);
+      if (isBlindAtReal || isDegenerateFocus) {
+        addTube(pEyeIn, pRetina, innerHex, 0.048, 0.92);
       } else if (hasRealFocus && focusVisX < pRetina.x - eyeX - 0.08) {
         // Focuses strictly IN FRONT of retina wall (and strictly IN FRONT of S' when u_eye < 0!),
         // then continues in an EXACT straight line to the spherical retina wall!
         const pFocus = new Vector3(eyeX + focusVisX, yAtEye + mInside * focusVisX, 0);
-        addTube(pEyeIn, pFocus, innerHex, 0.105, 0.98);
-        addTube(pFocus, pRetina, innerHex, 0.085, 0.88);
+        addTube(pEyeIn, pFocus, innerHex, 0.052, 0.98);
+        addTube(pFocus, pRetina, innerHex, 0.044, 0.88);
       } else if (showSecondaryReal && focusVisX > pRetina.x - eyeX + 0.12) {
         // Solid straight line to retina, magenta dashed continuation strictly to S'' tip
         const pFocus = new Vector3(eyeX + focusVisX, yAtEye + mInside * focusVisX, 0);
-        addTube(pEyeIn, pRetina, innerHex, 0.105, 0.98);
+        addTube(pEyeIn, pRetina, innerHex, 0.052, 0.98);
         addDashed(pRetina, pFocus, SECONDARY_MARKER_HEX, 0.85);
       } else if (showSecondaryVirtual) {
         // Diverging inside eyeball (0 < u_eye < f_eye): solid ray to retina + magenta dashed backward extension strictly to virtual S'' tip
         const pVirtualFocus = new Vector3(eyeX + focusVisX, yAtEye + mInside * focusVisX, 0);
-        addTube(pEyeIn, pRetina, innerHex, 0.105, 0.98);
+        addTube(pEyeIn, pRetina, innerHex, 0.052, 0.98);
         addDashed(pEyeIn, pVirtualFocus, SECONDARY_MARKER_HEX, 0.8);
       } else {
-        addTube(pEyeIn, pRetina, innerHex, 0.108, 0.99);
+        addTube(pEyeIn, pRetina, innerHex, 0.052, 0.99);
       }
 
       arrowCandidates.push({
@@ -788,80 +968,153 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
         const c = arrowCandidates[idx]!;
         const tPre = c.isCenter ? 0.54 : idx === 0 ? 0.36 : 0.70;
         const tMid = c.isCenter ? 0.34 : idx === 0 ? 0.24 : 0.78;
-        rayBatch.addArrowCone(c.pObj, c.pLens, c.colorHex, { t: tPre, radius: 0.36, length: 0.96 });
-        rayBatch.addArrowCone(c.pLens, c.pMid, c.colorHex, { t: tMid, radius: 0.36, length: 0.96 });
+        rayBatch.addArrowCone(c.pObj, c.pLens, c.colorHex, { t: tPre, radius: 0.22, length: 0.60 });
+        rayBatch.addArrowCone(c.pLens, c.pMid, c.colorHex, { t: tMid, radius: 0.22, length: 0.60 });
         if (c.isCenter) {
-          rayBatch.addArrowCone(c.pEyeIn, c.pInsideEnd, c.innerHex, { t: 0.52, radius: 0.28, length: 0.72 });
+          rayBatch.addArrowCone(c.pEyeIn, c.pInsideEnd, c.innerHex, { t: 0.52, radius: 0.16, length: 0.44 });
         }
       });
     }
 
-    // Draw ONLY the top and bottom outer boundary dashed continuations toward virtual-object S' (clutter-free!)
-    if (
-      enteredDashOrigins.length > 0 &&
-      res.primaryImageType === 'real' &&
-      res.primaryImageXCm !== null &&
-      eyeX < res.primaryImageXCm - 0.5 &&
-      res.primaryImageXCm <= 68 &&
-      res.primaryMagnification !== null
-    ) {
+    // Draw ONLY the top and bottom outer boundary dashed extensions toward primary image S' (clutter-free!):
+    //   1. Real primary image S' acting as virtual object behind eye (bare-eye) or behind glasses (glasses intercept before S')
+    //   2. Virtual primary image S' (u < f) to the left of main convex lens
+    if (res.primaryImageXCm !== null && res.primaryMagnification !== null && Math.abs(res.primaryImageXCm) <= 68) {
       const targetS = new Vector3(res.primaryImageXCm, y0 * res.primaryMagnification, 0);
-      addDashed(enteredDashOrigins[0]!, targetS, 0x22d3ee, 0.78);
-      if (enteredDashOrigins.length > 1) {
-        addDashed(enteredDashOrigins[enteredDashOrigins.length - 1]!, targetS, 0x22d3ee, 0.78);
+      const interceptX = useGlasses ? xG : eyeX;
+      if (res.primaryImageType === 'real' && enteredDashOrigins.length > 0 && interceptX < res.primaryImageXCm - 0.5) {
+        addDashed(enteredDashOrigins[0]!, targetS, 0x22d3ee, 0.78);
+        if (enteredDashOrigins.length > 1) {
+          addDashed(enteredDashOrigins[enteredDashOrigins.length - 1]!, targetS, 0x22d3ee, 0.78);
+        }
+      } else if (res.primaryImageType === 'virtual' && enteredVirtualLensOrigins.length > 0) {
+        addDashed(enteredVirtualLensOrigins[0]!, targetS, 0x22d3ee, 0.72);
+        if (enteredVirtualLensOrigins.length > 1) {
+          addDashed(enteredVirtualLensOrigins[enteredVirtualLensOrigins.length - 1]!, targetS, 0x22d3ee, 0.72);
+        }
       }
     }
 
-    // Fallback when eye sits right at a highly magnified real image (e.g. u=15, v=30 where top tip |y_S'| > pupil):
-    // trace the axial center point (-u, 0) whose converging cone hits pupil center (eyeX, 0) and floods the retina!
-    if (isBlindAtReal && enteredCount === 0 && res.primaryImageXCm !== null) {
-      for (const yL of [-2.55, -1.28, 0, 1.28, 2.55]) {
-        const pLens = new Vector3(0, yL, 0);
-        const pEyeCenter = new Vector3(eyeX, 0, 0);
-        const mAxis = -yL / res.primaryImageXCm;
-        const pRetina = intersectRetinaWall(eyeX, 0, mAxis);
-        addTube(new Vector3(-u, 0, 0), pLens, 0xfbbf24, 0.048, 0.85);
-        addTube(pLens, pEyeCenter, 0xfbbf24, 0.048, 0.85);
-        addTube(pEyeCenter, pRetina, 0xfde047, 0.048, 0.85);
+    // Fallback when top tip A is vignetted by the main lens / glasses rim (enteredCount === 0):
+    // solve the exact linear entrance window for the axial center point (-u, 0) through the SAME
+    // main-lens + optional-glasses + pupil optics, and trace strictly to local focus (eyeX + focusVisX, 0)!
+    if (enteredCount === 0 && res.primaryImageXCm !== null && Math.abs(res.primaryImageXCm) > 1e-4) {
+      let axLo = -2.6;
+      let axHi = 2.6;
+      if (useGlasses) {
+        const aG0 = 1 + A1 * xG;
+        [axLo, axHi] = intersectLinearBound(axLo, axHi, aG0, 0, 1.72);
+      }
+      const evalAxisYAtEye = (yL: number): number => {
+        const m1 = A1 * yL;
+        if (!useGlasses) return yL + m1 * eyeX;
+        const yAtG = yL + m1 * xG;
+        const mAfterG = m1 - yAtG * P_g;
+        return yAtG + dGH * mAfterG;
+      };
+      const aEye0 = evalAxisYAtEye(1);
+      if (!isBlindAtReal) {
+        [axLo, axHi] = intersectLinearBound(axLo, axHi, aEye0, 0, EYE_PUPIL_VIS_R * 0.9);
+      }
+      if (axHi >= axLo - 1e-4) {
+        const safeAxLo = Math.max(-2.6, Math.min(2.6, axLo));
+        const safeAxHi = Math.max(safeAxLo, Math.min(2.6, axHi));
+        const axMid = 0.5 * (safeAxLo + safeAxHi);
+        const axList =
+          safeAxHi - safeAxLo >= 0.04
+            ? [
+                { yL: safeAxLo, isCenter: false },
+                { yL: axMid, isCenter: true },
+                { yL: safeAxHi, isCenter: false },
+              ]
+            : [{ yL: axMid, isCenter: true }];
+        const pAxisObj = new Vector3(-u, 0, 0);
+        const isDegenerateFocus = vEyePhys !== null && Math.abs(vEyePhys) < 1e-2;
+        for (const { yL, isCenter } of axList) {
+          const rayHex = isCenter ? 0x00f0ff : 0xffdf20;
+          const innerHex = isCenter ? 0x4df4ff : 0xffe84d;
+          const pLens = new Vector3(0, yL, 0);
+          const m1 = A1 * yL;
+          const yAtG = yL + m1 * xG;
+          const mAfterG = useGlasses ? m1 - yAtG * P_g : m1;
+          const yAtEye = useGlasses ? yAtG + dGH * mAfterG : yL + m1 * eyeX;
+          const pGlass = new Vector3(xG, yAtG, 0);
+          const pEyeIn = new Vector3(eyeX, yAtEye, 0);
+          addTube(pAxisObj, pLens, rayHex, 0.055, 0.98);
+          if (useGlasses) {
+            addTube(pLens, pGlass, rayHex, 0.055, 0.98);
+            addTube(pGlass, pEyeIn, innerHex, 0.055, 0.99);
+          } else {
+            addTube(pLens, pEyeIn, rayHex, 0.055, 0.98);
+          }
+          const mInside =
+            isBlindAtReal || isDegenerateFocus
+              ? mAfterG / EYE_N_VITREOUS
+              : (hasRealFocus || hasVirtualFocus) && Math.abs(focusVisX) >= 1e-2
+                ? -yAtEye / focusVisX
+                : 0;
+          const pRetina = intersectRetinaWall(eyeX, yAtEye, mInside);
+          if (isBlindAtReal || isDegenerateFocus) {
+            addTube(pEyeIn, pRetina, innerHex, 0.052, 0.98);
+          } else if (hasRealFocus && focusVisX < pRetina.x - eyeX - 0.08) {
+            const pFocus = new Vector3(eyeX + focusVisX, 0, 0);
+            addTube(pEyeIn, pFocus, innerHex, 0.052, 0.98);
+            addTube(pFocus, pRetina, innerHex, 0.044, 0.88);
+          } else if (showSecondaryReal && focusVisX > pRetina.x - eyeX + 0.12) {
+            const pFocus = new Vector3(eyeX + focusVisX, 0, 0);
+            addTube(pEyeIn, pRetina, innerHex, 0.052, 0.98);
+            addDashed(pRetina, pFocus, SECONDARY_MARKER_HEX, 0.85);
+          } else if (showSecondaryVirtual) {
+            const pVirtualFocus = new Vector3(eyeX + focusVisX, 0, 0);
+            addTube(pEyeIn, pRetina, innerHex, 0.052, 0.98);
+            addDashed(pEyeIn, pVirtualFocus, SECONDARY_MARKER_HEX, 0.8);
+          } else {
+            addTube(pEyeIn, pRetina, innerHex, 0.052, 0.98);
+          }
+          if (isCenter) {
+            rayBatch.addArrowCone(pAxisObj, pLens, rayHex, { t: 0.54, radius: 0.22, length: 0.60 });
+            rayBatch.addArrowCone(pLens, useGlasses ? pGlass : pEyeIn, rayHex, { t: 0.34, radius: 0.22, length: 0.60 });
+            rayBatch.addArrowCone(pEyeIn, pRetina, innerHex, { t: 0.52, radius: 0.16, length: 0.44 });
+          }
+        }
       }
     }
+
+    // Dim the secondary image slightly when the object tip falls outside the main lens field-stop vignetting cone.
+    const tipVignetted =
+      res.visiblePrimaryImageHalfHeightCm !== null &&
+      res.primaryMagnification !== null &&
+      Math.abs(y0 * res.primaryMagnification) > res.visiblePrimaryImageHalfHeightCm + 0.05;
+    const realVisOpacity = tipVignetted ? 0.68 : 1.0;
 
     // Update single secondary image S'' (solid opaque for real image, translucent/faded only for virtual image).
     // Half-height strictly equals |focusVisY| so the F/flame tip coincides with the exact ray intersection!
     if (isBlindAtReal) {
       secondaryImageF.group.visible = false;
       secondaryImgCandleWrap.visible = false;
-      secondaryMarkerDot.visible = false;
     } else if (showSecondaryReal) {
       const exactHalfH = Math.max(0.05, secondaryHalfHeight);
       const secX = focusVisX;
       secondaryImageF.group.visible = !isCandle;
       secondaryImgCandleWrap.visible = isCandle;
-      secondaryMarkerDot.visible = true;
-      secondaryMarkerDot.position.set(secX, exactHalfH + 1.15, 0);
       if (isCandle) {
         const cScale = exactHalfH / OBJ_HALF_HEIGHT_CM;
         secondaryImgCandleWrap.position.set(secX, 0, 0);
         secondaryImgCandleWrap.scale.set(cScale, secondarySign * cScale, cScale);
-        secondaryImgCandle.outerMat.opacity = 0.98;
-        secondaryImgCandle.innerMat.opacity = 1.0;
-        secondaryImgCandle.blueMat.opacity = 0.85;
+        secondaryImgCandle.outerMat.opacity = 0.98 * realVisOpacity;
+        secondaryImgCandle.innerMat.opacity = 1.0 * realVisOpacity;
+        secondaryImgCandle.blueMat.opacity = 0.85 * realVisOpacity;
       } else {
         const focusScale = exactHalfH / F_LED_HALF_HEIGHT_CM;
         secondaryImageF.group.position.set(secX, 0, 0);
         secondaryImageF.group.scale.set(secondarySign * focusScale, secondarySign * focusScale, 1.0);
         secondaryImageF.mat.color.setHex(F_LED_EMIT_HEX);
-        secondaryImageF.mat.transparent = false;
-        secondaryImageF.mat.depthWrite = true;
-        secondaryImageF.mat.opacity = 1.0;
-        secondaryImageF.mat.needsUpdate = true;
+        secondaryImageF.setOpacity(realVisOpacity);
       }
     } else if (showSecondaryVirtual) {
       const exactHalfH = Math.max(0.05, secondaryHalfHeight);
       secondaryImageF.group.visible = !isCandle;
       secondaryImgCandleWrap.visible = isCandle;
-      secondaryMarkerDot.visible = true;
-      secondaryMarkerDot.position.set(focusVisX, exactHalfH + 1.15, 0);
       if (isCandle) {
         const cScale = exactHalfH / OBJ_HALF_HEIGHT_CM;
         secondaryImgCandleWrap.position.set(focusVisX, 0, 0);
@@ -874,15 +1127,11 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
         secondaryImageF.group.position.set(focusVisX, 0, 0);
         secondaryImageF.group.scale.set(secondarySign * focusScale, secondarySign * focusScale, 1.0);
         secondaryImageF.mat.color.setHex(F_LED_EMIT_HEX);
-        secondaryImageF.mat.transparent = true;
-        secondaryImageF.mat.depthWrite = false;
-        secondaryImageF.mat.opacity = 0.45;
-        secondaryImageF.mat.needsUpdate = true;
+        secondaryImageF.setOpacity(0.45);
       }
     } else {
       secondaryImageF.group.visible = false;
       secondaryImgCandleWrap.visible = false;
-      secondaryMarkerDot.visible = false;
     }
 
     // Slightly thicken crystalline lens with accommodation
@@ -918,5 +1167,17 @@ export function createEyeViewingLens3DRig(): EyeViewingLens3DRig {
     });
   };
 
-  return { group, eyeDragHitbox, focalBeacons, update, dispose };
+  return {
+    group,
+    eyeDragHitbox,
+    objectDragHitbox,
+    glassesDragHitbox,
+    focalBeacons,
+    mainLensMesh,
+    primaryImageGroup,
+    getPortalState: () => lastPortalState,
+    setPortalStyle,
+    update,
+    dispose,
+  };
 }

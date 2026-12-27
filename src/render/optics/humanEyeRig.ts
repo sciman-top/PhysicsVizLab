@@ -28,7 +28,7 @@ import {
   EYE_EMMETROPIA_RETINA_CM,
   EYE_F_MAX_CM,
   EYE_GLASSES_TO_H_CM,
-  evaluateAxialMyopia,
+  EYE_N_VITREOUS,
   evaluateHumanEyeABCD,
 } from '../../domain/optics/humanEyeEngine';
 import {
@@ -112,25 +112,29 @@ function buildCorneaCapGeo(limbusX: number, limbusRadius: number, sagDepth: numb
 }
 
 function buildCrystallineLensGeo(radiusVis: number, thicknessFactor: number): LatheGeometry {
-  // Realistic human crystalline lens: ~9 mm diameter, ~3.8-4.8 mm thickness (biconvex cutaway)
-  const halfCenter = 0.72 * thicknessFactor;
+  // Realistic human crystalline lens: ~9 mm diameter, ~3.8-4.8 mm thickness (biconvex cutaway).
+  // Profile ordered monotonically in x (-halfCenter -> +halfCenter: left r=0->R, right r=R->0)
+  // so outward vertex normals satisfy dot(p, n) > 0, without duplicating the equator point (radiusVis, 0).
+  const clampedFactor = Number.isFinite(thicknessFactor)
+    ? Math.max(0.45, Math.min(2.2, thicknessFactor))
+    : 1.0;
+  const halfCenter = 0.72 * clampedFactor;
   const pts: Vector2[] = [];
   const segs = 18;
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
     const r = t * radiusVis;
-    const x = halfCenter * Math.sqrt(Math.max(0, 1 - t * t));
+    const x = -halfCenter * Math.sqrt(Math.max(0, 1 - t * t));
     pts.push(new Vector2(r, x));
   }
-  for (let i = segs; i >= 0; i--) {
+  for (let i = segs - 1; i >= 0; i--) {
     const t = i / segs;
     const r = t * radiusVis;
-    const x = -halfCenter * Math.sqrt(Math.max(0, 1 - t * t));
+    const x = halfCenter * Math.sqrt(Math.max(0, 1 - t * t));
     pts.push(new Vector2(r, x));
   }
   const geo = new LatheGeometry(pts, 44);
   geo.rotateZ(-Math.PI / 2);
-  geo.computeVertexNormals();
   return geo;
 }
 
@@ -194,9 +198,9 @@ export function createAnatomicalEyeballParts(scaleRatio = 1.0): AnatomicalEyebal
     side: DoubleSide,
   });
   const retinaMat = new MeshStandardMaterial({
-    color: 0xd97757,
-    roughness: 0.58,
-    metalness: 0.05,
+    color: 0x4f1e18,
+    roughness: 0.72,
+    metalness: 0.04,
     side: DoubleSide,
   });
   const corneaMat = new MeshPhysicalMaterial({
@@ -219,9 +223,9 @@ export function createAnatomicalEyeballParts(scaleRatio = 1.0): AnatomicalEyebal
     depthWrite: false,
   });
   const choroidMat = new MeshStandardMaterial({
-    color: 0x7c2d12,
-    roughness: 0.65,
-    metalness: 0.04,
+    color: 0x36140f,
+    roughness: 0.76,
+    metalness: 0.02,
     side: DoubleSide,
   });
 
@@ -245,17 +249,17 @@ export function createAnatomicalEyeballParts(scaleRatio = 1.0): AnatomicalEyebal
 
   const opticNerveGroup = new Group();
   const nerveOuter = new Mesh(
-    new CylinderGeometry(0.95, 1.15, 2.8, 20, 1, false, Math.PI * 0.5, Math.PI),
+    new CylinderGeometry(0.95, 1.15, 1.5, 20, 1, false, Math.PI * 0.5, Math.PI),
     scleraMat,
   );
   nerveOuter.rotation.z = -Math.PI / 2 - 0.18;
-  nerveOuter.position.set(1.1, -0.2, 0);
+  nerveOuter.position.set(0.55, -0.1, 0);
   const nerveCore = new Mesh(
-    new CylinderGeometry(0.55, 0.68, 2.85, 16, 1, false, Math.PI * 0.5, Math.PI),
+    new CylinderGeometry(0.55, 0.68, 1.54, 16, 1, false, Math.PI * 0.5, Math.PI),
     new MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55, side: DoubleSide }),
   );
   nerveCore.rotation.z = -Math.PI / 2 - 0.18;
-  nerveCore.position.set(1.1, -0.2, 0);
+  nerveCore.position.set(0.55, -0.1, 0);
   opticNerveGroup.add(nerveOuter, nerveCore);
   opticNerveGroup.position.set(baseRadius * 2 + 0.15, -0.45, 0);
 
@@ -337,7 +341,7 @@ export function createHumanEye3DRig(): HumanEye3DRig {
   // Retinal blur/focus glow spot on the retina surface
   const focusSpot = new Mesh(
     new SphereGeometry(0.45, 16, 16),
-    new MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.82 }),
+    new MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.88, toneMapped: false }),
   );
   group.add(focusSpot);
 
@@ -345,11 +349,11 @@ export function createHumanEye3DRig(): HumanEye3DRig {
   const focusPointGroup = new Group();
   const focusPointCore = new Mesh(
     new SphereGeometry(0.24, 16, 16),
-    new MeshBasicMaterial({ color: 0x38bdf8 }),
+    new MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false }),
   );
   const focusPointHalo = new Mesh(
     new TorusGeometry(0.48, 0.06, 10, 28),
-    new MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 }),
+    new MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.94, toneMapped: false }),
   );
   focusPointGroup.add(focusPointCore, focusPointHalo);
   focusPointGroup.visible = false;
@@ -398,12 +402,17 @@ export function createHumanEye3DRig(): HumanEye3DRig {
       gapSize: 0.25,
       radius: CALLOUT_LEADER_RADIUS,
     });
+    const dotOutline = new Mesh(
+      new SphereGeometry(0.24, 10, 10),
+      new MeshBasicMaterial({ color: 0x0f172a, toneMapped: false }),
+    );
+    dotOutline.position.copy(anchor);
     const dot = new Mesh(
       new SphereGeometry(0.16, 10, 10),
-      new MeshBasicMaterial({ color: 0x7dd3fc }),
+      new MeshBasicMaterial({ color: 0x7dd3fc, toneMapped: false }),
     );
     dot.position.copy(anchor);
-    g.add(leader.group, dot, sprite);
+    g.add(leader.group, dotOutline, dot, sprite);
     labelsGroup.add(g);
     return { group: g, sprite, leader, dot };
   };
@@ -425,7 +434,7 @@ export function createHumanEye3DRig(): HumanEye3DRig {
 
   const rayBatch = createRayBatchBuilder(raysGroup);
   const clearRays = () => rayBatch.clear();
-  const addSeg = (a: Vector3, b: Vector3, hex: number, r = 0.085) => rayBatch.addTube(a, b, hex, r);
+  const addSeg = (a: Vector3, b: Vector3, hex: number, r = 0.095) => rayBatch.addTube(a, b, hex, r);
   const addDashedSeg = (a: Vector3, b: Vector3, hex: number) =>
     rayBatch.addDashed(a, b, hex, { dashSize: 0.55, gapSize: 0.35, opacity: 0.82 });
 
@@ -477,7 +486,7 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     }
 
     // Thicken crystalline lens as eye accommodates (shorter f_eye -> thicker lens)
-    const thicknessFactor = 1.0 + (EYE_F_MAX_CM - eyeFocalLengthCm) * 1.85;
+    const thicknessFactor = Math.max(0.45, Math.min(2.2, 1.0 + (EYE_F_MAX_CM - eyeFocalLengthCm) * 1.85));
     if (Math.abs(thicknessFactor - lastCrystalFactor) > 0.02) {
       crystalMesh.geometry.dispose();
       crystalMesh.geometry = buildCrystallineLensGeo(2.25, thicknessFactor);
@@ -514,7 +523,6 @@ export function createHumanEye3DRig(): HumanEye3DRig {
       axialElongationCm,
       glassesFocalLengthCm: glassesEnabled ? glassesFocalCm : null,
     });
-    void evaluateAxialMyopia;
 
     // Retinal blur spot indicator
     const blurVisR = Math.max(0.28, Math.min(2.6, evalRes.retinalBlurRadiusCm * VIS_SCALE * 1.4));
@@ -545,16 +553,23 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     const xStart = glassesX - 18;
     const rawVPhys = evalRes.vitreousImageDistCm;
     const isParallelInside = rawVPhys === null || !Number.isFinite(rawVPhys);
-    const isVirtualInside = !isParallelInside && rawVPhys < 0;
     const trueFocusVisX = isParallelInside ? Number.POSITIVE_INFINITY : rawVPhys * VIS_SCALE;
+    const isDegenerateFocus = !isParallelInside && Math.abs(trueFocusVisX) < 1e-3;
+    const isVirtualInside = !isParallelInside && !isDegenerateFocus && rawVPhys < 0;
     const displayFocusVisX = !isParallelInside
       ? Math.max(-22, Math.min(retinaVisX + 7.5, trueFocusVisX))
       : retinaVisX + 20;
 
     // Show crisp focal-point convergence marker whenever a real focus lies clearly in front of or behind the retina
-    if (!evalRes.isSharpFocus && !isParallelInside && !isVirtualInside && Math.abs(trueFocusVisX - retinaVisX) > 0.28) {
+    if (
+      !evalRes.isSharpFocus &&
+      !isParallelInside &&
+      !isDegenerateFocus &&
+      !isVirtualInside &&
+      Math.abs(trueFocusVisX - retinaVisX) > 0.28
+    ) {
       const isInFront = trueFocusVisX < retinaVisX;
-      const fpHex = isInFront ? 0x38bdf8 : 0xfb923c;
+      const fpHex = isInFront ? 0x38bdf8 : 0xe879f9;
       focusPointGroup.visible = true;
       focusPointGroup.position.set(displayFocusVisX, 0, 0);
       (focusPointCore.material as MeshBasicMaterial).color.setHex(fpHex);
@@ -568,44 +583,37 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     const rayHex = 0xfde047;
     const d1Cm = Math.max(2.0, objectDistCm - EYE_GLASSES_TO_H_CM);
     const P_g = glassesEnabled && Math.abs(glassesFocalCm) > 1e-3 ? 1 / glassesFocalCm : 0;
+    const invD1 = objectAtInfinity ? 0 : 1 / d1Cm;
 
-    for (const yH of rayYs) {
-      // Exact paraxial transfer from glasses plane to eye principal plane H
-      const invD1 = objectAtInfinity ? 0 : 1 / d1Cm;
-      const transfer = 1 + EYE_GLASSES_TO_H_CM * (invD1 - P_g);
-      const yAtGlasses = Math.abs(transfer) > 0.12 ? yH / transfer : yH;
+    // Forward ray tracing with FIXED incident rays at the glasses plane (yAtGlasses = y0):
+    // putting on or removing glasses NEVER shifts the incoming rays on the left!
+    for (const yAtGlasses of rayYs) {
+      const mIn = (yAtGlasses * invD1) / VIS_SCALE;
+      const yStart = objectAtInfinity ? yAtGlasses : yAtGlasses - mIn * (glassesX - xStart);
 
-      let yStart: number;
-      if (objectAtInfinity) {
-        yStart = yAtGlasses;
-      } else {
-        const d1Vis = d1Cm * VIS_SCALE;
-        const frac = Math.min(0.95, (glassesX - xStart) / Math.max(1e-3, d1Vis));
-        yStart = yAtGlasses * (1 - frac);
-      }
+      const mAfterG = glassesEnabled ? mIn - (yAtGlasses * P_g) / VIS_SCALE : mIn;
+      const yH = yAtGlasses + mAfterG * (0 - glassesX);
 
       const pStart = new Vector3(xStart, yStart, 0);
       const pGlass = new Vector3(glassesX, yAtGlasses, 0);
       const pLens = new Vector3(0, yH, 0);
 
-      // True internal slope from exact physical focus (never warped by display clamping!)
-      const mInside = isParallelInside ? 0 : -yH / trueFocusVisX;
+      // True internal slope from exact physical focus (guarded against trueFocusVisX -> 0)
+      const mInside = isParallelInside
+        ? 0
+        : isDegenerateFocus
+          ? mAfterG / EYE_N_VITREOUS
+          : -yH / trueFocusVisX;
       const pRetina = intersectCurvedRetina(yH, mInside);
 
       if (glassesEnabled) {
         addSeg(pStart, pGlass, rayHex, 0.082);
         addSeg(pGlass, pLens, rayHex, 0.082);
-        if (Math.abs(yH) > 0.8) {
-          const dirIn = new Vector3().subVectors(pGlass, pStart).normalize();
-          const tToLens = (0 - pGlass.x) / Math.max(1e-4, dirIn.x);
-          const pUndeflected = new Vector3(0, pGlass.y + dirIn.y * tToLens, 0);
-          addDashedSeg(pGlass, pUndeflected, 0x64748b);
-        }
       } else {
         addSeg(pStart, pLens, rayHex, 0.082);
       }
 
-      if (isParallelInside) {
+      if (isParallelInside || isDegenerateFocus) {
         addSeg(pLens, pRetina, rayHex, 0.082);
       } else if (isVirtualInside) {
         // Diverging inside vitreous: solid ray to curved retina + dashed backward extension to virtual focus on left

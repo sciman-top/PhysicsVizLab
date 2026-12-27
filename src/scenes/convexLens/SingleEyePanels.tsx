@@ -54,6 +54,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
         <button
           type="button"
+          aria-pressed={eyeRefraction.kind === 'emmetropia'}
           onClick={() => {
             onChangeAxialElongationCm(0);
             onChangeFocalLengthCm(EYE_F_MAX_CM);
@@ -77,6 +78,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
         </button>
         <button
           type="button"
+          aria-pressed={eyeRefraction.kind === 'myopia'}
           onClick={() => {
             onChangeAxialElongationCm(0.32);
             onChangeFocalLengthCm(EYE_F_MAX_CM);
@@ -100,6 +102,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
         </button>
         <button
           type="button"
+          aria-pressed={eyeRefraction.kind === 'hyperopia'}
           onClick={() => {
             onChangeAxialElongationCm(-0.26);
             onChangeFocalLengthCm(EYE_F_MAX_CM);
@@ -130,6 +133,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
         <button
           type="button"
+          aria-pressed={eyeGlassesEnabled && eyeGlassesFocalCm < 0}
           onClick={() => {
             if (eyeGlassesEnabled && eyeGlassesFocalCm < 0) {
               onChangeGlassesEnabled(false);
@@ -164,6 +168,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
         </button>
         <button
           type="button"
+          aria-pressed={eyeGlassesEnabled && eyeGlassesFocalCm > 0}
           onClick={() => {
             if (eyeGlassesEnabled && eyeGlassesFocalCm > 0) {
               onChangeGlassesEnabled(false);
@@ -214,14 +219,14 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
             minHeight: 40,
             padding: '0 12px',
             borderRadius: 8,
-            border: '1px solid #4ade80',
-            background: 'rgba(74,222,128,0.18)',
-            color: '#dcfce7',
+            border: exactGlassesFocalCm === null ? '1px dashed rgba(148,163,184,0.42)' : '1px solid #4ade80',
+            background: exactGlassesFocalCm === null ? 'rgba(15,23,42,0.55)' : 'rgba(74,222,128,0.18)',
+            color: exactGlassesFocalCm === null ? '#cbd5e1' : '#dcfce7',
             cursor: exactGlassesFocalCm === null ? 'not-allowed' : 'pointer',
             fontSize: 15,
             fontWeight: 600,
             whiteSpace: 'nowrap',
-            opacity: exactGlassesFocalCm === null ? 0.5 : 1,
+            opacity: exactGlassesFocalCm === null ? 0.72 : 1,
           }}
         >
           精准配镜
@@ -231,32 +236,62 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
       <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
 
       {/* Group 3: Parameters */}
-      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, whiteSpace: 'nowrap' }}>
-        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-          物距 {eyeObjectAtInfinity ? '∞' : `${eyeObjectDistCm}cm`}
-        </span>
-        <input
-          type="range"
-          min={10}
-          max={105}
-          step={1}
-          value={eyeObjectAtInfinity ? 105 : eyeObjectDistCm}
-          onChange={(e) => {
-            const val = Number(e.target.value);
-            if (val >= 105) {
-              onChangeObjectAtInfinity(true);
-            } else {
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, whiteSpace: 'nowrap' }}>
+          <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 82 }}>
+            物距 {eyeObjectAtInfinity ? '∞' : `${eyeObjectDistCm} cm`}
+          </span>
+          <input
+            type="range"
+            min={10}
+            max={105}
+            step={1}
+            value={eyeObjectAtInfinity ? 105 : eyeObjectDistCm}
+            onChange={(e) => {
+              const val = Number(e.target.value);
+              if (val >= 105) {
+                onChangeObjectAtInfinity(true);
+              } else {
+                onChangeObjectAtInfinity(false);
+                onChangeObjectDistCm(val);
+              }
+            }}
+            style={{ width: 96, touchAction: 'pan-x' }}
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => {
+            if (eyeObjectAtInfinity) {
               onChangeObjectAtInfinity(false);
-              onChangeObjectDistCm(val);
+              onChangeObjectDistCm(25);
+            } else {
+              onChangeObjectAtInfinity(true);
             }
           }}
-          style={{ width: 92, touchAction: 'pan-x' }}
-        />
-      </label>
+          title={eyeObjectAtInfinity ? '切换至明视近点 25 cm' : '切换至远物无穷远 ∞'}
+          style={{
+            minHeight: 38,
+            minWidth: 74,
+            padding: '0 9px',
+            borderRadius: 7,
+            border: '1px solid rgba(148,163,184,0.34)',
+            background: 'rgba(30,41,59,0.78)',
+            color: '#bae6fd',
+            cursor: 'pointer',
+            fontSize: 14,
+            fontWeight: 600,
+            textAlign: 'center',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {eyeObjectAtInfinity ? '看近25' : '看远∞'}
+        </button>
+      </div>
       <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, whiteSpace: 'nowrap' }}>
-        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-          ΔL {eyeAxialElongationCm > 0 ? '+' : ''}
-          {eyeAxialElongationCm.toFixed(2)}
+        <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 114, display: 'inline-block' }} title="眼球前后径伸长/缩短量">
+          眼轴 ΔL {eyeAxialElongationCm > 0 ? '+' : ''}
+          {eyeAxialElongationCm.toFixed(2)} cm
         </span>
         <input
           type="range"
@@ -265,12 +300,12 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           step={0.01}
           value={eyeAxialElongationCm}
           onChange={(e) => onChangeAxialElongationCm(Number(e.target.value))}
-          style={{ width: 90, touchAction: 'pan-x' }}
+          style={{ width: 86, touchAction: 'pan-x' }}
         />
       </label>
       <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, whiteSpace: 'nowrap' }}>
-        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-          f {eyeFocalLengthCm.toFixed(2)}
+        <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 120, display: 'inline-block' }} title="晶状体焦距（主动调节看近时变小）">
+          晶状体 f {eyeFocalLengthCm.toFixed(2)} cm
         </span>
         <input
           type="range"
@@ -279,32 +314,42 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           step={0.01}
           value={eyeFocalLengthCm}
           onChange={(e) => onChangeFocalLengthCm(Number(e.target.value))}
-          style={{ width: 90, touchAction: 'pan-x' }}
+          style={{ width: 86, touchAction: 'pan-x' }}
         />
       </label>
-      {eyeGlassesEnabled && (
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, whiteSpace: 'nowrap', color: eyeGlassesFocalCm > 0 ? '#fde68a' : '#bae6fd' }}>
-          <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-            镜 {eyeGlassesFocalCm > 0 ? '+' : ''}
-            {eyeGlassesFocalCm.toFixed(1)}
-          </span>
-          <input
-            type="range"
-            min={eyeGlassesFocalCm > 0 ? 6 : -100}
-            max={eyeGlassesFocalCm > 0 ? 100 : -6}
-            step={0.1}
-            value={eyeGlassesFocalCm}
-            onChange={(e) => onChangeGlassesFocalCm(Number(e.target.value))}
-            style={{ width: 90, touchAction: 'pan-x' }}
-          />
-        </label>
-      )}
+      <label
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          fontSize: 15,
+          whiteSpace: 'nowrap',
+          color: eyeGlassesEnabled ? (eyeGlassesFocalCm > 0 ? '#fde68a' : '#bae6fd') : '#94a3b8',
+          opacity: eyeGlassesEnabled ? 1 : 0.4,
+        }}
+        title={eyeGlassesEnabled ? '眼镜片焦距' : '戴上凹透镜或凸透镜后可调'}
+      >
+        <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 102, display: 'inline-block' }}>
+          镜 f {eyeGlassesEnabled ? `${eyeGlassesFocalCm > 0 ? '+' : ''}${eyeGlassesFocalCm.toFixed(1)} cm` : '未佩戴'}
+        </span>
+        <input
+          type="range"
+          disabled={!eyeGlassesEnabled}
+          min={eyeGlassesFocalCm > 0 ? 6 : -100}
+          max={eyeGlassesFocalCm > 0 ? 100 : -6}
+          step={0.1}
+          value={eyeGlassesFocalCm}
+          onChange={(e) => onChangeGlassesFocalCm(Number(e.target.value))}
+          style={{ width: 82, touchAction: 'pan-x', cursor: eyeGlassesEnabled ? 'pointer' : 'not-allowed' }}
+        />
+      </label>
 
       <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
 
       {/* Group 4: Labels toggle */}
       <button
         type="button"
+        aria-pressed={eyeShowLabels}
         onClick={onToggleLabels}
         style={{
           minHeight: 40,

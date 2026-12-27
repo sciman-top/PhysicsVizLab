@@ -6,26 +6,30 @@ import {
   computeSourceTextureLod,
   evaluateCollimatedParallelIrradiance,
   evaluateScreenIrradiance,
+  evaluateSourceRadiance,
   exactSolidAngleWeight,
   generateFibonacciDiskSamples,
   isPointOccluded,
   type ApertureOccluder,
 } from './apertureIntegration.ts';
+import { CANDLE_FLAME_MAX_RADIUS_CM } from './presets.ts';
 
 describe('apertureIntegration — lens-plane open fraction (OCC-09)', () => {
   const R = 4;
 
-  it('OCC-09a: half-lens-top cut edge follows the circular-segment formula exactly (0.5 at centre, 0 / 1 at the poles)', () => {
+  it('OCC-09a: finite-height half-lens card (H=8.2 cm) follows circular-segment strip formula exactly', () => {
     const card = (cutEdgeYCm: number) => ({ kind: 'half-lens-top' as const, xCm: 0, cutEdgeYCm });
     expect(computeLensPlaneOpenFraction(R, card(0))).toBeCloseTo(0.5, 12);
     expect(computeLensPlaneOpenFraction(R, card(-R))).toBe(0);
-    expect(computeLensPlaneOpenFraction(R, card(-2 * R))).toBe(0);
+    // Dragging the finite 8.2 cm card down to -5.5 cm puts its top edge at +2.7 cm (< R = 4), opening the top sliver.
+    const topSliver = (Math.acos(2.7 / R) - (2.7 / R) * Math.sqrt(1 - (2.7 / R) ** 2)) / Math.PI;
+    expect(computeLensPlaneOpenFraction(R, card(-5.5))).toBeCloseTo(topSliver, 12);
     expect(computeLensPlaneOpenFraction(R, card(R))).toBe(1);
     expect(computeLensPlaneOpenFraction(R, card(9))).toBe(1);
     // edge at +R/2: open = 1 - (acos(0.5) - 0.5·sqrt(0.75)) / π
     const expected = 1 - (Math.acos(0.5) - 0.5 * Math.sqrt(0.75)) / Math.PI;
     expect(computeLensPlaneOpenFraction(R, card(R / 2))).toBeCloseTo(expected, 12);
-    // Monotone: raising the card's lower edge (less covered) can only open more aperture.
+    // Monotone on [-R, +R] where the finite 8.2 cm card top edge stays above +R.
     let prev = -1;
     for (let e = -R; e <= R; e += 0.25) {
       const f = computeLensPlaneOpenFraction(R, card(e));
@@ -38,6 +42,33 @@ describe('apertureIntegration — lens-plane open fraction (OCC-09)', () => {
     expect(computeLensPlaneOpenFraction(R, { kind: 'half-lens-bottom' as const, xCm: 0, cutEdgeYCm: R / 2 })).toBeCloseTo(1 - expected, 12);
     expect(computeLensPlaneOpenFraction(R, { kind: 'half-lens-top' as const, xCm: 0 })).toBeCloseTo(0.5, 12);
     expect(computeLensPlaneOpenFraction(R, card(Number.NaN))).toBeCloseTo(0.5, 12);
+  });
+
+  it('OCC-09c: radiometric flux conservation scales in-focus irradiance proportionally to aperture area (R^2)', () => {
+    const r4 = evaluateScreenIrradiance({
+      focalLengthCm: 10,
+      objectDistanceCm: 20,
+      screenXCm: 20,
+      screenYCm: 0,
+      screenZCm: 0,
+      lensRadiusCm: 4,
+      source: { kind: 'disk', centerYCm: 0, centerZCm: 0, radiusCm: 2 },
+      samples: generateFibonacciDiskSamples(256),
+    });
+    const r2 = evaluateScreenIrradiance({
+      focalLengthCm: 10,
+      objectDistanceCm: 20,
+      screenXCm: 20,
+      screenYCm: 0,
+      screenZCm: 0,
+      lensRadiusCm: 2,
+      source: { kind: 'disk', centerYCm: 0, centerZCm: 0, radiusCm: 2 },
+      samples: generateFibonacciDiskSamples(256),
+    });
+    // Halving lens radius reduces collecting area by 4× (tiny cos^4 edge correction makes ratio ≈ 0.25–0.26).
+    const ratio = r2.irradiance / r4.irradiance;
+    expect(ratio).toBeGreaterThan(0.24);
+    expect(ratio).toBeLessThan(0.27);
   });
 
   it('OCC-09b: degenerate inputs and the "1"-plate agree with the isPointOccluded truth on the lens disk', () => {
@@ -507,5 +538,79 @@ describe('apertureIntegration — Section 3: Backward aperture integration, soli
     expect(isPointOccluded(oneOcc, 0, 1.5)).toBe(false); // open window area
     expect(isPointOccluded(oneOcc, 3.2, 0)).toBe(true); // opaque black plate outside 2.65 cm hole
     expect(isPointOccluded(oneOcc, 5.5, 0)).toBe(false); // outside 8.4 x 9.2 cm plate
+  });
+
+  it('OCC-10: numerical robustness guards (C-1/H-2/M-1/M-2) block NaN/Infinity/negative leaks and honor cutEdgeYCm & CANDLE_FLAME_MAX_RADIUS_CM', () => {
+    // [C-1] evaluateCollimatedParallelIrradiance guards ys/zs/lensOffsetY and clamps threshold
+    for (const bad of [
+      { screenYCm: Number.NaN, screenZCm: 0, lensOffsetYCm: 0 },
+      { screenYCm: 0, screenZCm: Number.POSITIVE_INFINITY, lensOffsetYCm: 0 },
+      { screenYCm: 0, screenZCm: 0, lensOffsetYCm: Number.NaN },
+    ]) {
+      const r = evaluateCollimatedParallelIrradiance({
+        focalLengthCm: 10,
+        screenXCm: 20,
+        lensRadiusCm: 4,
+        ...bad,
+      });
+      expect(r.irradiance).toBe(0);
+      expect(r.magnification).toBe(0);
+      expect(r.isFocalPlane).toBe(false);
+    }
+    const negThresh = evaluateCollimatedParallelIrradiance({
+      focalLengthCm: 10,
+      screenXCm: 10,
+      screenYCm: 0,
+      screenZCm: 0,
+      lensRadiusCm: 4,
+      focalPixelThresholdCm: -5,
+    });
+    expect(negThresh.isFocalPlane).toBe(true);
+    expect(Number.isFinite(negThresh.irradiance)).toBe(true);
+    const nanThresh = evaluateCollimatedParallelIrradiance({
+      focalLengthCm: 10,
+      screenXCm: 10,
+      screenYCm: 0,
+      screenZCm: 0,
+      lensRadiusCm: 4,
+      focalPixelThresholdCm: Number.NaN,
+    });
+    expect(nanThresh.isFocalPlane).toBe(true);
+    expect(nanThresh.irradiance).toBe(1);
+
+    // [H-2] isPointOccluded honors cutEdgeYCm on half-lens-top and half-lens-bottom
+    expect(isPointOccluded({ kind: 'half-lens-top', xCm: 0, cutEdgeYCm: 1.5 }, 1.0, 0)).toBe(false);
+    expect(isPointOccluded({ kind: 'half-lens-top', xCm: 0, cutEdgeYCm: 1.5 }, 1.6, 0)).toBe(true);
+    expect(isPointOccluded({ kind: 'half-lens-bottom', xCm: 0, cutEdgeYCm: -1.5 }, -1.0, 0)).toBe(false);
+    expect(isPointOccluded({ kind: 'half-lens-bottom', xCm: 0, cutEdgeYCm: -1.5 }, -1.6, 0)).toBe(true);
+
+    // [M-1] Candle default halfWidthCm uses CANDLE_FLAME_MAX_RADIUS_CM (0.58 cm)
+    const candleSrc = { kind: 'candle' as const, flameBottomYCm: 0, flameHeightCm: 3.2 };
+    expect(evaluateSourceRadiance(candleSrc, 1.6, 0.45)).toBeGreaterThan(0);
+    expect(evaluateSourceRadiance(candleSrc, 1.6, CANDLE_FLAME_MAX_RADIUS_CM + 0.05)).toBe(0);
+
+    // [M-2] analyticCoCDiameterCm, exactSolidAngleWeight, computeSourceTextureLod, evaluateScreenIrradiance finite & non-negative guards
+    expect(analyticCoCDiameterCm(-4, 30, 20)).toBe(0);
+    expect(analyticCoCDiameterCm(Number.NaN, 30, 20)).toBe(0);
+    expect(analyticCoCDiameterCm(4, Number.NaN, 20)).toBe(0);
+    expect(exactSolidAngleWeight(Number.NaN, 0, 0, 0, 0, 20)).toBe(0);
+    expect(exactSolidAngleWeight(15, Number.POSITIVE_INFINITY, 0, 0, 0, 20)).toBe(0);
+    expect(computeSourceTextureLod(20, 10, 40, -4, 96)).toBe(0);
+    expect(computeSourceTextureLod(20, 10, 40, 4, 96, Number.NaN, 24, 6)).toBe(0);
+    expect(computeSourceTextureLod(20, 10, 40, 4, 96, 256, Number.NaN, 6)).toBe(0);
+    expect(computeSourceTextureLod(20, 10, 40, 4, 96, 256, 24, Number.NaN)).toBe(0);
+    expect(computeSourceTextureLod(20, 10, 40, 4, 96, 256, 24, -1)).toBe(0);
+
+    const badScreen = evaluateScreenIrradiance({
+      focalLengthCm: 10,
+      objectDistanceCm: 20,
+      screenXCm: 20,
+      screenYCm: Number.NaN,
+      screenZCm: 0,
+      lensRadiusCm: 4,
+      source: { kind: 'f-led' },
+    });
+    expect(badScreen.irradiance).toBe(0);
+    expect(badScreen.hitFraction).toBe(0);
   });
 });

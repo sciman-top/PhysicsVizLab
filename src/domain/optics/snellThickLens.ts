@@ -100,7 +100,11 @@ export const OPTICAL_MATERIALS: Readonly<Record<OpticalMaterialId, OpticalMateri
       if (!Number.isFinite(l) || l <= 0) {
         throw new RangeError('wavelengthUm must be positive and finite');
       }
-      return 1.3242 + 0.003046 / (l * l);
+      const n = 1.3242 + 0.003046 / (l * l);
+      if (!Number.isFinite(n)) {
+        throw new RangeError('wavelengthUm outside WATER_20C dispersion domain');
+      }
+      return n;
     },
   },
 };
@@ -170,10 +174,10 @@ export function surfaceSagCm(radiusCm: number, apertureRadiusCm: number): number
   if (!Number.isFinite(apertureRadiusCm) || apertureRadiusCm < 0 || apertureRadiusCm >= absR) {
     throw new RangeError('Aperture radius exceeds spherical surface radius');
   }
-  // Numerically stable sag formula avoiding catastrophic cancellation for large |R|:
-  // absR - sqrt(absR^2 - h^2) = h^2 / (absR + sqrt(absR^2 - h^2))
-  const h2 = apertureRadiusCm * apertureRadiusCm;
-  return h2 / (absR + Math.sqrt(absR * absR - h2));
+  // Numerically stable sag formula avoiding both catastrophic cancellation and R^2 overflow for huge |R|:
+  // absR - sqrt(absR^2 - h^2) = (h * (h / absR)) / (1 + sqrt(1 - (h / absR)^2))
+  const ratio = apertureRadiusCm / absR;
+  return (apertureRadiusCm * ratio) / (1 + Math.sqrt(Math.max(0, 1 - ratio * ratio)));
 }
 
 export function validateThickLensGeometry(spec: ThickLensSpec): {
@@ -182,6 +186,30 @@ export function validateThickLensGeometry(spec: ThickLensSpec): {
   readonly sag2Cm: number;
   readonly edgeThicknessCm: number;
 } {
+  const invalidResult = {
+    valid: false,
+    sag1Cm: Number.NaN,
+    sag2Cm: Number.NaN,
+    edgeThicknessCm: Number.NaN,
+  };
+  if (
+    !Number.isFinite(spec.centerThicknessCm) ||
+    spec.centerThicknessCm <= 0 ||
+    !Number.isFinite(spec.effectiveApertureRadiusCm) ||
+    spec.effectiveApertureRadiusCm <= 0 ||
+    Number.isNaN(spec.R1) ||
+    spec.R1 === 0 ||
+    Number.isNaN(spec.R2) ||
+    spec.R2 === 0
+  ) {
+    return invalidResult;
+  }
+  if (Number.isFinite(spec.R1) && spec.effectiveApertureRadiusCm >= Math.abs(spec.R1)) {
+    return invalidResult;
+  }
+  if (Number.isFinite(spec.R2) && spec.effectiveApertureRadiusCm >= Math.abs(spec.R2)) {
+    return invalidResult;
+  }
   const s1 = surfaceSagCm(spec.R1, spec.effectiveApertureRadiusCm);
   const s2 = surfaceSagCm(spec.R2, spec.effectiveApertureRadiusCm);
   // General sign-aware edge thickness:
@@ -190,7 +218,10 @@ export function validateThickLensGeometry(spec: ThickLensSpec): {
   const sign2 = Number.isFinite(spec.R2) ? Math.sign(spec.R2) : 0;
   const edgeThicknessCm = spec.centerThicknessCm - sign1 * s1 + sign2 * s2;
   return {
-    valid: Number.isFinite(edgeThicknessCm) && edgeThicknessCm >= MIN_EDGE_THICKNESS_CM - 1e-9,
+    valid:
+      Number.isFinite(edgeThicknessCm) &&
+      spec.centerThicknessCm >= MIN_EDGE_THICKNESS_CM - 1e-9 &&
+      edgeThicknessCm >= MIN_EDGE_THICKNESS_CM - 1e-9,
     sag1Cm: s1,
     sag2Cm: s2,
     edgeThicknessCm,
@@ -358,35 +389,38 @@ function intersectOpticalSurface(
 
   const absR = Math.abs(radiusCm);
   const maxCapSag = apertureRadiusCm < absR ? surfaceSagCm(radiusCm, apertureRadiusCm) : absR;
-  const cx = vertexX + radiusCm;
 
-  // Choose the intersection strictly on the vertex hemisphere cap within clear aperture
-  let best: { t: number; x: number; y: number; z: number } | null = null;
-  let bestDistToVertex = Number.POSITIVE_INFINITY;
+  // Choose the first physical intersection (minimal positive t) on the vertex hemisphere cap within clear aperture
+  let best: { t: number; x: number; y: number; z: number; dxv: number } | null = null;
+  let bestT = Number.POSITIVE_INFINITY;
   for (const t of rawCandidates) {
     if (!Number.isFinite(t) || t <= 1e-9) continue;
-    const x = ray.ox + t * dx;
-    const y = ray.oy + t * dy;
-    const z = ray.oz + t * dz;
-    // Reject ghost hits on the far back hemisphere of the sphere
-    if ((x - cx) * radiusCm >= 0) continue;
-    const distToV = Math.abs(x - vertexX);
-    if (distToV > maxCapSag + 1e-4) continue;
+    const dxv = x0 + t * dx;
+    const x = vertexX + dxv;
+    const y = y0 + t * dy;
+    const z = z0 + t * dz;
+    // Reject ghost hits on the far back hemisphere using overflow- and cancellation-free curvature form
+    if (curv * dxv >= 1) continue;
+    if (Math.abs(dxv) > maxCapSag + 1e-4) continue;
     if (y * y + z * z > apertureRadiusCm * apertureRadiusCm + 1e-5) continue;
-    if (distToV < bestDistToVertex) {
-      bestDistToVertex = distToV;
-      best = { t, x, y, z };
+    if (t < bestT) {
+      bestT = t;
+      best = { t, x, y, z, dxv };
     }
   }
   if (!best) return null;
 
-  const nxRaw = (best.x - cx) / absR;
-  const nyRaw = best.y / absR;
-  const nzRaw = best.z / absR;
+  // Vertex-local curvature normal (smoothly approaches (-1, 0, 0) as curv -> 0; refractVector3D auto-orients sign)
+  const nxRaw = curv * best.dxv - 1;
+  const nyRaw = curv * best.y;
+  const nzRaw = curv * best.z;
   const nLen = Math.hypot(nxRaw, nyRaw, nzRaw);
   if (!Number.isFinite(nLen) || nLen <= 1e-12) return null;
   return {
-    ...best,
+    t: best.t,
+    x: best.x,
+    y: best.y,
+    z: best.z,
     nx: nxRaw / nLen,
     ny: nyRaw / nLen,
     nz: nzRaw / nLen,
@@ -479,42 +513,195 @@ export interface ObliqueFieldFocusResult {
   readonly medial: { readonly x: number; readonly y: number };
   /** Exact astigmatic difference Δx = x_S - x_T (cm). */
   readonly astigmaticDiffCm: number;
+  /** Incident ray height offset y0 at x = 0 (air extension) so the refracted internal ray passes strictly through (0, 0, 0). */
+  readonly chiefIncidentY0Cm: number;
+  /** Unit direction (dx, dy) of the refracted chief ray exiting the lens in the XY meridional plane. */
+  readonly chiefExitDir: { readonly dx: number; readonly dy: number };
+}
+
+/**
+ * Exact thick-lens Petzval surface radius R_P (cm) in air:
+ *   1 / R_P = -((n - 1) / n) * (1 / R1 - 1 / R2)
+ * Unlike the thin-lens approximation -1 / (n * f_eff), this exact Petzval sum omits
+ * the thick-lens Lensmaker coupling term and preserves the third-order 3:1 astigmatic law.
+ */
+export function solveThickLensPetzvalRadiusCm(
+  spec: ThickLensSpec,
+  wavelengthUm = WAVELENGTH_D_UM,
+): number {
+  if (Number.isNaN(spec.R1) || Number.isNaN(spec.R2) || spec.R1 === 0 || spec.R2 === 0) {
+    throw new RangeError('ThickLensSpec radii R1 and R2 must be non-zero and not NaN');
+  }
+  const n = OPTICAL_MATERIALS[spec.materialId].refractiveIndexAt(wavelengthUm);
+  const c1 = Number.isFinite(spec.R1) ? 1 / spec.R1 : 0;
+  const c2 = Number.isFinite(spec.R2) ? 1 / spec.R2 : 0;
+  const invRp = -((n - 1) / n) * (c1 - c2);
+  if (!Number.isFinite(invRp) || Math.abs(invRp) < 1e-12) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return 1 / invRp;
+}
+
+/**
+ * Exact axial coordinate x_P(y) of the spherical Petzval surface tangent to the paraxial
+ * focal plane at (x_F2, 0), using the exact thick-lens Petzval radius R_P.
+ */
+export function solveThickLensPetzvalSurfaceX(
+  spec: ThickLensSpec,
+  yCm: number,
+  wavelengthUm = WAVELENGTH_D_UM,
+): number {
+  const parax = solveThickLensParaxial(spec, wavelengthUm);
+  const xF = parax.globalBackFocusXCm;
+  if (!Number.isFinite(xF) || !Number.isFinite(yCm)) return xF;
+  const rP = solveThickLensPetzvalRadiusCm(spec, wavelengthUm);
+  if (!Number.isFinite(rP)) return xF;
+  const absY = Math.abs(yCm);
+  const absRp = Math.abs(rP);
+  if (absY < absRp) {
+    return xF + Math.sign(rP) * surfaceSagCm(absRp, absY);
+  }
+  // Smooth parabolic continuation if an extreme field height ever reaches |R_P|
+  return xF + (yCm * yCm) / (2 * rP);
+}
+
+/**
+ * Finds the incident ray height offset y0 (at air extension x = 0) such that an oblique
+ * collimated ray at `fieldAngleDeg` passes strictly through the lens geometric center (0, 0, 0)
+ * INSIDE the glass (the exact nodal/symmetric chief ray for an equiconvex thick lens).
+ */
+export function solveCenterChiefIncidentY0Cm(
+  spec: ThickLensSpec,
+  fieldAngleDeg: number,
+  wavelengthUm = WAVELENGTH_D_UM,
+): number {
+  if (
+    !Number.isFinite(fieldAngleDeg) ||
+    Math.abs(fieldAngleDeg) < 1e-7 ||
+    Math.abs(fieldAngleDeg) >= 85 ||
+    !Number.isFinite(spec.centerThicknessCm) ||
+    spec.centerThicknessCm <= 0 ||
+    !Number.isFinite(spec.effectiveApertureRadiusCm) ||
+    spec.effectiveApertureRadiusCm <= 0
+  ) {
+    return 0;
+  }
+  const rad = (fieldAngleDeg * Math.PI) / 180;
+  const dx = Math.cos(rad);
+  const dy = Math.sin(rad);
+  const tanA = Math.tan(rad);
+  const ox = -Math.max(18, spec.centerThicknessCm * 0.5 + 8);
+  const nGlass = OPTICAL_MATERIALS[spec.materialId].refractiveIndexAt(wavelengthUm);
+  const v1X = -spec.centerThicknessCm * 0.5;
+
+  const evalInternalCenterY = (y0: number): number | null => {
+    const ray: Ray3D = { ox, oy: y0 + ox * tanA, oz: 0, dx, dy, dz: 0 };
+    const hit1 = intersectOpticalSurface(ray, v1X, spec.R1, spec.effectiveApertureRadiusCm);
+    if (!hit1) return null;
+    const dir1 = refractVector3D(dx, dy, 0, hit1.nx, hit1.ny, hit1.nz, 1.0, nGlass);
+    if (!dir1 || Math.abs(dir1.dx) < 1e-8) return null;
+    const yAtCenter = hit1.y + ((0 - hit1.x) / dir1.dx) * dir1.dy;
+    return Number.isFinite(yAtCenter) ? yAtCenter : null;
+  };
+
+  const maxSearch = Math.min(
+    spec.effectiveApertureRadiusCm * 0.92,
+    Math.max(0.5, spec.centerThicknessCm * Math.abs(tanA) * 1.5 + 0.3),
+  );
+  const SAMPLES = 24;
+  let lo: number | null = null;
+  let hi: number | null = null;
+  let fLo = 0;
+  let prevY = -maxSearch;
+  let prevF: number | null = null;
+  for (let i = 0; i <= SAMPLES; i++) {
+    const yCand = -maxSearch + (2 * maxSearch * i) / SAMPLES;
+    const fCand = evalInternalCenterY(yCand);
+    if (fCand !== null) {
+      if (Math.abs(fCand) < 1e-10) return yCand;
+      if (prevF !== null && prevF * fCand < 0) {
+        lo = prevY;
+        hi = yCand;
+        fLo = prevF;
+        break;
+      }
+      prevY = yCand;
+      prevF = fCand;
+    } else {
+      prevF = null;
+    }
+  }
+  if (lo === null || hi === null) return 0;
+
+  let loVal: number = lo;
+  let hiVal: number = hi;
+  for (let iter = 0; iter < 36 && Math.abs(hiVal - loVal) > 1e-10; iter++) {
+    const mid = 0.5 * (loVal + hiVal);
+    const fMid = evalInternalCenterY(mid);
+    if (fMid === null) break;
+    if (Math.abs(fMid) < 1e-10) return mid;
+    if (fLo * fMid <= 0) {
+      hiVal = mid;
+    } else {
+      loVal = mid;
+      fLo = fMid;
+    }
+  }
+  return 0.5 * (loVal + hiVal);
 }
 
 /**
  * Exact narrow-pencil 3D Snell solver for oblique collimated astigmatism and field curvature.
- * Computes true Tangential (T) and Sagittal (S) foci around the chief ray passing through (0, 0, 0),
- * free of large-aperture spherical/coma contamination.
+ * Computes true Tangential (T) and Sagittal (S) foci around the chief ray passing strictly
+ * through the lens geometric center (0, 0, 0) inside the glass, free of large-aperture
+ * spherical/coma contamination and entrance-pupil stop-shift bias.
  */
 export function solveObliqueAstigmatismAndField(
   spec: ThickLensSpec,
   fieldAngleDeg: number,
   wavelengthUm = WAVELENGTH_D_UM,
 ): ObliqueFieldFocusResult | null {
-  if (!Number.isFinite(fieldAngleDeg) || Math.abs(fieldAngleDeg) >= 85) return null;
+  if (
+    !Number.isFinite(fieldAngleDeg) ||
+    Math.abs(fieldAngleDeg) >= 85 ||
+    !Number.isFinite(spec.effectiveApertureRadiusCm) ||
+    spec.effectiveApertureRadiusCm <= 0 ||
+    !Number.isFinite(spec.centerThicknessCm) ||
+    spec.centerThicknessCm <= 0
+  ) {
+    return null;
+  }
   const rad = (fieldAngleDeg * Math.PI) / 180;
   const dx = Math.cos(rad);
   const dy = Math.sin(rad);
   const tanA = Math.tan(rad);
   const ox = -Math.max(18, spec.centerThicknessCm * 0.5 + 8);
-  const eps = 0.05;
+  // Small differential pencil half-width (50 um) suppresses spherical-aberration contamination
+  // by 100x while staying 10 orders of magnitude above IEEE-754 double cancellation.
+  const eps = Math.min(0.005, spec.effectiveApertureRadiusCm * 0.002);
+  const y0 = solveCenterChiefIncidentY0Cm(spec, fieldAngleDeg, wavelengthUm);
 
+  const chief = traceRayThroughThickLens(
+    { ox, oy: y0 + ox * tanA, oz: 0, dx, dy, dz: 0 },
+    spec,
+    wavelengthUm,
+  ).exitRay;
   const tPlus = traceRayThroughThickLens(
-    { ox, oy: eps + ox * tanA, oz: 0, dx, dy, dz: 0 },
+    { ox, oy: y0 + eps + ox * tanA, oz: 0, dx, dy, dz: 0 },
     spec,
     wavelengthUm,
   ).exitRay;
   const tMinus = traceRayThroughThickLens(
-    { ox, oy: -eps + ox * tanA, oz: 0, dx, dy, dz: 0 },
+    { ox, oy: y0 - eps + ox * tanA, oz: 0, dx, dy, dz: 0 },
     spec,
     wavelengthUm,
   ).exitRay;
   const sPlus = traceRayThroughThickLens(
-    { ox, oy: ox * tanA, oz: eps, dx, dy, dz: 0 },
+    { ox, oy: y0 + ox * tanA, oz: eps, dx, dy, dz: 0 },
     spec,
     wavelengthUm,
   ).exitRay;
-  if (!tPlus || !tMinus || !sPlus) return null;
+  if (!chief || !tPlus || !tMinus || !sPlus) return null;
   if (Math.abs(tPlus.dx) < 1e-8 || Math.abs(tMinus.dx) < 1e-8 || Math.abs(sPlus.dx) < 1e-8) {
     return null;
   }
@@ -532,12 +719,20 @@ export function solveObliqueAstigmatismAndField(
     return null;
   }
 
+  const cLen = Math.hypot(chief.dx, chief.dy);
+  const chiefExitDir =
+    Number.isFinite(cLen) && cLen > 1e-12
+      ? { dx: chief.dx / cLen, dy: chief.dy / cLen }
+      : { dx, dy };
+
   return {
     fieldAngleDeg,
     tangential: { x: xT, y: yT },
     sagittal: { x: xS, y: yS },
     medial: { x: 0.5 * (xT + xS), y: 0.5 * (yT + yS) },
     astigmaticDiffCm: xS - xT,
+    chiefIncidentY0Cm: y0,
+    chiefExitDir,
   };
 }
 
@@ -564,7 +759,19 @@ export function solveCollimatedChiefRayDistortion(
   xStopCm: number,
   wavelengthUm = WAVELENGTH_D_UM,
 ): CollimatedDistortionRayResult | null {
-  if (!Number.isFinite(fieldAngleDeg) || Math.abs(fieldAngleDeg) >= 85 || !Number.isFinite(xStopCm)) {
+  if (
+    !Number.isFinite(fieldAngleDeg) ||
+    Math.abs(fieldAngleDeg) >= 85 ||
+    !Number.isFinite(xStopCm) ||
+    !Number.isFinite(spec.centerThicknessCm) ||
+    spec.centerThicknessCm <= 0 ||
+    !Number.isFinite(spec.effectiveApertureRadiusCm) ||
+    spec.effectiveApertureRadiusCm <= 0
+  ) {
+    return null;
+  }
+  // Reject unphysical aperture stops located inside the solid glass body
+  if (Math.abs(xStopCm) < spec.centerThicknessCm * 0.5) {
     return null;
   }
   const parax = solveThickLensParaxial(spec, wavelengthUm);
@@ -589,9 +796,10 @@ export function solveCollimatedChiefRayDistortion(
     incidentRay = { ox, oy, oz: 0, dx, dy, dz: 0 };
     exitRay = traceRayThroughThickLens(incidentRay, spec, wavelengthUm).exitRay;
   } else {
-    // Rear stop: locate a valid sign-changing bracket inside the clear lens aperture
+    // Rear stop: locate a valid sign-changing bracket covering front-surface lateral shift for oblique beams
     // Handles both xStopCm < xF (positive slope) and xStopCm > xF (negative slope)
-    const maxY = spec.effectiveApertureRadiusCm * 0.94;
+    const frontShiftY = Math.abs(spec.centerThicknessCm * 0.5 * tanA);
+    const maxY = spec.effectiveApertureRadiusCm * 0.98 + frontShiftY;
     const evalStopY = (yLens: number): number | null => {
       const cand: Ray3D = { ox, oy: yLens + ox * tanA, oz: 0, dx, dy, dz: 0 };
       const tr = traceRayThroughThickLens(cand, spec, wavelengthUm);
@@ -600,7 +808,7 @@ export function solveCollimatedChiefRayDistortion(
       return Number.isFinite(yAtStop) ? yAtStop : null;
     };
 
-    const SAMPLES = 32;
+    const SAMPLES = 64;
     const brackets: Array<{ lo: number; hi: number; fLo: number; fHi: number }> = [];
     let prevY = -maxY;
     let prevF: number | null = null;

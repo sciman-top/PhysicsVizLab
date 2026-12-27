@@ -10,12 +10,14 @@
 
 import {
   DoubleSide,
+  ExtrudeGeometry,
   Group,
   LatheGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  RingGeometry,
+  Path,
+  Shape,
   SphereGeometry,
   Vector2,
   Vector3,
@@ -32,9 +34,11 @@ import {
   computeMaterialDispersion,
   rayAxisInterceptX,
   rayYAtX,
+  solveCenterChiefIncidentY0Cm,
   solveCollimatedChiefRayDistortion,
   solveObliqueAstigmatismAndField,
   solveThickLensParaxial,
+  solveThickLensPetzvalSurfaceX,
   surfaceSagCm,
   traceRayThroughThickLens,
   validateThickLensGeometry,
@@ -111,14 +115,57 @@ export function buildActiveThickLensSpec(state: ThickLensRigState): ThickLensSpe
 
 function comaClearHalfApertureCm(spec: ThickLensSpec): number {
   const n = OPTICAL_MATERIALS[spec.materialId].refractiveIndexAt(WAVELENGTH_D_UM);
-  // Keep oblique coma marginal rays strictly inside the rear-surface TIR limit for all glasses (incl. N-SF11 n=1.785)
-  return Math.min(spec.effectiveApertureRadiusCm - 0.15, Number((3.4 / n).toFixed(2)));
+  // Moderate clear aperture suppresses extreme F/2.2 spherical-aberration contamination while
+  // keeping tangential coma unmistakable and strictly TIR-free across all glasses (incl. N-SF11).
+  return Math.min(spec.effectiveApertureRadiusCm - 0.15, Number((2.65 / n).toFixed(2)));
+}
+
+function chromaticMaxRayHeightCm(spec: ThickLensSpec): number {
+  // Keep chromatic rays in the paraxial/mid-zone regime so spherical aberration never overwhelms
+  // axial chromatic separation (x_C(h_max) > x_F_paraxial) and N-SF11 stays 100% TIR-free at all |R|.
+  const rMag = Math.min(Math.abs(spec.R1), Math.abs(spec.R2));
+  return Math.min(1.05, Math.min(spec.effectiveApertureRadiusCm - 0.25, Number((0.095 * rMag).toFixed(2))));
+}
+
+function astigmatismFanHalfWidthCm(spec: ThickLensSpec): number {
+  // Narrow oblique pencil isolates pure astigmatism (F_T vs F_S) without large-aperture spherical/coma
+  // pulling the drawn sagittal fan ahead of F_T or triggering TIR on N-SF11 at tight |R|.
+  const rMag = Math.min(Math.abs(spec.R1), Math.abs(spec.R2));
+  return Math.min(0.85, Math.min(spec.effectiveApertureRadiusCm - 0.25, Number((0.1 * rMag).toFixed(2))));
 }
 
 function distortionStopXCm(spec: ThickLensSpec, stopSide: 'front' | 'rear', fEff: number): number {
   const minClear = spec.centerThicknessCm * 0.5 + 0.85;
   const mag = Math.max(minClear, Math.min(3.6, fEff * 0.35));
   return stopSide === 'front' ? -mag : mag;
+}
+
+/**
+ * Finds the highest non-TIR transmitted on-axis marginal ray for spherical aberration,
+ * stepping down smoothly from `min(3.4, effectiveApertureRadiusCm - 0.15)` whenever the
+ * nominal edge height hits total internal reflection (e.g. high-index N-SF11 at tight |R|).
+ */
+function findMaxTransmittedMarginalRay(
+  spec: ThickLensSpec,
+  wavelengthUm = WAVELENGTH_D_UM,
+): { readonly h: number; readonly exitRay: Ray3D; readonly xFocus: number } | null {
+  const hStart = Math.min(3.4, spec.effectiveApertureRadiusCm - 0.15);
+  const hMin = 0.25;
+  const step = 0.15;
+  for (let h = hStart; h >= hMin - 1e-6; h -= step) {
+    const tr = traceRayThroughThickLens(
+      { ox: -22, oy: h, oz: 0, dx: 1, dy: 0, dz: 0 },
+      spec,
+      wavelengthUm,
+    );
+    if (tr.hit && !tr.tir && tr.exitRay && Number.isFinite(tr.exitRay.dx) && tr.exitRay.dx > 1e-3) {
+      const xFocus = rayAxisInterceptX(tr.exitRay);
+      if (Number.isFinite(xFocus)) {
+        return { h, exitRay: tr.exitRay, xFocus };
+      }
+    }
+  }
+  return null;
 }
 
 /** Computes exact physical telemetry for HUD display from `snellThickLens.ts`. */
@@ -129,20 +176,14 @@ export function computeThickLensTelemetry(state: ThickLensRigState): ThickLensTe
   const geom = validateThickLensGeometry(spec);
   const matInfo = OPTICAL_MATERIALS[spec.materialId];
 
-  let metricLabel = '球差 Δx_LSA';
+  let metricLabel = '纵向球差 Δx';
   let metricValue = '—';
 
   if (state.aberrationPreset === 'spherical') {
-    const hMarg = Math.min(3.4, spec.effectiveApertureRadiusCm - 0.15);
-    const tr = traceRayThroughThickLens(
-      { ox: -22, oy: hMarg, oz: 0, dx: 1, dy: 0, dz: 0 },
-      spec,
-      WAVELENGTH_D_UM,
-    );
-    if (tr.exitRay) {
-      const xMarg = rayAxisInterceptX(tr.exitRay);
+    const marg = findMaxTransmittedMarginalRay(spec, WAVELENGTH_D_UM);
+    if (marg) {
       metricLabel = '纵向球差 Δx';
-      metricValue = `${(xMarg - parax.globalBackFocusXCm).toFixed(2)} cm`;
+      metricValue = `${(marg.xFocus - parax.globalBackFocusXCm).toFixed(2)} cm`;
     }
   } else if (state.aberrationPreset === 'chromatic') {
     const pF = solveThickLensParaxial(spec, WAVELENGTH_F_UM);
@@ -150,14 +191,21 @@ export function computeThickLensTelemetry(state: ThickLensRigState): ThickLensTe
     metricLabel = '轴向色差 (C-F)';
     metricValue = `${(pC.globalBackFocusXCm - pF.globalBackFocusXCm).toFixed(2)} cm`;
   } else if (state.aberrationPreset === 'coma') {
-    const angle = (12 * Math.PI) / 180;
+    const angleDeg = 12;
+    const angle = (angleDeg * Math.PI) / 180;
     const dx = Math.cos(angle);
     const dy = Math.sin(angle);
     const xFocus = parax.globalBackFocusXCm;
+    const y0Chief = solveCenterChiefIncidentY0Cm(spec, angleDeg, WAVELENGTH_D_UM);
     const yMax = comaClearHalfApertureCm(spec);
-    const traceAt = (y0: number) => {
-      const t = traceRayThroughThickLens({ ox: -18, oy: y0 - 18 * Math.tan(angle), oz: 0, dx, dy, dz: 0 }, spec);
-      return t.exitRay ? rayYAtX(t.exitRay, xFocus) : null;
+    const traceAt = (yOffset: number) => {
+      const t = traceRayThroughThickLens(
+        { ox: -18, oy: y0Chief + yOffset - 18 * Math.tan(angle), oz: 0, dx, dy, dz: 0 },
+        spec,
+      );
+      if (!t.exitRay) return null;
+      const yVal = rayYAtX(t.exitRay, xFocus);
+      return Number.isFinite(yVal) ? yVal : null;
     };
     const yc = traceAt(0);
     const yu = traceAt(yMax);
@@ -173,7 +221,7 @@ export function computeThickLensTelemetry(state: ThickLensRigState): ThickLensTe
     metricValue = astig ? `${astig.astigmaticDiffCm >= 0 ? '+' : ''}${astig.astigmaticDiffCm.toFixed(2)} cm` : '—';
   } else if (state.aberrationPreset === 'field-curvature') {
     const fc20 = solveObliqueAstigmatismAndField(spec, 20, WAVELENGTH_D_UM);
-    metricLabel = '20° 子午场曲 Δx_T';
+    metricLabel = '20° 子午场曲 Δx(T)';
     metricValue = fc20
       ? `${(fc20.tangential.x - parax.globalBackFocusXCm).toFixed(2)} cm`
       : '—';
@@ -262,17 +310,29 @@ export function createThickLens3DRig(): ThickLens3DRig {
   // Paraxial focus glowing bead
   const focusBead = new Mesh(
     new SphereGeometry(0.24, 16, 16),
-    new MeshBasicMaterial({ color: 0x38bdf8 }),
+    new MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false }),
   );
   root.add(focusBead);
 
-  // Aperture stop ring (visible in distortion mode)
+  // Solid thin metallic aperture stop plate (0.18 cm thick with 1.15 cm central aperture)
+  // so both front and rear stops show a crisp 3D circular aperture rather than collapsing to a 1px hairline.
+  const stopShape = new Shape();
+  stopShape.absarc(0, 0, 4.4, 0, Math.PI * 2, false);
+  const stopHole = new Path();
+  stopHole.absarc(0, 0, 1.15, 0, Math.PI * 2, true);
+  stopShape.holes.push(stopHole);
+  const stopGeo = new ExtrudeGeometry(stopShape, {
+    depth: 0.18,
+    bevelEnabled: false,
+    curveSegments: 48,
+  });
+  stopGeo.translate(0, 0, -0.09);
   const stopRing = new Mesh(
-    new RingGeometry(1.15, 4.4, 48),
+    stopGeo,
     new MeshStandardMaterial({
-      color: 0x1e293b,
-      metalness: 0.6,
-      roughness: 0.4,
+      color: 0x334155,
+      metalness: 0.55,
+      roughness: 0.38,
       side: DoubleSide,
     }),
   );
@@ -283,7 +343,33 @@ export function createThickLens3DRig(): ThickLens3DRig {
   const dynamicGroup = new Group();
   root.add(dynamicGroup);
   const rayBatch = createRayBatchBuilder(dynamicGroup);
-  const clearDynamic = () => rayBatch.clear();
+
+  // Separate group for marker dots reusing a single shared unit SphereGeometry + cached materials
+  // (kept outside `dynamicGroup` so `rayBatch.clear()` never disposes the shared sphere/materials).
+  const markersGroup = new Group();
+  root.add(markersGroup);
+  const unitMarkerSphereGeo = new SphereGeometry(1, 14, 14);
+  const markerMatCache = new Map<number, MeshBasicMaterial>();
+  const getMarkerMat = (hex: number): MeshBasicMaterial => {
+    let mat = markerMatCache.get(hex);
+    if (!mat) {
+      mat = new MeshBasicMaterial({ color: hex, toneMapped: false });
+      markerMatCache.set(hex, mat);
+    }
+    return mat;
+  };
+  const addMarkerDot = (x: number, y: number, z: number, radius: number, hex: number) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
+    const dot = new Mesh(unitMarkerSphereGeo, getMarkerMat(hex));
+    dot.position.set(x, y, z);
+    dot.scale.setScalar(radius);
+    markersGroup.add(dot);
+  };
+
+  const clearDynamic = () => {
+    rayBatch.clear();
+    markersGroup.clear();
+  };
   const addTube = (a: Vector3, b: Vector3, hex: number, radius = 0.05) =>
     rayBatch.addTube(a, b, hex, radius);
 
@@ -348,6 +434,10 @@ export function createThickLens3DRig(): ThickLens3DRig {
     const parax = solveThickLensParaxial(spec, WAVELENGTH_D_UM);
     const xF = parax.globalBackFocusXCm;
     focusBead.position.set(xF, 0, 0);
+    focusBead.scale.setScalar(state.aberrationPreset === 'chromatic' ? 0.1 / 0.24 : 1);
+    (focusBead.material as MeshBasicMaterial).color.setHex(
+      state.aberrationPreset === 'chromatic' ? 0xfacc15 : 0x38bdf8,
+    );
 
     // Dynamically extend ray termination & optical axis for long-focal materials (e.g. WATER_20C at R=24 -> xF≈36.4 cm)
     const endX = Math.min(54, Math.max(34, xF + 7));
@@ -359,30 +449,26 @@ export function createThickLens3DRig(): ThickLens3DRig {
     stopRing.visible = state.aberrationPreset === 'distortion';
 
     if (state.aberrationPreset === 'spherical') {
-      const heights = [-3.4, -2.7, -1.9, -1.0, -0.35, 0.35, 1.0, 1.9, 2.7, 3.4];
-      let xMargFocus: number | null = null;
-      for (const h of heights) {
-        if (Math.abs(h) >= spec.effectiveApertureRadiusCm - 0.1) continue;
-        const isMarginal = Math.abs(h) > 2.2;
-        const col = isMarginal ? 0xf97316 : 0xfbbf24;
-        const exitRay = traceAndDrawRay(
-          { ox: -22, oy: h, oz: 0, dx: 1, dy: 0, dz: 0 },
-          spec,
-          WAVELENGTH_D_UM,
-          col,
-          endX,
-        );
-        if (exitRay && h > 3.0) {
-          xMargFocus = rayAxisInterceptX(exitRay);
+      const marg = findMaxTransmittedMarginalRay(spec, WAVELENGTH_D_UM);
+      const hMax = marg ? marg.h : Math.min(3.4, spec.effectiveApertureRadiusCm - 0.15);
+      // Uniformly distribute 5 symmetric pairs across the actual TIR-free clear aperture [0..hMax]
+      // so high-index N-SF11 at tight |R| never drops outer rays or bunches adjacent rays together.
+      const zoneFractions = [0.12, 0.32, 0.56, 0.78, 1.0];
+      for (const frac of zoneFractions) {
+        const h = Number((frac * hMax).toFixed(3));
+        const col = frac > 0.65 ? 0xf97316 : 0xfbbf24;
+        for (const sign of [-1, 1]) {
+          traceAndDrawRay(
+            { ox: -22, oy: sign * h, oz: 0, dx: 1, dy: 0, dz: 0 },
+            spec,
+            WAVELENGTH_D_UM,
+            col,
+            endX,
+          );
         }
       }
-      if (xMargFocus !== null) {
-        const margBead = new Mesh(
-          new SphereGeometry(0.22, 14, 14),
-          new MeshBasicMaterial({ color: 0xf97316 }),
-        );
-        margBead.position.set(xMargFocus, 0, 0);
-        dynamicGroup.add(margBead);
+      if (marg) {
+        addMarkerDot(marg.xFocus, 0, 0, 0.22, 0xf97316);
       }
     } else if (state.aberrationPreset === 'chromatic') {
       const bands: Array<{ wl: number; hex: number }> = [
@@ -390,122 +476,169 @@ export function createThickLens3DRig(): ThickLens3DRig {
         { wl: WAVELENGTH_D_UM, hex: 0xfacc15 }, // Yellow d line
         { wl: WAVELENGTH_C_UM, hex: 0xf43f5e }, // Red C line
       ];
-      const heights = [-3.2, -2.1, -1.1, 1.1, 2.1, 3.2];
-      // Physically accurate: draw each composite WHITE incident ray ONCE (zero 3x Z-fighting),
-      // while dispersion into F/d/C starts strictly at the front glass interface!
-      for (let bi = 0; bi < bands.length; bi++) {
-        const b = bands[bi]!;
+      const hMax = chromaticMaxRayHeightCm(spec);
+      const heights = [-hMax, -0.68 * hMax, -0.36 * hMax, 0.36 * hMax, 0.68 * hMax, hMax].map((v) =>
+        Number(v.toFixed(3)),
+      );
+      // Track per-height incident rays so each composite WHITE incident segment is drawn ONCE.
+      const drawnIncidents = new Set<number>();
+      for (const b of bands) {
         for (const h of heights) {
-          if (Math.abs(h) >= spec.effectiveApertureRadiusCm - 0.1) continue;
-          traceAndDrawRay(
+          const drawIncident = !drawnIncidents.has(h);
+          const exitRay = traceAndDrawRay(
             { ox: -22, oy: h, oz: 0, dx: 1, dy: 0, dz: 0 },
             spec,
             b.wl,
             b.hex,
             endX,
-            0.044,
+            0.036,
             0xf8fafc,
-            bi === 0,
+            drawIncident,
           );
+          if (exitRay && drawIncident) {
+            drawnIncidents.add(h);
+          }
         }
       }
-      // Show separated F-blue and C-red focus beads
+      // Distinct, non-overlapping F-blue / d-yellow / C-red paraxial focus markers + subtle vertical ticks
       const pF = solveThickLensParaxial(spec, WAVELENGTH_F_UM);
       const pC = solveThickLensParaxial(spec, WAVELENGTH_C_UM);
-      const bF = new Mesh(new SphereGeometry(0.22, 12, 12), new MeshBasicMaterial({ color: 0x38bdf8 }));
-      bF.position.set(pF.globalBackFocusXCm, 0, 0);
-      const bC = new Mesh(new SphereGeometry(0.22, 12, 12), new MeshBasicMaterial({ color: 0xf43f5e }));
-      bC.position.set(pC.globalBackFocusXCm, 0, 0);
-      dynamicGroup.add(bF, bC);
+      addMarkerDot(pF.globalBackFocusXCm, 0, 0, 0.1, 0x38bdf8);
+      addMarkerDot(pC.globalBackFocusXCm, 0, 0, 0.1, 0xf43f5e);
+      addTube(new Vector3(pF.globalBackFocusXCm, -0.58, 0), new Vector3(pF.globalBackFocusXCm, 0.58, 0), 0x38bdf8, 0.026);
+      addTube(new Vector3(xF, -0.44, 0), new Vector3(xF, 0.44, 0), 0xfacc15, 0.024);
+      addTube(new Vector3(pC.globalBackFocusXCm, -0.58, 0), new Vector3(pC.globalBackFocusXCm, 0.58, 0), 0xf43f5e, 0.026);
     } else if (state.aberrationPreset === 'coma') {
-      const angle = (12 * Math.PI) / 180;
+      const angleDeg = 12;
+      const angle = (angleDeg * Math.PI) / 180;
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
+      const y0Chief = solveCenterChiefIncidentY0Cm(spec, angleDeg, WAVELENGTH_D_UM);
       const yMax = comaClearHalfApertureCm(spec);
-      const yOffsets = [-yMax, -0.68 * yMax, -0.35 * yMax, 0, 0.35 * yMax, 0.68 * yMax, yMax];
+      const zoneFracs = [0.38, 0.7, 1.0];
+      const yOffsets = [
+        -yMax,
+        -0.7 * yMax,
+        -0.38 * yMax,
+        0,
+        0.38 * yMax,
+        0.7 * yMax,
+        yMax,
+      ];
       let yChief: number | null = null;
-      let yUpper: number | null = null;
-      let yLower: number | null = null;
-      for (const yHit of yOffsets) {
-        const col = Math.abs(yHit) < 0.05 ? 0x38bdf8 : yHit > 0 ? 0xfb7185 : 0xfbbf24;
+      const exitByOffset = new Map<number, Ray3D>();
+      for (const yOffset of yOffsets) {
+        const col = Math.abs(yOffset) < 1e-4 ? 0x38bdf8 : yOffset > 0 ? 0xfb7185 : 0xfbbf24;
         const exitRay = traceAndDrawRay(
-          { ox: -18, oy: yHit - 18 * Math.tan(angle), oz: 0, dx, dy, dz: 0 },
+          { ox: -18, oy: y0Chief + yOffset - 18 * Math.tan(angle), oz: 0, dx, dy, dz: 0 },
           spec,
           WAVELENGTH_D_UM,
           col,
           endX,
         );
         if (exitRay) {
-          const yAtF = rayYAtX(exitRay, xF);
-          if (Math.abs(yHit) < 0.05) yChief = yAtF;
-          else if (Math.abs(yHit - yMax) < 1e-4) yUpper = yAtF;
-          else if (Math.abs(yHit + yMax) < 1e-4) yLower = yAtF;
+          exitByOffset.set(yOffset, exitRay);
+          if (Math.abs(yOffset) < 1e-4) {
+            const yAtF = rayYAtX(exitRay, xF);
+            if (Number.isFinite(yAtF)) yChief = yAtF;
+          }
         }
       }
-      // Dashed paraxial focal plane + chief-ray vs marginal-midpoint markers to make tangential coma Δy unmistakable
+      // Dashed paraxial focal plane
       rayBatch.addDashed(new Vector3(xF, -2.5, 0), new Vector3(xF, 5.5, 0), 0x94a3b8, {
         dashSize: 0.45,
         gapSize: 0.35,
         opacity: 1,
       });
       if (yChief !== null) {
-        const chiefDot = new Mesh(new SphereGeometry(0.18, 12, 12), new MeshBasicMaterial({ color: 0x38bdf8 }));
-        chiefDot.position.set(xF, yChief, 0);
-        dynamicGroup.add(chiefDot);
+        addMarkerDot(xF, yChief, 0, 0.16, 0x38bdf8);
       }
-      if (yUpper !== null && yLower !== null) {
-        const yMid = 0.5 * (yUpper + yLower);
-        const comaDot = new Mesh(new SphereGeometry(0.18, 12, 12), new MeshBasicMaterial({ color: 0xfb7185 }));
-        comaDot.position.set(xF, yMid, 0);
-        dynamicGroup.add(comaDot);
+      // Mark real pairwise intersections of each symmetric (+h, -h) zone to visualize the comatic flare tail
+      const zoneCrossPts: Vector3[] = [];
+      for (const frac of zoneFracs) {
+        const rU = exitByOffset.get(frac * yMax);
+        const rL = exitByOffset.get(-frac * yMax);
+        if (!rU || !rL) continue;
+        const m1 = rU.dy / rU.dx;
+        const m2 = rL.dy / rL.dx;
+        if (Math.abs(m1 - m2) < 1e-6) continue;
+        const cx = (rL.oy - rU.oy + m1 * rU.ox - m2 * rL.ox) / (m1 - m2);
+        const cy = rU.oy + m1 * (cx - rU.ox);
+        if (Number.isFinite(cx) && Number.isFinite(cy)) {
+          zoneCrossPts.push(new Vector3(cx, cy, 0));
+          addMarkerDot(cx, cy, 0, 0.11 + 0.03 * frac, 0xfb7185);
+        }
+      }
+      for (let i = 1; i < zoneCrossPts.length; i++) {
+        addTube(zoneCrossPts[i - 1]!, zoneCrossPts[i]!, 0xfb7185, 0.042);
+      }
+      // Show focal-plane tangential coma measure Δy = 0.5*(y_U + y_L) - y_chief as an explicit vertical gauge
+      const outerU = exitByOffset.get(yMax);
+      const outerL = exitByOffset.get(-yMax);
+      if (yChief !== null && outerU && outerL) {
+        const yU = rayYAtX(outerU, xF);
+        const yL = rayYAtX(outerL, xF);
+        if (Number.isFinite(yU) && Number.isFinite(yL)) {
+          const yMid = 0.5 * (yU + yL);
+          addTube(new Vector3(xF, yChief, 0), new Vector3(xF, yMid, 0), 0xfef08a, 0.045);
+          addTube(new Vector3(xF - 0.35, yMid, 0), new Vector3(xF + 0.35, yMid, 0), 0xfb7185, 0.045);
+          addMarkerDot(xF, yMid, 0, 0.1, 0xfb7185);
+        }
       }
     } else if (state.aberrationPreset === 'astigmatism') {
-      const angle = (18 * Math.PI) / 180;
+      const angleDeg = 18;
+      const angle = (angleDeg * Math.PI) / 180;
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
-      // Meridional fan (z = 0, cyan)
-      for (const yHit of [-2.4, -1.2, 0, 1.2, 2.4]) {
+      const astig = solveObliqueAstigmatismAndField(spec, angleDeg, WAVELENGTH_D_UM);
+      const y0Chief = astig ? astig.chiefIncidentY0Cm : solveCenterChiefIncidentY0Cm(spec, angleDeg, WAVELENGTH_D_UM);
+      const hMax = astigmatismFanHalfWidthCm(spec);
+      // Narrow meridional fan around exact center chief ray (z = 0, cyan)
+      for (const yOff of [-hMax, -0.5 * hMax, 0, 0.5 * hMax, hMax]) {
         traceAndDrawRay(
-          { ox: -18, oy: yHit - 18 * Math.tan(angle), oz: 0, dx, dy, dz: 0 },
+          { ox: -18, oy: y0Chief + yOff - 18 * Math.tan(angle), oz: 0, dx, dy, dz: 0 },
           spec,
           WAVELENGTH_D_UM,
           0x38bdf8,
           endX,
-          0.048,
+          0.042,
         );
       }
-      // Sagittal fan (z != 0, magenta)
-      for (const zHit of [-2.4, -1.4, 1.4, 2.4]) {
+      // Narrow sagittal fan around exact center chief ray (z != 0, magenta)
+      for (const zOff of [-hMax, -0.55 * hMax, 0.55 * hMax, hMax]) {
         traceAndDrawRay(
-          { ox: -18, oy: -18 * Math.tan(angle), oz: zHit, dx, dy, dz: 0 },
+          { ox: -18, oy: y0Chief - 18 * Math.tan(angle), oz: zOff, dx, dy, dz: 0 },
           spec,
           WAVELENGTH_D_UM,
           0xe879f9,
           endX,
-          0.048,
+          0.042,
         );
       }
       // Exact Snell-traced orthogonal Tangential (F_T, cyan) and Sagittal (F_S, magenta) focal-line markers
-      const astig = solveObliqueAstigmatismAndField(spec, 18, WAVELENGTH_D_UM);
       if (astig) {
         const ftPos = new Vector3(astig.tangential.x, astig.tangential.y, 0);
         const fsPos = new Vector3(astig.sagittal.x, astig.sagittal.y, 0);
-        const ftDot = new Mesh(new SphereGeometry(0.22, 14, 14), new MeshBasicMaterial({ color: 0x38bdf8 }));
-        ftDot.position.copy(ftPos);
-        const fsDot = new Mesh(new SphereGeometry(0.22, 14, 14), new MeshBasicMaterial({ color: 0xe879f9 }));
-        fsDot.position.copy(fsPos);
-        // Tangential focal line extends along Z (perpendicular to XY meridional plane); sagittal extends in XY plane
-        addTube(new Vector3(ftPos.x, ftPos.y, -1.1), new Vector3(ftPos.x, ftPos.y, 1.1), 0x38bdf8, 0.06);
-        addTube(new Vector3(fsPos.x, fsPos.y - 0.9, 0), new Vector3(fsPos.x, fsPos.y + 0.9, 0), 0xe879f9, 0.06);
+        addMarkerDot(ftPos.x, ftPos.y, 0, 0.18, 0x38bdf8);
+        addMarkerDot(fsPos.x, fsPos.y, 0, 0.18, 0xe879f9);
+        // Tangential focal line extends along Z (perpendicular to XY meridional plane and chief ray);
+        // Sagittal focal line lies in XY meridional plane perpendicular to the exit chief ray (-dy, dx, 0).
+        const perpX = -astig.chiefExitDir.dy;
+        const perpY = astig.chiefExitDir.dx;
+        const sagHalfLen = 1.0;
+        addTube(new Vector3(ftPos.x, ftPos.y, -1.25), new Vector3(ftPos.x, ftPos.y, 1.25), 0x38bdf8, 0.06);
+        addTube(
+          new Vector3(fsPos.x - sagHalfLen * perpX, fsPos.y - sagHalfLen * perpY, 0),
+          new Vector3(fsPos.x + sagHalfLen * perpX, fsPos.y + sagHalfLen * perpY, 0),
+          0xe879f9,
+          0.06,
+        );
         addTube(ftPos, fsPos, 0xfef08a, MARKER_STROKE_RADIUS_CM);
-        dynamicGroup.add(ftDot, fsDot);
       }
     } else if (state.aberrationPreset === 'field-curvature') {
       const tPts: Vector3[] = [];
       const sPts: Vector3[] = [];
       const pPts: Vector3[] = [];
-      const nGlass = parax.n;
-      const fEff = parax.effectiveFocalLengthCm;
       const anglesDeg = [-20, -15, -10, -5, 0, 5, 10, 15, 20];
       for (const deg of anglesDeg) {
         const res = solveObliqueAstigmatismAndField(spec, deg, WAVELENGTH_D_UM);
@@ -513,9 +646,10 @@ export function createThickLens3DRig(): ThickLens3DRig {
           const rad = (deg * Math.PI) / 180;
           const dx = Math.cos(rad);
           const dy = Math.sin(rad);
-          for (const dyRay of [-0.45, 0.45]) {
+          const y0Chief = res ? res.chiefIncidentY0Cm : solveCenterChiefIncidentY0Cm(spec, deg, WAVELENGTH_D_UM);
+          for (const dyRay of [-0.4, 0.4]) {
             traceAndDrawRay(
-              { ox: -18, oy: dyRay - 18 * Math.tan(rad), oz: 0, dx, dy, dz: 0 },
+              { ox: -18, oy: y0Chief + dyRay - 18 * Math.tan(rad), oz: 0, dx, dy, dz: 0 },
               spec,
               WAVELENGTH_D_UM,
               0x34d399,
@@ -530,22 +664,19 @@ export function createThickLens3DRig(): ThickLens3DRig {
           tPts.push(ptT);
           sPts.push(ptS);
           const yRef = res.sagittal.y;
-          // Exact theoretical Petzval surface curvature 1/R_P = -1/(n * f_eff)
-          const xPetzval = xF - (yRef * yRef) / (2 * nGlass * fEff);
+          // Exact thick-lens spherical Petzval surface: 1/R_P = -((n - 1) / n) * (1/R1 - 1/R2)
+          const xPetzval = solveThickLensPetzvalSurfaceX(spec, yRef, WAVELENGTH_D_UM);
           pPts.push(new Vector3(xPetzval, yRef, 0));
 
-          const dotT = new Mesh(new SphereGeometry(0.15, 10, 10), new MeshBasicMaterial({ color: 0xfbbf24 }));
-          dotT.position.copy(ptT);
-          const dotS = new Mesh(new SphereGeometry(0.13, 10, 10), new MeshBasicMaterial({ color: 0xe879f9 }));
-          dotS.position.copy(ptS);
-          dynamicGroup.add(dotT, dotS);
+          addMarkerDot(ptT.x, ptT.y, 0, 0.15, 0xfbbf24);
+          addMarkerDot(ptS.x, ptS.y, 0, 0.13, 0xe879f9);
         }
       }
       // Amber = Tangential (T) field surface
       for (let i = 1; i < tPts.length; i++) addTube(tPts[i - 1]!, tPts[i]!, 0xfbbf24, FIELD_CURVE_RADIUS_CM);
       // Magenta = Sagittal (S) field surface
       for (let i = 1; i < sPts.length; i++) addTube(sPts[i - 1]!, sPts[i]!, 0xe879f9, FIELD_CURVE_RADIUS_CM);
-      // Cyan dashed = Theoretical Petzval (P) surface (satisfies x_T < x_S < x_P < x_F2!)
+      // Cyan dashed = Exact thick-lens Petzval (P) surface (satisfies x_T < x_S < x_P < x_F2)
       rayBatch.addDashedPolyline(pPts, 0x38bdf8, { dashSize: 0.35, gapSize: 0.25, opacity: 1 });
       // Flat paraxial reference plane line
       rayBatch.addDashed(new Vector3(xF, -6.5, 0), new Vector3(xF, 6.5, 0), 0x94a3b8, {
@@ -564,23 +695,27 @@ export function createThickLens3DRig(): ThickLens3DRig {
       for (const deg of fieldAngles) {
         const res = solveCollimatedChiefRayDistortion(spec, deg, xStop, WAVELENGTH_D_UM);
         if (!res) continue;
-        traceAndDrawRay(res.incidentRay, spec, WAVELENGTH_D_UM, rayColor, xF + 2.5, 0.05);
+        traceAndDrawRay(res.incidentRay, spec, WAVELENGTH_D_UM, rayColor, xF + 2.5, 0.048);
         maxAbsY = Math.max(maxAbsY, Math.abs(res.yActualCm) + 1.0, Math.abs(res.yIdealCm) + 1.0);
-        const hitDot = new Mesh(
-          new SphereGeometry(0.18, 12, 12),
-          new MeshBasicMaterial({ color: rayColor }),
-        );
-        hitDot.position.set(xF, res.yActualCm, 0);
-        dynamicGroup.add(hitDot);
+        // Smaller focus dot (0.12 cm) ensures front-stop barrel contraction relative to the yellow ideal tick stays clearly visible
+        addMarkerDot(xF, res.yActualCm, 0, 0.12, rayColor);
 
         if (Math.abs(deg) > 1) {
           // Exact paraxial ideal image height tick y_ideal = f_eff * tan(theta)
           addTube(
-            new Vector3(xF - 0.42, res.yIdealCm, 0),
-            new Vector3(xF + 0.42, res.yIdealCm, 0),
+            new Vector3(xF - 0.55, res.yIdealCm, 0),
+            new Vector3(xF + 0.55, res.yIdealCm, 0),
             0xfef08a,
-            MARKER_STROKE_RADIUS_CM,
+            0.042,
           );
+          if (Math.abs(res.yActualCm - res.yIdealCm) > 0.02) {
+            addTube(
+              new Vector3(xF, res.yIdealCm, 0),
+              new Vector3(xF, res.yActualCm, 0),
+              0xfef08a,
+              0.048,
+            );
+          }
         }
       }
       // Exact paraxial focal plane reference line at x = xF (zero clamping at any |R| or material!)
@@ -594,6 +729,10 @@ export function createThickLens3DRig(): ThickLens3DRig {
 
   const dispose = () => {
     rayBatch.dispose();
+    markersGroup.clear();
+    unitMarkerSphereGeo.dispose();
+    markerMatCache.forEach((m) => m.dispose());
+    markerMatCache.clear();
     lensMesh.geometry.dispose();
     glassMat.dispose();
     axis.dispose();

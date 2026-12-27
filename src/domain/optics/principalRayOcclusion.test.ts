@@ -178,4 +178,25 @@ describe('principalRayOcclusion — geometric invariants', () => {
       }
     }
   });
+
+  it('PRO-14: non-finite xOcc does not block, and occluders tight against p0.x or pEnd.x do not leak rays (H-2)', () => {
+    const rays = raysFor();
+    expect(clipPrincipalRaysAtOccluder(rays, halfAt(Number.NaN))).toBe(rays);
+    expect(clipPrincipalRaysAtOccluder(rays, halfAt(Number.POSITIVE_INFINITY))).toBe(rays);
+
+    // Card flush at source plane x = -u (-20) or within 0.005 cm of source must still absorb upper tip rays
+    for (const xNearSource of [-U, -U + 0.005]) {
+      const clippedLeft = clipPrincipalRaysAtOccluder(rays, halfAt(xNearSource));
+      expect(clippedLeft.every((r) => r.refracted === null)).toBe(true);
+      expect(clippedLeft.every((r) => r.incident[1].x === xNearSource)).toBe(true);
+    }
+
+    // Board flush at right end x = BENCH_MAX_X_CM (55) or within 0.005 cm must still clip blocked rays
+    for (const xNearEnd of [BENCH_MAX_X_CM - 0.005, BENCH_MAX_X_CM]) {
+      const clippedRight = clipPrincipalRaysAtOccluder(rays, oneAt(xNearEnd));
+      const [, , clippedFocal] = three(clippedRight);
+      // Focal ray travels horizontally at y = -3.35, hitting the opaque plate (|y| <= 4.6)
+      expect(clippedFocal.refracted?.[1].x).toBe(xNearEnd);
+    }
+  });
 });

@@ -34,6 +34,7 @@ body {
 
 input[type="text"],
 input[type="search"],
+input[type="number"],
 textarea,
 .lesson-notes-body {
   user-select: text;
@@ -669,6 +670,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
   flex: 1 1 auto;
   min-height: 0;
   height: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 /* ── Minimal 16:9 Standalone Offline Shell (Fixed 1920×1080 Logical Canvas) ── */
@@ -699,9 +702,11 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
   color: var(--text);
 }
 
-.standalone-shell .shell-content.standard-content {
+.standalone-shell .shell-content.standard-content,
+.standalone-shell .shell-content.immersive-content {
   flex: 1 1 auto;
   min-height: 0;
+  height: auto;
   width: 100%;
   max-width: none;
   padding: 0;
@@ -729,7 +734,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
   gap: 10px;
 }
 
-.standalone-shell .stage-frame {
+.standalone-shell .stage-frame,
+.app-shell.immersive-shell .stage-frame {
   flex: 1 1 0;
   min-height: 0;
   width: auto;

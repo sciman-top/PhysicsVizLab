@@ -7,7 +7,11 @@
  */
 
 import {
+  CANDLE_FLAME_MAX_RADIUS_CM,
+  DEFAULT_LENS_RADIUS_CM,
   F_LED_CHIPS,
+  HALF_CARD_HALF_WIDTH_CM,
+  HALF_CARD_HEIGHT_CM,
   ONE_OCCLUDER_SPEC,
   SOURCE_TEXTURE_MAX_LOD,
   SOURCE_TEXTURE_RESOLUTION,
@@ -39,6 +43,9 @@ export function generateFibonacciDiskSamples(count: number): readonly DiskSample
   return out;
 }
 
+/** Module-level cached 1024-sample Fibonacci disk to avoid hot-path allocations. */
+const DEFAULT_1024_DISK_SAMPLES: readonly DiskSample2D[] = generateFibonacciDiskSamples(1024);
+
 /**
  * Analytic geometric circle-of-confusion diameter on the screen (cm):
  *   D_CoC = 2 * R_lens * |1 - x_s / v|
@@ -51,7 +58,11 @@ export function analyticCoCDiameterCm(
   if (!Number.isFinite(imageDistanceCm) || Math.abs(imageDistanceCm) < 1e-12) {
     throw new RangeError('imageDistanceCm must be finite and non-zero');
   }
-  return 2 * lensRadiusCm * Math.abs(1 - screenXCm / imageDistanceCm);
+  if (!Number.isFinite(lensRadiusCm) || lensRadiusCm <= 0 || !Number.isFinite(screenXCm)) {
+    return 0;
+  }
+  const coc = 2 * lensRadiusCm * Math.abs(1 - screenXCm / imageDistanceCm);
+  return Number.isFinite(coc) && coc >= 0 ? coc : 0;
 }
 
 /**
@@ -70,11 +81,22 @@ export function exactSolidAngleWeight(
   zetaCm: number,
   refDistanceCm: number,
 ): number {
+  if (
+    !Number.isFinite(screenXCm) ||
+    !Number.isFinite(screenYCm) ||
+    !Number.isFinite(screenZCm) ||
+    !Number.isFinite(etaCm) ||
+    !Number.isFinite(zetaCm) ||
+    !Number.isFinite(refDistanceCm)
+  ) {
+    return 0;
+  }
   const dy = etaCm - screenYCm;
   const dz = zetaCm - screenZCm;
   const dist2 = screenXCm * screenXCm + dy * dy + dz * dz;
-  if (dist2 <= 1e-12) return 0;
-  return ((screenXCm * screenXCm) / (dist2 * dist2)) * (refDistanceCm * refDistanceCm);
+  if (!Number.isFinite(dist2) || dist2 <= 1e-12) return 0;
+  const weight = ((screenXCm * screenXCm) / (dist2 * dist2)) * (refDistanceCm * refDistanceCm);
+  return Number.isFinite(weight) && weight >= 0 ? weight : 0;
 }
 
 /**
@@ -98,19 +120,26 @@ export function computeSourceTextureLod(
     !Number.isFinite(fCm) ||
     !Number.isFinite(screenXCm) ||
     !Number.isFinite(lensRadiusCm) ||
+    lensRadiusCm <= 0 ||
     Math.abs(screenXCm) <= 1e-9 ||
     Math.abs(fCm) <= 1e-9 ||
-    texWorldWidthCm <= 0
+    !Number.isFinite(texResolution) ||
+    texResolution <= 0 ||
+    !Number.isFinite(texWorldWidthCm) ||
+    texWorldWidthCm <= 0 ||
+    !Number.isFinite(maxLod) ||
+    maxLod <= 0
   ) {
     return 0;
   }
   const safeSamples = Number.isFinite(sampleCount) ? Math.max(1, sampleCount) : 1;
   const K = 1 + uCm / screenXCm - uCm / fCm;
   if (!Number.isFinite(K) || Math.abs(K) < 1e-5) return 0;
-  const deltaD = Math.abs(K) * Math.max(0, lensRadiusCm) * Math.sqrt(Math.PI / safeSamples);
+  const deltaD = Math.abs(K) * lensRadiusCm * Math.sqrt(Math.PI / safeSamples);
   const texels = (deltaD * texResolution) / texWorldWidthCm;
   if (!Number.isFinite(texels) || texels <= 1) return 0;
-  return Math.min(maxLod, Math.max(0, Math.log2(texels)));
+  const lod = Math.log2(texels);
+  return Number.isFinite(lod) ? Math.min(maxLod, Math.max(0, lod)) : 0;
 }
 
 /**
@@ -143,20 +172,39 @@ export type ApertureSource =
 
 export type ApertureOccluder =
   | { readonly kind: 'none' }
-  | { readonly kind: 'half-lens-top'; readonly xCm: number }
-  | { readonly kind: 'half-lens-bottom'; readonly xCm: number }
+  | { readonly kind: 'half-lens-top'; readonly xCm: number; readonly cutEdgeYCm?: number }
+  | { readonly kind: 'half-lens-bottom'; readonly xCm: number; readonly cutEdgeYCm?: number }
   | { readonly kind: 'disk'; readonly xCm: number; readonly centerYCm: number; readonly centerZCm: number; readonly radiusCm: number }
   | { readonly kind: 'one-shape'; readonly xCm: number; readonly centerYCm?: number; readonly centerZCm?: number };
 
 /** Returns true if point (y, z) is blocked by the opaque occluder. */
 export function isPointOccluded(occluder: ApertureOccluder, yCm: number, zCm: number): boolean {
+  if (!Number.isFinite(yCm) || !Number.isFinite(zCm)) return false;
   switch (occluder.kind) {
     case 'none':
       return false;
-    case 'half-lens-top':
-      return yCm >= 0;
-    case 'half-lens-bottom':
-      return yCm <= 0;
+    case 'half-lens-top': {
+      const cutEdge =
+        occluder.cutEdgeYCm !== undefined && Number.isFinite(occluder.cutEdgeYCm)
+          ? occluder.cutEdgeYCm
+          : 0;
+      return (
+        Math.abs(zCm) <= HALF_CARD_HALF_WIDTH_CM &&
+        yCm >= cutEdge &&
+        yCm <= cutEdge + HALF_CARD_HEIGHT_CM
+      );
+    }
+    case 'half-lens-bottom': {
+      const cutEdge =
+        occluder.cutEdgeYCm !== undefined && Number.isFinite(occluder.cutEdgeYCm)
+          ? occluder.cutEdgeYCm
+          : 0;
+      return (
+        Math.abs(zCm) <= HALF_CARD_HALF_WIDTH_CM &&
+        yCm <= cutEdge &&
+        yCm >= cutEdge - HALF_CARD_HEIGHT_CM
+      );
+    }
     case 'disk': {
       if (!Number.isFinite(occluder.radiusCm) || occluder.radiusCm <= 0) return false;
       const dy = yCm - occluder.centerYCm;
@@ -216,7 +264,7 @@ export function evaluateSourceRadiance(source: ApertureSource, yCm: number, zCm:
     case 'candle': {
       const h = source.flameHeightCm;
       if (!Number.isFinite(h) || h <= 1e-9) return 0;
-      const hw = source.halfWidthCm ?? 0.32;
+      const hw = source.halfWidthCm ?? CANDLE_FLAME_MAX_RADIUS_CM;
       if (!Number.isFinite(hw) || hw <= 0) return 0;
       const localY = yCm - source.flameBottomYCm;
       if (localY < 0 || localY > h) return 0;
@@ -296,6 +344,9 @@ export function evaluateScreenIrradiance(params: ApertureIntegrationParams): Ape
     u <= 1e-9 ||
     !Number.isFinite(xs) ||
     xs <= 1e-9 ||
+    !Number.isFinite(ys) ||
+    !Number.isFinite(zs) ||
+    !Number.isFinite(lensOffsetY) ||
     !Number.isFinite(R) ||
     R <= 0
   ) {
@@ -309,9 +360,10 @@ export function evaluateScreenIrradiance(params: ApertureIntegrationParams): Ape
     };
   }
   const refX = 2 * f;
+  const hasFiniteOccX = occluder.kind !== 'none' && Number.isFinite(occluder.xCm);
 
   // Special case: occluder lies directly on the screen plane (x_o == x_s) -> 1:1 physical blocking
-  if (occluder.kind !== 'none' && Math.abs(occluder.xCm - xs) <= 1e-6) {
+  if (hasFiniteOccX && Math.abs(occluder.xCm - xs) <= 1e-6) {
     if (isPointOccludedWithLensFrame(occluder, ys, zs, lensOffsetY)) {
       return {
         irradiance: 0,
@@ -334,11 +386,12 @@ export function evaluateScreenIrradiance(params: ApertureIntegrationParams): Ape
 
   for (let i = 0; i < n; i++) {
     const s = samples[i]!;
+    if (!Number.isFinite(s.u) || !Number.isFinite(s.v)) continue;
     const eta = lensOffsetY + R * s.u;
     const zeta = R * s.v;
 
     // 1. Check right-side occluder (0 < x_o < x_s)
-    if (occluder.kind !== 'none' && occluder.xCm > 1e-6 && occluder.xCm < xs - 1e-6) {
+    if (hasFiniteOccX && occluder.xCm > 1e-6 && occluder.xCm < xs - 1e-6) {
       const tRight = occluder.xCm / xs;
       const yOcc = eta + tRight * (ys - eta);
       const zOcc = zeta + tRight * (zs - zeta);
@@ -348,7 +401,7 @@ export function evaluateScreenIrradiance(params: ApertureIntegrationParams): Ape
     }
 
     // 2. Check lens-plane occluder (x_o == 0)
-    if (occluder.kind !== 'none' && Math.abs(occluder.xCm) <= 1e-6) {
+    if (hasFiniteOccX && Math.abs(occluder.xCm) <= 1e-6) {
       if (isPointOccludedWithLensFrame(occluder, eta, zeta, lensOffsetY)) {
         continue;
       }
@@ -361,7 +414,7 @@ export function evaluateScreenIrradiance(params: ApertureIntegrationParams): Ape
     const mLeftZ = (zs - zeta) / xs + zeta / f;
 
     // 4. Check left-side occluder (-u <= x_o < 0)
-    if (occluder.kind !== 'none' && occluder.xCm < -1e-6 && occluder.xCm >= -u - 1e-6) {
+    if (hasFiniteOccX && occluder.xCm < -1e-6 && occluder.xCm >= -u - 1e-6) {
       const yOcc = eta + mLeftY * occluder.xCm;
       const zOcc = zeta + mLeftZ * occluder.xCm;
       occYCount += 1;
@@ -395,8 +448,12 @@ export function evaluateScreenIrradiance(params: ApertureIntegrationParams): Ape
     occluderHitYStdCm = Math.sqrt(variance);
   }
 
+  // Scale by (R / R_ref)^2 so irradiance obeys radiometric flux conservation E ∝ π R² when R changes,
+  // while preserving exact unit calibration at DEFAULT_LENS_RADIUS_CM (4.0 cm).
+  const areaScale = (R / DEFAULT_LENS_RADIUS_CM) * (R / DEFAULT_LENS_RADIUS_CM);
+
   return {
-    irradiance: irradianceSum / n,
+    irradiance: (irradianceSum / n) * areaScale,
     hitFraction: hitCount / n,
     openApertureFraction: openCount / n,
     meanHitYCm: hitCount > 0 ? hitYSum / hitCount : null,
@@ -440,6 +497,8 @@ export function computeCollimatedFocalOpenFraction(
 ): number {
   if (occluder.kind === 'none') return 1;
   if (!Number.isFinite(lensRadiusCm) || lensRadiusCm <= 0) return 0;
+  if (!Number.isFinite(occluder.xCm)) return 1;
+  const safeLensOffsetY = Number.isFinite(lensOffsetYCm) ? lensOffsetYCm : 0;
 
   // If occluder lies behind the focal screen (x_o > f), it cannot block rays arriving at x_s = f
   if (focalLengthCm !== undefined && Number.isFinite(focalLengthCm) && focalLengthCm > 1e-9) {
@@ -448,7 +507,8 @@ export function computeCollimatedFocalOpenFraction(
     }
   }
 
-  const samples = generateFibonacciDiskSamples(sampleCount);
+  const samples =
+    sampleCount === 1024 ? DEFAULT_1024_DISK_SAMPLES : generateFibonacciDiskSamples(sampleCount);
   const scaleFactor =
     focalLengthCm !== undefined &&
     Number.isFinite(focalLengthCm) &&
@@ -462,9 +522,9 @@ export function computeCollimatedFocalOpenFraction(
     const s = samples[i]!;
     const etaLocal = lensRadiusCm * s.u;
     const zeta = lensRadiusCm * s.v;
-    const yOcc = lensOffsetYCm + scaleFactor * etaLocal;
+    const yOcc = safeLensOffsetY + scaleFactor * etaLocal;
     const zOcc = scaleFactor * zeta;
-    if (!isPointOccludedWithLensFrame(occluder, yOcc, zOcc, lensOffsetYCm)) {
+    if (!isPointOccludedWithLensFrame(occluder, yOcc, zOcc, safeLensOffsetY)) {
       open += 1;
     }
   }
@@ -480,24 +540,33 @@ export function computeCollimatedFocalOpenFraction(
  */
 export function computeLensPlaneOpenFraction(
   lensRadiusCm: number,
-  occluder: ApertureOccluder & { readonly cutEdgeYCm?: number },
+  occluder: ApertureOccluder,
   lensOffsetYCm = 0,
 ): number {
   if (occluder.kind === 'none') return 1;
   if (!Number.isFinite(lensRadiusCm) || lensRadiusCm <= 0) return 0;
+  const safeLensOffsetY = Number.isFinite(lensOffsetYCm) ? lensOffsetYCm : 0;
   if (occluder.kind === 'half-lens-top' || occluder.kind === 'half-lens-bottom') {
-    // Share of the disk above the line y_rel = cutEdge: (acos t - t·sqrt(1 - t²)) / π with t = cutEdge / R.
+    // Share of the disk above line y_rel = lineY: (acos t - t·sqrt(1 - t²)) / π with t = clamp(lineY / R, -1, 1).
     const rawEdge = occluder.cutEdgeYCm;
     const edge = rawEdge !== undefined && Number.isFinite(rawEdge) ? rawEdge : 0;
-    const t = Math.max(-1, Math.min(1, edge / lensRadiusCm));
-    const above = (Math.acos(t) - t * Math.sqrt(Math.max(0, 1 - t * t))) / Math.PI;
-    return occluder.kind === 'half-lens-top' ? 1 - above : above;
+    const diskAbove = (lineY: number): number => {
+      const t = Math.max(-1, Math.min(1, lineY / lensRadiusCm));
+      return (Math.acos(t) - t * Math.sqrt(Math.max(0, 1 - t * t))) / Math.PI;
+    };
+    if (occluder.kind === 'half-lens-top') {
+      // Finite classroom black card spans y_rel ∈ [edge, edge + HALF_CARD_HEIGHT_CM] (width 9.2 cm > 2R).
+      const covered = Math.max(0, diskAbove(edge) - diskAbove(edge + HALF_CARD_HEIGHT_CM));
+      return 1 - covered;
+    }
+    const covered = Math.max(0, diskAbove(edge - HALF_CARD_HEIGHT_CM) - diskAbove(edge));
+    return 1 - covered;
   }
-  const samples = generateFibonacciDiskSamples(1024);
+  const samples = DEFAULT_1024_DISK_SAMPLES;
   let open = 0;
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i]!;
-    if (!isPointOccluded(occluder, lensOffsetYCm + lensRadiusCm * s.u, lensRadiusCm * s.v)) open += 1;
+    if (!isPointOccluded(occluder, safeLensOffsetY + lensRadiusCm * s.u, lensRadiusCm * s.v)) open += 1;
   }
   return open / samples.length;
 }
@@ -517,9 +586,20 @@ export function evaluateCollimatedParallelIrradiance(
   const R = params.lensRadiusCm;
   const lensOffsetY = params.lensOffsetYCm ?? 0;
   const occluder: ApertureOccluder = params.occluder ?? { kind: 'none' };
-  const threshold = params.focalPixelThresholdCm ?? 1e-4;
+  const rawThreshold = params.focalPixelThresholdCm ?? 1e-4;
+  const threshold = Number.isFinite(rawThreshold) ? Math.max(1e-6, rawThreshold) : 1e-4;
 
-  if (!Number.isFinite(f) || f <= 1e-9 || !Number.isFinite(xs) || xs <= 0 || !Number.isFinite(R) || R <= 0) {
+  if (
+    !Number.isFinite(f) ||
+    f <= 1e-9 ||
+    !Number.isFinite(xs) ||
+    xs <= 0 ||
+    !Number.isFinite(ys) ||
+    !Number.isFinite(zs) ||
+    !Number.isFinite(lensOffsetY) ||
+    !Number.isFinite(R) ||
+    R <= 0
+  ) {
     return {
       isFocalPlane: false,
       magnification: 0,
@@ -549,7 +629,7 @@ export function evaluateCollimatedParallelIrradiance(
 
   const etaLocal = (ys - lensOffsetY) / M;
   const zeta = zs / M;
-  if (etaLocal * etaLocal + zeta * zeta > R * R) {
+  if (!(etaLocal * etaLocal + zeta * zeta <= R * R)) {
     return {
       isFocalPlane: false,
       magnification: M,
@@ -561,7 +641,7 @@ export function evaluateCollimatedParallelIrradiance(
   const eta = lensOffsetY + etaLocal;
 
   // Check occluder: for left-side or lens-plane occluder (x_o <= 0), ray is parallel at (eta, zeta)
-  if (occluder.kind !== 'none') {
+  if (occluder.kind !== 'none' && Number.isFinite(occluder.xCm)) {
     if (occluder.xCm <= 1e-6) {
       if (isPointOccludedWithLensFrame(occluder, eta, zeta, lensOffsetY)) {
         return {

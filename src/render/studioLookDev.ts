@@ -168,6 +168,7 @@ export async function upgradeStudioEnvironment(
   scene: Scene,
   previous: StudioEnvHandle,
   shouldAbort?: () => boolean,
+  options?: { disposePrevious?: boolean },
 ): Promise<{ source: 'hdri-studio-512' | 'procedural-softbox'; handle: StudioEnvHandle }> {
   try {
     if (shouldAbort?.()) {
@@ -216,8 +217,14 @@ export async function upgradeStudioEnvironment(
     const renderTarget = pmrem.fromEquirectangular(equirect);
     equirect.dispose();
     pmrem.dispose();
-    scene.environment = renderTarget.texture;
-    previous.dispose();
+    if (shouldAbort?.() || renderer.getContext().isContextLost()) {
+      renderTarget.dispose();
+      return { source: 'procedural-softbox', handle: previous };
+    }
+    if (options?.disposePrevious !== false) {
+      scene.environment = renderTarget.texture;
+      previous.dispose();
+    }
     return {
       source: 'hdri-studio-512',
       handle: { texture: renderTarget.texture, dispose: () => renderTarget.dispose() },

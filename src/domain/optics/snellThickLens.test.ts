@@ -11,9 +11,12 @@ import {
   rayAxisInterceptX,
   rayYAtX,
   refractVector3D,
+  solveCenterChiefIncidentY0Cm,
   solveCollimatedChiefRayDistortion,
   solveObliqueAstigmatismAndField,
   solveThickLensParaxial,
+  solveThickLensPetzvalRadiusCm,
+  solveThickLensPetzvalSurfaceX,
   surfaceSagCm,
   traceRayThroughThickLens,
   validateThickLensGeometry,
@@ -178,18 +181,16 @@ describe('snellThickLens — Section 5: Thick Lens Geometry, Materials & 6 Aberr
   it('THK-07: oblique astigmatism/field-curvature ordering (x_T < x_S < x_P < x_F2), TIR-free coma & symmetric collimated distortion across all glasses & radii', () => {
     const materials: readonly OpticalMaterialId[] = ['N-BK7', 'N-SF11', 'PMMA'];
 
-    // 1. Oblique field curvature & astigmatism ordering
+    // 1. Oblique field curvature & astigmatism ordering using exact thick-lens Petzval surface
     for (const mat of materials) {
       const spec = { ...BENCHMARK_BICONVEX_NBK7, materialId: mat };
       const parax = solveThickLensParaxial(spec, WAVELENGTH_D_UM);
       const fc = solveObliqueAstigmatismAndField(spec, 18, WAVELENGTH_D_UM);
       expect(fc).not.toBeNull();
-      const xPetzval =
-        parax.globalBackFocusXCm -
-        (fc!.sagittal.y * fc!.sagittal.y) / (2 * parax.n * parax.effectiveFocalLengthCm);
+      const xPetzval = solveThickLensPetzvalSurfaceX(spec, fc!.sagittal.y, WAVELENGTH_D_UM);
       expect(fc!.astigmaticDiffCm).toBeGreaterThan(0.2);
       expect(fc!.tangential.x).toBeLessThan(fc!.sagittal.x);
-      expect(fc!.sagittal.x).toBeLessThan(xPetzval + 0.05);
+      expect(fc!.sagittal.x).toBeLessThan(xPetzval);
       expect(xPetzval).toBeLessThan(parax.globalBackFocusXCm);
     }
 
@@ -239,6 +240,114 @@ describe('snellThickLens — Section 5: Thick Lens Geometry, Materials & 6 Aberr
         expect(rNeg).not.toBeNull();
         expect(rPos!.distortionPct).toBeGreaterThan(2.0);
         expect(rPos!.yActualCm).toBeCloseTo(-rNeg!.yActualCm, 5);
+      }
+    }
+  });
+
+  it('THK-08: C-2/C-3/M-3 robustness — non-throwing geometry check, huge-|R| curvature trace, WATER_20C guard, tiny aperture astigmatism, interior-stop guard', () => {
+    // [C-2] validateThickLensGeometry never throws on invalid geometry or aperture >= |R|
+    expect(
+      validateThickLensGeometry({
+        R1: 3.0,
+        R2: -10.0,
+        centerThicknessCm: 2.0,
+        effectiveApertureRadiusCm: 3.5,
+        materialId: 'N-BK7',
+      }).valid,
+    ).toBe(false);
+    expect(
+      validateThickLensGeometry({
+        R1: Number.NaN,
+        R2: -10.0,
+        centerThicknessCm: 2.0,
+        effectiveApertureRadiusCm: 2.0,
+        materialId: 'N-BK7',
+      }).valid,
+    ).toBe(false);
+    // Biconcave with thick edge but too-thin center (< 0.25 cm) must be rejected
+    expect(
+      validateThickLensGeometry({
+        R1: -10.0,
+        R2: 10.0,
+        centerThicknessCm: 0.1,
+        effectiveApertureRadiusCm: 3.0,
+        materialId: 'N-BK7',
+      }).valid,
+    ).toBe(false);
+
+    // [C-3] Huge |R| near-planar lens remains cancellation- and overflow-free
+    const hugeRSpec = {
+      R1: 1e12,
+      R2: -1e12,
+      centerThicknessCm: 1.0,
+      effectiveApertureRadiusCm: 3.0,
+      materialId: 'N-BK7' as const,
+    };
+    const hugeTrace = traceRayThroughThickLens({ ox: -10, oy: 1.5, oz: 0, dx: 1, dy: 0, dz: 0 }, hugeRSpec);
+    expect(hugeTrace.hit).toBe(true);
+    expect(hugeTrace.exitRay).not.toBeNull();
+    expect(hugeTrace.exitRay!.dx).toBeCloseTo(1, 9);
+    expect(Math.abs(hugeTrace.exitRay!.dy)).toBeLessThan(1e-8);
+
+    // [M-3] WATER_20C rejects underflow wavelength causing Infinity
+    expect(() => OPTICAL_MATERIALS.WATER_20C.refractiveIndexAt(1e-200)).toThrow(RangeError);
+
+    // [M-3] solveObliqueAstigmatismAndField works on small-aperture lens (eps scales with aperture)
+    const tinySpec = {
+      R1: 2.0,
+      R2: -2.0,
+      centerThicknessCm: 0.6,
+      effectiveApertureRadiusCm: 0.5,
+      materialId: 'N-BK7' as const,
+    };
+    const tinyAstig = solveObliqueAstigmatismAndField(tinySpec, 10, WAVELENGTH_D_UM);
+    expect(tinyAstig).not.toBeNull();
+    expect(Number.isFinite(tinyAstig!.astigmaticDiffCm)).toBe(true);
+
+    // [M-3] solveCollimatedChiefRayDistortion rejects stops inside glass (|xStop| < d/2)
+    expect(solveCollimatedChiefRayDistortion(BENCHMARK_BICONVEX_NBK7, 15, 0)).toBeNull();
+    expect(solveCollimatedChiefRayDistortion(BENCHMARK_BICONVEX_NBK7, 15, 0.5)).toBeNull();
+    // Thick lens oblique rear stop finds valid root even with large front-surface lateral shift
+    const thickRear = solveCollimatedChiefRayDistortion(
+      { R1: 8.0, R2: -8.0, centerThicknessCm: 3.0, effectiveApertureRadiusCm: 3.5, materialId: 'N-BK7' },
+      28,
+      2.4,
+      WAVELENGTH_D_UM,
+    );
+    expect(thickRear).not.toBeNull();
+    expect(thickRear!.distortionPct).toBeGreaterThan(0);
+  });
+
+  it('THK-09: exact thick-lens Petzval curvature, symmetric nodal chief ray, and third-order 3:1 astigmatic law', () => {
+    const materials: readonly OpticalMaterialId[] = ['N-BK7', 'N-SF11', 'PMMA'];
+    for (const mat of materials) {
+      for (const R of [6.5, 10, 20]) {
+        const rEff = Math.min(3.8, 0.82 * R);
+        const d = Number((2 * surfaceSagCm(R, rEff) + 0.3).toFixed(3));
+        const spec = { R1: R, R2: -R, centerThicknessCm: d, effectiveApertureRadiusCm: rEff, materialId: mat };
+        const n = OPTICAL_MATERIALS[mat].refractiveIndexAt(WAVELENGTH_D_UM);
+
+        // 1. Exact Petzval curvature 1/R_P = -((n - 1) / n) * (1/R1 - 1/R2)
+        const rP = solveThickLensPetzvalRadiusCm(spec, WAVELENGTH_D_UM);
+        const expectedInvRp = -((n - 1) / n) * (1 / spec.R1 - 1 / spec.R2);
+        expect(1 / rP).toBeCloseTo(expectedInvRp, 9);
+
+        // 2. Equiconvex center chief ray passes strictly through (0, 0, 0) -> zero net angular deviation
+        const rad18 = (18 * Math.PI) / 180;
+        const y0 = solveCenterChiefIncidentY0Cm(spec, 18, WAVELENGTH_D_UM);
+        const chiefExit = traceRayThroughThickLens(
+          { ox: -18, oy: y0 - 18 * Math.tan(rad18), oz: 0, dx: Math.cos(rad18), dy: Math.sin(rad18), dz: 0 },
+          spec,
+          WAVELENGTH_D_UM,
+        ).exitRay!;
+        expect(chiefExit.dy / chiefExit.dx).toBeCloseTo(Math.tan(rad18), 5);
+
+        // 3. Third-order Seidel 3:1 theorem at small field angle (2 deg): (x_P - x_T) / (x_P - x_S) ≈ 3
+        const fc2 = solveObliqueAstigmatismAndField(spec, 2, WAVELENGTH_D_UM)!;
+        const xP2 = solveThickLensPetzvalSurfaceX(spec, fc2.sagittal.y, WAVELENGTH_D_UM);
+        const ratio = (xP2 - fc2.tangential.x) / (xP2 - fc2.sagittal.x);
+        expect(ratio).toBeGreaterThan(2.9);
+        expect(ratio).toBeLessThan(3.05);
       }
     }
   });

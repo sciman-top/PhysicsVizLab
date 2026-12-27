@@ -60,6 +60,7 @@ export function solveThinLensParaxial(
   focalLengthCm: number,
   objectDistanceCm: number,
   lensOffsetYCm = 0,
+  lensXCm = 0,
 ): ParaxialImageSolution {
   if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
     throw new RangeError('focalLengthCm must be positive and finite');
@@ -67,8 +68,8 @@ export function solveThinLensParaxial(
   if (!Number.isFinite(objectDistanceCm) || objectDistanceCm <= 0) {
     throw new RangeError('objectDistanceCm must be positive and finite');
   }
-  if (!Number.isFinite(lensOffsetYCm)) {
-    throw new RangeError('lensOffsetYCm must be finite');
+  if (!Number.isFinite(lensOffsetYCm) || !Number.isFinite(lensXCm)) {
+    throw new RangeError('lensOffsetYCm and lensXCm must be finite');
   }
 
   const diff = objectDistanceCm - focalLengthCm;
@@ -118,7 +119,7 @@ export function solveThinLensParaxial(
     imageType: 'real',
     imageDistanceCm: v,
     signedMagnification,
-    isOutOfBenchRange: v > BENCH_MAX_X_CM,
+    isOutOfBenchRange: lensXCm + v > BENCH_MAX_X_CM,
   };
 }
 
@@ -129,7 +130,7 @@ export interface CandleBurnDownInput {
   readonly candleBaseYCm: number;
   /** Remaining wax column height (cm). */
   readonly waxHeightCm: number;
-  /** Flame height (cm), defaults to constant 1.6 cm (does NOT shrink proportionally with wax). */
+  /** Flame height (cm), defaults to constant 3.2 cm (does NOT shrink proportionally with wax). */
   readonly flameHeightCm?: number;
   /** Vertical offset of lens optical center (cm). */
   readonly lensOffsetYCm?: number;
@@ -276,6 +277,17 @@ export function computeThreePrincipalRays3D(
   if (!Number.isFinite(objectDistanceCm) || objectDistanceCm <= 0) {
     throw new RangeError('objectDistanceCm must be positive and finite');
   }
+  if (
+    !Number.isFinite(objectTipYCm) ||
+    !Number.isFinite(lensOffsetYCm) ||
+    !Number.isFinite(benchMinXCm) ||
+    !Number.isFinite(benchMaxXCm)
+  ) {
+    throw new RangeError('objectTipYCm, lensOffsetYCm, and bench bounds must be finite');
+  }
+  if (lensRadiusCm !== undefined && (!Number.isFinite(lensRadiusCm) || lensRadiusCm <= 0)) {
+    throw new RangeError('lensRadiusCm must be positive and finite when specified');
+  }
   const f = focalLengthCm;
   const u = objectDistanceCm;
   const tip: Vec3 = { x: -u, y: objectTipYCm, z: 0 };
@@ -328,8 +340,95 @@ export function computeThreePrincipalRays3D(
   return rays;
 }
 
+export interface PointSourceFanRay3D {
+  /** Normalized aperture fraction h / lensRadius in [-1, +1] (0 = through optical center). */
+  readonly apertureFrac: number;
+  readonly incident: readonly [Vec3, Vec3];
+  readonly refracted: readonly [Vec3, Vec3];
+  readonly slopeIn: number;
+  readonly slopeOut: number;
+  /**
+   * Forward unrefracted extension past the lens (x > 0) along the incident direction.
+   * Provided for the outer rays when u < f to demonstrate that even still-diverging rays
+   * bend inward toward the principal axis / optical center ("会聚作用").
+   */
+  readonly unrefractedForwardGuide: readonly [Vec3, Vec3] | null;
+}
+
+/**
+ * Multi-ray fan emitted from a point light bulb at (-u, sourceYCm, 0) through a thin convex lens.
+ * Directly demonstrates all three emergence regimes on the principal axis:
+ * - u > f: rays converge to the real conjugate point x = u*f / (u - f) and cross
+ * - u = f: rays emerge strictly parallel (slopeOut = 0 for on-axis source)
+ * - u < f: rays still diverge (0 < |slopeOut| < |slopeIn|), bending inward toward the optical axis
+ */
+export function computePointSourceFanRays3D(
+  focalLengthCm: number,
+  objectDistanceCm: number,
+  sourceYCm = 0,
+  lensOffsetYCm = 0,
+  lensRadiusCm = 4.0,
+  benchMaxXCm = BENCH_MAX_X_CM,
+  rayCount: 3 | 5 = 5,
+): readonly PointSourceFanRay3D[] {
+  if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
+    throw new RangeError('focalLengthCm must be positive and finite');
+  }
+  if (!Number.isFinite(objectDistanceCm) || objectDistanceCm <= 0) {
+    throw new RangeError('objectDistanceCm must be positive and finite');
+  }
+  if (
+    !Number.isFinite(sourceYCm) ||
+    !Number.isFinite(lensOffsetYCm) ||
+    !Number.isFinite(lensRadiusCm) ||
+    lensRadiusCm <= 0 ||
+    !Number.isFinite(benchMaxXCm) ||
+    benchMaxXCm <= 0
+  ) {
+    throw new RangeError('Point source fan arguments must be finite and valid');
+  }
+
+  const f = focalLengthCm;
+  const u = objectDistanceCm;
+  const origin: Vec3 = { x: -u, y: sourceYCm, z: 0 };
+  const isVirtual = u < f - SINGULARITY_EPS_CM;
+  const fracs = rayCount === 3 ? ([-0.82, 0, 0.82] as const) : ([-0.84, -0.42, 0, 0.42, 0.84] as const);
+
+  return fracs.map((frac) => {
+    const h = frac * lensRadiusCm;
+    const yLens = lensOffsetYCm + h;
+    const hit: Vec3 = { x: 0, y: yLens, z: 0 };
+    const slopeIn = (yLens - sourceYCm) / u;
+    const slopeOut = slopeIn - h / f;
+    const endRight: Vec3 = { x: benchMaxXCm, y: yLens + slopeOut * benchMaxXCm, z: 0 };
+
+    let unrefractedForwardGuide: readonly [Vec3, Vec3] | null = null;
+    if (isVirtual && Math.abs(frac) >= 0.8 && Math.abs(slopeIn) > 1e-4) {
+      const maxDeltaY = 14.5;
+      const xLimitByY = (maxDeltaY - Math.abs(h)) / Math.abs(slopeIn);
+      const guideLenX = Math.max(4.0, Math.min(benchMaxXCm, 22.0, xLimitByY));
+      unrefractedForwardGuide = [
+        hit,
+        { x: guideLenX, y: yLens + slopeIn * guideLenX, z: 0 },
+      ];
+    }
+
+    return {
+      apertureFrac: frac,
+      incident: [origin, hit],
+      refracted: [hit, endRight],
+      slopeIn,
+      slopeOut,
+      unrefractedForwardGuide,
+    };
+  });
+}
+
 /** Adaptive focal-plane clip half-width ε(f) = min(0.25, 0.015 * f) cm (v2.3.1). */
 export function adaptiveFocalClipEps(focalLengthCm: number): number {
+  if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
+    return SINGULARITY_EPS_CM;
+  }
   return Math.min(0.25, 0.015 * focalLengthCm);
 }
 
@@ -344,6 +443,20 @@ export function mapPointThinLens3D(
   clipEps?: number,
   nPrime = 1,
 ): Vec3 {
+  if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
+    throw new RangeError('focalLengthCm must be positive and finite');
+  }
+  if (!Number.isFinite(nPrime) || nPrime <= 0) {
+    throw new RangeError('nPrime must be positive and finite');
+  }
+  if (
+    !Number.isFinite(p1.x) ||
+    !Number.isFinite(p1.y) ||
+    !Number.isFinite(p1.z) ||
+    !Number.isFinite(lensOffsetYCm)
+  ) {
+    throw new RangeError('Point coordinates and lensOffsetYCm must be finite');
+  }
   const D = p1.x + focalLengthCm;
   const rawEps = clipEps ?? SINGULARITY_EPS_CM;
   const eps = Number.isFinite(rawEps) && rawEps > 0 ? rawEps : SINGULARITY_EPS_CM;
@@ -366,6 +479,20 @@ export function jacobianThinLens3D(
   lensOffsetYCm = 0,
   nPrime = 1,
 ): { readonly matrix: readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]]; readonly determinant: number } {
+  if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
+    throw new RangeError('focalLengthCm must be positive and finite');
+  }
+  if (!Number.isFinite(nPrime) || nPrime <= 0) {
+    throw new RangeError('nPrime must be positive and finite');
+  }
+  if (
+    !Number.isFinite(p1.x) ||
+    !Number.isFinite(p1.y) ||
+    !Number.isFinite(p1.z) ||
+    !Number.isFinite(lensOffsetYCm)
+  ) {
+    throw new RangeError('Point coordinates and lensOffsetYCm must be finite');
+  }
   const f = focalLengthCm;
   const D = p1.x + f;
   if (Math.abs(D) <= SINGULARITY_EPS_CM) {
@@ -403,6 +530,23 @@ export function mapNormalThinLens3D(
   clipEps?: number,
   nPrime = 1,
 ): Vec3 {
+  if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
+    throw new RangeError('focalLengthCm must be positive and finite');
+  }
+  if (!Number.isFinite(nPrime) || nPrime <= 0) {
+    throw new RangeError('nPrime must be positive and finite');
+  }
+  if (
+    !Number.isFinite(p1.x) ||
+    !Number.isFinite(p1.y) ||
+    !Number.isFinite(p1.z) ||
+    !Number.isFinite(n1.x) ||
+    !Number.isFinite(n1.y) ||
+    !Number.isFinite(n1.z) ||
+    !Number.isFinite(lensOffsetYCm)
+  ) {
+    throw new RangeError('Point, normal, and lensOffsetYCm must be finite');
+  }
   const f = focalLengthCm;
   const D = p1.x + f;
   const rawEps = clipEps ?? adaptiveFocalClipEps(f);
@@ -421,7 +565,7 @@ export function mapNormalThinLens3D(
   return { x: nx / len, y: ny / len, z: nz / len };
 }
 
-/** Pre-allocated typed-array pool for CPU Sutherland-Hodgman focal-plane clipping. */
+/** Pre-allocated typed-array pool for CPU Sutherland-Hodgman focal-plane & AABB clipping. */
 export interface FocalClipPool {
   readonly maxVertices: number;
   readonly realPositions: Float32Array;
@@ -430,17 +574,22 @@ export interface FocalClipPool {
   readonly virtualPositions: Float32Array;
   readonly virtualNormals: Float32Array;
   readonly virtualUvs: Float32Array;
-  // Scratch buffers for a single triangle clipped to up to 4 vertices (at most 2 output triangles)
+  // Scratch buffers for polygon clipping (up to 12 vertices after 6-plane AABB clipping)
   readonly _polyA: Float32Array;
   readonly _polyB: Float32Array;
+  readonly _polyC: Float32Array;
 }
 
 const STRIDE = 8; // px, py, pz, nx, ny, nz, u, v
+/** Minimum distance on the incident (left) side of the thin lens plane (x1 <= -LENS_INCIDENT_EPS_CM). */
+export const LENS_INCIDENT_EPS_CM = 0.05;
+/** Display half-extent (cm) of the Mode B 3D conjugate image AABB clipping volume. */
+export const MODE_B_IMAGE_BOUND_CM = 75;
 
 export function createFocalClipPool(maxInputTriangles: number): FocalClipPool {
   // Worst-case each triangle splits into 2 triangles (6 vertices) per side
   const safeTriangles = Number.isFinite(maxInputTriangles) ? Math.max(1, Math.floor(maxInputTriangles)) : 1;
-  const maxVertices = Math.max(6, safeTriangles * 6);
+  const maxVertices = Math.max(12, safeTriangles * 6);
   return {
     maxVertices,
     realPositions: new Float32Array(maxVertices * 3),
@@ -449,8 +598,9 @@ export function createFocalClipPool(maxInputTriangles: number): FocalClipPool {
     virtualPositions: new Float32Array(maxVertices * 3),
     virtualNormals: new Float32Array(maxVertices * 3),
     virtualUvs: new Float32Array(maxVertices * 2),
-    _polyA: new Float32Array(4 * STRIDE),
-    _polyB: new Float32Array(4 * STRIDE),
+    _polyA: new Float32Array(12 * STRIDE),
+    _polyB: new Float32Array(12 * STRIDE),
+    _polyC: new Float32Array(12 * STRIDE),
   };
 }
 
@@ -484,24 +634,25 @@ function writeVertexToScratch(
 }
 
 /**
- * Clips a triangle in `polyIn` (3 vertices) against half-space `keepSign * (x + f) >= clipEps`.
- * - For real-image side (`x + f <= -clipEps`), pass `keepSign = -1`.
- * - For virtual-image side (`x + f >= +clipEps`), pass `keepSign = +1`.
- * Writes resulting 0, 3, or 4 polygon vertices into `polyOut` and returns vertex count.
+ * Clips a polygon (`vertCount` vertices) in `polyIn` against an arbitrary axis-aligned half-space:
+ *   `axisSign * coord[axisIdx] + planeOffset >= 0`
+ * Writes resulting vertices into `polyOut` and returns vertex count.
  */
-function clipTriangleHalfSpace(
+function clipPolygonAxisHalfSpace(
   polyIn: Float32Array,
+  vertCount: number,
   polyOut: Float32Array,
-  focalLengthCm: number,
-  clipEps: number,
-  keepSign: -1 | 1,
+  axisIdx: 0 | 1 | 2,
+  axisSign: -1 | 1,
+  planeOffset: number,
 ): number {
+  if (vertCount < 3) return 0;
   let outCount = 0;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < vertCount; i++) {
     const curOff = i * STRIDE;
-    const nxtOff = ((i + 1) % 3) * STRIDE;
-    const dCur = keepSign * (polyIn[curOff]! + focalLengthCm) - clipEps;
-    const dNxt = keepSign * (polyIn[nxtOff]! + focalLengthCm) - clipEps;
+    const nxtOff = ((i + 1) % vertCount) * STRIDE;
+    const dCur = axisSign * polyIn[curOff + axisIdx]! + planeOffset;
+    const dNxt = axisSign * polyIn[nxtOff + axisIdx]! + planeOffset;
     const curIn = dCur >= 0;
     const nxtIn = dNxt >= 0;
 
@@ -543,6 +694,22 @@ function clipTriangleHalfSpace(
   return outCount;
 }
 
+/**
+ * Clips a triangle in `polyIn` (3 vertices) against half-space `keepSign * (x + f) >= clipEps`.
+ * - For real-image side (`x + f <= -clipEps`), pass `keepSign = -1`.
+ * - For virtual-image side (`x + f >= +clipEps`), pass `keepSign = +1`.
+ * Writes resulting 0, 3, or 4 polygon vertices into `polyOut` and returns vertex count.
+ */
+function clipTriangleHalfSpace(
+  polyIn: Float32Array,
+  polyOut: Float32Array,
+  focalLengthCm: number,
+  clipEps: number,
+  keepSign: -1 | 1,
+): number {
+  return clipPolygonAxisHalfSpace(polyIn, 3, polyOut, 0, keepSign, keepSign * focalLengthCm - clipEps);
+}
+
 function appendClippedPolygon(
   poly: Float32Array,
   vertCount: number,
@@ -553,14 +720,14 @@ function appendClippedPolygon(
   maxVertices: number,
 ): number {
   if (vertCount < 3) return cursor;
-  // Fan-triangulate (0, 1, 2) and optional (0, 2, 3) preserving original winding
+  // Fan-triangulate (0, 1, 2) and optional (0, 2, 3) preserving original winding (zero heap allocations)
   const triCount = vertCount - 2;
   let nextCursor = cursor;
   for (let t = 0; t < triCount; t++) {
     if (nextCursor + 3 > maxVertices) break;
-    const indices = [0, t + 1, t + 2];
     for (let k = 0; k < 3; k++) {
-      const src = indices[k]! * STRIDE;
+      const vertIdx = k === 0 ? 0 : k === 1 ? t + 1 : t + 2;
+      const src = vertIdx * STRIDE;
       const pDst = nextCursor * 3;
       const uDst = nextCursor * 2;
       outPos[pDst] = poly[src]!;
@@ -590,8 +757,13 @@ export function clipMeshAgainstFocalPlane(
   pool: FocalClipPool,
   clipEps?: number,
 ): FocalClipResult {
-  const eps = clipEps ?? adaptiveFocalClipEps(focalLengthCm);
-  const triCount = srcIndices ? Math.floor(srcIndices.length / 3) : Math.floor(srcPositions.length / 9);
+  if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
+    throw new RangeError('focalLengthCm must be positive and finite');
+  }
+  const defaultEps = adaptiveFocalClipEps(focalLengthCm);
+  const eps = clipEps !== undefined && Number.isFinite(clipEps) && clipEps > 0 ? clipEps : defaultEps;
+  const maxVertexIdx = Math.min(Math.floor(srcPositions.length / 3), Math.floor(srcNormals.length / 3));
+  const triCount = srcIndices ? Math.floor(srcIndices.length / 3) : Math.floor(maxVertexIdx / 3);
   let realCursor = 0;
   let virtualCursor = 0;
 
@@ -599,6 +771,9 @@ export function clipMeshAgainstFocalPlane(
     const i0 = srcIndices ? srcIndices[t * 3]! : t * 3;
     const i1 = srcIndices ? srcIndices[t * 3 + 1]! : t * 3 + 1;
     const i2 = srcIndices ? srcIndices[t * 3 + 2]! : t * 3 + 2;
+    if (i0 >= maxVertexIdx || i1 >= maxVertexIdx || i2 >= maxVertexIdx) {
+      continue;
+    }
 
     writeVertexToScratch(
       pool._polyA,
@@ -648,9 +823,15 @@ export function clipMeshAgainstFocalPlane(
       pool.maxVertices,
     );
 
-    const virtualPolyCount = clipTriangleHalfSpace(pool._polyA, pool._polyB, focalLengthCm, eps, 1);
+    const rawVirtualCount = clipTriangleHalfSpace(pool._polyA, pool._polyB, focalLengthCm, eps, 1);
+    // Physical incident-side guard: discard any vertex that penetrated past the thin-lens plane (x1 > -0.05 cm)
+    // so protruding props (e.g. Nezha's spear) can NEVER generate unphysical pseudo-virtual images on the right of the lens!
+    const virtualPolyCount =
+      rawVirtualCount >= 3
+        ? clipPolygonAxisHalfSpace(pool._polyB, rawVirtualCount, pool._polyC, 0, -1, -LENS_INCIDENT_EPS_CM)
+        : 0;
     virtualCursor = appendClippedPolygon(
-      pool._polyB,
+      pool._polyC,
       virtualPolyCount,
       pool.virtualPositions,
       pool.virtualNormals,
@@ -664,6 +845,223 @@ export function clipMeshAgainstFocalPlane(
     realVertexCount: realCursor,
     virtualVertexCount: virtualCursor,
     clipEps: eps,
+  };
+}
+
+/**
+ * Smoothly clips a mapped 3D triangle (written into `pool._polyA[0..3*STRIDE)`) against the symmetric
+ * AABB `[-boundLimitCm, +boundLimitCm]^3` using 6-plane Sutherland-Hodgman clipping, eliminating jagged
+ * whole-triangle dropouts near the focal plane (paraboloids, hyperboloids, high-magnification frustums).
+ */
+export function clipMappedTriangleToAABB(
+  pool: FocalClipPool,
+  boundLimitCm: number,
+  outPos: Float32Array,
+  outNorm: Float32Array,
+  outUv: Float32Array,
+  cursor: number,
+  maxVertices: number,
+): number {
+  const a = pool._polyA;
+  const x0 = a[0]!;
+  const y0 = a[1]!;
+  const z0 = a[2]!;
+  const x1 = a[STRIDE]!;
+  const y1 = a[STRIDE + 1]!;
+  const z1 = a[STRIDE + 2]!;
+  const x2 = a[2 * STRIDE]!;
+  const y2 = a[2 * STRIDE + 1]!;
+  const z2 = a[2 * STRIDE + 2]!;
+
+  if (
+    !Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(z0) ||
+    !Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(z1) ||
+    !Number.isFinite(x2) || !Number.isFinite(y2) || !Number.isFinite(z2)
+  ) {
+    return cursor;
+  }
+
+  const L = boundLimitCm;
+  // Fast-accept: all 3 vertices strictly inside AABB (zero clipping work for >95% of triangles)
+  if (
+    Math.abs(x0) <= L && Math.abs(y0) <= L && Math.abs(z0) <= L &&
+    Math.abs(x1) <= L && Math.abs(y1) <= L && Math.abs(z1) <= L &&
+    Math.abs(x2) <= L && Math.abs(y2) <= L && Math.abs(z2) <= L
+  ) {
+    return appendClippedPolygon(a, 3, outPos, outNorm, outUv, cursor, maxVertices);
+  }
+
+  // Fast-reject: all 3 vertices outside the same half-space
+  if (
+    (x0 > L && x1 > L && x2 > L) || (x0 < -L && x1 < -L && x2 < -L) ||
+    (y0 > L && y1 > L && y2 > L) || (y0 < -L && y1 < -L && y2 < -L) ||
+    (z0 > L && z1 > L && z2 > L) || (z0 < -L && z1 < -L && z2 < -L)
+  ) {
+    return cursor;
+  }
+
+  // Ping-pong 6-plane Sutherland-Hodgman clip between _polyA and _polyB
+  let src = pool._polyA;
+  let dst = pool._polyB;
+  let count = 3;
+  count = clipPolygonAxisHalfSpace(src, count, dst, 0, -1, L);
+  if (count < 3) return cursor;
+  [src, dst] = [dst, src];
+  count = clipPolygonAxisHalfSpace(src, count, dst, 0, 1, L);
+  if (count < 3) return cursor;
+  [src, dst] = [dst, src];
+  count = clipPolygonAxisHalfSpace(src, count, dst, 1, -1, L);
+  if (count < 3) return cursor;
+  [src, dst] = [dst, src];
+  count = clipPolygonAxisHalfSpace(src, count, dst, 1, 1, L);
+  if (count < 3) return cursor;
+  [src, dst] = [dst, src];
+  count = clipPolygonAxisHalfSpace(src, count, dst, 2, -1, L);
+  if (count < 3) return cursor;
+  [src, dst] = [dst, src];
+  count = clipPolygonAxisHalfSpace(src, count, dst, 2, 1, L);
+  if (count < 3) return cursor;
+
+  return appendClippedPolygon(dst, count, outPos, outNorm, outUv, cursor, maxVertices);
+}
+
+export type ModeBObjectId = 'cube' | 'sphere' | 'cone' | 'nezha';
+
+export interface ModeBObjectGeometrySpec {
+  /** Maximum +X protrusion toward the lens across poses (cm), used for physical lens-clearance guards. */
+  readonly frontClearanceExtentCm: number;
+  /** Body axial front half-extent used for focal-plane straddling classification (cm). */
+  readonly bodyFrontExtentCm: number;
+  /** Body axial rear half-extent away from the lens (cm). */
+  readonly bodyBackExtentCm: number;
+  /** Canonical vertical height of the object (cm). */
+  readonly heightCm: number;
+  /** Safe minimum object distance in external air (f > 2.2 cm). */
+  readonly airMinObjectDistanceCm: number;
+}
+
+/** Single source of truth for Mode B 3D object physical extents (cm). */
+export const MODE_B_OBJECT_GEOMETRY: Record<ModeBObjectId, ModeBObjectGeometrySpec> = {
+  sphere: {
+    frontClearanceExtentCm: SPHERE_RADIUS_CM,
+    bodyFrontExtentCm: SPHERE_RADIUS_CM,
+    bodyBackExtentCm: SPHERE_RADIUS_CM,
+    heightCm: SPHERE_RADIUS_CM * 2,
+    airMinObjectDistanceCm: SPHERE_RADIUS_CM + SPHERE_CLEARANCE_CM, // 3.5 cm (preserves 7-state sphere contract)
+  },
+  cube: {
+    frontClearanceExtentCm: 2.8,
+    bodyFrontExtentCm: 2.8,
+    bodyBackExtentCm: 2.8,
+    heightCm: 5.6,
+    airMinObjectDistanceCm: 4.0,
+  },
+  cone: {
+    frontClearanceExtentCm: 3.0,
+    bodyFrontExtentCm: 3.0,
+    bodyBackExtentCm: 3.0,
+    heightCm: 6.0,
+    airMinObjectDistanceCm: 4.2,
+  },
+  nezha: {
+    // Fire-tipped spear reaches ~6.5 cm ahead of torso center in bow-stance `thrust`; keep tip strictly on incident side (x1 < 0)
+    frontClearanceExtentCm: 6.6,
+    bodyFrontExtentCm: 2.8,
+    bodyBackExtentCm: 2.8,
+    heightCm: 7.0, // Matches tools/blender/build_nezha.py normalized 7.0 cm figurine height
+    airMinObjectDistanceCm: 7.0,
+  },
+};
+
+/**
+ * Computes the physically safe minimum object distance u (cm) for a Mode B 3D object.
+ * - In external air (f > 2.2 cm): guarantees the object (including Nezha's extended spear) stays on the
+ *   incident side of the lens while preserving `SPHERE_MIN_U_CM = 3.5 cm` for sphere states 6 & 7.
+ * - In reduced-eye mode (f <= 2.2 cm): keeps the entire object outside the eye's front focal plane with a
+ *   2.5 cm margin so the 3D real image stays bounded around the eyeball instead of exploding into a hyperboloid.
+ */
+export function getModeBMinObjectDistanceCm(kind: ModeBObjectId, focalLengthCm: number): number {
+  const spec = MODE_B_OBJECT_GEOMETRY[kind];
+  if (focalLengthCm <= 2.2) {
+    return Number(Math.max(spec.airMinObjectDistanceCm, focalLengthCm + spec.frontClearanceExtentCm + 2.5).toFixed(2));
+  }
+  return spec.airMinObjectDistanceCm;
+}
+
+export interface ModeBObjectImagingSummary {
+  readonly regime: 'real' | 'straddling-focus' | 'virtual';
+  /** Exact maximum real-image transverse height (cm) when the whole body lies in the real region; null otherwise. */
+  readonly maxRealImageHeightCm: number | null;
+  /** True when the entire real image lies beyond `boundLimitCm` (nothing visible inside the stage clipping cube). */
+  readonly isRealImageCompletelyOutOfBounds: boolean;
+  /** Nearest & farthest real-image axial X coordinates (cm) when `regime === 'real'`; null otherwise. */
+  readonly realImageNearXCm: number | null;
+  readonly realImageFarXCm: number | null;
+}
+
+/**
+ * Exact 3D imaging summary for all 4 Mode B solid objects, accounting for finite axial thickness
+ * (so cube near-face height, cone far-base height, Nezha 7.0 cm height, focal-plane straddling,
+ * and out-of-bounds real images are never misreported by single-point center approximations).
+ */
+export function evaluateModeBObjectImaging(
+  kind: ModeBObjectId,
+  focalLengthCm: number,
+  objectDistanceCm: number,
+  nPrime = 1,
+  boundLimitCm = MODE_B_IMAGE_BOUND_CM,
+): ModeBObjectImagingSummary {
+  const spec = MODE_B_OBJECT_GEOMETRY[kind];
+  const tol = 0.05;
+  const uFront = objectDistanceCm - spec.bodyFrontExtentCm;
+  const uBack = objectDistanceCm + spec.bodyBackExtentCm;
+
+  if (uBack < focalLengthCm - tol) {
+    return {
+      regime: 'virtual',
+      maxRealImageHeightCm: null,
+      isRealImageCompletelyOutOfBounds: false,
+      realImageNearXCm: null,
+      realImageFarXCm: null,
+    };
+  }
+
+  if (uFront <= focalLengthCm + tol) {
+    return {
+      regime: 'straddling-focus',
+      maxRealImageHeightCm: null,
+      isRealImageCompletelyOutOfBounds: false,
+      realImageNearXCm: null,
+      realImageFarXCm: null,
+    };
+  }
+
+  const realImageNearXCm = (nPrime * focalLengthCm * uBack) / (uBack - focalLengthCm);
+  const realImageFarXCm = (nPrime * focalLengthCm * uFront) / (uFront - focalLengthCm);
+  const isRealImageCompletelyOutOfBounds = realImageNearXCm > boundLimitCm;
+
+  let maxRealImageHeightCm: number | null;
+  const du = objectDistanceCm - focalLengthCm;
+  if (kind === 'sphere') {
+    const rad = SPHERE_RADIUS_CM;
+    maxRealImageHeightCm = du > rad + 0.15 ? (2 * focalLengthCm * rad) / Math.sqrt(du * du - rad * rad) : null;
+  } else if (kind === 'cube') {
+    // Largest transverse cross-section of a cube's real frustum is its near face (at u_front = u - 2.8 cm)
+    maxRealImageHeightCm = uFront > focalLengthCm + 0.15 ? (focalLengthCm / (uFront - focalLengthCm)) * spec.heightCm : null;
+  } else if (kind === 'cone') {
+    // Cone base (diameter 6.0 cm) lies at the far end (u_back = u + 3.0 cm); tip tapers to 0 at u_front
+    maxRealImageHeightCm = (focalLengthCm / (uBack - focalLengthCm)) * spec.heightCm;
+  } else {
+    // Nezha torso stands on the mid-plane u with normalized 7.0 cm figurine height
+    maxRealImageHeightCm = (focalLengthCm / du) * spec.heightCm;
+  }
+
+  return {
+    regime: 'real',
+    maxRealImageHeightCm,
+    isRealImageCompletelyOutOfBounds,
+    realImageNearXCm,
+    realImageFarXCm,
   };
 }
 
@@ -726,6 +1124,21 @@ export function classifySphereConjugateState(
   clearanceCm = SPHERE_CLEARANCE_CM,
   nPrime = 1,
 ): SphereConjugateClassification {
+  if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
+    throw new RangeError('focalLengthCm must be positive and finite');
+  }
+  if (!Number.isFinite(objectDistanceCm) || objectDistanceCm <= 0) {
+    throw new RangeError('objectDistanceCm must be positive and finite');
+  }
+  if (!Number.isFinite(radiusCm) || radiusCm <= 0) {
+    throw new RangeError('radiusCm must be positive and finite');
+  }
+  if (!Number.isFinite(clearanceCm) || clearanceCm < 0) {
+    throw new RangeError('clearanceCm must be non-negative and finite');
+  }
+  if (!Number.isFinite(nPrime) || nPrime <= 0) {
+    throw new RangeError('nPrime must be positive and finite');
+  }
   const f = focalLengthCm;
   const r = radiusCm;
   const uMin = r + clearanceCm;

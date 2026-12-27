@@ -69,7 +69,7 @@ export function computeCappedPixelRatio(
 ): number {
   const profile = QUALITY_PROFILES[tier];
   const safeHeight = Math.max(1, Number.isFinite(cssHeight) ? cssHeight : 720);
-  const safeDpr = Math.max(1, Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1);
+  const safeDpr = Math.max(0.5, Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1);
   const heightCapDpr = profile.maxPixelHeight / safeHeight;
   const bounded = Math.min(safeDpr, profile.maxDpr, heightCapDpr);
   // Honor the tier's vertical pixel budget strictly (no arbitrary 0.75 DPR floor

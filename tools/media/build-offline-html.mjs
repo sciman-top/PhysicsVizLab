@@ -260,11 +260,12 @@ async function buildLesson({
     (_match, file) => `<style>\n${inlineFor('assets')(file).replace(/<\/style/gi, '<\\/style')}\n</style>`,
   );
 
+  const sanitizeComment = (value) => String(value).replaceAll('*/', '*\\/');
   const scriptBanner = [
     '/*!',
-    ` * ${ATTRIBUTION.projectName} — ${sceneMeta.label}`,
-    ` * Author: ${ATTRIBUTION.author.copyrightHolder}`,
-    ` * ${ATTRIBUTION.licenses.dualSummary}`,
+    ` * ${sanitizeComment(ATTRIBUTION.projectName)} — ${sanitizeComment(sceneMeta.label)}`,
+    ` * Author: ${sanitizeComment(ATTRIBUTION.author.copyrightHolder)}`,
+    ` * ${sanitizeComment(ATTRIBUTION.licenses.dualSummary)}`,
     ' */',
   ].join('\n');
 
@@ -278,7 +279,10 @@ async function buildLesson({
         jsContent = extracted.js;
         extractedGlbPayloads.push(...extracted.payloads);
       }
-      return `<script type="module">\n${scriptBanner}\n${jsContent.replace(/(?<!\\)<\/script/gi, '<\\/script')}\n</script>`;
+      const safeJs = jsContent.replace(/(\\*)(<\/script)/gi, (_m, slashes, tag) =>
+        slashes.length % 2 === 0 ? `${slashes}<\\${tag.slice(1)}` : `${slashes}${tag}`,
+      );
+      return `<script type="module">\n${scriptBanner}\n${safeJs}\n</script>`;
     },
   );
 
@@ -315,8 +319,9 @@ async function buildLesson({
     <script type="application/ld+json">
 ${jsonLd}
     </script>`;
+  const escapedTitle = escapeHtmlAttr(sceneMeta.label);
   html = html.replace(/<meta\s+charset=["']?utf-8["']?\s*\/?>/i, (m) => `${m}\n${WEBKIT_METAS}`);
-  html = html.replace(/<title>[^<]*<\/title>/i, () => `<title>${sceneMeta.label}</title>`);
+  html = html.replace(/<title>[^<]*<\/title>/i, () => `<title>${escapedTitle}</title>`);
 
   // Embed full local license texts (MIT + CONTENT_LICENSE + THIRD_PARTY_NOTICES)
   // so every standalone single-file HTML carries complete licensing terms even when
@@ -336,10 +341,13 @@ ${jsonLd}
       (p) => `<script type="application/octet-stream" id="${p.id}" data-encoding="gzip-base64" data-raw-bytes="${p.rawBytes}">\n${p.gzB64}\n</script>`,
     )
     .join('\n');
-  html = html.replace(
-    '</body>',
-    () => `${gzAssetTags ? `${gzAssetTags}\n` : ''}<script type="text/plain" id="pvl-license-bundle">\n${licenseBundleText}\n</script>\n</body>`,
-  );
+  const bodyCloseIdx = html.toLowerCase().lastIndexOf('</body>');
+  if (bodyCloseIdx === -1) {
+    console.error('[OFFLINE] self-check failed: missing closing </body> tag.');
+    process.exit(1);
+  }
+  const injectedTail = `${gzAssetTags ? `${gzAssetTags}\n` : ''}<script type="text/plain" id="pvl-license-bundle">\n${licenseBundleText}\n</script>\n`;
+  html = `${html.slice(0, bodyCloseIdx)}${injectedTail}${html.slice(bodyCloseIdx)}`;
 
   // Strip inert metadata/license text blocks before scanning for live external URLs
   const executableHtml = html
@@ -382,9 +390,9 @@ ${jsonLd}
 
   // Attribution & complete bundled licensing self-check (ADR-051)
   const requiredMetaSnippets = [
-    `<title>${sceneMeta.label}</title>`,
+    `<title>${escapedTitle}</title>`,
     `<meta name="author" content="${escapeHtmlAttr(ATTRIBUTION.author.metaAuthor)}" />`,
-    `Author: ${ATTRIBUTION.author.copyrightHolder}`,
+    `Author: ${sanitizeComment(ATTRIBUTION.author.copyrightHolder)}`,
     'id="pvl-license-bundle"',
     'type="application/ld+json"',
     '"@type": "LearningResource"',

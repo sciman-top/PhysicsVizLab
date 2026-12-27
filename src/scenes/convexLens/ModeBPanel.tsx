@@ -8,18 +8,17 @@ export type ModeBDropupId = 'sphere' | 'nezha' | null;
 
 export interface ModeBControlBarProps {
   modeBObject: ModeBObjectKind;
-  modeBSectionCut: boolean;
   modeBRetinaEnabled: boolean;
   modeBNezhaPose: NezhaPoseId;
   modeBNezhaPlaying: boolean;
   focalLengthCm: number;
+  minObjectDistanceCm: number;
   sphereState: ReturnType<typeof classifySphereConjugateState>;
   sphereAvail: ReturnType<typeof getSpherePresetAvailability>;
   openMenu: ModeBDropupId;
   onToggleMenu: (menu: Exclude<ModeBDropupId, null>) => void;
   onCloseMenu: () => void;
   onChangeObject: (kind: ModeBObjectKind) => void;
-  onToggleSectionCut: () => void;
   onToggleRetina: () => void;
   onChangeNezhaPose: (pose: NezhaPoseId) => void;
   onToggleNezhaPlaying: () => void;
@@ -28,23 +27,22 @@ export interface ModeBControlBarProps {
 
 /**
  * Context-sensitive bottom-bar groups for 立体物的像 (Mode B):
- *   Group 1: 立体物 | Group 2: 剖面 & 人眼 | Group 3: 专属预设（球面7态 / 哪吒招式）
+ *   Group 1: 立体物 | Group 2: 人眼视角 | Group 3: 专属预设（球面7态 / 哪吒招式）
  */
 export function ModeBControlBarGroups(props: ModeBControlBarProps) {
   const {
     modeBObject,
-    modeBSectionCut,
     modeBRetinaEnabled,
     modeBNezhaPose,
     modeBNezhaPlaying,
     focalLengthCm,
+    minObjectDistanceCm,
     sphereState,
     sphereAvail,
     openMenu,
     onToggleMenu,
     onCloseMenu,
     onChangeObject,
-    onToggleSectionCut,
     onToggleRetina,
     onChangeNezhaPose,
     onToggleNezhaPlaying,
@@ -59,13 +57,13 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
     Math.max(SPHERE_MIN_U_CM, 0.5 * (SPHERE_MIN_U_CM + (focalLengthCm - SPHERE_RADIUS_CM))).toFixed(2),
   );
   const spherePresets = [
-    { s: 1 as const, u: uState1, label: SPHERE_SHORT_LABELS[1], ok: uState1 > uSphereExact + 0.01 },
-    { s: 2 as const, u: Number(uSphereExact.toFixed(5)), label: SPHERE_SHORT_LABELS[2], ok: uSphereExact <= MAX_OBJECT_DISTANCE_CM },
-    { s: 3 as const, u: Number(uMidLong.toFixed(2)), label: SPHERE_SHORT_LABELS[3], ok: true },
-    { s: 4 as const, u: Number((focalLengthCm + SPHERE_RADIUS_CM).toFixed(4)), label: SPHERE_SHORT_LABELS[4], ok: true },
-    { s: 5 as const, u: Number(Math.max(SPHERE_MIN_U_CM, focalLengthCm).toFixed(2)), label: SPHERE_SHORT_LABELS[5], ok: true },
-    { s: 6 as const, u: Number((focalLengthCm - SPHERE_RADIUS_CM).toFixed(4)), label: SPHERE_SHORT_LABELS[6], ok: sphereAvail.state6Available },
-    { s: 7 as const, u: uState7, label: SPHERE_SHORT_LABELS[7], ok: sphereAvail.state7Available },
+    { s: 1 as const, u: uState1, label: SPHERE_SHORT_LABELS[1], ok: uState1 > uSphereExact + 0.01 && uState1 >= minObjectDistanceCm },
+    { s: 2 as const, u: Number(uSphereExact.toFixed(5)), label: SPHERE_SHORT_LABELS[2], ok: uSphereExact <= MAX_OBJECT_DISTANCE_CM && uSphereExact >= minObjectDistanceCm },
+    { s: 3 as const, u: Number(uMidLong.toFixed(2)), label: SPHERE_SHORT_LABELS[3], ok: uMidLong >= minObjectDistanceCm },
+    { s: 4 as const, u: Number((focalLengthCm + SPHERE_RADIUS_CM).toFixed(4)), label: SPHERE_SHORT_LABELS[4], ok: focalLengthCm + SPHERE_RADIUS_CM >= minObjectDistanceCm },
+    { s: 5 as const, u: Number(Math.max(SPHERE_MIN_U_CM, focalLengthCm).toFixed(2)), label: SPHERE_SHORT_LABELS[5], ok: Math.max(SPHERE_MIN_U_CM, focalLengthCm) >= minObjectDistanceCm },
+    { s: 6 as const, u: Number((focalLengthCm - SPHERE_RADIUS_CM).toFixed(4)), label: SPHERE_SHORT_LABELS[6], ok: sphereAvail.state6Available && focalLengthCm - SPHERE_RADIUS_CM >= minObjectDistanceCm },
+    { s: 7 as const, u: uState7, label: SPHERE_SHORT_LABELS[7], ok: sphereAvail.state7Available && uState7 >= minObjectDistanceCm },
   ];
 
   return (
@@ -85,6 +83,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
             <button
               key={k}
               type="button"
+              aria-pressed={active}
               onClick={() => onChangeObject(k)}
               style={{
                 minHeight: 40,
@@ -107,29 +106,13 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
 
       <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
 
-      {/* Group 2: View Modes (Section Cut & Human Eye) */}
+      {/* Group 2: Human Eye View */}
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
         <button
           type="button"
-          onClick={onToggleSectionCut}
-          style={{
-            minHeight: 40,
-            padding: '0 12px',
-            borderRadius: 8,
-            border: modeBSectionCut ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.28)',
-            background: modeBSectionCut ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.75)',
-            color: '#f8fafc',
-            cursor: 'pointer',
-            fontSize: 15,
-            fontWeight: 600,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          剖面：{modeBSectionCut ? '开' : '关'}
-        </button>
-        <button
-          type="button"
+          aria-pressed={modeBRetinaEnabled}
           onClick={onToggleRetina}
+          title="切换为约化眼焦距（f = 1.7 cm）并开启视网膜与大脑视觉对比窗"
           style={{
             minHeight: 40,
             padding: '0 14px',
@@ -143,7 +126,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
             whiteSpace: 'nowrap',
           }}
         >
-          人眼：{modeBRetinaEnabled ? '开' : '关'}
+          人眼视角：{modeBRetinaEnabled ? '开' : '关'}
         </button>
       </div>
 
@@ -181,7 +164,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
                       type="button"
                       disabled={!item.ok}
                       onClick={() => {
-                        onChangeObjectDistanceCm(Math.max(SPHERE_MIN_U_CM, Math.min(MAX_OBJECT_DISTANCE_CM, item.u)));
+                        onChangeObjectDistanceCm(Math.max(minObjectDistanceCm, Math.min(MAX_OBJECT_DISTANCE_CM, item.u)));
                         onCloseMenu();
                       }}
                       style={{
@@ -190,7 +173,8 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
                         borderRadius: 7,
                         border: active ? '1px solid #f59e0b' : '1px solid transparent',
                         background: active ? 'rgba(245,158,11,0.24)' : 'transparent',
-                        color: item.ok ? '#f8fafc' : '#64748b',
+                        color: item.ok ? '#f8fafc' : '#cbd5e1',
+                        opacity: item.ok ? 1 : 0.65,
                         cursor: item.ok ? 'pointer' : 'not-allowed',
                         fontSize: 15,
                         fontWeight: active ? 700 : 500,
@@ -219,6 +203,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
                 onClick={() => onToggleMenu('nezha')}
                 style={{
                   minHeight: 40,
+                  minWidth: 124,
                   padding: '0 12px',
                   borderRadius: 8,
                   border: openMenu === 'nezha' ? '1px solid #fb923c' : '1px solid rgba(251,146,60,0.55)',
@@ -227,6 +212,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
                   cursor: 'pointer',
                   fontSize: 15,
                   fontWeight: 600,
+                  textAlign: 'center',
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -263,7 +249,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
                         }}
                       >
                         <strong style={{ fontWeight: active ? 700 : 600 }}>{meta.label}</strong>
-                        <span style={{ fontSize: 15, color: active ? '#fed7aa' : '#94a3b8' }}>{meta.badge}</span>
+                        <span style={{ fontSize: 15, color: active ? '#fed7aa' : '#cbd5e1' }}>{meta.badge}</span>
                       </button>
                     );
                   })}
@@ -272,9 +258,11 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
             </div>
             <button
               type="button"
+              aria-pressed={modeBNezhaPlaying}
               onClick={onToggleNezhaPlaying}
               style={{
                 minHeight: 40,
+                minWidth: 84,
                 padding: '0 12px',
                 borderRadius: 8,
                 border: modeBNezhaPlaying ? '1px solid #4ade80' : '1px solid rgba(148,163,184,0.35)',
@@ -283,6 +271,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
                 cursor: 'pointer',
                 fontSize: 15,
                 fontWeight: 600,
+                textAlign: 'center',
                 whiteSpace: 'nowrap',
               }}
             >

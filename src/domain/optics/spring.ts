@@ -32,10 +32,14 @@ export function stepCriticallyDampedSpring(
   if (!Number.isFinite(omegaRadPerSec) || omegaRadPerSec <= 0) {
     return { value: target, velocity: 0 };
   }
-  const startValue = Number.isFinite(state.value) ? state.value : target;
-  const startVelocity = safeStateVelocity;
+  const hasFiniteValue = Number.isFinite(state.value);
+  const startValue = hasFiniteValue ? state.value : target;
+  const startVelocity = hasFiniteValue ? safeStateVelocity : 0;
 
-  const dt = Math.min(Math.max(Number.isFinite(dtSec) ? dtSec : 0, 0), MAX_SPRING_DT_SEC);
+  const dt =
+    dtSec === Number.POSITIVE_INFINITY
+      ? MAX_SPRING_DT_SEC
+      : Math.min(Math.max(Number.isFinite(dtSec) ? dtSec : 0, 0), MAX_SPRING_DT_SEC);
   if (dt === 0) {
     return { value: startValue, velocity: startVelocity };
   }

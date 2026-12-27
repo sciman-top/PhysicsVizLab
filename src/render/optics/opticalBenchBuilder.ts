@@ -15,6 +15,7 @@
  */
 
 import {
+  AdditiveBlending,
   BoxGeometry,
   CanvasTexture,
   CylinderGeometry,
@@ -45,6 +46,7 @@ import {
 } from '../../domain/optics/presets';
 import { EYE_EMMETROPIA_RETINA_CM } from '../../domain/optics/humanEyeEngine';
 import type { OcclusionClippedRay } from '../../domain/optics/principalRayOcclusion';
+import type { PointSourceFanRay3D } from '../../domain/optics/thinLens3d';
 import { createBenchRaysController } from './benchRaysBuilder';
 import { createAnatomicalEyeballParts } from './humanEyeRig';
 import {
@@ -75,69 +77,70 @@ export function createBenchRulerTexture(widthPx: 2048 | 4096 = 4096): CanvasText
   const canvas = document.createElement('canvas');
   canvas.width = widthPx;
   canvas.height = heightPx;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Deep obsidian-navy anodized aluminum ruler bar
+    const grad = ctx.createLinearGradient(0, 0, 0, heightPx);
+    grad.addColorStop(0, '#1e293b');
+    grad.addColorStop(0.22, '#0f172a');
+    grad.addColorStop(0.85, '#090e1a');
+    grad.addColorStop(1, '#172033');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, widthPx, heightPx);
 
-  // Deep obsidian-navy anodized aluminum ruler bar
-  const grad = ctx.createLinearGradient(0, 0, 0, heightPx);
-  grad.addColorStop(0, '#1e293b');
-  grad.addColorStop(0.22, '#0f172a');
-  grad.addColorStop(0.85, '#090e1a');
-  grad.addColorStop(1, '#172033');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, widthPx, heightPx);
+    // Crisp satin silver top highlight edge
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.28)';
+    ctx.fillRect(0, 0, widthPx, 5);
 
-  // Crisp satin silver top highlight edge
-  ctx.fillStyle = 'rgba(226, 232, 240, 0.28)';
-  ctx.fillRect(0, 0, widthPx, 5);
+    const pxPerCm = widthPx / RULER_TOTAL_LENGTH_CM;
+    const physicalAspect = RULER_TOTAL_LENGTH_CM / RULER_FACE_HEIGHT_CM;
+    const canvasAspect = widthPx / heightPx;
+    const xScaleComp = canvasAspect / physicalAspect;
 
-  const pxPerCm = widthPx / RULER_TOTAL_LENGTH_CM;
-  const physicalAspect = RULER_TOTAL_LENGTH_CM / RULER_FACE_HEIGHT_CM;
-  const canvasAspect = widthPx / heightPx;
-  const xScaleComp = canvasAspect / physicalAspect;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
+    for (let cm = BENCH_MIN_X_CM; cm <= BENCH_MAX_X_CM; cm++) {
+      const xPx = (cm - BENCH_MIN_X_CM + RULER_PAD_CM) * pxPerCm;
+      const isZero = cm === 0;
+      const isMajor10 = cm % 10 === 0;
+      const isMid5 = cm % 5 === 0;
 
-  for (let cm = BENCH_MIN_X_CM; cm <= BENCH_MAX_X_CM; cm++) {
-    const xPx = (cm - BENCH_MIN_X_CM + RULER_PAD_CM) * pxPerCm;
-    const isZero = cm === 0;
-    const isMajor10 = cm % 10 === 0;
-    const isMid5 = cm % 5 === 0;
+      ctx.strokeStyle = isZero
+        ? '#38bdf8'
+        : isMajor10
+          ? '#f8fafc'
+          : isMid5
+            ? '#cbd5e1'
+            : '#94a3b8';
+      ctx.lineWidth = isZero ? 4.5 : isMajor10 ? 3.2 : isMid5 ? 2 : 1.5;
 
-    ctx.strokeStyle = isZero
-      ? '#38bdf8'
-      : isMajor10
-        ? '#f8fafc'
-        : isMid5
-          ? '#cbd5e1'
-          : '#94a3b8';
-    ctx.lineWidth = isZero ? 4.5 : isMajor10 ? 3.2 : isMid5 ? 2 : 1.5;
+      const tickH = isZero ? 94 : isMajor10 ? 80 : isMid5 ? 52 : 30;
+      ctx.beginPath();
+      ctx.moveTo(xPx, 8);
+      ctx.lineTo(xPx, 8 + tickH);
+      ctx.stroke();
 
-    const tickH = isZero ? 94 : isMajor10 ? 80 : isMid5 ? 52 : 30;
-    ctx.beginPath();
-    ctx.moveTo(xPx, 8);
-    ctx.lineTo(xPx, 8 + tickH);
-    ctx.stroke();
-
-    if (isMajor10) {
-      ctx.save();
-      ctx.translate(xPx, 100);
-      ctx.scale(xScaleComp, 1);
-      ctx.font = '700 108px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-      ctx.fillStyle = isZero ? '#38bdf8' : '#f8fafc';
-      const label = isZero ? '0' : `${cm > 0 ? '+' : ''}${cm}`;
-      ctx.fillText(label, 0, 0);
-      ctx.restore();
+      if (isMajor10) {
+        ctx.save();
+        ctx.translate(xPx, 100);
+        ctx.scale(xScaleComp, 1);
+        ctx.font = '700 108px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.fillStyle = isZero ? '#38bdf8' : '#f8fafc';
+        const label = isZero ? '0' : `${cm > 0 ? '+' : ''}${cm}`;
+        ctx.fillText(label, 0, 0);
+        ctx.restore();
+      }
     }
-  }
 
-  ctx.save();
-  ctx.translate(widthPx - 78, 126);
-  ctx.scale(xScaleComp, 1);
-  ctx.font = '700 72px sans-serif';
-  ctx.fillStyle = '#94a3b8';
-  ctx.fillText('cm', 0, 0);
-  ctx.restore();
+    ctx.save();
+    ctx.translate(widthPx - 78, 126);
+    ctx.scale(xScaleComp, 1);
+    ctx.font = '700 72px sans-serif';
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('cm', 0, 0);
+    ctx.restore();
+  }
 
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
@@ -175,6 +178,7 @@ export interface OpticalBenchRig {
     readonly candleWaxMesh: Mesh;
     readonly candleWickMesh: Mesh;
     readonly candleFlameGroup: Group;
+    readonly pointBulbGroup: Group;
     readonly uniformDiskGroup: Group;
     readonly uniformDiskFace: Mesh;
     readonly dragHitbox: Mesh;
@@ -232,7 +236,36 @@ export interface OpticalBenchRig {
     isFrosted: boolean,
     visible: boolean,
     screenOffsetYCm?: number,
+    reverseRays?: boolean,
   ) => void;
+  updatePointSourceRays: (params: {
+    rays: readonly PointSourceFanRay3D[];
+    objectDistanceCm: number;
+    sourceYCm: number;
+    focalLengthCm: number;
+    lensOffsetYCm: number;
+    screenXCm: number;
+    screenOffsetYCm: number;
+    occluderMode: number;
+    occluderXCm: number;
+    occluderOffsetYCm: number;
+    visible: boolean;
+    reverseRays?: boolean;
+  }) => void;
+  updateExtendedDiskBoundaryRays: (params: {
+    objectDistanceCm: number;
+    sourceYCm: number;
+    sourceRadiusCm: number;
+    lensRadiusCm: number;
+    lensOffsetYCm: number;
+    focalLengthCm: number;
+    screenXCm: number;
+    occluderMode: number;
+    occluderXCm: number;
+    occluderOffsetYCm: number;
+    visible: boolean;
+    reverseRays?: boolean;
+  }) => void;
   updateOccluderEdgeRays: (params: {
     objectDistanceCm: number;
     srcMinYCm: number;
@@ -263,6 +296,9 @@ export interface OpticalBenchRig {
     focalLengthCm: number,
     screenXCm: number,
     visible: boolean,
+    occluderMode?: number,
+    occluderXCm?: number,
+    occluderOffsetYCm?: number,
   ) => void;
   updateLightCone: (
     objectDistanceCm: number,
@@ -275,6 +311,7 @@ export interface OpticalBenchRig {
     occluderMode?: number,
     occluderXCm?: number,
     occluderOffsetYCm?: number,
+    sourceRadiusCm?: number,
   ) => void;
   updateOcclusionBlindZone: (params: {
     occluderMode: number;
@@ -315,7 +352,7 @@ function createSingleRailSaddleCarriage(accentHex: number): Group {
     metalness: 0.35,
     roughness: 0.5,
   });
-  const redIndexMat = new MeshBasicMaterial({ color: 0xff3b30 });
+  const redIndexMat = new MeshBasicMaterial({ color: 0xff3b30, toneMapped: false });
 
   // Compact CNC aluminum saddle riding directly on the centered single rail (z in [-1.15, +1.15])
   const bridge = new Mesh(new BoxGeometry(3.2, 1.15, 2.3), titaniumAlumMat);
@@ -368,10 +405,10 @@ export function buildOpticalBenchRig(
 
   // 0. Refined Matte Charcoal Optical Lab Tabletop (low albedo + low envMapIntensity resists studio key washout)
   const benchTableMat = new MeshStandardMaterial({
-    color: 0x050608,
-    roughness: 0.88,
-    metalness: 0.05,
-    envMapIntensity: 0.14,
+    color: 0x090b0f,
+    roughness: 0.94,
+    metalness: 0.0,
+    envMapIntensity: 0.08,
   });
   const tableTop = new Mesh(new BoxGeometry(195, 1.4, 80), benchTableMat);
   tableTop.position.set(BENCH_CENTER_X_CM, BENCH_RAIL_TOP_Y - 5.1, 0);
@@ -573,14 +610,16 @@ export function buildOpticalBenchRig(
   const bodyWaxCanvas = document.createElement('canvas');
   bodyWaxCanvas.width = 16;
   bodyWaxCanvas.height = 128;
-  const bwCtx = bodyWaxCanvas.getContext('2d')!;
-  const bwGrad = bwCtx.createLinearGradient(0, 0, 0, 128);
-  bwGrad.addColorStop(0.0, '#fff7ed');
-  bwGrad.addColorStop(0.16, '#fed7aa');
-  bwGrad.addColorStop(0.45, '#f5efe6');
-  bwGrad.addColorStop(1.0, '#e7e0d6');
-  bwCtx.fillStyle = bwGrad;
-  bwCtx.fillRect(0, 0, 16, 128);
+  const bwCtx = bodyWaxCanvas.getContext('2d');
+  if (bwCtx) {
+    const bwGrad = bwCtx.createLinearGradient(0, 0, 0, 128);
+    bwGrad.addColorStop(0.0, '#fff7ed');
+    bwGrad.addColorStop(0.16, '#fed7aa');
+    bwGrad.addColorStop(0.45, '#f5efe6');
+    bwGrad.addColorStop(1.0, '#e7e0d6');
+    bwCtx.fillStyle = bwGrad;
+    bwCtx.fillRect(0, 0, 16, 128);
+  }
   const bodyWaxTex = new CanvasTexture(bodyWaxCanvas);
   bodyWaxTex.colorSpace = SRGBColorSpace;
   bodyWaxTex.needsUpdate = true;
@@ -625,7 +664,84 @@ export function buildOpticalBenchRig(
   candleGroup.visible = false;
   sourceGroup.add(candleGroup);
 
-  // 3c. Wide Uniform Backlight Softbox (Preset B1 / B2 / B3)
+  // 3c. Miniature Lab Point Light Bulb (filament strictly centered at y = 0 on the principal axis)
+  const pointBulbGroup = new Group();
+  const bulbGlassMat = new MeshStandardMaterial({
+    color: 0xfffbeb,
+    roughness: 0.08,
+    metalness: 0.05,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  const bulbGlobe = new Mesh(new SphereGeometry(1.05, 28, 20), bulbGlassMat);
+  bulbGlobe.renderOrder = 3;
+  pointBulbGroup.add(bulbGlobe);
+
+  const bulbNeck = new Mesh(new CylinderGeometry(0.62, 0.56, 0.52, 24), bulbGlassMat);
+  bulbNeck.position.set(0, -1.04, 0);
+  bulbNeck.renderOrder = 3;
+  pointBulbGroup.add(bulbNeck);
+
+  // Glowing warm-white tungsten filament core centered strictly at (0, 0, 0)
+  const filamentCore = new Mesh(
+    new SphereGeometry(0.27, 18, 14),
+    new MeshBasicMaterial({ color: 0xfffbeb, toneMapped: false }),
+  );
+  filamentCore.renderOrder = 1;
+  pointBulbGroup.add(filamentCore);
+
+  const filamentHalo = new Mesh(
+    new SphereGeometry(0.58, 18, 14),
+    new MeshBasicMaterial({
+      color: 0xffd166,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      toneMapped: false,
+    }),
+  );
+  filamentHalo.renderOrder = 2;
+  pointBulbGroup.add(filamentHalo);
+
+  // Thin internal lead wires supporting the filament
+  const wireMat = new MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.2 });
+  for (const dz of [-0.18, 0.18]) {
+    const leadWire = new Mesh(new CylinderGeometry(0.032, 0.032, 1.15, 8), wireMat);
+    leadWire.position.set(0, -0.58, dz);
+    pointBulbGroup.add(leadWire);
+  }
+
+  // Brass E10 screw collar
+  const brassSocketMat = new MeshStandardMaterial({ color: 0xd4a359, metalness: 0.86, roughness: 0.24 });
+  const bulbCollar = new Mesh(new CylinderGeometry(0.60, 0.58, 0.68, 28), brassSocketMat);
+  bulbCollar.position.set(0, -1.52, 0);
+  pointBulbGroup.add(bulbCollar);
+
+  // Matte-black lab bakelite lamp holder base with red/black binding posts
+  const bakeliteBase = new Mesh(new CylinderGeometry(0.86, 0.94, 0.62, 28), blackAnodizedMat);
+  bakeliteBase.position.set(0, -2.14, 0);
+  pointBulbGroup.add(bakeliteBase);
+
+  const postPos = new Mesh(
+    new CylinderGeometry(0.14, 0.14, 0.36, 14),
+    new MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }),
+  );
+  postPos.rotation.x = Math.PI / 2;
+  postPos.position.set(0, -2.12, 0.92);
+  const postNeg = new Mesh(
+    new CylinderGeometry(0.14, 0.14, 0.36, 14),
+    new MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 }),
+  );
+  postNeg.rotation.x = Math.PI / 2;
+  postNeg.position.set(0, -2.12, -0.92);
+  pointBulbGroup.add(postPos, postNeg);
+
+  pointBulbGroup.visible = false;
+  sourceGroup.add(pointBulbGroup);
+
+  // 3d. Wide Uniform Backlight Softbox (Preset B1 / B2 / B3)
   const uniformDiskGroup = new Group();
   const lampHousing = new Mesh(
     new CylinderGeometry(6.35, 6.1, 1.4, 48),
@@ -701,6 +817,7 @@ export function buildOpticalBenchRig(
       transparent: false,
       depthWrite: true,
       side: FrontSide,
+      toneMapped: false,
     }),
   );
   frontFace.position.set(-0.08, 0, 0);
@@ -720,6 +837,7 @@ export function buildOpticalBenchRig(
       transparent: true,
       depthWrite: false,
       side: FrontSide,
+      toneMapped: false,
     }),
   );
   rearFace.position.set(0.08, 0, 0);
@@ -855,8 +973,9 @@ export function buildOpticalBenchRig(
   const vChipMat = new MeshBasicMaterial({
     color: 0xff2228,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.92,
     depthWrite: false,
+    toneMapped: false,
   });
   for (const c of F_LED_CHIPS) {
     const m = new Mesh(vChipGeo, vChipMat);
@@ -882,15 +1001,17 @@ export function buildOpticalBenchRig(
   const waxGradCanvas = document.createElement('canvas');
   waxGradCanvas.width = 16;
   waxGradCanvas.height = 128;
-  const wCtx = waxGradCanvas.getContext('2d')!;
-  const wGrad = wCtx.createLinearGradient(0, 0, 0, 128);
-  // Top of cylinder (v = 1 -> canvas y = 0) is right beneath the flame: soft warm translucent glow fading rapidly to 0
-  wGrad.addColorStop(0.0, 'rgba(255, 224, 166, 0.24)');
-  wGrad.addColorStop(0.16, 'rgba(254, 215, 170, 0.09)');
-  wGrad.addColorStop(0.38, 'rgba(254, 215, 170, 0.0)');
-  wGrad.addColorStop(1.0, 'rgba(254, 215, 170, 0.0)');
-  wCtx.fillStyle = wGrad;
-  wCtx.fillRect(0, 0, 16, 128);
+  const wCtx = waxGradCanvas.getContext('2d');
+  if (wCtx) {
+    const wGrad = wCtx.createLinearGradient(0, 0, 0, 128);
+    // Top of cylinder (v = 1 -> canvas y = 0) is right beneath the flame: soft warm translucent glow fading rapidly to 0
+    wGrad.addColorStop(0.0, 'rgba(255, 224, 166, 0.24)');
+    wGrad.addColorStop(0.16, 'rgba(254, 215, 170, 0.09)');
+    wGrad.addColorStop(0.38, 'rgba(254, 215, 170, 0.0)');
+    wGrad.addColorStop(1.0, 'rgba(254, 215, 170, 0.0)');
+    wCtx.fillStyle = wGrad;
+    wCtx.fillRect(0, 0, 16, 128);
+  }
   const waxGradTex = new CanvasTexture(waxGradCanvas);
   waxGradTex.colorSpace = SRGBColorSpace;
   waxGradTex.needsUpdate = true;
@@ -919,6 +1040,7 @@ export function buildOpticalBenchRig(
     transparent: true,
     opacity: 0.9,
     depthWrite: false,
+    toneMapped: false,
   });
   const imgOuterFlame = new Mesh(
     buildTeardropFlameGeo(CANDLE_FLAME_HEIGHT_CM, CANDLE_FLAME_MAX_RADIUS_CM),
@@ -931,6 +1053,7 @@ export function buildOpticalBenchRig(
     transparent: true,
     opacity: 0.96,
     depthWrite: false,
+    toneMapped: false,
   });
   const imgInnerFlame = new Mesh(
     buildTeardropFlameGeo(CANDLE_FLAME_HEIGHT_CM * 0.62, CANDLE_FLAME_MAX_RADIUS_CM * 0.56),
@@ -943,6 +1066,7 @@ export function buildOpticalBenchRig(
     transparent: true,
     opacity: 0.78,
     depthWrite: false,
+    toneMapped: false,
   });
   const imgBlueBase = new Mesh(
     buildTeardropFlameGeo(CANDLE_FLAME_HEIGHT_CM * 0.24, CANDLE_FLAME_MAX_RADIUS_CM * 0.53),
@@ -960,27 +1084,28 @@ export function buildOpticalBenchRig(
   // the overlay dims exactly like the screen texture under it when an occluder removes aperture in the lens plane.
   let spatialOcclusionDim = 1;
   const setSpatialImageOpacity = (opacity: number) => {
-    vChipMat.opacity = opacity;
-    imgWaxMat.opacity = opacity * 0.65;
-    imgWickMat.opacity = opacity * 0.5;
-    imgOuterFlameMat.opacity = Math.min(0.92, opacity * 1.15);
-    imgInnerFlameMat.opacity = Math.min(0.98, opacity * 1.3);
-    imgBlueBaseMat.opacity = opacity * 0.85;
+    const d = spatialOcclusionDim;
+    vChipMat.opacity = opacity * d;
+    imgWaxMat.opacity = opacity * 0.65 * d;
+    imgWickMat.opacity = opacity * 0.5 * d;
+    imgOuterFlameMat.opacity = Math.min(0.92, opacity * 1.15) * d;
+    imgInnerFlameMat.opacity = Math.min(0.98, opacity * 1.3) * d;
+    imgBlueBaseMat.opacity = opacity * 0.85 * d;
   };
   const applySpatialStyleOpacity = () => {
     const d = spatialOcclusionDim;
     if (spatialIsVirtual) {
-      vChipMat.opacity = 0.45 * d;
-      imgOuterFlameMat.opacity = 0.44 * d;
-      imgInnerFlameMat.opacity = 0.52 * d;
-      imgBlueBaseMat.opacity = 0.38 * d;
+      vChipMat.opacity = 0.58 * d;
+      imgOuterFlameMat.opacity = 0.54 * d;
+      imgInnerFlameMat.opacity = 0.62 * d;
+      imgBlueBaseMat.opacity = 0.45 * d;
       imgWaxMat.opacity = 0.0;
       imgWickMat.opacity = 0.0;
     } else {
-      vChipMat.opacity = 0.92 * d;
-      imgOuterFlameMat.opacity = 0.9 * d;
-      imgInnerFlameMat.opacity = 0.96 * d;
-      imgBlueBaseMat.opacity = 0.78 * d;
+      vChipMat.opacity = 0.96 * d;
+      imgOuterFlameMat.opacity = 0.92 * d;
+      imgInnerFlameMat.opacity = 0.98 * d;
+      imgBlueBaseMat.opacity = 0.82 * d;
       imgWaxMat.opacity = 0.56 * d;
       imgWickMat.opacity = 0.45 * d;
     }
@@ -1011,7 +1136,7 @@ export function buildOpticalBenchRig(
   const imagePointMarker = new Group();
   const imgDotCore = new Mesh(
     new SphereGeometry(0.11, 14, 14),
-    new MeshBasicMaterial({ color: 0x4ade80 }),
+    new MeshBasicMaterial({ color: 0x4ade80, toneMapped: false }),
   );
   imagePointMarker.add(imgDotCore);
   imagePointMarker.visible = false;
@@ -1044,6 +1169,7 @@ export function buildOpticalBenchRig(
     glassMesh.geometry = buildBiconvexGlassGeometry(focalLengthCm, lensRadiusCm);
     rimMesh.geometry.dispose();
     rimMesh.geometry = new TorusGeometry(lensRadiusCm + 0.15, 0.34, 20, 64);
+    lensBoss.position.y = -(lensRadiusCm + 0.55);
     // Keep half-lens occluder card strictly in front of the lens surface (zero glass penetration at any f!)
     const sag = Math.min(lensRadiusCm * 0.42, Math.max(0.32, (lensRadiusCm * lensRadiusCm) / (1.85 * focalLengthCm)));
     const halfCenter = 0.16 + sag;
@@ -1125,6 +1251,8 @@ export function buildOpticalBenchRig(
 
   const {
     updatePrincipalRays,
+    updatePointSourceRays,
+    updateExtendedDiskBoundaryRays,
     updateOccluderEdgeRays,
     updateCollimatedRays,
     updateCollimatedBeam,
@@ -1177,6 +1305,7 @@ export function buildOpticalBenchRig(
       candleWaxMesh,
       candleWickMesh,
       candleFlameGroup,
+      pointBulbGroup,
       uniformDiskGroup,
       uniformDiskFace,
       dragHitbox: sourceDragHitbox,
@@ -1223,6 +1352,8 @@ export function buildOpticalBenchRig(
     updateFocalMarkers,
     setFocalBeaconsDepthTest,
     updatePrincipalRays,
+    updatePointSourceRays,
+    updateExtendedDiskBoundaryRays,
     updateOccluderEdgeRays,
     updateCollimatedRays,
     updateCollimatedBeam,

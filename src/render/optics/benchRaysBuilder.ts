@@ -13,14 +13,24 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
+  Plane,
   SphereGeometry,
   Vector2,
   Vector3,
 } from 'three';
-import { BENCH_MIN_X_CM, SCREEN_SIZE_CM } from '../../domain/optics/presets';
+import { BENCH_MIN_X_CM, ONE_OCCLUDER_SPEC, SCREEN_SIZE_CM } from '../../domain/optics/presets';
+import {
+  buildEnvelopeSegmentsForRays,
+  computeExtendedDiskPassingPolygons,
+  type BeamEnvelopeSegment,
+} from '../../domain/optics/extendedBeamEnvelope';
 import type { OcclusionClippedRay } from '../../domain/optics/principalRayOcclusion';
-import type { PrincipalRay3D } from '../../domain/optics/thinLens3d';
+import type { PointSourceFanRay3D, PrincipalRay3D } from '../../domain/optics/thinLens3d';
 import { createRayBatchBuilder, HALF_CARD_HEIGHT_CM } from './sharedOpticsPrimitives';
+
+/** Top surface of the opaque chrome optical bench rail (y = -9.95 cm): rays & cones must never penetrate below it. */
+const BENCH_TOP_CLIP_Y = -9.95;
+const BENCH_TOP_CLIP_PLANES = [new Plane(new Vector3(0, 1, 0), -BENCH_TOP_CLIP_Y)];
 
 const RAY_COLORS: Record<PrincipalRay3D['kind'], number> = {
   parallel: 0xffe600,
@@ -35,7 +45,36 @@ export interface BenchRaysController {
     isFrosted: boolean,
     visible: boolean,
     screenOffsetYCm?: number,
+    reverseRays?: boolean,
   ) => void;
+  updatePointSourceRays: (params: {
+    rays: readonly PointSourceFanRay3D[];
+    objectDistanceCm: number;
+    sourceYCm: number;
+    focalLengthCm: number;
+    lensOffsetYCm: number;
+    screenXCm: number;
+    screenOffsetYCm: number;
+    occluderMode: number;
+    occluderXCm: number;
+    occluderOffsetYCm: number;
+    visible: boolean;
+    reverseRays?: boolean;
+  }) => void;
+  updateExtendedDiskBoundaryRays: (params: {
+    objectDistanceCm: number;
+    sourceYCm: number;
+    sourceRadiusCm: number;
+    lensRadiusCm: number;
+    lensOffsetYCm: number;
+    focalLengthCm: number;
+    screenXCm: number;
+    occluderMode: number;
+    occluderXCm: number;
+    occluderOffsetYCm: number;
+    visible: boolean;
+    reverseRays?: boolean;
+  }) => void;
   updateOccluderEdgeRays: (params: {
     objectDistanceCm: number;
     srcMinYCm: number;
@@ -66,6 +105,9 @@ export interface BenchRaysController {
     focalLengthCm: number,
     screenXCm: number,
     visible: boolean,
+    occluderMode?: number,
+    occluderXCm?: number,
+    occluderOffsetYCm?: number,
   ) => void;
   updateLightCone: (
     objectDistanceCm: number,
@@ -78,6 +120,7 @@ export interface BenchRaysController {
     occluderMode?: number,
     occluderXCm?: number,
     occluderOffsetYCm?: number,
+    sourceRadiusCm?: number,
   ) => void;
   updateOcclusionBlindZone: (params: {
     occluderMode: number;
@@ -105,12 +148,24 @@ export function createBenchRaysController(
   const addDashedLine = (a: Vector3, b: Vector3, colorHex: number) =>
     raysBatch.addDashed(a, b, colorHex, { dashSize: 1.0, gapSize: 0.6, opacity: 0.86 });
 
+  /** Stops any downward ray/guide cleanly on top of the opaque chrome optical bench rail (y = BENCH_TOP_CLIP_Y). */
+  const clipEndAboveBench = (start: Vector3, end: Vector3): Vector3 => {
+    if (end.y < BENCH_TOP_CLIP_Y && start.y > BENCH_TOP_CLIP_Y) {
+      const t = (BENCH_TOP_CLIP_Y - start.y) / (end.y - start.y);
+      if (t > 0 && t < 1) {
+        return new Vector3(start.x + t * (end.x - start.x), BENCH_TOP_CLIP_Y, start.z + t * (end.z - start.z));
+      }
+    }
+    return end;
+  };
+
   const updatePrincipalRays = (
     rays: readonly OcclusionClippedRay[],
     screenXCm: number,
     _isFrosted: boolean,
     visible: boolean,
     screenOffsetYCm = 0,
+    reverseRays = false,
   ) => {
     raysBatch.clear();
     raysGroup.visible = visible;
@@ -124,7 +179,11 @@ export function createBenchRaysController(
       if (ray.refracted === null) {
         // An occluder absorbed this ray at or before the lens plane: only the incident segment exists.
         addRayTube(p0, pHit, hex, 0.135);
-        raysBatch.addArrowCone(p0, pHit, hex, { t: 0.52, radius: 0.34, length: 0.92 });
+        if (reverseRays) {
+          raysBatch.addArrowCone(pHit, p0, hex, { t: 0.48, radius: 0.36, length: 0.96 });
+        } else {
+          raysBatch.addArrowCone(p0, pHit, hex, { t: 0.52, radius: 0.34, length: 0.92 });
+        }
         continue;
       }
 
@@ -138,21 +197,297 @@ export function createBenchRaysController(
           pEnd = new Vector3(screenXCm, yAtScreen, 0);
         }
       }
+      pEnd = clipEndAboveBench(pHit, pEnd);
 
       addRayTube(p0, pHit, hex, 0.135);
-      raysBatch.addArrowCone(p0, pHit, hex, { t: 0.52, radius: 0.34, length: 0.92 });
       addRayTube(pHit, pEnd, hex, 0.135);
-      raysBatch.addArrowCone(pHit, pEnd, hex, { t: 0.48, radius: 0.34, length: 0.92 });
+      if (reverseRays) {
+        raysBatch.addArrowCone(pEnd, pHit, hex, { t: 0.52, radius: 0.38, length: 1.0 });
+        raysBatch.addArrowCone(pHit, p0, hex, { t: 0.48, radius: 0.38, length: 1.0 });
+      } else {
+        raysBatch.addArrowCone(p0, pHit, hex, { t: 0.52, radius: 0.34, length: 0.92 });
+        raysBatch.addArrowCone(pHit, pEnd, hex, { t: 0.48, radius: 0.34, length: 0.92 });
+      }
 
       if (ray.virtualExtension) {
         const v0 = new Vector3(ray.virtualExtension[0].x, ray.virtualExtension[0].y, 0);
-        const v1 = new Vector3(ray.virtualExtension[1].x, ray.virtualExtension[1].y, 0);
+        const v1 = clipEndAboveBench(v0, new Vector3(ray.virtualExtension[1].x, ray.virtualExtension[1].y, 0));
         addDashedLine(v0, v1, hex);
       }
       if (ray.focalGuideExtension) {
         const g0 = new Vector3(ray.focalGuideExtension[0].x, ray.focalGuideExtension[0].y, 0);
-        const g1 = new Vector3(ray.focalGuideExtension[1].x, ray.focalGuideExtension[1].y, 0);
+        const g1 = clipEndAboveBench(g0, new Vector3(ray.focalGuideExtension[1].x, ray.focalGuideExtension[1].y, 0));
         addDashedLine(g0, g1, hex);
+      }
+    }
+  };
+
+  const updatePointSourceRays = (params: {
+    rays: readonly PointSourceFanRay3D[];
+    objectDistanceCm: number;
+    sourceYCm: number;
+    focalLengthCm: number;
+    lensOffsetYCm: number;
+    screenXCm: number;
+    screenOffsetYCm: number;
+    occluderMode: number;
+    occluderXCm: number;
+    occluderOffsetYCm: number;
+    visible: boolean;
+    reverseRays?: boolean;
+  }) => {
+    raysBatch.clear();
+    raysGroup.visible = params.visible;
+    if (!params.visible) return;
+
+    const {
+      rays,
+      objectDistanceCm: u,
+      sourceYCm,
+      focalLengthCm: f,
+      lensOffsetYCm,
+      screenXCm,
+      screenOffsetYCm,
+      occluderMode,
+      occluderXCm,
+      occluderOffsetYCm,
+      reverseRays = false,
+    } = params;
+
+    const hitsOcc = (yAtOcc: number) => {
+      if (occluderMode === 1) {
+        const yCut = lensOffsetYCm + occluderOffsetYCm;
+        return yAtOcc >= yCut && yAtOcc <= yCut + HALF_CARD_HEIGHT_CM;
+      }
+      if (occluderMode === 2) {
+        const yLocal = yAtOcc - occluderOffsetYCm;
+        if (Math.abs(yLocal) > ONE_OCCLUDER_SPEC.holeRadiusCm && Math.abs(yLocal) <= ONE_OCCLUDER_SPEC.plateHalfHeightCm) {
+          return true;
+        }
+        if (yLocal >= ONE_OCCLUDER_SPEC.stemBottomYCm && yLocal <= ONE_OCCLUDER_SPEC.stemTopYCm) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const occOnLeftOrLens = occluderMode !== 0 && occluderXCm > -u + 0.05 && occluderXCm <= 0.05;
+    const occOnRight = occluderMode !== 0 && occluderXCm > 0.05 && occluderXCm < screenXCm - 0.05;
+    let passingCount = 0;
+
+    for (const ray of rays) {
+      const absFrac = Math.abs(ray.apertureFrac);
+      const hex = absFrac < 1e-3 ? 0xfbbf24 : absFrac >= 0.75 ? 0xff3b30 : 0xff8a2b;
+      const p0 = new Vector3(ray.incident[0].x, ray.incident[0].y, ray.incident[0].z);
+      const pHit = new Vector3(ray.incident[1].x, ray.incident[1].y, ray.incident[1].z);
+
+      if (occOnLeftOrLens) {
+        const tOcc = (occluderXCm - p0.x) / Math.max(1e-5, pHit.x - p0.x);
+        const yAtOcc = p0.y + tOcc * (pHit.y - p0.y);
+        if (hitsOcc(yAtOcc)) {
+          const pStop = new Vector3(occluderXCm, yAtOcc, 0);
+          addRayTube(p0, pStop, hex, 0.125);
+          if (p0.distanceTo(pStop) > 2.2) {
+            if (reverseRays) {
+              raysBatch.addArrowCone(pStop, p0, hex, { t: 0.48, radius: 0.34, length: 0.90 });
+            } else {
+              raysBatch.addArrowCone(p0, pStop, hex, { t: 0.52, radius: 0.30, length: 0.84 });
+            }
+          }
+          continue;
+        }
+      }
+
+      passingCount++;
+      addRayTube(p0, pHit, hex, 0.125);
+      if (p0.distanceTo(pHit) > 2.2) {
+        if (reverseRays) {
+          raysBatch.addArrowCone(pHit, p0, hex, { t: 0.48, radius: 0.34, length: 0.90 });
+        } else {
+          raysBatch.addArrowCone(p0, pHit, hex, { t: 0.52, radius: 0.30, length: 0.84 });
+        }
+      }
+
+      let pEnd = new Vector3(ray.refracted[1].x, ray.refracted[1].y, ray.refracted[1].z);
+      if (pEnd.x > screenXCm && pEnd.x > pHit.x + 1e-5) {
+        const t = (screenXCm - pHit.x) / (pEnd.x - pHit.x);
+        const yAtScreen = pHit.y + t * (pEnd.y - pHit.y);
+        if (Math.abs(yAtScreen - screenOffsetYCm) <= SCREEN_SIZE_CM * 0.52) {
+          pEnd = new Vector3(screenXCm, yAtScreen, 0);
+        }
+      }
+
+      if (occOnRight && pEnd.x > occluderXCm) {
+        const tOcc = (occluderXCm - pHit.x) / Math.max(1e-5, pEnd.x - pHit.x);
+        const yAtOcc = pHit.y + tOcc * (pEnd.y - pHit.y);
+        if (hitsOcc(yAtOcc)) {
+          pEnd = new Vector3(occluderXCm, yAtOcc, 0);
+        }
+      }
+
+      if (pEnd.y < BENCH_TOP_CLIP_Y && pHit.y > BENCH_TOP_CLIP_Y) {
+        const tFloor = (BENCH_TOP_CLIP_Y - pHit.y) / (pEnd.y - pHit.y);
+        if (tFloor > 0 && tFloor < 1) {
+          pEnd = new Vector3(pHit.x + tFloor * (pEnd.x - pHit.x), BENCH_TOP_CLIP_Y, 0);
+        }
+      }
+
+      addRayTube(pHit, pEnd, hex, 0.125);
+      if (pHit.distanceTo(pEnd) > 2.5) {
+        if (reverseRays) {
+          raysBatch.addArrowCone(pEnd, pHit, hex, { t: 0.55, radius: 0.34, length: 0.90 });
+        } else {
+          raysBatch.addArrowCone(pHit, pEnd, hex, { t: 0.45, radius: 0.30, length: 0.84 });
+        }
+      }
+
+      if (ray.unrefractedForwardGuide) {
+        const g0 = new Vector3(ray.unrefractedForwardGuide[0].x, ray.unrefractedForwardGuide[0].y, 0);
+        const g1Raw = new Vector3(ray.unrefractedForwardGuide[1].x, ray.unrefractedForwardGuide[1].y, 0);
+        let gEnd =
+          g1Raw.x > screenXCm && g1Raw.x > g0.x + 1e-5
+            ? new Vector3(
+                screenXCm,
+                g0.y + ((screenXCm - g0.x) / (g1Raw.x - g0.x)) * (g1Raw.y - g0.y),
+                0,
+              )
+            : g1Raw;
+        if (gEnd.y < BENCH_TOP_CLIP_Y && g0.y > BENCH_TOP_CLIP_Y) {
+          const tFloor = (BENCH_TOP_CLIP_Y - g0.y) / (gEnd.y - g0.y);
+          if (tFloor > 0 && tFloor < 1) {
+            gEnd = new Vector3(g0.x + tFloor * (gEnd.x - g0.x), BENCH_TOP_CLIP_Y, 0);
+          }
+        }
+        raysBatch.addDashed(g0, gEnd, 0x38bdf8, { dashSize: 0.95, gapSize: 0.55, opacity: 0.92 });
+      }
+    }
+
+    // Highlight real convergence point when u > f and at least 2 rays pass through the lens
+    if (passingCount >= 2 && u > f + 1e-4) {
+      const v = (u * f) / (u - f);
+      if (v > 0.5 && v <= screenXCm + 0.1) {
+        const yImg = lensOffsetYCm + (-v / u) * (sourceYCm - lensOffsetYCm);
+        const convDot = new Mesh(
+          new SphereGeometry(0.24, 16, 16),
+          new MeshBasicMaterial({ color: 0xfff3b0, toneMapped: false }),
+        );
+        convDot.position.set(v, yImg, 0);
+        raysGroup.add(convDot);
+      }
+    }
+  };
+
+  const updateExtendedDiskBoundaryRays = (params: {
+    objectDistanceCm: number;
+    sourceYCm: number;
+    sourceRadiusCm: number;
+    lensRadiusCm: number;
+    lensOffsetYCm: number;
+    focalLengthCm: number;
+    screenXCm: number;
+    occluderMode: number;
+    occluderXCm: number;
+    occluderOffsetYCm: number;
+    visible: boolean;
+    reverseRays?: boolean;
+  }) => {
+    raysBatch.clear();
+    raysGroup.visible = params.visible;
+    if (!params.visible) return;
+
+    const {
+      objectDistanceCm,
+      sourceYCm,
+      sourceRadiusCm,
+      lensRadiusCm,
+      lensOffsetYCm,
+      focalLengthCm,
+      screenXCm,
+      occluderMode,
+      occluderXCm,
+      occluderOffsetYCm,
+      reverseRays = false,
+    } = params;
+
+    const safeU = Math.max(0.1, objectDistanceCm);
+    const safeF = Math.max(0.1, focalLengthCm);
+    const rCone = lensRadiusCm * 0.9;
+    const ySrcTop = sourceYCm + sourceRadiusCm;
+    const ySrcBot = sourceYCm - sourceRadiusCm;
+    const yLensTop = lensOffsetYCm + rCone;
+    const yLensBot = lensOffsetYCm - rCone;
+
+    const hitsOcc = (yAtOcc: number) => {
+      if (occluderMode === 1) {
+        const yCut = lensOffsetYCm + occluderOffsetYCm;
+        return yAtOcc >= yCut && yAtOcc <= yCut + HALF_CARD_HEIGHT_CM;
+      }
+      if (occluderMode === 2) {
+        const yLocal = yAtOcc - occluderOffsetYCm;
+        if (Math.abs(yLocal) > ONE_OCCLUDER_SPEC.holeRadiusCm && Math.abs(yLocal) <= ONE_OCCLUDER_SPEC.plateHalfHeightCm) {
+          return true;
+        }
+        if (yLocal >= ONE_OCCLUDER_SPEC.stemBottomYCm && yLocal <= ONE_OCCLUDER_SPEC.stemTopYCm) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const occOnLeftOrLens = occluderMode !== 0 && occluderXCm > -safeU + 0.05 && occluderXCm <= 0.05;
+    const occOnRight = occluderMode !== 0 && occluderXCm > 0.05 && occluderXCm < screenXCm - 0.05;
+
+    const pairs: Array<{ yS: number; yL: number; hex: number }> = [
+      { yS: ySrcTop, yL: yLensTop, hex: 0xffe600 },
+      { yS: ySrcTop, yL: yLensBot, hex: 0xffe600 },
+      { yS: ySrcBot, yL: yLensTop, hex: 0x00e5ff },
+      { yS: ySrcBot, yL: yLensBot, hex: 0x00e5ff },
+    ];
+
+    for (const { yS, yL, hex } of pairs) {
+      const p0 = new Vector3(-safeU, yS, 0);
+      const pHit = new Vector3(0, yL, 0);
+
+      if (occOnLeftOrLens) {
+        const tOcc = (occluderXCm - p0.x) / Math.max(1e-5, pHit.x - p0.x);
+        const yAtOcc = p0.y + tOcc * (pHit.y - p0.y);
+        if (hitsOcc(yAtOcc)) {
+          const pStop = new Vector3(occluderXCm, yAtOcc, 0);
+          addRayTube(p0, pStop, hex, 0.12);
+          if (p0.distanceTo(pStop) > 2.2) {
+            raysBatch.addArrowCone(reverseRays ? pStop : p0, reverseRays ? p0 : pStop, hex, {
+              t: 0.52,
+              radius: 0.30,
+              length: 0.84,
+            });
+          }
+          continue;
+        }
+      }
+
+      addRayTube(p0, pHit, hex, 0.12);
+      raysBatch.addArrowCone(reverseRays ? pHit : p0, reverseRays ? p0 : pHit, hex, {
+        t: 0.52,
+        radius: 0.30,
+        length: 0.84,
+      });
+
+      const mOut = (yL - yS) / safeU - (yL - lensOffsetYCm) / safeF;
+      let endX = screenXCm;
+      if (occOnRight) {
+        const yAtOcc = yL + mOut * occluderXCm;
+        if (hitsOcc(yAtOcc)) {
+          endX = occluderXCm;
+        }
+      }
+      const pEnd = new Vector3(endX, Math.max(-10.25, yL + mOut * endX), 0);
+      addRayTube(pHit, pEnd, hex, 0.12);
+      if (pHit.distanceTo(pEnd) > 2.5) {
+        raysBatch.addArrowCone(reverseRays ? pEnd : pHit, reverseRays ? pHit : pEnd, hex, {
+          t: 0.48,
+          radius: 0.30,
+          length: 0.84,
+        });
       }
     }
   };
@@ -187,37 +522,63 @@ export function createBenchRaysController(
       maxRays,
     } = params;
 
-    const edgeDot = new Mesh(
-      new SphereGeometry(0.22, 14, 14),
-      new MeshBasicMaterial({ color: 0xfacc15 }),
-    );
-    edgeDot.position.set(xOcc, yB, 0);
-    raysGroup.add(edgeDot);
-
+    const safeF = Math.max(0.1, f);
     const dxToSrc = -uSrc - xOcc;
     const dxToLens = 0 - xOcc;
     if (dxToSrc >= -0.05 || dxToLens <= 0.05) return;
 
-    const mSrcMin = (srcMaxYCm - yB) / dxToSrc;
-    const mSrcMax = (srcMinYCm - yB) / dxToSrc;
     const rEff = lensRadiusCm * 0.92;
-    const mLensMin = (lensOffsetYCm - rEff - yB) / dxToLens;
-    const mLensMax = (lensOffsetYCm + rEff - yB) / dxToLens;
+    const evalSlopeRange = (candY: number) => {
+      const mSrcMin = (srcMaxYCm - candY) / dxToSrc;
+      const mSrcMax = (srcMinYCm - candY) / dxToSrc;
+      const mLensMin = (lensOffsetYCm - rEff - candY) / dxToLens;
+      const mLensMax = (lensOffsetYCm + rEff - candY) / dxToLens;
+      const lo = Math.max(mSrcMin, mLensMin);
+      const hi = Math.min(mSrcMax, mLensMax);
+      return { lo, hi, span: hi - lo };
+    };
 
-    const mMin = Math.max(mSrcMin, mLensMin);
-    const mMax = Math.min(mSrcMax, mLensMax);
+    // Prefer the top aperture edge yB; if the source sits lower (e.g., centered F-LED),
+    // fall back to the bottom edge or interior of the "1" aperture so rays always appear.
+    const holeCenterY = yB - 2.02;
+    const holeCandidates = [
+      yB,
+      holeCenterY - 2.02,
+      holeCenterY + 1.5,
+      holeCenterY + 1.0,
+      holeCenterY + 0.5,
+      holeCenterY,
+      holeCenterY - 0.5,
+      holeCenterY - 1.0,
+      holeCenterY - 1.5,
+    ];
+    let activeYB = yB;
+    let range = evalSlopeRange(yB);
+    if (range.span <= 1e-4) {
+      for (const cand of holeCandidates) {
+        const next = evalSlopeRange(cand);
+        if (next.span > 1e-4) {
+          activeYB = cand;
+          range = next;
+          break;
+        }
+      }
+    }
+    const { lo: mMin, hi: mMax } = range;
     if (mMax <= mMin + 1e-4) return;
 
+    // Uniform orange color for all grazing-edge rays from equivalent point B (prevents color flickering)
+    const EDGE_RAY_HEX = 0xf97316;
     const chosen: Array<{ m: number; hex: number }> = [];
-    const tryAdd = (m: number, hex: number) => {
+    const tryAdd = (m: number) => {
       if (m >= mMin && m <= mMax && chosen.every((c) => Math.abs(c.m - m) > 0.02)) {
-        chosen.push({ m, hex });
+        chosen.push({ m, hex: EDGE_RAY_HEX });
       }
     };
-    tryAdd(0, 0xfbbf24);
-    tryAdd((lensOffsetYCm - yB) / dxToLens, 0x2dd4bf);
-    if (Math.abs(-f - xOcc) > 0.25) {
-      tryAdd((lensOffsetYCm - yB) / (-f - xOcc), 0xfb7185);
+    tryAdd(0);
+    tryAdd((lensOffsetYCm - activeYB) / dxToLens);
+    if (Math.abs(-safeF - xOcc) > 0.25) {
+      tryAdd((lensOffsetYCm - activeYB) / (-safeF - xOcc));
     }
 
     const targetCount = Math.min(3, Math.max(2, maxRays));
@@ -225,18 +586,26 @@ export function createBenchRaysController(
     for (const frac of fallbackFracs) {
       if (chosen.length >= targetCount) break;
       const mFallback = mMin + frac * (mMax - mMin);
-      tryAdd(mFallback, 0xf97316);
+      tryAdd(mFallback);
     }
+    if (chosen.length === 0) return;
+
+    const edgeDot = new Mesh(
+      new SphereGeometry(0.22, 14, 14),
+      new MeshBasicMaterial({ color: 0xfacc15 }),
+    );
+    edgeDot.position.set(xOcc, activeYB, 0);
+    raysGroup.add(edgeDot);
 
     for (const { m, hex } of chosen.slice(0, targetCount)) {
-      const ySrc = yB + m * dxToSrc;
-      const yLens = yB + m * dxToLens;
-      const mOut = m - (yLens - lensOffsetYCm) / f;
+      const ySrc = activeYB + m * dxToSrc;
+      const yLens = activeYB + m * dxToLens;
+      const mOut = m - (yLens - lensOffsetYCm) / safeF;
       const pSrc = new Vector3(-uSrc, ySrc, 0);
-      const pEdge = new Vector3(xOcc, yB, 0);
+      const pEdge = new Vector3(xOcc, activeYB, 0);
       const pLens = new Vector3(0, yLens, 0);
       const yAtScreen = yLens + mOut * screenXCm;
-      const pScreen = new Vector3(screenXCm, yAtScreen, 0);
+      const pScreen = clipEndAboveBench(pLens, new Vector3(screenXCm, yAtScreen, 0));
 
       addRayTube(pSrc, pEdge, hex, 0.045);
       addRayTube(pEdge, pLens, hex, 0.068);
@@ -279,7 +648,10 @@ export function createBenchRaysController(
     const rayHex = 0xfde047;
 
     const hitsOcc = (yAtOcc: number) => {
-      if (occluderMode === 1) return yAtOcc - lensOffsetYCm >= occluderOffsetYCm;
+      if (occluderMode === 1) {
+        const yCut = lensOffsetYCm + occluderOffsetYCm;
+        return yAtOcc >= yCut && yAtOcc <= yCut + HALF_CARD_HEIGHT_CM;
+      }
       if (occluderMode === 2) {
         const yLocal = yAtOcc - occluderOffsetYCm;
         if (Math.abs(yLocal) > 2.65 && Math.abs(yLocal) <= 4.6) return true;
@@ -314,12 +686,12 @@ export function createBenchRaysController(
       if (occluderMode !== 0 && occluderXCm > 0.01 && occluderXCm < screenFrontX - 0.01) {
         const yAtOcc = yIn + slopeOut * occluderXCm;
         if (hitsOcc(yAtOcc)) {
-          addRayTube(pLens, new Vector3(occluderXCm, yAtOcc, 0), rayHex, 0.062);
+          addRayTube(pLens, clipEndAboveBench(pLens, new Vector3(occluderXCm, yAtOcc, 0)), rayHex, 0.062);
           return;
         }
       }
 
-      addRayTube(pLens, new Vector3(screenFrontX, yAtScreen, 0), rayHex, 0.062);
+      addRayTube(pLens, clipEndAboveBench(pLens, new Vector3(screenFrontX, yAtScreen, 0)), rayHex, 0.062);
     };
 
     for (const dy of offsets) {
@@ -332,20 +704,181 @@ export function createBenchRaysController(
     }
   };
 
+  const addPlanarBeamQuad = (
+    xA: number,
+    yATop: number,
+    yABot: number,
+    xB: number,
+    yBTop: number,
+    yBBot: number,
+    hex: number,
+    opacity: number,
+    zOff = 0,
+  ) => {
+    const positions = new Float32Array([
+      xA, yABot, zOff,
+      xA, yATop, zOff,
+      xB, yBTop, zOff,
+      xB, yBBot, zOff,
+    ]);
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const mat = new MeshBasicMaterial({
+      color: hex,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      side: DoubleSide,
+      blending: AdditiveBlending,
+      toneMapped: false,
+      clippingPlanes: BENCH_TOP_CLIP_PLANES,
+    });
+    coneGroup.add(new Mesh(geo, mat));
+  };
+
+  /** Splits base interval [lo, hi] by subtracting blocked intervals, returning sorted passing & clipped blocked intervals. */
+  const splitIntervalByBlockers = (
+    lo: number,
+    hi: number,
+    blockers: ReadonlyArray<readonly [number, number]>,
+  ): { passing: Array<[number, number]>; blocked: Array<[number, number]> } => {
+    const clippedBlockers: Array<[number, number]> = [];
+    for (const [bLo, bHi] of blockers) {
+      const a = Math.max(lo, Math.min(bLo, bHi));
+      const b = Math.min(hi, Math.max(bLo, bHi));
+      if (b > a + 0.02) clippedBlockers.push([a, b]);
+    }
+    clippedBlockers.sort((a, b) => a[0] - b[0]);
+    const merged: Array<[number, number]> = [];
+    for (const seg of clippedBlockers) {
+      const last = merged[merged.length - 1];
+      if (last && seg[0] <= last[1] + 1e-3) {
+        last[1] = Math.max(last[1], seg[1]);
+      } else {
+        merged.push([seg[0], seg[1]]);
+      }
+    }
+    const passing: Array<[number, number]> = [];
+    let cursor = lo;
+    for (const [bLo, bHi] of merged) {
+      if (bLo > cursor + 0.02) passing.push([cursor, bLo]);
+      cursor = Math.max(cursor, bHi);
+    }
+    if (hi > cursor + 0.02) passing.push([cursor, hi]);
+    return { passing, blocked: merged };
+  };
+
   const updateCollimatedBeam = (
     lensRadiusCm: number,
     lensOffsetYCm: number,
     focalLengthCm: number,
     screenXCm: number,
     visible: boolean,
+    occluderMode = 0,
+    occluderXCm = 0,
+    occluderOffsetYCm = 0,
   ) => {
     coneBatch.clear();
     coneGroup.visible = visible;
     if (!visible) return;
 
+    const safeF = Math.max(0.1, focalLengthCm);
     const rCone = lensRadiusCm * 0.9;
     const xStart = BENCH_MIN_X_CM - 14;
     const screenFrontX = screenXCm - 0.08;
+
+    const occBlockedYIntervals = (): Array<[number, number]> => {
+      if (occluderMode === 1) {
+        const yCut = lensOffsetYCm + occluderOffsetYCm;
+        return [[yCut, yCut + HALF_CARD_HEIGHT_CM]];
+      }
+      if (occluderMode === 2) {
+        const holeR = ONE_OCCLUDER_SPEC.holeRadiusCm;
+        const plateH = ONE_OCCLUDER_SPEC.plateHalfHeightCm;
+        return [
+          [occluderOffsetYCm - plateH, occluderOffsetYCm - holeR],
+          [occluderOffsetYCm + holeR, occluderOffsetYCm + plateH],
+        ];
+      }
+      return [];
+    };
+
+    const rawOccBlockers = occBlockedYIntervals();
+    const hasActiveOccluder =
+      rawOccBlockers.length > 0 && occluderXCm > xStart + 0.1 && occluderXCm < screenFrontX - 0.1;
+
+    if (hasActiveOccluder) {
+      const yLensMin = lensOffsetYCm - rCone;
+      const yLensMax = lensOffsetYCm + rCone;
+
+      const drawRefractedCollimatedBand = (yLo: number, yHi: number, endX: number, hex: number, opacity: number) => {
+        if (endX <= 0.02 || yHi <= yLo + 0.02) return;
+        const mTop = (lensOffsetYCm - yHi) / safeF;
+        const mBot = (lensOffsetYCm - yLo) / safeF;
+        if (endX > safeF + 0.1) {
+          addPlanarBeamQuad(0, yHi, yLo, safeF, lensOffsetYCm + 0.04, lensOffsetYCm - 0.04, hex, opacity, 0.01);
+          addPlanarBeamQuad(
+            safeF,
+            lensOffsetYCm + 0.04,
+            lensOffsetYCm - 0.04,
+            endX,
+            yLo + mBot * endX,
+            yHi + mTop * endX,
+            hex,
+            opacity * 0.85,
+            0.01,
+          );
+        } else {
+          addPlanarBeamQuad(0, yHi, yLo, endX, yHi + mTop * endX, yLo + mBot * endX, hex, opacity, 0.01);
+        }
+      };
+
+      if (occluderXCm <= 0.05) {
+        // Occluder on left of (or at) lens plane: truncate blocked collimated bands at occluderXCm
+        const stopX = Math.min(0, occluderXCm);
+        const { passing, blocked } = splitIntervalByBlockers(yLensMin, yLensMax, rawOccBlockers);
+        for (const [yLo, yHi] of blocked) {
+          if (stopX > xStart + 0.05) {
+            addPlanarBeamQuad(xStart, yHi, yLo, stopX, yHi, yLo, 0xfb923c, 0.16, 0.01);
+          }
+        }
+        for (const [yLo, yHi] of passing) {
+          addPlanarBeamQuad(xStart, yHi, yLo, 0, yHi, yLo, 0xfef3c7, 0.21, 0.01);
+          drawRefractedCollimatedBand(yLo, yHi, screenFrontX, 0xfef3c7, 0.22);
+        }
+      } else {
+        // Occluder on right of lens plane (0.05 < occluderXCm < screenFrontX)
+        addPlanarBeamQuad(xStart, yLensMax, yLensMin, 0, yLensMax, yLensMin, 0xfef3c7, 0.18, 0.01);
+        const k = 1 - occluderXCm / safeF;
+        if (Math.abs(k) < 1e-4) {
+          // Occluder sits right on the focal plane x = safeF
+          const focusBlocked = rawOccBlockers.some(([bLo, bHi]) => lensOffsetYCm >= bLo && lensOffsetYCm <= bHi);
+          drawRefractedCollimatedBand(
+            yLensMin,
+            yLensMax,
+            focusBlocked ? occluderXCm : screenFrontX,
+            focusBlocked ? 0xfb923c : 0xfef3c7,
+            0.2,
+          );
+        } else {
+          const lensSpaceBlockers: Array<[number, number]> = rawOccBlockers.map(([bLo, bHi]) => {
+            const yA = lensOffsetYCm + (bLo - lensOffsetYCm) / k;
+            const yB = lensOffsetYCm + (bHi - lensOffsetYCm) / k;
+            return [Math.min(yA, yB), Math.max(yA, yB)];
+          });
+          const { passing, blocked } = splitIntervalByBlockers(yLensMin, yLensMax, lensSpaceBlockers);
+          for (const [yLo, yHi] of blocked) {
+            drawRefractedCollimatedBand(yLo, yHi, occluderXCm, 0xfb923c, 0.16);
+          }
+          for (const [yLo, yHi] of passing) {
+            drawRefractedCollimatedBand(yLo, yHi, screenFrontX, 0xfef3c7, 0.22);
+          }
+        }
+      }
+      return;
+    }
+
     const segs = 28;
     const buildBeamSlice = (xA: number, rA: number, xB: number, rB: number, opacity: number) => {
       const positions: number[] = [];
@@ -365,25 +898,27 @@ export function createBenchRaysController(
       geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
       geo.setIndex(indices);
       const mat = new MeshBasicMaterial({
-        color: 0xfef3c7,
+        color: 0xfff3d6,
         transparent: true,
         opacity,
         depthWrite: false,
         side: DoubleSide,
         blending: AdditiveBlending,
+        toneMapped: false,
+        clippingPlanes: BENCH_TOP_CLIP_PLANES,
       });
       coneGroup.add(new Mesh(geo, mat));
     };
 
-    buildBeamSlice(xStart, rCone, 0, rCone, 0.075);
+    buildBeamSlice(xStart, rCone, 0, rCone, 0.16);
 
-    if (screenFrontX > focalLengthCm + 0.1) {
-      buildBeamSlice(0, rCone, focalLengthCm, 0.08, 0.09);
-      const rAtScreen = rCone * ((screenFrontX - focalLengthCm) / focalLengthCm);
-      buildBeamSlice(focalLengthCm, 0.08, screenFrontX, rAtScreen, 0.06);
+    if (screenFrontX > safeF + 0.1) {
+      buildBeamSlice(0, rCone, safeF, 0.08, 0.19);
+      const rAtScreen = rCone * ((screenFrontX - safeF) / safeF);
+      buildBeamSlice(safeF, 0.08, screenFrontX, rAtScreen, 0.14);
     } else {
-      const rAtScreen = Math.max(0.08, rCone * (1 - screenFrontX / focalLengthCm));
-      buildBeamSlice(0, rCone, screenFrontX, rAtScreen, 0.085);
+      const rAtScreen = Math.max(0.08, rCone * (1 - screenFrontX / safeF));
+      buildBeamSlice(0, rCone, screenFrontX, rAtScreen, 0.17);
     }
   };
 
@@ -398,11 +933,14 @@ export function createBenchRaysController(
     occluderMode = 0,
     occluderXCm = 0,
     occluderOffsetYCm = 0,
+    sourceRadiusCm = 0,
   ) => {
     coneBatch.clear();
     coneGroup.visible = visible;
     if (!visible) return;
 
+    const safeF = Math.max(0.1, focalLengthCm);
+    const safeU = Math.max(0.1, objectDistanceCm);
     const rCone = lensRadiusCm * 0.9;
     const segs = 28;
     const buildConeSlice = (
@@ -414,14 +952,17 @@ export function createBenchRaysController(
       rB: number,
       opacity: number,
     ) => {
+      // Keep the volumetric cone above the optical bench rail (BENCH_RAIL_TOP_Y = -10.5) so wide
+      // extended-source beams never pierce through the rail and ruler.
+      const minBeamY = -10.25;
       const positions: number[] = [];
       const indices: number[] = [];
       for (let i = 0; i <= segs; i++) {
         const ang = (i / segs) * Math.PI * 2;
         const cy = Math.cos(ang);
         const sz = Math.sin(ang);
-        positions.push(xA, cA.x + rA * cy, cA.y + rA * sz);
-        positions.push(xB, cB.x + rB * cy, cB.y + rB * sz);
+        positions.push(xA, Math.max(minBeamY, cA.x + rA * cy), cA.y + rA * sz);
+        positions.push(xB, Math.max(minBeamY, cB.x + rB * cy), cB.y + rB * sz);
       }
       for (let i = 0; i < segs; i++) {
         const i0 = i * 2;
@@ -431,112 +972,418 @@ export function createBenchRaysController(
       geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
       geo.setIndex(indices);
       const mat = new MeshBasicMaterial({
-        color: 0xffedd5,
-        transparent: true,
-        opacity: opacity * 0.56,
-        depthWrite: false,
-        side: DoubleSide,
-        blending: AdditiveBlending,
-      });
-      coneGroup.add(new Mesh(geo, mat));
-    };
-
-    const buildPlanarBeamQuad = (
-      xA: number,
-      yATop: number,
-      yABot: number,
-      xB: number,
-      yBTop: number,
-      yBBot: number,
-      hex: number,
-      opacity: number,
-      zOff = 0,
-    ) => {
-      const positions = new Float32Array([
-        xA, yABot, zOff,
-        xA, yATop, zOff,
-        xB, yBTop, zOff,
-        xB, yBBot, zOff,
-      ]);
-      const geo = new BufferGeometry();
-      geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
-      geo.setIndex([0, 1, 2, 0, 2, 3]);
-      const mat = new MeshBasicMaterial({
-        color: hex,
+        color: 0xfff3d6,
         transparent: true,
         opacity,
         depthWrite: false,
         side: DoubleSide,
         blending: AdditiveBlending,
+        toneMapped: false,
+        clippingPlanes: BENCH_TOP_CLIP_PLANES,
       });
       coneGroup.add(new Mesh(geo, mat));
     };
 
-    if (occluderMode === 1 && occluderXCm <= 0.05 && occluderXCm > -objectDistanceCm + 0.2) {
-      const yCut = lensOffsetYCm + occluderOffsetYCm;
-      const yLensMin = lensOffsetYCm - rCone;
-      const yLensMax = lensOffsetYCm + rCone;
-      const fracOcc = (occluderXCm + objectDistanceCm) / Math.max(0.1, objectDistanceCm);
-      const yLensPassMax = Math.min(yLensMax, objectTipYCm + (yCut - objectTipYCm) / Math.max(0.02, fracOcc));
+    // Extended circular luminous surface (e.g. uniform backlight disk):
+    // Cover the entire luminous face on the left and the exact convex-polygon ray envelope
+    // across occluderMode 0 (clear), 1 (half-card), and 2 ("1"-shaped window).
+    if (sourceRadiusCm > 0.05) {
+      const ySrcTop = objectTipYCm + sourceRadiusCm;
+      const ySrcBot = objectTipYCm - sourceRadiusCm;
+      const yLensTop = lensOffsetYCm + rCone;
+      const yLensBot = lensOffsetYCm - rCone;
+      const minBeamY = -10.25;
 
-      const yBlockedLensMin = Math.max(yLensMin, yLensPassMax);
-      if (yLensMax > yBlockedLensMin + 0.02) {
-        const yOccTop = objectTipYCm + fracOcc * (yLensMax - objectTipYCm);
-        const yOccBot = objectTipYCm + fracOcc * (yBlockedLensMin - objectTipYCm);
-        buildPlanarBeamQuad(-objectDistanceCm, objectTipYCm + 0.04, objectTipYCm - 0.04, occluderXCm, yOccTop, yOccBot, 0xfb923c, 0.14, 0.01);
-      }
-
-      if (yLensPassMax > yLensMin + 0.02) {
-        buildPlanarBeamQuad(-objectDistanceCm, objectTipYCm + 0.04, objectTipYCm - 0.04, 0, yLensPassMax, yLensMin, 0xffedd5, 0.16, 0.01);
-
-        const mOutTop = (yLensPassMax - objectTipYCm) / objectDistanceCm - (yLensPassMax - lensOffsetYCm) / focalLengthCm;
-        const mOutBot = (yLensMin - objectTipYCm) / objectDistanceCm - (yLensMin - lensOffsetYCm) / focalLengthCm;
-        const yRightTop = (x: number) => yLensPassMax + mOutTop * x;
-        const yRightBot = (x: number) => yLensMin + mOutBot * x;
-
-        const diff = objectDistanceCm - focalLengthCm;
-        if (diff > 1e-4) {
-          const v = (objectDistanceCm * focalLengthCm) / diff;
-          if (v > 0.5 && v < screenXCm - 0.1) {
-            const yFocus = yRightTop(v);
-            buildPlanarBeamQuad(0, yLensPassMax, yLensMin, v, yFocus + 0.04, yFocus - 0.04, 0xffedd5, 0.18, 0.01);
-            buildPlanarBeamQuad(v, yFocus + 0.04, yFocus - 0.04, screenXCm, yRightBot(screenXCm), yRightTop(screenXCm), 0xffedd5, 0.11, 0.01);
-            return;
+      const renderSegments = (segs: readonly BeamEnvelopeSegment[], asPlanar: boolean, opacity: number) => {
+        for (const s of segs) {
+          if (asPlanar) {
+            addPlanarBeamQuad(
+              s.xA,
+              Math.max(minBeamY, s.yMaxA),
+              Math.max(minBeamY, s.yMinA),
+              s.xB,
+              Math.max(minBeamY, s.yMaxB),
+              Math.max(minBeamY, s.yMinB),
+              0xffedd5,
+              opacity,
+              0.01,
+            );
+          } else {
+            buildConeSlice(
+              s.xA,
+              new Vector2(0.5 * (s.yMinA + s.yMaxA), 0),
+              Math.max(0.04, 0.5 * (s.yMaxA - s.yMinA)),
+              s.xB,
+              new Vector2(0.5 * (s.yMinB + s.yMaxB), 0),
+              Math.max(0.04, 0.5 * (s.yMaxB - s.yMinB)),
+              opacity,
+            );
           }
         }
-        buildPlanarBeamQuad(0, yLensPassMax, yLensMin, screenXCm, yRightTop(screenXCm), yRightBot(screenXCm), 0xffedd5, 0.15, 0.01);
+      };
+
+      const passingPolys = computeExtendedDiskPassingPolygons({
+        objectDistanceCm: safeU,
+        sourceYCm: objectTipYCm,
+        sourceRadiusCm,
+        lensRadiusCm,
+        lensOffsetYCm,
+        focalLengthCm: safeF,
+        screenXCm,
+        occluderMode,
+        occluderXCm,
+        occluderOffsetYCm,
+        halfCardHeightCm: HALF_CARD_HEIGHT_CM,
+      });
+
+      const occActiveLeft = occluderMode !== 0 && occluderXCm > -safeU + 0.1 && occluderXCm <= 0.05;
+      const occActiveRight = occluderMode !== 0 && occluderXCm > 0.05 && occluderXCm < screenXCm - 0.1;
+
+      if (occluderMode === 1 && occActiveLeft) {
+        if (occluderXCm < -0.05) {
+          const t = Math.max(0.02, (occluderXCm + safeU) / safeU);
+          const yOccTop = ySrcTop + t * (yLensTop - ySrcTop);
+          const yOccBot = ySrcBot + t * (yLensBot - ySrcBot);
+          const yCut = lensOffsetYCm + occluderOffsetYCm;
+          const yCardTop = yCut + HALF_CARD_HEIGHT_CM;
+          if (yOccTop > yCut + 0.05) {
+            addPlanarBeamQuad(
+              -safeU,
+              ySrcTop,
+              ySrcBot,
+              occluderXCm,
+              Math.min(yOccTop, yCardTop),
+              Math.max(yOccBot, yCut),
+              0xfb923c,
+              0.14,
+              0.01,
+            );
+          }
+          for (const poly of passingPolys) {
+            let ySMin = Number.POSITIVE_INFINITY;
+            let ySMax = Number.NEGATIVE_INFINITY;
+            let yOMin = Number.POSITIVE_INFINITY;
+            let yOMax = Number.NEGATIVE_INFINITY;
+            let yLMin = Number.POSITIVE_INFINITY;
+            let yLMax = Number.NEGATIVE_INFINITY;
+            for (const r of poly) {
+              if (r.yS < ySMin) ySMin = r.yS;
+              if (r.yS > ySMax) ySMax = r.yS;
+              const yO = r.yS + t * (r.yL - r.yS);
+              if (yO < yOMin) yOMin = yO;
+              if (yO > yOMax) yOMax = yO;
+              if (r.yL < yLMin) yLMin = r.yL;
+              if (r.yL > yLMax) yLMax = r.yL;
+            }
+            addPlanarBeamQuad(-safeU, ySMax, ySMin, occluderXCm, yOMax, yOMin, 0xffedd5, 0.16, 0.01);
+            addPlanarBeamQuad(occluderXCm, yOMax, yOMin, 0, yLMax, yLMin, 0xffedd5, 0.18, 0.01);
+          }
+        } else {
+          addPlanarBeamQuad(-safeU, ySrcTop, ySrcBot, 0, yLensTop, yLensBot, 0xffedd5, 0.16, 0.01);
+        }
+        for (const poly of passingPolys) {
+          renderSegments(buildEnvelopeSegmentsForRays(0, screenXCm, poly), true, 0.18);
+        }
+        return;
+      }
+
+      if (occluderMode === 2 && occActiveLeft && occluderXCm < -0.05) {
+        const holeR = ONE_OCCLUDER_SPEC.holeRadiusCm;
+        buildConeSlice(
+          -safeU,
+          new Vector2(objectTipYCm, 0),
+          sourceRadiusCm,
+          occluderXCm,
+          new Vector2(occluderOffsetYCm, 0),
+          holeR,
+          0.14,
+        );
+        for (const poly of passingPolys) {
+          let yLMin = Number.POSITIVE_INFINITY;
+          let yLMax = Number.NEGATIVE_INFINITY;
+          for (const r of poly) {
+            if (r.yL < yLMin) yLMin = r.yL;
+            if (r.yL > yLMax) yLMax = r.yL;
+          }
+          buildConeSlice(
+            occluderXCm,
+            new Vector2(occluderOffsetYCm, 0),
+            holeR,
+            0,
+            new Vector2(0.5 * (yLMin + yLMax), 0),
+            Math.max(0.08, 0.5 * (yLMax - yLMin)),
+            0.16,
+          );
+          renderSegments(buildEnvelopeSegmentsForRays(0, screenXCm, poly), false, 0.15);
+        }
+        return;
+      }
+
+      buildConeSlice(-safeU, new Vector2(objectTipYCm, 0), sourceRadiusCm, 0, new Vector2(lensOffsetYCm, 0), rCone, 0.14);
+      if (occActiveRight) {
+        const unoccludedPolys = computeExtendedDiskPassingPolygons({
+          objectDistanceCm: safeU,
+          sourceYCm: objectTipYCm,
+          sourceRadiusCm,
+          lensRadiusCm,
+          lensOffsetYCm,
+          focalLengthCm: safeF,
+          screenXCm,
+          occluderMode: 0,
+          occluderXCm: 0,
+          occluderOffsetYCm: 0,
+          halfCardHeightCm: HALF_CARD_HEIGHT_CM,
+        });
+        for (const poly of unoccludedPolys) {
+          renderSegments(buildEnvelopeSegmentsForRays(0, occluderXCm, poly), false, 0.14);
+        }
+        for (const poly of passingPolys) {
+          renderSegments(buildEnvelopeSegmentsForRays(occluderXCm, screenXCm, poly), occluderMode === 1, 0.15);
+        }
+      } else {
+        for (const poly of passingPolys) {
+          renderSegments(buildEnvelopeSegmentsForRays(0, screenXCm, poly), false, 0.14);
+        }
       }
       return;
     }
 
-    buildConeSlice(-objectDistanceCm, new Vector2(objectTipYCm, 0), 0.08, 0, new Vector2(lensOffsetYCm, 0), rCone, 0.07);
+    if (occluderMode === 1 && occluderXCm <= 0.05 && occluderXCm > -safeU + 0.2) {
+      const yCut = lensOffsetYCm + occluderOffsetYCm;
+      const yCardTop = yCut + HALF_CARD_HEIGHT_CM;
+      const yLensMin = lensOffsetYCm - rCone;
+      const yLensMax = lensOffsetYCm + rCone;
+      const fracOcc = (occluderXCm + safeU) / safeU;
+      const safeFracOcc = Math.max(0.02, fracOcc);
+      const yLensCardBot = objectTipYCm + (yCut - objectTipYCm) / safeFracOcc;
+      const yLensCardTop = objectTipYCm + (yCardTop - objectTipYCm) / safeFracOcc;
 
-    const mCenter = (lensOffsetYCm - objectTipYCm) / objectDistanceCm;
+      const { passing, blocked } = splitIntervalByBlockers(yLensMin, yLensMax, [[yLensCardBot, yLensCardTop]]);
+      for (const [yBlkMin, yBlkMax] of blocked) {
+        const yOccTop = objectTipYCm + fracOcc * (yBlkMax - objectTipYCm);
+        const yOccBot = objectTipYCm + fracOcc * (yBlkMin - objectTipYCm);
+        addPlanarBeamQuad(
+          -safeU,
+          objectTipYCm + 0.04,
+          objectTipYCm - 0.04,
+          occluderXCm,
+          yOccTop,
+          yOccBot,
+          0xfb923c,
+          0.14,
+          0.01,
+        );
+      }
+
+      const diff = safeU - safeF;
+      const hasRealFocus = diff > 1e-4;
+      const v = hasRealFocus ? (safeU * safeF) / diff : Number.POSITIVE_INFINITY;
+
+      for (const [yPassMin, yPassMax] of passing) {
+        addPlanarBeamQuad(
+          -safeU,
+          objectTipYCm + 0.04,
+          objectTipYCm - 0.04,
+          0,
+          yPassMax,
+          yPassMin,
+          0xffedd5,
+          0.16,
+          0.01,
+        );
+
+        const mOutTop = (yPassMax - objectTipYCm) / safeU - (yPassMax - lensOffsetYCm) / safeF;
+        const mOutBot = (yPassMin - objectTipYCm) / safeU - (yPassMin - lensOffsetYCm) / safeF;
+        const yRightTop = (x: number) => yPassMax + mOutTop * x;
+        const yRightBot = (x: number) => yPassMin + mOutBot * x;
+
+        if (hasRealFocus && v > 0.5 && v < screenXCm - 0.1) {
+          const yFocus = yRightTop(v);
+          addPlanarBeamQuad(0, yPassMax, yPassMin, v, yFocus + 0.04, yFocus - 0.04, 0xffedd5, 0.18, 0.01);
+          addPlanarBeamQuad(
+            v,
+            yFocus + 0.04,
+            yFocus - 0.04,
+            screenXCm,
+            yRightBot(screenXCm),
+            yRightTop(screenXCm),
+            0xffedd5,
+            0.11,
+            0.01,
+          );
+        } else {
+          addPlanarBeamQuad(0, yPassMax, yPassMin, screenXCm, yRightTop(screenXCm), yRightBot(screenXCm), 0xffedd5, 0.15, 0.01);
+        }
+      }
+      return;
+    }
+
+    // Mode 2 ("1"-shaped perforated board) on left side of lens: clip cone through the circular window
+    if (occluderMode === 2 && occluderXCm < -0.05 && occluderXCm > -safeU + 0.2) {
+      const holeR = ONE_OCCLUDER_SPEC.holeRadiusCm;
+      const winBot = occluderOffsetYCm - holeR;
+      const winTop = occluderOffsetYCm + holeR;
+      const plateBot = occluderOffsetYCm - ONE_OCCLUDER_SPEC.plateHalfHeightCm;
+      const plateTop = occluderOffsetYCm + ONE_OCCLUDER_SPEC.plateHalfHeightCm;
+      const yLensMin = lensOffsetYCm - rCone;
+      const yLensMax = lensOffsetYCm + rCone;
+      const fracOcc = Math.max(0.02, (occluderXCm + safeU) / safeU);
+      const yLensPlateBot = objectTipYCm + (plateBot - objectTipYCm) / fracOcc;
+      const yLensWinBot = objectTipYCm + (winBot - objectTipYCm) / fracOcc;
+      const yLensWinTop = objectTipYCm + (winTop - objectTipYCm) / fracOcc;
+      const yLensPlateTop = objectTipYCm + (plateTop - objectTipYCm) / fracOcc;
+
+      const { passing, blocked } = splitIntervalByBlockers(yLensMin, yLensMax, [
+        [yLensPlateBot, yLensWinBot],
+        [yLensWinTop, yLensPlateTop],
+      ]);
+      for (const [yBlkMin, yBlkMax] of blocked) {
+        const yOccTop = objectTipYCm + fracOcc * (yBlkMax - objectTipYCm);
+        const yOccBot = objectTipYCm + fracOcc * (yBlkMin - objectTipYCm);
+        addPlanarBeamQuad(
+          -safeU,
+          objectTipYCm + 0.04,
+          objectTipYCm - 0.04,
+          occluderXCm,
+          yOccTop,
+          yOccBot,
+          0xfb923c,
+          0.16,
+          0.01,
+        );
+      }
+
+      const diff = safeU - safeF;
+      const hasRealFocus = diff > 1e-4;
+      const v = hasRealFocus ? (safeU * safeF) / diff : Number.POSITIVE_INFINITY;
+
+      for (const [yPassMin, yPassMax] of passing) {
+        addPlanarBeamQuad(
+          -safeU,
+          objectTipYCm + 0.04,
+          objectTipYCm - 0.04,
+          0,
+          yPassMax,
+          yPassMin,
+          0xffedd5,
+          0.2,
+          0.01,
+        );
+        const mOutTop = (yPassMax - objectTipYCm) / safeU - (yPassMax - lensOffsetYCm) / safeF;
+        const mOutBot = (yPassMin - objectTipYCm) / safeU - (yPassMin - lensOffsetYCm) / safeF;
+        const yRightTop = (x: number) => yPassMax + mOutTop * x;
+        const yRightBot = (x: number) => yPassMin + mOutBot * x;
+        if (hasRealFocus && v > 0.5 && v < screenXCm - 0.1) {
+          const yFocus = yRightTop(v);
+          addPlanarBeamQuad(0, yPassMax, yPassMin, v, yFocus + 0.04, yFocus - 0.04, 0xffedd5, 0.21, 0.01);
+          addPlanarBeamQuad(
+            v,
+            yFocus + 0.04,
+            yFocus - 0.04,
+            screenXCm,
+            yRightBot(screenXCm),
+            yRightTop(screenXCm),
+            0xffedd5,
+            0.14,
+            0.01,
+          );
+        } else {
+          addPlanarBeamQuad(0, yPassMax, yPassMin, screenXCm, yRightTop(screenXCm), yRightBot(screenXCm), 0xffedd5, 0.18, 0.01);
+        }
+      }
+      return;
+    }
+
+    // Mode 2 ("1"-shaped perforated board) at lens plane or right side: clip cone through the circular window
+    // instead of letting the translucent cone blast through the solid outer black plate.
+    if (occluderMode === 2 && occluderXCm >= -0.05 && occluderXCm < screenXCm - 0.1) {
+      const holeR = ONE_OCCLUDER_SPEC.holeRadiusCm;
+      const winBot = occluderOffsetYCm - holeR;
+      const winTop = occluderOffsetYCm + holeR;
+      const plateBot = occluderOffsetYCm - ONE_OCCLUDER_SPEC.plateHalfHeightCm;
+      const plateTop = occluderOffsetYCm + ONE_OCCLUDER_SPEC.plateHalfHeightCm;
+      const yLensMin = lensOffsetYCm - rCone;
+      const yLensMax = lensOffsetYCm + rCone;
+      const diff2 = safeU - safeF;
+      const hasReal2 = diff2 > 1e-4;
+      const v2 = hasReal2 ? (safeU * safeF) / diff2 : Number.POSITIVE_INFINITY;
+
+      // Map a ray starting at (-safeU, objectTipYCm) passing lens at yL to its Y at x >= 0
+      const slopeOut = (yL: number) => (yL - objectTipYCm) / safeU - (yL - lensOffsetYCm) / safeF;
+      const yAtX = (yL: number, x: number) => yL + slopeOut(yL) * x;
+
+      // Compute lens-space interval of rays blocked by the opaque outer plate around the window
+      const rawPlateBlockers: Array<[number, number]> = [
+        [plateBot, winBot],
+        [winTop, plateTop],
+      ];
+      let lensBlockers: Array<[number, number]>;
+      if (occluderXCm <= 0.05) {
+        lensBlockers = rawPlateBlockers;
+      } else {
+        // yAtX(yL, xOcc) = a * yL + b where a = 1 + xOcc*(1/safeU - 1/safeF)
+        const a = 1 + occluderXCm * (1 / safeU - 1 / safeF);
+        const b = occluderXCm * (-objectTipYCm / safeU + lensOffsetYCm / safeF);
+        if (Math.abs(a) < 1e-4) {
+          const hitBlocked = rawPlateBlockers.some(([lo, hi]) => b >= lo && b <= hi);
+          lensBlockers = hitBlocked ? [[yLensMin, yLensMax]] : [];
+        } else {
+          lensBlockers = rawPlateBlockers.map(([lo, hi]) => {
+            const lA = (lo - b) / a;
+            const lB = (hi - b) / a;
+            return [Math.min(lA, lB), Math.max(lA, lB)];
+          });
+        }
+      }
+
+      const { passing, blocked } = splitIntervalByBlockers(yLensMin, yLensMax, lensBlockers);
+      addPlanarBeamQuad(-safeU, objectTipYCm + 0.04, objectTipYCm - 0.04, 0, yLensMax, yLensMin, 0xffedd5, 0.14, 0.01);
+      for (const [yLo, yHi] of blocked) {
+        if (occluderXCm > 0.05) {
+          addPlanarBeamQuad(0, yHi, yLo, occluderXCm, yAtX(yHi, occluderXCm), yAtX(yLo, occluderXCm), 0xfb923c, 0.12, 0.01);
+        }
+      }
+      for (const [yLo, yHi] of passing) {
+        if (hasReal2 && v2 > 0.5 && v2 < screenXCm - 0.1) {
+          const yFoc = yAtX(yHi, v2);
+          addPlanarBeamQuad(0, yHi, yLo, v2, yFoc + 0.04, yFoc - 0.04, 0xffedd5, 0.16, 0.01);
+          addPlanarBeamQuad(v2, yFoc + 0.04, yFoc - 0.04, screenXCm, yAtX(yLo, screenXCm), yAtX(yHi, screenXCm), 0xffedd5, 0.10, 0.01);
+        } else {
+          addPlanarBeamQuad(0, yHi, yLo, screenXCm, yAtX(yHi, screenXCm), yAtX(yLo, screenXCm), 0xffedd5, 0.14, 0.01);
+        }
+      }
+      return;
+    }
+
+    // (Extended circular luminous surface already handled at top of updateLightCone)
+    buildConeSlice(-safeU, new Vector2(objectTipYCm, 0), 0.08, 0, new Vector2(lensOffsetYCm, 0), rCone, 0.14);
+
+    const mCenter = (lensOffsetYCm - objectTipYCm) / safeU;
     const yTopRightAt = (x: number) => {
       const yLens = lensOffsetYCm + rCone;
-      const mOut = (yLens - objectTipYCm) / objectDistanceCm - rCone / focalLengthCm;
+      const mOut = (yLens - objectTipYCm) / safeU - rCone / safeF;
       return yLens + mOut * x;
     };
     const yBotRightAt = (x: number) => {
       const yLens = lensOffsetYCm - rCone;
-      const mOut = (yLens - objectTipYCm) / objectDistanceCm + rCone / focalLengthCm;
+      const mOut = (yLens - objectTipYCm) / safeU + rCone / safeF;
       return yLens + mOut * x;
     };
 
     const yScreenCenter = lensOffsetYCm + mCenter * screenXCm;
     const rAtScreen = 0.5 * Math.abs(yTopRightAt(screenXCm) - yBotRightAt(screenXCm));
 
-    const diff = objectDistanceCm - focalLengthCm;
+    const diff = safeU - safeF;
     if (diff > 1e-4) {
-      const v = (objectDistanceCm * focalLengthCm) / diff;
+      const v = (safeU * safeF) / diff;
       if (v > 0.5 && v < screenXCm - 0.1) {
         const yFocus = lensOffsetYCm + mCenter * v;
-        buildConeSlice(0, new Vector2(lensOffsetYCm, 0), rCone, v, new Vector2(yFocus, 0), 0.08, 0.085);
-        buildConeSlice(v, new Vector2(yFocus, 0), 0.08, screenXCm, new Vector2(yScreenCenter, 0), rAtScreen, 0.055);
+        buildConeSlice(0, new Vector2(lensOffsetYCm, 0), rCone, v, new Vector2(yFocus, 0), 0.08, 0.17);
+        buildConeSlice(v, new Vector2(yFocus, 0), 0.08, screenXCm, new Vector2(yScreenCenter, 0), rAtScreen, 0.12);
         return;
       }
     }
-    buildConeSlice(0, new Vector2(lensOffsetYCm, 0), rCone, screenXCm, new Vector2(yScreenCenter, 0), rAtScreen, 0.07);
+    buildConeSlice(0, new Vector2(lensOffsetYCm, 0), rCone, screenXCm, new Vector2(yScreenCenter, 0), rAtScreen, 0.14);
   };
 
   const updateOcclusionBlindZone = (params: {
@@ -563,7 +1410,7 @@ export function createBenchRaysController(
 
     // Intersect boundary rays cleanly with the stage box [xLeft, 0] x [yMin, yMax] WITHOUT altering ray slope!
     const xLeft = BENCH_MIN_X_CM - 4;
-    const yMin = -12;
+    const yMin = BENCH_TOP_CLIP_Y;
     const yMax = 18;
     const clipBoundaryRay = (yAtLens: number, slope: number): { x: number; y: number } => {
       let x = xLeft;
@@ -585,39 +1432,66 @@ export function createBenchRaysController(
     const endLower = clipBoundaryRay(yLensBot, slopeLower);
     const endUpper = clipBoundaryRay(yLensTop, slopeUpper);
 
-    // Build exact convex quad/pentagon polygon bounded by the clipped boundary rays
-    const polyPts: Array<[number, number]> = [
+    // Build exact convex polygon traversing the stage box boundary in order:
+    // bottom edge (y = yMin, rank 0) -> left edge (x = xLeft, rank 1) -> top edge (y = yMax, rank 2),
+    // inserting every traversed box corner ([xLeft, yMin], [xLeft, yMax]) and deduplicating adjacent points.
+    const EDGE_EPS = 1e-3;
+    const boundaryEdgeRank = (pt: { x: number; y: number }): 0 | 1 | 2 => {
+      if (pt.y <= yMin + EDGE_EPS && pt.x > xLeft + EDGE_EPS) return 0;
+      if (pt.x <= xLeft + EDGE_EPS) return 1;
+      if (pt.y >= yMax - EDGE_EPS) return 2;
+      return 1;
+    };
+    const eLow = boundaryEdgeRank(endLower);
+    const eHigh = boundaryEdgeRank(endUpper);
+    const rawPts: Array<[number, number]> = [
       [occluderXCm, yCut],
       [endLower.x, endLower.y],
     ];
-    if (Math.abs(endLower.x - xLeft) > 1e-3 || Math.abs(endUpper.x - xLeft) > 1e-3) {
-      if (endLower.y >= yMax - 1e-3 && endUpper.x < endLower.x) {
-        polyPts.push([endUpper.x, yMax]);
-      } else if (endUpper.y >= yMax - 1e-3 && endLower.x <= xLeft + 1e-3) {
-        polyPts.push([xLeft, yMax]);
+    if (eLow < 1 && eHigh >= 1) {
+      rawPts.push([xLeft, yMin]);
+    }
+    if (eLow < 2 && eHigh >= 2) {
+      rawPts.push([xLeft, yMax]);
+    }
+    rawPts.push([endUpper.x, endUpper.y], [occluderXCm, yCardTop]);
+
+    const polyPts: Array<[number, number]> = [];
+    for (const pt of rawPts) {
+      const prev = polyPts[polyPts.length - 1];
+      if (!prev || Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) > 1e-4) {
+        polyPts.push(pt);
       }
     }
-    polyPts.push([endUpper.x, endUpper.y], [occluderXCm, yCardTop]);
+    if (polyPts.length > 1) {
+      const first = polyPts[0]!;
+      const last = polyPts[polyPts.length - 1]!;
+      if (Math.hypot(first[0] - last[0], first[1] - last[1]) <= 1e-4) {
+        polyPts.pop();
+      }
+    }
 
-    const positions: number[] = [];
-    for (const [px, py] of polyPts) {
-      positions.push(px, py, -0.06);
+    if (polyPts.length >= 3) {
+      const positions: number[] = [];
+      for (const [px, py] of polyPts) {
+        positions.push(px, py, -0.06);
+      }
+      const indices: number[] = [];
+      for (let i = 1; i < polyPts.length - 1; i++) {
+        indices.push(0, i, i + 1);
+      }
+      const polyGeo = new BufferGeometry();
+      polyGeo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+      polyGeo.setIndex(indices);
+      const polyMat = new MeshBasicMaterial({
+        color: 0x0f172a,
+        transparent: true,
+        opacity: 0.56,
+        depthWrite: false,
+        side: DoubleSide,
+      });
+      blindZoneGroup.add(new Mesh(polyGeo, polyMat));
     }
-    const indices: number[] = [];
-    for (let i = 1; i < polyPts.length - 1; i++) {
-      indices.push(0, i, i + 1);
-    }
-    const polyGeo = new BufferGeometry();
-    polyGeo.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    polyGeo.setIndex(indices);
-    const polyMat = new MeshBasicMaterial({
-      color: 0x0f172a,
-      transparent: true,
-      opacity: 0.56,
-      depthWrite: false,
-      side: DoubleSide,
-    });
-    blindZoneGroup.add(new Mesh(polyGeo, polyMat));
 
     blindZoneBatch.addDashed(new Vector3(0, yLensBot, 0.04), new Vector3(endLower.x, endLower.y, 0.04), 0xc084fc, {
       dashSize: 0.85,
@@ -639,6 +1513,8 @@ export function createBenchRaysController(
 
   return {
     updatePrincipalRays,
+    updatePointSourceRays,
+    updateExtendedDiskBoundaryRays,
     updateOccluderEdgeRays,
     updateCollimatedRays,
     updateCollimatedBeam,

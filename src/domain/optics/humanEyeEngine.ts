@@ -11,6 +11,8 @@
  * Pure domain module: zero DOM / Canvas / React / Three.js dependencies.
  */
 
+import { SINGULARITY_EPS_CM } from './thinLens3d.ts';
+
 export const EYE_N_VITREOUS = 1.336;
 export const EYE_F_MAX_CM = 1.7; // relaxed emmetropic eye air-side focal length
 export const EYE_F_MIN_CM = 1.452991452991453; // near point d_near = 10 cm: 1/(1/1.7 + 1/10)
@@ -82,9 +84,9 @@ export function evaluateAxialMyopia(
     };
   }
   const farPointDistanceCm = 1 / invUFar;
-  // Glasses at d_gH in front of H must image ∞ to the far point (distance u_far - d_gH in front of glasses)
-  const fGlasses = -(farPointDistanceCm - safeDGH);
-  if (Math.abs(fGlasses) < 1e-9) {
+  // If far point falls between glasses plane and eye principal plane H (u_far <= d_gH),
+  // a standard diverging myopia lens cannot correct infinity to this far point (never return positive f_g).
+  if (farPointDistanceCm <= safeDGH + 1e-9) {
     return {
       axialElongationCm: safeElong,
       retinaDistCm,
@@ -94,6 +96,8 @@ export function evaluateAxialMyopia(
       correctionDiopters: 0,
     };
   }
+  // Glasses at d_gH in front of H must image ∞ to the far point (distance u_far - d_gH in front of glasses)
+  const fGlasses = -(farPointDistanceCm - safeDGH);
   return {
     axialElongationCm: safeElong,
     retinaDistCm,
@@ -149,6 +153,17 @@ export function evaluateAxialRefractionError(
     };
   }
   const farPointDistanceCm = 1 / invUFar;
+  // Severe myopia whose far point lies at or behind the spectacle plane cannot be corrected by a diverging lens
+  if (invUFar > 0 && farPointDistanceCm <= safeDGH + 1e-9) {
+    return {
+      kind: 'myopia',
+      axialElongationCm: safeElong,
+      retinaDistCm,
+      farPointDistanceCm,
+      correctionGlassesFocalCm: null,
+      correctionDiopters: 0,
+    };
+  }
   const fGlasses = -(farPointDistanceCm - safeDGH);
   const validGlasses = Math.abs(fGlasses) >= 1e-9;
   return {
@@ -170,20 +185,23 @@ export function evaluateAxialRefractionError(
  *     where L2 = n'/v'_retina - 1/fEye is the required vergence entering H, so P_g = L'_1 + 1/d1.
  */
 export function solveExactGlassesFocalCm(params: {
-  readonly objectDistCm: number; // positive distance in front of H, or Infinity
+  readonly objectDistCm: number; // positive distance in front of H, or +Infinity
   readonly eyeFocalLengthCm: number;
   readonly axialElongationCm: number;
   readonly glassesToHCm?: number;
 }): number | null {
+  const isPosInf = params.objectDistCm === Number.POSITIVE_INFINITY;
+  const dGH = params.glassesToHCm ?? EYE_GLASSES_TO_H_CM;
   if (
-    Number.isNaN(params.objectDistCm) ||
+    (!isPosInf && (!Number.isFinite(params.objectDistCm) || params.objectDistCm <= 0)) ||
     !Number.isFinite(params.eyeFocalLengthCm) ||
     params.eyeFocalLengthCm <= 1e-6 ||
-    !Number.isFinite(params.axialElongationCm)
+    !Number.isFinite(params.axialElongationCm) ||
+    !Number.isFinite(dGH) ||
+    dGH < 0
   ) {
     return null;
   }
-  const dGH = params.glassesToHCm ?? EYE_GLASSES_TO_H_CM;
   const retinaDistCm = Math.max(1.5, EYE_EMMETROPIA_RETINA_CM + params.axialElongationCm);
   // Required vergence L2 entering eye principal plane H so that L2 + 1/fEye = n'/v'_retina
   const L2Required = EYE_N_VITREOUS / retinaDistCm - 1 / params.eyeFocalLengthCm;
@@ -193,16 +211,16 @@ export function solveExactGlassesFocalCm(params: {
   if (Math.abs(denom) < 1e-9) return null;
   const L1Prime = L2Required / denom;
 
-  // Incident vergence at glasses plane: L1 = 0 (if ∞) or -1 / (uObj - dGH)
+  // Incident vergence at glasses plane: L1 = 0 (if +∞) or -1 / (uObj - dGH)
   let L1 = 0;
-  if (Number.isFinite(params.objectDistCm)) {
+  if (!isPosInf) {
     const d1 = params.objectDistCm - dGH;
     if (d1 <= 0.5) return null;
     L1 = -1 / d1;
   }
 
   const P_g = L1Prime - L1;
-  if (Math.abs(P_g) < 1e-6) return null;
+  if (!Number.isFinite(P_g) || Math.abs(P_g) < 1e-6) return null;
   return 1 / P_g;
 }
 
@@ -221,8 +239,8 @@ export interface HumanEyeInput {
   readonly glassesToHCm?: number;
   /** Pupil radius (cm, default 0.25). */
   readonly pupilRadiusCm?: number;
-  /** External main convex lens radius (cm, for dual-aperture cone constraint when observing S'). */
-  readonly mainLensRadiusCm?: number;
+  /** External main convex lens radius (cm). Only pass when observing through a main lens at x = 0; omit for standalone eye. */
+  readonly mainLensRadiusCm?: number | null;
 }
 
 export interface HumanEyeResult {
@@ -255,7 +273,11 @@ export function evaluateHumanEyeABCD(input: HumanEyeInput): HumanEyeResult {
   if (!Number.isFinite(xH)) {
     throw new RangeError('eyePrincipalPlaneXCm must be finite');
   }
-  const dGH = input.glassesToHCm ?? EYE_GLASSES_TO_H_CM;
+  const rawDGH = input.glassesToHCm ?? EYE_GLASSES_TO_H_CM;
+  if (!Number.isFinite(rawDGH) || rawDGH < 0) {
+    throw new RangeError('glassesToHCm must be non-negative and finite');
+  }
+  const dGH = rawDGH;
   const xG = xH - dGH;
   const rawFEye = input.eyeFocalLengthCm ?? EYE_F_MAX_CM;
   if (!Number.isFinite(rawFEye) || rawFEye <= 1e-6) {
@@ -265,8 +287,19 @@ export function evaluateHumanEyeABCD(input: HumanEyeInput): HumanEyeResult {
   const axialElongation = Number.isFinite(input.axialElongationCm) ? (input.axialElongationCm ?? 0) : 0;
   const retinaDistCm = Math.max(1.5, EYE_EMMETROPIA_RETINA_CM + axialElongation);
   const sRetina = retinaDistCm / EYE_N_VITREOUS;
-  const pupilR = Math.max(0.01, input.pupilRadiusCm ?? EYE_DEFAULT_PUPIL_RADIUS_CM);
-  const mainLensR = Math.max(0.05, input.mainLensRadiusCm ?? 4.0);
+  const rawPupilR = input.pupilRadiusCm ?? EYE_DEFAULT_PUPIL_RADIUS_CM;
+  if (!Number.isFinite(rawPupilR) || rawPupilR <= 0) {
+    throw new RangeError('pupilRadiusCm must be positive and finite');
+  }
+  const pupilR = Math.max(0.01, rawPupilR);
+  let mainLensR: number | null = null;
+  if (input.mainLensRadiusCm !== undefined && input.mainLensRadiusCm !== null) {
+    if (!Number.isFinite(input.mainLensRadiusCm) || input.mainLensRadiusCm <= 0) {
+      throw new RangeError('mainLensRadiusCm must be positive and finite when specified');
+    }
+    mainLensR = Math.max(0.05, input.mainLensRadiusCm);
+  }
+  const glassesApertureR = 2.5;
   const fG = input.glassesFocalLengthCm ?? null;
 
   const isInfinityObject = xS === Number.POSITIVE_INFINITY || xS === Number.NEGATIVE_INFINITY;
@@ -348,19 +381,26 @@ export function evaluateHumanEyeABCD(input: HumanEyeInput): HumanEyeResult {
   // Determine retinal blur radius without any division by zero or Pole-2 blow-up across all 4 poles!
   let retinalBlurRadiusCm: number;
   if (isInfinityObject) {
-    // Parallel ray bounded by BOTH pupil at H (|y_H| <= pupilR) and main lens aperture (|y_g| <= mainLensR)
+    // Parallel ray bounded by pupil at H (|y_H| <= pupilR) and finite entrance/glasses aperture
     const M_gToH = matMul2x2(translationMatrix(dGH), refractionMatrix(P_g));
     const yHPerUnitYG = Math.abs(M_gToH[0][0]);
-    const yGMax = yHPerUnitYG > 1e-9 ? Math.min(mainLensR, pupilR / yHPerUnitYG) : mainLensR;
+    const apertureStopR = mainLensR ?? (P_g !== 0 ? glassesApertureR : Number.POSITIVE_INFINITY);
+    const yGMax =
+      yHPerUnitYG > 1e-9
+        ? Math.min(apertureStopR, pupilR / yHPerUnitYG)
+        : Number.isFinite(apertureStopR)
+          ? apertureStopR
+          : pupilR;
     retinalBlurRadiusCm = Math.abs(M[0][0] * yGMax);
   } else if (Math.abs(uEyeCm) < 1e-6 && P_g === 0) {
     // Pole 3: u_e -> 0 (converging beam from main convex lens at x=0 focuses directly at H)
     // Ray enters H at y = 0 with maximum angle theta_max = R_lens / |x(S')|
-    const thetaMax = Math.abs(xS) > 1e-6 ? mainLensR / Math.abs(xS) : 0;
+    const coneR = mainLensR ?? pupilR;
+    const thetaMax = Math.abs(xS) > 1e-6 ? coneR / Math.abs(xS) : 0;
     retinalBlurRadiusCm = Math.abs(M_fromH[0][1] * thetaMax);
   } else {
-    // General ABCD marginal ray: find maximum angle theta0 from S' that fits inside BOTH
-    // pupil at H (|y_H| <= pupilR) and main lens aperture (for both real xS > 0 and virtual xS < 0!)
+    // General ABCD marginal ray: find maximum angle theta0 from S' that fits inside pupil at H (|y_H| <= pupilR),
+    // optional physical glasses aperture at x_g, and (only when observing through a main lens at x = 0) mainLensR.
     const d1 = xG - xS;
     const M_toH = matMul2x2(
       translationMatrix(dGH),
@@ -370,13 +410,19 @@ export function evaluateHumanEyeABCD(input: HumanEyeInput): HumanEyeResult {
     let thetaMax: number;
     if (yHPerUnitTheta > 1e-9) {
       thetaMax = pupilR / yHPerUnitTheta;
-      if (Math.abs(xS) > 1e-6) {
+      if (P_g !== 0 && Math.abs(d1) > 1e-6) {
+        thetaMax = Math.min(thetaMax, glassesApertureR / Math.abs(d1));
+      }
+      if (mainLensR !== null && Math.abs(xS) > 1e-6) {
         const thetaLens = mainLensR / Math.abs(xS);
         thetaMax = Math.min(thetaMax, thetaLens);
       }
     } else {
-      // Pole 2 or Pole 3 (image falls right on H, so yHPerUnitTheta ≈ 0): bounded by main lens cone
-      thetaMax = Math.abs(xS) > 1e-6 ? mainLensR / Math.abs(xS) : 0;
+      // Pole 2 or Pole 3 (image falls right on H, so yHPerUnitTheta ≈ 0): bounded by glasses/main-lens cone
+      const boundViaGlasses = P_g !== 0 && Math.abs(d1) > 1e-6 ? glassesApertureR / Math.abs(d1) : Number.POSITIVE_INFINITY;
+      const boundViaLens = mainLensR !== null && Math.abs(xS) > 1e-6 ? mainLensR / Math.abs(xS) : Number.POSITIVE_INFINITY;
+      const finiteBound = Math.min(boundViaGlasses, boundViaLens);
+      thetaMax = Number.isFinite(finiteBound) ? finiteBound : 0;
     }
     retinalBlurRadiusCm = Math.abs(M[0][1] * thetaMax);
   }
@@ -423,6 +469,8 @@ export interface EyeViewingLensInput {
   readonly manualEyeFocalLengthCm?: number;
   /** Optional corrective glasses focal length f_g (cm, e.g. -16.67 for -600D myopia glasses). */
   readonly glassesFocalLengthCm?: number | null;
+  /** Optional independent axial coordinate x_g (cm) for the second lens; defaults to eyeXCm - EYE_GLASSES_TO_H_CM. */
+  readonly glassesXCm?: number | null;
   /** Axial elongation ΔL (cm, default 0 = emmetropic eye). */
   readonly axialElongationCm?: number;
   /** Main convex lens clear radius (cm, default 4.0). */
@@ -455,6 +503,11 @@ export interface EyeViewingLensResult {
   readonly perceivedSharpnessPct: number;
   /** True when the observer cannot resolve an image (e.g. eye at S' or extreme retinal blur). */
   readonly isImageUnresolvable: boolean;
+  /**
+   * Geometric field-stop half-height visible on the primary image plane S' through the main lens aperture
+   * from the eye pupil center (cat's-eye / keyhole vignetting: R_lens * |x_H - v| / x_H), null when u = f.
+   */
+  readonly visiblePrimaryImageHalfHeightCm: number | null;
   /** Concise Chinese teaching diagnosis for HUD display. */
   readonly diagnosisText: string;
 }
@@ -518,7 +571,19 @@ export function solveExactGlassesForPrimaryImageCm(params: {
 }): number | null {
   const dGH = params.glassesToHCm ?? EYE_GLASSES_TO_H_CM;
   const fEye = params.eyeFocalLengthCm ?? EYE_F_MAX_CM;
-  const retinaDistCm = Math.max(1.5, EYE_EMMETROPIA_RETINA_CM + (params.axialElongationCm ?? 0));
+  const axialElongation = params.axialElongationCm ?? 0;
+  if (
+    !Number.isFinite(params.eyeXCm) ||
+    !Number.isFinite(dGH) ||
+    dGH < 0 ||
+    !Number.isFinite(fEye) ||
+    fEye <= 1e-6 ||
+    !Number.isFinite(axialElongation) ||
+    (params.primaryImageXCm !== null && Number.isNaN(params.primaryImageXCm))
+  ) {
+    return null;
+  }
+  const retinaDistCm = Math.max(1.5, EYE_EMMETROPIA_RETINA_CM + axialElongation);
   const L2Required = EYE_N_VITREOUS / retinaDistCm - 1 / fEye;
   const denom = 1 + dGH * L2Required;
   if (Math.abs(denom) < 1e-9) return null;
@@ -532,7 +597,7 @@ export function solveExactGlassesForPrimaryImageCm(params: {
     L1 = -1 / d1;
   }
   const P_g = L1Prime - L1;
-  if (Math.abs(P_g) < 1e-5) return null;
+  if (!Number.isFinite(P_g) || Math.abs(P_g) < 1e-5) return null;
   return 1 / P_g;
 }
 
@@ -544,17 +609,38 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
   const f = input.lensFocalLengthCm;
   const u = input.objectDistanceCm;
   const eyeX = input.eyeXCm;
-  const axialElongation = input.axialElongationCm ?? 0;
+  if (!Number.isFinite(f) || f <= 1e-6) {
+    throw new RangeError('lensFocalLengthCm must be positive and finite');
+  }
+  if (!Number.isFinite(u) || u <= 1e-6) {
+    throw new RangeError('objectDistanceCm must be positive and finite');
+  }
+  if (!Number.isFinite(eyeX) || eyeX <= 0) {
+    throw new RangeError('eyeXCm must be positive and finite');
+  }
+  const axialElongation = Number.isFinite(input.axialElongationCm) ? (input.axialElongationCm ?? 0) : 0;
   const retinaDistCm = Math.max(1.5, EYE_EMMETROPIA_RETINA_CM + axialElongation);
-  const glassesF = input.glassesFocalLengthCm ?? null;
+  const rawGlassesF = input.glassesFocalLengthCm ?? null;
+  const glassesF =
+    rawGlassesF !== null && Number.isFinite(rawGlassesF) && Math.abs(rawGlassesF) > 1e-9
+      ? rawGlassesF
+      : null;
+  const rawGlassesX = input.glassesXCm ?? null;
+  const dGH =
+    rawGlassesX !== null && Number.isFinite(rawGlassesX)
+      ? Math.max(0.05, eyeX - rawGlassesX)
+      : EYE_GLASSES_TO_H_CM;
   const autoAccommodate = input.autoAccommodate ?? true;
+  const rawManualEyeF = input.manualEyeFocalLengthCm ?? EYE_F_MAX_CM;
+  const manualEyeF =
+    Number.isFinite(rawManualEyeF) && rawManualEyeF > 1e-6 ? rawManualEyeF : EYE_F_MAX_CM;
 
-  // 1. Primary thin-lens image S'
+  // 1. Primary thin-lens image S' (shares SINGULARITY_EPS_CM with thinLens3d.ts)
   const denomPrimary = u - f;
   let primaryImageType: 'real' | 'virtual' | 'none';
   let primaryImageXCm: number | null;
   let primaryMagnification: number | null;
-  if (Math.abs(denomPrimary) < 1e-4) {
+  if (Math.abs(denomPrimary) <= SINGULARITY_EPS_CM) {
     primaryImageType = 'none';
     primaryImageXCm = null;
     primaryMagnification = null;
@@ -575,10 +661,11 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
         eyeXCm: eyeX,
         retinaDistCm,
         glassesFocalLengthCm: glassesF,
-        glassesToHCm: EYE_GLASSES_TO_H_CM,
+        glassesToHCm: dGH,
       })
-    : Math.max(EYE_F_MIN_CM, Math.min(EYE_F_MAX_CM, input.manualEyeFocalLengthCm ?? EYE_F_MAX_CM));
+    : Math.max(EYE_F_MIN_CM, Math.min(EYE_F_MAX_CM, manualEyeF));
 
+  const mainLensR = input.mainLensRadiusCm ?? 4.0;
   // 3. Full pole-free 2x2 ABCD evaluation
   const eyeResult = evaluateHumanEyeABCD({
     objectCoordXCm: objectCoordForEye,
@@ -586,90 +673,224 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
     eyeFocalLengthCm: effectiveEyeFocalLengthCm,
     axialElongationCm: axialElongation,
     glassesFocalLengthCm: glassesF,
-    mainLensRadiusCm: input.mainLensRadiusCm ?? 4.0,
+    glassesToHCm: dGH,
+    mainLensRadiusCm: mainLensR,
     pupilRadiusCm: input.pupilRadiusCm ?? EYE_DEFAULT_PUPIL_RADIUS_CM,
   });
+
+  // Main lens rim acts as field stop for the eye pupil at (eyeX, 0):
+  // chief ray from (v, y_S') to (eyeX, 0) crosses x = 0 at y_lens = y_S' * eyeX / (eyeX - v) => |y_S'| <= R * |u_e| / eyeX.
+  const visiblePrimaryImageHalfHeightCm =
+    primaryImageXCm !== null && eyeX > 1e-6 ? (mainLensR * Math.abs(uEyeCm)) / eyeX : null;
 
   const exactCorrectionGlassesFocalCm = solveExactGlassesForPrimaryImageCm({
     primaryImageXCm,
     eyeXCm: eyeX,
     eyeFocalLengthCm: effectiveEyeFocalLengthCm,
     axialElongationCm: axialElongation,
+    glassesToHCm: dGH,
   });
 
   // 4. Sharpness & unresolvability derived monotonically from retinal blur circle radius
   const blurR = eyeResult.retinalBlurRadiusCm;
   const perceivedSharpnessPct = Math.round((1 / (1 + (blurR / 0.032) ** 2)) * 100);
+  const noVitreousRealFocus =
+    eyeResult.vitreousImageDistCm === null || eyeResult.vitreousImageDistCm <= 0;
 
-  // 5. Classify pedagogical zone & exact retinal/perceived orientation
+  // 5. Symplectic ABCD chief-ray distance M_toH[0][1] = u_e - d1 * d_gH * P_g and exact focal-plane
+  //    image height sign (exact across u < f, u = f, u > f, and arbitrary movable concave/convex lenses!).
+  const glassesPower = glassesF !== null ? 1 / glassesF : 0;
+  const P_e = 1 / effectiveEyeFocalLengthCm;
+  const vPhys = eyeResult.vitreousImageDistCm;
+  let effectiveUEyeCm = Number.POSITIVE_INFINITY;
+  let yFocusSign: 1 | -1 | 0 = 0;
+
+  if (primaryImageXCm !== null) {
+    const d1 = eyeX - dGH - primaryImageXCm;
+    effectiveUEyeCm = uEyeCm - d1 * dGH * glassesPower;
+  }
+
+  if (!noVitreousRealFocus && vPhys !== null && Number.isFinite(vPhys)) {
+    const sFocus = vPhys / EYE_N_VITREOUS;
+    if (primaryImageType === 'none') {
+      // Parallel beam from u = f enters glasses at slope theta0 = -y0 / f < 0.
+      // Ray through glasses center (y_g = 0, theta0) arrives at focal plane with y'' = (dGH + sFocus*(1 - P_e*dGH)) * theta0.
+      const factor = dGH + sFocus * (1 - P_e * dGH);
+      const yNorm = -factor;
+      yFocusSign = Math.abs(yNorm) > 1e-9 ? (yNorm > 0 ? 1 : -1) : 0;
+    } else if (primaryMagnification !== null) {
+      // Ray from S'(v, y_S') through exact ABCD chain to focal plane sFocus has height y'' = A_tot * y_S'.
+      const aAtH = 1 - dGH * glassesPower;
+      const cAfterH = -P_e * aAtH - glassesPower;
+      const aTot = aAtH + sFocus * cAfterH;
+      const yNorm = aTot * primaryMagnification;
+      yFocusSign = Math.abs(yNorm) > 1e-9 ? (yNorm > 0 ? 1 : -1) : 0;
+    }
+  }
+
+  const blindToleranceCm = glassesPower === 0 ? 0.65 : 0.12;
+  const lensTag = glassesF === null ? '' : glassesF < 0 ? '凹透镜' : '凸透镜';
+  const percLabel = (ori: ImageOrientation) => (ori === 'upright' ? '“正立”' : '倒立');
+
+  // 6. Classify pedagogical zone & exact retinal/perceived orientation
   let zone: EyeViewingZone;
   let retinaOrientation: ImageOrientation;
   let perceivedOrientation: ImageOrientation;
-  let isImageUnresolvable = false;
+  let isImageUnresolvable: boolean;
   let diagnosisText: string;
 
   if (primaryImageType === 'none') {
     zone = 'parallel-at-focal-upright';
-    retinaOrientation = 'inverted';
-    perceivedOrientation = 'upright';
-    diagnosisText =
-      perceivedSharpnessPct >= 75
-        ? 'u = f 平行光入眼：视网膜成清晰倒立像 → 视觉为清晰正立放大像'
-        : 'u = f 平行光入眼：受屈光/眼镜影响离焦，视觉偏模糊正立';
+    if (noVitreousRealFocus || yFocusSign === 0) {
+      retinaOrientation = 'none';
+      perceivedOrientation = 'none';
+      isImageUnresolvable = true;
+      diagnosisText = 'u = f 平行光入眼：眼内发散，看不见像';
+    } else {
+      retinaOrientation = yFocusSign < 0 ? 'inverted' : 'upright';
+      perceivedOrientation = retinaOrientation === 'inverted' ? 'upright' : 'inverted';
+      isImageUnresolvable = blurR > 0.16;
+      if (isImageUnresolvable) {
+        diagnosisText = 'u = f 平行光入眼：极度离焦，难以分辨';
+      } else if (glassesF !== null) {
+        diagnosisText =
+          perceivedSharpnessPct >= 75
+            ? `u = f 经${lensTag}：清晰${percLabel(perceivedOrientation)}像`
+            : `u = f 经${lensTag}：偏模糊（${percLabel(perceivedOrientation)}）`;
+      } else {
+        diagnosisText =
+          perceivedSharpnessPct >= 75
+            ? 'u = f 平行光入眼：清晰正立放大像'
+            : 'u = f 平行光入眼：离焦模糊（正立）';
+      }
+    }
   } else if (primaryImageType === 'virtual') {
     zone = 'virtual-image-upright';
-    retinaOrientation = 'inverted';
-    perceivedOrientation = 'upright';
-    if (uEyeCm < EYE_NEAR_POINT_CM && !eyeResult.isSharpFocus) {
-      diagnosisText = '虚像在人眼近点内：视网膜成像偏模糊（正立）';
+    if (noVitreousRealFocus || yFocusSign === 0) {
+      retinaOrientation = 'none';
+      perceivedOrientation = 'none';
+      isImageUnresolvable = true;
+      diagnosisText = 'u < f 虚像：眼内发散，看不见像';
     } else {
-      diagnosisText = '观察 u < f 虚像：视网膜成清晰倒立像 → 视觉为清晰正立放大像';
+      retinaOrientation = yFocusSign < 0 ? 'inverted' : 'upright';
+      perceivedOrientation = retinaOrientation === 'inverted' ? 'upright' : 'inverted';
+      isImageUnresolvable = blurR > 0.16;
+      if (isImageUnresolvable) {
+        diagnosisText = 'u < f 虚像：极度离焦，难以分辨';
+      } else if (glassesF !== null) {
+        diagnosisText =
+          perceivedSharpnessPct >= 75
+            ? `u < f + ${lensTag}：清晰${percLabel(perceivedOrientation)}像`
+            : `u < f + ${lensTag}：偏模糊（${percLabel(perceivedOrientation)}）`;
+      } else if (uEyeCm < EYE_NEAR_POINT_CM && !eyeResult.isSharpFocus) {
+        diagnosisText = '虚像在近点内：成像偏模糊（正立）';
+      } else if (perceivedSharpnessPct >= 75) {
+        diagnosisText = 'u < f 虚像：清晰正立放大像';
+      } else {
+        diagnosisText = 'u < f 虚像：偏模糊（正立）';
+      }
     }
-  } else if (Math.abs(uEyeCm) <= 0.65 && glassesF === null) {
+  } else if (Math.abs(effectiveUEyeCm) <= blindToleranceCm) {
     zone = 'at-real-image-blind';
     retinaOrientation = 'none';
     perceivedOrientation = 'none';
     isImageUnresolvable = true;
-    diagnosisText = '眼睛恰在实像 S′ 处（u_眼 ≈ 0）：光斑铺满视网膜，完全看不见像！';
-  } else if (uEyeCm < 0) {
+    diagnosisText =
+      glassesPower === 0
+        ? '眼恰在实像 S′ 处：光斑铺满视网膜，看不见像'
+        : '经透镜后像点落眼主面：光斑铺满视网膜，看不见像';
+  } else if (effectiveUEyeCm < 0) {
     zone = 'virtual-object-in-front-of-retina';
-    // Converging rays toward real inverted S' behind the eye form an inverted real image S'' on/before retina -> upright visual illusion!
-    retinaOrientation = 'inverted';
-    perceivedOrientation = 'upright';
-    if (eyeResult.isSharpFocus || perceivedSharpnessPct >= 80) {
-      diagnosisText =
-        glassesF !== null && glassesF < 0
-          ? '眼在实像左方 + 戴近视凹透镜：像推回视网膜，看到清晰的“正立”像！'
-          : '眼在实像左方（虚物较远）：像逼近视网膜，看到较清晰的“正立”像';
-    } else if (blurR > 0.16) {
-      isImageUnresolvable = true;
-      diagnosisText = '眼紧靠实像左方：像远在视网膜前，极度模糊几乎看不见（正立趋势）';
-    } else {
-      diagnosisText = '眼在实像左方（虚物 u_眼 < 0）：像成在视网膜前，视觉模糊但呈“正立”错觉';
-    }
-  } else if (uEyeCm < EYE_NEAR_POINT_CM && !eyeResult.isSharpFocus) {
-    zone = 'inside-near-point-blur';
-    const noVitreousRealFocus =
-      eyeResult.vitreousImageDistCm === null || eyeResult.vitreousImageDistCm <= 0;
-    if (noVitreousRealFocus) {
+    if (noVitreousRealFocus || yFocusSign === 0) {
       retinaOrientation = 'none';
       perceivedOrientation = 'none';
       isImageUnresolvable = true;
-      diagnosisText = '眼在实像右方一倍眼焦距内：光线在眼内发散（无法在眼后成实像），看不见像';
+      diagnosisText =
+        glassesF !== null
+          ? `经${lensTag}后眼内发散：看不见像`
+          : '眼内发散：看不见像';
     } else {
-      retinaOrientation = 'upright';
-      perceivedOrientation = 'inverted';
+      retinaOrientation = yFocusSign < 0 ? 'inverted' : 'upright';
+      perceivedOrientation = retinaOrientation === 'inverted' ? 'upright' : 'inverted';
       isImageUnresolvable = blurR > 0.16;
-      diagnosisText = '眼在实像右方 10 cm 近点内：晶状体调节已达极限，像落视网膜后，视觉模糊（倒立）';
+      if (isImageUnresolvable) {
+        if (glassesF !== null && glassesF > 0) {
+          diagnosisText = `像前加${lensTag}加剧会聚：极度模糊（${percLabel(perceivedOrientation)}趋势）`;
+        } else if (Math.abs(uEyeCm) <= 0.65 && glassesF !== null && glassesF < 0) {
+          diagnosisText = '眼在实像处 + 凹透镜：极度模糊（正立趋势）';
+        } else {
+          diagnosisText = `眼紧靠实像左方：极度模糊（${percLabel(perceivedOrientation)}趋势）`;
+        }
+      } else if (eyeResult.isSharpFocus || perceivedSharpnessPct >= 75) {
+        diagnosisText =
+          glassesF !== null
+            ? `眼在实像左方 + ${lensTag}：像推回视网膜，清晰${percLabel(perceivedOrientation)}`
+            : '眼在实像左方：虚物较远，较清晰“正立”';
+      } else {
+        diagnosisText =
+          glassesF !== null
+            ? `眼在实像左方 + ${lensTag}：偏模糊（${percLabel(perceivedOrientation)}）`
+            : '眼在实像左方：像在视网膜前，模糊（“正立”错觉）';
+      }
+    }
+  } else if (effectiveUEyeCm < EYE_NEAR_POINT_CM && !eyeResult.isSharpFocus && perceivedSharpnessPct < 75) {
+    zone = 'inside-near-point-blur';
+    if (noVitreousRealFocus || yFocusSign === 0) {
+      retinaOrientation = 'none';
+      perceivedOrientation = 'none';
+      isImageUnresolvable = true;
+      diagnosisText =
+        glassesF !== null
+          ? `经${lensTag}后眼内发散：看不见像`
+          : '眼在近点内：眼内发散，看不见像';
+    } else {
+      retinaOrientation = yFocusSign < 0 ? 'inverted' : 'upright';
+      perceivedOrientation = retinaOrientation === 'inverted' ? 'upright' : 'inverted';
+      isImageUnresolvable = blurR > 0.16;
+      if (isImageUnresolvable) {
+        diagnosisText =
+          glassesF !== null
+            ? `经${lensTag}后极度离焦：难以分辨（${percLabel(perceivedOrientation)}趋势）`
+            : '眼紧靠实像近点内：极度模糊（倒立趋势）';
+      } else if (glassesF !== null) {
+        diagnosisText = `经${lensTag}后仍在近点内：偏模糊（${percLabel(perceivedOrientation)}）`;
+      } else {
+        diagnosisText = '眼在实像近点内：像在视网膜后，模糊（倒立）';
+      }
     }
   } else {
     zone = 'beyond-near-point-inverted';
-    retinaOrientation = 'upright';
-    perceivedOrientation = 'inverted';
-    diagnosisText =
-      perceivedSharpnessPct >= 75
-        ? '眼在实像右方近点外（≥10 cm）：视网膜成正立像 → 视觉为清晰倒立实像'
-        : '眼在实像右方近点外：当前眼镜/屈光使像偏离视网膜（倒立偏模糊）';
+    if (noVitreousRealFocus || yFocusSign === 0) {
+      retinaOrientation = 'none';
+      perceivedOrientation = 'none';
+      isImageUnresolvable = true;
+      diagnosisText =
+        glassesF !== null
+          ? `经${lensTag}后眼内发散：看不见像`
+          : '眼在近点外：眼内发散，看不见像';
+    } else {
+      retinaOrientation = yFocusSign < 0 ? 'inverted' : 'upright';
+      perceivedOrientation = retinaOrientation === 'inverted' ? 'upright' : 'inverted';
+      isImageUnresolvable = blurR > 0.16;
+      const eyeSideDesc =
+        uEyeCm < -0.65
+          ? `眼在实像左方 + ${lensTag}`
+          : uEyeCm < EYE_NEAR_POINT_CM
+            ? `眼在近点内 + ${lensTag}`
+            : glassesF !== null
+              ? `眼在近点外 + ${lensTag}`
+              : '眼在实像近点外';
+      if (isImageUnresolvable) {
+        diagnosisText = `${eyeSideDesc}：极度模糊，难以分辨`;
+      } else if (eyeResult.isSharpFocus || perceivedSharpnessPct >= 75) {
+        diagnosisText =
+          glassesF !== null
+            ? `${eyeSideDesc}：清晰${percLabel(perceivedOrientation)}像`
+            : '眼在实像近点外：像在视网膜处，清晰倒立';
+      } else {
+        diagnosisText = `${eyeSideDesc}：偏模糊（${percLabel(perceivedOrientation)}）`;
+      }
+    }
   }
 
   return {
@@ -685,6 +906,7 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
     zone,
     perceivedSharpnessPct,
     isImageUnresolvable,
+    visiblePrimaryImageHalfHeightCm,
     diagnosisText,
   };
 }
@@ -703,7 +925,8 @@ export interface EyeViewingLensPreset {
 
 /**
  * Curated presets directly reproducing the verified experiments in
- * 王耀强《眼睛直接观察凸透镜成像时的各种问题》（图 6–9 & 第六节）.
+ * 王耀强《眼睛直接观察凸透镜成像时的各种问题》（第二节、图 7–9 & 第六节）,
+ * ordered monotonically from far behind S' toward the main lens, then critical & focal-interior cases.
  */
 export const EYE_VIEWING_LENS_PRESETS: readonly EyeViewingLensPreset[] = [
   {
@@ -715,7 +938,18 @@ export const EYE_VIEWING_LENS_PRESETS: readonly EyeViewingLensPreset[] = [
     eyeXCm: 36,
     glassesEnabled: false,
     glassesFocalCm: -16.7,
-    description: 'f=10, u=20 → 实像在 20 cm；眼在 36 cm（像后 16 cm），视网膜成正立像，视觉清晰倒立',
+    description: 'f=10, u=20 → 实像在 20 cm；眼在 36 cm（像后 16 cm ≥ 近点），视网膜成正立像，视觉清晰倒立',
+  },
+  {
+    id: 'inside-near-point-blur',
+    label: '眼在实像后方近点内（模糊倒立）',
+    shortLabel: '像后近点内（模糊倒立）',
+    lensFocalLengthCm: 10,
+    objectDistanceCm: 20,
+    eyeXCm: 25,
+    glassesEnabled: false,
+    glassesFocalCm: 10.0,
+    description: 'f=10, u=20 → 实像在 20 cm；眼在 25 cm（像后 5 cm < 10 cm 近点），晶状体调节达极限，像落视网膜后，视觉模糊倒立（可戴凸透镜看清）',
   },
   {
     id: 'at-real-blind',
@@ -736,8 +970,19 @@ export const EYE_VIEWING_LENS_PRESETS: readonly EyeViewingLensPreset[] = [
     objectDistanceCm: 20,
     eyeXCm: 10,
     glassesEnabled: false,
-    glassesFocalCm: -16.7,
-    description: 'f=10, u=20，眼在透镜后 10 cm（实像前方）：会聚光在视网膜前成像，视觉模糊但呈“正立”（可戴近视凹透镜变清晰）',
+    glassesFocalCm: -11.6,
+    description: '图 8：f=10, u=20，眼在透镜后 10 cm（实像前方）：会聚光在视网膜前成像，视觉模糊但呈“正立”（可戴近视凹透镜变清晰）',
+  },
+  {
+    id: 'fig9-concave-clear-upright',
+    label: '眼在实像前方戴近视镜（清晰正立）',
+    shortLabel: '像前戴凹镜（清晰正立）',
+    lensFocalLengthCm: 10,
+    objectDistanceCm: 20,
+    eyeXCm: 10,
+    glassesEnabled: true,
+    glassesFocalCm: -11.6,
+    description: '图 9：与图 8 相同物距与眼位（f=10, u=20, 眼位 10 cm），戴上适当近视凹透镜将像推回视网膜，看到清晰的“正立”像',
   },
   {
     id: 'fig7-near-f-clear',
@@ -748,7 +993,7 @@ export const EYE_VIEWING_LENS_PRESETS: readonly EyeViewingLensPreset[] = [
     eyeXCm: 6,
     glassesEnabled: false,
     glassesFocalCm: -16.7,
-    description: 'u=12 cm 稍大于 f，实像远在 60 cm 处；眼贴近透镜，入射光近似平行使像逼近视网膜，较清晰正立',
+    description: '图 7：u=12 cm 稍大于 f，实像远在 60 cm 处；眼贴近透镜，入射光近似平行使像逼近视网膜，较清晰正立',
   },
   {
     id: 'u-eq-f-parallel',

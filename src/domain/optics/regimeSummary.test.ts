@@ -82,4 +82,12 @@ describe('regimeSummary — junior-high rule table (truth table from the textboo
       if (summary.application !== null) expect(preset.application).toBe(summary.application);
     }
   });
+
+  it('REG-05: u = 2f regime tolerance never contradicts size label (no u = 2f + 缩小/放大)', () => {
+    for (const delta of [-5e-8, 0, 5e-8]) {
+      const near2f = solveThinLensParaxial(10, 20 + delta);
+      expect(near2f.regime).toBe('u_eq_2f');
+      expect(summarizeParaxialImage(near2f)).toMatchObject({ relation: 'u = 2f', size: '等大' });
+    }
+  });
 });

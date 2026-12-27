@@ -128,8 +128,10 @@
     - 单轨居中使标尺紧贴主平面（`z ≈ 0.76 cm`），垂向虚线留在 `z = 0` 消除透视偏斜；并排对称光学件正视采用长焦镜头（`fov ≈ 14°`）配完整 3D 镜片。
 22. **3D 刚体 180° 旋转 vs 左手镜像与实像观测方向**：
     - 非对称发光体换至对侧须同步设 `scale.x = -1, scale.z = -1`（防左手镜像反字），底座指针保持 `scale.z = +1`；不透明 3D 实像视网膜相机置于 `+X` 朝 `-X` 观测“近”面。
-23. **3D 高清 `Sprite` 标注、真实贴片光源与像差光路防错**：
-    - 中文标注 `Sprite` 统一 `≥ 640×160` + `LinearFilter` + `generateMipmaps = false` + `anisotropy = 16` + `depthWrite: false` + 高 `renderOrder`；F-LED 采用无白框方形贴片阵；色差白光入射段只画一遍（禁 3 波段叠加 Z-fighting），后置光阑畸变用全区间二分反求近轴主光线。
+23. **3D 高清 `Sprite`、像差光路与实体光阑**：
+    - 中文 `Sprite` 统一 `≥ 640×160` + `LinearFilter` + `generateMipmaps = false` + `anisotropy = 16` + `depthWrite: false` + 高 `renderOrder`；F-LED 用无白框贴片阵；色差白光只画一遍（防 Z-fighting），焦点珠半径小于轴向色差并配垂线标尺防成团；后置畸变用全区间二分求近轴主光线；
+    - 像散弧矢焦线沿 `(-dy, dx, 0)` 垂直**出射主光线**（禁硬编码竖直），配 3/4 立体斜视角防压扁 Z 向焦线与弧矢扇；彗差标出对称环带真实交点与焦面度量线，禁悬空孤点；
+    - 可切前后的 3D 光阑禁 0 厚度 `RingGeometry` 且避开相机共面，改用实体厚板（`ExtrudeGeometry`）配偏置视角防压成细线。
 24. **外部 GLB 减面零接缝与去中性法线贴图**：
     - 减面前先 `bmesh.ops.remove_doubles`（保留 Loop UV）焊合水密闭流形、清自定义法线并设 `export_tangents=False`；Albedo 降采样前做 UV 扩边，90%+ 中性平法线贴图直接断开。
 25. **3D 骨骼动画四项铁律**：
@@ -145,20 +147,22 @@
 30. **后排可视性：薄片加厚与 `F/2F` 焦标分层遮挡**：
     - `+X` 朝向超薄发光体加厚为 3D 块（`~0.46 cm`），光线加粗（`0.11–0.14 cm`）配交错圆锥箭头；含不透明器材时开启 `depthTest` 或隐藏重合轴上环，Pass 3 必须保留 `inRange` 标记防超界 `2F` 环悬空。
 31. **多 Pass 共享材质去重、Context 恢复与安全 GPU 释放**：
-    - 多 Mesh 共享同一材质做临时改写（如 Stencil 门户）时，必须用 `Map<Material, SavedState>` 按实例去重保存全部字段并在 `try/finally` 中恢复（防后续遍历把已污染状态写回原值导致物体永久隐身）；所有多 Pass 对 `autoClear`/`renderTarget`/`clippingPlanes`/`scissor`/`layers` 的改写均须包入 `try/finally`；
-    - `webglcontextlost` 期间停帧，**`webglcontextrestored` 必须重建无 CPU 备份的 `PMREMGenerator` IBL** 否则 PBR 反射永久全黑；
-    - 销毁 3D Rig 时须释放 `SpriteMaterial.map`、`SkinnedMesh.skeleton` 与异步晚到的 GLB 场景，并**跳过 Three.js 全局共享 `Sprite._geometry`**；高频动态射线池复用单位 `CylinderGeometry`/`ConeGeometry` + 缓存材质消除显存抖动。
-    - 运行期要改 `material.opacity` 的材质创建时必须 `transparent: true`（`false` + `NormalBlending` 会定义 `OPAQUE` 把 alpha 强制为 1，事后写 `opacity` 静默无效；翻转 `transparent` 才需 `needsUpdate`）；每帧 `clear()` 后重建的批次若即时 `dispose()` 子材质，`WebGLPrograms.releaseProgram` 在引用计数归零时立刻销毁程序、下一帧重编译，应把释放推迟到下一次 `clear()` / `dispose()`，每材质一次、跳过缓存材质（《凸透镜成像》审查）。
-32. **3D 拖拽多指/失焦防护、`QualityGovernor` 连续帧隔离与双联零重渲染**：
-    - 3D 拖拽统一 `{ capture: true }` 注册并校验 `ev.isPrimary`、`activePointerId` 及 `intersectPlane` 非空后再 `stopImmediatePropagation()`，`setPointerCapture` 加 `try/catch`，补绑 `lostpointercapture` 与 `window.blur` 防 `OrbitControls` 永久锁死；
-    - `QualityGovernor.recordFrameDuration` **仅在上一帧为连续动画时喂入**，休眠时清零 `lastFrameTs`（防慢速交互间隔被误判掉帧导致永久降级）；多窗联动相机同步走命令式 ref 回调通道，实现 0 React 重渲染。
-33. **多模式切换辅助层全量隐藏、CPU/GPU/3D 遮挡几何单一真源与跨态串测（《凸透镜成像》沉淀）**：
-    - 共用主舞台骨架的多模式单课，在切入另一模式并提前 `return` 前，必须将前序模式所有独占辅助分组（如 `raysGroup`、`coneGroup`、`blindZoneGroup`、`occluderAssembly`）显式置 `visible = false`，防切换后残留穿屏虚线；
-    - CPU 黄金测试、GPU 着色器与 3D 实体网格共用的遮挡/开孔几何须抽单一 `SPEC` 常量并在单测校验孔洞、板面与轮廓三处真值，杜绝三端形状漂移；
-    - 遮挡激活时三条特殊光线须用同一 `SPEC` 判定在遮挡面截断：被挡住的射线只留入射段，不画折射段与虚延长线（域层纯函数 `clipPrincipalRaysAtOccluder` 配手算端点单测），禁让光线穿过不透明挡板；
-    - Playwright 1080p 视觉验收应编排“前模式开辅助层 → 切后续模式”的状态迁移链并目视复核，专门捕获跨模式残留与相机复位遗漏。
-34. **教学符号消费领域真源、开放示意线端部淡出与双联视口独立适配（《通电螺线管与安培定则》沉淀）**：
-    - 正面电流箭头等方向性教学符号必须直接消费领域层输出（如 `phys.frontCurrentDirection`），严禁在渲染层按绕法 id 与电流方向重新推导，否则绕法、电池极性与观察面的组合一旦改动就会脱节；
-    - 轴向开放示意场线用 `TubeGeometry` 的 `uv.x` 驱动两端 `smoothstep` alpha 淡出（片元末尾补 `#include <tonemapping_fragment>` 与 `#include <colorspace_fragment>`），脉冲光点尺寸在两端同步收敛为 `0`，并在舞台微注与 `scene.json` 的 `nonInferences` 中声明“端点并非物理起止点”；
-    - 双联对比的每个视口只有单窗一半的宽度，相机距离须按容器宽高比单独计算适配倍率（如 `dualFitScale`），URL 直达双联与运行中切换走同一适配；默认视角读不到的器件（如针尖朝上的正上方小磁针）应提供显式「俯视」「背面」按钮，渲染器已支持但单课从未发出的相机命令要么接线、要么删除；
-    - 多条舞台微注（路径追踪提示 + 科学边界提示）放进同一左下角纵向堆叠容器（`role="note"` + `data-testid`），不要各自绝对定位互相遮挡。
+    - 多 Mesh 共享材质临时改写（如 Stencil 门户）用 `Map<Material, SavedState>` 去重并在 `try/finally` 恢复；多 Pass 改 `autoClear`/`renderTarget`/`clippingPlanes`/`scissor`/`layers` 均包 `try/finally`；
+    - `webglcontextlost` 停帧，`webglcontextrestored` 重建 `PMREMGenerator` IBL；销毁 Rig 释放 `SpriteMaterial.map`、`SkinnedMesh.skeleton` 与晚到 GLB，跳过全局 `Sprite._geometry`；射线池复用单位几何体与缓存材质；
+    - 运行期改 `opacity` 的材质创建须 `transparent: true`（`false` 会被 `OPAQUE` 强制 alpha=1）；帧 `clear()` 批重建的子材质推迟至下次 `clear()`/`dispose()` 释放（跳过缓存材质）防着色器反复重编译。
+32. **3D 拖拽防护、`QualityGovernor` 连续帧隔离与双联零重渲染**：
+    - 3D 拖拽 `{ capture: true }` 校验 `ev.isPrimary`/`activePointerId`/`intersectPlane` 后再 `stopImmediatePropagation()`，`setPointerCapture` 加 `try/catch`，补绑 `lostpointercapture`/`window.blur`；
+    - `QualityGovernor.recordFrameDuration` 仅在连续动画帧喂入、休眠清零 `lastFrameTs`；双联相机同步走命令式 ref 回调（0 React 重渲染）。
+33. **多模式残留隐藏、遮挡真源与实体导轨四端截断（《凸透镜成像》沉淀）**：
+    - 多模式单课切模式提前 `return` 前须隐藏前模式独占组（`raysGroup`/`coneGroup`/`blindZoneGroup`/`occluderAssembly`），Playwright 1080p 须串测“前模式开辅助 → 切后模式”；
+    - CPU/GPU/3D 遮挡与开孔抽单一 `SPEC` 常量并单测三端一致；遮挡激活时射线按同 `SPEC` 截断（`clipPrincipalRaysAtOccluder`）；
+    - 带不透明导轨/桌面的 3D 台面以导轨顶面常量（`BENCH_TOP_CLIP_Y` / `RAIL_Y_CM + margin`）为单一边界真源同步守四端：① 全量光线与虚线解析截断；② 体积光锥与遮挡平面光束片挂 `clippingPlanes`（`localClippingEnabled = true`）；③ 盲区多边形 `yMin` 对齐顶面；④ 竖直拖拽下限防底座/夹具穿导轨（大倍率空间像示意层按教学语义另定）。
+34. **教学符号真源、开放场线淡出与双联视口适配（《通电螺线管与安培定则》沉淀）**：
+    - 方向性教学符号直接消费领域输出（如 `phys.frontCurrentDirection`），禁在渲染层重推；
+    - 开放场线用 `TubeGeometry` `uv.x` 驱动两端 `smoothstep` 淡出（补 `#include <tonemapping_fragment>` / `#include <colorspace_fragment>`），脉冲光点端部收敛为 `0` 并在 `nonInferences` 声明非物理起止点；
+    - 双联对比按单视口宽高比单独算适配倍率（URL 与切换同源）；盲区器件补显式视角按钮，多条微注放同一左下角堆叠容器防重叠。
+35. **3D 共轭像剖切防误导、半透明虚像深度排序、AABB 平滑裁剪与无幽灵双向拖拽（《凸透镜成像》沉淀）**：
+    - **禁仅切像不切物、禁裸切带字空壳**：对 `DoubleSide` 空心 3D 实像单侧施加 `z <= 0` 裁剪而不切原物，观众会透过切口反看实像背壁内表面（如立方体切掉前壁「后」面后直接露出背壁内侧「前」字），制造“深度未倒置 + 文字手性镜像”双重科学误导；无实体封口与同步物像剖切需求时，应优先保留真实完整立体；
+    - **半透明双面虚像须显式设 `depthWrite: false`**：`transparent: true, side: DoubleSide` 的虚像网格保持默认 `depthWrite: true` 会在未排序绘制下产生自身遮挡黑缝与斑块缺失，须设 `depthWrite: false` 并配置后置 `renderOrder`；
+    - **奇点近区禁整三角形硬剔除**：3D 射影变换在焦平面附近跨出显示盒时，整三角形丢弃会产生明显锯齿缺口；须用独立输出缓冲（防原地覆盖）叠加 6 平面 Sutherland-Hodgman AABB 平滑裁剪，并在整像越界时于 HUD 明示超界提示；
+    - **双向拖拽同源限位与去“幽灵部件”约束**：物与透镜/器官均可沿导轨拖动时，两端拖拽必须共享同一领域层最小安全距真源（杜绝“拖物停住、拖镜反向怼穿”）；某模式已隐藏或拆下的器材（如光屏）严禁继续以其幽灵坐标限死其他元件的拖动范围。

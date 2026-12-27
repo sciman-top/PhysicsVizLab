@@ -34,6 +34,19 @@ describe('qualityGovernor (ADR-050 classroom iGPU protection)', () => {
     expect(Math.round(2160 * computeCappedPixelRatio(2160, 1, 'high'))).toBeLessThanOrEqual(QUALITY_PROFILES.high.maxPixelHeight);
   });
 
+  it('honors sub-1 effective canvas scale (e.g. 720p projector stage scale) down to 0.5 floor while guarding invalid inputs', () => {
+    const projectorScale = 720 / 1080; // ~0.6667
+    expect(computeCappedPixelRatio(1080, projectorScale, 'balanced')).toBeCloseTo(projectorScale, 5);
+    expect(computeCappedPixelRatio(1080, projectorScale, 'high')).toBeCloseTo(projectorScale, 5);
+    expect(computeCappedPixelRatio(1080, projectorScale, 'safe')).toBeCloseTo(projectorScale, 5);
+    // Extreme sub-scale floors cleanly at 0.5 instead of collapsing to unreadably blurry buffers
+    expect(computeCappedPixelRatio(720, 0.25, 'balanced')).toBeCloseTo(0.5, 5);
+    // Invalid non-positive / NaN rawDpr falls back to 1.0
+    expect(computeCappedPixelRatio(720, 0, 'balanced')).toBeCloseTo(1.0, 5);
+    expect(computeCappedPixelRatio(720, -1, 'balanced')).toBeCloseTo(1.0, 5);
+    expect(computeCappedPixelRatio(720, Number.NaN, 'balanced')).toBeCloseTo(1.0, 5);
+  });
+
   it('auto-downgrades smoothly when sustained frame times exceed budget', () => {
     const changes: Array<[string, string]> = [];
     const gov = createQualityGovernor({

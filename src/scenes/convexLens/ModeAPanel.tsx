@@ -5,7 +5,6 @@ import {
   type ScreenMaterialKind,
   type SourceKind,
 } from '../../domain/optics/presets';
-import type { ParaxialImageSolution } from '../../domain/optics/thinLens3d';
 import type { FLedAlignmentMode } from '../../render/ConvexLensCanvas';
 import type { GpuOccluderMode } from '../../render/optics/screenApertureShader';
 import { BAR_DIVIDER_STYLE, DROPUP_PANEL_STYLE, SOURCE_LABELS } from './constants';
@@ -16,9 +15,11 @@ export interface ModeAControlBarProps {
   sourceKind: SourceKind;
   collimatedParallel: boolean;
   sourceAlign: FLedAlignmentMode;
+  waxHeightCm?: number;
+  onChangeWaxHeightCm?: (h: number) => void;
+  onAlignAllCenters: () => void;
   screenMaterial: ScreenMaterialKind;
   screenRemoved: boolean;
-  paraxial: ParaxialImageSolution;
   activeOccPreset: OcclusionPresetId | null;
   occluderMode: GpuOccluderMode;
   openMenu: ModeADropupId;
@@ -27,15 +28,14 @@ export interface ModeAControlBarProps {
   onSelectSource: (kind: SourceKind) => void;
   onSelectCollimatedParallel: () => void;
   onChangeSourceAlign: (align: FLedAlignmentMode) => void;
-  onChangeScreenMaterial: (mat: ScreenMaterialKind) => void;
-  onToggleScreenRemoved: () => void;
-  onViewVirtualEye: () => void;
+  onSelectScreenMaterial: (mat: ScreenMaterialKind) => void;
+  onRemoveScreen: () => void;
   onToggleOcclusionPreset: (id: OcclusionPresetId) => void;
   onClearOcclusion: () => void;
 }
 
 const OCC_LABELS: Record<OcclusionPresetId, string> = {
-  A: '半遮挡',
+  A: '挡板',
   A2: '残缺遮挡',
   B1: '1字黑影',
   B2: '右侧软阴影',
@@ -45,7 +45,7 @@ const OCC_LABELS: Record<OcclusionPresetId, string> = {
 
 const OCC_SHORT_TRIGGER: Record<OcclusionPresetId, string> = {
   A: '遮挡板',
-  A2: '遮挡板',
+  A2: '残缺像',
   B1: '1字影',
   B2: '右阴影',
   B3: '平行影',
@@ -54,18 +54,27 @@ const OCC_SHORT_TRIGGER: Record<OcclusionPresetId, string> = {
 const SOURCE_SHORT_TRIGGER: Record<SourceKind, string> = {
   'f-led': 'F灯板',
   candle: '蜡烛',
+  'point-bulb': '小灯泡',
   'uniform-disk': '背光屏',
 };
 
-/** Context-sensitive bottom-bar equipment groups for 凸透镜成像 (Mode A). */
+const SCREEN_SHORT_TRIGGER: Record<ScreenMaterialKind, string> = {
+  'black-matte': '黑屏',
+  'white-matte': '白屏',
+  'frosted-glass': '磨砂屏',
+};
+
+/** Context-sensitive bottom-bar equipment group for 凸透镜成像 (Mode A): 光源 · 光屏 · 遮挡. */
 export function ModeAControlBarGroups(props: ModeAControlBarProps) {
   const {
     sourceKind,
     collimatedParallel,
     sourceAlign,
+    waxHeightCm,
+    onChangeWaxHeightCm,
+    onAlignAllCenters,
     screenMaterial,
     screenRemoved,
-    paraxial,
     activeOccPreset,
     occluderMode,
     openMenu,
@@ -74,28 +83,25 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
     onSelectSource,
     onSelectCollimatedParallel,
     onChangeSourceAlign,
-    onChangeScreenMaterial,
-    onToggleScreenRemoved,
-    onViewVirtualEye,
+    onSelectScreenMaterial,
+    onRemoveScreen,
     onToggleOcclusionPreset,
     onClearOcclusion,
   } = props;
 
-  const occActiveKey =
+  const occActiveKey: OcclusionPresetId | null =
     occluderMode !== 0 &&
     (activeOccPreset === 'A' ||
-      activeOccPreset === 'A2' ||
       activeOccPreset === 'B1' ||
       activeOccPreset === 'B2' ||
       activeOccPreset === 'B3')
-      ? activeOccPreset === 'A2'
+      ? activeOccPreset
+      : occluderMode !== 0 && activeOccPreset === 'A2'
         ? 'A'
-        : activeOccPreset
-      : null;
+        : null;
 
   return (
     <>
-      <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
       {/* 光源 */}
       <div style={{ position: 'relative' }}>
         <button
@@ -104,11 +110,12 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
           onClick={() => onToggleMenu('source')}
           style={{
             minHeight: 40,
+            minWidth: 122,
             padding: '0 11px',
             borderRadius: 8,
-            border: openMenu === 'source' ? '1px solid #f59e0b' : '1px solid rgba(245,158,11,0.45)',
-            background: openMenu === 'source' ? 'rgba(245,158,11,0.28)' : 'rgba(245,158,11,0.14)',
-            color: '#fef3c7',
+            border: openMenu === 'source' ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.42)',
+            background: openMenu === 'source' ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.88)',
+            color: openMenu === 'source' ? '#e0f2fe' : '#f1f5f9',
             cursor: 'pointer',
             fontSize: 15,
             fontWeight: 600,
@@ -118,8 +125,11 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
           光源：{collimatedParallel ? '平行光' : SOURCE_SHORT_TRIGGER[sourceKind]} ▴
         </button>
         {openMenu === 'source' && (
-          <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 184, borderColor: 'rgba(245,158,11,0.5)' }}>
-            {(['f-led', 'candle', 'uniform-disk'] as const).map((sk) => {
+          <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 204, borderColor: 'rgba(245,158,11,0.5)' }}>
+            <div style={{ fontSize: 12, color: '#94a3b8', padding: '2px 8px 0', fontWeight: 600 }}>
+              成像物体
+            </div>
+            {(['f-led', 'candle'] as const).map((sk) => {
               const active = sourceKind === sk && !collimatedParallel;
               return (
                 <button
@@ -137,6 +147,52 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
                     background: active ? 'rgba(245,158,11,0.24)' : 'transparent',
                     color: '#f8fafc',
                     cursor: 'pointer',
+                    fontSize: 15,
+                    fontWeight: active ? 700 : 500,
+                    textAlign: 'left',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {SOURCE_LABELS[sk]}
+                </button>
+              );
+            })}
+            <div
+              style={{
+                borderTop: '1px solid rgba(148,163,184,0.2)',
+                marginTop: 2,
+                paddingTop: 4,
+                fontSize: 12,
+                color: '#94a3b8',
+                paddingLeft: 8,
+                fontWeight: 600,
+              }}
+            >
+              光束与背光
+            </div>
+            {(['point-bulb', 'uniform-disk'] as const).map((sk) => {
+              const active = sourceKind === sk && !collimatedParallel;
+              const disabled = sk === 'point-bulb' && occluderMode === 2;
+              return (
+                <button
+                  key={sk}
+                  type="button"
+                  disabled={disabled}
+                  title={disabled ? '1字屏模式下小灯泡已禁用' : undefined}
+                  onClick={() => {
+                    if (disabled) return;
+                    onSelectSource(sk);
+                    onCloseMenu();
+                  }}
+                  style={{
+                    minHeight: 38,
+                    padding: '4px 10px',
+                    borderRadius: 7,
+                    border: active ? '1px solid #f59e0b' : '1px solid transparent',
+                    background: active ? 'rgba(245,158,11,0.24)' : 'transparent',
+                    color: disabled ? '#64748b' : '#f8fafc',
+                    opacity: disabled ? 0.45 : 1,
+                    cursor: disabled ? 'not-allowed' : 'pointer',
                     fontSize: 15,
                     fontWeight: active ? 700 : 500,
                     textAlign: 'left',
@@ -181,6 +237,7 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
               >
                 <button
                   type="button"
+                  aria-pressed={sourceAlign === 'above-axis'}
                   onClick={() => onChangeSourceAlign('above-axis')}
                   style={{
                     flex: 1,
@@ -198,6 +255,7 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={sourceAlign === 'center-axis'}
                   onClick={() => onChangeSourceAlign('center-axis')}
                   style={{
                     flex: 1,
@@ -215,113 +273,151 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
                 </button>
               </div>
             )}
+            {sourceKind === 'candle' && !collimatedParallel && waxHeightCm !== undefined && onChangeWaxHeightCm && (
+              <label
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  marginTop: 6,
+                  paddingTop: 6,
+                  borderTop: '1px solid rgba(148,163,184,0.2)',
+                  fontSize: 14,
+                  color: '#fde68a',
+                }}
+              >
+                <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  蜡烛燃短（蜡长 {waxHeightCm.toFixed(1)} cm）
+                </span>
+                <input
+                  type="range"
+                  min={2.0}
+                  max={5.0}
+                  step={0.2}
+                  value={waxHeightCm}
+                  onChange={(e) => onChangeWaxHeightCm(Number(e.target.value))}
+                  style={{ width: '100%', touchAction: 'pan-x' }}
+                />
+              </label>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                onAlignAllCenters();
+                onCloseMenu();
+              }}
+              style={{
+                minHeight: 38,
+                marginTop: 4,
+                padding: '4px 10px',
+                borderRadius: 7,
+                border: '1px solid rgba(56,189,248,0.35)',
+                background: 'rgba(30,41,59,0.82)',
+                color: '#bae6fd',
+                cursor: 'pointer',
+                fontSize: 15,
+                fontWeight: 600,
+                textAlign: 'center',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              一键共轴对齐
+            </button>
           </div>
         )}
       </div>
 
-      {/* 光屏：默认未安装时仅显示“光屏”按钮，点击即装上光屏；装上后显示材质下拉与“取下光屏” */}
-      {!screenRemoved && (
-        <div style={{ position: 'relative' }}>
-          <button
-            type="button"
-            aria-expanded={openMenu === 'screen'}
-            onClick={() => onToggleMenu('screen')}
-            style={{
-              minHeight: 40,
-              padding: '0 11px',
-              borderRadius: 8,
-              border: openMenu === 'screen' ? '1px solid #10b981' : '1px solid rgba(16,185,129,0.45)',
-              background: openMenu === 'screen' ? 'rgba(16,185,129,0.28)' : 'rgba(16,185,129,0.14)',
-              color: '#d1fae5',
-              cursor: 'pointer',
-              fontSize: 15,
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {screenMaterial === 'black-matte' ? '黑屏' : screenMaterial === 'white-matte' ? '白屏' : '磨砂屏'} ▴
-          </button>
-          {openMenu === 'screen' && (
-            <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 188, borderColor: 'rgba(16,185,129,0.5)' }}>
-              {(
-                [
-                  ['black-matte', '黑底哑光屏（高对比）'],
-                  ['white-matte', '白色哑光屏（真实实验）'],
-                  ['frosted-glass', '磨砂玻璃屏'],
-                ] as const
-              ).map(([mat, lbl]) => {
-                const active = screenMaterial === mat;
-                return (
-                  <button
-                    key={mat}
-                    type="button"
-                    onClick={() => {
-                      onChangeScreenMaterial(mat);
-                      onCloseMenu();
-                    }}
-                    style={{
-                      minHeight: 38,
-                      padding: '4px 10px',
-                      borderRadius: 7,
-                      border: active ? '1px solid #10b981' : '1px solid transparent',
-                      background: active ? 'rgba(16,185,129,0.24)' : 'transparent',
-                      color: '#f8fafc',
-                      cursor: 'pointer',
-                      fontSize: 15,
-                      fontWeight: active ? 700 : 500,
-                      textAlign: 'left',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {lbl}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      <button
-        type="button"
-        onClick={onToggleScreenRemoved}
-        style={{
-          minHeight: 40,
-          padding: '0 11px',
-          borderRadius: 8,
-          border: screenRemoved ? '1px solid rgba(16,185,129,0.55)' : '1px solid rgba(148,163,184,0.38)',
-          background: screenRemoved ? 'rgba(16,185,129,0.18)' : 'rgba(30,41,59,0.78)',
-          color: screenRemoved ? '#d1fae5' : '#f8fafc',
-          cursor: 'pointer',
-          fontSize: 15,
-          fontWeight: 600,
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {screenRemoved ? '光屏' : '取下光屏'}
-      </button>
-
-      <button
-        type="button"
-        disabled={paraxial.imageType !== 'virtual'}
-        onClick={onViewVirtualEye}
-        title={paraxial.imageType === 'virtual' ? '切换至像侧透过透镜观察放大虚像' : '仅当 u < f 成虚像时可用'}
-        style={{
-          minHeight: 40,
-          padding: '0 11px',
-          borderRadius: 8,
-          border: paraxial.imageType === 'virtual' ? '1px solid #c084fc' : '1px solid rgba(148,163,184,0.26)',
-          background: paraxial.imageType === 'virtual' ? 'rgba(168,85,247,0.28)' : 'rgba(30,41,59,0.45)',
-          color: paraxial.imageType === 'virtual' ? '#f3e8ff' : '#94a3b8',
-          cursor: paraxial.imageType === 'virtual' ? 'pointer' : 'not-allowed',
-          opacity: paraxial.imageType === 'virtual' ? 1 : 0.55,
-          fontSize: 15,
-          fontWeight: 600,
-          whiteSpace: 'nowrap',
-        }}
-      >
-        观虚像
-      </button>
+      {/* 光屏：固定宽度下拉二合一（无光屏 / 黑屏 / 白屏 / 磨砂屏），彻底消除装拆屏整行横跳 */}
+      <div style={{ position: 'relative' }}>
+        <button
+          type="button"
+          aria-expanded={openMenu === 'screen'}
+          aria-pressed={!screenRemoved}
+          data-testid="mode-a-screen-trigger"
+          onClick={() => onToggleMenu('screen')}
+          style={{
+            minHeight: 40,
+            minWidth: 120,
+            padding: '0 11px',
+            borderRadius: 8,
+            border:
+              openMenu === 'screen' || !screenRemoved
+                ? '1px solid #10b981'
+                : '1px solid rgba(148,163,184,0.42)',
+            background:
+              openMenu === 'screen' || !screenRemoved
+                ? 'rgba(16,185,129,0.2)'
+                : 'rgba(30,41,59,0.88)',
+            color: !screenRemoved ? '#d1fae5' : '#f1f5f9',
+            cursor: 'pointer',
+            fontSize: 15,
+            fontWeight: 600,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          光屏：{screenRemoved ? '无' : SCREEN_SHORT_TRIGGER[screenMaterial]} ▴
+        </button>
+        {openMenu === 'screen' && (
+          <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 200, borderColor: 'rgba(16,185,129,0.5)' }}>
+            <button
+              type="button"
+              onClick={() => {
+                onRemoveScreen();
+                onCloseMenu();
+              }}
+              style={{
+                minHeight: 38,
+                padding: '4px 10px',
+                borderRadius: 7,
+                border: screenRemoved ? '1px solid #94a3b8' : '1px solid transparent',
+                background: screenRemoved ? 'rgba(148,163,184,0.22)' : 'transparent',
+                color: '#f8fafc',
+                cursor: 'pointer',
+                fontSize: 15,
+                fontWeight: screenRemoved ? 700 : 500,
+                textAlign: 'left',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              取下光屏（无屏）
+            </button>
+            {(
+              [
+                ['black-matte', '黑底哑光屏（高对比）'],
+                ['white-matte', '白色哑光屏（真实实验）'],
+                ['frosted-glass', '磨砂玻璃屏（透射）'],
+              ] as const
+            ).map(([mat, lbl]) => {
+              const active = !screenRemoved && screenMaterial === mat;
+              return (
+                <button
+                  key={mat}
+                  type="button"
+                  onClick={() => {
+                    onSelectScreenMaterial(mat);
+                    onCloseMenu();
+                  }}
+                  style={{
+                    minHeight: 38,
+                    padding: '4px 10px',
+                    borderRadius: 7,
+                    border: active ? '1px solid #10b981' : '1px solid transparent',
+                    background: active ? 'rgba(16,185,129,0.24)' : 'transparent',
+                    color: '#f8fafc',
+                    cursor: 'pointer',
+                    fontSize: 15,
+                    fontWeight: active ? 700 : 500,
+                    textAlign: 'left',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {lbl}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {/* 遮挡 */}
       <div style={{ position: 'relative' }}>
@@ -331,17 +427,18 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
           onClick={() => onToggleMenu('occluder')}
           style={{
             minHeight: 40,
+            minWidth: 96,
             padding: '0 11px',
             borderRadius: 8,
             border:
               occActiveKey !== null || openMenu === 'occluder'
                 ? '1px solid #f43f5e'
-                : '1px solid rgba(148,163,184,0.38)',
+                : '1px solid rgba(148,163,184,0.42)',
             background:
               occActiveKey !== null || openMenu === 'occluder'
                 ? 'rgba(244,63,94,0.24)'
-                : 'rgba(30,41,59,0.78)',
-            color: '#f8fafc',
+                : 'rgba(30,41,59,0.88)',
+            color: '#f1f5f9',
             cursor: 'pointer',
             fontSize: 15,
             fontWeight: 600,
@@ -351,7 +448,7 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
           {occActiveKey ? OCC_SHORT_TRIGGER[occActiveKey] : '遮挡'} ▴
         </button>
         {openMenu === 'occluder' && (
-          <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 146, borderColor: 'rgba(244,63,94,0.5)' }}>
+          <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 162, borderColor: 'rgba(244,63,94,0.5)' }}>
             <button
               type="button"
               onClick={() => {
@@ -373,7 +470,43 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
             >
               无遮挡
             </button>
-            {(['A', 'B1', 'B2', 'B3'] as const).map((pid) => {
+            <button
+              type="button"
+              title="紧贴透镜演示半遮挡变暗，拖离透镜观察残缺像与盲区"
+              onClick={() => {
+                onToggleOcclusionPreset('A');
+                onCloseMenu();
+              }}
+              style={{
+                minHeight: 38,
+                padding: '4px 10px',
+                borderRadius: 7,
+                border: occActiveKey === 'A' ? '1px solid #f43f5e' : '1px solid transparent',
+                background: occActiveKey === 'A' ? 'rgba(244,63,94,0.24)' : 'transparent',
+                color: '#f8fafc',
+                cursor: 'pointer',
+                fontSize: 15,
+                fontWeight: occActiveKey === 'A' ? 700 : 500,
+                textAlign: 'left',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {OCC_LABELS.A}
+            </button>
+            <div
+              style={{
+                borderTop: '1px solid rgba(148,163,184,0.2)',
+                marginTop: 2,
+                paddingTop: 4,
+                fontSize: 12,
+                color: '#94a3b8',
+                paddingLeft: 8,
+                fontWeight: 600,
+              }}
+            >
+              1字屏黑影对比
+            </div>
+            {(['B1', 'B2', 'B3'] as const).map((pid) => {
               const active = occActiveKey === pid;
               return (
                 <button
@@ -511,6 +644,7 @@ export function ModeAOccluderPill(props: {
       </label>
       <button
         type="button"
+        aria-pressed={showBlindZone}
         onClick={onToggleShowBlindZone}
         style={{
           minHeight: 38,

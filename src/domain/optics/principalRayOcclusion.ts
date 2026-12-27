@@ -36,12 +36,15 @@ const PLANE_EPS_CM = 0.01;
 /** A ray exactly on the half-card cut line is drawn as passing, like the light cone (measure-zero edge). */
 const CUT_LINE_EPS_CM = 1e-4;
 
-function toApertureOccluder(state: PrincipalRayOccluderState): ApertureOccluder {
+function toApertureOccluder(
+  state: PrincipalRayOccluderState,
+  safeOccluderOffsetYCm: number,
+): ApertureOccluder {
   switch (state.occluderMode) {
     case 1:
-      return { kind: 'half-lens-top', xCm: state.occluderXCm };
+      return { kind: 'half-lens-top', xCm: state.occluderXCm, cutEdgeYCm: safeOccluderOffsetYCm };
     case 2:
-      return { kind: 'one-shape', xCm: state.occluderXCm, centerYCm: state.occluderOffsetYCm };
+      return { kind: 'one-shape', xCm: state.occluderXCm, centerYCm: safeOccluderOffsetYCm };
     default:
       return { kind: 'none' };
   }
@@ -73,16 +76,19 @@ export function clipPrincipalRaysAtOccluder(
   rays: readonly PrincipalRay3D[],
   state: PrincipalRayOccluderState,
 ): readonly OcclusionClippedRay[] {
-  const occluder = toApertureOccluder(state);
+  const xOcc = state.occluderXCm;
+  if (!Number.isFinite(xOcc)) return rays;
+
+  const safeLensOffsetY = Number.isFinite(state.lensOffsetYCm) ? state.lensOffsetYCm : 0;
+  const safeOccluderOffsetY = Number.isFinite(state.occluderOffsetYCm) ? state.occluderOffsetYCm : 0;
+  const occluder = toApertureOccluder(state, safeOccluderOffsetY);
   if (occluder.kind === 'none') return rays;
 
-  const xOcc = state.occluderXCm;
-  // The half-card predicate is expressed relative to its own cut line; the "1" board keeps bench coordinates.
-  const cutLineYCm = state.lensOffsetYCm + state.occluderOffsetYCm;
+  // The half-card predicate uses `cutEdgeYCm` in lens-axis coordinates; the "1" board keeps bench coordinates.
   const blocked = (yCm: number, zCm: number) =>
     isPointOccluded(
       occluder,
-      occluder.kind === 'one-shape' ? yCm : yCm - cutLineYCm - CUT_LINE_EPS_CM,
+      occluder.kind === 'one-shape' ? yCm : yCm - safeLensOffsetY - CUT_LINE_EPS_CM,
       zCm,
     );
 
@@ -90,16 +96,24 @@ export function clipPrincipalRaysAtOccluder(
     const [p0, pHit] = ray.incident;
     const pEnd = ray.refracted[1];
 
-    if (xOcc < -PLANE_EPS_CM && xOcc > p0.x + PLANE_EPS_CM && xOcc < pHit.x - PLANE_EPS_CM) {
-      const at = atPlane(p0, pHit, (xOcc - p0.x) / (pHit.x - p0.x), xOcc);
-      return blocked(at.y, at.z) ? absorbed(ray, at) : ray;
+    if (xOcc >= p0.x - 1e-6 && xOcc < -PLANE_EPS_CM) {
+      const span = pHit.x - p0.x;
+      if (span > 1e-12) {
+        const t = Math.max(0, Math.min(1, (xOcc - p0.x) / span));
+        const at = atPlane(p0, pHit, t, xOcc);
+        return blocked(at.y, at.z) ? absorbed(ray, at) : ray;
+      }
     }
     if (Math.abs(xOcc) <= PLANE_EPS_CM) {
       return blocked(pHit.y, pHit.z) ? absorbed(ray, pHit) : ray;
     }
-    if (xOcc > pHit.x + PLANE_EPS_CM && xOcc < pEnd.x - PLANE_EPS_CM) {
-      const at = atPlane(pHit, pEnd, (xOcc - pHit.x) / (pEnd.x - pHit.x), xOcc);
-      if (blocked(at.y, at.z)) return { ...ray, refracted: [pHit, at] };
+    if (xOcc > PLANE_EPS_CM && xOcc <= pEnd.x + 1e-6) {
+      const span = pEnd.x - pHit.x;
+      if (span > 1e-12) {
+        const t = Math.max(0, Math.min(1, (xOcc - pHit.x) / span));
+        const at = atPlane(pHit, pEnd, t, xOcc);
+        if (blocked(at.y, at.z)) return { ...ray, refracted: [pHit, at] };
+      }
     }
     return ray;
   });

@@ -155,6 +155,7 @@ test('offline catalog pack opens from file:// with zero network and loads standa
 });
 
 test('all auto-discovered standalone offline HTML deliverables run from file:// with zero external requests', async ({ page }) => {
+  test.setTimeout(180_000);
   // Static HTML attribution, zero-network, 2D tree-shaking, 3D out-of-script gzip GLB,
   // and complete bundled license checks across ALL auto-discovered standalone deliverables (ADR-051 / ADR-059)
   for (const lesson of DISCOVERED_LESSONS) {
@@ -398,13 +399,38 @@ test('all auto-discovered standalone offline HTML deliverables run from file:// 
     await page.goto(`file:///${ARTIFACT_CONVEX_LENS.replace(/\\/g, '/')}`);
     await expect(page.getByTestId('convex-lens-3d-canvas')).toBeVisible();
 
-    // Verify precise object-distance numeric input allows clearing, typing multi-digit value, and committing on Enter
+    // Verify precise object-distance numeric input allows clearing, typing multi-digit value, committing on Enter,
+    // and cancelling cleanly on Escape without committing the draft.
     const uInput = page.getByLabel('精确物距 (cm)');
     await uInput.click();
     await uInput.fill('');
     await uInput.type('15');
     await uInput.press('Enter');
     await expect(uInput).toHaveValue('15');
+
+    await uInput.click();
+    await uInput.fill('42');
+    await uInput.press('Escape');
+    await expect(uInput).toHaveValue('15');
+
+    // Regression guard: snapping to real image keeps the optical screen mounted (never hides it)
+    await page.getByRole('button', { name: '对焦实像' }).click();
+    await expect(page.getByTestId('mode-a-screen-trigger')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('mode-a-screen-trigger')).toContainText('光屏：黑屏');
+
+    // Verify new point-bulb source menu item works cleanly and returns to F-LED
+    await page.getByRole('button', { name: /光源：/ }).click();
+    await page.getByRole('button', { name: /小灯泡/ }).click();
+    await expect(page.getByRole('button', { name: /光源：小灯泡/ })).toBeVisible();
+    await page.getByRole('button', { name: /光源：小灯泡/ }).click();
+    await page.getByRole('button', { name: /F-LED/ }).click();
+
+    // Verify movable occlusion card preset activates cleanly and clears back to no occlusion
+    await page.getByRole('button', { name: /遮挡/ }).click();
+    await page.getByRole('button', { name: '挡板', exact: true }).click();
+    await expect(page.getByRole('button', { name: /遮挡板/ })).toBeVisible();
+    await page.getByRole('button', { name: /遮挡板/ }).click();
+    await page.getByRole('button', { name: '无遮挡' }).click();
 
     // Toggle reversibility split-view and verify both panes render cleanly and exit cleanly
     await page.getByRole('button', { name: '物屏互换' }).click();
@@ -414,6 +440,12 @@ test('all auto-discovered standalone offline HTML deliverables run from file:// 
 
     // Switch across all 5 decoupled optical scenario tabs cleanly under file://
     await page.getByRole('button', { name: '立体物的像' }).click();
+    // Mode B precise input preserves 5-decimal precision for State-2 strict-sphere tolerance
+    const modeBUInput = page.getByLabel('精确物距 (cm)');
+    await modeBUInput.click();
+    await modeBUInput.fill('20.44031');
+    await modeBUInput.press('Enter');
+    await expect(modeBUInput).toHaveValue('20.44031');
     await page.getByRole('button', { name: '眼观实像' }).click();
     await page.getByRole('button', { name: '眼睛与眼镜' }).click();
     await page.getByRole('button', { name: '厚透镜像差' }).click();

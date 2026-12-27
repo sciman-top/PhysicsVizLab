@@ -11,6 +11,7 @@ import {
   Color,
   DoubleSide,
   EqualStencilFunc,
+  Group,
   HalfFloatType,
   KeepStencilOp,
   LinearFilter,
@@ -18,7 +19,6 @@ import {
   MeshBasicMaterial,
   OrthographicCamera,
   PerspectiveCamera,
-  Plane,
   PlaneGeometry,
   ReplaceStencilOp,
   RGBAFormat,
@@ -26,15 +26,24 @@ import {
   ShaderMaterial,
   UnsignedByteType,
   Vector2,
+  Vector4,
   WebGLRenderTarget,
   type Texture,
   type WebGLRenderer,
 } from 'three';
 import { EYE_N_VITREOUS } from '../../domain/optics/humanEyeEngine';
-import { solveThinLensParaxial } from '../../domain/optics/thinLens3d';
+import {
+  evaluateModeBObjectImaging,
+  MODE_B_IMAGE_BOUND_CM,
+  solveThinLensParaxial,
+  type ModeBObjectId,
+} from '../../domain/optics/thinLens3d';
+import type { QualityTier } from '../qualityGovernor';
 import type { OpticalBenchRig } from './opticalBenchBuilder';
 
 export const LAYER_VIRTUAL_IMAGE = 1;
+/** Top offset (px) matching the Mode B retina window DOM frame (top: 18 + labelHeight: 26 = 44 px). */
+export const RETINA_WINDOW_TOP_PX = 44;
 
 // ---------------------------------------------------------------------------
 // 1. Virtual-Image Stencil Aperture Portal
@@ -45,9 +54,13 @@ export interface VirtualPortalPass {
     renderer: WebGLRenderer;
     scene: Scene;
     camera: PerspectiveCamera;
-    rig: OpticalBenchRig;
+    rig?: OpticalBenchRig;
+    glassMesh?: Mesh;
+    virtualGroup?: Group;
+    setPortalStyle?: (active: boolean) => void;
     lensXCm: number;
     lensOffsetYCm: number;
+    lensRadiusCm?: number;
   }) => void;
   dispose: () => void;
 }
@@ -76,7 +89,7 @@ export function createVirtualPortalPass(backdropTexture: Texture): VirtualPortal
   const portalDrawingBufSize = new Vector2(1280, 720);
   const portalBgMat = new ShaderMaterial({
     side: DoubleSide,
-    depthTest: false,
+    depthTest: true,
     depthWrite: false,
     stencilWrite: true,
     stencilFunc: EqualStencilFunc,
@@ -115,7 +128,7 @@ export function createVirtualPortalPass(backdropTexture: Texture): VirtualPortal
   const portalSheenMat = new ShaderMaterial({
     side: DoubleSide,
     transparent: true,
-    depthTest: false,
+    depthTest: true,
     depthWrite: false,
     stencilWrite: true,
     stencilFunc: EqualStencilFunc,
@@ -155,14 +168,22 @@ export function createVirtualPortalPass(backdropTexture: Texture): VirtualPortal
     scene,
     camera,
     rig,
+    glassMesh: customGlassMesh,
+    virtualGroup: customVirtualGroup,
+    setPortalStyle,
     lensXCm,
     lensOffsetYCm,
+    lensRadiusCm = 3.86,
   }) => {
-    const prevGlassVis = rig.lensAssembly.glassMesh.visible;
+    const glassMesh = customGlassMesh ?? rig?.lensAssembly.glassMesh;
+    const virtualGroup = customVirtualGroup ?? rig?.spatialImage.group;
+    if (!glassMesh || !virtualGroup) return;
+
+    const prevGlassVis = glassMesh.visible;
     const prevBg = scene.background;
     const prevAutoClear = renderer.autoClear;
     const prevLayersMask = camera.layers.mask;
-    const prevWasVirtualStyle = rig.spatialImage.isVirtualStyle();
+    const prevWasVirtualStyle = rig ? rig.spatialImage.isVirtualStyle() : false;
 
     // Deduplicate shared materials (e.g., 23 F-LED chips share one MeshBasicMaterial)
     // so restoring never overwrites original stencil state with polluted intermediate values.
@@ -183,21 +204,26 @@ export function createVirtualPortalPass(backdropTexture: Texture): VirtualPortal
     >();
 
     try {
-      rig.lensAssembly.glassMesh.visible = false;
+      glassMesh.visible = false;
       camera.layers.set(0);
       renderer.render(scene, camera);
 
+      const radiusScale = lensRadiusCm / 3.86;
       portalMaskMesh.position.set(lensXCm, lensOffsetYCm, 0);
+      portalMaskMesh.scale.setScalar(radiusScale);
       portalBgMesh.position.set(lensXCm, lensOffsetYCm, 0);
+      portalBgMesh.scale.setScalar(radiusScale);
       portalSheenMesh.position.set(lensXCm, lensOffsetYCm, 0);
+      portalSheenMesh.scale.setScalar(radiusScale);
       renderer.getDrawingBufferSize(portalDrawingBufSize);
       portalBgMat.uniforms.uResolution!.value.copy(portalDrawingBufSize);
 
       renderer.autoClear = false;
+      renderer.clearStencil();
       renderer.render(portalMaskScene, camera);
       renderer.render(portalBgScene, camera);
 
-      rig.spatialImage.group.traverse((obj) => {
+      virtualGroup.traverse((obj) => {
         const rawMat = (obj as Mesh).material;
         const mats = Array.isArray(rawMat) ? rawMat : rawMat ? [rawMat] : [];
         for (const item of mats) {
@@ -227,8 +253,12 @@ export function createVirtualPortalPass(backdropTexture: Texture): VirtualPortal
           }
         }
       });
-      rig.spatialImage.setVirtualStyle(false);
-      rig.spatialImage.setOpacity(0.95);
+      if (setPortalStyle) {
+        setPortalStyle(true);
+      } else if (rig) {
+        rig.spatialImage.setVirtualStyle(false);
+        rig.spatialImage.setOpacity(0.95);
+      }
       scene.background = null;
       camera.layers.set(LAYER_VIRTUAL_IMAGE);
       renderer.render(scene, camera);
@@ -236,7 +266,14 @@ export function createVirtualPortalPass(backdropTexture: Texture): VirtualPortal
     } finally {
       scene.background = prevBg;
       camera.layers.mask = prevLayersMask;
-      rig.lensAssembly.glassMesh.visible = prevGlassVis;
+      glassMesh.visible = prevGlassVis;
+      // Restore virtual style before re-applying exact saved per-material opacity & stencil state
+      // so setVirtualStyle never overwrites pre-portal opacity or stencil flags.
+      if (setPortalStyle) {
+        setPortalStyle(false);
+      } else if (rig) {
+        rig.spatialImage.setVirtualStyle(prevWasVirtualStyle);
+      }
       prevMatStates.forEach((s, mat) => {
         mat.opacity = s.opacity;
         mat.depthTest = s.depthTest;
@@ -249,7 +286,6 @@ export function createVirtualPortalPass(backdropTexture: Texture): VirtualPortal
         mat.stencilZFail = s.stencilZFail;
         mat.stencilZPass = s.stencilZPass;
       });
-      rig.spatialImage.setVirtualStyle(prevWasVirtualStyle);
       renderer.autoClear = prevAutoClear;
     }
   };
@@ -277,12 +313,14 @@ export interface RetinaWindowPass {
     viewportH: number;
     focalLengthCm: number;
     objectDistanceCm: number;
+    modeBObject?: ModeBObjectId;
     lensXCm: number;
     lensOffsetYCm: number;
     blurFactor: number;
     rightOffsetPx: number;
     hideMarker: { visible: boolean };
   }) => void;
+  resetContext: () => void;
   dispose: () => void;
 }
 
@@ -368,24 +406,47 @@ export function createRetinaWindowPass(): RetinaWindowPass {
   retinaScene.add(retinaMesh);
   const retinaClearColor = new Color(0x3a1812);
   const prevClearColor = new Color();
+  const prevViewport = new Vector4();
+  const prevScissor = new Vector4();
+  const tmpSize = new Vector2();
 
   const render: RetinaWindowPass['render'] = ({
     renderer,
     imageScene,
     quadCam,
-    viewportW,
-    viewportH,
     focalLengthCm,
     objectDistanceCm,
+    modeBObject = 'sphere',
     lensXCm,
     lensOffsetYCm,
     blurFactor,
     rightOffsetPx,
     hideMarker,
   }) => {
+    renderer.getSize(tmpSize);
+    const logicalW = tmpSize.x;
+    const logicalH = tmpSize.y;
+    if (
+      !Number.isFinite(logicalW) ||
+      !Number.isFinite(logicalH) ||
+      logicalW <= 1 ||
+      logicalH <= 1 ||
+      !Number.isFinite(focalLengthCm) ||
+      focalLengthCm <= 1e-4 ||
+      !Number.isFinite(objectDistanceCm) ||
+      objectDistanceCm <= 1e-4 ||
+      !Number.isFinite(lensXCm) ||
+      !Number.isFinite(lensOffsetYCm) ||
+      !Number.isFinite(rightOffsetPx)
+    ) {
+      return;
+    }
+
     const prevAutoClear = renderer.autoClear;
     const prevTarget = renderer.getRenderTarget();
     const prevClip = renderer.clippingPlanes;
+    renderer.getViewport(prevViewport);
+    renderer.getScissor(prevScissor);
     const prevScissorTest = renderer.getScissorTest();
     renderer.getClearColor(prevClearColor);
     const prevClearAlpha = renderer.getClearAlpha();
@@ -398,32 +459,43 @@ export function createRetinaWindowPass(): RetinaWindowPass {
       const nPrime = focalLengthCm <= 2.2 ? EYE_N_VITREOUS : 1;
       const vImg = hasRealImage ? solB.imageDistanceCm! * nPrime : focalLengthCm * nPrime;
       const magAbs = solB.signedMagnification !== null ? Math.abs(solB.signedMagnification) : 0.2;
-      // Account for exact 3D sphere transverse semi-axis b = f*r / sqrt((u-f)^2 - r^2) at close range so the ball never clips the circular rim
-      const rObj = 3.0;
-      const du = objectDistanceCm - focalLengthCm;
-      const exactSphereRadius =
-        hasRealImage && du > rObj + 0.15 ? (focalLengthCm * rObj) / Math.sqrt(du * du - rObj * rObj) : magAbs * rObj;
-      const halfSpan = Math.max(0.14, Math.min(28, Math.max(magAbs * 4.2, exactSphereRadius * 1.42)));
+      const imgSummary = evaluateModeBObjectImaging(modeBObject, focalLengthCm, objectDistanceCm, nPrime);
+      // Use exact per-object 3D max transverse half-height when available so neither sphere nor stretched cube clips the rim
+      const exactHalfHeight =
+        imgSummary.maxRealImageHeightCm !== null
+          ? imgSummary.maxRealImageHeightCm * 0.5
+          : magAbs * 3.5;
+      const halfSpan = Math.max(0.14, Math.min(28, Math.max(magAbs * 4.2, exactHalfHeight * 1.42)));
       const camDepth = Math.max(1.2, halfSpan * 4.0);
+      // Place camera strictly behind the farthest real-image axial extent (capped to stage AABB) so stretched
+      // frustums or focal-plane-adjacent objects never punch through the orthographic near plane!
+      const farRealX =
+        imgSummary.realImageFarXCm !== null
+          ? Math.min(MODE_B_IMAGE_BOUND_CM, imgSummary.realImageFarXCm)
+          : imgSummary.regime === 'straddling-focus'
+            ? MODE_B_IMAGE_BOUND_CM
+            : vImg;
+      const camXRel = Math.max(vImg, farRealX) + camDepth;
       retinaCam.left = -halfSpan;
       retinaCam.right = halfSpan;
       retinaCam.top = halfSpan;
       retinaCam.bottom = -halfSpan;
       retinaCam.near = 0.05;
       // Clamp far plane strictly in front of the lens (x = lensXCm) so virtual images on the object side can never leak into the retina!
-      retinaCam.far = Math.max(0.5, Math.min(camDepth * 3.5, vImg + camDepth - 0.05));
-      retinaCam.position.set(lensXCm + vImg + camDepth, lensOffsetYCm, 0);
+      retinaCam.far = Math.max(0.5, camXRel - 0.05);
+      retinaCam.position.set(lensXCm + camXRel, lensOffsetYCm, 0);
       retinaCam.up.set(0, 1, 0);
       retinaCam.lookAt(lensXCm + vImg, lensOffsetYCm, 0);
       retinaCam.updateProjectionMatrix();
 
+      const safeBlur = Number.isFinite(blurFactor) ? Math.min(0.18, Math.max(0, blurFactor)) : 0;
       retinaMat.uniforms.uHasRealImage!.value = hasRealImage ? 1.0 : 0.0;
-      retinaMat.uniforms.uBlur!.value = Math.min(0.18, Math.max(0, blurFactor));
+      retinaMat.uniforms.uBlur!.value = safeBlur;
 
       if (hasRealImage) {
         hideMarker.visible = false;
-        // Ensure retina / brain windows ALWAYS capture the full, uncut 3D real image even when main-stage sectionCut is ON
         renderer.clippingPlanes = [];
+        renderer.setScissorTest(false);
         renderer.setRenderTarget(rt);
         renderer.setClearColor(retinaClearColor, 1);
         renderer.autoClear = true;
@@ -435,9 +507,9 @@ export function createRetinaWindowPass(): RetinaWindowPass {
       }
 
       const winSize = 168;
-      const vxRetina = Math.max(0, viewportW - rightOffsetPx - 586);
+      const vxRetina = Math.max(0, logicalW - rightOffsetPx - 586);
       const vxBrain = Math.max(0, vxRetina + winSize + 18);
-      const vy = Math.max(0, viewportH - (40 + winSize));
+      const vy = Math.max(0, logicalH - (RETINA_WINDOW_TOP_PX + winSize));
       renderer.autoClear = false;
       renderer.setScissorTest(true);
 
@@ -455,25 +527,37 @@ export function createRetinaWindowPass(): RetinaWindowPass {
       renderer.clippingPlanes = prevClip;
       renderer.setClearColor(prevClearColor, prevClearAlpha);
       renderer.setRenderTarget(prevTarget);
+      renderer.setViewport(prevViewport);
+      renderer.setScissor(prevScissor);
       renderer.setScissorTest(prevScissorTest);
-      renderer.setViewport(0, 0, viewportW, viewportH);
       renderer.autoClear = prevAutoClear;
     }
+  };
+
+  const resetContext = () => {
+    retinaRt?.dispose();
+    retinaRt = null;
+    retinaMat.uniforms.uTex!.value = null;
   };
 
   const dispose = () => {
     retinaMesh.geometry.dispose();
     retinaMat.dispose();
-    retinaRt?.dispose();
-    retinaRt = null;
+    resetContext();
   };
 
-  return { render, dispose };
+  return { render, resetContext, dispose };
 }
 
 // ---------------------------------------------------------------------------
 // 3. Draggable Circular Brass Magnifying Glass (2.4x Live Inspection)
 // ---------------------------------------------------------------------------
+
+const LOUPE_RT_SIZE: Record<QualityTier, number> = {
+  high: 512,
+  balanced: 512,
+  safe: 384,
+};
 
 export interface LoupePass {
   render: (params: {
@@ -491,18 +575,20 @@ export interface LoupePass {
     eyeLabelsVisibleObj: { visible: boolean };
     modeBObjMarker: { visible: boolean };
     modeBImgMarker: { visible: boolean };
-    imageClippingPlanes?: Plane[];
+    qualityTier?: QualityTier;
   }) => void;
+  resetContext: () => void;
   dispose: () => void;
 }
 
 export function createLoupePass(): LoupePass {
   let loupeRt: WebGLRenderTarget | null = null;
-  const ensureLoupeRt = (renderer: WebGLRenderer): WebGLRenderTarget => {
+  const ensureLoupeRt = (renderer: WebGLRenderer, tier: QualityTier = 'balanced'): WebGLRenderTarget => {
+    const targetSize = LOUPE_RT_SIZE[tier];
     if (!loupeRt) {
       const useHalfFloat =
         renderer.capabilities.isWebGL2 && Boolean(renderer.extensions.get('EXT_color_buffer_float'));
-      loupeRt = new WebGLRenderTarget(1024, 1024, {
+      loupeRt = new WebGLRenderTarget(targetSize, targetSize, {
         minFilter: LinearFilter,
         magFilter: LinearFilter,
         format: RGBAFormat,
@@ -511,6 +597,8 @@ export function createLoupePass(): LoupePass {
         stencilBuffer: false,
       });
       loupeMat.uniforms.uTex!.value = loupeRt.texture;
+    } else if (loupeRt.width !== targetSize || loupeRt.height !== targetSize) {
+      loupeRt.setSize(targetSize, targetSize);
     }
     return loupeRt;
   };
@@ -547,6 +635,9 @@ export function createLoupePass(): LoupePass {
   const loupeScene = new Scene();
   const loupeMesh = new Mesh(new PlaneGeometry(2, 2), loupeMat);
   loupeScene.add(loupeMesh);
+  const prevViewport = new Vector4();
+  const prevScissor = new Vector4();
+  const tmpSize = new Vector2();
 
   const render: LoupePass['render'] = ({
     renderer,
@@ -554,8 +645,6 @@ export function createLoupePass(): LoupePass {
     imageScene,
     mainCamera,
     quadCam,
-    viewportW,
-    viewportH,
     normX,
     normY,
     labMode,
@@ -563,12 +652,28 @@ export function createLoupePass(): LoupePass {
     eyeLabelsVisibleObj,
     modeBObjMarker,
     modeBImgMarker,
-    imageClippingPlanes,
+    qualityTier = 'balanced',
   }) => {
+    renderer.getSize(tmpSize);
+    const logicalW = tmpSize.x;
+    const logicalH = tmpSize.y;
+    if (
+      !Number.isFinite(logicalW) ||
+      !Number.isFinite(logicalH) ||
+      logicalW <= 1 ||
+      logicalH <= 1 ||
+      !Number.isFinite(normX) ||
+      !Number.isFinite(normY)
+    ) {
+      return;
+    }
+
     const diameter = 204;
     const zoom = 2.4;
-    const cx = normX * viewportW;
-    const cyFromTop = normY * viewportH;
+    const safeNormX = Math.max(0, Math.min(1, normX));
+    const safeNormY = Math.max(0, Math.min(1, normY));
+    const cx = safeNormX * logicalW;
+    const cyFromTop = safeNormY * logicalH;
     const span = diameter / zoom;
 
     loupeCamera.position.copy(mainCamera.position);
@@ -576,12 +681,14 @@ export function createLoupePass(): LoupePass {
     loupeCamera.fov = mainCamera.fov;
     loupeCamera.near = mainCamera.near;
     loupeCamera.far = mainCamera.far;
-    loupeCamera.setViewOffset(viewportW, viewportH, cx - span * 0.5, cyFromTop - span * 0.5, span, span);
+    loupeCamera.setViewOffset(logicalW, logicalH, cx - span * 0.5, cyFromTop - span * 0.5, span, span);
     loupeCamera.updateProjectionMatrix();
 
     const prevTarget = renderer.getRenderTarget();
     const prevAutoClear = renderer.autoClear;
     const prevClip = renderer.clippingPlanes;
+    renderer.getViewport(prevViewport);
+    renderer.getScissor(prevScissor);
     const prevScissorTest = renderer.getScissorTest();
 
     const savedVis = {
@@ -601,7 +708,7 @@ export function createLoupePass(): LoupePass {
     };
 
     try {
-      const rt = ensureLoupeRt(renderer);
+      const rt = ensureLoupeRt(renderer, qualityTier);
       if (labMode === 'mode-a') {
         rig.spatialImage.group.visible = false;
         rig.raysGroup.visible = false;
@@ -625,21 +732,18 @@ export function createLoupePass(): LoupePass {
         eyeLabelsVisibleObj.visible = false;
       }
 
+      renderer.setScissorTest(false);
       renderer.setRenderTarget(rt);
       renderer.autoClear = true;
       renderer.render(scene, loupeCamera);
       if (labMode === 'mode-b') {
-        if (imageClippingPlanes && imageClippingPlanes.length > 0) {
-          renderer.clippingPlanes = imageClippingPlanes;
-        }
         renderer.autoClear = false;
         renderer.render(imageScene, loupeCamera);
-        renderer.clippingPlanes = prevClip;
       }
       renderer.setRenderTarget(prevTarget);
 
       const vx = Math.round(cx - diameter * 0.5);
-      const vy = Math.round(viewportH - cyFromTop - diameter * 0.5);
+      const vy = Math.round(logicalH - cyFromTop - diameter * 0.5);
       renderer.autoClear = false;
       renderer.setScissorTest(true);
       renderer.setViewport(vx, vy, diameter, diameter);
@@ -661,18 +765,24 @@ export function createLoupePass(): LoupePass {
       modeBImgMarker.visible = savedVis.imgCenter;
       renderer.clippingPlanes = prevClip;
       renderer.setRenderTarget(prevTarget);
+      renderer.setViewport(prevViewport);
+      renderer.setScissor(prevScissor);
       renderer.setScissorTest(prevScissorTest);
-      renderer.setViewport(0, 0, viewportW, viewportH);
       renderer.autoClear = prevAutoClear;
     }
+  };
+
+  const resetContext = () => {
+    loupeRt?.dispose();
+    loupeRt = null;
+    loupeMat.uniforms.uTex!.value = null;
   };
 
   const dispose = () => {
     loupeMesh.geometry.dispose();
     loupeMat.dispose();
-    loupeRt?.dispose();
-    loupeRt = null;
+    resetContext();
   };
 
-  return { render, dispose };
+  return { render, resetContext, dispose };
 }

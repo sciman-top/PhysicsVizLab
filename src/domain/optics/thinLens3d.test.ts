@@ -3,14 +3,20 @@ import {
   adaptiveFocalClipEps,
   checkOpticalReversibility,
   classifySphereConjugateState,
+  clipMappedTriangleToAABB,
   clipMeshAgainstFocalPlane,
+  computePointSourceFanRays3D,
   computeThreePrincipalRays3D,
   createFocalClipPool,
   evaluateCandleBurnDown,
+  evaluateModeBObjectImaging,
+  getModeBMinObjectDistanceCm,
   getSpherePresetAvailability,
   jacobianThinLens3D,
+  LENS_INCIDENT_EPS_CM,
   mapNormalThinLens3D,
   mapPointThinLens3D,
+  MODE_B_IMAGE_BOUND_CM,
   solveThinLensParaxial,
 } from './thinLens3d.ts';
 
@@ -124,6 +130,38 @@ describe('thinLens3d — Section 1: External air thin lens (TL-01~08)', () => {
     const focalRay = virtualRays.find((r) => r.kind === 'focal');
     expect(focalRay?.focalGuideExtension).not.toBeNull();
     expect(focalRay?.virtualExtension).not.toBeNull();
+  });
+
+  it('computes point-bulb multi-ray fan across u > f (converging), u = f (parallel), and u < f (diverging but bent inward)', () => {
+    // 1. u = f: strictly parallel emergence (slopeOut === 0)
+    const parallelFan = computePointSourceFanRays3D(10, 10, 0, 0, 4.0, 55, 5);
+    expect(parallelFan).toHaveLength(5);
+    for (const ray of parallelFan) {
+      expect(ray.slopeOut).toBeCloseTo(0, 9);
+      expect(ray.unrefractedForwardGuide).toBeNull();
+    }
+
+    // 2. u > f (u = 20, f = 10): all rays converge strictly at real image x = v = 20 cm
+    const convergingFan = computePointSourceFanRays3D(10, 20, 0, 0, 4.0, 55, 5);
+    for (const ray of convergingFan) {
+      const yAtV = ray.incident[1].y + ray.slopeOut * 20;
+      expect(yAtV).toBeCloseTo(0, 9);
+      expect(ray.unrefractedForwardGuide).toBeNull();
+    }
+
+    // 3. u < f (u = 6, f = 10): rays still diverge, but strictly less than incident direction (bent toward axis)
+    const divergingFan = computePointSourceFanRays3D(10, 6, 0, 0, 4.0, 55, 3);
+    expect(divergingFan).toHaveLength(3);
+    const upperRay = divergingFan[2]!;
+    expect(upperRay.slopeIn).toBeGreaterThan(0);
+    expect(upperRay.slopeOut).toBeGreaterThan(0);
+    expect(upperRay.slopeOut).toBeLessThan(upperRay.slopeIn);
+    expect(upperRay.unrefractedForwardGuide).not.toBeNull();
+    const lowerRay = divergingFan[0]!;
+    expect(lowerRay.slopeIn).toBeLessThan(0);
+    expect(lowerRay.slopeOut).toBeLessThan(0);
+    expect(lowerRay.slopeOut).toBeGreaterThan(lowerRay.slopeIn);
+    expect(lowerRay.unrefractedForwardGuide).not.toBeNull();
   });
 });
 
@@ -321,5 +359,139 @@ describe('thinLens3d — Section 2: 3D projective mapping, normal, clipping & 7 
     expect(farEye.state).toBe(1);
     expect(farEye.quadricType).toBe('oblate-ellipsoid');
     expect(farEye.semiAxisXCm!).toBeLessThan(farEye.semiAxisYZCm!);
+  });
+
+  it('M3D-07: solveThinLensParaxial accounts for lensXCm when reporting isOutOfBenchRange', () => {
+    // f = 10, u = 13 -> v = 43.33 cm: fits bench at lensX = 0, overflows at lensX = +15 (58.33 > 55)
+    expect(solveThinLensParaxial(10, 13, 0, 0).isOutOfBenchRange).toBe(false);
+    expect(solveThinLensParaxial(10, 13, 0, 15).isOutOfBenchRange).toBe(true);
+    // f = 10, u = 12 -> v = 60 cm: overflows at lensX = 0, fits when lens shifts left to -10 (50 <= 55)
+    expect(solveThinLensParaxial(10, 12, 0, 0).isOutOfBenchRange).toBe(true);
+    expect(solveThinLensParaxial(10, 12, 0, -10).isOutOfBenchRange).toBe(false);
+  });
+
+  it('M3D-08: H-6 finite/positive guards & safe out-of-bounds / invalid-eps focal clipping', () => {
+    expect(() => computeThreePrincipalRays3D(10, 20, Number.NaN)).toThrow(RangeError);
+    expect(() => computeThreePrincipalRays3D(10, 20, 3, 0, -50, 55, -2)).toThrow(RangeError);
+    expect(() => mapPointThinLens3D({ x: -20, y: 0, z: 0 }, 0)).toThrow(RangeError);
+    expect(() => mapPointThinLens3D({ x: Number.NaN, y: 0, z: 0 }, 10)).toThrow(RangeError);
+    expect(() => jacobianThinLens3D({ x: -20, y: 0, z: 0 }, -5)).toThrow(RangeError);
+    expect(() => mapNormalThinLens3D({ x: -20, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, 10, 0, undefined, 0)).toThrow(
+      RangeError,
+    );
+    expect(() => classifySphereConjugateState(10, 20, -1)).toThrow(RangeError);
+    expect(() => classifySphereConjugateState(10, Number.NaN, 3)).toThrow(RangeError);
+
+    // clipMeshAgainstFocalPlane falls back safely on clipEps <= 0 / NaN and skips out-of-bounds indices
+    const pool = createFocalClipPool(4);
+    const pos = new Float32Array([-15, 0, 0, -5, 0, 0, -10, 2, 0]);
+    const norm = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    const uvs = new Float32Array([0, 0, 1, 0, 0.5, 1]);
+    const oobIdx = new Uint16Array([0, 1, 2, 0, 1, 99]); // second triangle has OOB index 99
+    const clipped = clipMeshAgainstFocalPlane(pos, norm, uvs, oobIdx, 10, pool, -1);
+    expect(clipped.clipEps).toBeCloseTo(adaptiveFocalClipEps(10), 6);
+    expect(clipped.realVertexCount).toBeGreaterThan(0);
+    expect(clipped.virtualVertexCount).toBeGreaterThan(0);
+    for (let i = 0; i < clipped.realVertexCount * 3; i++) {
+      expect(Number.isFinite(pool.realPositions[i]!)).toBe(true);
+    }
+    const clippedNanEps = clipMeshAgainstFocalPlane(pos, norm, uvs, oobIdx, 10, pool, Number.NaN);
+    expect(clippedNanEps.clipEps).toBeCloseTo(adaptiveFocalClipEps(10), 6);
+  });
+
+  it('M3D-09: incident-side guard clips vertices past the thin lens plane (x1 > 0) so no right-side pseudo-virtual image forms', () => {
+    const pool = createFocalClipPool(4);
+    // Triangle straddling the lens plane x1 = 0 (simulating a protruding spear tip penetrating to x1 = +2 cm)
+    const pos = new Float32Array([-4, -1, 0, +2, 0, 0, -4, +1, 0]);
+    const norm = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    const uvs = new Float32Array([0, 0, 1, 0.5, 0, 1]);
+    const clipped = clipMeshAgainstFocalPlane(pos, norm, uvs, null, 10, pool);
+
+    expect(clipped.realVertexCount).toBe(0);
+    expect(clipped.virtualVertexCount).toBeGreaterThanOrEqual(3);
+    for (let i = 0; i < clipped.virtualVertexCount; i++) {
+      const vx = pool.virtualPositions[i * 3]!;
+      expect(vx).toBeLessThanOrEqual(-LENS_INCIDENT_EPS_CM + 1e-5);
+      const mapped = mapPointThinLens3D(
+        { x: vx, y: pool.virtualPositions[i * 3 + 1]!, z: pool.virtualPositions[i * 3 + 2]! },
+        10,
+      );
+      // Every valid virtual image vertex must lie strictly on the object (left) side (x2 < 0)
+      expect(mapped.x).toBeLessThan(0);
+    }
+
+    // Triangle completely behind the lens (x1 > 0) must be rejected completely
+    const behindPos = new Float32Array([0.5, 0, 0, 3, 1, 0, 2, -1, 0]);
+    const behindClip = clipMeshAgainstFocalPlane(behindPos, norm, uvs, null, 10, pool);
+    expect(behindClip.realVertexCount).toBe(0);
+    expect(behindClip.virtualVertexCount).toBe(0);
+  });
+
+  it('M3D-10: clipMappedTriangleToAABB smoothly clips oversized triangles against ±75 cm bounds without whole-triangle dropout', () => {
+    const pool = createFocalClipPool(4);
+    const outPos = new Float32Array(pool.maxVertices * 3);
+    const outNorm = new Float32Array(pool.maxVertices * 3);
+    const outUv = new Float32Array(pool.maxVertices * 2);
+
+    // Triangle straddling x = +75 cm boundary (previously dropped completely, causing jagged holes)
+    const a = pool._polyA;
+    const verts = [
+      [50, -5, 0, 0, 0, 1, 0, 0],
+      [120, 0, 0, 0, 0, 1, 1, 0.5],
+      [50, 5, 0, 0, 0, 1, 0, 1],
+    ];
+    verts.forEach((v, idx) => {
+      for (let k = 0; k < 8; k++) a[idx * 8 + k] = v[k]!;
+    });
+
+    const outCount = clipMappedTriangleToAABB(pool, MODE_B_IMAGE_BOUND_CM, outPos, outNorm, outUv, 0, pool.maxVertices);
+    // Clipped quad triangulates cleanly into 2 triangles (6 vertices)
+    expect(outCount).toBe(6);
+    let hitsBoundary = false;
+    for (let i = 0; i < outCount; i++) {
+      const x = outPos[i * 3]!;
+      const y = outPos[i * 3 + 1]!;
+      const z = outPos[i * 3 + 2]!;
+      expect(Math.abs(x)).toBeLessThanOrEqual(MODE_B_IMAGE_BOUND_CM + 1e-5);
+      expect(Math.abs(y)).toBeLessThanOrEqual(MODE_B_IMAGE_BOUND_CM + 1e-5);
+      expect(Math.abs(z)).toBeLessThanOrEqual(MODE_B_IMAGE_BOUND_CM + 1e-5);
+      if (Math.abs(x - MODE_B_IMAGE_BOUND_CM) < 1e-4) hitsBoundary = true;
+      const nLen = Math.hypot(outNorm[i * 3]!, outNorm[i * 3 + 1]!, outNorm[i * 3 + 2]!);
+      expect(nLen).toBeCloseTo(1, 5);
+    }
+    expect(hitsBoundary).toBe(true);
+  });
+
+  it('M3D-11: Mode B minimum object distances, exact 3D image heights, focal straddling & out-of-bounds detection', () => {
+    // Air-mode minimum distances preserve sphere 3.5 cm contract while keeping Nezha's spear strictly on incident side
+    expect(getModeBMinObjectDistanceCm('sphere', 10)).toBe(3.5);
+    expect(getModeBMinObjectDistanceCm('nezha', 10)).toBeGreaterThanOrEqual(6.6);
+    // Reduced-eye mode (f = 1.7 cm) keeps all objects safely outside the front focal plane
+    expect(getModeBMinObjectDistanceCm('sphere', 1.7)).toBeGreaterThan(1.7 + 3.0);
+    expect(getModeBMinObjectDistanceCm('nezha', 1.7)).toBeGreaterThan(1.7 + 6.6);
+
+    // Cube at f=10, u=15: near face at u-2.8 = 12.2 => true max frustum height = 5.6 * 10 / 2.2 = 25.4545 cm
+    const cubeReal = evaluateModeBObjectImaging('cube', 10, 15);
+    expect(cubeReal.regime).toBe('real');
+    expect(cubeReal.maxRealImageHeightCm!).toBeCloseTo((5.6 * 10) / (15 - 2.8 - 10), 4);
+
+    // Cone at f=10, u=15: base (diameter 6.0) at u+3.0 = 18.0 => true max image diameter = 6.0 * 10 / 8 = 7.5 cm
+    const coneReal = evaluateModeBObjectImaging('cone', 10, 15);
+    expect(coneReal.regime).toBe('real');
+    expect(coneReal.maxRealImageHeightCm!).toBeCloseTo(7.5, 4);
+
+    // Nezha at f=10, u=20: normalized 7.0 cm figurine height => 7.0 cm real image at u = 2f
+    const nezhaReal = evaluateModeBObjectImaging('nezha', 10, 20);
+    expect(nezhaReal.regime).toBe('real');
+    expect(nezhaReal.maxRealImageHeightCm!).toBeCloseTo(7.0, 4);
+
+    // Straddling focus detection for cube & cone (u = 11.5 with f = 10 => front face inside f)
+    expect(evaluateModeBObjectImaging('cube', 10, 11.5).regime).toBe('straddling-focus');
+    expect(evaluateModeBObjectImaging('cube', 10, 11.5).maxRealImageHeightCm).toBeNull();
+    expect(evaluateModeBObjectImaging('cone', 10, 11.5).regime).toBe('straddling-focus');
+
+    // Out-of-bounds real image detection at large focal length (f = 20, u = 25 => nearest face v_back = 20*28/8 = 70 <= 75; at u = 24 => v_back = 20*27/7 = 77.14 > 75)
+    expect(evaluateModeBObjectImaging('sphere', 20, 24).isRealImageCompletelyOutOfBounds).toBe(true);
+    expect(evaluateModeBObjectImaging('sphere', 10, 25).isRealImageCompletelyOutOfBounds).toBe(false);
   });
 });

@@ -18,8 +18,6 @@ const render = (over: Partial<Parameters<typeof RegimeStatusBadge>[0]> = {}) =>
     renderToString(
       <RegimeStatusBadge
         paraxial={at(10, 25)}
-        screenDistanceCm={16.5}
-        screenRemoved={false}
         collimatedParallel={false}
         showConclusion
         belowWarning={false}
@@ -28,63 +26,62 @@ const render = (over: Partial<Parameters<typeof RegimeStatusBadge>[0]> = {}) =>
     ),
   );
 
-describe('RegimeStatusBadge — rule sentence, readings and focus state', () => {
-  it('RSB-01: default lesson state (u = 25, f = 10, screen 16.5 cm) names the rule and reports a sharp image', () => {
+describe('RegimeStatusBadge — concise rule sentence and magnification', () => {
+  it('RSB-01: default lesson state (u = 25, f = 10) names the rule and reports magnification without redundant u/v or screen-offset text', () => {
     const t = render();
     expect(t).toContain('u > 2f · 倒立 缩小 实像 · 照相机');
-    // v = 25·10/15 = 16.67, |m| = 0.67; the screen is 0.17 cm off the image plane (CoC 0.08 cm ≤ 0.3 cm).
-    expect(t).toContain('物距 u=25.0cm · 像距 v=16.7cm · 放大率 |m|=0.67');
-    expect(t).toContain('光屏在像面 · 像清晰');
+    expect(t).toContain('放大率 |m|=0.67');
+    expect(t).not.toContain('物距');
+    expect(t).not.toContain('像距');
+    expect(t).not.toContain('光屏');
   });
 
-  it('RSB-02: a displaced screen is reported with its offset instead of a false "sharp"', () => {
-    const t = render({ screenDistanceCm: 20 });
-    // |20 − 16.67| = 3.33 cm; CoC = 8·|1 − 20/16.67| = 1.6 cm.
-    expect(t).toContain('光屏偏离像面 3.3cm · 像模糊');
-    expect(t).not.toContain('像清晰');
-  });
-
-  it('RSB-03: the rule sentence follows the "显示像" switch while the readings stay', () => {
+  it('RSB-02: hiding the conclusion keeps only magnification (or returns empty when u = f)', () => {
     const t = render({ showConclusion: false });
     expect(t).not.toContain('倒立');
-    expect(t).toContain('像距 v=16.7cm');
+    expect(t).toContain('放大率 |m|=0.67');
+    expect(render({ paraxial: at(10, 10), showConclusion: false })).toBe('');
   });
 
-  it('RSB-04: the other rows of the rule table', () => {
-    expect(render({ paraxial: at(10, 20), screenDistanceCm: 20 })).toContain('u = 2f · 倒立 等大 实像');
-    expect(render({ paraxial: at(10, 15), screenDistanceCm: 30 })).toContain('f < u < 2f · 倒立 放大 实像 · 投影仪');
-    const none = render({ paraxial: at(10, 10), screenDistanceCm: 20 });
+  it('RSB-03: the other rows of the rule table', () => {
+    expect(render({ paraxial: at(10, 20) })).toContain('u = 2f · 倒立 等大 实像');
+    expect(render({ paraxial: at(10, 15) })).toContain('f < u < 2f · 倒立 放大 实像 · 投影仪');
+    const none = render({ paraxial: at(10, 10) });
     expect(none).toContain('u = f · 不成像');
-    expect(none).toContain('物距 u=f=10.0cm · v → ∞');
-    expect(none).toContain('光屏上只有光斑');
-    const virtual = render({ paraxial: at(10, 6), screenDistanceCm: 20 });
+    expect(none).not.toContain('放大率');
+    const virtual = render({ paraxial: at(10, 6) });
     expect(virtual).toContain('u < f · 正立 放大 虚像 · 放大镜');
-    expect(virtual).toContain('像距 v=15.0cm（物像同侧） · 放大率 |m|=2.50');
-    expect(virtual).toContain('光屏接收不到虚像');
+    expect(virtual).toContain('放大率 |m|=2.50');
   });
 
-  it('RSB-05: collimated light converges at the focal point', () => {
-    const t = render({ collimatedParallel: true, screenDistanceCm: 10 });
+  it('RSB-04: collimated light shows concise focal convergence sentence without stale virtual state', () => {
+    const t = render({ paraxial: at(10, 6), collimatedParallel: true });
     expect(t).toContain('平行光（物在无穷远）· 会聚于焦点 F′');
-    expect(t).toContain('v=f=10.0cm');
-    expect(t).toContain('光屏在像面 · 像清晰');
+    expect(t).not.toContain('虚像');
+    expect(t).not.toContain('放大率');
   });
 
-  it('RSB-06: no focus line without a screen, none beyond the bench, and the badge drops below the warning', () => {
-    expect(render({ screenRemoved: true })).not.toContain('光屏');
-    const far = render({ paraxial: at(10, 12), screenDistanceCm: 55, belowWarning: true });
-    expect(far).not.toContain('光屏偏离');
-    expect(far).toContain('像距 v=60.0cm');
+  it('RSB-05: badge drops below the out-of-bench warning when belowWarning is true', () => {
     const html = renderToString(
       <RegimeStatusBadge
         paraxial={at(10, 12)}
-        screenDistanceCm={55}
-        screenRemoved={false}
         collimatedParallel={false}
         showConclusion
         belowWarning
       />,
     );
     expect(html).toContain('top:64px');
+  });
+
+  it('RSB-06: point-bulb source explains converging (u > f), parallel (u = f), and bent-inward diverging (u < f) beams', () => {
+    expect(render({ paraxial: at(10, 20), sourceKind: 'point-bulb' })).toContain(
+      'u = 2f · 出射光线会聚于主光轴（并非平行光）',
+    );
+    expect(render({ paraxial: at(10, 10), sourceKind: 'point-bulb' })).toContain(
+      'u = f · 出射光线平行于主光轴',
+    );
+    expect(render({ paraxial: at(10, 6), sourceKind: 'point-bulb' })).toContain(
+      'u < f · 出射光线仍发散，但向主光轴偏折（会聚作用）',
+    );
   });
 });

@@ -16,29 +16,39 @@ import {
   buildLinearSourceTexture,
   computeGpuSourceLod,
   createScreenApertureMaterial,
+  updateCandleSourceTexture,
 } from './screenApertureShader';
 
 describe('screenApertureShader — display-calibrated exposure response (TEX-02)', () => {
-  it('TEX-02a: apertureExposureResponse is monotone, fixed at (0, 0) and (1, 1), and halves visibly at E = 0.5', () => {
+  it('TEX-02a: apertureExposureResponse is strictly bounded in [0, 1), monotone, and visibly dims at both u=2f (1->0.5) and u>2f (2.42->1.21)', () => {
     expect(apertureExposureResponse(0)).toBe(0);
-    expect(apertureExposureResponse(1)).toBeCloseTo(1, 12);
-    // 0.45·0.5 + 0.55·0.5^2.6 ≈ 0.316: after the AgX display transform this is ≈ 0.55 of the display-linear
-    // luminance of E = 1 (measured), against ≈ 0.94 for the former saturating curve.
-    expect(apertureExposureResponse(0.5)).toBeGreaterThan(0.3);
-    expect(apertureExposureResponse(0.5)).toBeLessThan(0.33);
+    const atOne = apertureExposureResponse(1);
+    const atHalf = apertureExposureResponse(0.5);
+    expect(atOne).toBeGreaterThan(0.65);
+    expect(atOne).toBeLessThan(0.76);
+    // Relative half-aperture ratio at u = 2f stays near ~0.55 so half-lens dimming reads unmistakably on screen.
+    expect(atHalf / atOne).toBeGreaterThan(0.45);
+    expect(atHalf / atOne).toBeLessThan(0.60);
+    // Reduced real image (u = 45 cm, f = 10 cm -> v = 12.86 cm -> E = 2.42 vs half-covered 1.21) must NOT saturate to 1.0.
+    const at242 = apertureExposureResponse(2.42);
+    const at121 = apertureExposureResponse(1.21);
+    expect(at242).toBeLessThan(1.0);
+    expect(at242 - at121).toBeGreaterThan(0.12);
     expect(apertureExposureResponse(-1)).toBe(0);
     expect(apertureExposureResponse(Number.NaN)).toBe(0);
     let prev = -1;
-    for (let e = 0; e <= 3; e += 0.01) {
+    for (let e = 0; e <= 5; e += 0.02) {
       const v = apertureExposureResponse(e);
       expect(v).toBeGreaterThanOrEqual(prev - 1e-12);
+      expect(v).toBeLessThan(1.0);
       prev = v;
     }
   });
 
-  it('TEX-02b: the GLSL carries the same coefficients for the F-LED and candle branches and no longer the old curve', () => {
+  it('TEX-02b: the GLSL carries the bounded exposure curve and finite 8.2×9.2 cm half-card predicate', () => {
     const glsl = createScreenApertureMaterial(buildLinearSourceTexture('f-led')).fragmentShader;
-    expect(glsl).toContain('return 0.45 * t + 0.55 * pow(t, 2.6);');
+    expect(glsl).toContain('return 0.22 * (t / (t + 0.45)) + 0.78 * (tp / (tp + 0.42));');
+    expect(glsl).toContain('abs(z) <= 4.6 && yRel >= uOccluderOffsetY && yRel <= uOccluderOffsetY + 8.2');
     expect(glsl).toContain('float vis = apertureExposureResponse(irrad);');
     expect(glsl).toContain('float flameVis = apertureExposureResponse(max(0.0, rawLum));');
     expect(glsl).not.toContain('exp(-1.85 * irrad)');
@@ -114,7 +124,41 @@ describe('screenApertureShader — Section 6: Linear Mipmap texture & LOD contra
     // Exposure response is the display-calibrated curve; TEX-02b pins its coefficients in both branches.
     expect(mat.fragmentShader).not.toContain('exp(-1.85 * irrad)');
     expect(mat.fragmentShader).toContain('float vis = apertureExposureResponse(irrad);');
+    // Guard against pow(0.0, 2.6) UB on D3D11/ANGLE and mix() extrapolation past 1.0
+    expect(mat.fragmentShader).toContain('if (t <= 1e-6) return 0.0;');
+    expect(mat.fragmentShader).toContain('clamp(vis, 0.0, 1.0)');
+    expect(mat.fragmentShader).toContain('clamp(flameVis, 0.0, 1.0)');
+    // Guard collimated focal fast path: |M| < 1e-3, black-screen backdrop branch, and output clamping
+    expect(mat.fragmentShader).toContain('abs(safeScreenX - safeF) <= 0.08 || abs(M) < 1e-3');
+    expect(mat.fragmentShader).toContain('vec3 col = clamp(bg + vec3(0.96, 0.99, 1.0) * spot, 0.0, 1.0);');
     mat.dispose();
     tex.dispose();
+  });
+
+  it('TEX-01d: computeGpuSourceLod safely returns 0 for NaN, Infinity, zero, or non-positive focal/screen distances', () => {
+    expect(computeGpuSourceLod(Number.NaN, 10, 20, 4, 96)).toBe(0);
+    expect(computeGpuSourceLod(20, Number.NaN, 20, 4, 96)).toBe(0);
+    expect(computeGpuSourceLod(20, 10, Number.NaN, 4, 96)).toBe(0);
+    expect(computeGpuSourceLod(20, 10, 20, Number.POSITIVE_INFINITY, 96)).toBe(0);
+    expect(computeGpuSourceLod(20, 0, 20, 4, 96)).toBe(0);
+    expect(computeGpuSourceLod(20, -10, 20, 4, 96)).toBe(0);
+    expect(computeGpuSourceLod(20, 10, 0, 4, 96)).toBe(0);
+    expect(computeGpuSourceLod(20, 10, -5, 4, 96)).toBe(0);
+    expect(computeGpuSourceLod(20, 10, 20, 0, 96)).toBe(0);
+  });
+
+  it('TEX-01e: updateCandleSourceTexture mutates the existing backing buffer in place and matches fresh builds bit-for-bit', () => {
+    const tex = buildLinearSourceTexture('candle', 0, 1.8, 0.1);
+    const backingRef = tex.image.data;
+
+    // Shift both flicker phase and flame height (simulating candle burn-down) to prove old bbox is fully cleared
+    updateCandleSourceTexture(tex, 1.45, -2.4, 1.8);
+    expect(tex.image.data).toBe(backingRef);
+
+    const fresh = buildLinearSourceTexture('candle', -2.4, 1.8, 1.45);
+    expect(Array.from(tex.image.data as Uint8Array)).toEqual(Array.from(fresh.image.data as Uint8Array));
+
+    tex.dispose();
+    fresh.dispose();
   });
 });

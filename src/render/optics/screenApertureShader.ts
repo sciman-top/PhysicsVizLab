@@ -56,7 +56,7 @@ uniform float uScreenX;
 uniform float uScreenOffsetY;
 uniform float uLensRadius;
 uniform float uLensOffsetY;
-uniform int uSourceKind;        // 0 = f-led, 1 = candle, 2 = uniform-disk
+uniform int uSourceKind;        // 0 = f-led, 1 = candle, 2 = uniform-disk, 3 = point-bulb
 uniform float uSourceRadius;
 uniform float uSourceOffsetY;
 uniform int uCollimated;        // 1 = Preset B3 external parallel beam
@@ -76,7 +76,9 @@ const float PI = 3.14159265359;
 bool isOccluded(float y, float z) {
   if (uOccluderMode == 0) return false;
   if (uOccluderMode == 1) {
-    return (y - uLensOffsetY) >= uOccluderOffsetY;
+    // Finite classroom black half-card (8.2 cm tall × 9.2 cm wide, matches HALF_CARD_* 1:1)
+    float yRel = y - uLensOffsetY;
+    return abs(z) <= 4.6 && yRel >= uOccluderOffsetY && yRel <= uOccluderOffsetY + 8.2;
   }
   // Mode 2: classroom black rectangular "1"-shaped perforated screen (matches ONE_OCCLUDER_SPEC 1:1)
   float yLocal = y - uOccluderOffsetY;
@@ -98,13 +100,14 @@ bool isOccluded(float y, float z) {
   return false;
 }
 
-// Monotone, non-saturating exposure response calibrated against the renderer's AgX display transform
-// (measured 2026-12-27 on the real pipeline; TS twin: apertureExposureResponse). The former 1 - exp(-1.85·E)
-// curve already sat at the in-focus irradiance (E ≈ 1.0–1.4), so covering half the lens still showed 97% of the
-// display luminance; this curve maps E 1 -> 0.5 to ≈ 0.55 of the display-linear luminance and stays monotone.
+// Strictly bounded [0, 1) monotone exposure response calibrated against the renderer's AgX display transform
+// (TS twin: apertureExposureResponse). Keeps ~50% half-lens dimming clearly visible BOTH at u = 2f (E = 1 -> 0.5)
+// AND at reduced real images u > 2f (e.g. u = 45 cm, E = 2.42 -> 1.21) without clamping saturation or mix() overshoot.
 float apertureExposureResponse(float e) {
   float t = max(0.0, e);
-  return 0.45 * t + 0.55 * pow(t, 2.6);
+  if (t <= 1e-6) return 0.0;
+  float tp = pow(t, 2.2);
+  return 0.22 * (t / (t + 0.45)) + 0.78 * (tp / (tp + 0.42));
 }
 
 vec3 sampleSource(float yObj, float zObj) {
@@ -115,6 +118,13 @@ vec3 sampleSource(float yObj, float zObj) {
     float innerR = max(0.0, R - 0.12);
     float edge = 1.0 - smoothstep(innerR * innerR, R * R, r2);
     return vec3(0.96, 0.98, 1.0) * edge;
+  }
+  if (uSourceKind == 3) {
+    // Analytic miniature point-bulb tungsten filament (0.30 cm warm-white glowing core)
+    float r2 = yObj * yObj + zObj * zObj;
+    float R = 0.32;
+    float core = 1.0 - smoothstep(0.015, R * R, r2);
+    return vec3(1.0, 0.93, 0.72) * core * 2.2;
   }
   // Map world (zObj, yObj) in [-W/2, +W/2] -> UV [0, 1]
   vec2 uv = vec2(zObj, yObj) / uTexWorldWidth + 0.5;
@@ -134,7 +144,7 @@ void main() {
   // Preset B3: External collimated parallel backlight analytic fast path
   if (uCollimated == 1) {
     float M = 1.0 - safeScreenX / safeF;
-    if (abs(safeScreenX - safeF) <= 0.08) {
+    if (abs(safeScreenX - safeF) <= 0.08 || abs(M) < 1e-3) {
       // Pure-geometric focal point flux weighted by open aperture fraction (honoring occluder X position)
       int openCount = 0;
       int nF = clamp(uSamples, 64, 144);
@@ -156,9 +166,11 @@ void main() {
       float openFrac = float(openCount) / float(nF);
       float dFocus = length(vec2(y_s - uLensOffsetY, z_s));
       float spot = exp(-dFocus * dFocus / 0.045) * openFrac * 4.5;
-      vec3 bg = (uIsFrosted == 1) ? vec3(0.18, 0.23, 0.30) : vec3(0.20, 0.23, 0.28);
-      vec3 col = bg + vec3(0.96, 0.99, 1.0) * spot;
-      float alpha = (uIsFrosted == 1) ? clamp(0.46 + spot * 0.48, 0.46, 0.96) : 1.0;
+      vec3 bg = (uIsFrosted == 1)
+        ? vec3(0.14, 0.17, 0.21)
+        : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : vec3(0.62, 0.65, 0.69));
+      vec3 col = clamp(bg + vec3(0.96, 0.99, 1.0) * spot, 0.0, 1.0);
+      float alpha = (uIsFrosted == 1) ? clamp(0.40 + spot * 0.58, 0.40, 0.98) : 1.0;
       fragColor = vec4(col, alpha);
       return;
     }
@@ -166,8 +178,8 @@ void main() {
     float etaLocal = (y_s - uLensOffsetY) / M;
     float zeta = z_s / M;
     if (etaLocal * etaLocal + zeta * zeta > uLensRadius * uLensRadius) {
-      vec3 darkBg = (uIsFrosted == 1) ? vec3(0.18, 0.23, 0.30) : (uIsBlackScreen == 1 ? vec3(0.012, 0.016, 0.024) : vec3(0.20, 0.23, 0.28));
-      fragColor = vec4(darkBg, (uIsFrosted == 1) ? 0.46 : 1.0);
+      vec3 darkBg = (uIsFrosted == 1) ? vec3(0.14, 0.17, 0.21) : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : vec3(0.62, 0.65, 0.69));
+      fragColor = vec4(darkBg, (uIsFrosted == 1) ? 0.40 : 1.0);
       return;
     }
     float eta = uLensOffsetY + etaLocal;
@@ -181,9 +193,9 @@ void main() {
       }
     }
     float inten = blocked ? 0.0 : clamp(0.85 / max(0.18, M * M), 0.0, 2.2);
-    vec3 darkBg = (uIsFrosted == 1) ? vec3(0.18, 0.23, 0.30) : (uIsBlackScreen == 1 ? vec3(0.012, 0.016, 0.024) : vec3(0.20, 0.23, 0.28));
-    vec3 outCol = darkBg + vec3(0.88, 0.94, 1.0) * inten;
-    float alpha = (uIsFrosted == 1) ? clamp(0.46 + inten * 0.48, 0.46, 0.96) : 1.0;
+    vec3 darkBg = (uIsFrosted == 1) ? vec3(0.14, 0.17, 0.21) : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : vec3(0.62, 0.65, 0.69));
+    vec3 outCol = clamp(darkBg + vec3(0.88, 0.94, 1.0) * inten, 0.0, 1.0);
+    float alpha = (uIsFrosted == 1) ? clamp(0.40 + inten * 0.58, 0.40, 0.98) : 1.0;
     fragColor = vec4(outCol, alpha);
     return;
   }
@@ -191,8 +203,8 @@ void main() {
   // Special case: occluder directly on screen plane (x_o == x_s) -> 1:1 blocking
   if (uOccluderMode != 0 && abs(uOccluderX - safeScreenX) <= 0.05) {
     if (isOccluded(y_s, z_s)) {
-      vec3 shadowCol = (uIsFrosted == 1) ? vec3(0.16, 0.21, 0.27) : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : vec3(0.18, 0.21, 0.26));
-      fragColor = vec4(shadowCol, (uIsFrosted == 1) ? 0.46 : 1.0);
+      vec3 shadowCol = (uIsFrosted == 1) ? vec3(0.12, 0.15, 0.19) : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : vec3(0.24, 0.27, 0.32));
+      fragColor = vec4(shadowCol, (uIsFrosted == 1) ? 0.40 : 1.0);
       return;
     }
   }
@@ -254,30 +266,53 @@ void main() {
   // Real-world optical darkroom physics vs classroom high-contrast black backdrop:
   // A white matte screen has high neutral albedo (~0.9); a black matte demonstration screen lowers
   // unlit background luminance dramatically so crimson F-LED and candle images pop from the back row.
-  vec3 baseWhite = (uSourceKind == 2) ? vec3(0.18, 0.21, 0.26) : vec3(0.32, 0.35, 0.40);
-  vec3 baseBlack = vec3(0.012, 0.016, 0.024);
-  vec3 baseFrosted = (uSourceKind == 2) ? vec3(0.16, 0.23, 0.30) : vec3(0.24, 0.32, 0.40);
+  vec3 baseWhite = (uSourceKind == 2) ? vec3(0.28, 0.31, 0.35) : vec3(0.62, 0.65, 0.69);
+  vec3 baseBlack = vec3(0.010, 0.013, 0.020);
+  vec3 baseFrosted = (uSourceKind == 2) ? vec3(0.12, 0.15, 0.19) : vec3(0.14, 0.17, 0.21);
   vec3 screenBase = (uIsFrosted == 1) ? baseFrosted : (uIsBlackScreen == 1 ? baseBlack : baseWhite);
 
   vec3 composed;
   float frostedLum = rawLum;
   if (uSourceKind == 0) {
-    // Monotonic non-saturating exposure response for crimson SMD F-LED, calibrated against the AgX display
-    // transform (apertureExposureResponse): keeps the ~50% half-lens dimming and the inverse-square magnification
-    // dimming visible instead of saturating at the in-focus irradiance.
+    // Bounded monotone exposure response for crimson SMD F-LED: preserves ~50% half-lens dimming across both
+    // u = 2f and reduced real images (u > 2f, E > 1) without saturation clipping or white-screen color shift.
     float irrad = max(0.0, finalColor.r);
     float vis = apertureExposureResponse(irrad);
-    vec3 pureLedColor = vec3(0.96, 0.022, 0.018);
-    vec3 hotCore = vec3(0.16, 0.014, 0.010) * smoothstep(0.85, 2.0, irrad);
-    composed = mix(screenBase, pureLedColor, vis) + hotCore;
-    frostedLum = vis;
+    float visMix = clamp(vis, 0.0, 1.0);
+    vec3 pureLedColor = vec3(1.0, 0.012, 0.008);
+    vec3 hotCore = vec3(0.14, 0.008, 0.006) * smoothstep(0.85, 2.4, irrad);
+    if (uIsBlackScreen == 0 || uIsFrosted == 1) {
+      // On white matte and translucent frosted screens, attenuate green/blue faster than red so the projected
+      // F-LED stays vivid crimson instead of washing out to desaturated pink while keeping exposure monotone.
+      float gbAtten = pow(max(0.0, 1.0 - visMix), 2.2);
+      composed = vec3(
+        mix(screenBase.r, pureLedColor.r, visMix),
+        screenBase.g * gbAtten + pureLedColor.g * visMix,
+        screenBase.b * gbAtten + pureLedColor.b * visMix
+      ) + hotCore;
+    } else {
+      composed = mix(screenBase, pureLedColor, visMix) + hotCore;
+    }
+    frostedLum = visMix;
   } else if (uSourceKind == 1) {
-    // Monotonic non-saturating warm flame tone-mapping matching 3D candle colors
+    // Bounded monotone warm flame tone-mapping matching 3D candle colors
     float flameVis = apertureExposureResponse(max(0.0, rawLum));
+    float flameMix = clamp(flameVis, 0.0, 1.0);
     vec3 flameNorm = finalColor / max(0.0005, rawLum);
-    vec3 hotCore = vec3(0.18, 0.14, 0.08) * smoothstep(0.80, 1.9, rawLum);
-    composed = mix(screenBase, flameNorm * vec3(1.05, 0.92, 0.72), flameVis) + hotCore;
-    frostedLum = flameVis;
+    vec3 flameColor = flameNorm * vec3(1.12, 0.96, 0.76);
+    vec3 hotCore = vec3(0.16, 0.12, 0.07) * smoothstep(0.80, 2.4, rawLum);
+    composed = (uIsBlackScreen == 0 && uIsFrosted == 0)
+      ? screenBase * (1.0 - 0.30 * flameMix) + flameColor * flameMix + hotCore
+      : mix(screenBase, flameColor, flameMix) + hotCore;
+    frostedLum = flameMix;
+  } else if (uSourceKind == 3) {
+    // Point-bulb warm filament projection: crisp bright point at conjugate focus, circular spot elsewhere
+    float bulbVis = apertureExposureResponse(max(0.0, rawLum));
+    float bulbMix = clamp(bulbVis, 0.0, 1.0);
+    vec3 bulbCol = vec3(1.0, 0.94, 0.74);
+    vec3 hotCore = vec3(0.22, 0.18, 0.08) * smoothstep(0.75, 2.2, rawLum);
+    composed = mix(screenBase, bulbCol, bulbMix) + hotCore;
+    frostedLum = bulbMix;
   } else {
     // Wide uniform white backlight: crisp bright white illumination vs clear dark shadow
     vec3 lit = finalColor * 1.05;
@@ -285,10 +320,71 @@ void main() {
     frostedLum = max(lit.r, max(lit.g, lit.b));
   }
   composed = clamp(composed, 0.0, 1.0);
-  float outAlpha = (uIsFrosted == 1) ? clamp(0.46 + frostedLum * 0.50, 0.46, 0.96) : 1.0;
+  float outAlpha = (uIsFrosted == 1) ? clamp(0.40 + frostedLum * 0.58, 0.40, 0.98) : 1.0;
   fragColor = vec4(composed, outAlpha);
 }
 `;
+
+interface CandleDirtyBounds {
+  rowMin: number;
+  rowMax: number;
+  colMin: number;
+  colMax: number;
+}
+
+function paintCandleFlameIntoBuffer(
+  data: Uint8Array,
+  res: number,
+  halfW: number,
+  flameBottomYCm: number,
+  flameHeightCm: number,
+  flickerPhase: number,
+): CandleDirtyBounds {
+  const safeBottomY = Number.isFinite(flameBottomYCm) ? flameBottomYCm : 0;
+  const safeHeight = Number.isFinite(flameHeightCm) ? Math.max(0.1, flameHeightCm) : CANDLE_FLAME_HEIGHT_CM;
+  const safePhase = Number.isFinite(flickerPhase) ? flickerPhase : 0;
+  const swayZ = Math.sin(safePhase) * 0.06;
+  const worldSpan = 2 * halfW;
+
+  const rowMin = Math.max(0, Math.floor(((safeBottomY - 0.12) / worldSpan + 0.5) * res) - 1);
+  const rowMax = Math.min(res - 1, Math.ceil(((safeBottomY + safeHeight + 0.2) / worldSpan + 0.5) * res) + 1);
+  const maxAbsZ = Math.abs(swayZ) + (CANDLE_FLAME_MAX_RADIUS_CM + 0.04) * 1.5 + 0.06;
+  const colMin = Math.max(0, Math.floor((-maxAbsZ / worldSpan + 0.5) * res) - 1);
+  const colMax = Math.min(res - 1, Math.ceil((maxAbsZ / worldSpan + 0.5) * res) + 1);
+
+  for (let row = rowMin; row <= rowMax; row++) {
+    const yCm = ((row + 0.5) / res - 0.5) * worldSpan;
+    const localY = yCm - safeBottomY;
+    if (localY < -0.08 || localY > safeHeight + 0.15) continue;
+    const t = Math.max(0, Math.min(1, localY / safeHeight));
+    const centerZ = swayZ * t * t;
+    const halfWidth = CANDLE_FLAME_MAX_RADIUS_CM * Math.sin(Math.PI * Math.pow(t, 0.7)) + 0.04;
+    const maxDz = halfWidth * 1.5;
+    const invHalfW = 1 / Math.max(0.05, halfWidth);
+    const vertical = Math.sin(Math.PI * Math.pow(t, 0.55));
+    const blueT = Math.exp(-Math.pow(t / 0.18, 2)) * 0.55;
+    const gFactor = 0.58 + 0.38 * (1 - t);
+
+    for (let col = colMin; col <= colMax; col++) {
+      const zCm = ((col + 0.5) / res - 0.5) * worldSpan;
+      const dz = Math.abs(zCm - centerZ);
+      if (dz >= maxDz) continue;
+      const u = dz * invHalfW;
+      const radial = Math.exp(-u * u * 1.6);
+      const core = radial * vertical;
+      const blueBase = blueT * radial;
+      const r = Math.min(1, core * 1.25 + blueBase * 0.25);
+      const g = Math.min(1, core * gFactor + blueBase * 0.45);
+      const b = Math.min(1, core * 0.22 + blueBase * 1.0);
+      const idx = (row * res + col) * 4;
+      data[idx] = Math.min(255, Math.round(r * 255));
+      data[idx + 1] = Math.min(255, Math.round(g * 255));
+      data[idx + 2] = Math.min(255, Math.round(b * 255));
+      data[idx + 3] = 255;
+    }
+  }
+  return { rowMin, rowMax, colMin, colMax };
+}
 
 /**
  * Generates a linear 256×256 RGBA Mipmap texture for F-LED (23 chips) or candle flame.
@@ -303,57 +399,42 @@ export function buildLinearSourceTexture(
   const res = SOURCE_TEXTURE_RESOLUTION;
   const data = new Uint8Array(res * res * 4);
   const halfW = SOURCE_TEXTURE_WORLD_WIDTH_CM * 0.5;
-  const swayZ = kind === 'candle' ? Math.sin(flickerPhase) * 0.06 : 0;
+  let candleBounds: CandleDirtyBounds | null = null;
 
-  for (let row = 0; row < res; row++) {
-    const yCm = ((row + 0.5) / res - 0.5) * 2 * halfW;
-    for (let col = 0; col < res; col++) {
-      const zCm = ((col + 0.5) / res - 0.5) * 2 * halfW;
-      let r = 0;
-      let g = 0;
-      let b = 0;
-
-      if (kind === 'f-led') {
+  if (kind === 'f-led') {
+    for (let row = 0; row < res; row++) {
+      const yCm = ((row + 0.5) / res - 0.5) * 2 * halfW;
+      for (let col = 0; col < res; col++) {
+        const zCm = ((col + 0.5) / res - 0.5) * 2 * halfW;
+        let r = 0;
+        let g = 0;
+        let b = 0;
         for (let c = 0; c < F_LED_CHIPS.length; c++) {
           const chip = F_LED_CHIPS[c]!;
           const dy = Math.abs(yCm - chip.y);
           const dz = Math.abs(zCm - chip.z);
           // Flat square SMD LED die (Chebyshev box distance) matching the coplanar 3D SMD package 1:1
-          const halfSide = chip.radiusCm * 0.92;
+          const halfSide = chip.radiusCm * 0.94;
           const dBox = Math.max(dy, dz);
-          if (dBox < halfSide * 1.22) {
-            const core = dBox <= halfSide * 0.8 ? 1.0 : Math.max(0, 1 - (dBox - halfSide * 0.8) / (halfSide * 0.42));
+          if (dBox < halfSide * 1.08) {
+            const core = dBox <= halfSide * 0.90 ? 1.0 : Math.max(0, 1 - (dBox - halfSide * 0.90) / (halfSide * 0.18));
             r += 1.0 * core;
-            g += 0.02 * core;
-            b += 0.01 * core;
+            g += 0.01 * core;
+            b += 0.006 * core;
           }
         }
-      } else {
-        const localY = yCm - flameBottomYCm;
-        if (localY >= -0.08 && localY <= flameHeightCm + 0.15) {
-          const t = Math.max(0, Math.min(1, localY / Math.max(0.1, flameHeightCm)));
-          const centerZ = swayZ * t * t;
-          const halfWidth = CANDLE_FLAME_MAX_RADIUS_CM * Math.sin(Math.PI * Math.pow(t, 0.7)) + 0.04;
-          const dz = Math.abs(zCm - centerZ);
-          if (dz < halfWidth * 1.5) {
-            const radial = Math.exp(-Math.pow(dz / Math.max(0.05, halfWidth), 2) * 1.6);
-            const vertical = Math.sin(Math.PI * Math.pow(t, 0.55));
-            const core = radial * vertical;
-            // Warm inner white-gold core + orange outer halo + subtle blue wick base
-            const blueBase = Math.exp(-Math.pow(t / 0.18, 2)) * radial * 0.55;
-            r = Math.min(1, core * 1.25 + blueBase * 0.25);
-            g = Math.min(1, core * (0.58 + 0.38 * (1 - t)) + blueBase * 0.45);
-            b = Math.min(1, core * 0.22 + blueBase * 1.0);
-          }
-        }
+        const idx = (row * res + col) * 4;
+        data[idx] = Math.min(255, Math.round(Math.min(1, r) * 255));
+        data[idx + 1] = Math.min(255, Math.round(Math.min(1, g) * 255));
+        data[idx + 2] = Math.min(255, Math.round(Math.min(1, b) * 255));
+        data[idx + 3] = 255;
       }
-
-      const idx = (row * res + col) * 4;
-      data[idx] = Math.min(255, Math.round(Math.min(1, r) * 255));
-      data[idx + 1] = Math.min(255, Math.round(Math.min(1, g) * 255));
-      data[idx + 2] = Math.min(255, Math.round(Math.min(1, b) * 255));
-      data[idx + 3] = 255;
     }
+  } else {
+    for (let i = 3; i < data.length; i += 4) {
+      data[i] = 255;
+    }
+    candleBounds = paintCandleFlameIntoBuffer(data, res, halfW, flameBottomYCm, flameHeightCm, flickerPhase);
   }
 
   const tex = new DataTexture(data, res, res, RGBAFormat, UnsignedByteType);
@@ -363,8 +444,64 @@ export function buildLinearSourceTexture(
   tex.wrapS = ClampToEdgeWrapping;
   tex.wrapT = ClampToEdgeWrapping;
   tex.generateMipmaps = true;
+  if (candleBounds) {
+    tex.userData.__candleDirtyBounds = candleBounds;
+  }
   tex.needsUpdate = true;
   return tex;
+}
+
+/**
+ * Updates an existing candle DataTexture in place (zero typed-array allocation, zero GPU texture
+ * recreation): clears only the previous flame bounding box, repaints the new flame, and flags
+ * `tex.needsUpdate = true`.
+ */
+export function updateCandleSourceTexture(
+  tex: DataTexture,
+  flickerPhase: number,
+  flameBottomYCm = 0,
+  flameHeightCm = CANDLE_FLAME_HEIGHT_CM,
+): void {
+  const img = tex.image as { data?: Uint8Array; width?: number } | undefined;
+  const data = img?.data;
+  const res = img?.width ?? SOURCE_TEXTURE_RESOLUTION;
+  if (!data || data.length < res * res * 4) return;
+
+  const prev = tex.userData.__candleDirtyBounds as CandleDirtyBounds | undefined;
+  if (prev) {
+    const r0 = Math.max(0, prev.rowMin);
+    const r1 = Math.min(res - 1, prev.rowMax);
+    const c0 = Math.max(0, prev.colMin);
+    const c1 = Math.min(res - 1, prev.colMax);
+    for (let row = r0; row <= r1; row++) {
+      let idx = (row * res + c0) * 4;
+      for (let col = c0; col <= c1; col++) {
+        data[idx] = 0;
+        data[idx + 1] = 0;
+        data[idx + 2] = 0;
+        data[idx + 3] = 255;
+        idx += 4;
+      }
+    }
+  } else {
+    for (let idx = 0; idx < data.length; idx += 4) {
+      data[idx] = 0;
+      data[idx + 1] = 0;
+      data[idx + 2] = 0;
+      data[idx + 3] = 255;
+    }
+  }
+
+  const halfW = SOURCE_TEXTURE_WORLD_WIDTH_CM * 0.5;
+  tex.userData.__candleDirtyBounds = paintCandleFlameIntoBuffer(
+    data,
+    res,
+    halfW,
+    flameBottomYCm,
+    flameHeightCm,
+    flickerPhase,
+  );
+  tex.needsUpdate = true;
 }
 
 export function createScreenApertureMaterial(sourceTex: DataTexture): ShaderMaterial {
@@ -405,7 +542,9 @@ export function createScreenApertureMaterial(sourceTex: DataTexture): ShaderMate
  */
 export function apertureExposureResponse(irradiance: number): number {
   const t = Number.isFinite(irradiance) ? Math.max(0, irradiance) : 0;
-  return 0.45 * t + 0.55 * Math.pow(t, 2.6);
+  if (t <= 1e-6) return 0;
+  const tp = Math.pow(t, 2.2);
+  return 0.22 * (t / (t + 0.45)) + 0.78 * (tp / (tp + 0.42));
 }
 
 export function computeGpuSourceLod(
@@ -415,10 +554,22 @@ export function computeGpuSourceLod(
   lensRadiusCm: number,
   sampleCount: number,
 ): number {
+  if (
+    !Number.isFinite(uCm) ||
+    !Number.isFinite(fCm) ||
+    !Number.isFinite(screenXCm) ||
+    !Number.isFinite(lensRadiusCm) ||
+    !Number.isFinite(sampleCount) ||
+    screenXCm <= 1e-4 ||
+    fCm <= 1e-4 ||
+    lensRadiusCm <= 0
+  ) {
+    return 0;
+  }
   const K = 1 + uCm / screenXCm - uCm / fCm;
-  if (Math.abs(K) < 1e-5) return 0;
+  if (!Number.isFinite(K) || Math.abs(K) < 1e-5) return 0;
   const deltaD = Math.abs(K) * lensRadiusCm * Math.sqrt(Math.PI / Math.max(1, sampleCount));
   const texels = (deltaD * SOURCE_TEXTURE_RESOLUTION) / SOURCE_TEXTURE_WORLD_WIDTH_CM;
-  if (texels <= 1) return 0;
+  if (!Number.isFinite(texels) || texels <= 1) return 0;
   return Math.min(SOURCE_TEXTURE_MAX_LOD, Math.max(0, Math.log2(texels)));
 }

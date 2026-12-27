@@ -23,6 +23,9 @@ export const BENCH_FOCAL_MAX_CM = 20;
 export const BENCH_FOCAL_STEP_CM = 0.5;
 
 export const DEFAULT_LENS_RADIUS_CM = 4.0;
+/** Classroom finite black half-card dimensions (cm), shared by CPU/GPU/3D occlusion predicates. */
+export const HALF_CARD_HEIGHT_CM = 8.2;
+export const HALF_CARD_HALF_WIDTH_CM = 4.6;
 export const DEFAULT_OBJECT_DISTANCE_CM = 25;
 export const MIN_OBJECT_DISTANCE_CM = 2.0;
 export const MAX_OBJECT_DISTANCE_CM = 50.0;
@@ -49,7 +52,7 @@ export const SPHERE_RADIUS_CM = 3.0;
 export const SPHERE_CLEARANCE_CM = 0.5;
 export const SPHERE_MIN_U_CM = SPHERE_RADIUS_CM + SPHERE_CLEARANCE_CM;
 
-export type SourceKind = 'f-led' | 'candle' | 'uniform-disk';
+export type SourceKind = 'f-led' | 'candle' | 'point-bulb' | 'uniform-disk';
 export type ScreenMaterialKind = 'black-matte' | 'white-matte' | 'frosted-glass';
 export type RayDisplayLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -201,15 +204,15 @@ export interface OcclusionPreset {
  * - A: Half-lens opaque card at x = 0 (complete image, ~50% irradiance)
  * - A2: Half-lens opaque card between source and lens (partial blind-zone occlusion)
  * - B1: Left-side "1" occluder at 1.5f -> sharp 2x inverted black shadow at 3f, unvignetted D=12 cm backlight at u=16 cm
- * - B2: Right-side "1" occluder soft shadow (extended-backlight penumbra ~D*(x_s-x_o)/(u+x_o) blurs the
- *   glyph; the screen shows the plate's symmetric soft shadow — the orientation flip needs a point source)
+ * - B2: Right-side "1" occluder soft shadow (at x_o = f with wide D=12 cm backlight filling the 2R=8 cm lens,
+ *   the lens-aperture penumbra is 2*R*(x_s-x_o)/x_o = 16 cm, blurring the glyph into a symmetric soft shadow)
  * - B3: External collimated parallel backlight (M = 1 - x_s/f, independent of u_occ)
  */
 export const OCCLUSION_PRESETS: Readonly<Record<OcclusionPresetId, OcclusionPreset>> = {
   A: {
     id: 'A',
     label: 'A · 半遮挡透镜',
-    description: '黑卡纸紧贴透镜遮住上半部：像依然完整，仅整体亮度减半',
+    description: '黑卡纸紧贴透镜遮住上半部：像依然完整；理想对称孔径、均匀照明下总通量约减半',
     focalLengthCm: 10,
     sourceKind: 'f-led',
     collimatedParallel: false,
@@ -318,24 +321,29 @@ function parseBoolParam(params: URLSearchParams, key: string): boolean | null {
  *
  * Historical contract (v2.3.1 Section 1.1):
  * - `v` initializes `screenDistanceCm` only; physical image distance is ALWAYS computed from `(f, u)`.
- * - If `v` is omitted and `u > f`, `screenDistanceCm` snaps to exact image distance clamped to [6, 55] cm.
+ * - When `f`, `u`, and `v` are all omitted/invalid, `screenDistanceCm` uses `DEFAULT_SCREEN_DISTANCE_CM` (16.5 cm,
+ *   matching `scene.json` and the 0.5 cm slider grid).
+ * - When `f` or `u` is explicitly supplied with `v` omitted and `u > f`, `screenDistanceCm` snaps to the exact
+ *   conjugate image distance clamped to [6, 55] cm.
  * - `rays` & `cone` map deterministically into the 5-level `rayDisplayLevel`.
  */
 export function parseConvexLensUrlParams(params: URLSearchParams): ConvexLensUrlConfig {
   const rawF = parseFiniteParam(params, 'f');
-  const focalLengthCm =
-    rawF !== null && rawF > 0 ? snapBenchFocalLengthCm(rawF) : DEFAULT_FOCAL_LENGTH_CM;
+  const hasValidF = rawF !== null && rawF > 0;
+  const focalLengthCm = hasValidF ? snapBenchFocalLengthCm(rawF) : DEFAULT_FOCAL_LENGTH_CM;
 
   const rawU = parseFiniteParam(params, 'u');
-  const objectDistanceCm =
-    rawU !== null && rawU > 0
-      ? clampNum(rawU, MIN_OBJECT_DISTANCE_CM, MAX_OBJECT_DISTANCE_CM)
-      : DEFAULT_OBJECT_DISTANCE_CM;
+  const hasValidU = rawU !== null && rawU > 0;
+  const objectDistanceCm = hasValidU
+    ? clampNum(rawU, MIN_OBJECT_DISTANCE_CM, MAX_OBJECT_DISTANCE_CM)
+    : DEFAULT_OBJECT_DISTANCE_CM;
 
   const rawV = parseFiniteParam(params, 'v');
   let screenDistanceCm: number;
   if (rawV !== null && rawV > 0) {
     screenDistanceCm = clampNum(rawV, MIN_SCREEN_DISTANCE_CM, MAX_SCREEN_DISTANCE_CM);
+  } else if (!hasValidF && !hasValidU) {
+    screenDistanceCm = DEFAULT_SCREEN_DISTANCE_CM;
   } else if (objectDistanceCm > focalLengthCm + 1e-6) {
     const exactV = (objectDistanceCm * focalLengthCm) / (objectDistanceCm - focalLengthCm);
     screenDistanceCm = clampNum(exactV, MIN_SCREEN_DISTANCE_CM, MAX_SCREEN_DISTANCE_CM);
@@ -360,7 +368,10 @@ export function parseConvexLensUrlParams(params: URLSearchParams): ConvexLensUrl
 
   const rawSource = params.get('source');
   const sourceKind: SourceKind =
-    rawSource === 'candle' || rawSource === 'uniform-disk' || rawSource === 'f-led'
+    rawSource === 'candle' ||
+    rawSource === 'point-bulb' ||
+    rawSource === 'uniform-disk' ||
+    rawSource === 'f-led'
       ? rawSource
       : 'f-led';
 

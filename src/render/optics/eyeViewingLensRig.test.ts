@@ -1,10 +1,18 @@
+import { Bone, BufferGeometry, Float32BufferAttribute, Group, Matrix3, Matrix4, MeshBasicMaterial, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   EYE_GLASSES_TO_H_CM,
   EYE_N_VITREOUS,
   evaluateEyeViewingConvexLens,
 } from '../../domain/optics/humanEyeEngine';
-import { computeEyeVisualFocus, EYE_RETINA_VIS_X } from './eyeViewingLensRig';
+import {
+  computeChiefRaySlopeAfterGlasses,
+  computeEyeVisualFocus,
+  createEyeViewingLens3DRig,
+  EYE_RETINA_VIS_X,
+} from './eyeViewingLensRig';
+import { createAnatomicalEyeballParts } from './humanEyeRig';
+import { computeThickLensTelemetry } from './thickLensRig';
 
 const OBJ_HALF_HEIGHT_CM = 0.9;
 
@@ -121,16 +129,15 @@ describe('eyeViewingLensRig visual optical invariants', () => {
               const yGChief = Math.abs(denomG) > 0.08 ? (-EYE_GLASSES_TO_H_CM * mOut) / denomG : 0;
               mChiefAfterG = mOut - yGChief * P_g;
             } else {
-              const v = res.primaryImageXCm;
-              const yS = OBJ_HALF_HEIGHT_CM * (res.primaryMagnification ?? -1);
-              const d1 = xG - v;
-              if (Math.abs(d1) < 0.05) {
-                mChiefAfterG = -yS / EYE_GLASSES_TO_H_CM;
-              } else {
-                const denom = 1 + EYE_GLASSES_TO_H_CM / d1 - EYE_GLASSES_TO_H_CM * P_g;
-                const yGChief = Math.abs(denom) > 1e-4 ? ((EYE_GLASSES_TO_H_CM / d1) * yS) / denom : 0;
-                mChiefAfterG = (yGChief - yS) / d1 - yGChief * P_g;
-              }
+              mChiefAfterG = computeChiefRaySlopeAfterGlasses({
+                objectTipYCm: OBJ_HALF_HEIGHT_CM,
+                lensFocalLengthCm: f,
+                primaryImageXCm: res.primaryImageXCm,
+                primaryMagnification: res.primaryMagnification,
+                eyeXCm: eyeX,
+                glassesPowerInvCm: P_g,
+                vitreousImageDistCm: res.eyeResult.vitreousImageDistCm,
+              });
             }
 
             const isBlind = res.zone === 'at-real-image-blind';
@@ -210,5 +217,206 @@ describe('eyeViewingLensRig visual optical invariants', () => {
       }
     }
     expect(checkedCount).toBeGreaterThan(5000);
+  });
+
+  it('smoothly degrades chief-ray slope near Pole 2 without numerical spikes', () => {
+    // Choose P_g and d1 so denom = 1 + EYE_GLASSES_TO_H_CM / d1 - EYE_GLASSES_TO_H_CM * P_g -> 0
+    // With glasses f = +10 cm (P_g = 0.1), d1 = -EYE_GLASSES_TO_H_CM / (1 - EYE_GLASSES_TO_H_CM * 0.1)
+    const P_g = 0.1;
+    const d1Pole = -EYE_GLASSES_TO_H_CM / (1 - EYE_GLASSES_TO_H_CM * P_g);
+    const v = 20;
+    const xG = v + d1Pole + 1e-4;
+    const eyeX = xG + EYE_GLASSES_TO_H_CM;
+
+    const slopeNearPole = computeChiefRaySlopeAfterGlasses({
+      objectTipYCm: OBJ_HALF_HEIGHT_CM,
+      lensFocalLengthCm: 10,
+      primaryImageXCm: v,
+      primaryMagnification: -1,
+      eyeXCm: eyeX,
+      glassesPowerInvCm: P_g,
+      vitreousImageDistCm: 0.002,
+    });
+    expect(Number.isFinite(slopeNearPole)).toBe(true);
+    expect(Math.abs(slopeNearPole)).toBeLessThan(20);
+  });
+
+  it('keeps crystalline lens LatheGeometry vertex normals strictly outward without duplicate equator seam', () => {
+    const parts = createAnatomicalEyeballParts(1.0);
+    const geo = parts.crystalMesh.geometry;
+    const pos = geo.getAttribute('position');
+    const norm = geo.getAttribute('normal');
+    expect(pos.count).toBeGreaterThan(0);
+
+    let outwardCount = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i);
+      const py = pos.getY(i);
+      const pz = pos.getZ(i);
+      const nx = norm.getX(i);
+      const ny = norm.getY(i);
+      const nz = norm.getZ(i);
+      const dot = px * nx + py * ny + pz * nz;
+      expect(dot).toBeGreaterThan(0);
+      outwardCount += 1;
+    }
+    expect(outwardCount).toBe(pos.count);
+  });
+
+  it('computes finite spherical aberration marginal telemetry even when high-index outer ray hits TIR', () => {
+    // Tight curvature R = 6 cm with N-SF11 (n_d ≈ 1.785) causes outer marginal rays to hit TIR;
+    // telemetry must step down smoothly to the max transmitted height rather than returning "—".
+    const telemetry = computeThickLensTelemetry({
+      aberrationPreset: 'spherical',
+      materialId: 'N-SF11',
+      curvatureRadiusCm: 6.0,
+      stopSide: 'front',
+    });
+    expect(telemetry.metricLabel).toBe('纵向球差 Δx');
+    expect(telemetry.metricValue).not.toBe('—');
+    expect(telemetry.metricValue).toMatch(/^-?\d+\.\d{2} cm$/);
+  });
+
+  it('produces valid finite telemetry across all 6 aberrations, 3 UI materials, radii 6.5..20 cm, and front/rear stops', () => {
+    const presets = ['spherical', 'chromatic', 'coma', 'astigmatism', 'field-curvature', 'distortion'] as const;
+    const materials = ['N-BK7', 'N-SF11', 'PMMA'] as const;
+    const radii = [6.5, 10, 20] as const;
+
+    for (const preset of presets) {
+      for (const materialId of materials) {
+        for (const curvatureRadiusCm of radii) {
+          const sides: readonly ('front' | 'rear')[] = preset === 'distortion' ? ['front', 'rear'] : ['front'];
+          for (const stopSide of sides) {
+            const t = computeThickLensTelemetry({
+              aberrationPreset: preset,
+              materialId,
+              curvatureRadiusCm,
+              stopSide,
+            });
+            expect(t.metricValue).not.toBe('—');
+            expect(Number.isFinite(t.fEffCm)).toBe(true);
+            expect(t.edgeThicknessCm).toBeGreaterThanOrEqual(0.25 - 1e-6);
+            if (preset === 'spherical') expect(t.metricValue).toMatch(/^-\d+\.\d{2} cm$/);
+            if (preset === 'chromatic') expect(t.metricValue).toMatch(/^\d+\.\d{2} cm$/);
+            if (preset === 'coma') expect(t.metricValue).toMatch(/^\+\d+\.\d{2} cm$/);
+            if (preset === 'astigmatism') expect(t.metricValue).toMatch(/^\+\d+\.\d{2} cm$/);
+            if (preset === 'field-curvature') expect(t.metricValue).toMatch(/^-\d+\.\d{2} cm$/);
+            if (preset === 'distortion' && stopSide === 'front') expect(t.metricValue).toMatch(/^-\d+\.\d{2}%$/);
+            if (preset === 'distortion' && stopSide === 'rear') expect(t.metricValue).toMatch(/^\+\d+\.\d{2}%$/);
+          }
+        }
+      }
+    }
+  });
+
+  it('maps SkinnedMesh CPU normal with +90 deg Y root rotation once (local (0,0,1) -> [1,0,0])', () => {
+    const objectGroup = new Group();
+    objectGroup.position.set(-25, 0, 0);
+    const nezhaRoot = new Group();
+    nezhaRoot.rotation.y = Math.PI / 2;
+    objectGroup.add(nezhaRoot);
+
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new Float32BufferAttribute([0, 0, 1], 3));
+    geo.setAttribute('normal', new Float32BufferAttribute([0, 0, 1], 3));
+    geo.setAttribute('skinIndex', new Uint16BufferAttribute([0, 0, 0, 0], 4));
+    geo.setAttribute('skinWeight', new Float32BufferAttribute([1, 0, 0, 0], 4));
+
+    const bone = new Bone();
+    nezhaRoot.add(bone);
+    const sm = new SkinnedMesh(geo, new MeshBasicMaterial());
+    nezhaRoot.add(sm);
+    const skeleton = new Skeleton([bone]);
+    sm.bind(skeleton);
+
+    objectGroup.updateMatrixWorld(true);
+    skeleton.update();
+
+    const objInv = new Matrix4().copy(objectGroup.matrixWorld).invert();
+    const relMat = new Matrix4().multiplyMatrices(objInv, sm.matrixWorld);
+    const postMat = new Matrix4().multiplyMatrices(relMat, sm.bindMatrixInverse);
+    const bindNormalMat = new Matrix3().getNormalMatrix(sm.bindMatrix);
+    const postNormalMat = new Matrix3().getNormalMatrix(postMat);
+
+    const n = new Vector3(0, 0, 1).applyMatrix3(bindNormalMat);
+    const bm = skeleton.boneMatrices;
+    expect(bm).not.toBeNull();
+    if (!bm) throw new Error('expected boneMatrices');
+    const sx = bm[0]! * n.x + bm[4]! * n.y + bm[8]! * n.z;
+    const sy = bm[1]! * n.x + bm[5]! * n.y + bm[9]! * n.z;
+    const sz = bm[2]! * n.x + bm[6]! * n.y + bm[10]! * n.z;
+    const out = new Vector3(sx, sy, sz).applyMatrix3(postNormalMat).normalize();
+
+    expect(out.x).toBeCloseTo(1, 5);
+    expect(out.y).toBeCloseTo(0, 5);
+    expect(out.z).toBeCloseTo(0, 5);
+
+    skeleton.dispose();
+    geo.dispose();
+    (sm.material as MeshBasicMaterial).dispose();
+  });
+
+  it('exposes draggable object hitbox synchronized with objectDistanceCm across 2F and virtual regimes', () => {
+    const prevDocument = (globalThis as { document?: unknown }).document;
+    (globalThis as { document?: unknown }).document = {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => null,
+      }),
+    };
+    try {
+      const rig = createEyeViewingLens3DRig();
+      expect(rig.objectDragHitbox.userData.dragTarget).toBe('eye-view-object');
+      expect(rig.eyeDragHitbox.userData.dragTarget).toBe('eye-view-eye');
+
+      const resAt2F = rig.update({
+        enabled: true,
+        lensFocalLengthCm: 10,
+        objectDistanceCm: 20,
+        eyeXCm: 36,
+        glassesEnabled: false,
+        glassesFocalCm: -16.7,
+        showLabels: true,
+      });
+      expect(resAt2F?.primaryImageType).toBe('real');
+      expect(resAt2F?.primaryImageXCm).toBeCloseTo(20, 4);
+      expect(rig.objectDragHitbox.parent?.position.x).toBeCloseTo(-20, 4);
+
+      // Move object into focal region (u < f) while keeping eye fixed: virtual primary image, upright perception
+      const resVirtual = rig.update({
+        enabled: true,
+        lensFocalLengthCm: 10,
+        objectDistanceCm: 6,
+        eyeXCm: 36,
+        glassesEnabled: false,
+        glassesFocalCm: -16.7,
+        showLabels: true,
+      });
+      expect(resVirtual?.primaryImageType).toBe('virtual');
+      expect(resVirtual?.perceivedOrientation).toBe('upright');
+      expect(rig.objectDragHitbox.parent?.position.x).toBeCloseTo(-6, 4);
+
+      // Vignetted high-magnification case + movable concave lens (exercises axial fallback with glasses)
+      const resVignetted = rig.update({
+        enabled: true,
+        lensFocalLengthCm: 10,
+        objectDistanceCm: 10.5,
+        eyeXCm: 44,
+        glassesEnabled: true,
+        glassesFocalCm: -15,
+        glassesXCm: 20,
+        showLabels: true,
+      });
+      expect(resVignetted?.primaryImageType).toBe('real');
+
+      rig.dispose();
+    } finally {
+      if (prevDocument === undefined) {
+        delete (globalThis as { document?: unknown }).document;
+      } else {
+        (globalThis as { document?: unknown }).document = prevDocument;
+      }
+    }
   });
 });
