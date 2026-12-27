@@ -472,15 +472,17 @@ export const FOCAL_MARKER_STYLES: Record<'F' | '2F', FocalMarkerStyle> = {
 /**
  * Apply crisp text-texture sampling settings to a CanvasTexture:
  * disables mipmap generation (prevents GPU from sampling blurry low-res mips
- * when 3D sprites/plaques occupy small screen-space heights) and enables
- * 16x anisotropic filtering.
+ * when 3D sprites/plaques occupy small screen-space heights).
+ * Pass `useAnisotropy = true` only for tilted 3D mesh textures (not screen-aligned Sprites).
  */
-export function configureCrispTextTexture(tex: CanvasTexture): CanvasTexture {
+export function configureCrispTextTexture(tex: CanvasTexture, useAnisotropy = false): CanvasTexture {
   tex.colorSpace = SRGBColorSpace;
   tex.minFilter = LinearFilter;
   tex.magFilter = LinearFilter;
   tex.generateMipmaps = false;
-  tex.anisotropy = 16;
+  if (useAnisotropy) {
+    tex.anisotropy = 8;
+  }
   tex.needsUpdate = true;
   return tex;
 }
@@ -522,7 +524,7 @@ export function createRailClipBadgeTexture(text: string, bgHex: string, fgHex: s
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 90, 46);
   }
-  return configureCrispTextTexture(new CanvasTexture(c));
+  return configureCrispTextTexture(new CanvasTexture(c), true);
 }
 
 export interface SharedFocalMarkerOptions {
@@ -879,7 +881,7 @@ export function createOpticsLabelSprite(
     fontSizePx?: number;
   },
 ): Sprite {
-  const dpr = 2;
+  const dpr = 1.5;
   const baseH = 128;
   const borderHex = options?.borderHex ?? 'rgba(125, 211, 252, 0.88)';
   const textHex = options?.textHex ?? '#f8fafc';
@@ -951,7 +953,7 @@ export function createOpticsColorLegendSprite(
   items: readonly OpticsColorLegendItem[],
   borderHex = 'rgba(148, 163, 184, 0.72)',
 ): Sprite {
-  const dpr = 2;
+  const dpr = 1.5;
   const baseH = 128;
   const fontSizePx = 46;
   const fontSpec = canvasFont(fontSizePx, 700);

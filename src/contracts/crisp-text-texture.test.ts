@@ -30,14 +30,16 @@ function collectTsFiles(dir: string): string[] {
 }
 
 describe('crisp 3D text CanvasTexture contract', () => {
-  it('configureCrispTextTexture enforces LinearFilter, no mipmaps, and 16x anisotropy', () => {
+  it('configureCrispTextTexture enforces LinearFilter, no mipmaps, and optional anisotropy', () => {
     const tex = new CanvasTexture(null as unknown as HTMLCanvasElement);
     configureCrispTextTexture(tex);
     expect(tex.colorSpace).toBe(SRGBColorSpace);
     expect(tex.minFilter).toBe(LinearFilter);
     expect(tex.magFilter).toBe(LinearFilter);
     expect(tex.generateMipmaps).toBe(false);
-    expect(tex.anisotropy).toBe(16);
+
+    configureCrispTextTexture(tex, true);
+    expect(tex.anisotropy).toBe(8);
     tex.dispose();
   });
 
