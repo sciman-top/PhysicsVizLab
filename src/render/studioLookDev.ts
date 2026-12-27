@@ -33,6 +33,7 @@ import {
   PHYSICAL_MATERIAL_GUARDRAILS,
   type PhysicalMaterialId,
 } from '../design/materials';
+import { AUTHOR_WATERMARK_LINES } from '../design/attribution';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import studioHdrUrl from '../assets/studio-512.hdr?url';
 import { decodeGzipBase64ToArrayBuffer } from './ThreeSceneHost';
@@ -235,38 +236,103 @@ export async function upgradeStudioEnvironment(
   }
 }
 
-export function createStudioBackdropTexture(): StudioEnvHandle {
-  const w = 512;
-  const h = 288;
+export type StudioBackdropTheme = 'charcoal' | 'navy' | 'solenoid';
+
+export type StudioBackdropOptions = {
+  theme?: StudioBackdropTheme;
+  cornerImprint?: boolean;
+  width?: number;
+  height?: number;
+};
+
+/**
+ * Create a zero-cost tabletop studio cyclorama gradient backdrop texture
+ * with an optional GPU-baked bottom-right attribution imprint (tucked 100%
+ * behind the DOM `.watermark` pill so there is zero ghosting when visible
+ * and full legibility if the DOM watermark is hidden or captured).
+ */
+export function createStudioBackdropTexture(options: StudioBackdropOptions = {}): StudioEnvHandle {
+  const w = options.width ?? 1024;
+  const h = options.height ?? 576;
+  const theme = options.theme ?? 'charcoal';
+  const cornerImprint = options.cornerImprint ?? true;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    // Neutral low-saturation graphite-charcoal studio gradient (zero blue tint eating cyan rays / F markers)
-    const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
-    baseGrad.addColorStop(0, '#080a0e');
-    baseGrad.addColorStop(0.54, '#0f1218');
-    baseGrad.addColorStop(0.70, '#12161e');
-    baseGrad.addColorStop(1, '#090b10');
-    ctx.fillStyle = baseGrad;
-    ctx.fillRect(0, 0, w, h);
+    if (theme === 'navy') {
+      const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+      baseGrad.addColorStop(0, '#07101e');
+      baseGrad.addColorStop(0.54, '#0c1a30');
+      baseGrad.addColorStop(0.70, '#0e203b');
+      baseGrad.addColorStop(1, '#081222');
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(0, 0, w, h);
 
-    // Subtle neutral central studio key-light falloff behind the apparatus
-    const spotGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 12, w * 0.5, h * 0.48, w * 0.52);
-    spotGrad.addColorStop(0, 'rgba(210, 218, 232, 0.09)');
-    spotGrad.addColorStop(0.45, 'rgba(148, 160, 178, 0.035)');
-    spotGrad.addColorStop(1, 'rgba(6, 8, 12, 0)');
-    ctx.fillStyle = spotGrad;
-    ctx.fillRect(0, 0, w, h);
+      const spotGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 24, w * 0.5, h * 0.48, w * 0.52);
+      spotGrad.addColorStop(0, 'rgba(56, 130, 210, 0.18)');
+      spotGrad.addColorStop(0.45, 'rgba(30, 74, 130, 0.08)');
+      spotGrad.addColorStop(1, 'rgba(5, 11, 22, 0)');
+      ctx.fillStyle = spotGrad;
+      ctx.fillRect(0, 0, w, h);
 
-    // Subtle edge vignette to focus eye onto the physics apparatus
-    const vigGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.28, w * 0.5, h * 0.5, w * 0.66);
-    vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vigGrad.addColorStop(1, 'rgba(2, 3, 5, 0.52)');
-    ctx.fillStyle = vigGrad;
-    ctx.fillRect(0, 0, w, h);
+      const vigGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.28, w * 0.5, h * 0.5, w * 0.66);
+      vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vigGrad.addColorStop(1, 'rgba(2, 6, 14, 0.48)');
+      ctx.fillStyle = vigGrad;
+      ctx.fillRect(0, 0, w, h);
+    } else if (theme === 'solenoid') {
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.42);
+      ctx.scale(1.0, (h / w) * 1.35);
+      const rad = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 0.58);
+      rad.addColorStop(0, '#13233d');
+      rad.addColorStop(0.58, '#0b1526');
+      rad.addColorStop(1, '#060c18');
+      ctx.fillStyle = rad;
+      ctx.fillRect(-w, -h, w * 2, h * 2);
+      ctx.restore();
+    } else {
+      // Neutral low-saturation graphite-charcoal studio gradient (zero blue tint eating cyan rays / F markers)
+      const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+      baseGrad.addColorStop(0, '#080a0e');
+      baseGrad.addColorStop(0.54, '#0f1218');
+      baseGrad.addColorStop(0.70, '#12161e');
+      baseGrad.addColorStop(1, '#090b10');
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle neutral central studio key-light falloff behind the apparatus
+      const spotGrad = ctx.createRadialGradient(w * 0.5, h * 0.48, 24, w * 0.5, h * 0.48, w * 0.52);
+      spotGrad.addColorStop(0, 'rgba(210, 218, 232, 0.09)');
+      spotGrad.addColorStop(0.45, 'rgba(148, 160, 178, 0.035)');
+      spotGrad.addColorStop(1, 'rgba(6, 8, 12, 0)');
+      ctx.fillStyle = spotGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle edge vignette to focus eye onto the physics apparatus
+      const vigGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.28, w * 0.5, h * 0.5, w * 0.66);
+      vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vigGrad.addColorStop(1, 'rgba(2, 3, 5, 0.52)');
+      ctx.fillStyle = vigGrad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    if (cornerImprint) {
+      const scaleY = h / 576;
+      const rightX = w - Math.round(24 * scaleY);
+      ctx.save();
+      ctx.font = `500 ${(8.5 * scaleY).toFixed(2)}px "Noto Sans SC", "Microsoft YaHei", sans-serif`;
+      ctx.fillStyle = 'rgba(196, 220, 248, 0.30)';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(AUTHOR_WATERMARK_LINES[0] ?? '', rightX, h - Math.round(46 * scaleY));
+      ctx.fillText(AUTHOR_WATERMARK_LINES[1] ?? '', rightX, h - Math.round(33 * scaleY));
+      ctx.fillText(AUTHOR_WATERMARK_LINES[2] ?? '', rightX, h - Math.round(20 * scaleY));
+      ctx.restore();
+    }
   }
 
   const texture = new CanvasTexture(canvas);
@@ -866,24 +932,33 @@ export function enhanceRealisticSkinMaterial(
           #endif
           float thinness = sssData.r;
           float perfusion = sssData.g;
+          // Isolate pre-integrated skin scatter to actual skin texels on merged character atlases (e.g. Nezha hair/armor)
+          float skinMask = uHasSkinSssMap > 0.5 ? smoothstep( 0.02, 0.28, thinness + perfusion ) : 1.0;
 
           // Back-scattered warm hemoglobin translucency through thin fingertips, finger webs & margins
           vec3 transDir = normalize( directLight.direction + geometryNormal * 0.34 );
           float backView = pow( clamp( dot( geometryViewDir, -transDir ), 0.0, 1.0 ), 2.5 );
           vec3 transGlow = vec3( 0.94, 0.22, 0.11 ) * ( backView * thinness * ( 0.22 + 0.32 * perfusion ) );
 
-          vec3 pvlSkinIrr = directLight.color * ( mix( vec3( dotNL ), sssLut, 0.90 ) + transGlow );
+          vec3 pvlSkinIrr = directLight.color * ( mix( vec3( dotNL ), sssLut, 0.90 * skinMask ) + transGlow );
           reflectedLight.directDiffuse += pvlSkinIrr * diffuseBRDF * ( 1.0 - F );
         }`,
       )
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-        // Warm subdermal ambient scatter lift in deep crevices so shaded palms stay rosy & alive
+        // Warm subdermal ambient scatter lift in deep crevices (masked to skin so dark hair stays crisp)
         {
+          float pvlCreviceMask = 1.0;
+          #ifdef USE_MAP
+            if ( uHasSkinSssMap > 0.5 ) {
+              vec2 sssRG = texture2D( uSkinSssMap, vMapUv ).rg;
+              pvlCreviceMask = smoothstep( 0.02, 0.28, sssRG.r + sssRG.g );
+            }
+          #endif
           float dirLum = dot( reflectedLight.directDiffuse, vec3( 0.299, 0.587, 0.114 ) );
           float shadowMask = 1.0 - smoothstep( 0.0, 0.32, dirLum );
-          reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), vec3( 1.12, 0.96, 0.91 ), shadowMask * 0.75 );
+          reflectedLight.indirectDiffuse *= mix( vec3( 1.0 ), vec3( 1.12, 0.96, 0.91 ), shadowMask * 0.75 * pvlCreviceMask );
         }`,
       );
   };

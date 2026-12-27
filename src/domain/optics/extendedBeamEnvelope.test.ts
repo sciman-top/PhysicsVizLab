@@ -3,6 +3,7 @@ import {
   buildEnvelopeSegmentsForRays,
   computeExtendedDiskPassingPolygons,
 } from './extendedBeamEnvelope.ts';
+import { isPointOccluded } from './apertureIntegration.ts';
 import { ONE_OCCLUDER_SPEC } from './presets.ts';
 
 function evalEnvelopeAt(
@@ -93,5 +94,60 @@ describe('extendedBeamEnvelope — every physical ray lies strictly inside compu
         }
       }
     }
+  });
+
+  it('includes bypass rays outside finite-height "1" occluder plate and handles off-axis source/lens offsets', () => {
+    const u = 20;
+    const f = 10;
+    const screenX = 30;
+    const occX = -10;
+    const occY = 1.0;
+    const lensY = 0.8;
+    const srcY = -0.5;
+    const srcR = 6;
+    const lensR = 4;
+    const rCone = lensR * 0.9;
+
+    const polys = computeExtendedDiskPassingPolygons({
+      objectDistanceCm: u,
+      sourceYCm: srcY,
+      sourceRadiusCm: srcR,
+      lensRadiusCm: lensR,
+      lensOffsetYCm: lensY,
+      focalLengthCm: f,
+      screenXCm: screenX,
+      occluderMode: 2,
+      occluderXCm: occX,
+      occluderOffsetYCm: occY,
+      halfCardHeightCm: 8,
+    });
+    const allSegs = polys.map((poly) => buildEnvelopeSegmentsForRays(0, screenX, poly));
+
+    // Verify against isPointOccluded truth source: rays bypassing outside |yOcc - occY| > plateHalfHeightCm must be inside envelope
+    const occ = { kind: 'one-shape' as const, xCm: occX, centerYCm: occY, centerZCm: 0 };
+    let bypassChecked = 0;
+    for (let i = 0; i <= 12; i++) {
+      const yS = srcY - srcR + (2 * srcR * i) / 12;
+      for (let j = 0; j <= 10; j++) {
+        const yL = lensY - rCone + (2 * rCone * j) / 10;
+        const mIn = (yL - yS) / u;
+        const mOut = mIn - (yL - lensY) / f;
+        const yOcc = yS + mIn * (occX + u);
+        if (isPointOccluded(occ, yOcc, 0)) continue;
+        if (Math.abs(yOcc - occY) > ONE_OCCLUDER_SPEC.plateHalfHeightCm + 0.05) {
+          bypassChecked += 1;
+        }
+        for (const xCheck of [0, 10, 20, 30]) {
+          const yRay = yL + mOut * xCheck;
+          const insideAny = allSegs.some((segs) => {
+            if (segs.length === 0) return false;
+            const env = evalEnvelopeAt(segs, xCheck);
+            return yRay >= env.yMin - 1e-4 && yRay <= env.yMax + 1e-4;
+          });
+          expect(insideAny).toBe(true);
+        }
+      }
+    }
+    expect(bypassChecked).toBeGreaterThan(0);
   });
 });

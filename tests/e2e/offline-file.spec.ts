@@ -420,9 +420,9 @@ test('all auto-discovered standalone offline HTML deliverables run from file:// 
 
     // Verify new point-bulb source menu item works cleanly and returns to F-LED
     await page.getByRole('button', { name: /光源：/ }).click();
-    await page.getByRole('button', { name: /小灯泡/ }).click();
-    await expect(page.getByRole('button', { name: /光源：小灯泡/ })).toBeVisible();
-    await page.getByRole('button', { name: /光源：小灯泡/ }).click();
+    await page.getByRole('button', { name: /点光源/ }).click();
+    await expect(page.getByRole('button', { name: /光源：点光源/ })).toBeVisible();
+    await page.getByRole('button', { name: /光源：点光源/ }).click();
     await page.getByRole('button', { name: /F-LED/ }).click();
 
     // Verify movable occlusion card preset activates cleanly and clears back to no occlusion
@@ -453,10 +453,10 @@ test('all auto-discovered standalone offline HTML deliverables run from file:// 
 
     await expect(page.getByTestId('watermark')).toBeVisible();
     await page.getByRole('button', { name: '原理说明' }).click();
-    const lensDialog = page.getByRole('dialog', { name: '凸透镜成像规律 · 科学模型与教学' });
+    const lensDialog = page.getByRole('dialog', { name: '凸透镜成像 · 原理与动画导学' });
     await expect(lensDialog).toBeVisible();
-    await expect(lensDialog).toContainText('约化眼');
-    await expect(lensDialog).toContainText('厚透镜');
+    await expect(lensDialog).toContainText('一焦分虚实');
+    await expect(lensDialog).toContainText('光路可逆');
     await expect(lensDialog.getByTestId('lesson-attribution-note')).toContainText('广州番禺王耀强');
     await expect(lensDialog.getByTestId('lesson-attribution-note')).toContainText('CC BY-NC-SA 4.0');
     await page.keyboard.press('Escape');

@@ -1,10 +1,12 @@
 import { gzipSync } from 'node:zlib';
-import { PerspectiveCamera } from 'three';
+import { BoxGeometry, Group, InstancedMesh, MeshBasicMaterial, PerspectiveCamera, Plane, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import {
   bindWebGLContextRecovery,
+  computeAdaptiveDragPlane,
   createStudioOrbitControls,
   decodeGzipBase64ToArrayBuffer,
+  disposeObject,
 } from './ThreeSceneHost';
 
 describe('ThreeSceneHost helpers', () => {
@@ -73,5 +75,50 @@ describe('ThreeSceneHost helpers', () => {
     expect(controls.minPolarAngle).toBeCloseTo(0.04, 5);
     expect(controls.maxPolarAngle).toBeCloseTo(Math.PI - 0.04, 5);
     controls.dispose();
+  });
+
+  it('computes non-degenerate adaptive drag planes for front, side, and top-down views', () => {
+    const camera = new PerspectiveCamera(35, 16 / 9, 0.1, 100);
+    const anchor = new Vector3(2, 1, 0);
+    const plane = new Plane();
+
+    // Front view -> XY plane at z=0 when anchorZZeroForFrontView=true
+    camera.position.set(0, 0, 20);
+    camera.lookAt(0, 0, 0);
+    computeAdaptiveDragPlane(camera, anchor, plane, { anchorZZeroForFrontView: true });
+    expect(Math.abs(plane.normal.z)).toBeCloseTo(1, 4);
+    expect(plane.constant).toBeCloseTo(0, 4);
+
+    // Side end-on view -> vertical plane facing camera horizontally (non-parallel to X-axis ray)
+    camera.position.set(25, 1, 0);
+    camera.lookAt(0, 1, 0);
+    computeAdaptiveDragPlane(camera, anchor, plane, { anchorZZeroForFrontView: true });
+    expect(Math.abs(plane.normal.x)).toBeGreaterThan(0.9);
+    expect(plane.distanceToPoint(anchor)).toBeCloseTo(0, 4);
+
+    // Top-down view -> horizontal plane (normal +Y)
+    camera.position.set(0, 30, 0.1);
+    camera.lookAt(0, 0, 0);
+    computeAdaptiveDragPlane(camera, anchor, plane, { anchorZZeroForFrontView: true });
+    expect(plane.normal.y).toBeCloseTo(1, 4);
+    expect(plane.distanceToPoint(anchor)).toBeCloseTo(0, 4);
+  });
+
+  it('disposes InstancedMesh instance buffers alongside geometry and material in disposeObject', () => {
+    const group = new Group();
+    const geo = new BoxGeometry(1, 1, 1);
+    const mat = new MeshBasicMaterial();
+    const inst = new InstancedMesh(geo, mat, 4);
+
+    const instDisposeSpy = vi.spyOn(inst, 'dispose');
+    const geoDisposeSpy = vi.spyOn(geo, 'dispose');
+    const matDisposeSpy = vi.spyOn(mat, 'dispose');
+
+    group.add(inst);
+    disposeObject(group);
+
+    expect(instDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(geoDisposeSpy).toHaveBeenCalledTimes(1);
+    expect(matDisposeSpy).toHaveBeenCalledTimes(1);
   });
 });

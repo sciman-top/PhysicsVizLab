@@ -26,15 +26,16 @@ export const DROPUP_PANEL_STYLE: CSSProperties = {
   bottom: 'calc(100% + 8px)',
   left: 0,
   minWidth: 164,
-  background: 'rgba(15, 23, 42, 0.97)',
-  border: '1px solid rgba(56, 189, 248, 0.48)',
+  background: 'rgba(11, 17, 30, 0.94)',
+  backdropFilter: 'blur(12px)',
+  border: '1px solid rgba(56, 189, 248, 0.42)',
   borderRadius: 10,
   padding: 6,
   display: 'flex',
   flexDirection: 'column',
   gap: 4,
   zIndex: 30,
-  boxShadow: '0 10px 28px rgba(0,0,0,0.48)',
+  boxShadow: '0 12px 32px rgba(0, 0, 0, 0.56)',
 };
 
 export const RAY_LEVEL_LABELS: Record<RayDisplayLevel, string> = {
@@ -58,7 +59,7 @@ export const THICK_LENS_MATERIAL_META: Record<OpticalMaterialId, { shortCn: stri
 export const SOURCE_LABELS: Record<SourceKind, string> = {
   'f-led': 'F-LED 灯板',
   candle: '蜡烛',
-  'point-bulb': '小灯泡（点光源）',
+  'point-bulb': '点光源',
   'uniform-disk': '均匀背光屏',
 };
 

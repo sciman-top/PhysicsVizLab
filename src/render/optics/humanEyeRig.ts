@@ -7,6 +7,8 @@
  */
 
 import {
+  CanvasTexture,
+  CircleGeometry,
   CylinderGeometry,
   DoubleSide,
   Group,
@@ -16,6 +18,8 @@ import {
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   RingGeometry,
+  Shape,
+  ShapeGeometry,
   SphereGeometry,
   Sprite,
   TorusGeometry,
@@ -41,6 +45,7 @@ import {
   createRayBatchBuilder,
   EYE_VIS_SCALE,
 } from './sharedOpticsPrimitives';
+import { createAnatomicalEyeTextures } from './opticsVisualPolish';
 
 const VIS_SCALE = EYE_VIS_SCALE;
 
@@ -109,6 +114,70 @@ function buildCorneaCapGeo(limbusX: number, limbusRadius: number, sagDepth: numb
   geo.rotateZ(-Math.PI / 2);
   geo.computeVertexNormals();
   return geo;
+}
+
+function buildOpticNerveSheathGeo(): LatheGeometry {
+  // Smooth flared dural sheath continuing seamlessly from outer sclera wall (x >= 0.22) outward along +X,
+  // open-ended on the inner side so it NEVER pokes an opaque white cap into the vitreous chamber!
+  const pts: Vector2[] = [
+    new Vector2(1.16, 0.22),
+    new Vector2(1.04, 0.36),
+    new Vector2(0.95, 0.62),
+    new Vector2(0.90, 1.05),
+    new Vector2(0.88, 1.65),
+    new Vector2(0.86, 1.86),
+    new Vector2(0.58, 1.86),
+  ];
+  const geo = new LatheGeometry(pts, 28, Math.PI * 0.5, Math.PI);
+  geo.rotateZ(-Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildOpticNerveBundleGeo(): LatheGeometry {
+  // Central myelinated optic nerve fiber bundle converging smoothly from the lamina cribrosa / optic disc
+  // (x = 0.06, flush with retinal back wall) outward along +X to the cutaway nerve end (x = 1.90).
+  const pts: Vector2[] = [
+    new Vector2(0.62, 0.06),
+    new Vector2(0.59, 0.26),
+    new Vector2(0.57, 0.72),
+    new Vector2(0.56, 1.38),
+    new Vector2(0.55, 1.90),
+    new Vector2(0.0, 1.90),
+  ];
+  const geo = new LatheGeometry(pts, 24, Math.PI * 0.5, Math.PI);
+  geo.rotateZ(-Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildOpticNerveCutWallGeo(signY: 1 | -1): ShapeGeometry {
+  // Clean sagittal cutaway cross-section strip on z = 0 connecting wallCutRing seamlessly to the nerve sheath
+  const shape = new Shape();
+  shape.moveTo(0.22, signY * 1.16);
+  shape.lineTo(0.36, signY * 1.04);
+  shape.lineTo(0.62, signY * 0.95);
+  shape.lineTo(1.05, signY * 0.90);
+  shape.lineTo(1.65, signY * 0.88);
+  shape.lineTo(1.86, signY * 0.86);
+  shape.lineTo(1.86, signY * 0.56);
+  shape.lineTo(0.72, signY * 0.57);
+  shape.lineTo(0.26, signY * 0.59);
+  shape.closePath();
+  return new ShapeGeometry(shape);
+}
+
+function buildOpticNerveCoreCutGeo(): ShapeGeometry {
+  // Flat sagittal cutaway face for the inner nerve fiber bundle (flush with retina back wall, zero cavity poke)
+  const shape = new Shape();
+  shape.moveTo(0.08, -0.58);
+  shape.lineTo(0.32, -0.57);
+  shape.lineTo(1.90, -0.55);
+  shape.lineTo(1.90, 0.55);
+  shape.lineTo(0.32, 0.57);
+  shape.lineTo(0.08, 0.58);
+  shape.quadraticCurveTo(0.01, 0, 0.08, -0.58);
+  return new ShapeGeometry(shape);
 }
 
 function buildCrystallineLensGeo(radiusVis: number, thicknessFactor: number): LatheGeometry {
@@ -191,40 +260,50 @@ export function createAnatomicalEyeballParts(scaleRatio = 1.0): AnatomicalEyebal
   const CORNEA_LIMBUS_R = 2.95;
   const CORNEA_SAG = 1.6;
 
-  const scleraMat = new MeshStandardMaterial({
-    color: 0xe2e8f0,
-    roughness: 0.42,
-    metalness: 0.08,
+  const eyeTextures = createAnatomicalEyeTextures();
+
+  const scleraMat = new MeshPhysicalMaterial({
+    color: eyeTextures.scleraMap ? 0xffffff : 0xe8e4de,
+    ...(eyeTextures.scleraMap ? { map: eyeTextures.scleraMap } : {}),
+    roughness: 0.28,
+    metalness: 0.02,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.12,
     side: DoubleSide,
   });
   const retinaMat = new MeshStandardMaterial({
-    color: 0x4f1e18,
-    roughness: 0.72,
+    color: eyeTextures.retinaMap ? 0xffffff : 0x5c221a,
+    ...(eyeTextures.retinaMap ? { map: eyeTextures.retinaMap } : {}),
+    roughness: 0.66,
     metalness: 0.04,
     side: DoubleSide,
   });
   const corneaMat = new MeshPhysicalMaterial({
     color: 0xe0f2fe,
     transparent: true,
-    opacity: 0.34,
-    roughness: 0.05,
+    opacity: 0.36,
+    roughness: 0.03,
+    ior: 1.376,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
+    clearcoatRoughness: 0.03,
+    iridescence: 0.16,
+    iridescenceIOR: 1.34,
     depthWrite: false,
     side: DoubleSide,
   });
   const crystalMat = new MeshPhysicalMaterial({
-    color: 0xbae6fd,
+    color: 0xcbeafe,
     transparent: true,
-    opacity: 0.42,
-    roughness: 0.06,
+    opacity: 0.46,
+    roughness: 0.05,
+    ior: 1.41,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
+    clearcoatRoughness: 0.04,
     depthWrite: false,
   });
   const choroidMat = new MeshStandardMaterial({
-    color: 0x36140f,
-    roughness: 0.76,
+    color: 0x3b1510,
+    roughness: 0.74,
     metalness: 0.02,
     side: DoubleSide,
   });
@@ -241,55 +320,99 @@ export function createAnatomicalEyeballParts(scaleRatio = 1.0): AnatomicalEyebal
     buildEyeballShellGeo(baseRadius, CORNEA_LIMBUS_X, CORNEA_LIMBUS_R, 0),
     retinaMat,
   );
+  // Anatomically distinct 3-layer histological cutaway wall (outer ivory sclera / dark brown choroid / coral retina)
+  const wallCutMat = new MeshStandardMaterial({ color: 0xe2dfd8, roughness: 0.44, side: DoubleSide });
   const wallCutRing = new Mesh(
     buildCutawayWallRingGeo(baseRadius, 0.36, CORNEA_LIMBUS_R),
-    new MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, side: DoubleSide }),
+    wallCutMat,
   );
+  const choroidCutRing = new Mesh(
+    buildCutawayWallRingGeo(baseRadius, 0.22, CORNEA_LIMBUS_R),
+    new MeshStandardMaterial({ color: 0x45221a, roughness: 0.62, side: DoubleSide }),
+  );
+  choroidCutRing.position.z = 0.004;
+  const retinaCutRing = new Mesh(
+    buildCutawayWallRingGeo(baseRadius, 0.11, CORNEA_LIMBUS_R),
+    new MeshStandardMaterial({ color: 0xb84634, roughness: 0.56, side: DoubleSide }),
+  );
+  retinaCutRing.position.z = 0.008;
+  wallCutRing.add(choroidCutRing, retinaCutRing);
   wallCutRing.position.set(baseRadius, 0, 0);
 
+  // Anatomically faithful sagittal-cutaway optic nerve & flush optic disc (zero vitreous cavity clipping):
+  //   - Flared dural sheath continues smoothly from the outer sclera wall along the exact sphere normal
+  //   - Flat z = 0 cutaway wall strips merge seamlessly into `wallCutRing`
+  //   - Warm pale-gold myelinated nerve bundle + fine central retinal vessel exit through the lamina cribrosa
   const opticNerveGroup = new Group();
-  const nerveOuter = new Mesh(
-    new CylinderGeometry(0.95, 1.15, 1.5, 20, 1, false, Math.PI * 0.5, Math.PI),
-    scleraMat,
+  const nerveSheath = new Mesh(buildOpticNerveSheathGeo(), scleraMat);
+  const nerveBundleMat = new MeshStandardMaterial({ color: 0xf4d894, roughness: 0.58, side: DoubleSide });
+  const nerveBundle = new Mesh(buildOpticNerveBundleGeo(), nerveBundleMat);
+  const nerveCutTop = new Mesh(buildOpticNerveCutWallGeo(1), wallCutMat);
+  nerveCutTop.position.z = 0.004;
+  const nerveCutBot = new Mesh(buildOpticNerveCutWallGeo(-1), wallCutMat);
+  nerveCutBot.position.z = 0.004;
+  const nerveCoreCut = new Mesh(
+    buildOpticNerveCoreCutGeo(),
+    new MeshStandardMaterial({ color: 0xf7e1a8, roughness: 0.62, side: DoubleSide }),
   );
-  nerveOuter.rotation.z = -Math.PI / 2 - 0.18;
-  nerveOuter.position.set(0.55, -0.1, 0);
-  const nerveCore = new Mesh(
-    new CylinderGeometry(0.55, 0.68, 1.54, 16, 1, false, Math.PI * 0.5, Math.PI),
-    new MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55, side: DoubleSide }),
+  nerveCoreCut.position.z = 0.008;
+  // Subtle central retinal artery & vein running down the axis of the optic nerve cutaway
+  const centralVessel = new Mesh(
+    new CylinderGeometry(0.048, 0.048, 1.8, 8),
+    new MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 }),
   );
-  nerveCore.rotation.z = -Math.PI / 2 - 0.18;
-  nerveCore.position.set(0.55, -0.1, 0);
-  opticNerveGroup.add(nerveOuter, nerveCore);
-  opticNerveGroup.position.set(baseRadius * 2 + 0.15, -0.45, 0);
+  centralVessel.rotation.z = -Math.PI / 2;
+  centralVessel.position.set(0.98, 0, 0.015);
+  opticNerveGroup.add(nerveSheath, nerveBundle, nerveCutTop, nerveCutBot, nerveCoreCut, centralVessel);
+
+  const defaultNerveY = -1.75;
+  const defaultNerveRelX = Math.sqrt(Math.max(0, baseRadius * baseRadius - defaultNerveY * defaultNerveY));
+  opticNerveGroup.position.set(baseRadius + defaultNerveRelX, defaultNerveY, 0);
+  opticNerveGroup.rotation.z = Math.atan2(defaultNerveY, defaultNerveRelX);
 
   const corneaDome = new Mesh(
     buildCorneaCapGeo(CORNEA_LIMBUS_X, CORNEA_LIMBUS_R, CORNEA_SAG),
     corneaMat,
   );
   const irisMesh = new Mesh(
-    new RingGeometry(1.18, 2.95, 36, 1, -Math.PI * 0.5, Math.PI),
-    new MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.48, side: DoubleSide }),
+    new RingGeometry(1.18, 2.95, 48, 1, -Math.PI * 0.5, Math.PI),
+    new MeshStandardMaterial({
+      color: eyeTextures.irisMap ? 0xffffff : 0x1e3a5f,
+      ...(eyeTextures.irisMap ? { map: eyeTextures.irisMap } : {}),
+      roughness: 0.42,
+      metalness: 0.06,
+      side: DoubleSide,
+    }),
   );
   irisMesh.rotation.y = Math.PI / 2;
   irisMesh.position.set(0.25, 0, 0);
 
-  const ciliaryMat = new MeshStandardMaterial({ color: 0x9a3412, roughness: 0.58 });
-  const zonuleMat = new MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45 });
+  const ciliaryMat = new MeshPhysicalMaterial({
+    color: 0x9a3412,
+    roughness: 0.52,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.34,
+  });
+  const zonuleMat = new MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.48 });
+  const ciliaryNodes: Array<{ body: Mesh; signY: number; fibers: Mesh[] }> = [];
   for (const signY of [-1, 1]) {
-    const ciliary = new Mesh(new SphereGeometry(0.52, 14, 12), ciliaryMat);
-    ciliary.scale.set(1.3, 0.85, 0.7);
+    const ciliary = new Mesh(new SphereGeometry(0.54, 18, 14), ciliaryMat);
+    ciliary.scale.set(1.35, 0.85, 0.72);
     ciliary.position.set(1.15, signY * 3.05, -0.25);
     root.add(ciliary);
-    for (const dx of [-0.18, 0, 0.18]) {
-      const zFiber = new Mesh(new CylinderGeometry(0.025, 0.025, 0.85, 6), zonuleMat);
+    const fibers: Mesh[] = [];
+    for (const dx of [-0.22, -0.07, 0.07, 0.22]) {
+      const zFiber = new Mesh(new CylinderGeometry(0.022, 0.022, 0.85, 6), zonuleMat);
       zFiber.position.set(1.22 + dx, signY * 2.55, -0.15);
       root.add(zFiber);
+      fibers.push(zFiber);
     }
+    ciliaryNodes.push({ body: ciliary, signY, fibers });
   }
 
   const crystalMesh = new Mesh(buildCrystallineLensGeo(2.25, 1.0), crystalMat);
   crystalMesh.position.set(1.25, 0, 0);
+  crystalMesh.userData.__ciliaryNodes = ciliaryNodes;
 
   root.add(
     scleraShell,
@@ -338,11 +461,40 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     baseRadius,
   } = eyeball;
 
-  // Retinal blur/focus glow spot on the retina surface
+  // Soft radial Gaussian retinal blur/focus spot conformed to the posterior retina wall
+  let focusSpotTex: CanvasTexture | null = null;
+  if (typeof document !== 'undefined') {
+    const fc = document.createElement('canvas');
+    fc.width = 128;
+    fc.height = 128;
+    const fctx = fc.getContext('2d');
+    if (fctx) {
+      const fg = fctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+      fg.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      fg.addColorStop(0.32, 'rgba(255, 255, 255, 0.82)');
+      fg.addColorStop(0.68, 'rgba(255, 255, 255, 0.28)');
+      fg.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+      fctx.fillStyle = fg;
+      fctx.fillRect(0, 0, 128, 128);
+    }
+    focusSpotTex = new CanvasTexture(fc);
+    focusSpotTex.needsUpdate = true;
+  }
+  const focusSpotGeo = new CircleGeometry(1.0, 32);
+  focusSpotGeo.rotateY(-Math.PI / 2);
   const focusSpot = new Mesh(
-    new SphereGeometry(0.45, 16, 16),
-    new MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.88, toneMapped: false }),
+    focusSpotGeo,
+    new MeshBasicMaterial({
+      color: 0xfef08a,
+      ...(focusSpotTex ? { map: focusSpotTex } : {}),
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      side: DoubleSide,
+      toneMapped: false,
+    }),
   );
+  focusSpot.renderOrder = 6;
   group.add(focusSpot);
 
   // Distinct glowing focal-point convergence marker (shown when focus is clearly in front of or behind retina)
@@ -378,12 +530,39 @@ export function createHumanEye3DRig(): HumanEye3DRig {
   const rimCenter = new Mesh(new TorusGeometry(3.61, 0.09, 14, 64), rimMat);
   rimCenter.rotation.y = Math.PI / 2;
   rimCenter.visible = false;
-  glassesGroup.add(glassesMesh, rimFront, rimBack, rimCenter);
+  // Subtle eyeglass frame top bridge lug & temple hinge cue so the lens reads immediately as glasses
+  const frameLugMat = new MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.22 });
+  const frameBridgeLug = new Mesh(new CylinderGeometry(0.11, 0.11, 0.72, 12), frameLugMat);
+  frameBridgeLug.position.set(0, 3.88, 0);
+  const frameTempleHint = new Mesh(new CylinderGeometry(0.08, 0.08, 1.45, 12), frameLugMat);
+  frameTempleHint.rotation.z = Math.PI / 2;
+  frameTempleHint.position.set(0.68, 3.68, -0.32);
+  glassesGroup.add(glassesMesh, rimFront, rimBack, rimCenter, frameBridgeLug, frameTempleHint);
   group.add(glassesGroup);
   let lastGlassesSignature = '';
 
   const raysGroup = new Group();
   group.add(raysGroup);
+
+  // Finite-distance object indicator (Scheme A): glowing object point + distance label (without "//" slashes)
+  const xObjVis = glassesX - 16.5;
+  const xBreak = glassesX - 12.0;
+  const objectIndicatorGroup = new Group();
+  const objPointCore = new Mesh(
+    new SphereGeometry(0.32, 16, 16),
+    new MeshBasicMaterial({ color: 0xfef08a, toneMapped: false }),
+  );
+  objPointCore.position.set(xObjVis, 0, 0);
+  const objPointHalo = new Mesh(
+    new TorusGeometry(0.62, 0.065, 10, 28),
+    new MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.9, toneMapped: false }),
+  );
+  objPointHalo.position.set(xObjVis, 0, 0);
+  let objectDistLabelSprite: Sprite | null = null;
+  let lastObjectDistLabelText = '';
+  objectIndicatorGroup.add(objPointCore, objPointHalo);
+  objectIndicatorGroup.visible = false;
+  group.add(objectIndicatorGroup);
 
   /** Radius (scene units) of the dashed label leaders: thin against the ~5.9-unit eyeball radius. */
   const CALLOUT_LEADER_RADIUS = 0.035;
@@ -469,11 +648,15 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     retinaShell.position.set(anchorShiftX, 0, 0);
     wallCutRing.scale.set(stretchX, 1, 1);
     wallCutRing.position.set(anchorShiftX + baseRadius * stretchX, 0, 0);
-    // Position optic nerve cleanly at the posterior-inferior sclera wall
+    // Position optic nerve cleanly at the posterior-inferior sclera wall aligned with the exact ellipsoid normal
     const nerveY = -1.75;
-    const nerveWallX =
-      anchorShiftX + baseRadius * stretchX * (1 + Math.sqrt(Math.max(0, 1 - (nerveY / baseRadius) ** 2)));
+    const rxOuter = baseRadius * stretchX;
+    const nerveRelX = rxOuter * Math.sqrt(Math.max(0, 1 - (nerveY / baseRadius) ** 2));
+    const nerveWallX = anchorShiftX + rxOuter + nerveRelX;
     opticNerveGroup.position.set(nerveWallX, nerveY, 0);
+    const normalX = nerveRelX / Math.max(1e-4, rxOuter * rxOuter);
+    const normalY = nerveY / (baseRadius * baseRadius);
+    opticNerveGroup.rotation.z = Math.atan2(normalY, normalX);
 
     // Update anatomy labels visibility and exact inner-wall retina label anchor
     labelsGroup.visible = showLabels;
@@ -485,11 +668,26 @@ export function createHumanEye3DRig(): HumanEye3DRig {
       convexCallout.group.visible = glassesEnabled && glassesFocalCm > 0;
     }
 
-    // Thicken crystalline lens as eye accommodates (shorter f_eye -> thicker lens)
+    // Thicken crystalline lens & contract ciliary muscle / relax zonule fibers as eye accommodates
     const thicknessFactor = Math.max(0.45, Math.min(2.2, 1.0 + (EYE_F_MAX_CM - eyeFocalLengthCm) * 1.85));
     if (Math.abs(thicknessFactor - lastCrystalFactor) > 0.02) {
       crystalMesh.geometry.dispose();
       crystalMesh.geometry = buildCrystallineLensGeo(2.25, thicknessFactor);
+      const ciliaryNodes = crystalMesh.userData.__ciliaryNodes as
+        | Array<{ body: Mesh; signY: number; fibers: Mesh[] }>
+        | undefined;
+      if (ciliaryNodes) {
+        const accomT = Math.max(0, Math.min(1, (thicknessFactor - 0.8) / 1.1));
+        for (const node of ciliaryNodes) {
+          // Ciliary body contracts inward (toward optical axis) during near accommodation
+          node.body.position.y = node.signY * (3.12 - accomT * 0.26);
+          node.body.scale.set(1.35 + accomT * 0.14, 0.82 + accomT * 0.14, 0.72);
+          for (const fMesh of node.fibers) {
+            fMesh.scale.y = 1.08 - accomT * 0.26;
+            fMesh.position.y = node.signY * (2.58 - accomT * 0.14);
+          }
+        }
+      }
       lastCrystalFactor = thicknessFactor;
     }
 
@@ -524,13 +722,13 @@ export function createHumanEye3DRig(): HumanEye3DRig {
       glassesFocalLengthCm: glassesEnabled ? glassesFocalCm : null,
     });
 
-    // Retinal blur spot indicator
-    const blurVisR = Math.max(0.28, Math.min(2.6, evalRes.retinalBlurRadiusCm * VIS_SCALE * 1.4));
-    focusSpot.position.set(retinaVisX - 0.15, 0, 0);
-    focusSpot.scale.set(0.32, blurVisR / 0.45, blurVisR / 0.45);
+    // Soft radial Gaussian retinal blur spot conformed cleanly just inside the posterior retina wall
+    const blurVisR = Math.max(0.32, Math.min(2.8, evalRes.retinalBlurRadiusCm * VIS_SCALE * 1.45));
+    focusSpot.position.set(retinaVisX - 0.14, 0, 0);
+    focusSpot.scale.set(1, blurVisR, blurVisR);
     const focusSpotMat = focusSpot.material as MeshBasicMaterial;
     focusSpotMat.color.setHex(evalRes.isSharpFocus ? 0x4ade80 : 0xfbbf24);
-    focusSpotMat.opacity = evalRes.isSharpFocus ? 0.95 : 0.48;
+    focusSpotMat.opacity = evalRes.isSharpFocus ? 0.96 : Math.max(0.42, 0.76 - blurVisR * 0.12);
 
     // Helper: intersect internal vitreous ray starting at (0, yH) with slope `slope` against the
     // ellipsoidal inner retina wall: ((x - rx)/rx)^2 + (y/ry)^2 = 1 so defocused rays NEVER poke through sclera!
@@ -550,7 +748,29 @@ export function createHumanEye3DRig(): HumanEye3DRig {
 
     // Draw 5 representative rays using exact thin-lens vergence propagation through glasses -> eye -> retina
     clearRays();
-    const xStart = glassesX - 18;
+    // Extend infinity rays well past zoomed-out left viewport edge; for finite distance use Scheme A axis break
+    const xStart = objectAtInfinity ? glassesX - 110 : xBreak;
+    if (!objectAtInfinity) {
+      objectIndicatorGroup.visible = true;
+      const nextLabelText = `发光点 u = ${Math.round(objectDistCm)} cm`;
+      if (nextLabelText !== lastObjectDistLabelText) {
+        if (objectDistLabelSprite) {
+          objectIndicatorGroup.remove(objectDistLabelSprite);
+          const mat = objectDistLabelSprite.material;
+          mat.map?.dispose();
+          mat.dispose();
+        }
+        objectDistLabelSprite = createOpticsLabelSprite(nextLabelText, {
+          borderHex: '#facc15',
+          textHex: '#fef08a',
+        });
+        objectDistLabelSprite.position.set(xObjVis + 1.8, -2.5, 0);
+        objectIndicatorGroup.add(objectDistLabelSprite);
+        lastObjectDistLabelText = nextLabelText;
+      }
+    } else {
+      objectIndicatorGroup.visible = false;
+    }
     const rawVPhys = evalRes.vitreousImageDistCm;
     const isParallelInside = rawVPhys === null || !Number.isFinite(rawVPhys);
     const trueFocusVisX = isParallelInside ? Number.POSITIVE_INFINITY : rawVPhys * VIS_SCALE;
@@ -598,6 +818,10 @@ export function createHumanEye3DRig(): HumanEye3DRig {
       const pGlass = new Vector3(glassesX, yAtGlasses, 0);
       const pLens = new Vector3(0, yH, 0);
 
+      if (!objectAtInfinity) {
+        addDashedSeg(new Vector3(xObjVis, 0, 0), pStart, rayHex);
+      }
+
       // True internal slope from exact physical focus (guarded against trueFocusVisX -> 0)
       const mInside = isParallelInside
         ? 0
@@ -641,6 +865,10 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     const disposedTextures = new Set<Texture>();
     const disposedMats = new Set<Material>();
     group.traverse((obj) => {
+      const inst = obj as { isInstancedMesh?: boolean; dispose?: () => void };
+      if (inst.isInstancedMesh && typeof inst.dispose === 'function') {
+        inst.dispose();
+      }
       const m = obj as Mesh;
       if (!(obj instanceof Sprite) && m.geometry) {
         m.geometry.dispose();

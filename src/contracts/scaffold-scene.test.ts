@@ -121,6 +121,8 @@ describe('tools/scaffold-scene.mjs contract', () => {
       expect(blenderCode).toContain('王耀强');
       expect(blenderCode).toContain('sciman逸居');
       expect(blenderCode).toContain('CC BY-NC-SA 4.0');
+      expect(blenderCode).toContain('stableNodeNames');
+      expect(blenderCode).toContain('.source.json');
 
       // Second run without --force must fail closed
       expect(() => execFileSync(process.execPath, args, { stdio: 'pipe' })).toThrow();

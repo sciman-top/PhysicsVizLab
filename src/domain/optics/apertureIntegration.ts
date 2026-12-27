@@ -49,17 +49,21 @@ const DEFAULT_1024_DISK_SAMPLES: readonly DiskSample2D[] = generateFibonacciDisk
 /**
  * Analytic geometric circle-of-confusion diameter on the screen (cm):
  *   D_CoC = 2 * R_lens * |1 - x_s / v|
+ * In the collimated limit v -> ±Infinity (u = f), D_CoC = 2 * R_lens.
  */
 export function analyticCoCDiameterCm(
   lensRadiusCm: number,
   screenXCm: number,
   imageDistanceCm: number,
 ): number {
-  if (!Number.isFinite(imageDistanceCm) || Math.abs(imageDistanceCm) < 1e-12) {
-    throw new RangeError('imageDistanceCm must be finite and non-zero');
+  if (Number.isNaN(imageDistanceCm) || Math.abs(imageDistanceCm) < 1e-12) {
+    throw new RangeError('imageDistanceCm must be non-NaN and non-zero');
   }
   if (!Number.isFinite(lensRadiusCm) || lensRadiusCm <= 0 || !Number.isFinite(screenXCm)) {
     return 0;
+  }
+  if (!Number.isFinite(imageDistanceCm)) {
+    return 2 * lensRadiusCm;
   }
   const coc = 2 * lensRadiusCm * Math.abs(1 - screenXCm / imageDistanceCm);
   return Number.isFinite(coc) && coc >= 0 ? coc : 0;
@@ -221,15 +225,12 @@ export function isPointOccluded(occluder: ApertureOccluder, yCm: number, zCm: nu
           return true;
         }
       }
-      // Vertical stem anchored to bottom of circular window up to flat top y = stemTopYCm
-      if (Math.abs(dz) <= s.stemHalfWidthCm && dy >= s.stemBottomYCm && dy <= s.stemTopYCm) {
-        return true;
-      }
-      // Top-left diagonal serif hook (+Z faces left when viewed from +Z/+X classroom camera)
-      if (dz >= s.serifStartZCm && dz <= s.serifTipZCm) {
-        const t = (dz - s.serifStartZCm) / (s.serifTipZCm - s.serifStartZCm);
-        const yUpper = s.serifTopYCm + t * (s.serifTipYCm - s.serifTopYCm);
-        const yLower = yUpper - s.serifThicknessCm;
+      // Pointed-top "1": upper edge slopes straight from apex (z = -stemHalfWidthCm, y = stemTopYCm)
+      // to serif tip (z = serifTipZCm, y = serifTipYCm)
+      if (dz >= -s.stemHalfWidthCm && dz <= s.serifTipZCm) {
+        const t = (dz + s.stemHalfWidthCm) / (s.serifTipZCm + s.stemHalfWidthCm);
+        const yUpper = s.stemTopYCm + t * (s.serifTipYCm - s.stemTopYCm);
+        const yLower = dz <= s.stemHalfWidthCm ? s.stemBottomYCm : yUpper - s.serifThicknessCm;
         if (dy >= yLower && dy <= yUpper) {
           return true;
         }
@@ -546,7 +547,10 @@ export function computeLensPlaneOpenFraction(
   if (occluder.kind === 'none') return 1;
   if (!Number.isFinite(lensRadiusCm) || lensRadiusCm <= 0) return 0;
   const safeLensOffsetY = Number.isFinite(lensOffsetYCm) ? lensOffsetYCm : 0;
-  if (occluder.kind === 'half-lens-top' || occluder.kind === 'half-lens-bottom') {
+  if (
+    (occluder.kind === 'half-lens-top' || occluder.kind === 'half-lens-bottom') &&
+    lensRadiusCm <= HALF_CARD_HALF_WIDTH_CM
+  ) {
     // Share of the disk above line y_rel = lineY: (acos t - t·sqrt(1 - t²)) / π with t = clamp(lineY / R, -1, 1).
     const rawEdge = occluder.cutEdgeYCm;
     const edge = rawEdge !== undefined && Number.isFinite(rawEdge) ? rawEdge : 0;
@@ -566,7 +570,16 @@ export function computeLensPlaneOpenFraction(
   let open = 0;
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i]!;
-    if (!isPointOccluded(occluder, safeLensOffsetY + lensRadiusCm * s.u, lensRadiusCm * s.v)) open += 1;
+    if (
+      !isPointOccludedWithLensFrame(
+        occluder,
+        safeLensOffsetY + lensRadiusCm * s.u,
+        lensRadiusCm * s.v,
+        safeLensOffsetY,
+      )
+    ) {
+      open += 1;
+    }
   }
   return open / samples.length;
 }

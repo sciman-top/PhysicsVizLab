@@ -72,6 +72,7 @@ import {
   createLabMicroSurfaceMaps,
   createPreIntegratedSkinLut,
   createSoftShadowFloor,
+  createStudioBackdropTexture,
   createTeachingStudioEnv,
   enhanceRealisticNailMaterial,
   enhanceRealisticSkinMaterial,
@@ -961,11 +962,14 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
     controls.target.copy(DEFAULT_CAM_TARGET);
     controls.minDistance = 2.4;
     controls.maxDistance = 10.5;
-    controls.enablePan = true;
+    controls.enablePan = false;
     controls.update();
 
     const microMaps = createLabMicroSurfaceMaps();
     let studioEnv: StudioEnvHandle = createTeachingStudioEnv(renderer);
+    const singleBackdrop = createStudioBackdropTexture({ theme: 'solenoid', width: 1024, height: 576, cornerImprint: true });
+    const dualPlainBackdrop = createStudioBackdropTexture({ theme: 'solenoid', width: 512, height: 576, cornerImprint: false });
+    const dualRightBackdrop = createStudioBackdropTexture({ theme: 'solenoid', width: 512, height: 576, cornerImprint: true });
     let activeTier: QualityTier = 'high';
 
     // Authentic enameled magnet copper wire (deep reddish-bronze lacquer coat with crisp studio specular)
@@ -1115,6 +1119,10 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
     const camToPos = new Vector3();
     const camFromTarget = new Vector3();
     const camToTarget = new Vector3();
+    const onControlStart = () => {
+      camAnimActive = false;
+    };
+    controls.addEventListener('start', onControlStart);
 
     const tmpMatrix = new Matrix4();
     const tmpQuat = new Quaternion();
@@ -1479,13 +1487,17 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
 
     let lastNow = performance.now();
     let pageHidden = false;
+    let lastQualityMode: QualityMode = propsRef.current.qualityMode;
 
     const frameLoop = createSafeFrameLoop((now) => {
       if (disposed || pageHidden) return false;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
       lastNow = now;
       const curProps = propsRef.current;
-      governor.setMode(curProps.qualityMode);
+      if (curProps.qualityMode !== lastQualityMode) {
+        lastQualityMode = curProps.qualityMode;
+        governor.setMode(curProps.qualityMode);
+      }
       governor.recordFrameDuration(dt * 1000);
 
       if (curProps.playingFlow) {
@@ -1544,6 +1556,11 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         const rig = rigs[i];
         if (!vp || !rig) continue;
         updateSingleRig(rig, vp, dt, curProps);
+        rig.scene.background = isDual
+          ? vp.id === 'left'
+            ? dualPlainBackdrop.texture
+            : dualRightBackdrop.texture
+          : singleBackdrop.texture;
 
         const vpX = isDual ? (i === 0 ? 0 : Math.floor(width * 0.5)) : 0;
         const vpW = isDual ? (i === 0 ? Math.floor(width * 0.5) : width - Math.floor(width * 0.5)) : width;
@@ -1721,6 +1738,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       unbindRecovery();
       ro.disconnect();
       window.removeEventListener('resize', resize);
+      controls.removeEventListener('start', onControlStart);
       controls.dispose();
       if (rigs) {
         rigs[0].contactShadow.dispose();
@@ -1739,6 +1757,9 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       }
       extractedSssTextures.clear();
       microMaps.dispose();
+      singleBackdrop.dispose();
+      dualPlainBackdrop.dispose();
+      dualRightBackdrop.dispose();
       studioEnv.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

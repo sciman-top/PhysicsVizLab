@@ -145,4 +145,25 @@ describe('attribution & dual-licensing single source of truth', () => {
     expect(ci).toContain('pnpm build:deliverables');
     expect(ci).toContain('pnpm test:e2e');
   });
+
+  it('embeds in-canvas / GPU-baked attribution protection in every 3D and 2D scene renderer', () => {
+    const guardedRenderers: Array<{ path: string; markers: string[] }> = [
+      { path: 'src/render/rheostat-v3/RheostatV3Canvas.tsx', markers: ['createStudioBackdropTexture'] },
+      { path: 'src/render/rheostat-v3/RheostatQuad2D.tsx', markers: ['quad-center-plaque.png', 'drawCornerAttributionImprint'] },
+      { path: 'src/render/JouleDrudeCanvas.tsx', markers: ['joule-wall-stamp.png', 'drawCornerAttributionImprint'] },
+      { path: 'src/render/Motor3DCanvas.tsx', markers: ['createStudioBackdropTexture'] },
+      { path: 'src/render/MagneticField3DCanvas.tsx', markers: ['createStudioBackdropTexture'] },
+      { path: 'src/render/SolenoidAmpere3DCanvas.tsx', markers: ['createStudioBackdropTexture'] },
+      { path: 'src/render/ConvexLensCanvas.tsx', markers: ['createStudioBackdropTexture'] },
+      { path: 'src/render/optics/opticalBenchBuilder.ts', markers: ['createOpticalPlaqueMesh', 'ATTRIBUTION_AUTHOR'] },
+      { path: 'src/render/optics/eyeViewingLensRig.ts', markers: ['createOpticalPlaqueMesh'] },
+      { path: 'src/render/optics/ModeB2DRayLocusCanvas.tsx', markers: ['getConvexBenchPlaqueImage', 'drawCornerAttributionImprint'] },
+    ];
+    for (const entry of guardedRenderers) {
+      const src = readText(entry.path);
+      for (const marker of entry.markers) {
+        expect(src, `${entry.path} missing ${marker}`).toContain(marker);
+      }
+    }
+  });
 });

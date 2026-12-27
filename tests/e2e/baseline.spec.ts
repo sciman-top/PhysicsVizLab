@@ -183,6 +183,66 @@ test('URL query and hash presets reach target physics states without retired dat
   g.assertClean();
 });
 
+test('convex-lens Mode B keeps bottom-bar anchor controls stationary across view, object and preset toggles', async ({ page }) => {
+  const g = await guard(page);
+  await page.goto('/?scene=convex-lens');
+  await expect(page.getByTestId('convex-lens-3d-canvas')).toBeVisible();
+
+  const modeNav = page.getByRole('navigation', { name: '凸透镜成像教学模式' });
+  await modeNav.getByRole('button', { name: '立体物的像' }).click();
+
+  const bar = page.getByRole('region', { name: '凸透镜成像控制栏' });
+  const measureAnchors = async () =>
+    bar.evaluate((el) => {
+      const out: Record<string, number> = {};
+      for (const btn of el.querySelectorAll('button')) {
+        const text = (btn.textContent ?? '').trim();
+        const rect = btn.getBoundingClientRect();
+        if (rect.width === 0) continue;
+        if (text.includes('光路图') || text.includes('立体像')) out.viewToggle = rect.x;
+        else if (text.startsWith('f =')) out.focalBtn = rect.x;
+        else if (text.startsWith('人眼视角')) out.eyeToggle = rect.x;
+        else if (text === '足球') out.sphere = rect.x;
+        else if (text === '正方体') out.cube = rect.x;
+        else if (text === '圆锥') out.cone = rect.x;
+        else if (text === '哪吒') out.nezha = rect.x;
+      }
+      const slider = el.querySelector('input[type="range"]');
+      if (slider) out.uSlider = slider.getBoundingClientRect().x;
+      return out;
+    });
+
+  const samples: Array<Record<string, number>> = [];
+  samples.push(await measureAnchors());
+
+  await bar.getByRole('button', { name: '正方形' }).click();
+  samples.push(await measureAnchors());
+  await bar.getByRole('button', { name: '等边三角形' }).click();
+  samples.push(await measureAnchors());
+
+  // Switch from 2D to 3D and sweep across all objects, sphere presets and eye-view toggle
+  await bar.getByRole('button', { name: /2D 光路图/ }).click();
+  samples.push(await measureAnchors());
+
+  for (const objName of ['足球', '正方体', '圆锥', '哪吒', '足球'] as const) {
+    await bar.getByRole('button', { name: objName, exact: true }).click();
+    samples.push(await measureAnchors());
+  }
+
+  await bar.getByRole('button', { name: /人眼视角/ }).click();
+  samples.push(await measureAnchors());
+  await bar.getByRole('button', { name: /人眼视角/ }).click();
+  samples.push(await measureAnchors());
+
+  for (const key of ['viewToggle', 'focalBtn', 'uSlider', 'eyeToggle', 'sphere', 'cube', 'cone', 'nezha'] as const) {
+    const xs = samples.map((s) => s[key]).filter((v): v is number => typeof v === 'number');
+    expect(xs.length, `expected samples for anchor "${key}"`).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...xs) - Math.min(...xs), `bottom-bar anchor "${key}" drifted horizontally`).toBeLessThanOrEqual(0.5);
+  }
+
+  g.assertClean();
+});
+
 test('Web precache opens a previously unvisited lesson after the network goes offline', async ({ page, context }) => {
   await page.goto('/');
   await page.evaluate(async () => {

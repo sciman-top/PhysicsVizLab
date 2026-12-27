@@ -20,7 +20,6 @@ const render = (over: Partial<Parameters<typeof RegimeStatusBadge>[0]> = {}) =>
         paraxial={at(10, 25)}
         collimatedParallel={false}
         showConclusion
-        belowWarning={false}
         {...over}
       />,
     ),
@@ -61,16 +60,16 @@ describe('RegimeStatusBadge — concise rule sentence and magnification', () => 
     expect(t).not.toContain('放大率');
   });
 
-  it('RSB-05: badge drops below the out-of-bench warning when belowWarning is true', () => {
+  it('RSB-05: badge participates in flex column flow without hardcoded absolute top offset', () => {
     const html = renderToString(
       <RegimeStatusBadge
         paraxial={at(10, 12)}
         collimatedParallel={false}
         showConclusion
-        belowWarning
       />,
     );
-    expect(html).toContain('top:64px');
+    expect(html).not.toContain('position:absolute');
+    expect(html).not.toContain('top:64px');
   });
 
   it('RSB-06: point-bulb source explains converging (u > f), parallel (u = f), and bent-inward diverging (u < f) beams', () => {
@@ -82,6 +81,9 @@ describe('RegimeStatusBadge — concise rule sentence and magnification', () => 
     );
     expect(render({ paraxial: at(10, 6), sourceKind: 'point-bulb' })).toContain(
       'u < f · 出射光线仍发散，但向主光轴偏折（会聚作用）',
+    );
+    expect(render({ paraxial: at(10, 20), sourceKind: 'point-bulb', sourceOffsetYCm: 2 })).toContain(
+      'u = 2f · 点光源成实像',
     );
   });
 });

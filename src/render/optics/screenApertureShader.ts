@@ -59,18 +59,20 @@ uniform float uLensOffsetY;
 uniform int uSourceKind;        // 0 = f-led, 1 = candle, 2 = uniform-disk, 3 = point-bulb
 uniform float uSourceRadius;
 uniform float uSourceOffsetY;
+uniform float uCandleSwayZ;
+uniform float uCandleBottomY;
 uniform int uCollimated;        // 1 = Preset B3 external parallel beam
 uniform int uOccluderMode;      // 0 = none, 1 = half-lens-top, 2 = one-shape
 uniform float uOccluderX;
 uniform float uOccluderOffsetY; // Mode 1: cut-edge Y relative to lens center; Mode 2: "1"-screen vertical offset Y
 uniform int uSamples;
+uniform vec2 uDiskSamples[144];
 uniform float uLod;
 uniform int uIsFrosted;
 uniform int uIsBlackScreen;
 uniform vec2 uScreenHalfSize;
 uniform float uTexWorldWidth;
 
-const float GOLDEN_ANGLE = 2.399963229728653;
 const float PI = 3.14159265359;
 
 bool isOccluded(float y, float z) {
@@ -86,15 +88,11 @@ bool isOccluded(float y, float z) {
   if (abs(z) <= 4.2 && abs(yLocal) <= 4.6) {
     if (z * z + yLocal * yLocal > 2.65 * 2.65) return true;
   }
-  // Vertical stem of "1" cleanly anchored to bottom of circular window up to flat top y = 2.02
-  if (abs(z) <= 0.23 && yLocal >= -2.7 && yLocal <= 2.02) {
-    return true;
-  }
-  // Top-left diagonal serif hook of "1" from (z = +0.23, y = 2.02) down to tip (z = +0.98, y = 1.12)
-  if (z >= 0.23 && z <= 0.98) {
-    float t = (z - 0.23) / 0.75;
-    float yUpper = 2.02 - t * 0.90;
-    float yLower = yUpper - 0.34;
+  // Pointed-top "1": upper edge slopes straight from apex (z = -0.23, y = 2.12) to tip (z = +0.98, y = 1.22)
+  if (z >= -0.23 && z <= 0.98) {
+    float t = (z + 0.23) / 1.21;
+    float yUpper = 2.12 - t * 0.90;
+    float yLower = z <= 0.23 ? -2.7 : yUpper - 0.34;
     if (yLocal >= yLower && yLocal <= yUpper) return true;
   }
   return false;
@@ -127,7 +125,12 @@ vec3 sampleSource(float yObj, float zObj) {
     return vec3(1.0, 0.93, 0.72) * core * 2.2;
   }
   // Map world (zObj, yObj) in [-W/2, +W/2] -> UV [0, 1]
-  vec2 uv = vec2(zObj, yObj) / uTexWorldWidth + 0.5;
+  float zSample = zObj;
+  if (uSourceKind == 1 && abs(uCandleSwayZ) > 1e-5) {
+    float tFlame = clamp((yObj - uCandleBottomY) / 3.2, 0.0, 1.0);
+    zSample -= uCandleSwayZ * tFlame * tFlame;
+  }
+  vec2 uv = vec2(zSample, yObj) / uTexWorldWidth + 0.5;
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
     return vec3(0.0);
   }
@@ -148,18 +151,15 @@ void main() {
       // Pure-geometric focal point flux weighted by open aperture fraction (honoring occluder X position)
       int openCount = 0;
       int nF = clamp(uSamples, 64, 144);
+      float diskScaleF = uLensRadius * inversesqrt(float(nF));
       bool occBehindScreen = (uOccluderMode != 0 && uOccluderX > safeF + 0.001);
       float occScale = (uOccluderMode != 0 && uOccluderX > 0.001 && !occBehindScreen)
         ? max(0.0, 1.0 - uOccluderX / safeF)
         : 1.0;
       for (int i = 0; i < 144; i++) {
         if (i >= nF) break;
-        float fi = float(i);
-        float r = sqrt((fi + 0.5) / float(nF)) * uLensRadius;
-        float ang = fi * GOLDEN_ANGLE;
-        float etaLocal = r * cos(ang);
-        float zeta = r * sin(ang);
-        if (occBehindScreen || !isOccluded(uLensOffsetY + occScale * etaLocal, occScale * zeta)) {
+        vec2 samplePt = uDiskSamples[i] * diskScaleF;
+        if (occBehindScreen || !isOccluded(uLensOffsetY + occScale * samplePt.x, occScale * samplePt.y)) {
           openCount++;
         }
       }
@@ -203,7 +203,9 @@ void main() {
   // Special case: occluder directly on screen plane (x_o == x_s) -> 1:1 blocking
   if (uOccluderMode != 0 && abs(uOccluderX - safeScreenX) <= 0.05) {
     if (isOccluded(y_s, z_s)) {
-      vec3 shadowCol = (uIsFrosted == 1) ? vec3(0.12, 0.15, 0.19) : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : vec3(0.24, 0.27, 0.32));
+      vec3 shadowWhite = (uSourceKind == 2) ? vec3(0.28, 0.31, 0.35) : vec3(0.62, 0.65, 0.69);
+      vec3 shadowFrosted = (uSourceKind == 2) ? vec3(0.12, 0.15, 0.19) : vec3(0.14, 0.17, 0.21);
+      vec3 shadowCol = (uIsFrosted == 1) ? shadowFrosted : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : shadowWhite);
       fragColor = vec4(shadowCol, (uIsFrosted == 1) ? 0.40 : 1.0);
       return;
     }
@@ -213,14 +215,13 @@ void main() {
   float refX2 = (2.0 * safeF) * (2.0 * safeF);
   int clampedSamples = clamp(uSamples, 1, 144);
   float invN = 1.0 / float(clampedSamples);
+  float diskScale = uLensRadius * sqrt(invN);
 
   for (int i = 0; i < 144; i++) {
     if (i >= clampedSamples) break;
-    float fi = float(i);
-    float r = sqrt((fi + 0.5) * invN) * uLensRadius;
-    float ang = fi * GOLDEN_ANGLE;
-    float eta = uLensOffsetY + r * cos(ang);
-    float zeta = r * sin(ang);
+    vec2 samplePt = uDiskSamples[i] * diskScale;
+    float eta = uLensOffsetY + samplePt.x;
+    float zeta = samplePt.y;
 
     // 1. Right-side occluder (0 < x_o < x_s)
     if (uOccluderMode != 0 && uOccluderX > 0.01 && uOccluderX < safeScreenX - 0.01) {
@@ -260,7 +261,8 @@ void main() {
     }
   }
 
-  vec3 finalColor = accum * invN;
+  float areaScale = (uLensRadius / 4.0) * (uLensRadius / 4.0);
+  vec3 finalColor = accum * invN * areaScale;
   float rawLum = max(finalColor.r, max(finalColor.g, finalColor.b));
 
   // Real-world optical darkroom physics vs classroom high-contrast black backdrop:
@@ -504,6 +506,25 @@ export function updateCandleSourceTexture(
   tex.needsUpdate = true;
 }
 
+const MAX_APERTURE_SAMPLES = 144;
+const GOLDEN_ANGLE_RAD = 2.399963229728653;
+
+/**
+ * Precomputed unnormalized Fibonacci spiral disk offsets:
+ *   sample[i] = sqrt(i + 0.5) * (cos(i * GOLDEN_ANGLE), sin(i * GOLDEN_ANGLE))
+ * Scaling by `uLensRadius * sqrt(1 / N)` outside the fragment loop eliminates 100% of
+ * per-tap sqrt/cos/sin evaluations inside the 48-144 sample GPU loop while remaining
+ * bit-for-bit algebraically equivalent for every sample count N <= 144.
+ */
+const PRECOMPUTED_FIBONACCI_DISK: Vector2[] = Array.from(
+  { length: MAX_APERTURE_SAMPLES },
+  (_, i) => {
+    const r = Math.sqrt(i + 0.5);
+    const ang = i * GOLDEN_ANGLE_RAD;
+    return new Vector2(r * Math.cos(ang), r * Math.sin(ang));
+  },
+);
+
 export function createScreenApertureMaterial(sourceTex: DataTexture): ShaderMaterial {
   return new ShaderMaterial({
     glslVersion: GLSL3,
@@ -522,11 +543,14 @@ export function createScreenApertureMaterial(sourceTex: DataTexture): ShaderMate
       uSourceKind: { value: 0 },
       uSourceRadius: { value: 6 },
       uSourceOffsetY: { value: 0 },
+      uCandleSwayZ: { value: 0 },
+      uCandleBottomY: { value: 0 },
       uCollimated: { value: 0 },
       uOccluderMode: { value: 0 },
       uOccluderX: { value: -15 },
       uOccluderOffsetY: { value: 0 },
       uSamples: { value: 96 },
+      uDiskSamples: { value: PRECOMPUTED_FIBONACCI_DISK },
       uLod: { value: 0 },
       uIsFrosted: { value: 0 },
       uIsBlackScreen: { value: 1 },

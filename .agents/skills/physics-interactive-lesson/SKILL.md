@@ -79,7 +79,7 @@ description: >-
 
 1. 补齐物理黄金用例（零输入、控制变量、临界奇点）与 `src/domain/physicsFuzz.test.ts` 守恒/对称性 Fuzz 测试；
 2. `src/contracts/scene-manifest.test.ts` 与 `attribution.test.ts` 自动覆盖所有新发现的 `scene.json` 与 3D 资产哈希；
-3. 在 `tests/e2e/baseline.spec.ts` 补充新课加载、核心交互与 URL 参数直达用例。
+3. 在 `tests/e2e/baseline.spec.ts` 补充新课加载、核心交互与 URL 参数直达用例；若含 3D/2D 物体拖拽，须复用 `src/render/threePointerDrag.ts` 与 `src/render/ThreeSceneHost.ts`（`computeAdaptiveDragPlane`），并在 `tests/e2e/drag-interactions.spec.ts` 补充真实浏览器鼠标拖拽断言。
 
 ---
 

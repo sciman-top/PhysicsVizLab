@@ -131,6 +131,13 @@ describe('screenApertureShader — Section 6: Linear Mipmap texture & LOD contra
     // Guard collimated focal fast path: |M| < 1e-3, black-screen backdrop branch, and output clamping
     expect(mat.fragmentShader).toContain('abs(safeScreenX - safeF) <= 0.08 || abs(M) < 1e-3');
     expect(mat.fragmentShader).toContain('vec3 col = clamp(bg + vec3(0.96, 0.99, 1.0) * spot, 0.0, 1.0);');
+    // Guard precomputed Fibonacci disk uniform table (zero per-tap trig inside GPU fragment loop)
+    expect(mat.fragmentShader).toContain('uniform vec2 uDiskSamples[144];');
+    expect(mat.fragmentShader).toContain('vec2 samplePt = uDiskSamples[i] * diskScale;');
+    const samples = mat.uniforms.uDiskSamples?.value as Array<{ x: number; y: number }>;
+    expect(samples).toHaveLength(144);
+    expect(Number.isFinite(samples[143]!.x)).toBe(true);
+    expect(Number.isFinite(samples[143]!.y)).toBe(true);
     mat.dispose();
     tex.dispose();
   });

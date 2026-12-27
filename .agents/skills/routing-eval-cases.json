@@ -48,6 +48,20 @@
     "rationale": "新课立项须协同加载建模技能（人手、握持、骨骼动画）。"
   },
   {
+    "id": "lesson-3d-lookdev-upgrade",
+    "query": "全面美化凸透镜成像 3D 课的外观画质，升级到接近照片级质感、真实感与自然动作，同时保持教室核显流畅。",
+    "expectedSkill": "physics-interactive-lesson",
+    "coLoad": ["blender-physics-studio"],
+    "competesWith": ["ai-coding-workflow"],
+    "rationale": "3D 单课高质感升级既涉及 Three.js 渲染/动效/核显分层，也涉及 Blender 参数化倒角硬件与 OpenPBR 资产，须双技能协同加载。"
+  },
+  {
+    "id": "blender-pbr-material-upgrade",
+    "query": "把光学台金属滑座、镜筒和石蜡材质统一接入 physicalMaterials.json 的 OpenPBR 真源，并压缩瘦身 GLB 体积。",
+    "expectedSkill": "blender-physics-studio",
+    "rationale": "不显式提及 build_*.py 时，3D 教具材质真源与 GLB 优化仍应直接命中建模技能。"
+  },
+  {
     "id": "lesson-canvas-glyph-squares",
     "query": "离线单课在教室电脑上画布里的中文显示成方块，查一下字体子集。",
     "expectedSkill": "physics-interactive-lesson",

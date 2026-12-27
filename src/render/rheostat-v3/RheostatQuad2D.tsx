@@ -9,6 +9,7 @@ import {
   drawRealisticBulb,
   drawRealisticSwitch,
 } from '../circuit2d/components';
+import { drawCornerAttributionImprint } from '../primitives2d';
 import { bindPageVisibilityPause, computeCappedPixelRatio } from '../qualityGovernor';
 import { clientToLogicalPoint, getEffectiveCanvasScale } from '../../runtime/viewportScale';
 import {
@@ -589,6 +590,8 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
       ctx.restore();
     }
 
+    drawCornerAttributionImprint(ctx, cssW, cssH);
+
     hitRectsRef.current = rects;
   }, [computeTargets]);
 
@@ -717,7 +720,7 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
     const { x, y } = clientToLogicalPoint(canvas, e.clientX, e.clientY);
     const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
     const padX = isTouch ? 34 : 20;
-    const padY = isTouch ? 18 : 0;
+    const padY = isTouch ? 18 : 8;
     const idx = hitRectsRef.current.findIndex(
       (hr) => x >= hr.x0 - padX && x <= hr.x1 + padX && y >= hr.y0 - padY && y <= hr.y1 + padY,
     );

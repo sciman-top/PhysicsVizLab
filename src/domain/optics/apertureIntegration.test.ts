@@ -593,6 +593,12 @@ describe('apertureIntegration — Section 3: Backward aperture integration, soli
     expect(analyticCoCDiameterCm(-4, 30, 20)).toBe(0);
     expect(analyticCoCDiameterCm(Number.NaN, 30, 20)).toBe(0);
     expect(analyticCoCDiameterCm(4, Number.NaN, 20)).toBe(0);
+    // Collimated limit v -> ±Infinity (u = f): spot diameter equals full lens diameter 2*R; NaN/0 still throw RangeError
+    expect(analyticCoCDiameterCm(4, 30, Number.POSITIVE_INFINITY)).toBeCloseTo(8, 12);
+    expect(analyticCoCDiameterCm(4, 30, Number.NEGATIVE_INFINITY)).toBeCloseTo(8, 12);
+    expect(analyticCoCDiameterCm(-4, 30, Number.POSITIVE_INFINITY)).toBe(0);
+    expect(() => analyticCoCDiameterCm(4, 30, Number.NaN)).toThrow(RangeError);
+    expect(() => analyticCoCDiameterCm(4, 30, 0)).toThrow(RangeError);
     expect(exactSolidAngleWeight(Number.NaN, 0, 0, 0, 0, 20)).toBe(0);
     expect(exactSolidAngleWeight(15, Number.POSITIVE_INFINITY, 0, 0, 0, 20)).toBe(0);
     expect(computeSourceTextureLod(20, 10, 40, -4, 96)).toBe(0);
@@ -612,5 +618,12 @@ describe('apertureIntegration — Section 3: Backward aperture integration, soli
     });
     expect(badScreen.irradiance).toBe(0);
     expect(badScreen.hitFraction).toBe(0);
+
+    // Regression: large-aperture sampling fallback (lensRadiusCm > 4.6) with lensOffsetYCm !== 0
+    // uses lens-local frame for half-lens-top card, matching centered lens with identical cutEdgeYCm
+    const halfCard = { kind: 'half-lens-top' as const, xCm: 0, cutEdgeYCm: 0 };
+    const largeCentered = computeLensPlaneOpenFraction(5.5, halfCard, 0);
+    const largeShifted = computeLensPlaneOpenFraction(5.5, halfCard, 2.0);
+    expect(largeShifted).toBeCloseTo(largeCentered, 10);
   });
 });

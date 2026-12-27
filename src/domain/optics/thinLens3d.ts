@@ -17,10 +17,7 @@
  *     Jacobian determinant det(J) = f^4 / D^4 > 0 everywhere (chirality-preserving).
  */
 
-import {
-  snapOpticalDistance,
-  type LensRegime,
-} from '../solvers/optics2d.ts';
+import { type LensRegime } from '../solvers/optics2d.ts';
 import {
   BENCH_MAX_X_CM,
   BENCH_MIN_X_CM,
@@ -29,7 +26,7 @@ import {
   SPHERE_RADIUS_CM,
 } from './presets.ts';
 
-export { snapOpticalDistance, type LensRegime };
+export { type LensRegime };
 
 export const SINGULARITY_EPS_CM = 1e-7;
 
@@ -249,18 +246,23 @@ export function checkOpticalReversibility(
 }
 
 export interface PrincipalRay3D {
-  readonly kind: 'parallel' | 'center' | 'focal';
+  readonly kind: 'parallel' | 'center' | 'focal' | 'edge';
   readonly incident: readonly [Vec3, Vec3];
   readonly refracted: readonly [Vec3, Vec3];
   /** Backward dashed extension (for virtual image intersection when u < f, or focal reference). */
   readonly virtualExtension: readonly [Vec3, Vec3] | null;
   /** Optional dashed guide from F1 to object tip for the focal ray when u < f. */
   readonly focalGuideExtension: readonly [Vec3, Vec3] | null;
+  /** True when the special ray hits outside the physical lens aperture and is drawn as a virtual construction ray. */
+  readonly isVirtualApertureRay?: boolean;
 }
 
 /**
  * Three standard principal rays with exact real/virtual dashed-line semantics across
  * u > f, u = f, and u < f (including the u < f focal ray whose backward extension passes through F1).
+ * When `includeVirtualApertureRays` is true and a principal ray misses the physical lens aperture,
+ * it is emitted as a virtual construction ray (`isVirtualApertureRay: true`) alongside a real ray
+ * grazing the corresponding lens edge (`kind: 'edge'`).
  */
 export function computeThreePrincipalRays3D(
   focalLengthCm: number,
@@ -270,6 +272,7 @@ export function computeThreePrincipalRays3D(
   benchMinXCm = BENCH_MIN_X_CM,
   benchMaxXCm = BENCH_MAX_X_CM,
   lensRadiusCm?: number,
+  includeVirtualApertureRays = false,
 ): readonly PrincipalRay3D[] {
   if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
     throw new RangeError('focalLengthCm must be positive and finite');
@@ -292,33 +295,54 @@ export function computeThreePrincipalRays3D(
   const u = objectDistanceCm;
   const tip: Vec3 = { x: -u, y: objectTipYCm, z: 0 };
   const isVirtual = u < f - SINGULARITY_EPS_CM;
+  const virtualEndXCm = isVirtual ? Math.max(benchMinXCm, (u * f) / (u - f)) : benchMinXCm;
   const maxApertureY = lensRadiusCm !== undefined ? lensRadiusCm * 0.96 : Number.POSITIVE_INFINITY;
   const rays: PrincipalRay3D[] = [];
+  let addedTopEdge = false;
+  let addedBottomEdge = false;
 
   const makeRay = (
     kind: PrincipalRay3D['kind'],
     yLens: number,
     focalGuideExtension: readonly [Vec3, Vec3] | null = null,
+    isVirtualApertureRay = false,
   ): PrincipalRay3D => {
     const hit: Vec3 = { x: 0, y: yLens, z: 0 };
     const mIn = (yLens - tip.y) / u;
     const mOut = mIn - (yLens - lensOffsetYCm) / f;
     const endRight: Vec3 = { x: benchMaxXCm, y: yLens + mOut * benchMaxXCm, z: 0 };
-    const virtualExtension: readonly [Vec3, Vec3] | null = isVirtual
-      ? [hit, { x: benchMinXCm, y: yLens + mOut * benchMinXCm, z: 0 }]
-      : null;
+    const virtualExtension: readonly [Vec3, Vec3] | null =
+      isVirtual && kind !== 'edge'
+        ? [hit, { x: virtualEndXCm, y: yLens + mOut * virtualEndXCm, z: 0 }]
+        : null;
     return {
       kind,
       incident: [tip, hit],
       refracted: [hit, endRight],
       virtualExtension,
       focalGuideExtension,
+      ...(isVirtualApertureRay ? { isVirtualApertureRay: true } : {}),
     };
+  };
+
+  const maybeAddEdgeRay = (yOutOfBounds: number) => {
+    if (!Number.isFinite(maxApertureY)) return;
+    const isTop = yOutOfBounds > lensOffsetYCm;
+    if (isTop && !addedTopEdge) {
+      addedTopEdge = true;
+      rays.push(makeRay('edge', lensOffsetYCm + maxApertureY));
+    } else if (!isTop && !addedBottomEdge) {
+      addedBottomEdge = true;
+      rays.push(makeRay('edge', lensOffsetYCm - maxApertureY));
+    }
   };
 
   // 1. Parallel to principal axis -> refracts through right focus (+f, lensOffsetY)
   if (Math.abs(tip.y - lensOffsetYCm) <= maxApertureY) {
     rays.push(makeRay('parallel', tip.y));
+  } else if (includeVirtualApertureRays) {
+    rays.push(makeRay('parallel', tip.y, null, true));
+    maybeAddEdgeRay(tip.y);
   }
 
   // 2. Through optical center (0, lensOffsetY) -> undeflected
@@ -326,6 +350,7 @@ export function computeThreePrincipalRays3D(
 
   // 3. Through left focus (-f, lensOffsetY) -> refracts parallel to principal axis
   //    Physically only refracts if the intersection at x = 0 falls inside the lens glass aperture!
+  //    When it misses the aperture, simply omit it (do not emit virtual or rim-edge rays).
   const denom = u - f;
   if (Math.abs(denom) > 1e-3) {
     const yFocalHit = lensOffsetYCm + (f * (tip.y - lensOffsetYCm)) / (f - u);
@@ -587,9 +612,10 @@ export const LENS_INCIDENT_EPS_CM = 0.05;
 export const MODE_B_IMAGE_BOUND_CM = 75;
 
 export function createFocalClipPool(maxInputTriangles: number): FocalClipPool {
-  // Worst-case each triangle splits into 2 triangles (6 vertices) per side
+  // Worst-case each virtual-side triangle clipped by BOTH the focal plane (x >= -f + eps)
+  // and the lens incident plane (x <= -LENS_INCIDENT_EPS_CM) becomes a pentagon (3 triangles = 9 vertices).
   const safeTriangles = Number.isFinite(maxInputTriangles) ? Math.max(1, Math.floor(maxInputTriangles)) : 1;
-  const maxVertices = Math.max(12, safeTriangles * 6);
+  const maxVertices = Math.max(18, safeTriangles * 9);
   return {
     maxVertices,
     realPositions: new Float32Array(maxVertices * 3),
@@ -874,6 +900,8 @@ export function clipMappedTriangleToAABB(
   const z2 = a[2 * STRIDE + 2]!;
 
   if (
+    !Number.isFinite(boundLimitCm) ||
+    boundLimitCm <= 0 ||
     !Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(z0) ||
     !Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(z1) ||
     !Number.isFinite(x2) || !Number.isFinite(y2) || !Number.isFinite(z2)
@@ -1011,6 +1039,18 @@ export function evaluateModeBObjectImaging(
   nPrime = 1,
   boundLimitCm = MODE_B_IMAGE_BOUND_CM,
 ): ModeBObjectImagingSummary {
+  if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
+    throw new RangeError('focalLengthCm must be positive');
+  }
+  if (!Number.isFinite(objectDistanceCm) || objectDistanceCm <= 0) {
+    throw new RangeError('objectDistanceCm must be positive');
+  }
+  if (!Number.isFinite(nPrime) || nPrime <= 0) {
+    throw new RangeError('nPrime must be positive');
+  }
+  if (!Number.isFinite(boundLimitCm) || boundLimitCm <= 0) {
+    throw new RangeError('boundLimitCm must be positive');
+  }
   const spec = MODE_B_OBJECT_GEOMETRY[kind];
   const tol = 0.05;
   const uFront = objectDistanceCm - spec.bodyFrontExtentCm;
@@ -1044,10 +1084,10 @@ export function evaluateModeBObjectImaging(
   const du = objectDistanceCm - focalLengthCm;
   if (kind === 'sphere') {
     const rad = SPHERE_RADIUS_CM;
-    maxRealImageHeightCm = du > rad + 0.15 ? (2 * focalLengthCm * rad) / Math.sqrt(du * du - rad * rad) : null;
+    maxRealImageHeightCm = du > rad + tol ? (2 * focalLengthCm * rad) / Math.sqrt(du * du - rad * rad) : null;
   } else if (kind === 'cube') {
     // Largest transverse cross-section of a cube's real frustum is its near face (at u_front = u - 2.8 cm)
-    maxRealImageHeightCm = uFront > focalLengthCm + 0.15 ? (focalLengthCm / (uFront - focalLengthCm)) * spec.heightCm : null;
+    maxRealImageHeightCm = uFront > focalLengthCm + tol ? (focalLengthCm / (uFront - focalLengthCm)) * spec.heightCm : null;
   } else if (kind === 'cone') {
     // Cone base (diameter 6.0 cm) lies at the far end (u_back = u + 3.0 cm); tip tapers to 0 at u_front
     maxRealImageHeightCm = (focalLengthCm / (uBack - focalLengthCm)) * spec.heightCm;
@@ -1107,6 +1147,28 @@ export function getSpherePresetAvailability(
     sphereRadiusCm: radiusCm,
     minObjectDistanceCm: radiusCm + clearanceCm,
   };
+}
+
+/**
+ * Exact object-distance snap targets (cm) for a finite-radius sphere / 2D circle:
+ *   - Strict sphere / exact circle: f + sqrt((n' * f)^2 + r^2)
+ *   - Right parabola: f + r
+ *   - Focus (hyperbola): f
+ *   - Left parabola: f - r (when >= minUCm)
+ */
+export function getSphereSnapTargets(
+  focalLengthCm: number,
+  radiusCm = SPHERE_RADIUS_CM,
+  nPrime = 1,
+  minUCm = radiusCm + SPHERE_CLEARANCE_CM,
+): readonly number[] {
+  const candidates = [
+    Number((focalLengthCm + Math.hypot(nPrime * focalLengthCm, radiusCm)).toFixed(5)),
+    Number((focalLengthCm + radiusCm).toFixed(4)),
+    Number(focalLengthCm.toFixed(2)),
+    Number((focalLengthCm - radiusCm).toFixed(4)),
+  ];
+  return candidates.filter((u) => u >= minUCm - 1e-6);
 }
 
 /**

@@ -126,18 +126,17 @@ export function RheostatLesson() {
   // Mode 2 auto-advance timer
   useEffect(() => {
     if (mode !== 'assembly' || !assemblyPlaying) return;
+    if (assemblyStep >= ASSEMBLY_STEPS.length - 1) return;
     const intervalMs = Math.max(450, Math.round(1400 / assemblySpeed));
-    const timer = window.setInterval(() => {
-      setAssemblyStep((prev) => {
-        if (prev >= ASSEMBLY_STEPS.length - 1) {
-          setAssemblyPlaying(false);
-          return prev;
-        }
-        return prev + 1;
-      });
+    const timer = window.setTimeout(() => {
+      const nextStep = Math.min(ASSEMBLY_STEPS.length - 1, assemblyStep + 1);
+      setAssemblyStep(nextStep);
+      if (nextStep >= ASSEMBLY_STEPS.length - 1) {
+        setAssemblyPlaying(false);
+      }
     }, intervalMs);
-    return () => window.clearInterval(timer);
-  }, [mode, assemblyPlaying, assemblySpeed]);
+    return () => window.clearTimeout(timer);
+  }, [mode, assemblyPlaying, assemblySpeed, assemblyStep]);
 
   useLessonShortcuts({
     disabled: showNotes || (mode !== 'assembly' && mode !== 'path'),
@@ -215,14 +214,24 @@ export function RheostatLesson() {
       setMode('structure');
       setXray(false);
       setFocusPart(null);
+      setShowLabels(true);
       setStructureSliderP(0.5);
-      setPathConn('AD');
-      setPathSliderP(0.5);
-      setAnalysisConn('AD');
-      setAnalysisSliderP(0.5);
       setAssemblyStep(0);
       setAssemblyPlaying(false);
+      setAssemblySpeed(0.7);
+      setShowAssemblyLabels(true);
+      setPathConn('AD');
+      setPathSliderP(0.5);
       setPathPlaying(false);
+      setPathSpeed(1.0);
+      setPathResetSignal((n) => n + 1);
+      setAnalysisConn('AD');
+      setAnalysisSliderP(0.5);
+      setShowAnalysisHighlight(false);
+      setEquivLink('pair');
+      setEquivPos([0.5, 0.5, 0.5, 0.5]);
+      setQuadLink('sync');
+      setQuadPos([0.5, 0.5, 0.5, 0.5]);
       setResetSignal((n) => n + 1);
     },
     setNormalizedProgress: (progress) => {
@@ -240,7 +249,13 @@ export function RheostatLesson() {
   };
 
   const cycleEquivLink = () => {
-    setEquivLink((prev) => (prev === 'pair' ? 'all' : prev === 'all' ? 'free' : 'pair'));
+    const next: EquivLinkMode = equivLink === 'pair' ? 'all' : equivLink === 'all' ? 'free' : 'pair';
+    setEquivLink(next);
+    if (next === 'pair') {
+      setEquivPos(([a, , b]) => [a, a, b, b]);
+    } else if (next === 'all') {
+      setEquivPos(([a]) => [a, a, a, a]);
+    }
   };
 
   const handleEquivDrag = (idx: number, nextP: number) => {
@@ -458,7 +473,7 @@ export function RheostatLesson() {
               type="button"
               style={assemblyPlaying ? ACTIVE_BTN_STYLE : BTN_STYLE}
               onClick={() => {
-                if (assemblyStep >= ASSEMBLY_STEPS.length - 1) setAssemblyStep(0);
+                if (!assemblyPlaying && assemblyStep >= ASSEMBLY_STEPS.length - 1) setAssemblyStep(0);
                 setAssemblyPlaying((v) => !v);
               }}
             >
@@ -720,7 +735,13 @@ export function RheostatLesson() {
             <button
               type="button"
               style={ACTIVE_BTN_STYLE}
-              onClick={() => setQuadLink((v) => (v === 'sync' ? 'free' : 'sync'))}
+              onClick={() => {
+                const next: QuadLinkMode = quadLink === 'sync' ? 'free' : 'sync';
+                setQuadLink(next);
+                if (next === 'sync') {
+                  setQuadPos(([a]) => [a, a, a, a]);
+                }
+              }}
             >
               {quadLink === 'sync' ? '四格联动' : '独立拖动'}
             </button>

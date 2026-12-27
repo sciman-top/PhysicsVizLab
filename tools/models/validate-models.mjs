@@ -55,14 +55,26 @@ for (const scene of scenes) {
   const glbAssets = scene.assets.filter((a) => a.type === 'model/gltf-binary');
   if (glbAssets.length === 0) continue;
 
-  const spec = scene.modelSpec
-    ? JSON.parse(readFileSync(resolve(ROOT, scene.modelSpec), 'utf-8'))
+  const sceneSpecPath = scene.modelSpec ? resolve(ROOT, scene.modelSpec) : null;
+  const sceneSpecStem = sceneSpecPath
+    ? sceneSpecPath.replace(/\.source\.json$/i, '')
     : null;
 
   for (const asset of glbAssets) {
     const absPath = resolve(ROOT, asset.uri);
     if (!existsSync(absPath)) {
       throw new Error(`[validate:models] ${scene.slug}: missing GLB ${asset.uri}`);
+    }
+    const siblingSpecPath = absPath.replace(/\.glb$/i, '.source.json');
+    let spec = null;
+    if (existsSync(siblingSpecPath)) {
+      spec = JSON.parse(readFileSync(siblingSpecPath, 'utf-8'));
+    } else if (
+      sceneSpecPath &&
+      existsSync(sceneSpecPath) &&
+      (glbAssets.length === 1 || absPath.replace(/\.glb$/i, '') === sceneSpecStem)
+    ) {
+      spec = JSON.parse(readFileSync(sceneSpecPath, 'utf-8'));
     }
     const buf = readFileSync(absPath);
     const sha256 = createHash('sha256').update(buf).digest('hex');

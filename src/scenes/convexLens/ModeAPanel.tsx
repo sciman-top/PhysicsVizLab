@@ -32,12 +32,13 @@ export interface ModeAControlBarProps {
   onRemoveScreen: () => void;
   onToggleOcclusionPreset: (id: OcclusionPresetId) => void;
   onClearOcclusion: () => void;
+  section?: 'all' | 'source-screen' | 'occluder';
 }
 
 const OCC_LABELS: Record<OcclusionPresetId, string> = {
   A: '挡板',
   A2: '残缺遮挡',
-  B1: '1字黑影',
+  B1: '1字屏',
   B2: '右侧软阴影',
   // B3: the same "1" aperture lit by collimated light (object at infinity), so the plate casts a defocused shadow.
   B3: '平行光黑影',
@@ -46,7 +47,7 @@ const OCC_LABELS: Record<OcclusionPresetId, string> = {
 const OCC_SHORT_TRIGGER: Record<OcclusionPresetId, string> = {
   A: '遮挡板',
   A2: '残缺像',
-  B1: '1字影',
+  B1: '1字屏',
   B2: '右阴影',
   B3: '平行影',
 };
@@ -54,7 +55,7 @@ const OCC_SHORT_TRIGGER: Record<OcclusionPresetId, string> = {
 const SOURCE_SHORT_TRIGGER: Record<SourceKind, string> = {
   'f-led': 'F灯板',
   candle: '蜡烛',
-  'point-bulb': '小灯泡',
+  'point-bulb': '点光源',
   'uniform-disk': '背光屏',
 };
 
@@ -87,7 +88,11 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
     onRemoveScreen,
     onToggleOcclusionPreset,
     onClearOcclusion,
+    section = 'all',
   } = props;
+
+  const showSourceScreen = section === 'all' || section === 'source-screen';
+  const showOccluder = section === 'all' || section === 'occluder';
 
   const occActiveKey: OcclusionPresetId | null =
     occluderMode !== 0 &&
@@ -102,6 +107,8 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
 
   return (
     <>
+      {showSourceScreen && (
+      <>
       {/* 光源 */}
       <div style={{ position: 'relative' }}>
         <button
@@ -126,10 +133,60 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
         </button>
         {openMenu === 'source' && (
           <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 204, borderColor: 'rgba(245,158,11,0.5)' }}>
-            <div style={{ fontSize: 12, color: '#94a3b8', padding: '2px 8px 0', fontWeight: 600 }}>
+            <div style={{ fontSize: 15, color: '#cbd5e1', padding: '2px 8px 0', fontWeight: 600 }}>
               成像物体
             </div>
-            {(['f-led', 'candle'] as const).map((sk) => {
+            {(['point-bulb', 'f-led', 'candle'] as const).map((sk) => {
+              const active = sourceKind === sk && !collimatedParallel;
+              const disabled = sk === 'point-bulb' && occluderMode === 2;
+              return (
+                <button
+                  key={sk}
+                  type="button"
+                  disabled={disabled}
+                  title={disabled ? '1字屏模式下点光源已禁用' : undefined}
+                  onClick={() => {
+                    if (disabled) return;
+                    onSelectSource(sk);
+                    onCloseMenu();
+                  }}
+                  style={{
+                    minHeight: 38,
+                    padding: '4px 10px',
+                    borderRadius: 7,
+                    border: active
+                      ? '1px solid #f59e0b'
+                      : disabled
+                        ? '1px dashed rgba(148,163,184,0.42)'
+                        : '1px solid transparent',
+                    background: active ? 'rgba(245,158,11,0.24)' : 'transparent',
+                    color: disabled ? '#cbd5e1' : '#f8fafc',
+                    opacity: disabled ? 0.72 : 1,
+                    cursor: disabled ? 'not-allowed' : 'pointer',
+                    fontSize: 15,
+                    fontWeight: active ? 700 : 500,
+                    textAlign: 'left',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {SOURCE_LABELS[sk]}
+                </button>
+              );
+            })}
+            <div
+              style={{
+                borderTop: '1px solid rgba(148,163,184,0.2)',
+                marginTop: 2,
+                paddingTop: 4,
+                fontSize: 15,
+                color: '#cbd5e1',
+                paddingLeft: 8,
+                fontWeight: 600,
+              }}
+            >
+              光束与背光
+            </div>
+            {(['uniform-disk'] as const).map((sk) => {
               const active = sourceKind === sk && !collimatedParallel;
               return (
                 <button
@@ -147,52 +204,6 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
                     background: active ? 'rgba(245,158,11,0.24)' : 'transparent',
                     color: '#f8fafc',
                     cursor: 'pointer',
-                    fontSize: 15,
-                    fontWeight: active ? 700 : 500,
-                    textAlign: 'left',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {SOURCE_LABELS[sk]}
-                </button>
-              );
-            })}
-            <div
-              style={{
-                borderTop: '1px solid rgba(148,163,184,0.2)',
-                marginTop: 2,
-                paddingTop: 4,
-                fontSize: 12,
-                color: '#94a3b8',
-                paddingLeft: 8,
-                fontWeight: 600,
-              }}
-            >
-              光束与背光
-            </div>
-            {(['point-bulb', 'uniform-disk'] as const).map((sk) => {
-              const active = sourceKind === sk && !collimatedParallel;
-              const disabled = sk === 'point-bulb' && occluderMode === 2;
-              return (
-                <button
-                  key={sk}
-                  type="button"
-                  disabled={disabled}
-                  title={disabled ? '1字屏模式下小灯泡已禁用' : undefined}
-                  onClick={() => {
-                    if (disabled) return;
-                    onSelectSource(sk);
-                    onCloseMenu();
-                  }}
-                  style={{
-                    minHeight: 38,
-                    padding: '4px 10px',
-                    borderRadius: 7,
-                    border: active ? '1px solid #f59e0b' : '1px solid transparent',
-                    background: active ? 'rgba(245,158,11,0.24)' : 'transparent',
-                    color: disabled ? '#64748b' : '#f8fafc',
-                    opacity: disabled ? 0.45 : 1,
-                    cursor: disabled ? 'not-allowed' : 'pointer',
                     fontSize: 15,
                     fontWeight: active ? 700 : 500,
                     textAlign: 'left',
@@ -229,7 +240,6 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
               <div
                 style={{
                   display: 'flex',
-                  gap: 5,
                   marginTop: 4,
                   paddingTop: 6,
                   borderTop: '1px solid rgba(148,163,184,0.2)',
@@ -238,7 +248,9 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
                 <button
                   type="button"
                   aria-pressed={sourceAlign === 'above-axis'}
-                  onClick={() => onChangeSourceAlign('above-axis')}
+                  onClick={() =>
+                    onChangeSourceAlign(sourceAlign === 'above-axis' ? 'center-axis' : 'above-axis')
+                  }
                   style={{
                     flex: 1,
                     minHeight: 38,
@@ -251,28 +263,33 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  轴上方
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={sourceAlign === 'center-axis'}
-                  onClick={() => onChangeSourceAlign('center-axis')}
-                  style={{
-                    flex: 1,
-                    minHeight: 38,
-                    borderRadius: 7,
-                    border: sourceAlign === 'center-axis' ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.28)',
-                    background: sourceAlign === 'center-axis' ? 'rgba(56,189,248,0.22)' : 'rgba(30,41,59,0.75)',
-                    color: '#f8fafc',
-                    cursor: 'pointer',
-                    fontSize: 15,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  居中
+                  主光轴上方：{sourceAlign === 'above-axis' ? '开' : '关'}
                 </button>
               </div>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                onAlignAllCenters();
+                onCloseMenu();
+              }}
+              style={{
+                minHeight: 38,
+                marginTop: 4,
+                padding: '4px 10px',
+                borderRadius: 7,
+                border: '1px solid rgba(148,163,184,0.32)',
+                background: 'rgba(30,41,59,0.82)',
+                color: '#f8fafc',
+                cursor: 'pointer',
+                fontSize: 15,
+                fontWeight: 600,
+                textAlign: 'center',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              等高对齐
+            </button>
             {sourceKind === 'candle' && !collimatedParallel && waxHeightCm !== undefined && onChangeWaxHeightCm && (
               <label
                 style={{
@@ -282,7 +299,7 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
                   marginTop: 6,
                   paddingTop: 6,
                   borderTop: '1px solid rgba(148,163,184,0.2)',
-                  fontSize: 14,
+                  fontSize: 15,
                   color: '#fde68a',
                 }}
               >
@@ -300,29 +317,6 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
                 />
               </label>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                onAlignAllCenters();
-                onCloseMenu();
-              }}
-              style={{
-                minHeight: 38,
-                marginTop: 4,
-                padding: '4px 10px',
-                borderRadius: 7,
-                border: '1px solid rgba(56,189,248,0.35)',
-                background: 'rgba(30,41,59,0.82)',
-                color: '#bae6fd',
-                cursor: 'pointer',
-                fontSize: 15,
-                fontWeight: 600,
-                textAlign: 'center',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              一键共轴对齐
-            </button>
           </div>
         )}
       </div>
@@ -341,14 +335,14 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
             padding: '0 11px',
             borderRadius: 8,
             border:
-              openMenu === 'screen' || !screenRemoved
+              openMenu === 'screen'
                 ? '1px solid #10b981'
                 : '1px solid rgba(148,163,184,0.42)',
             background:
-              openMenu === 'screen' || !screenRemoved
+              openMenu === 'screen'
                 ? 'rgba(16,185,129,0.2)'
                 : 'rgba(30,41,59,0.88)',
-            color: !screenRemoved ? '#d1fae5' : '#f1f5f9',
+            color: openMenu === 'screen' ? '#d1fae5' : '#f1f5f9',
             cursor: 'pointer',
             fontSize: 15,
             fontWeight: 600,
@@ -418,7 +412,11 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
           </div>
         )}
       </div>
+      </>
+      )}
 
+      {showOccluder && (
+      <>
       {/* 遮挡 */}
       <div style={{ position: 'relative' }}>
         <button
@@ -498,15 +496,15 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
                 borderTop: '1px solid rgba(148,163,184,0.2)',
                 marginTop: 2,
                 paddingTop: 4,
-                fontSize: 12,
-                color: '#94a3b8',
+                fontSize: 15,
+                color: '#cbd5e1',
                 paddingLeft: 8,
                 fontWeight: 600,
               }}
             >
               1字屏黑影对比
             </div>
-            {(['B1', 'B2', 'B3'] as const).map((pid) => {
+            {(['B1', 'B2'] as const).map((pid) => {
               const active = occActiveKey === pid;
               return (
                 <button
@@ -537,7 +535,9 @@ export function ModeAControlBarGroups(props: ModeAControlBarProps) {
           </div>
         )}
       </div>
-      <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
+      {showOccluder && <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />}
+      </>
+      )}
     </>
   );
 }

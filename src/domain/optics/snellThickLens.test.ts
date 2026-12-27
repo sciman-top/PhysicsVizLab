@@ -351,4 +351,56 @@ describe('snellThickLens — Section 5: Thick Lens Geometry, Materials & 6 Aberr
       }
     }
   });
+
+  it('THK-10: handles TIR, sidewall vignetting entryPoint preservation, and invalid centerThicknessCm guards', () => {
+    // 1. Direct vector Snell TIR when n1 > n2 beyond critical angle (sin(theta_c) = 1/1.52 ≈ 0.658)
+    const grazing = normalizeDir(0.2, 0.98, 0);
+    expect(refractVector3D(grazing.dx, grazing.dy, grazing.dz, -1, 0, 0, 1.52, 1.0)).toBeNull();
+
+    // 2. Plano-convex N-SF11 (n≈1.785, theta_c≈34°): ray at y=3.5 hits flat front normally,
+    //    then meets rear spherical surface R2=-4.2 at sin(theta)=3.5/4.2=0.833 > 1/1.785 => guaranteed TIR
+    const steepSpec = {
+      materialId: 'N-SF11' as OpticalMaterialId,
+      R1: Number.POSITIVE_INFINITY,
+      R2: -4.2,
+      centerThicknessCm: 3.0,
+      effectiveApertureRadiusCm: 4.0,
+    };
+    const tirRes = traceRayThroughThickLens(
+      { ox: -10, oy: 3.5, oz: 0, dx: 1, dy: 0, dz: 0 },
+      steepSpec,
+      WAVELENGTH_D_UM,
+    );
+    expect(tirRes.hit).toBe(true);
+    expect(tirRes.tir).toBe(true);
+    expect(tirRes.exitRay).toBeNull();
+    expect(tirRes.entryPoint).toBeDefined();
+
+    // 3. Invalid centerThicknessCm guards
+    expect(() =>
+      solveThickLensParaxial({ ...BENCHMARK_BICONVEX_NBK7, centerThicknessCm: -1 }),
+    ).toThrow(RangeError);
+    expect(() =>
+      traceRayThroughThickLens(
+        { ox: -10, oy: 0, oz: 0, dx: 1, dy: 0, dz: 0 },
+        { ...BENCHMARK_BICONVEX_NBK7, centerThicknessCm: 0 },
+      ),
+    ).toThrow(RangeError);
+
+    // 4. Self-intersecting negative-edge-thickness biconvex lens safely returns hit: false at rim
+    const selfIntersectingSpec = {
+      materialId: 'N-BK7' as OpticalMaterialId,
+      R1: 5.0,
+      R2: -5.0,
+      centerThicknessCm: 1.0,
+      effectiveApertureRadiusCm: 4.0,
+    };
+    const rimRes = traceRayThroughThickLens(
+      { ox: -10, oy: 3.8, oz: 0, dx: 1, dy: 0, dz: 0 },
+      selfIntersectingSpec,
+      WAVELENGTH_D_UM,
+    );
+    expect(rimRes.hit).toBe(false);
+    expect(rimRes.exitRay).toBeNull();
+  });
 });

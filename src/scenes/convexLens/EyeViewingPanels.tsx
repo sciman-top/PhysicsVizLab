@@ -133,7 +133,7 @@ export function EyeViewingPerceptionCard({
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
         {/* Reference: Original object at 25 cm near-point (1.00x) */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: '#cbd5e1' }}>原物（25cm）</div>
+          <div style={{ fontSize: 16, fontWeight: 700, color: '#cbd5e1' }}>裸眼基准（25 cm）</div>
           <div
             style={{
               width: 134,
@@ -148,7 +148,7 @@ export function EyeViewingPerceptionCard({
               flexShrink: 0,
             }}
           >
-            {renderObjectSvg(refTransform, '#ff2228', 0, true)}
+            {renderObjectSvg(refTransform, '#ff4d4f', 0, true)}
           </div>
         </div>
 
@@ -156,7 +156,7 @@ export function EyeViewingPerceptionCard({
 
         {/* Middle: Retina rounded-square window (orange rim, unified with Mode B) */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: '#fed7aa' }}>
+          <div style={{ fontSize: 16, fontWeight: 700, color: '#fed7aa' }}>
             视网膜（{unresolvable ? '散焦' : result.retinaOrientation === 'inverted' ? '倒立实像' : '正立实像'}）
           </div>
           <div
@@ -173,7 +173,7 @@ export function EyeViewingPerceptionCard({
               flexShrink: 0,
             }}
           >
-            {renderObjectSvg(retTransform, '#ff2228')}
+            {renderObjectSvg(retTransform, '#ff4d4f')}
           </div>
         </div>
 
@@ -181,7 +181,7 @@ export function EyeViewingPerceptionCard({
 
         {/* Right: Brain visual cortex rounded-square window (blue rim, unified with Mode B) */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: '#bae6fd' }}>
+          <div style={{ fontSize: 16, fontWeight: 700, color: '#bae6fd' }}>
             大脑视觉（{unresolvable ? '看不见' : result.perceivedOrientation === 'upright' ? '正立像' : '倒立像'}）
           </div>
           <div
@@ -198,7 +198,7 @@ export function EyeViewingPerceptionCard({
               flexShrink: 0,
             }}
           >
-            {renderObjectSvg(brainTransform, '#ff2228')}
+            {renderObjectSvg(brainTransform, '#ff4d4f')}
           </div>
         </div>
       </div>
@@ -215,14 +215,14 @@ export function EyeViewingPerceptionCard({
       </div>
       <div
         style={{
-          fontSize: 13,
-          color: '#94a3b8',
+          fontSize: 15,
+          color: '#cbd5e1',
           display: 'flex',
           justifyContent: 'space-between',
           gap: 8,
         }}
       >
-        <span>视角放大率 {angularMag.toFixed(2)}× · 清晰度 {result.perceivedSharpnessPct}%</span>
+        <span>视角放大率 {angularMag.toFixed(2)}× · 清晰度 {result.perceivedSharpnessPct}% · 约化眼近点 10 cm</span>
         {lensFocalLengthCm !== undefined && (
           <span style={{ fontVariantNumeric: 'tabular-nums' }}>主镜 f = {lensFocalLengthCm.toFixed(1)} cm</span>
         )}
@@ -285,9 +285,9 @@ export function EyeViewingControlBarSlice(props: {
             minHeight: 40,
             padding: '0 12px',
             borderRadius: 8,
-            border: presetMenuOpen ? '1px solid #2dd4bf' : '1px solid rgba(45,212,191,0.5)',
-            background: presetMenuOpen ? 'rgba(45,212,191,0.28)' : 'rgba(45,212,191,0.14)',
-            color: '#f8fafc',
+            border: presetMenuOpen ? '1px solid #2dd4bf' : '1px solid rgba(148,163,184,0.42)',
+            background: presetMenuOpen ? 'rgba(45,212,191,0.28)' : 'rgba(30,41,59,0.88)',
+            color: presetMenuOpen ? '#f8fafc' : '#f1f5f9',
             cursor: 'pointer',
             fontSize: 15,
             fontWeight: 600,
@@ -399,7 +399,7 @@ export function EyeViewingControlBarSlice(props: {
         <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 92, display: 'inline-block' }}>眼位 {eyeViewEyeX.toFixed(1)} cm</span>
         <input
           type="range"
-          min={3}
+          min={eyeViewGlassesEnabled ? 3.1 : 3}
           max={50}
           step={0.5}
           value={eyeViewEyeX}
@@ -497,9 +497,9 @@ export function EyeViewingControlBarSlice(props: {
           minHeight: 40,
           padding: '0 12px',
           borderRadius: 8,
-          border: eyeViewingResult.exactCorrectionGlassesFocalCm !== null ? '1px solid #4ade80' : '1px dashed rgba(148,163,184,0.42)',
-          background: eyeViewingResult.exactCorrectionGlassesFocalCm !== null ? 'rgba(74,222,128,0.18)' : 'rgba(15,23,42,0.55)',
-          color: eyeViewingResult.exactCorrectionGlassesFocalCm !== null ? '#dcfce7' : '#cbd5e1',
+          border: eyeViewingResult.exactCorrectionGlassesFocalCm !== null ? '1px solid rgba(148,163,184,0.42)' : '1px dashed rgba(148,163,184,0.42)',
+          background: eyeViewingResult.exactCorrectionGlassesFocalCm !== null ? 'rgba(30,41,59,0.88)' : 'rgba(15,23,42,0.55)',
+          color: eyeViewingResult.exactCorrectionGlassesFocalCm !== null ? '#f1f5f9' : '#cbd5e1',
           cursor: eyeViewingResult.exactCorrectionGlassesFocalCm !== null ? 'pointer' : 'not-allowed',
           fontSize: 15,
           fontWeight: 600,
@@ -516,8 +516,8 @@ export function EyeViewingControlBarSlice(props: {
           gap: 6,
           fontSize: 15,
           whiteSpace: 'nowrap',
-          color: eyeViewGlassesEnabled ? (eyeViewGlassesFocalCm > 0 ? '#fde68a' : '#bae6fd') : '#94a3b8',
-          opacity: eyeViewGlassesEnabled ? 1 : 0.4,
+          color: eyeViewGlassesEnabled ? (eyeViewGlassesFocalCm > 0 ? '#fde68a' : '#bae6fd') : '#cbd5e1',
+          opacity: eyeViewGlassesEnabled ? 1 : 0.72,
         }}
         title={eyeViewGlassesEnabled ? '眼镜片度数' : '戴上凹透镜或凸透镜后可调'}
       >

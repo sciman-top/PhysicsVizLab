@@ -27,7 +27,6 @@ import {
   Plane,
   Points,
   Quaternion,
-  Raycaster,
   Scene,
   ShaderMaterial,
   SphereGeometry,
@@ -67,13 +66,17 @@ import {
   loadStudioGltf,
 } from './ThreeSceneHost';
 import {
+  createThreePointerDragController,
+  type ThreePointerDragController,
+} from './threePointerDrag';
+import {
   createLabMicroSurfaceMaps,
+  createStudioBackdropTexture,
   createTeachingStudioEnv,
   tunePhysicalLabMaterials,
   upgradeStudioEnvironment,
   type StudioEnvHandle,
 } from './studioLookDev';
-import { AUTHOR_WATERMARK_LINES } from '../design/attribution';
 import { createSafeFrameLoop } from './frameScheduler';
 import { createEarthTexturePack, type EarthTexturePack } from './magneticEarthTextures';
 import magneticFieldGlbUrl from '../../assets/models/magnetic-field/magnetic-field.glb?url';
@@ -1078,6 +1081,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
   const governorRef = useRef<ReturnType<typeof createQualityGovernor> | null>(null);
   const applyQualityRef = useRef<((tier: QualityTier) => void) | null>(null);
   const cameraGoalRef = useRef<{ pos: Vector3; target: Vector3 } | null>(null);
+  const lastCameraCmdIdRef = useRef<number | null>(null);
   const rebuildFieldRef = useRef<(() => void) | null>(null);
   const startStopRecordingRef = useRef<((active: boolean) => void) | null>(null);
   const probeResetRef = useRef<((nextScene: MagneticSceneId) => void) | null>(null);
@@ -1101,7 +1105,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
 
   // React to section2d toggle -> align camera dead-straight onto front XY plane (x=0, y=0)
   useEffect(() => {
-    if (section2d) {
+    if (section2d && sceneId !== 'earth') {
       cameraGoalRef.current = computeCameraPreset(sceneId, 'section2d');
       requestRenderRef.current?.();
     }
@@ -1109,10 +1113,11 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
 
   // React to explicit camera commands (reset / China view / section2d / top / bottom)
   useEffect(() => {
-    if (!cameraCommand) return;
-    cameraGoalRef.current = computeCameraPreset(sceneId, cameraCommand.type);
+    if (!cameraCommand || cameraCommand.id === lastCameraCmdIdRef.current) return;
+    lastCameraCmdIdRef.current = cameraCommand.id;
+    cameraGoalRef.current = computeCameraPreset(stateRef.current.sceneId, cameraCommand.type);
     requestRenderRef.current?.();
-  }, [cameraCommand, sceneId]);
+  }, [cameraCommand]);
 
   // React to recordingActive toggle
   useEffect(() => {
@@ -1172,52 +1177,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     // Studio IBL + Backdrop with GPU-baked attribution imprint (survives DOM watermark hiding & video capture)
     let studioEnv: StudioEnvHandle = createTeachingStudioEnv(renderer);
     scene.environment = studioEnv.texture;
-    const backdropCanvas = document.createElement('canvas');
-    backdropCanvas.width = 1024;
-    backdropCanvas.height = 576;
-    const bctx = backdropCanvas.getContext('2d');
-    if (bctx) {
-      const baseGrad = bctx.createLinearGradient(0, 0, 0, 576);
-      baseGrad.addColorStop(0, '#07101e');
-      baseGrad.addColorStop(0.54, '#0c1a30');
-      baseGrad.addColorStop(0.7, '#0e203b');
-      baseGrad.addColorStop(1, '#081222');
-      bctx.fillStyle = baseGrad;
-      bctx.fillRect(0, 0, 1024, 576);
-
-      const spotGrad = bctx.createRadialGradient(512, 276, 24, 512, 276, 530);
-      spotGrad.addColorStop(0, 'rgba(56, 130, 210, 0.18)');
-      spotGrad.addColorStop(0.45, 'rgba(30, 74, 130, 0.08)');
-      spotGrad.addColorStop(1, 'rgba(5, 11, 22, 0)');
-      bctx.fillStyle = spotGrad;
-      bctx.fillRect(0, 0, 1024, 576);
-
-      const vigGrad = bctx.createRadialGradient(512, 288, 286, 512, 288, 676);
-      vigGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vigGrad.addColorStop(1, 'rgba(2, 6, 14, 0.48)');
-      bctx.fillStyle = vigGrad;
-      bctx.fillRect(0, 0, 1024, 576);
-
-      // Subtle GPU-baked attribution mark scaled accurately inside the 1024×576 backdrop
-      // so it stays 100% tucked behind the DOM .watermark pill (zero edge spillover or ghosting)
-      // while remaining legible if the DOM watermark is hidden or captured.
-      bctx.save();
-      bctx.font = '500 8.5px "Noto Sans SC", "Microsoft YaHei", sans-serif';
-      bctx.fillStyle = 'rgba(186, 212, 242, 0.24)';
-      bctx.textAlign = 'right';
-      bctx.textBaseline = 'bottom';
-      bctx.fillText(AUTHOR_WATERMARK_LINES[0] ?? '广州番禺王耀强', 1000, 530);
-      bctx.fillText(AUTHOR_WATERMARK_LINES[1] ?? '公众号:sciman逸居', 1000, 543);
-      bctx.fillText(AUTHOR_WATERMARK_LINES[2] ?? '初中物理教研”Q群:323728546', 1000, 556);
-      bctx.restore();
-    }
-    const backdropTex = new CanvasTexture(backdropCanvas);
-    backdropTex.colorSpace = SRGBColorSpace;
-    backdropTex.needsUpdate = true;
-    const backdrop: StudioEnvHandle = {
-      texture: backdropTex,
-      dispose: () => backdropTex.dispose(),
-    };
+    const backdrop = createStudioBackdropTexture({ theme: 'navy' });
     scene.background = backdrop.texture;
 
     let disposed = false;
@@ -1746,8 +1706,6 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     // -----------------------------------------------------------------------
     // 3D Compass Probe Pointer Dragging (Mouse + Seewo Touch)
     // -----------------------------------------------------------------------
-    const raycaster = new Raycaster();
-    const pointerNdc = new Vector2();
     const dragPlane = new Plane();
     const dragHit = new Vector3();
     // Unit invisible sphere scaled per compass mode so probe never clips into Earth
@@ -1759,7 +1717,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     earthDragSphere.scale.setScalar(1.12);
     earthDragSphere.name = 'Earth_Drag_Sphere';
     scene.add(earthDragSphere);
-    let draggingProbe = false;
+    let dragController: ThreePointerDragController | null = null;
     let orbitDragging = false;
     const onControlStart = () => {
       orbitDragging = true;
@@ -1776,49 +1734,6 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     controls.addEventListener('start', onControlStart);
     controls.addEventListener('change', onControlChange);
     controls.addEventListener('end', onControlEnd);
-
-    const onDragStart = (ev: DragEvent) => {
-      ev.preventDefault();
-    };
-
-    const updatePointerNdc = (ev: PointerEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      pointerNdc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-      pointerNdc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-    };
-
-    const onPointerDown = (ev: PointerEvent) => {
-      // Prevent browser text selection hijack when dragging to orbit 3D view
-      window.getSelection()?.removeAllRanges();
-      if (!stateRef.current.showCompass) {
-        cameraGoalRef.current = null;
-        return;
-      }
-      updatePointerNdc(ev);
-      raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObject(probeHitSphere, false);
-      if (hits.length > 0) {
-        // Intercept in capture phase so OrbitControls never starts a stale rotation or snaps back on release
-        ev.stopPropagation();
-        draggingProbe = true;
-        controls.enabled = false;
-        const camDir = new Vector3();
-        camera.getWorldDirection(camDir);
-        if (stateRef.current.section2d) {
-          dragPlane.setFromNormalAndCoplanarPoint(new Vector3(0, 0, 1), new Vector3(0, 0, 0));
-        } else if (stateRef.current.sceneId === 'earth') {
-          // Always anchor Earth drag plane through center (0,0,0), never trapped behind the back hemisphere
-          dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), new Vector3(0, 0, 0));
-        } else {
-          dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), probeAnchor.position);
-        }
-        canvas.setPointerCapture(ev.pointerId);
-        requestRenderRef.current?.();
-      } else {
-        // Cancel any pending preset camera fly-to so dragging never snaps back to the old view
-        cameraGoalRef.current = null;
-      }
-    };
 
     // Enforce non-penetration clearance when magnets are opaque (translucent OFF)
     // so the compass ring & needle tips stay outside solid magnet bodies.
@@ -1882,68 +1797,93 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       }
     };
 
-    const onPointerMove = (ev: PointerEvent) => {
-      if (!draggingProbe) return;
-      ev.stopPropagation();
-      updatePointerNdc(ev);
-      raycaster.setFromCamera(pointerNdc, camera);
-
-      if (stateRef.current.sceneId === 'earth') {
-        const minEarthR = stateRef.current.compassMode === 'horizontal' ? 1.12 : 1.36;
-        earthDragSphere.scale.setScalar(minEarthR);
-        earthDragSphere.updateMatrixWorld();
-        const sphereHits = raycaster.intersectObject(earthDragSphere, false);
-        if (sphereHits.length > 0 && sphereHits[0]) {
-          // Frontmost intersection on Earth shell -> always drags cleanly across the visible front side
-          probeAnchor.position.copy(sphereHits[0].point);
-          requestRenderRef.current?.();
-          return;
+    dragController = createThreePointerDragController(canvas, camera, controls, {
+      dragCursor: null,
+      hoverCursor: null,
+      onPick: (raycaster, ev) => {
+        if (!stateRef.current.showCompass) return false;
+        const isEarth = stateRef.current.sceneId === 'earth';
+        const isTouch = ev.pointerType === 'touch' || ev.pointerType === 'pen';
+        const hitScale = (isEarth ? 1.45 : 1.0) * (isTouch ? 1.3 : 1.0);
+        if (hitScale !== 1.0) {
+          probeHitSphere.scale.setScalar(hitScale);
+          probeHitSphere.updateMatrixWorld();
         }
-      }
-
-      if (raycaster.ray.intersectPlane(dragPlane, dragHit)) {
-        // Clamp probe within comfortable stage radius
-        const maxR = stateRef.current.sceneId === 'earth' ? 4.2 : 4.6;
-        if (dragHit.length() > maxR) dragHit.setLength(maxR);
-        // Keep probe safely outside Earth surface & clouds without clipping even at 90° dip
-        const minEarthR = stateRef.current.compassMode === 'horizontal' ? 1.12 : 1.36;
-        if (stateRef.current.sceneId === 'earth' && dragHit.length() < minEarthR) {
-          dragHit.setLength(minEarthR);
+        const hits = raycaster.intersectObject(probeHitSphere, false);
+        if (hitScale !== 1.0) {
+          probeHitSphere.scale.setScalar(1.0);
+          probeHitSphere.updateMatrixWorld();
         }
-        if (stateRef.current.section2d) dragHit.z = 0;
-        // When magnet is opaque (translucent OFF), keep full probe ring outside solid body;
-        // when X-ray (translucent ON) is enabled, allow probing internal S -> N field freely.
-        if (!stateRef.current.translucent && stateRef.current.sceneId !== 'earth') {
-          enforceSolidMagnetClearance(stateRef.current.sceneId, dragHit, stateRef.current.section2d);
+        if (hits.length === 0) return false;
+        if (isEarth) {
+          earthDragSphere.scale.setScalar(0.98);
+          earthDragSphere.updateMatrixWorld();
+          const earthHits = raycaster.intersectObject(earthDragSphere, false);
+          if (earthHits.length > 0 && earthHits[0]!.distance < hits[0]!.distance - 0.12) {
+            return false;
+          }
         }
-        probeAnchor.position.copy(dragHit);
+        const camDir = new Vector3();
+        camera.getWorldDirection(camDir);
+        if (stateRef.current.section2d && !isEarth) {
+          dragPlane.setFromNormalAndCoplanarPoint(new Vector3(0, 0, 1), new Vector3(0, 0, 0));
+        } else if (isEarth) {
+          // Always anchor Earth drag plane through center (0,0,0), never trapped behind the back hemisphere
+          dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), new Vector3(0, 0, 0));
+        } else {
+          dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), probeAnchor.position);
+        }
         requestRenderRef.current?.();
-      }
-    };
+        return true;
+      },
+      onMiss: () => {
+        // Cancel any pending preset camera fly-to so dragging never snaps back to the old view
+        cameraGoalRef.current = null;
+      },
+      onMove: (raycaster) => {
+        if (stateRef.current.sceneId === 'earth') {
+          const minEarthR = stateRef.current.compassMode === 'horizontal' ? 1.12 : 1.36;
+          earthDragSphere.scale.setScalar(minEarthR);
+          earthDragSphere.updateMatrixWorld();
+          const sphereHits = raycaster.intersectObject(earthDragSphere, false);
+          if (sphereHits.length > 0 && sphereHits[0]) {
+            // Frontmost intersection on Earth shell -> always drags cleanly across the visible front side
+            probeAnchor.position.copy(sphereHits[0].point);
+            requestRenderRef.current?.();
+            return;
+          }
+        }
 
-    const onPointerUp = (ev: PointerEvent) => {
-      if (!draggingProbe) return;
-      ev.stopPropagation();
-      draggingProbe = false;
-      controls.enabled = true;
-      try {
-        canvas.releasePointerCapture(ev.pointerId);
-      } catch {
-        // Ignore if already released
-      }
-      requestRenderRef.current?.();
-    };
+        if (raycaster.ray.intersectPlane(dragPlane, dragHit)) {
+          // Clamp probe within comfortable stage radius
+          const maxR = stateRef.current.sceneId === 'earth' ? 4.2 : 4.6;
+          if (dragHit.length() > maxR) dragHit.setLength(maxR);
+          // Keep probe safely outside Earth surface & clouds without clipping even at 90° dip
+          const minEarthR = stateRef.current.compassMode === 'horizontal' ? 1.12 : 1.36;
+          if (stateRef.current.sceneId === 'earth' && dragHit.length() < minEarthR) {
+            dragHit.setLength(minEarthR);
+          }
+          const effectiveSection2d = stateRef.current.section2d && stateRef.current.sceneId !== 'earth';
+          if (effectiveSection2d) dragHit.z = 0;
+          // When magnet is opaque (translucent OFF), keep full probe ring outside solid body;
+          // when X-ray (translucent ON) is enabled, allow probing internal S -> N field freely.
+          if (!stateRef.current.translucent && stateRef.current.sceneId !== 'earth') {
+            enforceSolidMagnetClearance(stateRef.current.sceneId, dragHit, effectiveSection2d);
+          }
+          probeAnchor.position.copy(dragHit);
+          requestRenderRef.current?.();
+        }
+      },
+      onEnd: () => {
+        requestRenderRef.current?.();
+      },
+    });
 
     const onDoubleClick = () => {
       cameraGoalRef.current = computeCameraPreset(stateRef.current.sceneId, 'reset');
       requestRenderRef.current?.();
     };
 
-    canvas.addEventListener('pointerdown', onPointerDown, true);
-    canvas.addEventListener('pointermove', onPointerMove, true);
-    canvas.addEventListener('pointerup', onPointerUp, true);
-    canvas.addEventListener('pointercancel', onPointerUp, true);
-    canvas.addEventListener('dragstart', onDragStart);
     canvas.addEventListener('dblclick', onDoubleClick);
 
     // -----------------------------------------------------------------------
@@ -1951,6 +1891,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     // -----------------------------------------------------------------------
     let recorder: MediaRecorder | null = null;
     let recordedChunks: BlobPart[] = [];
+    let recordCancelled = false;
     let savedPixelRatio: number | null = null;
     let orbitRecordState: {
       active: boolean;
@@ -1976,6 +1917,9 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     const stopRecording = (cancelled = false) => {
       if (orbitRecordState) orbitRecordState.active = false;
       orbitRecordState = null;
+      if (cancelled) {
+        recordCancelled = true;
+      }
       if (recorder && recorder.state !== 'inactive') {
         if (cancelled) recordedChunks = [];
         recorder.stop();
@@ -2021,6 +1965,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       try {
         const stream = canvas.captureStream(30);
         recordedChunks = [];
+        recordCancelled = false;
         recorder = mimeType
           ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: targetBitrate })
           : new MediaRecorder(stream, { videoBitsPerSecond: targetBitrate });
@@ -2031,7 +1976,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
         recorder.onstop = () => {
           stream.getTracks().forEach((t) => t.stop());
           restoreRecordingQuality();
-          if (recordedChunks.length === 0) {
+          if (recordCancelled || recordedChunks.length === 0) {
             callbacksRef.current.onRecordingFinished?.({ ok: false, message: '已取消录制' });
             return;
           }
@@ -2125,13 +2070,14 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       const frameStart = performance.now();
 
       const st = stateRef.current;
+      const effectiveSection2d = st.section2d && st.sceneId !== 'earth';
 
       // 1. Visibility & translucent state sync
       if (barAssembly) barAssembly.visible = st.sceneId === 'bar';
       if (hsAssembly) hsAssembly.visible = st.sceneId === 'horseshoe';
       earthGroup.visible = st.sceneId === 'earth';
       starfield.visible = st.sceneId === 'earth';
-      sectionAssembly.group.visible = st.section2d && st.sceneId !== 'earth';
+      sectionAssembly.group.visible = effectiveSection2d;
 
       const profile = governor.getProfile();
 
@@ -2184,13 +2130,13 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
         fieldVisual.group.visible = fieldVisible;
         if (fieldVisible) {
           for (const item of fieldVisual.lineMeshes) {
-            const sectionOk = !st.section2d || item.inSection;
+            const sectionOk = !effectiveSection2d || item.inSection;
             const insideOk = !item.insideOnly || st.translucent;
             item.obj.visible = sectionOk && insideOk;
           }
           fieldVisual.pulsePoints.visible = st.showDirectionPulses;
           if (st.showDirectionPulses) {
-            updatePulses(fieldVisual, dt, st.playing, st.translucent, st.section2d, st.sceneId);
+            updatePulses(fieldVisual, dt, st.playing, st.translucent, effectiveSection2d, st.sceneId);
           }
         }
       }
@@ -2220,7 +2166,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
           }
         } else if (!st.translucent && st.sceneId !== 'earth') {
           // Also enforce clearance when switching back from translucent X-ray to opaque magnet
-          enforceSolidMagnetClearance(st.sceneId, rawPos, st.section2d);
+          enforceSolidMagnetClearance(st.sceneId, rawPos, effectiveSection2d);
           rawLen = rawPos.length();
         }
         // In Earth horizontal compass mode, evaluate surface WMM2025 (r = 1.00001) so declination matches
@@ -2313,7 +2259,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       const keepRunning =
         Boolean(orbitRecordState?.active)
         || cameraGoalRef.current !== null
-        || draggingProbe
+        || Boolean(dragController?.isDragging())
         || orbitDragging
         || dampingMoved
         || probeSettling
@@ -2383,11 +2329,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       controls.removeEventListener('start', onControlStart);
       controls.removeEventListener('change', onControlChange);
       controls.removeEventListener('end', onControlEnd);
-      canvas.removeEventListener('pointerdown', onPointerDown, true);
-      canvas.removeEventListener('pointermove', onPointerMove, true);
-      canvas.removeEventListener('pointerup', onPointerUp, true);
-      canvas.removeEventListener('pointercancel', onPointerUp, true);
-      canvas.removeEventListener('dragstart', onDragStart);
+      dragController?.dispose();
       canvas.removeEventListener('dblclick', onDoubleClick);
       unbindContext();
       controls.dispose();

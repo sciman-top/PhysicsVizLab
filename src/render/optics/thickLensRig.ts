@@ -9,16 +9,23 @@
  */
 
 import {
+  CanvasTexture,
+  CylinderGeometry,
   DoubleSide,
   ExtrudeGeometry,
   Group,
   LatheGeometry,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   Path,
+  RingGeometry,
   Shape,
   SphereGeometry,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
   Vector2,
   Vector3,
 } from 'three';
@@ -49,6 +56,7 @@ import {
 import {
   createOpticalAxis,
   createOpticalGlassMaterial,
+  createOpticsLabelSprite,
   createRayBatchBuilder,
 } from './sharedOpticsPrimitives';
 
@@ -188,7 +196,7 @@ export function computeThickLensTelemetry(state: ThickLensRigState): ThickLensTe
   } else if (state.aberrationPreset === 'chromatic') {
     const pF = solveThickLensParaxial(spec, WAVELENGTH_F_UM);
     const pC = solveThickLensParaxial(spec, WAVELENGTH_C_UM);
-    metricLabel = '轴向色差 (C-F)';
+    metricLabel = '轴向色差 (红-蓝)';
     metricValue = `${(pC.globalBackFocusXCm - pF.globalBackFocusXCm).toFixed(2)} cm`;
   } else if (state.aberrationPreset === 'coma') {
     const angleDeg = 12;
@@ -276,6 +284,24 @@ function buildExactThickLensGeometry(spec: ThickLensSpec): LatheGeometry {
   return geo;
 }
 
+/**
+ * Builds an exact frosted ground-glass outer cylinder band spanning `[xEdge1, xEdge2]` at `r = rEff`,
+ * matching BOTH symmetric biconvex AND asymmetric plano-convex (`coma`) thick lenses with zero offset.
+ */
+function buildThickLensRimGeometry(spec: ThickLensSpec): CylinderGeometry {
+  const rEff = spec.effectiveApertureRadiusCm;
+  const v1 = -spec.centerThicknessCm * 0.5;
+  const v2 = spec.centerThicknessCm * 0.5;
+  const xEdge1 = v1 + (Number.isFinite(spec.R1) ? surfaceSagCm(spec.R1, rEff) * Math.sign(spec.R1) : 0);
+  const xEdge2 = v2 + (Number.isFinite(spec.R2) ? surfaceSagCm(spec.R2, rEff) * Math.sign(spec.R2) : 0);
+  const bandWidth = Math.max(0.10, Math.abs(xEdge2 - xEdge1));
+  const xCenter = 0.5 * (xEdge1 + xEdge2);
+  const geo = new CylinderGeometry(rEff + 0.015, rEff + 0.015, bandWidth, 64, 1, true);
+  geo.rotateZ(Math.PI / 2);
+  geo.translate(xCenter, 0, 0);
+  return geo;
+}
+
 const MATERIAL_GLASS_TINT: Record<OpticalMaterialId, { color: number; atten: number; ior: number }> = {
   'N-BK7': { color: 0xeff8ff, atten: 0xbae6fd, ior: 1.517 },
   'N-SF11': { color: 0xfefce8, atten: 0xfde68a, ior: 1.785 },
@@ -292,15 +318,179 @@ export function createThickLens3DRig(): ThickLens3DRig {
   const root = new Group();
   root.visible = false;
 
-  // Use transparentLite glass so internal Snell rays never get double-imaged by transmissionRenderTarget
+  // Use transparentLite glass with enhanced Fresnel clearcoat & perimeter ground-glass chamfer ring
+  // so internal Snell rays stay crisp while thick N-BK7 / N-SF11 / PMMA glass reads with real volume!
   const glassMat = createOpticalGlassMaterial({ transparentLite: true });
-  glassMat.opacity = 0.34;
+  glassMat.opacity = 0.42;
+  glassMat.clearcoat = 1.0;
+  glassMat.clearcoatRoughness = 0.03;
+  glassMat.iridescence = 0.28;
+  glassMat.iridescenceIOR = 1.38;
   glassMat.attenuationDistance = 12;
 
   let lastSpecSignature = '';
   const lensMesh = new Mesh(buildExactThickLensGeometry(BENCHMARK_BICONVEX_NBK7), glassMat);
   lensMesh.renderOrder = 10;
   root.add(lensMesh);
+
+  // Exact frosted ground-glass outer perimeter band matching both biconvex & plano-convex edges
+  const lensRimMat = new MeshPhysicalMaterial({
+    color: 0xcbe8ff,
+    roughness: 0.42,
+    metalness: 0.06,
+    transparent: true,
+    opacity: 0.62,
+    clearcoat: 0.35,
+    side: DoubleSide,
+    depthWrite: false,
+  });
+  const lensRimMesh = new Mesh(buildThickLensRimGeometry(BENCHMARK_BICONVEX_NBK7), lensRimMat);
+  lensRimMesh.renderOrder = 11;
+  root.add(lensRimMesh);
+
+  // Translucent paraxial focal-plane probe disc (makes spherical/chromatic/coma blur spots immediately tangible)
+  const focalPlaneDisc = new Mesh(
+    new RingGeometry(0.06, 2.2, 48),
+    new MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.14,
+      side: DoubleSide,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  focalPlaneDisc.rotation.y = Math.PI / 2;
+  focalPlaneDisc.renderOrder = 5;
+  focalPlaneDisc.visible = false;
+  root.add(focalPlaneDisc);
+
+  const createColorLegendSprite = (
+    items: Array<{ swatchHex: string; textHex: string; text: string; dashed?: boolean }>,
+    borderHex = 'rgba(148, 163, 184, 0.72)',
+  ): Sprite => {
+    const baseH = 128;
+    const fontSizePx = 46;
+    const fontSpec = `700 ${fontSizePx}px "Noto Sans SC", "Microsoft YaHei", sans-serif`;
+    const swatchW = 36;
+    const swatchGap = 14;
+    const itemGap = 38;
+    const padX = 44;
+
+    const canvas = document.createElement('canvas');
+    canvas.height = baseH;
+    const measureCtx = canvas.getContext('2d');
+    const widths = items.map((it) => (measureCtx ? measureCtx.measureText(it.text).width : it.text.length * 42));
+    if (measureCtx) {
+      measureCtx.font = fontSpec;
+      items.forEach((it, i) => {
+        widths[i] = measureCtx.measureText(it.text).width;
+      });
+    }
+    const contentW =
+      widths.reduce((acc, w) => acc + swatchW + swatchGap + w, 0) +
+      Math.max(0, items.length - 1) * itemGap;
+    canvas.width = Math.max(320, Math.ceil(contentW + padX * 2));
+
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const r = 28;
+      ctx.fillStyle = 'rgba(10, 15, 28, 0.90)';
+      ctx.strokeStyle = borderHex;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      const x0 = 6;
+      const y0 = 6;
+      const rw = w - 12;
+      const rh = h - 12;
+      ctx.moveTo(x0 + r, y0);
+      ctx.lineTo(x0 + rw - r, y0);
+      ctx.quadraticCurveTo(x0 + rw, y0, x0 + rw, y0 + r);
+      ctx.lineTo(x0 + rw, y0 + rh - r);
+      ctx.quadraticCurveTo(x0 + rw, y0 + rh, x0 + rw - r, y0 + rh);
+      ctx.lineTo(x0 + r, y0 + rh);
+      ctx.quadraticCurveTo(x0, y0 + rh, x0, y0 + rh - r);
+      ctx.lineTo(x0, y0 + r);
+      ctx.quadraticCurveTo(x0, y0, x0 + r, y0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = fontSpec;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      let cursorX = (w - contentW) * 0.5;
+      const cy = h * 0.52;
+      items.forEach((it, i) => {
+        if (it.dashed) {
+          ctx.strokeStyle = it.swatchHex;
+          ctx.lineWidth = 10;
+          ctx.setLineDash([12, 8]);
+          ctx.beginPath();
+          ctx.moveTo(cursorX, cy);
+          ctx.lineTo(cursorX + swatchW, cy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.fillStyle = it.swatchHex;
+          ctx.beginPath();
+          ctx.arc(cursorX + swatchW * 0.5, cy, 13, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        cursorX += swatchW + swatchGap;
+        ctx.fillStyle = it.textHex;
+        ctx.fillText(it.text, cursorX, cy);
+        cursorX += widths[i]! + itemGap;
+      });
+    }
+
+    const tex = new CanvasTexture(canvas);
+    tex.colorSpace = SRGBColorSpace;
+    tex.needsUpdate = true;
+    const mat = new SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false });
+    const sprite = new Sprite(mat);
+    const scaleH = 1.68;
+    sprite.scale.set(scaleH * (canvas.width / canvas.height), scaleH, 1);
+    sprite.renderOrder = 35;
+    return sprite;
+  };
+
+  // 3D contextual feature labels (paraxial focus, marginal focus, C/d/F lines, astigmatic foci, field curves, stop)
+  const thickLabelsGroup = new Group();
+  const thickLabelScale: [number, number] = [6.2, 1.55];
+  const lblParaxF = createOpticsLabelSprite('近轴焦点 F', { borderHex: 'rgba(56, 189, 248, 0.85)', textHex: '#bae6fd', scale: thickLabelScale, fontSizePx: 54 });
+  const lblMargF = createOpticsLabelSprite('边缘焦点', { borderHex: 'rgba(249, 115, 22, 0.85)', textHex: '#ffedd5', scale: thickLabelScale, fontSizePx: 54 });
+  const lblStop = createOpticsLabelSprite('孔径光阑', { borderHex: 'rgba(148, 163, 184, 0.85)', textHex: '#e2e8f0', scale: thickLabelScale, fontSizePx: 54 });
+  const lblChromatic = createColorLegendSprite(
+    [
+      { swatchHex: '#38bdf8', textHex: '#7dd3fc', text: '蓝光' },
+      { swatchHex: '#facc15', textHex: '#fef08a', text: '黄光' },
+      { swatchHex: '#ff5c77', textHex: '#fda4af', text: '红光' },
+    ],
+    'rgba(250, 204, 21, 0.72)',
+  );
+  const lblAstig = createColorLegendSprite(
+    [
+      { swatchHex: '#38bdf8', textHex: '#7dd3fc', text: '子午焦线 FT' },
+      { swatchHex: '#e879f9', textHex: '#f0abfc', text: '弧矢焦线 FS' },
+    ],
+    'rgba(148, 163, 184, 0.72)',
+  );
+  const lblFieldCurv = createColorLegendSprite(
+    [
+      { swatchHex: '#fbbf24', textHex: '#fde68a', text: '子午 T' },
+      { swatchHex: '#e879f9', textHex: '#f0abfc', text: '弧矢 S' },
+      { swatchHex: '#38bdf8', textHex: '#7dd3fc', text: '匹兹伐 P', dashed: true },
+    ],
+    'rgba(148, 163, 184, 0.72)',
+  );
+  for (const l of [lblParaxF, lblMargF, lblStop, lblChromatic, lblAstig, lblFieldCurv]) {
+    l.visible = false;
+    thickLabelsGroup.add(l);
+  }
+  root.add(thickLabelsGroup);
 
   // Shared optical axis reference (extended dynamically for long-focal materials like WATER_20C)
   let axisEndX = 36;
@@ -314,12 +504,12 @@ export function createThickLens3DRig(): ThickLens3DRig {
   );
   root.add(focusBead);
 
-  // Solid thin metallic aperture stop plate (0.18 cm thick with 1.15 cm central aperture)
-  // so both front and rear stops show a crisp 3D circular aperture rather than collapsing to a 1px hairline.
+  // Solid thin metallic aperture stop plate (0.18 cm thick with 0.35 cm central pinhole aperture)
+  // so both front and rear stops visually represent a small chief-ray aperture stop rather than a wide washer.
   const stopShape = new Shape();
   stopShape.absarc(0, 0, 4.4, 0, Math.PI * 2, false);
   const stopHole = new Path();
-  stopHole.absarc(0, 0, 1.15, 0, Math.PI * 2, true);
+  stopHole.absarc(0, 0, 0.35, 0, Math.PI * 2, true);
   stopShape.holes.push(stopHole);
   const stopGeo = new ExtrudeGeometry(stopShape, {
     depth: 0.18,
@@ -409,9 +599,23 @@ export function createThickLens3DRig(): ThickLens3DRig {
 
     if (drawIncident) {
       addTube(pStart, pIn, incidentColorHex ?? colorHex, radius);
+      if (pStart.distanceTo(pIn) > 4.0) {
+        rayBatch.addArrowCone(pStart, pIn, incidentColorHex ?? colorHex, {
+          t: 0.45,
+          radius: Math.max(0.11, radius * 2.6),
+          length: Math.max(0.36, radius * 7.2),
+        });
+      }
     }
     addTube(pIn, pOut, colorHex, radius * (nGlass > 1.6 ? 0.9 : 0.85));
     addTube(pOut, pEnd, colorHex, radius);
+    if (pOut.distanceTo(pEnd) > 5.0) {
+      rayBatch.addArrowCone(pOut, pEnd, colorHex, {
+        t: 0.72,
+        radius: Math.max(0.11, radius * 2.5),
+        length: Math.max(0.36, radius * 7.0),
+      });
+    }
     return tr.exitRay;
   };
 
@@ -424,12 +628,16 @@ export function createThickLens3DRig(): ThickLens3DRig {
     glassMat.ior = tint.ior;
     glassMat.thickness = spec.centerThicknessCm;
 
-    const specSig = `${spec.R1}_${spec.R2}_${spec.centerThicknessCm}_${spec.effectiveApertureRadiusCm}`;
+    const quantizeMeshCm = (v: number) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : v);
+    const specSig = `${quantizeMeshCm(spec.R1)}_${quantizeMeshCm(spec.R2)}_${quantizeMeshCm(spec.centerThicknessCm)}_${quantizeMeshCm(spec.effectiveApertureRadiusCm)}`;
     if (specSig !== lastSpecSignature) {
       lensMesh.geometry.dispose();
       lensMesh.geometry = buildExactThickLensGeometry(spec);
+      lensRimMesh.geometry.dispose();
+      lensRimMesh.geometry = buildThickLensRimGeometry(spec);
       lastSpecSignature = specSig;
     }
+    lensRimMat.color.setHex(tint.atten);
 
     const parax = solveThickLensParaxial(spec, WAVELENGTH_D_UM);
     const xF = parax.globalBackFocusXCm;
@@ -438,6 +646,23 @@ export function createThickLens3DRig(): ThickLens3DRig {
     (focusBead.material as MeshBasicMaterial).color.setHex(
       state.aberrationPreset === 'chromatic' ? 0xfacc15 : 0x38bdf8,
     );
+
+    // Keep translucent focal-plane probe disc hidden so it never draws a distracting blue oval behind the foci
+    focalPlaneDisc.visible = false;
+    lblParaxF.visible = state.aberrationPreset === 'spherical' || state.aberrationPreset === 'coma';
+    lblParaxF.position.set(xF, 3.8, 0);
+    lblMargF.visible = false;
+    lblChromatic.visible = state.aberrationPreset === 'chromatic';
+    lblChromatic.position.set(xF, 4.0, 0);
+    lblAstig.visible = state.aberrationPreset === 'astigmatism';
+    lblAstig.position.set(xF, 4.9, 0);
+    lblFieldCurv.visible = state.aberrationPreset === 'field-curvature';
+    lblFieldCurv.position.set(xF, 5.4, 0);
+    lblStop.visible = state.aberrationPreset === 'distortion';
+    if (state.aberrationPreset === 'distortion') {
+      const stopX = distortionStopXCm(spec, state.stopSide, parax.effectiveFocalLengthCm);
+      lblStop.position.set(stopX, 5.7, 0);
+    }
 
     // Dynamically extend ray termination & optical axis for long-focal materials (e.g. WATER_20C at R=24 -> xF≈36.4 cm)
     const endX = Math.min(54, Math.max(34, xF + 7));
@@ -469,12 +694,14 @@ export function createThickLens3DRig(): ThickLens3DRig {
       }
       if (marg) {
         addMarkerDot(marg.xFocus, 0, 0, 0.22, 0xf97316);
+        lblMargF.visible = true;
+        lblMargF.position.set(marg.xFocus, -3.7, 0);
       }
     } else if (state.aberrationPreset === 'chromatic') {
       const bands: Array<{ wl: number; hex: number }> = [
         { wl: WAVELENGTH_F_UM, hex: 0x38bdf8 }, // Blue F line
         { wl: WAVELENGTH_D_UM, hex: 0xfacc15 }, // Yellow d line
-        { wl: WAVELENGTH_C_UM, hex: 0xf43f5e }, // Red C line
+        { wl: WAVELENGTH_C_UM, hex: 0xff5c77 }, // Red C line (lifted luminance for classroom legibility)
       ];
       const hMax = chromaticMaxRayHeightCm(spec);
       const heights = [-hMax, -0.68 * hMax, -0.36 * hMax, 0.36 * hMax, 0.68 * hMax, hMax].map((v) =>
@@ -504,10 +731,10 @@ export function createThickLens3DRig(): ThickLens3DRig {
       const pF = solveThickLensParaxial(spec, WAVELENGTH_F_UM);
       const pC = solveThickLensParaxial(spec, WAVELENGTH_C_UM);
       addMarkerDot(pF.globalBackFocusXCm, 0, 0, 0.1, 0x38bdf8);
-      addMarkerDot(pC.globalBackFocusXCm, 0, 0, 0.1, 0xf43f5e);
+      addMarkerDot(pC.globalBackFocusXCm, 0, 0, 0.1, 0xff5c77);
       addTube(new Vector3(pF.globalBackFocusXCm, -0.58, 0), new Vector3(pF.globalBackFocusXCm, 0.58, 0), 0x38bdf8, 0.026);
       addTube(new Vector3(xF, -0.44, 0), new Vector3(xF, 0.44, 0), 0xfacc15, 0.024);
-      addTube(new Vector3(pC.globalBackFocusXCm, -0.58, 0), new Vector3(pC.globalBackFocusXCm, 0.58, 0), 0xf43f5e, 0.026);
+      addTube(new Vector3(pC.globalBackFocusXCm, -0.58, 0), new Vector3(pC.globalBackFocusXCm, 0.58, 0), 0xff5c77, 0.026);
     } else if (state.aberrationPreset === 'coma') {
       const angleDeg = 12;
       const angle = (angleDeg * Math.PI) / 180;
@@ -735,6 +962,15 @@ export function createThickLens3DRig(): ThickLens3DRig {
     markerMatCache.clear();
     lensMesh.geometry.dispose();
     glassMat.dispose();
+    lensRimMesh.geometry.dispose();
+    lensRimMat.dispose();
+    focalPlaneDisc.geometry.dispose();
+    (focalPlaneDisc.material as MeshBasicMaterial).dispose();
+    for (const child of thickLabelsGroup.children) {
+      const spriteMat = (child as { material?: { map?: { dispose: () => void }; dispose?: () => void } }).material;
+      spriteMat?.map?.dispose();
+      spriteMat?.dispose?.();
+    }
     axis.dispose();
     focusBead.geometry.dispose();
     (focusBead.material as MeshBasicMaterial).dispose();

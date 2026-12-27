@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   WMM2025_DEFAULT,
   computeWmmDipoleState,
@@ -46,7 +46,11 @@ export function MagneticFieldLesson() {
     readUrlEnum(urlParams, 'scene', SCENE_IDS, 'bar'),
   );
   const [translucent, setTranslucent] = useState(() => readUrlBoolean(urlParams, 'xray', false));
-  const [section2d, setSection2d] = useState(() => readUrlBoolean(urlParams, 'section2d', false));
+  const [section2d, setSection2d] = useState(
+    () =>
+      readUrlEnum(urlParams, 'scene', SCENE_IDS, 'bar') !== 'earth' &&
+      readUrlBoolean(urlParams, 'section2d', false),
+  );
   const [showCompass, setShowCompass] = useState(() => readUrlBoolean(urlParams, 'compass', false));
   const [compassMode, setCompassMode] = useState<'3d' | 'horizontal'>('horizontal');
   const [showFieldLines, setShowFieldLines] = useState(() => readUrlBoolean(urlParams, 'lines', false));
@@ -64,6 +68,15 @@ export function MagneticFieldLesson() {
   const [recordingActive, setRecordingActive] = useState(false);
   const [recordingProgress, setRecordingProgress] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   // Single-source offline NOAA/BGS WMM2025 12th-degree model (zero network requests, zero 1st/12th-order drift)
   const today = useMemo(() => new Date(), []);
@@ -107,6 +120,10 @@ export function MagneticFieldLesson() {
   };
 
   const switchScene = (next: MagneticSceneId) => {
+    if (recordingActive) {
+      setRecordingActive(false);
+    }
+    setCameraCommand(null);
     setSceneId(next);
     if (next === 'earth') {
       setSection2d(false);
@@ -114,7 +131,8 @@ export function MagneticFieldLesson() {
   };
 
   const reset = () => {
-    // Only restore camera position, orientation, and zoom; preserve field lines, pulses, translucency, compass, labels, and playback state.
+    // Restore camera position, orientation, and zoom, and exit 2D section view if active.
+    setSection2d(false);
     issueCameraCommand('reset');
   };
 
@@ -150,9 +168,14 @@ export function MagneticFieldLesson() {
         showEarthLabels: presetBoolean,
         playing: presetBoolean,
       });
-      if (typeof patch.scene === 'string') switchScene(patch.scene as MagneticSceneId);
+      const effectiveScene = typeof patch.scene === 'string' ? (patch.scene as MagneticSceneId) : sceneId;
+      if (typeof patch.scene === 'string') switchScene(effectiveScene);
       if (typeof patch.translucent === 'boolean') setTranslucent(patch.translucent);
-      if (typeof patch.section2d === 'boolean') setSection2d(patch.section2d);
+      if (effectiveScene === 'earth') {
+        setSection2d(false);
+      } else if (typeof patch.section2d === 'boolean') {
+        setSection2d(patch.section2d);
+      }
       if (typeof patch.showCompass === 'boolean') setShowCompass(patch.showCompass);
       if (typeof patch.showEarthLabels === 'boolean') setShowEarthLabels(patch.showEarthLabels);
       if (typeof patch.playing === 'boolean') setPlaying(patch.playing);
@@ -214,8 +237,14 @@ export function MagneticFieldLesson() {
               onRecordingFinished={(res) => {
                 setRecordingActive(false);
                 setRecordingProgress(0);
+                if (toastTimerRef.current !== null) {
+                  window.clearTimeout(toastTimerRef.current);
+                }
                 setToastMessage(res.message);
-                setTimeout(() => setToastMessage(null), 4200);
+                toastTimerRef.current = window.setTimeout(() => {
+                  toastTimerRef.current = null;
+                  setToastMessage(null);
+                }, 4200);
               }}
               onQualityTierChange={setActiveTier}
               onRenderStatusChange={setRenderStatus}
@@ -317,7 +346,9 @@ export function MagneticFieldLesson() {
               <button
                 key={id}
                 type="button"
+                disabled={recordingActive}
                 className={sceneId === id ? 'primary-action' : 'secondary-action'}
+                style={recordingActive ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
                 onClick={() => switchScene(id)}
               >
                 {SCENE_LABELS[id]}

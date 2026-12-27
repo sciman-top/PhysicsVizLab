@@ -6,19 +6,23 @@
  */
 
 import {
-  AdditiveBlending,
   BufferGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
   Mesh,
   MeshBasicMaterial,
-  Plane,
+  type ShaderMaterial,
   SphereGeometry,
   Vector2,
   Vector3,
 } from 'three';
-import { BENCH_MIN_X_CM, ONE_OCCLUDER_SPEC, SCREEN_SIZE_CM } from '../../domain/optics/presets';
+import {
+  BENCH_MIN_X_CM,
+  DEFAULT_LENS_RADIUS_CM,
+  ONE_OCCLUDER_SPEC,
+  SCREEN_SIZE_CM,
+} from '../../domain/optics/presets';
 import {
   buildEnvelopeSegmentsForRays,
   computeExtendedDiskPassingPolygons,
@@ -27,15 +31,16 @@ import {
 import type { OcclusionClippedRay } from '../../domain/optics/principalRayOcclusion';
 import type { PointSourceFanRay3D, PrincipalRay3D } from '../../domain/optics/thinLens3d';
 import { createRayBatchBuilder, HALF_CARD_HEIGHT_CM } from './sharedOpticsPrimitives';
+import { createVolumetricBeamMaterial } from './opticsVisualPolish';
 
 /** Top surface of the opaque chrome optical bench rail (y = -9.95 cm): rays & cones must never penetrate below it. */
 const BENCH_TOP_CLIP_Y = -9.95;
-const BENCH_TOP_CLIP_PLANES = [new Plane(new Vector3(0, 1, 0), -BENCH_TOP_CLIP_Y)];
 
 const RAY_COLORS: Record<PrincipalRay3D['kind'], number> = {
   parallel: 0xffe600,
   center: 0x00e5ff,
-  focal: 0xff4d8d,
+  focal: 0xff6ba8,
+  edge: 0x34d399,
 };
 
 export interface BenchRaysController {
@@ -46,6 +51,9 @@ export interface BenchRaysController {
     visible: boolean,
     screenOffsetYCm?: number,
     reverseRays?: boolean,
+    lensOffsetYCm?: number,
+    lensRadiusCm?: number,
+    animProgress?: number,
   ) => void;
   updatePointSourceRays: (params: {
     rays: readonly PointSourceFanRay3D[];
@@ -60,6 +68,7 @@ export interface BenchRaysController {
     occluderOffsetYCm: number;
     visible: boolean;
     reverseRays?: boolean;
+    animProgress?: number;
   }) => void;
   updateExtendedDiskBoundaryRays: (params: {
     objectDistanceCm: number;
@@ -139,8 +148,33 @@ export function createBenchRaysController(
   blindZoneGroup: Group,
 ): BenchRaysController {
   const raysBatch = createRayBatchBuilder(raysGroup);
-  const coneBatch = createRayBatchBuilder(coneGroup);
   const blindZoneBatch = createRayBatchBuilder(blindZoneGroup);
+  const beamMatCache = new Map<string, ShaderMaterial>();
+
+  const getCachedBeamMat = (hex: number, opacity: number, fresnelPow: number): ShaderMaterial => {
+    const key = `${hex}_${Math.round(opacity * 1000)}_${Math.round(fresnelPow * 100)}`;
+    let mat = beamMatCache.get(key);
+    if (!mat) {
+      mat = createVolumetricBeamMaterial(hex, opacity, {
+        fresnelPow,
+        benchTopClipY: BENCH_TOP_CLIP_Y,
+      });
+      beamMatCache.set(key, mat);
+    }
+    return mat;
+  };
+
+  const clearConeGroup = () => {
+    for (const child of coneGroup.children) {
+      child.traverse((node) => {
+        const mesh = node as Mesh;
+        if (mesh.geometry) {
+          mesh.geometry.dispose();
+        }
+      });
+    }
+    coneGroup.clear();
+  };
 
   const addRayTube = (a: Vector3, b: Vector3, colorHex: number, radius = 0.135) =>
     raysBatch.addTube(a, b, colorHex, radius);
@@ -166,21 +200,73 @@ export function createBenchRaysController(
     visible: boolean,
     screenOffsetYCm = 0,
     reverseRays = false,
+    lensOffsetYCm = 0,
+    lensRadiusCm = DEFAULT_LENS_RADIUS_CM,
+    animProgress = 1,
   ) => {
     raysBatch.clear();
     raysGroup.visible = visible;
     if (!visible) return;
 
-    const STAGGER_T_IN: Record<'parallel' | 'center' | 'focal', number> = {
+    const p = Math.max(0, Math.min(1, animProgress));
+    const isAnim = p < 0.999;
+    // Smooth optical-path easing across incident -> refracted -> virtual extension (no abrupt kink at p = 0.42)
+    const smoothstep = (e0: number, e1: number, x: number) => {
+      const t = Math.max(0, Math.min(1, (x - e0) / Math.max(1e-5, e1 - e0)));
+      return t * t * (3 - 2 * t);
+    };
+    const pIn = isAnim ? smoothstep(0.0, 0.44, p) : 1;
+    const pOut = isAnim ? smoothstep(0.40, 0.88, p) : 1;
+    const pExt = isAnim ? smoothstep(0.68, 1.0, p) : 1;
+    const arrowScaleForLen = (len: number) => smoothstep(0.65, 2.35, len);
+
+    const STAGGER_T_IN: Record<PrincipalRay3D['kind'], number> = {
       parallel: 0.36,
       center: 0.50,
       focal: 0.64,
+      edge: 0.44,
     };
-    const STAGGER_T_OUT: Record<'parallel' | 'center' | 'focal', number> = {
+    const STAGGER_T_OUT: Record<PrincipalRay3D['kind'], number> = {
       parallel: 0.34,
       center: 0.48,
       focal: 0.62,
+      edge: 0.42,
     };
+
+    const clipByX = (start: Vector3, end: Vector3, targetX: number): Vector3 => {
+      const span = end.x - start.x;
+      if (Math.abs(span) < 1e-6) return end;
+      if (span > 0 && targetX < end.x) {
+        const t = Math.max(0, Math.min(1, (targetX - start.x) / span));
+        return start.clone().lerp(end, t);
+      }
+      if (span < 0 && targetX > end.x) {
+        const t = Math.max(0, Math.min(1, (targetX - start.x) / span));
+        return start.clone().lerp(end, t);
+      }
+      return end;
+    };
+
+    // Synchronize refracted X-coordinate progression across all rays so they meet at the conjugate image point simultaneously
+    let maxOutX = 0;
+    let minExtX = 0;
+    if (isAnim) {
+      for (const ray of rays) {
+        if (ray.refracted) {
+          maxOutX = Math.max(maxOutX, Math.min(screenXCm, ray.refracted[1].x));
+        }
+        if (ray.virtualExtension) {
+          minExtX = Math.min(minExtX, ray.virtualExtension[1].x);
+        }
+      }
+    }
+    const curMaxOutX = pOut * maxOutX;
+    const curMinExtX = pExt * minExtX;
+
+    let maxVirtualY = lensOffsetYCm + lensRadiusCm;
+    let minVirtualY = lensOffsetYCm - lensRadiusCm;
+    let hasTopVirtual = false;
+    let hasBottomVirtual = false;
 
     for (const ray of rays) {
       const hex = RAY_COLORS[ray.kind];
@@ -190,12 +276,18 @@ export function createBenchRaysController(
       const pHit = new Vector3(ray.incident[1].x, ray.incident[1].y, ray.incident[1].z);
 
       if (ray.refracted === null) {
-        // An occluder absorbed this ray at or before the lens plane: only the incident segment exists.
-        addRayTube(p0, pHit, hex, 0.11);
-        if (reverseRays) {
-          raysBatch.addArrowCone(pHit, p0, hex, { t: 1 - tIn, radius: 0.40, length: 1.12 });
-        } else {
-          raysBatch.addArrowCone(p0, pHit, hex, { t: tIn, radius: 0.40, length: 1.12 });
+        const pStop = isAnim ? p0.clone().lerp(pHit, pIn) : pHit;
+        const segLen = p0.distanceTo(pStop);
+        if (segLen > 0.05) {
+          addRayTube(p0, pStop, hex, 0.11);
+          const aScale = arrowScaleForLen(segLen);
+          if (aScale > 0.05) {
+            if (reverseRays) {
+              raysBatch.addArrowCone(pStop, p0, hex, { t: 1 - tIn, radius: 0.40 * aScale, length: 1.12 * aScale });
+            } else {
+              raysBatch.addArrowCone(p0, pStop, hex, { t: tIn, radius: 0.40 * aScale, length: 1.12 * aScale });
+            }
+          }
         }
         continue;
       }
@@ -211,26 +303,93 @@ export function createBenchRaysController(
         }
       }
       pEnd = clipEndAboveBench(pHit, pEnd);
+      if (isAnim) {
+        pEnd = clipByX(pHit, pEnd, curMaxOutX);
+      }
 
-      addRayTube(p0, pHit, hex, 0.11);
-      addRayTube(pHit, pEnd, hex, 0.11);
-      if (reverseRays) {
-        raysBatch.addArrowCone(pEnd, pHit, hex, { t: 1 - tOut, radius: 0.40, length: 1.12 });
-        raysBatch.addArrowCone(pHit, p0, hex, { t: 1 - tIn, radius: 0.40, length: 1.12 });
+      if (ray.isVirtualApertureRay) {
+        // Virtual construction ray on extended lens plane: draw both forward legs dashed WITH directional arrows
+        // (backward virtual extensions remain plain dashed lines without arrows).
+        const pHitClipped = clipEndAboveBench(p0, pHit);
+        const pHitDraw = isAnim ? p0.clone().lerp(pHitClipped, pIn) : pHitClipped;
+        if (p0.distanceTo(pHitDraw) > 0.05) {
+          addDashedLine(p0, pHitDraw, hex);
+          if (p0.distanceTo(pHitDraw) > 1.2) {
+            if (reverseRays) {
+              raysBatch.addArrowCone(pHitDraw, p0, hex, { t: 1 - tIn, radius: 0.40, length: 1.12 });
+            } else {
+              raysBatch.addArrowCone(p0, pHitDraw, hex, { t: tIn, radius: 0.40, length: 1.12 });
+            }
+          }
+        }
+        if (pOut > 0 && pHit.y >= BENCH_TOP_CLIP_Y && pHit.distanceTo(pEnd) > 0.05) {
+          addDashedLine(pHit, pEnd, hex);
+          if (pHit.distanceTo(pEnd) > 1.2) {
+            if (reverseRays) {
+              raysBatch.addArrowCone(pEnd, pHit, hex, { t: 1 - tOut, radius: 0.40, length: 1.12 });
+            } else {
+              raysBatch.addArrowCone(pHit, pEnd, hex, { t: tOut, radius: 0.40, length: 1.12 });
+            }
+          }
+        }
+        if (pHit.y > lensOffsetYCm + lensRadiusCm) {
+          hasTopVirtual = true;
+          maxVirtualY = Math.max(maxVirtualY, pHit.y);
+        } else if (pHit.y < lensOffsetYCm - lensRadiusCm) {
+          hasBottomVirtual = true;
+          minVirtualY = Math.min(minVirtualY, pHit.y);
+        }
       } else {
-        raysBatch.addArrowCone(p0, pHit, hex, { t: tIn, radius: 0.40, length: 1.12 });
-        raysBatch.addArrowCone(pHit, pEnd, hex, { t: tOut, radius: 0.40, length: 1.12 });
+        const pHitDraw = isAnim ? p0.clone().lerp(pHit, pIn) : pHit;
+        if (p0.distanceTo(pHitDraw) > 0.05) {
+          addRayTube(p0, pHitDraw, hex, 0.11);
+          if (p0.distanceTo(pHitDraw) > 1.2) {
+            if (reverseRays) {
+              raysBatch.addArrowCone(pHitDraw, p0, hex, { t: 1 - tIn, radius: 0.40, length: 1.12 });
+            } else {
+              raysBatch.addArrowCone(p0, pHitDraw, hex, { t: tIn, radius: 0.40, length: 1.12 });
+            }
+          }
+        }
+        if (pOut > 0 && pHit.distanceTo(pEnd) > 0.05) {
+          addRayTube(pHit, pEnd, hex, 0.11);
+          if (pHit.distanceTo(pEnd) > 1.2) {
+            if (reverseRays) {
+              raysBatch.addArrowCone(pEnd, pHit, hex, { t: 1 - tOut, radius: 0.40, length: 1.12 });
+            } else {
+              raysBatch.addArrowCone(pHit, pEnd, hex, { t: tOut, radius: 0.40, length: 1.12 });
+            }
+          }
+        }
       }
 
-      if (ray.virtualExtension) {
+      if (ray.virtualExtension && pExt > 0) {
         const v0 = new Vector3(ray.virtualExtension[0].x, ray.virtualExtension[0].y, 0);
-        const v1 = clipEndAboveBench(v0, new Vector3(ray.virtualExtension[1].x, ray.virtualExtension[1].y, 0));
-        addDashedLine(v0, v1, hex);
+        let v1 = clipEndAboveBench(v0, new Vector3(ray.virtualExtension[1].x, ray.virtualExtension[1].y, 0));
+        if (isAnim) v1 = clipByX(v0, v1, curMinExtX);
+        if (v0.distanceTo(v1) > 0.05) {
+          addDashedLine(v0, v1, hex);
+        }
       }
-      if (ray.focalGuideExtension) {
+      if (ray.focalGuideExtension && (!isAnim || pIn > 0.1)) {
         const g0 = new Vector3(ray.focalGuideExtension[0].x, ray.focalGuideExtension[0].y, 0);
         const g1 = clipEndAboveBench(g0, new Vector3(ray.focalGuideExtension[1].x, ray.focalGuideExtension[1].y, 0));
         addDashedLine(g0, g1, hex);
+      }
+    }
+
+    // Draw dashed virtual convex-lens extension along x = 0 whenever a construction ray hits outside the rim
+    const VIRTUAL_LENS_EXT_HEX = 0x93c5fd;
+    if (hasTopVirtual) {
+      const topStart = new Vector3(0, lensOffsetYCm + lensRadiusCm, 0);
+      const topEnd = new Vector3(0, maxVirtualY + 0.8, 0);
+      addDashedLine(topStart, topEnd, VIRTUAL_LENS_EXT_HEX);
+    }
+    if (hasBottomVirtual) {
+      const botStart = new Vector3(0, lensOffsetYCm - lensRadiusCm, 0);
+      const botEnd = new Vector3(0, Math.max(BENCH_TOP_CLIP_Y, minVirtualY - 0.8), 0);
+      if (botEnd.y < botStart.y - 0.1) {
+        addDashedLine(botStart, botEnd, VIRTUAL_LENS_EXT_HEX);
       }
     }
   };
@@ -248,6 +407,7 @@ export function createBenchRaysController(
     occluderOffsetYCm: number;
     visible: boolean;
     reverseRays?: boolean;
+    animProgress?: number;
   }) => {
     raysBatch.clear();
     raysGroup.visible = params.visible;
@@ -265,7 +425,13 @@ export function createBenchRaysController(
       occluderXCm,
       occluderOffsetYCm,
       reverseRays = false,
+      animProgress = 1,
     } = params;
+
+    const p = Math.max(0, Math.min(1, animProgress));
+    const isAnim = p < 0.999;
+    const pIn = isAnim ? Math.min(1, p / 0.45) : 1;
+    const pOut = isAnim ? Math.max(0, Math.min(1, (p - 0.45) / 0.55)) : 1;
 
     const hitsOcc = (yAtOcc: number) => {
       if (occluderMode === 1) {
@@ -298,13 +464,16 @@ export function createBenchRaysController(
         const tOcc = (occluderXCm - p0.x) / Math.max(1e-5, pHit.x - p0.x);
         const yAtOcc = p0.y + tOcc * (pHit.y - p0.y);
         if (hitsOcc(yAtOcc)) {
-          const pStop = new Vector3(occluderXCm, yAtOcc, 0);
-          addRayTube(p0, pStop, hex, 0.125);
-          if (p0.distanceTo(pStop) > 2.2) {
-            if (reverseRays) {
-              raysBatch.addArrowCone(pStop, p0, hex, { t: 0.48, radius: 0.34, length: 0.90 });
-            } else {
-              raysBatch.addArrowCone(p0, pStop, hex, { t: 0.52, radius: 0.30, length: 0.84 });
+          const pStopFull = new Vector3(occluderXCm, yAtOcc, 0);
+          const pStop = isAnim ? p0.clone().lerp(pStopFull, pIn) : pStopFull;
+          if (p0.distanceTo(pStop) > 0.05) {
+            addRayTube(p0, pStop, hex, 0.125);
+            if (p0.distanceTo(pStop) > 1.4) {
+              if (reverseRays) {
+                raysBatch.addArrowCone(pStop, p0, hex, { t: 0.48, radius: 0.34, length: 0.90 });
+              } else {
+                raysBatch.addArrowCone(p0, pStop, hex, { t: 0.52, radius: 0.30, length: 0.84 });
+              }
             }
           }
           continue;
@@ -312,12 +481,15 @@ export function createBenchRaysController(
       }
 
       passingCount++;
-      addRayTube(p0, pHit, hex, 0.125);
-      if (p0.distanceTo(pHit) > 2.2) {
-        if (reverseRays) {
-          raysBatch.addArrowCone(pHit, p0, hex, { t: 0.48, radius: 0.34, length: 0.90 });
-        } else {
-          raysBatch.addArrowCone(p0, pHit, hex, { t: 0.52, radius: 0.30, length: 0.84 });
+      const pHitDraw = isAnim ? p0.clone().lerp(pHit, pIn) : pHit;
+      if (p0.distanceTo(pHitDraw) > 0.05) {
+        addRayTube(p0, pHitDraw, hex, 0.125);
+        if (p0.distanceTo(pHitDraw) > 1.4) {
+          if (reverseRays) {
+            raysBatch.addArrowCone(pHitDraw, p0, hex, { t: 0.48, radius: 0.34, length: 0.90 });
+          } else {
+            raysBatch.addArrowCone(p0, pHitDraw, hex, { t: 0.52, radius: 0.30, length: 0.84 });
+          }
         }
       }
 
@@ -345,12 +517,17 @@ export function createBenchRaysController(
         }
       }
 
-      addRayTube(pHit, pEnd, hex, 0.125);
-      if (pHit.distanceTo(pEnd) > 2.5) {
-        if (reverseRays) {
-          raysBatch.addArrowCone(pEnd, pHit, hex, { t: 0.55, radius: 0.34, length: 0.90 });
-        } else {
-          raysBatch.addArrowCone(pHit, pEnd, hex, { t: 0.45, radius: 0.30, length: 0.84 });
+      if (pOut > 0) {
+        const pEndDraw = isAnim ? pHit.clone().lerp(pEnd, pOut) : pEnd;
+        if (pHit.distanceTo(pEndDraw) > 0.05) {
+          addRayTube(pHit, pEndDraw, hex, 0.125);
+          if (pHit.distanceTo(pEndDraw) > 1.6) {
+            if (reverseRays) {
+              raysBatch.addArrowCone(pEndDraw, pHit, hex, { t: 0.55, radius: 0.34, length: 0.90 });
+            } else {
+              raysBatch.addArrowCone(pHit, pEndDraw, hex, { t: 0.45, radius: 0.30, length: 0.84 });
+            }
+          }
         }
       }
 
@@ -493,7 +670,7 @@ export function createBenchRaysController(
           endX = occluderXCm;
         }
       }
-      const pEnd = new Vector3(endX, Math.max(-10.25, yL + mOut * endX), 0);
+      const pEnd = clipEndAboveBench(pHit, new Vector3(endX, yL + mOut * endX, 0));
       addRayTube(pHit, pEnd, hex, 0.12);
       if (pHit.distanceTo(pEnd) > 2.5) {
         raysBatch.addArrowCone(reverseRays ? pEnd : pHit, reverseRays ? pHit : pEnd, hex, {
@@ -683,11 +860,18 @@ export function createBenchRaysController(
       const pLens = new Vector3(0, yIn, 0);
 
       if (occluderMode !== 0 && occluderXCm < -0.01 && occluderXCm > xStart + 0.01 && hitsOcc(yIn)) {
-        addRayTube(p0, new Vector3(occluderXCm, yIn, 0), rayHex, 0.06);
+        const pStop = new Vector3(occluderXCm, yIn, 0);
+        addRayTube(p0, pStop, rayHex, 0.06);
+        if (p0.distanceTo(pStop) > 2.2) {
+          raysBatch.addArrowCone(p0, pStop, rayHex, { t: 0.65, radius: 0.28, length: 0.80 });
+        }
         return;
       }
 
       addRayTube(p0, pLens, rayHex, 0.062);
+      if (p0.distanceTo(pLens) > 2.2) {
+        raysBatch.addArrowCone(p0, pLens, rayHex, { t: 0.65, radius: 0.28, length: 0.80 });
+      }
 
       if (occluderMode !== 0 && Math.abs(occluderXCm) <= 0.01 && hitsOcc(yIn)) {
         return;
@@ -699,12 +883,20 @@ export function createBenchRaysController(
       if (occluderMode !== 0 && occluderXCm > 0.01 && occluderXCm < screenFrontX - 0.01) {
         const yAtOcc = yIn + slopeOut * occluderXCm;
         if (hitsOcc(yAtOcc)) {
-          addRayTube(pLens, clipEndAboveBench(pLens, new Vector3(occluderXCm, yAtOcc, 0)), rayHex, 0.062);
+          const pOccEnd = clipEndAboveBench(pLens, new Vector3(occluderXCm, yAtOcc, 0));
+          addRayTube(pLens, pOccEnd, rayHex, 0.062);
+          if (pLens.distanceTo(pOccEnd) > 2.5) {
+            raysBatch.addArrowCone(pLens, pOccEnd, rayHex, { t: 0.48, radius: 0.28, length: 0.80 });
+          }
           return;
         }
       }
 
-      addRayTube(pLens, clipEndAboveBench(pLens, new Vector3(screenFrontX, yAtScreen, 0)), rayHex, 0.062);
+      const pOutEnd = clipEndAboveBench(pLens, new Vector3(screenFrontX, yAtScreen, 0));
+      addRayTube(pLens, pOutEnd, rayHex, 0.062);
+      if (pLens.distanceTo(pOutEnd) > 2.5) {
+        raysBatch.addArrowCone(pLens, pOutEnd, rayHex, { t: 0.48, radius: 0.28, length: 0.80 });
+      }
     };
 
     for (const dy of offsets) {
@@ -717,6 +909,11 @@ export function createBenchRaysController(
     }
   };
 
+  /**
+   * Builds a genuine 3D volumetric beam slab (depth +/-0.30 cm along Z with smooth computed normals
+   * and Fresnel roll-off) so occluded optical beams stay tangible from oblique camera angles instead
+   * of collapsing into edge-on 2D paper ribbons.
+   */
   const addPlanarBeamQuad = (
     xA: number,
     yATop: number,
@@ -728,25 +925,29 @@ export function createBenchRaysController(
     opacity: number,
     zOff = 0,
   ) => {
+    const hz = 0.30;
+    const zF = zOff + hz;
+    const zB = zOff - hz;
     const positions = new Float32Array([
-      xA, yABot, zOff,
-      xA, yATop, zOff,
-      xB, yBTop, zOff,
-      xB, yBBot, zOff,
+      // Front face (+Z)
+      xA, yABot, zF,  xA, yATop, zF,  xB, yBTop, zF,  xB, yBBot, zF,
+      // Back face (-Z)
+      xA, yABot, zB,  xB, yBBot, zB,  xB, yBTop, zB,  xA, yATop, zB,
+      // Top face
+      xA, yATop, zF,  xA, yATop, zB,  xB, yBTop, zB,  xB, yBTop, zF,
+      // Bottom face
+      xA, yABot, zB,  xA, yABot, zF,  xB, yBBot, zF,  xB, yBBot, zB,
     ]);
     const geo = new BufferGeometry();
     geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    geo.setIndex([0, 1, 2, 0, 2, 3]);
-    const mat = new MeshBasicMaterial({
-      color: hex,
-      transparent: true,
-      opacity,
-      depthWrite: false,
-      side: DoubleSide,
-      blending: AdditiveBlending,
-      toneMapped: false,
-      clippingPlanes: BENCH_TOP_CLIP_PLANES,
-    });
+    geo.setIndex([
+      0, 1, 2, 0, 2, 3,
+      4, 5, 6, 4, 6, 7,
+      8, 9, 10, 8, 10, 11,
+      12, 13, 14, 12, 14, 15,
+    ]);
+    geo.computeVertexNormals();
+    const mat = getCachedBeamMat(hex, opacity * 0.72, 1.25);
     coneGroup.add(new Mesh(geo, mat));
   };
 
@@ -792,7 +993,7 @@ export function createBenchRaysController(
     occluderXCm = 0,
     occluderOffsetYCm = 0,
   ) => {
-    coneBatch.clear();
+    clearConeGroup();
     coneGroup.visible = visible;
     if (!visible) return;
 
@@ -910,16 +1111,8 @@ export function createBenchRaysController(
       const geo = new BufferGeometry();
       geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
       geo.setIndex(indices);
-      const mat = new MeshBasicMaterial({
-        color: 0xfff3d6,
-        transparent: true,
-        opacity,
-        depthWrite: false,
-        side: DoubleSide,
-        blending: AdditiveBlending,
-        toneMapped: false,
-        clippingPlanes: BENCH_TOP_CLIP_PLANES,
-      });
+      geo.computeVertexNormals();
+      const mat = getCachedBeamMat(0xfff3d6, opacity * 1.15, 1.5);
       coneGroup.add(new Mesh(geo, mat));
     };
 
@@ -948,7 +1141,7 @@ export function createBenchRaysController(
     occluderOffsetYCm = 0,
     sourceRadiusCm = 0,
   ) => {
-    coneBatch.clear();
+    clearConeGroup();
     coneGroup.visible = visible;
     if (!visible) return;
 
@@ -984,16 +1177,8 @@ export function createBenchRaysController(
       const geo = new BufferGeometry();
       geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
       geo.setIndex(indices);
-      const mat = new MeshBasicMaterial({
-        color: 0xfff3d6,
-        transparent: true,
-        opacity,
-        depthWrite: false,
-        side: DoubleSide,
-        blending: AdditiveBlending,
-        toneMapped: false,
-        clippingPlanes: BENCH_TOP_CLIP_PLANES,
-      });
+      geo.computeVertexNormals();
+      const mat = getCachedBeamMat(0xfff3d6, opacity * 1.15, 1.5);
       coneGroup.add(new Mesh(geo, mat));
     };
 
@@ -1520,7 +1705,9 @@ export function createBenchRaysController(
 
   const dispose = () => {
     raysBatch.dispose();
-    coneBatch.dispose();
+    clearConeGroup();
+    beamMatCache.forEach((m) => m.dispose());
+    beamMatCache.clear();
     blindZoneBatch.dispose();
   };
 

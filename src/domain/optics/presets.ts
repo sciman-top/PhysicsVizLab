@@ -8,6 +8,8 @@
 
 export const BENCH_MIN_X_CM = -50;
 export const BENCH_MAX_X_CM = 55;
+/** Maximum |v| distance (cm) within which Mode A renders the 3D spatial image indicator. */
+export const SPATIAL_IMAGE_MAX_DIST_CM = 65;
 export const SCREEN_SIZE_CM = 16;
 export const SCREEN_HALF_SIZE_CM = SCREEN_SIZE_CM / 2;
 
@@ -16,7 +18,7 @@ export const MIN_FOCAL_LENGTH_CM = 1.4;
 export const MAX_FOCAL_LENGTH_CM = 25;
 /**
  * Mode A optical-bench focal-length domain (slider grid). scene.json `inputs.focalLengthCm` declares the
- * wider cross-mode 1.5–20 cm range because the Mode B eyeball experience uses f <= 2.2 cm.
+ * wider cross-mode 1.4–25 cm range because the Mode B eyeball experience uses f <= 2.2 cm.
  */
 export const BENCH_FOCAL_MIN_CM = 5;
 export const BENCH_FOCAL_MAX_CM = 20;
@@ -37,8 +39,6 @@ export const MAX_SCREEN_DISTANCE_CM = 55.0;
 export const CANDLE_DEFAULT_WAX_HEIGHT_CM = 5.0;
 export const CANDLE_FLAME_HEIGHT_CM = 3.2;
 export const CANDLE_FLAME_MAX_RADIUS_CM = 0.58;
-/** Default "above-axis" base height: wax top sits right on the optical axis (y = 0), flame spans [0, 3.2] cm (< 4.0 cm lens radius). */
-export const CANDLE_ABOVE_AXIS_BASE_Y_CM = -CANDLE_DEFAULT_WAX_HEIGHT_CM;
 /** "center-axis" (三心共轴) base height: flame center sits on the optical axis (y = 0), flame spans [-1.6, +1.6] cm. */
 export const CANDLE_CENTER_AXIS_BASE_Y_CM = -(CANDLE_DEFAULT_WAX_HEIGHT_CM + CANDLE_FLAME_HEIGHT_CM * 0.5);
 
@@ -107,8 +107,9 @@ export const F_LED_CHIPS: readonly LedChipCoord[] = [
  * Shared strictly by CPU `isPointOccluded` (`apertureIntegration.ts`), GPU `isOccluded` (`screenApertureShader.ts`),
  * and the 3D apparatus mesh (`opticalBenchBuilder.ts`):
  *   - 8.4 × 9.2 cm opaque black plate with a 2.65 cm circular window cutout
- *   - Classic serif-less-base "1" anchored to the bottom of the circular window, with vertical stem
- *     z ∈ [-0.23, +0.23], y ∈ [-2.70, +2.02], and top-left diagonal serif hook extending toward +z to (0.98, 1.12).
+ *   - Pointed-top "1" anchored to the bottom of the circular window, with vertical stem
+ *     z ∈ [-0.23, +0.23] peaking sharply at (z = -0.23, y = 2.12), and top-left diagonal serif
+ *     sloping straight from the apex (-0.23, 2.12) down to (+0.98, 1.22).
  */
 export const ONE_OCCLUDER_SPEC = {
   plateHalfWidthCm: 4.2,
@@ -116,11 +117,11 @@ export const ONE_OCCLUDER_SPEC = {
   holeRadiusCm: 2.65,
   stemHalfWidthCm: 0.23,
   stemBottomYCm: -2.7,
-  stemTopYCm: 2.02,
+  stemTopYCm: 2.12,
   serifStartZCm: 0.23,
   serifTipZCm: 0.98,
-  serifTopYCm: 2.02,
-  serifTipYCm: 1.12,
+  serifTopYCm: 2.12,
+  serifTipYCm: 1.22,
   serifThicknessCm: 0.34,
 } as const;
 
@@ -332,11 +333,22 @@ export function parseConvexLensUrlParams(params: URLSearchParams): ConvexLensUrl
   const hasValidF = rawF !== null && rawF > 0;
   const focalLengthCm = hasValidF ? snapBenchFocalLengthCm(rawF) : DEFAULT_FOCAL_LENGTH_CM;
 
+  const rawSource = params.get('source');
+  const sourceKind: SourceKind =
+    rawSource === 'candle' ||
+    rawSource === 'point-bulb' ||
+    rawSource === 'uniform-disk' ||
+    rawSource === 'f-led'
+      ? rawSource
+      : 'candle';
+
   const rawU = parseFiniteParam(params, 'u');
   const hasValidU = rawU !== null && rawU > 0;
   const objectDistanceCm = hasValidU
     ? clampNum(rawU, MIN_OBJECT_DISTANCE_CM, MAX_OBJECT_DISTANCE_CM)
-    : DEFAULT_OBJECT_DISTANCE_CM;
+    : sourceKind === 'point-bulb'
+      ? focalLengthCm
+      : DEFAULT_OBJECT_DISTANCE_CM;
 
   const rawV = parseFiniteParam(params, 'v');
   let screenDistanceCm: number;
@@ -358,22 +370,17 @@ export function parseConvexLensUrlParams(params: URLSearchParams): ConvexLensUrl
   } else {
     const raysParam = parseBoolParam(params, 'rays');
     const coneParam = parseBoolParam(params, 'cone');
-    const raysOn = raysParam ?? true;
-    const coneOn = coneParam ?? true;
-    if (raysOn && coneOn) rayDisplayLevel = 4;
-    else if (raysOn && !coneOn) rayDisplayLevel = 2;
-    else if (!raysOn && coneOn) rayDisplayLevel = 3;
-    else rayDisplayLevel = 0;
+    if (raysParam === null && coneParam === null) {
+      rayDisplayLevel = 1;
+    } else {
+      const raysOn = raysParam ?? true;
+      const coneOn = coneParam ?? false;
+      if (raysOn && coneOn) rayDisplayLevel = 4;
+      else if (raysOn && !coneOn) rayDisplayLevel = 2;
+      else if (!raysOn && coneOn) rayDisplayLevel = 3;
+      else rayDisplayLevel = 0;
+    }
   }
-
-  const rawSource = params.get('source');
-  const sourceKind: SourceKind =
-    rawSource === 'candle' ||
-    rawSource === 'point-bulb' ||
-    rawSource === 'uniform-disk' ||
-    rawSource === 'f-led'
-      ? rawSource
-      : 'f-led';
 
   const rawScreenMat = params.get('screen');
   const screenMaterial: ScreenMaterialKind =

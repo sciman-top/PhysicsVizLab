@@ -55,7 +55,7 @@ DEFAULT_BLEND = REPO_ROOT / "assets" / "models" / "convex-lens" / "nezha.blend"
 FPS = 24
 # Shift normalized reference mesh so head/torso centerline sits strictly at X = 0
 REF_CENTER_SHIFT_X = -0.23
-BODY_TARGET_TRIS = 24000
+BODY_TARGET_TRIS = 16000
 
 
 def parse_args() -> Dict[str, str]:
@@ -299,10 +299,11 @@ def enhance_body_textures_and_material(body: bpy.types.Object) -> Tuple[float, f
         albedo_node.image = new_alb
         print(f"[build_nezha] Upgraded Albedo -> {new_alb.size[0]}x{new_alb.size[1]}, skin_srgb={tuple(round(c,3) for c in measured_skin_srgb)}")
 
-    # 2. Process MetallicRoughness -> 2048x2048 with satin skin & glossy hair tuning
+    # 2. Process MetallicRoughness -> 1024x1024 (saves ~350 KB lossless WebP at 7 cm figurine scale!)
+    #    with satin skin & glossy hair tuning
     if mr_node and mr_node.image:
         mr_arr = _image_to_numpy(mr_node.image)
-        while mr_arr.shape[0] > 2048:
+        while mr_arr.shape[0] > 1024:
             mr_arr = _downsample_2x(mr_arr)
         ao = np.ones(mr_arr.shape[:2], dtype=np.float32)
         rough = np.clip(mr_arr[:, :, 1], 0.08, 0.95)
@@ -312,14 +313,25 @@ def enhance_body_textures_and_material(body: bpy.types.Object) -> Tuple[float, f
         rough_smooth = _box_blur_3x3(rough[:, :, None])[:, :, 0]
         rough = 0.65 * rough + 0.35 * rough_smooth
 
-        if skin_mask_2k is not None and skin_mask_2k.shape == rough.shape:
+        skin_mask_mr = (
+            _downsample_2x(skin_mask_2k[:, :, None])[:, :, 0]
+            if skin_mask_2k is not None and skin_mask_2k.shape[0] == rough.shape[0] * 2
+            else skin_mask_2k
+        )
+        hair_mask_mr = (
+            _downsample_2x(hair_mask_2k[:, :, None])[:, :, 0]
+            if hair_mask_2k is not None and hair_mask_2k.shape[0] == rough.shape[0] * 2
+            else hair_mask_2k
+        )
+
+        if skin_mask_mr is not None and skin_mask_mr.shape == rough.shape:
             # Silky warm figurine skin (~0.48-0.52 roughness, zero metallic)
-            rough = rough * (1.0 - skin_mask_2k) + np.clip(rough * 0.72, 0.44, 0.54) * skin_mask_2k
-            metal = metal * (1.0 - skin_mask_2k)
-        if hair_mask_2k is not None and hair_mask_2k.shape == rough.shape:
+            rough = rough * (1.0 - skin_mask_mr) + np.clip(rough * 0.72, 0.44, 0.54) * skin_mask_mr
+            metal = metal * (1.0 - skin_mask_mr)
+        if hair_mask_mr is not None and hair_mask_mr.shape == rough.shape:
             # Soft silky hair sheen (~0.38-0.44 roughness)
-            rough = rough * (1.0 - hair_mask_2k) + np.clip(rough * 0.62, 0.36, 0.46) * hair_mask_2k
-            metal = metal * (1.0 - hair_mask_2k)
+            rough = rough * (1.0 - hair_mask_mr) + np.clip(rough * 0.62, 0.36, 0.46) * hair_mask_mr
+            metal = metal * (1.0 - hair_mask_mr)
 
         # Make metallic trim gleam crisply
         is_metal = np.clip((metal - 0.45) / 0.35, 0.0, 1.0)
@@ -329,7 +341,7 @@ def enhance_body_textures_and_material(body: bpy.types.Object) -> Tuple[float, f
         out_mr[:, :, 0] = ao
         out_mr[:, :, 1] = np.clip(rough, 0.16, 0.90)
         out_mr[:, :, 2] = np.clip(metal, 0.0, 1.0)
-        new_mr = _numpy_to_new_image("NezhaBody_ORM_2K", out_mr, "Non-Color")
+        new_mr = _numpy_to_new_image("NezhaBody_ORM_1K", out_mr, "Non-Color")
         mr_node.image = new_mr
         print(f"[build_nezha] Upgraded ORM -> {new_mr.size[0]}x{new_mr.size[1]}")
 
@@ -349,7 +361,7 @@ def enhance_body_textures_and_material(body: bpy.types.Object) -> Tuple[float, f
         sss_rgba = np.ones((sss_mask.shape[0], sss_mask.shape[1], 4), dtype=np.float32)
         sss_rgba[:, :, 0] = np.clip(sss_mask * 0.52, 0.0, 1.0)  # thinness / translucency
         sss_rgba[:, :, 1] = np.clip(sss_mask * 0.68, 0.0, 1.0)  # dermal hemoglobin perfusion
-        sss_rgba[:, :, 2] = 0.50
+        sss_rgba[:, :, 2] = np.clip(sss_mask, 0.0, 1.0)         # explicit skinMask isolating hair/armor from SSS wrap
         sss_img = _numpy_to_new_image("NezhaBody_SSS_512", sss_rgba, "Non-Color")
         tex_sss = nt.nodes.new("ShaderNodeTexImage")
         tex_sss.image = sss_img

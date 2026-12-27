@@ -8,12 +8,11 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   Plane,
-  Raycaster,
   Scene,
-  Vector2,
   Vector3,
   type Color,
   type Object3D,
+  type Raycaster,
   type WebGLRenderer,
 } from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -23,6 +22,7 @@ import { FONT_STACK } from '../../design/tokens';
 import { getEffectiveCanvasScale } from '../../runtime/viewportScale';
 import {
   bindWebGLContextRecovery,
+  computeAdaptiveDragPlane,
   createStudioGltfLoader,
   createStudioOrbitControls,
   createStudioRenderer,
@@ -30,6 +30,10 @@ import {
   loadStudioGltf,
 } from '../ThreeSceneHost';
 import { createSafeFrameLoop } from '../frameScheduler';
+import {
+  createThreePointerDragController,
+  type ThreePointerDragController,
+} from '../threePointerDrag';
 import {
   createSecondOrderVec3,
   resetSecondOrderVec3,
@@ -360,15 +364,11 @@ export function RheostatV3Canvas(props: Props) {
     scene.add(runner.root);
 
     let draggingOrbit = false;
-    let draggingSlider = false;
+    let dragController: ThreePointerDragController | null = null;
     let sliderDragOffsetX = 0;
     let dampingFrames = 0;
-    let cachedRect = canvas.getBoundingClientRect();
-    let lastCursor = 'default';
     const lastCamPos = camera.position.clone();
     const lastTarget = controls.target.clone();
-    const raycaster = new Raycaster();
-    const pointerNdc = new Vector2();
     const dragPlane = new Plane(new Vector3(0, 0, 1), 0);
     const dragHit = new Vector3();
     const projVec = new Vector3();
@@ -609,7 +609,7 @@ export function RheostatV3Canvas(props: Props) {
         lastActiveFrameTs = 0;
         return false;
       }
-      if (draggingOrbit || draggingSlider || camAnimating || pathActive || pulseActive || assemblyAnimating) {
+      if (draggingOrbit || dragController?.isDragging() || camAnimating || pathActive || pulseActive || assemblyAnimating) {
         dampingFrames = 0;
         return true;
       }
@@ -678,8 +678,10 @@ export function RheostatV3Canvas(props: Props) {
         }
       }
 
-      contactShadow.mesh.visible =
-        qualityGov.getProfile().contactShadow && (p.mode !== 'assembly' || p.assemblyStep >= 2);
+      const showShadowInStep = p.mode !== 'assembly' || p.assemblyStep >= 2;
+      const profile = qualityGov.getProfile();
+      contactShadow.mesh.visible = profile.contactShadow && showShadowInStep;
+      shadowFloor.mesh.visible = profile.shadows && showShadowInStep;
 
       const { inTerm, outTerm } = getConnTerminals(p.conn);
       const showLeads = p.mode === 'path' || p.mode === 'analysis';
@@ -712,7 +714,6 @@ export function RheostatV3Canvas(props: Props) {
     const resizeAndRender = () => {
       if (cancelled || propsRef.current.active === false) return;
       const { w, h } = applySize();
-      cachedRect = canvas.getBoundingClientRect();
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       requestRender();
@@ -769,18 +770,8 @@ export function RheostatV3Canvas(props: Props) {
     runtimeRef.current = runtime;
 
     // Direct 3D mouse dragging of Slider_P using a lightweight 12-tri bounding box proxy
-    const updatePointerNdc = (e: PointerEvent) => {
-      if (cachedRect.width <= 0 || cachedRect.height <= 0) {
-        cachedRect = canvas.getBoundingClientRect();
-      }
-      pointerNdc.x = ((e.clientX - cachedRect.left) / Math.max(1, cachedRect.width)) * 2 - 1;
-      pointerNdc.y = -((e.clientY - cachedRect.top) / Math.max(1, cachedRect.height)) * 2 + 1;
-    };
-
-    const hitSlider = (e: PointerEvent): boolean => {
+    const hitSlider = (raycaster: Raycaster, e: PointerEvent): boolean => {
       if (!runtime.sliderHitProxy || propsRef.current.mode === 'assembly') return false;
-      updatePointerNdc(e);
-      raycaster.setFromCamera(pointerNdc, camera);
       const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
       if (isTouch) {
         runtime.sliderHitProxy.scale.set(1.38, 1.25, 1.38);
@@ -794,101 +785,66 @@ export function RheostatV3Canvas(props: Props) {
       return hit;
     };
 
-    const setCursor = (c: string) => {
-      if (lastCursor !== c) {
-        lastCursor = c;
-        canvas.style.cursor = c;
-      }
-    };
-
-    const onDragStart = (e: Event) => {
-      e.preventDefault();
-    };
-
-    const onPointerDown = (e: PointerEvent) => {
-      window.getSelection()?.removeAllRanges();
-      cachedRect = canvas.getBoundingClientRect();
-      if (e.button !== 0 || !hitSlider(e) || !runtime.slider) return;
-      // Intercept in capture phase so OrbitControls never starts a competing orbit drag on slider grab
-      e.stopPropagation();
-      e.preventDefault();
-      draggingSlider = true;
-      controls.enabled = false;
-      setCursor('grabbing');
-      canvas.setPointerCapture(e.pointerId);
-      camera.getWorldDirection(camDirVec);
-      camDirVec.y = 0;
-      if (camDirVec.lengthSq() < 1e-4) camDirVec.set(0, 0, -1);
-      camDirVec.normalize();
-      dragPlane.setFromNormalAndCoplanarPoint(camDirVec, runtime.slider.position);
-      if (raycaster.ray.intersectPlane(dragPlane, dragHit)) {
-        sliderDragOffsetX = runtime.slider.position.x - dragHit.x;
-      } else {
-        sliderDragOffsetX = 0;
-      }
-      requestRender();
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (draggingSlider && runtime.slider) {
-        e.stopPropagation();
-        updatePointerNdc(e);
-        raycaster.setFromCamera(pointerNdc, camera);
-        if (raycaster.ray.intersectPlane(dragPlane, dragHit)) {
-          const rawX = dragHit.x + sliderDragOffsetX;
-          const nextP = Math.max(0, Math.min(1, rawX / v3Spec.length + 0.5));
-          runtime.liveSliderP = nextP;
-          const contactU = v3ContinuousContactU(nextP);
-          runtime.slider.position.x = (contactU - 0.5) * v3Spec.length;
-          const cur = propsRef.current;
-          if (cur.mode === 'path') {
-            const prevRatio =
-              runtime.pathTotalDuration > 1e-4 && runtime.pathTime > 0
-                ? Math.min(1, runtime.pathTime / runtime.pathTotalDuration)
-                : null;
-            if (prevRatio !== null) {
-              const probe = evaluateRunnerPoseByTime(cur.conn, nextP, 0, externalLeads.leads);
-              runtime.pathTotalDuration = probe.totalDuration;
-              runtime.pathTime = cur.pathPlaying
-                ? Math.min(probe.totalDuration * 0.995, prevRatio * probe.totalDuration)
-                : Math.min(probe.totalDuration, prevRatio * probe.totalDuration);
-            }
-            applyRunnerFrame();
-          } else if (cur.mode === 'analysis' && cur.showAnalysisHighlight) {
-            const { state } = evaluateLegacyConn(cur.conn, nextP);
-            let range: [number, number] | null = null;
-            if (state.activeSegment === 'AP') range = [0, contactU];
-            else if (state.activeSegment === 'BP') range = [contactU, 1];
-            else if (state.activeSegment === 'AB') range = [0, 1];
-            applyRedCoilRange(activeRed, range);
-          }
-          cur.onSliderChange?.(nextP);
-          requestRender();
+    dragController = createThreePointerDragController(canvas, camera, controls, {
+      onPick: (raycaster, e) => {
+        if (!hitSlider(raycaster, e) || !runtime.slider) return false;
+        computeAdaptiveDragPlane(camera, runtime.slider.position, dragPlane, {
+          tmpCamDir: camDirVec,
+        });
+        if (
+          Math.abs(raycaster.ray.direction.dot(dragPlane.normal)) >= 0.08
+          && raycaster.ray.intersectPlane(dragPlane, dragHit)
+        ) {
+          sliderDragOffsetX = runtime.slider.position.x - dragHit.x;
+        } else {
+          sliderDragOffsetX = 0;
         }
-        return;
-      }
-      if (!draggingOrbit && e.buttons === 0) {
-        setCursor(hitSlider(e) ? 'grab' : 'default');
-      }
-    };
-
-    const onPointerUp = (e: PointerEvent) => {
-      if (!draggingSlider) return;
-      e.stopPropagation();
-      draggingSlider = false;
-      controls.enabled = true;
-      setCursor(hitSlider(e) ? 'grab' : 'default');
-      if (canvas.hasPointerCapture(e.pointerId)) {
-        canvas.releasePointerCapture(e.pointerId);
-      }
-      requestRender();
-    };
-
-    canvas.addEventListener('dragstart', onDragStart);
-    canvas.addEventListener('pointerdown', onPointerDown, true);
-    canvas.addEventListener('pointermove', onPointerMove, true);
-    canvas.addEventListener('pointerup', onPointerUp, true);
-    canvas.addEventListener('pointercancel', onPointerUp, true);
+        requestRender();
+        return true;
+      },
+      onMove: (raycaster) => {
+        if (!runtime.slider) return;
+        if (
+          Math.abs(raycaster.ray.direction.dot(dragPlane.normal)) < 0.08
+          || !raycaster.ray.intersectPlane(dragPlane, dragHit)
+        ) {
+          return;
+        }
+        const rawX = dragHit.x + sliderDragOffsetX;
+        const nextP = Math.max(0, Math.min(1, rawX / v3Spec.length + 0.5));
+        runtime.liveSliderP = nextP;
+        const contactU = v3ContinuousContactU(nextP);
+        runtime.slider.position.x = (contactU - 0.5) * v3Spec.length;
+        const cur = propsRef.current;
+        if (cur.mode === 'path') {
+          const prevRatio =
+            runtime.pathTotalDuration > 1e-4 && runtime.pathTime > 0
+              ? Math.min(1, runtime.pathTime / runtime.pathTotalDuration)
+              : null;
+          if (prevRatio !== null) {
+            const probe = evaluateRunnerPoseByTime(cur.conn, nextP, 0, externalLeads.leads);
+            runtime.pathTotalDuration = probe.totalDuration;
+            runtime.pathTime = cur.pathPlaying
+              ? Math.min(probe.totalDuration * 0.995, prevRatio * probe.totalDuration)
+              : Math.min(probe.totalDuration, prevRatio * probe.totalDuration);
+          }
+          applyRunnerFrame();
+        } else if (cur.mode === 'analysis' && cur.showAnalysisHighlight) {
+          const { state } = evaluateLegacyConn(cur.conn, nextP);
+          let range: [number, number] | null = null;
+          if (state.activeSegment === 'AP') range = [0, contactU];
+          else if (state.activeSegment === 'BP') range = [contactU, 1];
+          else if (state.activeSegment === 'AB') range = [0, 1];
+          applyRedCoilRange(activeRed, range);
+        }
+        cur.onSliderChange?.(nextP);
+        requestRender();
+      },
+      onHover: (raycaster, e) => !draggingOrbit && hitSlider(raycaster, e),
+      onEnd: () => {
+        requestRender();
+      },
+    });
 
     const onStart = () => {
       draggingOrbit = true;
@@ -918,7 +874,6 @@ export function RheostatV3Canvas(props: Props) {
 
     const onViewportResize = () => {
       const { w, h } = applySize();
-      cachedRect = canvas.getBoundingClientRect();
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       requestRender();
@@ -989,11 +944,7 @@ export function RheostatV3Canvas(props: Props) {
       controls.removeEventListener('start', onStart);
       controls.removeEventListener('end', onEnd);
       controls.removeEventListener('change', requestRender);
-      canvas.removeEventListener('dragstart', onDragStart);
-      canvas.removeEventListener('pointerdown', onPointerDown, true);
-      canvas.removeEventListener('pointermove', onPointerMove, true);
-      canvas.removeEventListener('pointerup', onPointerUp, true);
-      canvas.removeEventListener('pointercancel', onPointerUp, true);
+      dragController?.dispose();
       unbindContextRecovery();
       controls.dispose();
       disposeObject(activeRed.root);

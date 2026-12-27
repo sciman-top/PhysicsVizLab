@@ -10,6 +10,7 @@
  *   - Unified 3D floating annotation label sprites & dashed optical axis line
  */
 
+import convexBenchPlaqueUrl from '../../../assets/nameplates/convex-lens-bench-plaque.png';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -20,17 +21,21 @@ import {
   DoubleSide,
   ExtrudeGeometry,
   Group,
+  InstancedMesh,
   LatheGeometry,
   Line,
   LineDashedMaterial,
   LinearFilter,
   Material,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   Object3D,
   PlaneGeometry,
+  Quaternion,
+  ShaderMaterial,
   Shape,
   SphereGeometry,
   Sprite,
@@ -41,6 +46,10 @@ import {
   Vector3,
 } from 'three';
 import { F_LED_CHIPS } from '../../domain/optics/presets';
+import {
+  createLuminousRayMaterial,
+  enhanceOpticalLensGlassMaterial,
+} from './opticsVisualPolish';
 
 /** Unified 3D magnification scale for the reduced-eye anatomical shell across Mode B & Mode C. */
 export const EYE_VIS_SCALE = 5.2;
@@ -107,8 +116,8 @@ export function createFLedLampAssembly(options?: {
   const fLedGroup = new Group();
   const housingMat = new MeshStandardMaterial({
     color: 0x1e293b,
-    roughness: 0.32,
-    metalness: 0.62,
+    roughness: 0.62,
+    metalness: 0.18,
   });
   const baffleMat = new MeshStandardMaterial({
     color: 0x090d14,
@@ -136,23 +145,42 @@ export function createFLedLampAssembly(options?: {
   frontBaffle.position.set(-0.04, 1.75 + yOffset, 0);
   fLedGroup.add(frontBaffle);
 
-  // 23 Protruding vivid crimson-red LED cuboids flush against the matte-black baffle (x = 0 .. 0.46):
-  // thick enough along +X that side/front oblique classroom sightlines see bold "F" strokes naturally.
+  // 23 Protruding vivid crimson-red LED cuboids merged into a single InstancedMesh (1 draw call vs 23!)
   const smdDieGeo = new BoxGeometry(0.46, 0.34, 0.34);
   const smdDieMat = new MeshStandardMaterial({
     color: 0xff2228,
     emissive: 0xff1118,
-    emissiveIntensity: 1.05,
-    roughness: 0.28,
+    emissiveIntensity: 1.12,
+    roughness: 0.24,
     metalness: 0.04,
     toneMapped: false,
   });
-
-  for (const c of F_LED_CHIPS) {
-    const die = new Mesh(smdDieGeo, smdDieMat);
-    die.position.set(0.23, c.y + yOffset, c.z);
-    fLedGroup.add(die);
+  const smdInst = new InstancedMesh(smdDieGeo, smdDieMat, F_LED_CHIPS.length);
+  const smdMat4 = new Matrix4();
+  for (let i = 0; i < F_LED_CHIPS.length; i++) {
+    const c = F_LED_CHIPS[i]!;
+    smdMat4.makeTranslation(0.23, c.y + yOffset, c.z);
+    smdInst.setMatrixAt(i, smdMat4);
   }
+  smdInst.instanceMatrix.needsUpdate = true;
+  fLedGroup.add(smdInst);
+
+  // Subtle machined brushed-silver front aperture bezel framing the matte baffle
+  const bezelMat = new MeshStandardMaterial({
+    color: 0x94a3b8,
+    roughness: 0.28,
+    metalness: 0.82,
+  });
+  const bezelT = 0.08;
+  const bezelTop = new Mesh(new BoxGeometry(0.12, bezelT, 3.76), bezelMat);
+  bezelTop.position.set(0.01, 1.75 + yOffset + 2.84, 0);
+  const bezelBot = new Mesh(new BoxGeometry(0.12, bezelT, 3.76), bezelMat);
+  bezelBot.position.set(0.01, 1.75 + yOffset - 2.84, 0);
+  const bezelL = new Mesh(new BoxGeometry(0.12, 5.76, bezelT), bezelMat);
+  bezelL.position.set(0.01, 1.75 + yOffset, -1.84);
+  const bezelR = new Mesh(new BoxGeometry(0.12, 5.76, bezelT), bezelMat);
+  bezelR.position.set(0.01, 1.75 + yOffset, 1.84);
+  fLedGroup.add(bezelTop, bezelBot, bezelL, bezelR);
 
   if (facePlusZ) {
     fLedGroup.rotation.y = -Math.PI / 2;
@@ -199,11 +227,15 @@ export function createFLedImageArray(colorHex: number, opacity = 0.92): FLedImag
     mat.depthWrite = value >= 0.95;
   };
   const chipGeo = new BoxGeometry(0.32, 0.32, 0.48);
-  for (const c of F_LED_CHIPS) {
-    const chip = new Mesh(chipGeo, mat);
-    chip.position.set(-c.z, c.y - 1.775, 0);
-    g.add(chip);
+  const inst = new InstancedMesh(chipGeo, mat, F_LED_CHIPS.length);
+  const mtx = new Matrix4();
+  for (let i = 0; i < F_LED_CHIPS.length; i++) {
+    const c = F_LED_CHIPS[i]!;
+    mtx.makeTranslation(-c.z, c.y - 1.775, 0);
+    inst.setMatrixAt(i, mtx);
   }
+  inst.instanceMatrix.needsUpdate = true;
+  g.add(inst);
   return { group: g, mat, setOpacity };
 }
 
@@ -312,10 +344,15 @@ function placeStrokeSegment(mesh: Mesh, a: Vector3, b: Vector3, radius: number, 
   return true;
 }
 
+const SCRATCH_POS = new Vector3();
+const SCRATCH_SCALE = new Vector3();
+const SCRATCH_QUAT = new Quaternion();
+const SCRATCH_MAT4 = new Matrix4();
+
 /**
- * Appends one dashed stroke to `parent`; `geometry` and `material` are shared by every dash, so the owner
- * of the stroke releases each of them exactly once (callers' traverse-and-dispose reaches them through the
- * child meshes). Returns the number of segment meshes added.
+ * Appends one dashed stroke to `parent` as a single GPU-instanced `InstancedMesh` (1 draw call per
+ * stroke regardless of dash count), dramatically cutting draw-call overhead on classroom iGPUs.
+ * `geometry` and `material` remain owned by the caller. Returns the number of dash instances added.
  */
 function appendDashedStroke(
   parent: Object3D,
@@ -325,15 +362,39 @@ function appendDashedStroke(
   spec: DashedStrokeSpec,
   scratchDir: Vector3,
 ): number {
-  let added = 0;
+  const segStarts: number[] = [];
+  const segEnds: number[] = [];
   forEachDash(points, spec.dashSize, spec.gapSize, (a, b) => {
-    const mesh = new Mesh(geometry, material);
-    if (placeStrokeSegment(mesh, a, b, spec.radius, scratchDir)) {
-      parent.add(mesh);
-      added += 1;
-    }
+    scratchDir.subVectors(b, a);
+    const len = scratchDir.length();
+    if (!Number.isFinite(len) || len < 1e-4) return;
+    segStarts.push(a.x, a.y, a.z);
+    segEnds.push(b.x, b.y, b.z);
   });
-  return added;
+  const count = segStarts.length / 3;
+  if (count === 0) return 0;
+
+  const inst = new InstancedMesh(geometry, material, count);
+  inst.frustumCulled = false;
+  for (let i = 0; i < count; i++) {
+    const o = i * 3;
+    const ax = segStarts[o]!;
+    const ay = segStarts[o + 1]!;
+    const az = segStarts[o + 2]!;
+    const bx = segEnds[o]!;
+    const by = segEnds[o + 1]!;
+    const bz = segEnds[o + 2]!;
+    scratchDir.set(bx - ax, by - ay, bz - az);
+    const len = scratchDir.length();
+    SCRATCH_POS.set((ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5);
+    SCRATCH_SCALE.set(spec.radius, len, spec.radius);
+    SCRATCH_QUAT.setFromUnitVectors(UP_Y, scratchDir.divideScalar(len));
+    SCRATCH_MAT4.compose(SCRATCH_POS, SCRATCH_QUAT, SCRATCH_SCALE);
+    inst.setMatrixAt(i, SCRATCH_MAT4);
+  }
+  inst.instanceMatrix.needsUpdate = true;
+  parent.add(inst);
+  return count;
 }
 
 /** Standalone dashed stroke owned by one caller (label leaders and similar callouts). */
@@ -361,6 +422,9 @@ export function createDashedStroke(
     radius: options.radius ?? DASHED_STROKE_RADIUS_CM,
   }, new Vector3());
   const dispose = () => {
+    for (const child of group.children) {
+      if (child instanceof InstancedMesh) child.dispose();
+    }
     group.clear();
     geometry.dispose();
     material.dispose();
@@ -545,10 +609,12 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
   // Strictly vertical dashed hairline in the z = 0 optical plane, drawn as thin cylinders (THREE.Line is
   // locked to 1 px on Windows/ANGLE). The stroke owns its geometry and material, so callers' generic
   // traverse-and-dispose releases them through the child meshes.
+  const stemGroup = new Group();
+  stemGroup.name = 'stemGroup';
   const stemGeo = createUnitStrokeGeometry();
   const stemMat = new MeshBasicMaterial({ color: style.ringHex, transparent: true, opacity: 0.82, toneMapped: false });
   const addedStemDashes = appendDashedStroke(
-    grp,
+    stemGroup,
     stemGeo,
     stemMat,
     [new Vector3(0, 0, 0), new Vector3(0, options.stemBottomY, 0)],
@@ -558,6 +624,8 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
   if (addedStemDashes === 0) {
     stemGeo.dispose();
     stemMat.dispose();
+  } else {
+    grp.add(stemGroup);
   }
 
   const badgeMat = new MeshBasicMaterial({
@@ -677,24 +745,29 @@ export function createOpticalGlassMaterial(options?: { transparentLite?: boolean
       depthWrite: false,
     });
   }
-  return new MeshPhysicalMaterial({
-    color: new Color(0xdbeafe),
-    transmission: 0.84,
+  const mat = new MeshPhysicalMaterial({
+    color: new Color(0xe0f2fe),
+    transmission: 0.88,
     opacity: 1,
-    transparent: true,
-    ior: 1.54,
+    // Keep transparent=false on physical transmissive glass (Khronos / Three.js best practice):
+    // transmission > 0 already routes to the dedicated transmissive render pass with proper depth writing
+    // and avoids alpha-sorting clashes against nearby rays, light cones, and spatial images.
+    transparent: false,
+    ior: 1.517,
     thickness: 2.2,
-    roughness: 0.05,
+    roughness: 0.035,
     metalness: 0,
-    reflectivity: 0.92,
+    reflectivity: 0.96,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    sheen: 0.6,
+    clearcoatRoughness: 0.025,
+    sheen: 0.32,
     sheenColor: new Color(0x93c5fd),
-    sheenRoughness: 0.25,
-    attenuationColor: new Color(0x60a5fa),
-    attenuationDistance: 6.5,
+    sheenRoughness: 0.20,
+    attenuationColor: new Color(0xbae6fd),
+    attenuationDistance: 9.0,
   });
+  enhanceOpticalLensGlassMaterial(mat, 'balanced');
+  return mat;
 }
 
 /** Shared matte-dark anodized titanium lens barrel material. */
@@ -731,16 +804,23 @@ export function createOpticalAxis(xMin: number, xMax: number): OpticalAxisStroke
   const containerMat = new LineDashedMaterial({ visible: false });
   const line = new Line(new BufferGeometry(), containerMat);
   const geometry = createUnitStrokeGeometry();
-  const material = new MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.62, toneMapped: false });
+  const material = new MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.8, toneMapped: false });
   const scratchDir = new Vector3();
   const spec: DashedStrokeSpec = { dashSize: 1.5, gapSize: 1.0, radius: AXIS_STROKE_RADIUS_CM };
 
-  const setExtent = (x0: number, x1: number) => {
+  const clearAxisInstances = () => {
+    for (const child of line.children) {
+      if (child instanceof InstancedMesh) child.dispose();
+    }
     line.clear();
+  };
+
+  const setExtent = (x0: number, x1: number) => {
+    clearAxisInstances();
     appendDashedStroke(line, geometry, material, [new Vector3(x0, 0, 0), new Vector3(x1, 0, 0)], spec, scratchDir);
   };
   const dispose = () => {
-    line.clear();
+    clearAxisInstances();
     line.geometry.dispose();
     containerMat.dispose();
     geometry.dispose();
@@ -756,7 +836,7 @@ export function createOpticalAxisLine(xMin: number, xMax: number): Line {
   const containerMat = new LineDashedMaterial({ visible: false });
   const line = new Line(new BufferGeometry(), containerMat);
   const geometry = createUnitStrokeGeometry();
-  const material = new MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.62, toneMapped: false });
+  const material = new MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.8, toneMapped: false });
   const added = appendDashedStroke(
     line,
     geometry,
@@ -888,8 +968,9 @@ export function createRayBatchBuilder(targetGroup: Group): RayBatchBuilder {
   const unitCylinderGeo = createUnitStrokeGeometry();
   const unitConeGeo = new ConeGeometry(1, 1, 12, 1);
   const basicMatCache = new Map<string, MeshBasicMaterial>();
+  const luminousMatCache = new Map<string, ShaderMaterial>();
   const dashedMatCache = new Map<string, MeshBasicMaterial>();
-  /** Every material owned by the two caches above; `clear()` never releases them as child materials. */
+  /** Every material owned by the caches above; `clear()` never releases them as child materials. */
   const cachedMats = new Set<Material>();
   /**
    * Caller-owned materials of the children removed by the previous `clear()`. They are released by the
@@ -922,12 +1003,31 @@ export function createRayBatchBuilder(targetGroup: Group): RayBatchBuilder {
     return mat;
   };
 
-  // Same look as the former LineDashedMaterial: translucent below opacity 1, depthWrite left at the default (true).
+  const getLuminousMat = (hex: number, opacity: number): ShaderMaterial => {
+    const key = `lum_${hex}_${Math.round(opacity * 1000)}`;
+    let mat = luminousMatCache.get(key);
+    if (!mat) {
+      mat = createLuminousRayMaterial(hex, opacity, 0.52);
+      if (luminousMatCache.size < MAX_RAY_MAT_CACHE_SIZE) {
+        luminousMatCache.set(key, mat);
+        cachedMats.add(mat);
+      }
+    }
+    return mat;
+  };
+
+  // Keep depthWrite=false on translucent dashed extensions so they never clip light cones or spatial images behind them.
   const getDashedMat = (hex: number, opacity: number): MeshBasicMaterial => {
     const key = `${hex}_${Math.round(opacity * 1000)}`;
     let mat = dashedMatCache.get(key);
     if (!mat) {
-      mat = new MeshBasicMaterial({ color: hex, transparent: opacity < 1, opacity, toneMapped: false });
+      mat = new MeshBasicMaterial({
+        color: hex,
+        transparent: opacity < 1,
+        opacity,
+        depthWrite: opacity >= 0.98,
+        toneMapped: false,
+      });
       if (dashedMatCache.size < MAX_RAY_MAT_CACHE_SIZE) {
         dashedMatCache.set(key, mat);
         cachedMats.add(mat);
@@ -946,6 +1046,9 @@ export function createRayBatchBuilder(targetGroup: Group): RayBatchBuilder {
     const released = new Set<Material>();
     for (const child of targetGroup.children) {
       child.traverse((node) => {
+        if (node instanceof InstancedMesh) {
+          node.dispose();
+        }
         const mesh = node as Mesh;
         const geo = mesh.geometry;
         if (!(node as { isSprite?: boolean }).isSprite && geo && geo !== unitCylinderGeo && geo !== unitConeGeo) {
@@ -959,9 +1062,14 @@ export function createRayBatchBuilder(targetGroup: Group): RayBatchBuilder {
       });
     }
     targetGroup.clear();
-    if (basicMatCache.size >= MAX_RAY_MAT_CACHE_SIZE || dashedMatCache.size >= MAX_RAY_MAT_CACHE_SIZE) {
+    if (
+      basicMatCache.size >= MAX_RAY_MAT_CACHE_SIZE ||
+      luminousMatCache.size >= MAX_RAY_MAT_CACHE_SIZE ||
+      dashedMatCache.size >= MAX_RAY_MAT_CACHE_SIZE
+    ) {
       cachedMats.forEach((mat) => released.add(mat));
       basicMatCache.clear();
+      luminousMatCache.clear();
       dashedMatCache.clear();
       cachedMats.clear();
     }
@@ -978,13 +1086,14 @@ export function createRayBatchBuilder(targetGroup: Group): RayBatchBuilder {
     unitConeGeo.dispose();
     cachedMats.forEach((m) => m.dispose());
     basicMatCache.clear();
+    luminousMatCache.clear();
     dashedMatCache.clear();
     cachedMats.clear();
   };
 
   const addTube = (a: Vector3, b: Vector3, hex: number, radius = 0.052, opacity = 1.0) => {
     if (!Number.isFinite(radius) || radius <= 0) return;
-    const mesh = new Mesh(unitCylinderGeo, getBasicMat(hex, opacity));
+    const mesh = new Mesh(unitCylinderGeo, getLuminousMat(hex, opacity));
     if (placeStrokeSegment(mesh, a, b, radius, scratchDir)) targetGroup.add(mesh);
   };
 
@@ -1215,4 +1324,80 @@ export function createCompactCandleAssembly(options: {
 
   g.add(saucer, wax, wick, flame.group);
   return g;
+}
+
+// ---------------------------------------------------------------------------
+// 9. Shared Optical Bench Engraved Author Attribution Plaque (2D & 3D SSOT)
+// ---------------------------------------------------------------------------
+
+let cachedConvexPlaqueImg: HTMLImageElement | null = null;
+
+/** Shared cached loader for `assets/nameplates/convex-lens-bench-plaque.png`. */
+export function getConvexBenchPlaqueImage(onReady?: () => void): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  if (!cachedConvexPlaqueImg) {
+    const img = new Image();
+    img.src = convexBenchPlaqueUrl;
+    cachedConvexPlaqueImg = img;
+  }
+  if (!cachedConvexPlaqueImg.complete && onReady) {
+    cachedConvexPlaqueImg.addEventListener('load', onReady, { once: true });
+  }
+  return cachedConvexPlaqueImg;
+}
+
+/**
+ * Builds an anodized brushed-aluminum maker plaque mesh (`assets/nameplates/convex-lens-bench-plaque.png`)
+ * for 3D optical benches and compact rails.
+ */
+export function createOpticalPlaqueMesh(
+  widthCm: number,
+  heightCm: number,
+  onReady?: () => void,
+): Mesh {
+  let tex: CanvasTexture | null = null;
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#0f1726';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    tex = new CanvasTexture(canvas);
+    tex.colorSpace = SRGBColorSpace;
+    tex.anisotropy = 8;
+    let disposed = false;
+    const origDispose = tex.dispose.bind(tex);
+    tex.dispose = () => {
+      disposed = true;
+      origDispose();
+    };
+
+    const paintFromImage = (img: HTMLImageElement, notify: boolean) => {
+      if (disposed) return;
+      if (ctx && img.naturalWidth > 0) {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        if (tex) tex.needsUpdate = true;
+        if (notify) onReady?.();
+      }
+    };
+    const img = getConvexBenchPlaqueImage(() => {
+      if (img) paintFromImage(img, true);
+    });
+    if (img && img.complete && img.naturalWidth > 0) {
+      paintFromImage(img, false);
+    }
+  }
+
+  const mat = new MeshStandardMaterial({
+    color: 0xffffff,
+    ...(tex ? { map: tex } : {}),
+    metalness: 0.35,
+    roughness: 0.38,
+  });
+  const mesh = new Mesh(new PlaneGeometry(widthCm, heightCm), mat);
+  mesh.name = 'OpticalBench_AttributionPlaque';
+  return mesh;
 }

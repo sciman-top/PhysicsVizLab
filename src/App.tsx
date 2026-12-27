@@ -44,6 +44,14 @@ export function App() {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogTopic, setCatalogTopic] = useState<string>('all');
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
+    typeof document !== 'undefined'
+      ? Boolean(
+          document.fullscreenElement
+          || (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement,
+        )
+      : false,
+  );
   const [stageScale, setStageScale] = useState<number>(() =>
     typeof window !== 'undefined'
       ? computeUniformStageScale(window.innerWidth, window.innerHeight)
@@ -77,6 +85,17 @@ export function App() {
   }, [isStandalone, sceneId, standaloneTitle]);
 
   const selectScene = (id: SceneId) => {
+    if (id !== sceneId && AVAILABLE_SCENE_IDS.length > 1) {
+      // Clear stale scene-specific query/hash parameters when switching scenes manually.
+      const nextHash = `#scene=${encodeURIComponent(id)}`;
+      if (window.location.hash !== nextHash) {
+        try {
+          window.history.replaceState(null, '', nextHash);
+        } catch {
+          // Ignore restricted history mutations in sandboxed frames.
+        }
+      }
+    }
     setSceneId(id);
     setSnapshotOpen(false);
     setCatalogOpen(false);
@@ -85,7 +104,9 @@ export function App() {
   // Keep URL hash synchronized so offline & web sessions support deep-links and history.
   useEffect(() => {
     if (AVAILABLE_SCENE_IDS.length <= 1) return;
-    const next = readHashParams();
+    const current = readHashParams();
+    const currentScene = current.get('scene');
+    const next = currentScene === null || currentScene === sceneId ? current : new URLSearchParams();
     next.set('scene', sceneId);
     const nextHash = `#${next.toString()}`;
     if (window.location.hash !== nextHash) {
@@ -108,6 +129,19 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    const syncFullscreen = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element };
+      setIsFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
+    };
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && AVAILABLE_SCENE_IDS.length > 1) {
         event.preventDefault();
@@ -117,10 +151,25 @@ export function App() {
       if (event.key === 'Escape' && catalogOpen) {
         event.preventDefault();
         setCatalogOpen(false);
+        return;
+      }
+      if (catalogOpen) {
+        // Prevent lesson shortcuts (Space / Arrow / R) from firing behind the catalog modal.
+        const target = event.target as HTMLElement | null;
+        if (!target || !['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(target.tagName)) {
+          if (
+            event.code === 'Space'
+            || event.code === 'ArrowLeft'
+            || event.code === 'ArrowRight'
+            || event.key.toLowerCase() === 'r'
+          ) {
+            event.stopImmediatePropagation();
+          }
+        }
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [catalogOpen]);
 
   const topics = useMemo(() => {
@@ -165,7 +214,7 @@ export function App() {
     }
   };
 
-  const openSnapshotPanel = () => {
+  const refreshSnapshotPanel = () => {
     try {
       setSnapshotText(getSceneDirector().exportSnapshot(sceneId));
       setSnapshotStatus(null);
@@ -173,6 +222,14 @@ export function App() {
       setSnapshotStatus(error instanceof Error ? error.message : String(error));
     }
     setSnapshotOpen(true);
+  };
+
+  const toggleSnapshotPanel = () => {
+    if (snapshotOpen) {
+      setSnapshotOpen(false);
+      return;
+    }
+    refreshSnapshotPanel();
   };
 
   const applySnapshot = () => {
@@ -248,10 +305,20 @@ export function App() {
               <div className="topbar-actions">
                 {!isStandalone && (
                   <>
-                    <button type="button" className="shell-btn" onClick={toggleFullscreen}>
-                      全屏
+                    <button
+                      type="button"
+                      className={isFullscreen ? 'shell-btn active' : 'shell-btn'}
+                      aria-pressed={isFullscreen}
+                      onClick={toggleFullscreen}
+                    >
+                      {isFullscreen ? '退出全屏' : '全屏'}
                     </button>
-                    <button type="button" className="shell-btn" onClick={openSnapshotPanel}>
+                    <button
+                      type="button"
+                      className={snapshotOpen ? 'shell-btn active' : 'shell-btn'}
+                      aria-expanded={snapshotOpen}
+                      onClick={toggleSnapshotPanel}
+                    >
                       参数预设
                     </button>
                     <label className="switch-row watermark-toggle">
@@ -270,7 +337,7 @@ export function App() {
                 <div className="snapshot-header">
                   <strong>场景参数预设（{SCENE_LABELS[sceneId]}，不含动态进度与相机位置）</strong>
                   <div className="snapshot-actions">
-                    <button type="button" className="secondary-action" onClick={openSnapshotPanel}>刷新当前参数</button>
+                    <button type="button" className="secondary-action" onClick={refreshSnapshotPanel}>刷新当前参数</button>
                     <button type="button" className="secondary-action" onClick={applySnapshot}>导入并应用</button>
                     <button type="button" className="secondary-action" onClick={() => setSnapshotOpen(false)}>关闭</button>
                   </div>

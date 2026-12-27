@@ -13,6 +13,7 @@ import {
 } from '../domain/joule-drude';
 import { ensureFontsReady } from '../design/fonts';
 import { COLORS, canvasFont, canvasMathFont, drudeIonPalette, rgba } from '../design/tokens';
+import { drawCornerAttributionImprint } from './primitives2d';
 import { bindPageVisibilityPause, computeCappedPixelRatio } from './qualityGovernor';
 
 let cachedJouleStampImg: HTMLImageElement | null = null;
@@ -683,6 +684,8 @@ function drawWorld(
     context.fillText(`${powerW.toFixed(1)} W`, meterX + meterW - 18, cueY);
     context.restore();
   }
+
+  drawCornerAttributionImprint(context, width, height);
 }
 
 export function JouleDrudeCanvas({

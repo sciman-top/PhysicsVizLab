@@ -84,8 +84,8 @@ export type ConvexLensState = {
 };
 
 // Interaction snapping belongs to snapOpticalDistance; classification must agree
-// with the ray equation even for continuous programmatic inputs near f / 2f.
-const CRITICAL_EPS_CM = 1e-9;
+// with the ray equation and thinLens3d.ts SINGULARITY_EPS_CM even for continuous inputs near f / 2f.
+const CRITICAL_EPS_CM = 1e-7;
 
 /**
  * Magnetic snap helper for junior-high critical landmarks (`u = f`, `u = 2f`, `v = 2f`).
@@ -109,6 +109,15 @@ export function snapOpticalDistance(
  * Exact critical focal root finder (demonstrates zero-crossing location for 1/u - 1/f = 0).
  */
 export function findFocalBoundaryCm(focalLengthCm: number, minCm: number, maxCm: number): number {
+  if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
+    throw new RangeError('focalLengthCm must be positive');
+  }
+  if (!Number.isFinite(minCm) || minCm <= 0) {
+    throw new RangeError('minCm must be positive');
+  }
+  if (!Number.isFinite(maxCm) || maxCm <= minCm) {
+    throw new RangeError('maxCm must be greater than minCm');
+  }
   return bisectZeroCrossing((u) => 1 / u - 1 / focalLengthCm, minCm, maxCm, 28);
 }
 
@@ -124,7 +133,7 @@ function traceThinLensRay(
   focalLengthCm: number,
   benchMinXCm: number,
   benchMaxXCm: number,
-  includeVirtualExtension: boolean,
+  virtualExtensionEndXCm: number | null,
 ): OpticalRaySegment {
   const hit: OpticalPoint = { x: 0, y: yLens };
   const mIn = (yLens - objTip.y) / (0 - objTip.x);
@@ -134,10 +143,11 @@ function traceThinLensRay(
     y: yLens + mOut * benchMaxXCm,
   };
   let virtualExtension: readonly [OpticalPoint, OpticalPoint] | null = null;
-  if (includeVirtualExtension) {
+  if (virtualExtensionEndXCm !== null) {
+    const endX = Math.max(benchMinXCm, virtualExtensionEndXCm);
     const endLeft: OpticalPoint = {
-      x: benchMinXCm,
-      y: yLens + mOut * benchMinXCm,
+      x: endX,
+      y: yLens + mOut * endX,
     };
     virtualExtension = [hit, endLeft];
   }
@@ -162,6 +172,9 @@ export function evaluateConvexLens(input: ConvexLensInput): ConvexLensState {
   if (!Number.isFinite(u) || u <= 0) throw new RangeError('objectDistanceCm must be positive');
   if (!Number.isFinite(ho) || ho <= 0) throw new RangeError('objectHeightCm must be positive');
   if (!Number.isFinite(screenX) || screenX <= 0) throw new RangeError('screenDistanceCm must be positive');
+  if (!Number.isFinite(halfAp) || halfAp <= 0) throw new RangeError('lensHalfApertureCm must be positive');
+  if (!Number.isFinite(benchMaxX) || benchMaxX <= 0) throw new RangeError('benchMaxXCm must be positive');
+  if (!Number.isFinite(benchMinX) || benchMinX >= 0) throw new RangeError('benchMinXCm must be negative');
 
   const diffF = u - f;
   let regime: LensRegime;
@@ -222,21 +235,17 @@ export function evaluateConvexLens(input: ConvexLensInput): ConvexLensState {
     magnification = mag;
   }
 
-  // Circle of confusion (blur radius on screen) derived strictly from aperture geometry:
-  // A bundle of rays through [-halfAp, +halfAp] converges at x = v (for real images)
-  // or diverges/runs parallel otherwise. At x = screenX:
+  // Circle of confusion (blur radius on screen) derived strictly from full physical aperture [-halfAp, +halfAp]:
   //   y_top(screenX) - y_bot(screenX) = 2 * halfAp * |1 - screenX / v|  (when real)
+  // Visual cone rays remain slightly inset (0.86 * halfAp) so they sit cleanly inside the lens bevel.
   const objTip: OpticalPoint = { x: -u, y: ho };
-  const topRay = traceThinLensRay('cone', objTip, halfAp * 0.86, f, benchMinX, benchMaxX, false);
-  const botRay = traceThinLensRay('cone', objTip, -halfAp * 0.86, f, benchMinX, benchMaxX, false);
+  const topRay = traceThinLensRay('cone', objTip, halfAp * 0.86, f, benchMinX, benchMaxX, null);
+  const botRay = traceThinLensRay('cone', objTip, -halfAp * 0.86, f, benchMinX, benchMaxX, null);
 
-  const evalRayYAt = (ray: OpticalRaySegment, x: number): number => {
-    const [p0, p1] = ray.refracted;
-    const t = (x - p0.x) / Math.max(1e-9, p1.x - p0.x);
-    return p0.y + (p1.y - p0.y) * t;
-  };
-  const yTopAtScreen = evalRayYAt(topRay, screenX);
-  const yBotAtScreen = evalRayYAt(botRay, screenX);
+  const mTopFullOut = (halfAp - ho) / u - halfAp / f;
+  const mBotFullOut = (-halfAp - ho) / u + halfAp / f;
+  const yTopAtScreen = halfAp + mTopFullOut * screenX;
+  const yBotAtScreen = -halfAp + mBotFullOut * screenX;
   const screenBlurRadiusCm = 0.5 * Math.abs(yTopAtScreen - yBotAtScreen);
   const screenProjectedTipYCm = 0.5 * (yTopAtScreen + yBotAtScreen);
 
@@ -246,20 +255,25 @@ export function evaluateConvexLens(input: ConvexLensInput): ConvexLensState {
     screenSharpness = 1 / (1 + (screenBlurRadiusCm / 0.42) ** 2);
   }
 
-  const showVirtual = imageType === 'virtual';
+  const virtualEndX = imageType === 'virtual' && imageDistanceCm !== null ? imageDistanceCm : null;
 
   // Three standard principal rays (1: parallel -> F2, 2: through optical center O, 3: through F1 -> parallel)
-  const principalRays: OpticalRaySegment[] = [
-    traceThinLensRay('parallel', objTip, ho, f, benchMinX, benchMaxX, showVirtual),
-    traceThinLensRay('center', objTip, 0, f, benchMinX, benchMaxX, showVirtual),
-  ];
+  const principalRays: OpticalRaySegment[] = [];
+  if (ho <= halfAp) {
+    principalRays.push(
+      traceThinLensRay('parallel', objTip, ho, f, benchMinX, benchMaxX, virtualEndX),
+    );
+  }
+  principalRays.push(
+    traceThinLensRay('center', objTip, 0, f, benchMinX, benchMaxX, virtualEndX),
+  );
 
   // Ray 3 (through front focus F1 at (-f, 0)): hits lens at yLens = ho * f / (f - u)
-  if (Math.abs(diffF) > 1.2) {
+  if (Math.abs(diffF) > 1e-3) {
     const yFocalHit = (ho * f) / (f - u);
-    if (Math.abs(yFocalHit) <= halfAp * 1.15) {
+    if (Math.abs(yFocalHit) <= halfAp) {
       principalRays.push(
-        traceThinLensRay('focal', objTip, yFocalHit, f, benchMinX, benchMaxX, showVirtual),
+        traceThinLensRay('focal', objTip, yFocalHit, f, benchMinX, benchMaxX, virtualEndX),
       );
     }
   }

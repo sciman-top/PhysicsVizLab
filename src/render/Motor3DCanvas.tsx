@@ -643,10 +643,14 @@ export function Motor3DCanvas({
           : '换向器通电 · 安培力矩驱动持续转动';
       } else if (state.mode === 'manual_swap') {
         nextHint = '换接演示 · 过平衡位置自动对调外接线';
+      } else if (state.leverArmFactor < 0.14) {
+        nextHint = '无换向器 · 到达平衡位置（力矩归零）';
       } else {
-        nextHint = state.leverArmFactor < 0.14
-          ? '无换向器 · 到达平衡位置（力矩归零）'
-          : '无换向器 · 越过平衡位置后受力反向阻转';
+        const emDriveDir = Math.sin(state.theta) * state.magneticDirection * state.currentDirection;
+        const isReverseBraking = Math.abs(state.omega) >= 0.05 && state.omega * emDriveDir < 0;
+        nextHint = isReverseBraking
+          ? '无换向器 · 越过平衡位置后受力反向阻转'
+          : '无换向器 · 初始受力正向驱动，越过平衡位置后将反向阻转';
       }
       if (nextHint !== lastPhaseHint) {
         lastPhaseHint = nextHint;

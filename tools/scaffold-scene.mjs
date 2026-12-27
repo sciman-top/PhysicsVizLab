@@ -195,7 +195,7 @@ function buildPedagogicalBrief(opts, meta) {
 | \`${meta.defaultInput.id}\`（${meta.defaultInput.label}） | \`<填写可见几何/视觉变化>\` | \`<画布直拖优先>\` | \`<零值 / 临界转折点>\` | \`<PhysMath tone>\` |
 
 ## 4. 五阶视觉阶梯（Visual Ladder）与 Mayer 多媒体认知四项检查
-1. **实物锚点**：默认正中棚拍构图（3D 统一 \`AgXToneMapping\` + \`createTeachingStudioEnv\` + \`high\` 档 \`configureStudioKeyShadow\` / \`createSoftShadowFloor\`）；
+1. **实物锚点**：默认正中棚拍构图（3D 课由 \`src/contracts/render-lookdev.test.ts\` 与 \`eslint.config.js\` 自动校验，须接入 \`createStudioRenderer\` / \`createStudioOrbitControls\` / \`createTeachingStudioEnv\` + \`upgradeStudioEnvironment\` / \`createQualityGovernor\`，并至少启用 \`configureStudioKeyShadow\` 或 \`createLabMicroSurfaceMaps\`）；
 2. **剖切揭示**：按需半透明或剖切暴露内部核心结构；
 3. **降噪分层（Mayer 一致性）**：剔除非因果装饰，非焦点背景按可读性降低亮度，15%–40% 仅作调参起点；
 4. **隐形量叠加（Mayer 空间临近 + 明确编码）**：矢量、光路、场线或热力标尺紧贴物理载体且与实物坐标严格同源（光路须裁切止于实验台/光具座上方不越界）；
@@ -210,8 +210,8 @@ function buildPedagogicalBrief(opts, meta) {
 
 ## 6. 双层作者署名与离线交付检查（ADR-051 / ADR-057 / ADR-058 必检）
 - **第一层（外挂角标与机器可读元信息）**：独立离线单课接入 \`LessonNotesModal\`、共享 \`<Watermark>\`（单一真源 \`src/design/attribution.json\`）、SPDX 脚本版权头、\`schema.org/LearningResource\` JSON-LD 及随包 \`#pvl-license-bundle\`；同时接入 \`urlPresets.ts\`（PPT/WPS 分页直达）。
-- **第二层（画面内本体落款与轻量化压缩）**：3D 课通过 \`corepack pnpm nameplates:build\` 生成 \`assets/nameplates/\` 可见铭牌与 ORM 蚀刻贴图，导出 GLB 写入 \`asset.copyright\` 并运行 \`corepack pnpm optimize:models\`（\`quantize + EXT_texture_webp\`），将精确 \`sizeBytes\`/\`sha256\` 登记至 \`scene.json\` 走 \`corepack pnpm validate:models\` 强校验；2D 课优先复用 \`src/render/primitives2d/\` 并在本体结构居中融入预烘焙铭牌贴图。
-- **自动发现与验收回执**：\`scene.json\` v1.2 会自动接入 \`virtual:pvl-scenes\`、\`build:deliverables\` 与 \`corepack pnpm verify:attribution\`（自动遍历全部单课 1080p 断网截图核验）。
+- **第二层（画面内本体落款与底层帧缓冲兜底）**：3D 课通过 \`corepack pnpm nameplates:build\` 生成 \`assets/nameplates/\` 可见铭牌与 ORM 蚀刻贴图，导出 GLB 写入 \`asset.copyright\` 并运行 \`corepack pnpm optimize:models\`（\`quantize + EXT_texture_webp\`），登记 \`sizeBytes\`/\`sha256\` 至 \`scene.json\` 走 \`corepack pnpm validate:models\`；同时必须接入 \`createStudioBackdropTexture()\`（3D）或 \`drawCornerAttributionImprint()\`（2D）与主体居中铭牌，并在 \`src/contracts/attribution.test.ts\` 注册守卫。
+- **自动发现与验收回执**：\`scene.json\` v1.2 会自动接入 \`virtual:pvl-scenes\`、\`build:deliverables\` 与 \`corepack pnpm verify:attribution\`（自动遍历全部单课 1080p 断网截图并校验隐藏 DOM 水印区像素实绘）。
 `;
 }
 
@@ -376,6 +376,7 @@ Follows PhysicsVizLab ADR-053:
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -392,6 +393,7 @@ LIB_BLEND = ROOT / "assets" / "library" / "lab_kit.blend"
 OUT_DIR = ROOT / "assets" / "models" / "${opts.slug}"
 BLEND_PATH = OUT_DIR / "${opts.slug}.blend"
 GLB_PATH = OUT_DIR / "${opts.slug}.glb"
+SOURCE_PATH = OUT_DIR / "${opts.slug}.source.json"
 
 
 def link_lab_collection(collection_name: str, instance_name: str, location=(0.0, 0.0, 0.0)):
@@ -442,7 +444,20 @@ def main() -> None:
         export_image_format="AUTO",
         export_copyright=${JSON.stringify(ATTRIBUTION.licenses.assetCopyright)},
     )
-    print(f"[${opts.slug}] Exported {GLB_PATH}")
+    source_meta = {
+        "schemaVersion": "1.2",
+        "generator": "tools/blender/build_${snake}.py",
+        "blenderVersion": bpy.app.version_string,
+        "copyright": ${JSON.stringify(ATTRIBUTION.licenses.assetCopyright)},
+        "license": "CC BY-NC-SA 4.0",
+        "stableNodeNames": {
+            "starterPost": "${snake}_StarterPost",
+        },
+        "attributionMaterials": [],  # Add material name when wiring assets/nameplates/<slug>-*.png
+        "nameplateSources": [],
+    }
+    SOURCE_PATH.write_text(json.dumps(source_meta, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+    print(f"[${opts.slug}] Exported {GLB_PATH} and {SOURCE_PATH}")
 
 
 if __name__ == "__main__":
@@ -549,11 +564,11 @@ function main() {
     console.log(`  + ${f.rel}`);
   }
   console.log('Next steps:');
-  console.log('  1. Implement canvas/lesson under src/render/ + src/scenes/ (reuse src/domain/solvers/, studioLookDev & Watermark).');
+  console.log('  1. Implement canvas/lesson under src/render/ + src/scenes/ (reuse src/domain/solvers/, studioLookDev.createStudioBackdropTexture / primitives2d.drawCornerAttributionImprint & Watermark).');
   console.log('  2. Implement the lesson export named by scene.json catalog.entry/exportName; virtual:pvl-scenes discovers it automatically (do not edit registry.ts/manifest.ts).');
-  console.log('  3. Replace placeholder physics and golden values with independent reference evidence; add core interaction tests, then run fonts:check, build:deliverables & verify:attribution (lessons auto-discovered).');
+  console.log('  3. Register the renderer in src/contracts/attribution.test.ts, replace placeholder physics and golden values with independent reference evidence, then run fonts:check, build:deliverables & verify:attribution.');
   if (opts.engine === '3d') {
-    console.log('  4. Add ADR-051 nameplate baking and a dedicated validator using tools/models/lib/glb-audit.mjs.');
+    console.log('  4. Export GLB + *.source.json, register modelSpec & assets[] in scene.json via optimize:models --sync-manifest, and verify render-lookdev.test.ts + validate:models.');
   }
 }
 

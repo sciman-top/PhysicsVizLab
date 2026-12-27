@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.2",
+  "generator": "tools/blender/build_convex_lens_bench.py",
+  "blenderVersion": "4.5.9 LTS",
+  "unitScale": "1 unit = 1 cm (matches src/render/optics/opticalBenchBuilder.ts)",
+  "copyright": "© 广州番禺王耀强 (sciman逸居) · PhysicsVizLab · CC BY-NC-SA 4.0",
+  "license": "CC BY-NC-SA 4.0",
+  "attributionMaterials": [
+    "Bench_AttributionPlaque_Mat"
+  ],
+  "nameplateSources": [
+    "assets/nameplates/convex-lens-bench-plaque.png"
+  ],
+  "stableNodeNames": {
+    "pedestals": [
+      "Bench_EndPedestal_L",
+      "Bench_EndPedestal_R"
+    ],
+    "carriage": "Bench_Carriage_Template",
+    "lensMount": "Bench_LensMount_Template",
+    "candleSaucer": "Bench_CandleSaucer_Template",
+    "candleTopCap": "Bench_CandleTopCap_Template",
+    "screenClamp": "Bench_ScreenClamp_Template"
+  },
+  "thirdPartyAssets": []
+}

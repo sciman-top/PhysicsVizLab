@@ -15,6 +15,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
 import { COLLECTION_DIR, discoverScenes } from './discover-scenes.mjs';
 
@@ -52,6 +53,79 @@ function assertPngScreenshot(absPath, expectedWidth, expectedHeight) {
     throw new Error(`Screenshot ${absPath} size ${width}x${height} !== expected ${expectedWidth}x${expectedHeight}`);
   }
   return { bytes: buf.byteLength, width, height, sha256: createHash('sha256').update(buf).digest('hex') };
+}
+
+/**
+ * Decode an 8-bit PNG screenshot in pure Node and measure luminance contrast inside
+ * the hidden DOM `.watermark` bounding box, proving the GPU/Canvas-baked fallback
+ * imprint actually rendered onto the framebuffer (zero performance cost in production).
+ */
+function assertCornerImprintRendered(absPath, rect, label) {
+  const buf = readFileSync(absPath);
+  let colorType = 6;
+  const idatParts = [];
+  for (let off = 8; off + 8 <= buf.length; ) {
+    const len = buf.readUInt32BE(off);
+    const type = buf.subarray(off + 4, off + 8).toString('latin1');
+    const body = buf.subarray(off + 8, off + 8 + len);
+    if (type === 'IHDR') colorType = body[9];
+    else if (type === 'IDAT') idatParts.push(body);
+    off += len + 12;
+    if (type === 'IEND') break;
+  }
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : 0;
+  if (bpp === 0) throw new Error(`[${label}] Unsupported PNG colorType=${colorType}`);
+  const raw = inflateSync(Buffer.concat(idatParts));
+  const stride = width * bpp;
+  const prev = new Uint8Array(stride);
+  const curr = new Uint8Array(stride);
+  const x0 = Math.max(0, Math.floor(rect.x));
+  const x1 = Math.min(width - 1, Math.ceil(rect.x + rect.width));
+  const y0 = Math.max(0, Math.floor(rect.y));
+  const y1 = Math.min(height - 1, Math.ceil(rect.y + rect.height));
+  let minLum = 255;
+  let maxLum = 0;
+
+  for (let y = 0; y < height; y += 1) {
+    const rowOff = y * (stride + 1);
+    const filter = raw[rowOff];
+    for (let i = 0; i < stride; i += 1) {
+      const val = raw[rowOff + 1 + i];
+      const a = i >= bpp ? curr[i - bpp] : 0;
+      const b = prev[i];
+      const c = i >= bpp ? prev[i - bpp] : 0;
+      let recon = val;
+      if (filter === 1) recon = (val + a) & 0xff;
+      else if (filter === 2) recon = (val + b) & 0xff;
+      else if (filter === 3) recon = (val + ((a + b) >> 1)) & 0xff;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        recon = (val + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 0xff;
+      }
+      curr[i] = recon;
+    }
+    if (y >= y0 && y <= y1) {
+      for (let x = x0; x <= x1; x += 1) {
+        const px = x * bpp;
+        const lum = Math.round(0.299 * curr[px] + 0.587 * curr[px + 1] + 0.114 * curr[px + 2]);
+        if (lum < minLum) minLum = lum;
+        if (lum > maxLum) maxLum = lum;
+      }
+    }
+    prev.set(curr);
+  }
+  const lumRange = maxLum - minLum;
+  if (lumRange < 12) {
+    throw new Error(
+      `[${label}] Hidden-DOM watermark region (${x0}..${x1}, ${y0}..${y1}) appears blank (lumRange=${lumRange})`,
+    );
+  }
+  return lumRange;
 }
 
 async function assertDomWatermarkHidden(targetFrameOrPage, label) {
@@ -133,6 +207,10 @@ for (const scene of SCENES) {
       })
       .catch(() => {});
     await page.waitForTimeout(scene.renderEngine === '3d' ? 1200 : 500);
+    const wmRect = await page.getByTestId('watermark').boundingBox();
+    if (!wmRect || wmRect.width < 40 || wmRect.height < 20) {
+      throw new Error(`[${scene.slug}] Watermark bounding box missing or unexpectedly small`);
+    }
     await page.addStyleTag({ content: HIDE_CSS });
     await page.waitForTimeout(200);
     await assertDomWatermarkHidden(page, scene.slug);
@@ -150,6 +228,7 @@ for (const scene of SCENES) {
     const shotPath = join(SHOTS_OUT, `${scene.slug}-1080p-hidden-dom.png`);
     await page.screenshot({ path: shotPath });
     const shotMeta = assertPngScreenshot(shotPath, 1920, 1080);
+    const cornerImprintLumRange = assertCornerImprintRendered(shotPath, wmRect, scene.slug);
 
     if (guard.external.length > 0 || guard.errors.length > 0) {
       throw new Error(`[${scene.slug}] Offline guard failed: external=${guard.external.length}, errors=${guard.errors.join(' | ')}`);
@@ -160,6 +239,7 @@ for (const scene of SCENES) {
       artifact: rel,
       renderEngine: scene.renderEngine,
       domWatermarkHidden: true,
+      cornerImprintLumRange,
       canvas: canvasInfo,
       externalRequests: 0,
       consoleErrors: 0,

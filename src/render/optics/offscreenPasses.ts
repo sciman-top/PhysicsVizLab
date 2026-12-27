@@ -116,6 +116,7 @@ export function createVirtualPortalPass(backdropTexture: Texture): VirtualPortal
         vec3 bg = texture2D(uBackdrop, screenUv).rgb;
         vec3 tinted = mix(bg, vec3(0.18, 0.30, 0.48), 0.24);
         gl_FragColor = vec4(tinted, 1.0);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
@@ -735,6 +736,7 @@ export function createLoupePass(): LoupePass {
       renderer.setScissorTest(false);
       renderer.setRenderTarget(rt);
       renderer.autoClear = true;
+      loupeCamera.layers.mask = mainCamera.layers.mask;
       renderer.render(scene, loupeCamera);
       if (labMode === 'mode-b') {
         renderer.autoClear = false;

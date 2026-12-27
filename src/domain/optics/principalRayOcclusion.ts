@@ -93,6 +93,7 @@ export function clipPrincipalRaysAtOccluder(
     );
 
   return rays.map((ray) => {
+    if (ray.isVirtualApertureRay) return ray;
     const [p0, pHit] = ray.incident;
     const pEnd = ray.refracted[1];
 

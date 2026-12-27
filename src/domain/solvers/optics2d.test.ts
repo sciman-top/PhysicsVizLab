@@ -93,4 +93,30 @@ describe('optics2d analytical thin-lens solver (1/u + 1/v = 1/f)', () => {
     expect(snapOpticalDistance(14.5, 10)).toBe(14.5);
     expect(findFocalBoundaryCm(10, 2, 40)).toBeCloseTo(10, 5);
   });
+
+  it('converges virtual extensions at exact (-15, +10), computes full-aperture CoC, and rejects invalid bounds', () => {
+    const virt = evaluateConvexLens({ ...BASE, objectDistanceCm: 6 });
+    expect(virt.principalRays.length).toBeGreaterThanOrEqual(2);
+    for (const ray of virt.principalRays) {
+      expect(ray.virtualExtension).not.toBeNull();
+      const [, end] = ray.virtualExtension!;
+      expect(end.x).toBeCloseTo(-15, 5);
+      expect(end.y).toBeCloseTo(10, 5);
+    }
+
+    // Full-aperture CoC formula: r = halfAp * |1 - screenX / v|
+    const defocus = evaluateConvexLens({ ...BASE, objectDistanceCm: 15, screenDistanceCm: 20 });
+    expect(defocus.screenBlurRadiusCm).toBeCloseTo(BASE.lensHalfApertureCm * Math.abs(1 - 20 / 30), 6);
+
+    // Boundary & invalid input guards
+    expect(() => evaluateConvexLens({ ...BASE, lensHalfApertureCm: 0 })).toThrow(RangeError);
+    expect(() => evaluateConvexLens({ ...BASE, benchMaxXCm: 0 })).toThrow(RangeError);
+    expect(() => evaluateConvexLens({ ...BASE, benchMinXCm: 5 })).toThrow(RangeError);
+    expect(() => findFocalBoundaryCm(10, 0, 20)).toThrow(RangeError);
+
+    // Parallel principal ray is clipped when objectHeightCm exceeds lensHalfApertureCm
+    const clipped = evaluateConvexLens({ ...BASE, objectHeightCm: BASE.lensHalfApertureCm + 1 });
+    expect(clipped.principalRays.some((r) => r.kind === 'parallel')).toBe(false);
+    expect(clipped.principalRays.some((r) => r.kind === 'center')).toBe(true);
+  });
 });

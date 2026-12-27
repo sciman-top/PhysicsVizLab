@@ -65,6 +65,7 @@ describe('spring & URL regression — Section 6 (SPR-01, URL-01)', () => {
     expect(empty.focalLengthCm).toBe(10);
     expect(empty.objectDistanceCm).toBe(25);
     expect(empty.screenDistanceCm).toBe(DEFAULT_SCREEN_DISTANCE_CM);
+    expect(empty.rayDisplayLevel).toBe(1);
 
     // When v is omitted and u > f, screenDistanceCm snaps to exact image distance
     const autoScreen = parseConvexLensUrlParams(new URLSearchParams('f=10&u=30&rays=1&cone=0'));
@@ -78,7 +79,7 @@ describe('spring & URL regression — Section 6 (SPR-01, URL-01)', () => {
     expect(invalid.focalLengthCm).toBe(10);
     expect(invalid.objectDistanceCm).toBe(25);
     expect(invalid.screenDistanceCm).toBe(DEFAULT_SCREEN_DISTANCE_CM);
-    expect(invalid.rayDisplayLevel).toBe(4);
+    expect(invalid.rayDisplayLevel).toBe(1);
   });
 
   it('URL-02: focal length lands on the Mode A bench domain and 0.5 cm grid (no off-grid leak from URL or Mode B)', () => {

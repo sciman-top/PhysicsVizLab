@@ -219,14 +219,14 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
             minHeight: 40,
             padding: '0 12px',
             borderRadius: 8,
-            border: exactGlassesFocalCm === null ? '1px dashed rgba(148,163,184,0.42)' : '1px solid #4ade80',
-            background: exactGlassesFocalCm === null ? 'rgba(15,23,42,0.55)' : 'rgba(74,222,128,0.18)',
-            color: exactGlassesFocalCm === null ? '#cbd5e1' : '#dcfce7',
+            border: exactGlassesFocalCm === null ? '1px dashed rgba(148,163,184,0.42)' : '1px solid rgba(148,163,184,0.42)',
+            background: exactGlassesFocalCm === null ? 'rgba(15,23,42,0.55)' : 'rgba(30,41,59,0.88)',
+            color: exactGlassesFocalCm === null ? '#cbd5e1' : '#f1f5f9',
             cursor: exactGlassesFocalCm === null ? 'not-allowed' : 'pointer',
             fontSize: 15,
             fontWeight: 600,
             whiteSpace: 'nowrap',
-            opacity: exactGlassesFocalCm === null ? 0.72 : 1,
+            opacity: exactGlassesFocalCm === null ? 0.78 : 1,
           }}
         >
           精准配镜
@@ -269,7 +269,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
               onChangeObjectAtInfinity(true);
             }
           }}
-          title={eyeObjectAtInfinity ? '切换至明视近点 25 cm' : '切换至远物无穷远 ∞'}
+          title={eyeObjectAtInfinity ? '切换至明视距离 25 cm（约化眼调节近点为 10 cm）' : '切换至远物无穷远 ∞'}
           style={{
             minHeight: 38,
             minWidth: 74,
@@ -279,7 +279,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
             background: 'rgba(30,41,59,0.78)',
             color: '#bae6fd',
             cursor: 'pointer',
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: 600,
             textAlign: 'center',
             whiteSpace: 'nowrap',
@@ -324,8 +324,8 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           gap: 6,
           fontSize: 15,
           whiteSpace: 'nowrap',
-          color: eyeGlassesEnabled ? (eyeGlassesFocalCm > 0 ? '#fde68a' : '#bae6fd') : '#94a3b8',
-          opacity: eyeGlassesEnabled ? 1 : 0.4,
+          color: eyeGlassesEnabled ? (eyeGlassesFocalCm > 0 ? '#fde68a' : '#bae6fd') : '#cbd5e1',
+          opacity: eyeGlassesEnabled ? 1 : 0.72,
         }}
         title={eyeGlassesEnabled ? '眼镜片焦距' : '戴上凹透镜或凸透镜后可调'}
       >

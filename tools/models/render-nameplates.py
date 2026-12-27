@@ -39,6 +39,10 @@ and no blind watermark since ADR-057):
      Pre-baked anodized brushed-metal center cross-divider bridge & riveted
      maker plaque for `RheostatQuad2D.tsx` (integral 2x2 divider bridge: resists
      text replacement, Base64 removal & edge cropping).
+  8. `assets/nameplates/convex-lens-bench-plaque.png` (1024x128 RGB)
+     Anodized titanium-navy optical-bench maker nameplate with laser-etched
+     author attribution for `opticalBenchBuilder.ts`, `ModeB2DRayLocusCanvas.tsx`,
+     and `build_convex_lens_bench.py`.
 """
 
 from __future__ import annotations
@@ -455,6 +459,46 @@ def build_quad_center_plaque(font_path: Path) -> tuple[Path, dict]:
     return out, stats
 
 
+def build_convex_lens_bench_plaque(font_path: Path) -> tuple[Path, dict]:
+    """1024x128 RGB dark anodized optical-bench maker nameplate with laser-etched attribution."""
+    w, h = 1024, 128
+    img = Image.new("RGB", (w, h), (15, 23, 38))
+    px = img.load()
+    assert px is not None
+    for y in range(h):
+        streak = int(3 * math.sin(y * 0.95) + 2 * math.cos(y * 0.34))
+        vign_y = int(4 * math.sin((y / max(1, h - 1)) * math.pi))
+        for x in range(w):
+            vign_x = int(5 * math.sin((x / max(1, w - 1)) * math.pi))
+            r = max(10, min(42, 13 + streak + vign_x + vign_y))
+            g = max(16, min(54, 21 + streak + vign_x + vign_y))
+            b = max(28, min(74, 34 + streak + vign_x + vign_y))
+            px[x, y] = (r, g, b)
+
+    draw = ImageDraw.Draw(img)
+    draw.rounded_rectangle((6, 6, w - 7, h - 7), radius=14, outline=(126, 152, 184), width=3)
+    draw.rounded_rectangle((14, 14, w - 15, h - 15), radius=10, outline=(62, 84, 114), width=1)
+    for rx, ry in ((34, 34), (w - 35, 34), (34, h - 35), (w - 35, h - 35)):
+        draw.ellipse((rx - 8, ry - 8, rx + 8, ry + 8), fill=(154, 170, 192), outline=(28, 40, 58), width=2)
+        draw.ellipse((rx - 3, ry - 4, rx + 1, ry), fill=(228, 236, 246))
+
+    stamp_text = ATTRIBUTION["canvasStamp"]
+    font = ImageFont.truetype(str(font_path), 46)
+    draw_centered_text(
+        draw,
+        w / 2.0,
+        h / 2.0 - 2.0,
+        stamp_text,
+        font,
+        fill=(226, 236, 248),
+        shadow=(5, 10, 20),
+        shadow_dy=2.5,
+    )
+    out = OUT_DIR / "convex-lens-bench-plaque.png"
+    stats = save_with_metadata(img, out, "Optical Bench Integral Maker Nameplate")
+    return out, stats
+
+
 def publish(rendered_dir: Path, allow_overwrite: bool) -> list[str]:
     """Move rendered PNGs into ``assets/nameplates/`` and return the names parked in staging."""
     COMMITTED_DIR.mkdir(parents=True, exist_ok=True)
@@ -496,6 +540,7 @@ if __name__ == "__main__":
     p3, p3_orm, s3 = build_dc_motor_power_front_textures(font)
     p4, s4 = build_joule_wall_stamp(font)
     p5, s5 = build_quad_center_plaque(font)
+    p6, s6 = build_convex_lens_bench_plaque(font)
     print(
         f"[NAMEPLATES] font={font.name} | "
         f"{p1.name} ({s1['bytes']} B), "
@@ -504,7 +549,8 @@ if __name__ == "__main__":
         f"{p3.name} ({s3['bytes']} B), "
         f"{p3_orm.name} ({p3_orm.stat().st_size} B), "
         f"{p4.name} ({s4['bytes']} B), "
-        f"{p5.name} ({s5['bytes']} B)"
+        f"{p5.name} ({s5['bytes']} B), "
+        f"{p6.name} ({s6['bytes']} B)"
     )
     parked = publish(OUT_DIR, args.write)
     shutil.rmtree(OUT_DIR, ignore_errors=True)

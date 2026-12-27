@@ -21,6 +21,7 @@ import {
   ConeGeometry,
   DoubleSide,
   Group,
+  LessEqualDepth,
   LoopRepeat,
   Matrix3,
   Matrix4,
@@ -160,12 +161,12 @@ function createSixFaceCubeAtlas(): CanvasTexture {
 
   // BoxGeometry face order: +X (right/toward lens), -X (left), +Y (top), -Y (bottom), +Z (front), -Z (back)
   const faces = [
-    { bg: '#ef4444', border: '#fecaca', label: '近' }, // +X toward lens (Red)
-    { bg: '#2563eb', border: '#bfdbfe', label: '远' }, // -X away from lens (Blue)
-    { bg: '#eab308', border: '#fef08a', label: '上' }, // +Y top (Yellow)
-    { bg: '#10b981', border: '#a7f3d0', label: '下' }, // -Y bottom (Emerald)
-    { bg: '#f97316', border: '#fed7aa', label: '前' }, // +Z front (Orange)
-    { bg: '#8b5cf6', border: '#ddd6fe', label: '后' }, // -Z back (Violet)
+    { bg: '#dc2626', border: '#fecaca', text: '#ffffff', stroke: 'rgba(15,23,42,0.85)', label: '近' }, // +X toward lens (Red)
+    { bg: '#2563eb', border: '#bfdbfe', text: '#ffffff', stroke: 'rgba(15,23,42,0.85)', label: '远' }, // -X away from lens (Blue)
+    { bg: '#eab308', border: '#fef08a', text: '#0f172a', stroke: 'rgba(255,255,255,0.45)', label: '上' }, // +Y top (Yellow)
+    { bg: '#10b981', border: '#a7f3d0', text: '#0f172a', stroke: 'rgba(255,255,255,0.4)', label: '下' }, // -Y bottom (Emerald)
+    { bg: '#f97316', border: '#fed7aa', text: '#0f172a', stroke: 'rgba(255,255,255,0.4)', label: '前' }, // +Z front (Orange)
+    { bg: '#7c3aed', border: '#ddd6fe', text: '#ffffff', stroke: 'rgba(15,23,42,0.85)', label: '后' }, // -Z back (Violet)
   ];
 
   const cellW = 128;
@@ -180,10 +181,14 @@ function createSixFaceCubeAtlas(): CanvasTexture {
     ctx.strokeStyle = f.border;
     ctx.lineWidth = 6;
     ctx.strokeRect(x0 + 5, y0 + 5, cellW - 10, cellH - 10);
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.font = '800 54px sans-serif';
+    ctx.font = '800 56px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = f.stroke;
+    ctx.lineWidth = 5;
+    ctx.strokeText(f.label, x0 + cellW * 0.5, y0 + cellH * 0.52);
+    ctx.fillStyle = f.text;
     ctx.fillText(f.label, x0 + cellW * 0.5, y0 + cellH * 0.52);
   });
 
@@ -356,8 +361,16 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
   const cubeTex = createSixFaceCubeAtlas();
   const coneTex = createConeTexture();
 
+  // Shared depth-only pre-pass material for 3D virtual images: writes front-most Z depth with
+  // colorWrite=false before the translucent virtual pass (depthFunc=LessEqualDepth), completely
+  // eliminating internal back-face bleed-through on multi-part Nezha & 6-face cube virtual images!
+  const virtDepthPrepassMat = new MeshBasicMaterial({
+    colorWrite: false,
+    depthWrite: true,
+    side: DoubleSide,
+  });
+
   // Physically faithful: each object and its real/virtual image share the EXACT same texture & colors!
-  // Virtual images disable depthWrite so translucent double-sided surfaces never self-occlude with hard Z-seams.
   const makePair = (tex: CanvasTexture) => ({
     obj: new MeshStandardMaterial({ map: tex, roughness: 0.36, metalness: 0.1, side: DoubleSide }),
     real: new MeshStandardMaterial({ map: tex, roughness: 0.36, metalness: 0.1, side: DoubleSide }),
@@ -368,6 +381,7 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
       transparent: true,
       opacity: 0.56,
       depthWrite: false,
+      depthFunc: LessEqualDepth,
       side: DoubleSide,
     }),
   });
@@ -668,173 +682,182 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
   const skinLut = createPreIntegratedSkinLut(64);
   const extractedSssTextures = new Set<Texture>();
 
-  // Lazy-load lightweight rigged Nezha GLB (supports both dev/dist URLs and offline gzip payload)
+  // Lazy-load lightweight rigged Nezha GLB on first switch to kind === 'nezha'
   let disposed = false;
-  const gltfLoader = createStudioGltfLoader();
-  loadStudioGltf(
-    gltfLoader,
-    nezhaGlbUrl,
-    (gltf) => {
-      if (disposed) {
+  let nezhaLoadTriggered = false;
+  const ensureNezhaLoaded = () => {
+    if (nezhaLoadTriggered || disposed) return;
+    nezhaLoadTriggered = true;
+    const gltfLoader = createStudioGltfLoader();
+    loadStudioGltf(
+      gltfLoader,
+      nezhaGlbUrl,
+      (gltf) => {
+        if (disposed) {
+          gltf.scene.traverse((child) => {
+            const sm = child as SkinnedMesh;
+            if (sm.isSkinnedMesh && sm.skeleton) sm.skeleton.dispose();
+          });
+          disposeObject(gltf.scene);
+          return;
+        }
+
+        const root = new Group();
+        // Rotate Nezha +90° around Y so he faces directly toward the convex lens (+X)!
+        root.rotation.y = Math.PI / 2;
+        root.add(gltf.scene);
+        root.visible = false;
+        objectGroup.add(root);
+        nezhaRoot = root;
+
+        const enhancedMaterials = new WeakSet<Material>();
+        const savedSheenMaps = new WeakMap<Material, Texture | null>();
+        const maybeApplySkinSss = (mat: Material, sourceMat?: Material) => {
+          if (enhancedMaterials.has(mat)) return;
+          if (
+            (mat instanceof MeshPhysicalMaterial || mat instanceof MeshStandardMaterial)
+            && (mat.name === 'Mat_Nezha_Body' || mat.name === 'Mat_Nezha_Hand_Skin')
+          ) {
+            if (mat instanceof MeshPhysicalMaterial && sourceMat && !mat.sheenColorMap) {
+              const origSheen = savedSheenMaps.get(sourceMat);
+              if (origSheen) mat.sheenColorMap = origSheen;
+            }
+            enhanceRealisticSkinMaterial(mat, skinLut, extractedSssTextures);
+            enhancedMaterials.add(mat);
+            // Preserve vibrant costume/hair contrast on the merged body atlas while keeping supple skin SSS
+            if (mat.name === 'Mat_Nezha_Body') {
+              mat.envMapIntensity = 0.72;
+            }
+          }
+        };
+
         gltf.scene.traverse((child) => {
-          const sm = child as SkinnedMesh;
-          if (sm.isSkinnedMesh && sm.skeleton) sm.skeleton.dispose();
+          if (!(child as Mesh).isMesh) return;
+          const m = child as Mesh | SkinnedMesh;
+          m.frustumCulled = false;
+          const isSkinned = Boolean((m as SkinnedMesh).isSkinnedMesh);
+          const cache = extractSourceCache(m.geometry);
+          const restPos = new Float32Array(cache.basePos);
+          const restNorm = new Float32Array(cache.baseNorm);
+
+          const baseMat = Array.isArray(m.material) ? m.material[0] : m.material;
+          if (!baseMat) return;
+          if (baseMat instanceof MeshPhysicalMaterial && !savedSheenMaps.has(baseMat)) {
+            savedSheenMaps.set(baseMat, baseMat.sheenColorMap ?? null);
+          }
+          const realMat = baseMat.clone();
+          if ('side' in realMat) (realMat as MeshStandardMaterial).side = DoubleSide;
+
+          const virtMat = baseMat.clone();
+          if (virtMat instanceof MeshPhysicalMaterial) {
+            virtMat.sheenColorMap = null;
+          }
+          if ('side' in virtMat) (virtMat as MeshStandardMaterial).side = DoubleSide;
+          if ('transparent' in virtMat) {
+            (virtMat as MeshStandardMaterial).transparent = true;
+            (virtMat as MeshStandardMaterial).opacity = 0.54;
+            (virtMat as MeshStandardMaterial).depthWrite = false;
+            (virtMat as MeshStandardMaterial).depthFunc = LessEqualDepth;
+          }
+
+          // Apply shared studioLookDev Pre-Integrated Skin SSS to both physical object & real conjugate image
+          maybeApplySkinSss(baseMat);
+          maybeApplySkinSss(realMat, baseMat);
+
+          const partPool = createFocalClipPool(Math.max(64, cache.triCount));
+          const outRealPositions = new Float32Array(partPool.maxVertices * 3);
+          const outRealNormals = new Float32Array(partPool.maxVertices * 3);
+          const outRealUvs = new Float32Array(partPool.maxVertices * 2);
+          const pRealGeo = new BufferGeometry();
+          const pRealPos = new BufferAttribute(outRealPositions, 3);
+          const pRealNorm = new BufferAttribute(outRealNormals, 3);
+          const pRealUv = new BufferAttribute(outRealUvs, 2);
+          pRealGeo.setAttribute('position', pRealPos);
+          pRealGeo.setAttribute('normal', pRealNorm);
+          pRealGeo.setAttribute('uv', pRealUv);
+          pRealGeo.setDrawRange(0, 0);
+
+          const outVirtPositions = new Float32Array(partPool.maxVertices * 3);
+          const outVirtNormals = new Float32Array(partPool.maxVertices * 3);
+          const outVirtUvs = new Float32Array(partPool.maxVertices * 2);
+          const pVirtGeo = new BufferGeometry();
+          const pVirtPos = new BufferAttribute(outVirtPositions, 3);
+          const pVirtNorm = new BufferAttribute(outVirtNormals, 3);
+          const pVirtUv = new BufferAttribute(outVirtUvs, 2);
+          pVirtGeo.setAttribute('position', pVirtPos);
+          pVirtGeo.setAttribute('normal', pVirtNorm);
+          pVirtGeo.setAttribute('uv', pVirtUv);
+          pVirtGeo.setDrawRange(0, 0);
+
+          const pRealMesh = new Mesh<BufferGeometry, Material>(pRealGeo, realMat);
+          const pVirtPrepass = new Mesh<BufferGeometry, Material>(pVirtGeo, virtDepthPrepassMat);
+          const pVirtMesh = new Mesh<BufferGeometry, Material>(pVirtGeo, virtMat);
+          pRealMesh.frustumCulled = false;
+          pVirtPrepass.frustumCulled = false;
+          pVirtPrepass.renderOrder = 3;
+          pVirtMesh.frustumCulled = false;
+          pVirtMesh.renderOrder = 4;
+          nezhaImageGroup.add(pRealMesh, pVirtPrepass, pVirtMesh);
+
+          nezhaParts.push({
+            mesh: m,
+            isSkinned,
+            restPos,
+            restNorm,
+            cache,
+            pool: partPool,
+            outRealPositions,
+            outRealNormals,
+            outRealUvs,
+            outVirtPositions,
+            outVirtNormals,
+            outVirtUvs,
+            realGeo: pRealGeo,
+            realPosAttr: pRealPos,
+            realNormAttr: pRealNorm,
+            realUvAttr: pRealUv,
+            realMesh: pRealMesh,
+            realMat,
+            baseRealTransparent: realMat.transparent,
+            baseRealOpacity: realMat.opacity,
+            baseRealDepthWrite: realMat.depthWrite,
+            virtGeo: pVirtGeo,
+            virtPosAttr: pVirtPos,
+            virtNormAttr: pVirtNorm,
+            virtUvAttr: pVirtUv,
+            virtMesh: pVirtMesh,
+            virtMat,
+          });
         });
-        disposeObject(gltf.scene);
-        return;
-      }
 
-      const root = new Group();
-      // Rotate Nezha +90° around Y so he faces directly toward the convex lens (+X)!
-      root.rotation.y = Math.PI / 2;
-      root.add(gltf.scene);
-      root.visible = false;
-      objectGroup.add(root);
-      nezhaRoot = root;
+        if (nezhaParts.length === 0) return;
 
-      const enhancedMaterials = new WeakSet<Material>();
-      const savedSheenMaps = new WeakMap<Material, Texture | null>();
-      const maybeApplySkinSss = (mat: Material, sourceMat?: Material) => {
-        if (enhancedMaterials.has(mat)) return;
-        if (
-          (mat instanceof MeshPhysicalMaterial || mat instanceof MeshStandardMaterial)
-          && (mat.name === 'Mat_Nezha_Body' || mat.name === 'Mat_Nezha_Hand_Skin')
-        ) {
-          if (mat instanceof MeshPhysicalMaterial && sourceMat && !mat.sheenColorMap) {
-            const origSheen = savedSheenMaps.get(sourceMat);
-            if (origSheen) mat.sheenColorMap = origSheen;
-          }
-          enhanceRealisticSkinMaterial(mat, skinLut, extractedSssTextures);
-          enhancedMaterials.add(mat);
-          // Preserve vibrant costume/hair contrast on the merged body atlas while keeping supple skin SSS
-          if (mat.name === 'Mat_Nezha_Body') {
-            mat.envMapIntensity = 0.72;
+        // Sync any auxiliary ghost / retina opaque override state set before async GLB load finished
+        if (isRealGhost) {
+          for (const part of nezhaParts) {
+            applyNezhaPartRealMatVisualState(part, true);
           }
         }
-      };
 
-      gltf.scene.traverse((child) => {
-        if (!(child as Mesh).isMesh) return;
-        const m = child as Mesh | SkinnedMesh;
-        m.frustumCulled = false;
-        const isSkinned = Boolean((m as SkinnedMesh).isSkinnedMesh);
-        const cache = extractSourceCache(m.geometry);
-        const restPos = new Float32Array(cache.basePos);
-        const restNorm = new Float32Array(cache.baseNorm);
-
-        const baseMat = Array.isArray(m.material) ? m.material[0] : m.material;
-        if (!baseMat) return;
-        if (baseMat instanceof MeshPhysicalMaterial && !savedSheenMaps.has(baseMat)) {
-          savedSheenMaps.set(baseMat, baseMat.sheenColorMap ?? null);
-        }
-        const realMat = baseMat.clone();
-        if ('side' in realMat) (realMat as MeshStandardMaterial).side = DoubleSide;
-
-        const virtMat = baseMat.clone();
-        if (virtMat instanceof MeshPhysicalMaterial) {
-          virtMat.sheenColorMap = null;
-        }
-        if ('side' in virtMat) (virtMat as MeshStandardMaterial).side = DoubleSide;
-        if ('transparent' in virtMat) {
-          (virtMat as MeshStandardMaterial).transparent = true;
-          (virtMat as MeshStandardMaterial).opacity = 0.54;
-          (virtMat as MeshStandardMaterial).depthWrite = false;
-        }
-
-        // Apply shared studioLookDev Pre-Integrated Skin SSS to both physical object & real conjugate image
-        maybeApplySkinSss(baseMat);
-        maybeApplySkinSss(realMat, baseMat);
-
-        const partPool = createFocalClipPool(Math.max(64, cache.triCount));
-        const outRealPositions = new Float32Array(partPool.maxVertices * 3);
-        const outRealNormals = new Float32Array(partPool.maxVertices * 3);
-        const outRealUvs = new Float32Array(partPool.maxVertices * 2);
-        const pRealGeo = new BufferGeometry();
-        const pRealPos = new BufferAttribute(outRealPositions, 3);
-        const pRealNorm = new BufferAttribute(outRealNormals, 3);
-        const pRealUv = new BufferAttribute(outRealUvs, 2);
-        pRealGeo.setAttribute('position', pRealPos);
-        pRealGeo.setAttribute('normal', pRealNorm);
-        pRealGeo.setAttribute('uv', pRealUv);
-        pRealGeo.setDrawRange(0, 0);
-
-        const outVirtPositions = new Float32Array(partPool.maxVertices * 3);
-        const outVirtNormals = new Float32Array(partPool.maxVertices * 3);
-        const outVirtUvs = new Float32Array(partPool.maxVertices * 2);
-        const pVirtGeo = new BufferGeometry();
-        const pVirtPos = new BufferAttribute(outVirtPositions, 3);
-        const pVirtNorm = new BufferAttribute(outVirtNormals, 3);
-        const pVirtUv = new BufferAttribute(outVirtUvs, 2);
-        pVirtGeo.setAttribute('position', pVirtPos);
-        pVirtGeo.setAttribute('normal', pVirtNorm);
-        pVirtGeo.setAttribute('uv', pVirtUv);
-        pVirtGeo.setDrawRange(0, 0);
-
-        const pRealMesh = new Mesh<BufferGeometry, Material>(pRealGeo, realMat);
-        const pVirtMesh = new Mesh<BufferGeometry, Material>(pVirtGeo, virtMat);
-        pRealMesh.frustumCulled = false;
-        pVirtMesh.frustumCulled = false;
-        pVirtMesh.renderOrder = 4;
-        nezhaImageGroup.add(pRealMesh, pVirtMesh);
-
-        nezhaParts.push({
-          mesh: m,
-          isSkinned,
-          restPos,
-          restNorm,
-          cache,
-          pool: partPool,
-          outRealPositions,
-          outRealNormals,
-          outRealUvs,
-          outVirtPositions,
-          outVirtNormals,
-          outVirtUvs,
-          realGeo: pRealGeo,
-          realPosAttr: pRealPos,
-          realNormAttr: pRealNorm,
-          realUvAttr: pRealUv,
-          realMesh: pRealMesh,
-          realMat,
-          baseRealTransparent: realMat.transparent,
-          baseRealOpacity: realMat.opacity,
-          baseRealDepthWrite: realMat.depthWrite,
-          virtGeo: pVirtGeo,
-          virtPosAttr: pVirtPos,
-          virtNormAttr: pVirtNorm,
-          virtUvAttr: pVirtUv,
-          virtMesh: pVirtMesh,
-          virtMat,
-        });
-      });
-
-      if (nezhaParts.length === 0) return;
-
-      // Sync any auxiliary ghost / retina opaque override state set before async GLB load finished
-      if (isRealGhost) {
-        for (const part of nezhaParts) {
-          applyNezhaPartRealMatVisualState(part, true);
-        }
-      }
-
-      if (gltf.animations && gltf.animations.length > 0) {
-        nezhaMixer = new AnimationMixer(gltf.scene);
-        for (const clip of gltf.animations) {
-          const name = clip.name.toLowerCase() as NezhaPoseId;
-          if (name === 'stance' || name === 'thrust' || name === 'crane' || name === 'flourish') {
-            nezhaActions[name] = nezhaMixer.clipAction(clip);
+        if (gltf.animations && gltf.animations.length > 0) {
+          nezhaMixer = new AnimationMixer(gltf.scene);
+          for (const clip of gltf.animations) {
+            const name = clip.name.toLowerCase() as NezhaPoseId;
+            if (name === 'stance' || name === 'thrust' || name === 'crane' || name === 'flourish') {
+              nezhaActions[name] = nezhaMixer.clipAction(clip);
+            }
           }
         }
-      }
 
-      nezhaReady = true;
-      applyNezhaAction(currentNezhaPose);
-      onAssetReady?.();
-    },
-    () => {
-      // Silently ignore if GLB unavailable; cube/sphere/cone remain fully operational
-    },
-  );
+        nezhaReady = true;
+        applyNezhaAction(currentNezhaPose);
+        onAssetReady?.();
+      },
+      () => {
+        // Silently ignore if GLB unavailable; cube/sphere/cone remain fully operational
+      },
+    );
+  };
 
   // Separate pre-allocated image output BufferGeometries (decoupled from focal-clip input buffers
   // so 6-plane AABB clipping can split boundary triangles smoothly without ever overwriting unread vertices)
@@ -863,12 +886,15 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
   virtGeo.setDrawRange(0, 0);
 
   const realMesh: Mesh<BufferGeometry, Material> = new Mesh(realGeo, sphereMats.real);
+  const virtPrepassMesh: Mesh<BufferGeometry, Material> = new Mesh(virtGeo, virtDepthPrepassMat);
   const virtMesh: Mesh<BufferGeometry, Material> = new Mesh(virtGeo, sphereMats.virt);
   // Mandatory per v2.3.1: transformed projective meshes disable stale frustum culling
   realMesh.frustumCulled = false;
+  virtPrepassMesh.frustumCulled = false;
+  virtPrepassMesh.renderOrder = 3;
   virtMesh.frustumCulled = false;
   virtMesh.renderOrder = 4;
-  imageGroup.add(realMesh, virtMesh);
+  imageGroup.add(realMesh, virtPrepassMesh, virtMesh);
 
   // High-contrast geometric center markers for sphere & cube (always visible via depthTest=false + dark outline)
   // so students can directly compare the true ball/cube center vs the vivid orange 2F focal marker!
@@ -949,6 +975,20 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     return writeCursor;
   };
 
+  const uploadActiveVertexRange = (
+    posAttr: BufferAttribute,
+    normAttr: BufferAttribute,
+    uvAttr: BufferAttribute,
+    vertexCount: number,
+  ) => {
+    if (vertexCount <= 0) return;
+    for (const attr of [posAttr, normAttr, uvAttr]) {
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0, vertexCount * attr.itemSize);
+      attr.needsUpdate = true;
+    }
+  };
+
   const updateNezhaConjugateImage = (
     focalLengthCm: number,
     objectDistanceCm: number,
@@ -1007,14 +1047,10 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
       );
 
       part.realGeo.setDrawRange(0, finalRealCount);
-      part.realPosAttr.needsUpdate = true;
-      part.realNormAttr.needsUpdate = true;
-      part.realUvAttr.needsUpdate = true;
+      uploadActiveVertexRange(part.realPosAttr, part.realNormAttr, part.realUvAttr, finalRealCount);
 
       part.virtGeo.setDrawRange(0, finalVirtCount);
-      part.virtPosAttr.needsUpdate = true;
-      part.virtNormAttr.needsUpdate = true;
-      part.virtUvAttr.needsUpdate = true;
+      uploadActiveVertexRange(part.virtPosAttr, part.virtNormAttr, part.virtUvAttr, finalVirtCount);
     }
   };
 
@@ -1035,6 +1071,10 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     imageGroup.visible = enabled;
     if (!enabled) return;
 
+    if (kind === 'nezha') {
+      ensureNezhaLoaded();
+    }
+
     const useNezha = kind === 'nezha' && nezhaReady;
     objectMeshes.cube.visible = kind === 'cube';
     objectMeshes.sphere.visible = kind === 'sphere' || (kind === 'nezha' && !nezhaReady);
@@ -1042,6 +1082,7 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     if (nezhaRoot) nezhaRoot.visible = useNezha;
 
     realMesh.visible = !useNezha;
+    virtPrepassMesh.visible = !useNezha;
     virtMesh.visible = !useNezha;
     nezhaImageGroup.visible = useNezha;
 
@@ -1129,14 +1170,10 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     );
 
     realGeo.setDrawRange(0, finalRealCount);
-    realPosAttr.needsUpdate = true;
-    realNormAttr.needsUpdate = true;
-    realUvAttr.needsUpdate = true;
+    uploadActiveVertexRange(realPosAttr, realNormAttr, realUvAttr, finalRealCount);
 
     virtGeo.setDrawRange(0, finalVirtCount);
-    virtPosAttr.needsUpdate = true;
-    virtNormAttr.needsUpdate = true;
-    virtUvAttr.needsUpdate = true;
+    uploadActiveVertexRange(virtPosAttr, virtNormAttr, virtUvAttr, finalVirtCount);
 
     // Position the image marker:
     // - For sphere: exact geometric center of the conjugate ellipsoid/sphere = midpoint of front & back poles
@@ -1206,9 +1243,9 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     }
     const clampedDt = Math.min(0.05, Math.max(0, dtSeconds));
     nezhaMixer.update(clampedDt);
-    // Throttle CPU conjugate-image skinning rebuild to ~30 Hz for smooth iGPU performance
+    // Synchronize conjugate-image skinning at 60 Hz (now lightweight after 16k Nezha decimation)
     animAccumSec += clampedDt;
-    if (animAccumSec >= 1 / 30) {
+    if (animAccumSec >= 1 / 60) {
       animAccumSec = 0;
       sampleAllNezhaParts();
       updateNezhaConjugateImage(
@@ -1236,6 +1273,7 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     coneMats.obj.dispose();
     coneMats.real.dispose();
     coneMats.virt.dispose();
+    virtDepthPrepassMat.dispose();
     soccerTex.dispose();
     cubeTex.dispose();
     coneTex.dispose();

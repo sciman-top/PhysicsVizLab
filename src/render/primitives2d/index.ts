@@ -1,3 +1,4 @@
+import { AUTHOR_WATERMARK_LINES } from '../../design/attribution';
 import { canvasFont } from '../../design/tokens';
 
 export type ArrowHeadOptions = {
@@ -121,5 +122,31 @@ export function drawHudCard(
   ctx.roundRect(options.x, options.y, options.width, options.height, options.radius ?? 14);
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Renders the 3-line author attribution imprint directly onto a 2D canvas in the
+ * bottom-right corner tucked behind the DOM `.watermark` pill (zero ghosting when
+ * the pill is visible, legible when hidden or captured).
+ */
+export function drawCornerAttributionImprint(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+): void {
+  if (width < 240 || height < 140) return;
+  const fontSize = Math.max(10, Math.min(13, Math.round(width * 0.0075)));
+  const lineStep = Math.round(fontSize * 1.35);
+  const rightX = width - Math.max(28, Math.round(width * 0.024));
+  const baseY = height - Math.max(22, Math.round(height * 0.032));
+  ctx.save();
+  ctx.font = canvasFont(fontSize, 600);
+  ctx.fillStyle = 'rgba(186, 212, 242, 0.24)';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(AUTHOR_WATERMARK_LINES[0] ?? '', rightX, baseY - lineStep * 2);
+  ctx.fillText(AUTHOR_WATERMARK_LINES[1] ?? '', rightX, baseY - lineStep);
+  ctx.fillText(AUTHOR_WATERMARK_LINES[2] ?? '', rightX, baseY);
   ctx.restore();
 }

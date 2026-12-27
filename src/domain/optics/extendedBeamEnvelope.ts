@@ -149,6 +149,18 @@ export function buildEnvelopeSegmentsForRays(
 }
 
 export function computeExtendedDiskPassingPolygons(params: ExtendedBeamParams): Ray2D[][] {
+  if (
+    !Number.isFinite(params.objectDistanceCm) ||
+    !Number.isFinite(params.focalLengthCm) ||
+    !Number.isFinite(params.lensRadiusCm) ||
+    !Number.isFinite(params.sourceYCm) ||
+    !Number.isFinite(params.sourceRadiusCm) ||
+    !Number.isFinite(params.lensOffsetYCm) ||
+    !Number.isFinite(params.occluderXCm) ||
+    !Number.isFinite(params.screenXCm)
+  ) {
+    return [];
+  }
   const safeU = Math.max(0.1, params.objectDistanceCm);
   const safeF = Math.max(0.1, params.focalLengthCm);
   const rCone = params.lensRadiusCm * 0.9;
@@ -232,9 +244,9 @@ export function computeExtendedDiskPassingPolygons(params: ExtendedBeamParams): 
 
   if (params.occluderMode === 2) {
     const holeR = ONE_OCCLUDER_SPEC.holeRadiusCm;
-    const winBot = params.occluderOffsetYCm - holeR;
-    const winTop = params.occluderOffsetYCm + holeR;
-    const poly = collectPolygonRays(
+    const plateH = ONE_OCCLUDER_SPEC.plateHalfHeightCm;
+    const occY = params.occluderOffsetYCm;
+    const lower = collectPolygonRays(
       ySrcBot,
       ySrcTop,
       yLensBot,
@@ -245,10 +257,38 @@ export function computeExtendedDiskPassingPolygons(params: ExtendedBeamParams): 
       a,
       b,
       c,
-      winBot,
-      winTop,
+      Number.NEGATIVE_INFINITY,
+      occY - plateH,
     );
-    return poly.length > 0 ? [poly] : [];
+    const center = collectPolygonRays(
+      ySrcBot,
+      ySrcTop,
+      yLensBot,
+      yLensTop,
+      safeU,
+      safeF,
+      params.lensOffsetYCm,
+      a,
+      b,
+      c,
+      occY - holeR,
+      occY + holeR,
+    );
+    const upper = collectPolygonRays(
+      ySrcBot,
+      ySrcTop,
+      yLensBot,
+      yLensTop,
+      safeU,
+      safeF,
+      params.lensOffsetYCm,
+      a,
+      b,
+      c,
+      occY + plateH,
+      Number.POSITIVE_INFINITY,
+    );
+    return [lower, center, upper].filter((poly) => poly.length > 0);
   }
 
   return [];

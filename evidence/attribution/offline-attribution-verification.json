@@ -1,41 +1,41 @@
 {
   "schemaVersion": "2.0",
-  "generatedAt": "2026-12-27T09:38:36.084Z",
+  "generatedAt": "2026-12-27T17:48:59.976Z",
   "buildManifest": {
     "path": "deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json",
-    "sha256": "cdf6bcdee7bbeb365a28b2dded9bdd20b626c85c876b8f14c1c74f216f23ffc8",
-    "builtAt": "2026-12-27T09:37:40.116Z",
+    "sha256": "cf86e07d54b3c438436d70364f30d697a0bfcb58098a0d2df7a67f53d97b65d4",
+    "builtAt": "2026-12-27T17:48:18.388Z",
     "gitCommit": null,
     "gitDirty": true
   },
   "artifacts": {
     "catalog": {
       "path": "deliverables/PhysicsVizLab合集/index.html",
-      "sha256": "fc7f825deccf8e9480b45dbcec1646e6dbdea2d4b35589061282e2c89b7b0ce7"
+      "sha256": "fa58ece231d72dedafcba2622d3b3300cd69b8876f0e2f35dbbfc5b8de1ecdbb"
     },
     "rheostat": {
       "path": "deliverables/PhysicsVizLab合集/电学/滑动变阻器（王耀强）.html",
-      "sha256": "8d00213a55841570e4650ed47c57d7d21b6f73fda18234df975f627c9fddb306"
+      "sha256": "549d30f1b5513fa07aeeb2cb0562293b6c8a12aa692e5978c6af43c47e59a230"
     },
     "joule": {
       "path": "deliverables/PhysicsVizLab合集/电学/焦耳定律（王耀强）.html",
-      "sha256": "d478264de5bbb73a1ed58489f9e6497a0a82c75eeb37e6aa6d5d1a2f9cf61778"
+      "sha256": "8b12d2049af83a4c025dc2ae8a3ee896a40ffe8f909562b77c314c56cb9f46d4"
     },
     "dc-motor": {
       "path": "deliverables/PhysicsVizLab合集/电学/直流电动机（王耀强）.html",
-      "sha256": "1acd8ad02ad7f692e73d1c3cae098dd10b12117dc0e7c301ffa3d5da7f6edff1"
+      "sha256": "bcf56b489ba8342c2980fd2489a79dddd95b1ced78e65713bbb5fa6f0dac0ef3"
     },
     "magnetic-field": {
       "path": "deliverables/PhysicsVizLab合集/电学/磁场与磁感线（王耀强）.html",
-      "sha256": "de44c7debe42789116b7112c0fadd14dfdbf93b716db86779dd7ff293c5a448c"
+      "sha256": "20136461a964f7383000083341a146b02ce986c257bc20d439e93318530c9231"
     },
     "convex-lens": {
       "path": "deliverables/PhysicsVizLab合集/光学/凸透镜成像（王耀强）.html",
-      "sha256": "6ed78bd930fb5690d637f05611735c8601793849013a898a88dd74e6722f4a62"
+      "sha256": "8517c9564085742ee188d62eaa26b58eb610e99babfe087669708537a1eb41d6"
     },
     "solenoid-ampere": {
       "path": "deliverables/PhysicsVizLab合集/电学/通电螺线管与安培定则（王耀强）.html",
-      "sha256": "029a4e78d6990f9da25a6dd7fb3e777768ad50f27aecaf825138aaad2f26a259"
+      "sha256": "62dba9729f69a4830cf4fda974c876f5ccd21be56779f003370046929ca706ea"
     }
   },
   "checks": [
@@ -44,6 +44,7 @@
       "artifact": "deliverables/PhysicsVizLab合集/电学/滑动变阻器（王耀强）.html",
       "renderEngine": "3d",
       "domWatermarkHidden": true,
+      "cornerImprintLumRange": 64,
       "canvas": {
         "width": 1884,
         "height": 882,
@@ -53,10 +54,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 921092,
+        "bytes": 1035972,
         "width": 1920,
         "height": 1080,
-        "sha256": "e57a3c58673e0a09718b53207669b04eb034e8269c913a0a301397c153620505"
+        "sha256": "34232a6da49d54cb0a7280f706af27a51fb0131e239961bbaa43d02e2d57cde9"
       },
       "status": "VERIFIED"
     },
@@ -65,6 +66,7 @@
       "artifact": "deliverables/PhysicsVizLab合集/电学/焦耳定律（王耀强）.html",
       "renderEngine": "2d",
       "domWatermarkHidden": true,
+      "cornerImprintLumRange": 52,
       "canvas": {
         "width": 1662,
         "height": 934,
@@ -74,10 +76,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 1000566,
+        "bytes": 1000593,
         "width": 1920,
         "height": 1080,
-        "sha256": "47059f969c8789f5d5af6b6f5dd9e2eea5a14696132ed0ecffe7166ac9dae21b"
+        "sha256": "4faa4f4968c3580778784348d07fa1e1dac01c65b282c73905c0aa7f1a69f875"
       },
       "status": "VERIFIED"
     },
@@ -86,6 +88,7 @@
       "artifact": "deliverables/PhysicsVizLab合集/电学/直流电动机（王耀强）.html",
       "renderEngine": "3d",
       "domWatermarkHidden": true,
+      "cornerImprintLumRange": 64,
       "canvas": {
         "width": 1662,
         "height": 934,
@@ -95,10 +98,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 797382,
+        "bytes": 905086,
         "width": 1920,
         "height": 1080,
-        "sha256": "347c79678c1a7241c16e96867d5b2e62a124277fddb25a1e132665fe9ec2b71f"
+        "sha256": "73a0989c8ba4578094039ed17c5b71dfc80811759d788ca73a96aff8753b2def"
       },
       "status": "VERIFIED"
     },
@@ -107,6 +110,7 @@
       "artifact": "deliverables/PhysicsVizLab合集/电学/磁场与磁感线（王耀强）.html",
       "renderEngine": "3d",
       "domWatermarkHidden": true,
+      "cornerImprintLumRange": 62,
       "canvas": {
         "width": 1666,
         "height": 936,
@@ -116,10 +120,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 763341,
+        "bytes": 764843,
         "width": 1920,
         "height": 1080,
-        "sha256": "01a0ca5beddc65ba561f33a65ddfc04e55778e1c5e969ac00089f45e650e95d0"
+        "sha256": "da6ca307e0873306a0fc215a7f5407c23fee74efa95a9d9d6cf23c0f53a79f28"
       },
       "status": "VERIFIED"
     },
@@ -128,6 +132,7 @@
       "artifact": "deliverables/PhysicsVizLab合集/光学/凸透镜成像（王耀强）.html",
       "renderEngine": "3d",
       "domWatermarkHidden": true,
+      "cornerImprintLumRange": 72,
       "canvas": {
         "width": 1544,
         "height": 867,
@@ -137,10 +142,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 462883,
+        "bytes": 606822,
         "width": 1920,
         "height": 1080,
-        "sha256": "4e1436e2cc08754c4e758fbce431517d633c4dc0e8b2e87d11760aab505bf3ed"
+        "sha256": "62e911752da2f67cb0264aa319072d4a2b7b8a8cfbab16d66d126c6babf34a49"
       },
       "status": "VERIFIED"
     },
@@ -149,6 +154,7 @@
       "artifact": "deliverables/PhysicsVizLab合集/电学/通电螺线管与安培定则（王耀强）.html",
       "renderEngine": "3d",
       "domWatermarkHidden": true,
+      "cornerImprintLumRange": 60,
       "canvas": {
         "width": 1541,
         "height": 866,
@@ -158,10 +164,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 679804,
+        "bytes": 609016,
         "width": 1920,
         "height": 1080,
-        "sha256": "967667d81fc0b38d69b36f41ebf6702c31769299b92d15ca79fd46cf3ae2d897"
+        "sha256": "53b700d249b0b7678f11a4f3dcf3d7335b8d1fdf2211071107aacb009ef3c293"
       },
       "status": "VERIFIED"
     },
@@ -172,10 +178,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 465997,
+        "bytes": 492094,
         "width": 1280,
         "height": 720,
-        "sha256": "dbbadfcd4f386346d06f7262290854fd3d024fa545a5e9c9bc764f4a5dad590d"
+        "sha256": "6a5a2cc1b9fbc496a07997cfa719fd49540c9f2b69f2762f0af93eadd5e0f087"
       },
       "status": "VERIFIED"
     }

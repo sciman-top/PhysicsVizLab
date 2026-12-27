@@ -90,6 +90,18 @@ export default tseslint.config(
       }],
     },
   },
+  // 3D canvases must construct their WebGLRenderer through ThreeSceneHost so AgX tone mapping,
+  // DPR clamping, context-loss recovery and shadow defaults cannot be silently bypassed.
+  {
+    files: ['src/render/**/*.{ts,tsx}', 'src/scenes/**/*.{ts,tsx}'],
+    ignores: ['src/render/ThreeSceneHost.ts', '**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'NewExpression[callee.name="WebGLRenderer"]',
+        message: 'Use createStudioRenderer from src/render/ThreeSceneHost.ts instead of raw new WebGLRenderer().',
+      }],
+    },
+  },
   // 3D scenes must also stay on turntable OrbitControls.
   {
     files: ['src/scenes/**/*.{ts,tsx}'],

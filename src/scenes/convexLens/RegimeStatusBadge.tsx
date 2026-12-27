@@ -4,38 +4,52 @@ import { summarizeParaxialImage } from '../../domain/optics/regimeSummary';
 import type { ParaxialImageSolution } from '../../domain/optics/thinLens3d';
 import { Formula, Op, Var } from '../../ui/PhysMath';
 
-/** Below the warning pill "实像超出光具座（v = … cm）", which owns the top-left corner while it is shown. */
-const TOP_BELOW_WARNING_PX = 64;
-
 export interface RegimeStatusBadgeProps {
   readonly paraxial: ParaxialImageSolution;
   readonly collimatedParallel: boolean;
   readonly sourceKind?: SourceKind;
+  readonly sourceOffsetYCm?: number;
+  readonly lensOffsetYCm?: number;
   /** The rule sentence follows the "规律结论" switch: a predict-first lesson can hide it and keep magnification. */
   readonly showConclusion: boolean;
-  readonly belowWarning: boolean;
 }
 
 /**
  * Concise Mode A top-left readout: rule-table conclusion + magnification |m|.
- * Object/screen distances are already shown on the bench scale and bottom bar, and focus sharpness is directly visible on screen.
+ * Positioned in normal flex flow inside the top-left overlay column so it stacks naturally below any boundary warning.
  */
 export function RegimeStatusBadge(props: RegimeStatusBadgeProps) {
-  const { paraxial, collimatedParallel, sourceKind, showConclusion, belowWarning } = props;
+  const {
+    paraxial,
+    collimatedParallel,
+    sourceKind,
+    sourceOffsetYCm = 0,
+    lensOffsetYCm = 0,
+    showConclusion,
+  } = props;
   const summary = summarizeParaxialImage(paraxial);
-  const isPointBulb = !collimatedParallel && sourceKind === 'point-bulb';
+  const isPointSource = !collimatedParallel && sourceKind === 'point-bulb';
+  const isPointSourceOnAxis = isPointSource && Math.abs(sourceOffsetYCm - lensOffsetYCm) <= 0.05;
   const m = paraxial.signedMagnification;
 
   let conclusion: ReactNode = null;
   if (collimatedParallel) {
     conclusion = '平行光（物在无穷远）· 会聚于焦点 F′';
-  } else if (isPointBulb && showConclusion) {
+  } else if (isPointSourceOnAxis && showConclusion) {
     if (paraxial.imageType === 'real') {
       conclusion = `${summary.relation} · 出射光线会聚于主光轴（并非平行光）`;
     } else if (paraxial.imageType === 'none') {
       conclusion = 'u = f · 出射光线平行于主光轴';
     } else {
       conclusion = 'u < f · 出射光线仍发散，但向主光轴偏折（会聚作用）';
+    }
+  } else if (isPointSource && showConclusion) {
+    if (paraxial.imageType === 'real') {
+      conclusion = `${summary.relation} · 点光源成实像`;
+    } else if (paraxial.imageType === 'none') {
+      conclusion = 'u = f · 出射光线平行（不成像）';
+    } else {
+      conclusion = 'u < f · 点光源成虚像';
     }
   } else if (showConclusion) {
     const words = summary.orientation === null ? summary.kind : `${summary.orientation} ${summary.size} ${summary.kind}`;
@@ -66,9 +80,6 @@ export function RegimeStatusBadge(props: RegimeStatusBadgeProps) {
     <div
       data-testid="convex-lens-regime-badge"
       style={{
-        position: 'absolute',
-        top: belowWarning ? TOP_BELOW_WARNING_PX : 18,
-        left: 22,
         display: 'flex',
         flexDirection: 'column',
         gap: 3,
@@ -80,7 +91,6 @@ export function RegimeStatusBadge(props: RegimeStatusBadgeProps) {
         fontVariantNumeric: 'tabular-nums',
         whiteSpace: 'nowrap',
         pointerEvents: 'none',
-        zIndex: 10,
         backdropFilter: 'blur(8px)',
       }}
     >

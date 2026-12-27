@@ -1,46 +1,34 @@
 # 舞台排版、大屏交互、视觉配色与离线署名红线（PhysicsVizLab 沉淀）
 
-本文件从原 `physics-pitfalls.md` 拆出，专注 **16:9 教室舞台布局、公式与按钮排版、色彩分层、离线瘦身交付与开源双层署名/许可红线**。涉及物理内核请读 [pitfalls-simulation.md](./pitfalls-simulation.md)；涉及 3D/Canvas 渲染请读 [pitfalls-3d-and-canvas.md](./pitfalls-3d-and-canvas.md)。
+专注 **16:9 教室舞台布局、公式与按钮排版、色彩分层、离线瘦身与署名许可**；物理内核见 [pitfalls-simulation.md](./pitfalls-simulation.md)，渲染见 [pitfalls-3d-and-canvas.md](./pitfalls-3d-and-canvas.md)。
 
 ---
 
 ## 一、舞台布局、公式排版与交互克制红线
 
 ### 1. 16:9 `.stage-frame` 内 3D 舞台容器禁被内联 `position: relative` 覆盖
-- **复现现象**：`.stage-frame` 采用 `container-type: size; aspect-ratio: 16 / 9`，若子容器被内联 `position: relative` 覆盖且缺少 `minmax(0, 1fr)` / `min-height: 0`，WebGL `<canvas>` 会把 grid 行撑成正方形，导致 3D 主体下移裁切、底部 `.stage-boundary-hint` 被推出舞台底边。
-- **铁律**：`.stage-frame` 内所有 3D 舞台及画布宿主容器必须保持 `position: absolute; inset: 0; overflow: hidden; min-height: 0`（grid 行用 `minmax(0, 1fr)`）；交付前用真实浏览器校验 `canvasBox` 与 `stageBox` 严格 16:9 贴合且底部微注完全可见。
+- **铁律**：`.stage-frame`（`aspect-ratio: 16 / 9`）内所有画布宿主必须保持 `position: absolute; inset: 0; overflow: hidden; min-height: 0`（grid 行用 `minmax(0, 1fr)`），防止 WebGL `<canvas>` 撑高 grid 导致主体裁切或底部微注移出舞台。
 
 ### 2. CSS Flexbox 容器吞掉 `vertical-align` 导致公式上标掉基线、分式横线收缩
-- **标准解法**：
-  1. `.phys-term` 使用 `display: inline; white-space: nowrap`，`.phys-sup` / `.phys-sub` 使用 `position: relative; top: -0.42em / +0.26em; line-height: 0; vertical-align: baseline`，在任意外层 flex 容器内都绝对稳定且不撑行高；
-  2. `.phys-frac` 设 `align-items: stretch; text-align: center`，使分数线自动拉满分子/分母中的较宽者。
+- **解法**：`.phys-term` 用 `display: inline; white-space: nowrap`，`.phys-sup`/`.phys-sub` 用 `position: relative; top: -0.42em / +0.26em; line-height: 0; vertical-align: baseline`；`.phys-frac` 设 `align-items: stretch; text-align: center`。
 
 ### 3. 仅依赖 DOM 文本断言而不做实机截屏目视复核
-- **教训**：单元测试与 E2E 全绿时，肉眼检视 `1280×720` 截图仍抓出“弹窗底部截断 3 行”、“上标掉基线”、“分式横线过短”、“无衬线 `I` 像竖杠 `|`”等真实视觉缺陷。
-- **标准解法**：每次修改 UI 排版、Canvas 绘制或弹窗文案后，必须执行离线断网 Playwright 截屏并用 `read_file` 逐张目视复核（覆盖常规、极值与弹窗状态）。
+- **解法**：每次改 UI 排版、Canvas 绘制或弹窗文案后，必须离线 Playwright 截屏并用 `read_file` 逐张目视复核（覆盖常规、极值与弹窗）。
 
-### 4. 未全局禁用 `user-select` 导致鼠标拖动动画被浏览器文本选区劫持
-- **标准解法**：
-  1. 在合集目录壳（`build-catalog-pack.mjs`）、全局样式（`src/styles.css`）、独立单课根容器与 2D/3D `<canvas>` 上默认全链路启用 `user-select: none; -webkit-user-select: none;`（仅搜索框与原理弹窗正文 `.lesson-notes-body` 保留 `user-select: text`）；
-  2. 画布拦截 `dragstart`（`e.preventDefault()`），并在 `pointerdown` 首行调用 `window.getSelection()?.removeAllRanges()`，在 E2E 中固化“拖动后选中字符串为空”断言。
+### 4. 全局禁用 `user-select` 防拖动被文本选区劫持
+- **解法**：目录壳（`build-catalog-pack.mjs`）、`src/styles.css`、独立单课与 `<canvas>` 全链路默认 `user-select: none`（仅搜索框与 `.lesson-notes-body` 保留 `text`）；画布拦截 `dragstart` 并在 `pointerdown` 清理选区。
 
-### 5. 顶部公共导航栏整行居中导致跨模式切换时按钮左右跳动
-- **标准解法**：采用 `justify-content: space-between` 左右固定分区——左侧固定所有公共模式标签，右侧固定模式专属工具与最右侧常驻按钮（如 `原理说明`），并在 E2E 中断言跨模式切换公共标签左边缘坐标偏移严格等于 `0 px`。
+### 5. 顶栏导航固定分区与极简克制
+- **解法**：顶栏用 `justify-content: space-between` 左右固定分区（跨模式公共标签左缘 `Δx = 0 px`）；无声学教学目的不加音频、无必要不增冗余视角按钮与装饰 Emoji，原理解释统一进 `LessonNotesModal`。
 
-### 6. 过度功能与装饰元素堆砌反噬课堂极简原则
-- **标准解法**：无真实声学教学目的不加音频控件；支持鼠标自由旋转的 3D 场景不增冗余视角按钮；去掉按钮装饰 Emoji；读数牌用最精简的物理表达（如 `AB: 20.0 Ω`），完整原理解释统一收敛至按需打开的 `LessonNotesModal`。
+### 6. 重构旧版课件前必逐分支精读源码
+- **解法**：先列出“交互模式 ↔ 物理分支”对照表，禁仅凭按钮文案猜测逻辑。
 
-### 7. 重构旧版课件只凭界面文字臆测，漏读源码导致核心教学模式语义偏离
-- **标准解法**：重构任何既有教学动画前，必须**逐分支精读旧版源码**（如历史参考 HTML）并列出“交互模式 ↔ 物理分支”对照表，禁止仅凭按钮文字猜测逻辑。
+### 7. `:hover` 吞选中态与异步 rAF 断言竞态
+- **解法**：补 `.choice.selected:hover:not(:disabled)` 保护激活态；E2E 校验 rAF 异步属性用 `await expect(locator).toHaveAttribute(...)`。
 
-### 8. `:hover` 吞选中态与异步 rAF 断言竞态
-- **标准解法**：
-  1. 样式表显式补 `.choice.selected:hover:not(:disabled)` 保护激活态；
-  2. E2E 校验 `rAF` 异步更新的 DOM 属性一律用 `await expect(locator).toHaveAttribute(...)`。
-  （注：原“独立单课与嵌入页响应式 `clamp(vw)` 字号”策略已由 ADR-076 的整页 `1920×1080` 固定逻辑画板取代，见第 12 条。）
-
-### 9. 交互探针默认出生点须锚定主教学区，方向光点须支持 3D/2D 全模式独立关闭
-- **铁律**：探针默认坐标应通过领域坐标函数锚定当前默认视角的教学核心区（留足与城市/元件标点的视觉净空）；静态场的方向流光/脉冲指示器应在 3D 与 2D 模式下均支持独立开关，兼顾课堂方向提问、静态截图与破除“静态场在流动”迷思。
+### 8. 探针出生点锚定主教学区 & 方向流光支持独立开关
+- **解法**：探针默认坐标锚定默认视角教学核心区并留净空；静态场方向流光在 3D/2D 均支持独立开关。
 
 ### 10. 启发式课堂默认「零剧透静止态」与「复位全状态还原」
 - **标准解法**：
@@ -127,15 +115,14 @@
 6. **教学语义层与离屏屏面须设 `toneMapped: false` 豁免 `AgXToneMapping`**：
    - `src/render/ThreeSceneHost.ts` 的 `AgXToneMapping` 适合金属/玻璃 PBR 器具，但会把高饱和纯色教学层压灰漂粉（鲜红 `#ff2228` → 暗砖红/淡粉、纯黄 → 奶黄、青 → 淡冰蓝、玫红 → 樱花粉）；若光源设了豁免而实像/虚像或屏面漏设，还会造成“物与像不同色”的视觉假象。
    - 凡需忠实色相与后排辨识度的教学层——光线/虚线/箭头锥、焦点环/标记珠、发光 LED 灯珠及空间实虚像、以及离屏 `WebGLRenderTarget` 展示面——统一设 `toneMapped: false`；透明叠加体积光锥同理须避免多余的二次衰减乘数以免在投影上隐形。
-7. **白屏与半透明磨砂屏投射高饱和光斑须防底色稀释，失焦光斑保留自动 Mipmap 抗噪点**：
-   - 在线性 `UnsignedByteType` 离屏着色器里，若用简单 `mix` 或保留高比例白底绿/蓝通道叠加鲜红像，红像会被洗成淡粉/灰粉；对白屏与磨砂屏应在保持曝光曲线单调的前提下，让非目标通道随照度加速衰减（如 `pow(1.0 - visMix, 2.2)`）。磨砂屏宜用中性暗雾灰底，并在成像区随照度提高 `alpha`（空白处保留通透玻璃感、有像处饱满鲜明）。
-   - 实时 `48–144` 孔径采样下，失焦态应保留按离焦量自适应的 `textureLod()` 柔和抗噪点策略（精确对焦时 `LOD = 0` 锐利度零损失），避免强行拉低 LOD 模仿硬边圆盘散景而在核显低采样档碎成噪点/重影。
-8. **暗腔底色明度、去“彩虹按钮”、禁用态与动态提示胶囊**：
-   - 真实带色素暗腔结构（如视网膜内壁/脉络膜）应压深为低明度暗褐红，避免高明度暖橘底色与鲜红像/黄光线撞色；后焦等辅助标记须避开底色所在暖色区间，改用冷暖强反差色（如品红/翠绿）。
-   - 顶栏/底栏未激活按钮收敛为中性描边 + 单一激活强调色，避免多色“彩虹描边”稀释物理语义色；禁用态改用虚线边框 + 高对比浅灰字（`#cbd5e1`）确保教室后排可读。
-   - 随模式增减按钮而被推向右方的左下角操作提示必须自带深色半透明圆角胶囊底（`backdropFilter: blur(6px)`），避免压在导轨/滑座高光边上失读。
-9. **3D `CanvasTexture` 悬浮文字牌须按 `measureText()` 自适应画布宽度**：
-   - 写死固定画布宽度（如 `512×128`）会导致较长中文标注（如“凸透镜（远视眼镜）”）左右贴边或被圆角裁剪；应先用 `measureText()` 计算实际文本宽度再动态确定画布宽度，并按比例同步放大 `sprite.scale.x`（见 `src/render/optics/sharedOpticsPrimitives.ts` 的 `createOpticsLabelSprite`）。
+7. **白屏与磨砂屏抗稀释 + Mipmap 抗噪**：
+   - 白屏/磨砂屏的非线性照度衰减按 `pow(1.0 - visMix, 2.2)` 加速消减非目标通道防粉化；失焦态保留自适应 `textureLod()` 柔和抗噪（精确对焦 `LOD = 0`）。
+8. **暗腔底色、禁用态防隐身与教室后排眩光对比度基线（按 `+0.06` 眩光抬升核算）**：
+   - 暗腔结构压深为暗褐红，后焦标记用冷暖强反差色；按钮收敛为中性描边 + 单一激活色，左下角提示加半透明胶囊底。
+   - **禁用态防双倍透明叠乘**：`src/styles.css` 已有 `button:disabled { opacity: 0.48 }`，禁再叠加父容器低 `opacity`；禁用按钮/滑块须去父级降透明，统一内联单层 `opacity: 0.72–0.75` + `#cbd5e1` + 虚线框（半开灯 `≥ 3.5:1`）。
+   - **亮色色块禁一律白字**：黄/绿/橙等高明度面改深炭字 `#0f172a`，深底面（红/蓝/紫）配白字并统一加 `4–6px` 外描边。
+   - **暗房辅助线与红光提亮**：2D 主网格 `opacity ≥ 0.26`、焦面/参考轨迹 `≥ 0.50`、坐标数字纯色 `#cbd5e1`（`≥ 15px`）、3D 主光轴 `#e2e8f0`（`opacity ≥ 0.78`）；暗底红/玫红光路与小窗符号适当提亮（如 `#ff4d4f` / `#ff5c77` / `#ff6ba8`）保半开灯 `≥ 3.3:1`，未入眼辅助灰线压退至 `#64748b (a=0.38)`。
+9. **3D `CanvasTexture` 悬浮文字牌自适应宽度**：用 `measureText()` 动态定宽并同步放大 `sprite.scale.x`（见 `src/render/optics/sharedOpticsPrimitives.ts` 的 `createOpticsLabelSprite`）防长中文裁剪。
 
 ---
 
@@ -161,14 +148,29 @@
    - 源图由 `tools/models/render-nameplates.py` 生成到受版本控制的 `assets/nameplates/`（默认只比对不覆盖，见 ADR-072）；Blender 脚本缺失文件直接 `raise FileNotFoundError`，并将 `asset.copyright` 与必需材质 `baseColorTexture` 纳入 `*.source.json` 与 `pnpm validate:models` 门禁。
 4. **“模型里有铭牌”≠“默认视角可读”，且单纯 Blender `Join` 仍可按几何岛秒删**：
    - 将原生署名直接烘焙融入**默认视角正面无遮挡的必需主体 PBR 材质**，与教学规格视觉区隔不冒充真实厂家；同时补齐 2D 视图画布落款，避免切模式后丢失第二层署名。
-5. **署名双层分工固化 & WebGL 背景像素层第二署名精准对齐**：
-   - 右下角舞台水印与画布 GPU 烘焙兜底文本严格保留 `src/design/attribution.json` 完整 **3 行**（受 `Watermark.test.tsx` 字节守卫）；3D 磁体等教具正面小面积铭牌仅保留 **2 行**（`广州番禺王耀强` / `sciman逸居`），两者独立维护、禁止混改；
-   - WebGL 背景纹理中烘焙的第二署名坐标与字号须严丝合缝对齐右下角 DOM `<Watermark>` 区域，做到正常显示零重影、DOM 水印被隐藏或 360° 录屏时无缝显露。
+5. **署名双层分工固化 & WebGL/2D 背景像素层统一对齐（防裸背景盲区）**：
+   - 右下角舞台水印与画布兜底文本严格保留 `src/design/attribution.json` 完整 **3 行**（`Watermark.test.tsx` 守卫）；教具正面小铭牌仅保留 **2 行**，互不混改；
+   - 严禁 3D 场景 `scene.background = null` 且把铭牌仅挂在条件隐藏配件（如空心态隐藏的螺线管骨架），导致隐藏 DOM 后零署名。所有 3D 场景统一复用 `createStudioBackdropTexture()`（`studioLookDev.ts`，双视口右半幅配 `512×576`），2D 画布统一复用 `drawCornerAttributionImprint()`（`primitives2d/index.ts`），对齐 `.watermark` 位置实现零重影零额外 DrawCall，并在 `attribution.test.ts` 守卫接入；
 6. **公开仓客户端无绝对防篡改，黄金验收用例是“隐藏角标看截图”**：
-   - 禁用 JS 混淆、反调试、自愈 DOM 与密钥外置；交付前统一跑 `corepack pnpm verify:attribution`，实测隐藏全部 DOM 角标后截取 1080p 默认视角与各主模式，肉眼确认原生署名清晰可读且不遮挡物理信息。
+   - 禁用 JS 混淆、反调试、自愈 DOM 与密钥外置；交付前跑 `corepack pnpm verify:attribution`，自动隐藏全部 DOM 角标并校验右下角印记区非空像素方差（`lumRange >= 12`），再肉眼复核 1080p 截图（含主模式与子模式）。
 7. **公开仓库双层许可须明确适用边界，随包内嵌完整许可文本**：
    - 根 `LICENSE`（MIT）与内容资产 `CC BY-NC-SA 4.0` 在 `CONTENT_LICENSE.md`、`README`、HTML `<meta>`（零外链）与 `LessonNotesModal` 中明确目录边界；单课 HTML 零外链内嵌完整 `LICENSE` + `CONTENT_LICENSE.md` + `THIRD_PARTY_NOTICES.md`，合集目录同步附带本地副本与 `BUILD_SHA256.json`。
 8. **盲水印与 XMP 打包已归档，不要再引入（ADR-057）**：
    - ADR-054 期间自研的 8×8 DCT 盲水印与 `KHR_xmp_json_ld` 打包器已归档至 `_external/archive-watermark-xmp-20261207/`。现行署名栈以 `src/design/attribution.json`、教具本体铭牌、GLB `asset.copyright` 与 `pnpm verify:attribution` 为准。
 9. **模型校验门禁必须防“闲置材质”假绿灯 + 3D 标注避让原生署名**：
    - 校验器按稳定主体节点遍历实际 `primitive.getMaterial()` 并逐字节比对嵌入贴图与 `assets/nameplates/*.png` 的 SHA-256；同时检查 3D 标注锚点不压字。
+
+## 五、教具防跳跃吸附与模式切换控件闭环
+
+1. **滞回锁死 + 平滑追回**：特殊位置吸附统一复用 `src/domain/optics/stickySnap.ts` 的 `createStickySnapper({ enterRadius, exitRadius, blendRadius })`（`onPointerDown` 调 `prime()`），严禁单阈值硬阶跃；垂直拖拽同步更新 `dragHitbox`。
+2. **互斥控件“禁用 + 复位 + 自动恢复”**：进入排他子模式（如`1字屏`、平行光 `u = ∞`、物屏互换双联）时，冲突控件（`自动对焦`/`对焦实像`/`物屏互换`/`物距 u`）须同步 `disabled` 并写明 `title`，切入时主动关闭已激活开关（如 `setAutoFocusScreen(false)`），切出后自动恢复。
+3. **专属子选项就近固定占位**：仅特定子选项可用的控件紧邻该选项右侧固定占位（非激活态按二.8 用虚线框 + 单层 `opacity: 0.72` + `#cbd5e1` 标 `disabled`），防底栏横跳且后排可读。
+4. **URL 参数直达自动解锁前置开关 + 派生状态多入口同步**：
+   - 初始化只解析一次 `readMergedUrlParams()`；URL 显式携带从属参数（如 `v`/`screen` 或 `modeBView`/`nezhaPose`）时须自动解锁前置开关（如 `screenRemoved = false`）或切入对应模式，禁被默认态静默屏蔽；
+   - 自动对焦等联动开关须在全部改参入口（拖物/拖镜/改焦距/切光源）同步更新，遥测与清晰度指标统一读取最终生效值（`effectiveScreenDistanceCm`）。
+5. **跨课 UI 状态机、禁用态、叠层避让与模式切换共性红线（全仓深度审查沉淀）**：
+   - **React updater 禁副作用**：不在 `setState(updater)` 内写副作用或读外部局部变量；到点停播用 `ref` 或独立定时，末步重播加 `!playing` 守卫；
+   - **四端同源禁用**：整组禁用用 `<fieldset disabled>` 并同步屏蔽 `useLessonShortcuts`；禁用按钮 `aria-pressed`/高亮前置可用条件；舞台覆层渲染条件与开关同源，顶层弹窗捕获拦截底层快捷键；
+   - **派生自动态统一退出 + 共享钳位**：自动对焦等派生态的**全部**退出入口（3D 拖拽、滑条、边界取消、Director 切态）走统一 `disable*()` 先回写 `effective*` 再关闭，防退出跳变；3D 拖拽与滑条共享同一安全钳位防区间反转；
+   - **零幽灵状态与同步恢复**：切场景清上一场景 URL `#hash` 与过期 `cameraCommand`；枚举白名单校验，`reset()` 覆盖全部受控态；退出双联同步返回恢复值供切模式钳位；URL 先判模式再按域钳位（2D 模式禁残留 3D 专属对象）；
+   - **叠层防压边与 2D 坐标避让**：舞台左上多张叠加卡片（越界警告 + 状态徽章）放同一 `flex-column; gap` 容器，禁硬编码 `top: 64px`；2D 坐标系特殊点标签与轴刻度数字分置轴线上下两侧或错层避让，纵轴标题水平错开；数字草稿框直点按钮优先消费有效 `draft`，定宽按钮按最长文案预留宽度并守 GB/T 3100 空格规范。

@@ -12,6 +12,7 @@ import {
   evaluateModeBObjectImaging,
   getModeBMinObjectDistanceCm,
   getSpherePresetAvailability,
+  getSphereSnapTargets,
   jacobianThinLens3D,
   LENS_INCIDENT_EPS_CM,
   mapNormalThinLens3D,
@@ -162,6 +163,37 @@ describe('thinLens3d — Section 1: External air thin lens (TL-01~08)', () => {
     expect(lowerRay.slopeOut).toBeLessThan(0);
     expect(lowerRay.slopeOut).toBeGreaterThan(lowerRay.slopeIn);
     expect(lowerRay.unrefractedForwardGuide).not.toBeNull();
+  });
+
+  it('emits real lens-rim edge rays alongside virtual construction rays when object exceeds lens aperture', () => {
+    // f = 10, u = 20, objectTipY = 5.5 > lensRadius = 4.0 -> conjugate real image at (20, -5.5, 0)
+    const rays = computeThreePrincipalRays3D(10, 20, 5.5, 0, -50, 55, 4.0, true);
+    const parallelRay = rays.find((r) => r.kind === 'parallel');
+    const edgeRays = rays.filter((r) => r.kind === 'edge');
+    const centerRay = rays.find((r) => r.kind === 'center');
+    const focalRay = rays.find((r) => r.kind === 'focal');
+
+    expect(parallelRay?.isVirtualApertureRay).toBe(true);
+    expect(focalRay).toBeUndefined();
+    expect(centerRay?.isVirtualApertureRay).toBeUndefined();
+    expect(edgeRays).toHaveLength(1);
+    expect(edgeRays[0]!.incident[1].y).toBeGreaterThan(0);
+
+    // Every real & virtual ray intersects strictly at the conjugate real image (x = 20, y = -5.5)
+    for (const ray of rays) {
+      const hitY = ray.incident[1].y;
+      const endY = ray.refracted[1].y;
+      const slope = (endY - hitY) / (ray.refracted[1].x - ray.refracted[0].x);
+      const yAtV = hitY + slope * 20;
+      expect(yAtV).toBeCloseTo(-5.5, 6);
+    }
+
+    // When object stays within lens height (tip.y = 2.0 <= 4.0) even if focal ray misses aperture (u = 6 < f = 10),
+    // no rim-edge or virtual aperture rays should appear.
+    const inBoundsVirtual = computeThreePrincipalRays3D(10, 6, 2.0, 0, -50, 55, 4.0, true);
+    expect(inBoundsVirtual.filter((r) => r.kind === 'edge')).toHaveLength(0);
+    expect(inBoundsVirtual.some((r) => r.isVirtualApertureRay)).toBe(false);
+    expect(inBoundsVirtual.find((r) => r.kind === 'focal')).toBeUndefined();
   });
 });
 
@@ -493,5 +525,78 @@ describe('thinLens3d — Section 2: 3D projective mapping, normal, clipping & 7 
     // Out-of-bounds real image detection at large focal length (f = 20, u = 25 => nearest face v_back = 20*28/8 = 70 <= 75; at u = 24 => v_back = 20*27/7 = 77.14 > 75)
     expect(evaluateModeBObjectImaging('sphere', 20, 24).isRealImageCompletelyOutOfBounds).toBe(true);
     expect(evaluateModeBObjectImaging('sphere', 10, 25).isRealImageCompletelyOutOfBounds).toBe(false);
+  });
+
+  it('M3D-12: virtual principal-ray extensions stop at virtual image plane x = max(benchMinX, v), and dual-plane virtual clipping never truncates pentagons', () => {
+    // 1. Virtual image inside bench bounds: f=10, u=6, tip y=3 => v = -15, y_img = +7.5
+    const raysInBounds = computeThreePrincipalRays3D(10, 6, 3, 0, -50, 55);
+    expect(raysInBounds).toHaveLength(3);
+    for (const ray of raysInBounds) {
+      expect(ray.virtualExtension).not.toBeNull();
+      const [, end] = ray.virtualExtension!;
+      expect(end.x).toBeCloseTo(-15, 6);
+      expect(end.y).toBeCloseTo(7.5, 6);
+    }
+
+    // 2. Virtual image beyond bench left bound: f=10, u=9.5 => v = -190 < -50 -> clamps at benchMinX = -50
+    const raysOutOfBounds = computeThreePrincipalRays3D(10, 9.5, 2, 0, -50, 55);
+    for (const ray of raysOutOfBounds) {
+      expect(ray.virtualExtension).not.toBeNull();
+      const [, end] = ray.virtualExtension!;
+      expect(end.x).toBeCloseTo(-50, 6);
+    }
+
+    // 3. Dual-plane pentagon clip: 2 triangles each straddling BOTH focal plane (x = -10 + eps) AND lens plane (x = -0.05)
+    //    Each triangle becomes a 5-gon (3 triangles = 9 vertices); 2 triangles require 18 vertices (would truncate at *6 = 12).
+    const srcPos = new Float32Array([
+      -12, 0, 0,   2, 0, 0,   -5, 4, 0,
+      -12, 0, 1,   2, 0, 1,   -5, -4, 1,
+    ]);
+    const srcNorm = new Float32Array([
+      0, 0, 1,   0, 0, 1,   0, 0, 1,
+      0, 0, 1,   0, 0, 1,   0, 0, 1,
+    ]);
+    const srcUv = new Float32Array([0, 0, 1, 0, 0.5, 1, 0, 0, 1, 0, 0.5, 1]);
+    const pool = createFocalClipPool(2);
+    expect(pool.maxVertices).toBeGreaterThanOrEqual(18);
+
+    const res = clipMeshAgainstFocalPlane(srcPos, srcNorm, srcUv, null, 10, pool, 0.15);
+    expect(res.virtualVertexCount).toBe(18);
+    for (let i = 0; i < res.virtualVertexCount; i++) {
+      const x = pool.virtualPositions[i * 3]!;
+      expect(Number.isFinite(x)).toBe(true);
+      expect(x).toBeGreaterThanOrEqual(-10 + 0.15 - 1e-4);
+      expect(x).toBeLessThanOrEqual(-0.05 + 1e-4);
+    }
+
+    const snapTargets = getSphereSnapTargets(10);
+    expect(snapTargets[0]).toBeCloseTo(10 + Math.hypot(10, 3), 5);
+    expect(classifySphereConjugateState(10, snapTargets[0]!).state).toBe(2);
+  });
+
+  it('keeps evaluateModeBObjectImaging height contract consistent near focal boundary and validates inputs', () => {
+    // Previously (f + 0.05, f + 0.15] returned regime='real' with maxRealImageHeightCm=null
+    const nearFocusSphere = evaluateModeBObjectImaging('sphere', 10, 13.1);
+    expect(nearFocusSphere.regime).toBe('real');
+    expect(nearFocusSphere.maxRealImageHeightCm).not.toBeNull();
+    expect(nearFocusSphere.maxRealImageHeightCm!).toBeGreaterThan(0);
+
+    const nearFocusCube = evaluateModeBObjectImaging('cube', 10, 12.9);
+    expect(nearFocusCube.regime).toBe('real');
+    expect(nearFocusCube.maxRealImageHeightCm).not.toBeNull();
+
+    // Off-axis lens principal rays still converge to exact off-axis image point
+    const offAxis = computeThreePrincipalRays3D(10, 20, 3.0, 1.5, -50, 55, 4.0);
+    expect(offAxis.length).toBeGreaterThanOrEqual(2);
+    for (const ray of offAxis) {
+      const [p0, p1] = ray.refracted;
+      const t = (20 - p0.x) / (p1.x - p0.x);
+      const yAtV = p0.y + (p1.y - p0.y) * t;
+      // With lensOffsetY = 1.5, m = -1 => y_img = 1.5 + (-1)*(3.0 - 1.5) = 0.0
+      expect(yAtV).toBeCloseTo(0.0, 4);
+    }
+
+    expect(() => evaluateModeBObjectImaging('sphere', 0, 20)).toThrow(RangeError);
+    expect(() => evaluateModeBObjectImaging('sphere', 10, -5)).toThrow(RangeError);
   });
 });

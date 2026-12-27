@@ -22,18 +22,33 @@ import { Formula, Frac, Op, Sqrt, Sym, Unit, Var } from '../ui/PhysMath';
 import { StageFrame } from '../ui/StageFrame';
 import { useLessonShortcuts } from '../ui/useLessonShortcuts';
 import { jouleManifest } from './manifest';
-import { presetBoolean, presetNumber, validatePreset } from './presetValidation';
+import { presetBoolean, presetEnum, presetNumber, validatePreset } from './presetValidation';
 
 const STANDALONE_SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
+
+function readUrlStandaloneSpeed(params: URLSearchParams): number {
+  const raw = params.get('speed');
+  if (raw === null || raw.trim() === '') return 1;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return 1;
+  let nearest: number = STANDALONE_SPEEDS[0];
+  let minDiff = Math.abs(parsed - nearest);
+  for (const candidate of STANDALONE_SPEEDS) {
+    const diff = Math.abs(parsed - candidate);
+    if (diff < minDiff) {
+      minDiff = diff;
+      nearest = candidate;
+    }
+  }
+  return nearest;
+}
 
 export function JouleLesson() {
   const urlParams = readMergedUrlParams();
   const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
   const watermark = useWatermark();
   const [playing, setPlaying] = useState(true);
-  const [speed, setSpeed] = useState<number>(() =>
-    readUrlNumber(urlParams, 'speed', 1, { min: 0.25, max: 2, step: 0.25 }),
-  );
+  const [speed, setSpeed] = useState<number>(() => readUrlStandaloneSpeed(urlParams));
   const [currentA, setCurrentA] = useState<number>(() =>
     readUrlNumber(urlParams, 'I', DRUDE_CURRENT_DEFAULT, {
       min: DRUDE_CURRENT_MIN,
@@ -58,6 +73,8 @@ export function JouleLesson() {
     setCurrentA(DRUDE_CURRENT_DEFAULT);
     setResistanceOhm(DRUDE_RESISTANCE_DEFAULT);
     setSpeed(1);
+    setPlaying(true);
+    setShowTracer(true);
     setResetSignal((n) => n + 1);
   };
 
@@ -86,7 +103,7 @@ export function JouleLesson() {
       validatePreset(patch, {
         currentA: presetNumber(DRUDE_CURRENT_MIN, DRUDE_CURRENT_MAX),
         resistanceOhm: presetNumber(DRUDE_RESISTANCE_MIN, DRUDE_RESISTANCE_MAX),
-        speed: presetNumber(0.25, 2), playing: presetBoolean, showTracer: presetBoolean,
+        speed: presetEnum(STANDALONE_SPEEDS), playing: presetBoolean, showTracer: presetBoolean,
       });
       if (typeof patch.currentA === 'number') setCurrentA(patch.currentA);
       if (typeof patch.resistanceOhm === 'number') setResistanceOhm(patch.resistanceOhm);

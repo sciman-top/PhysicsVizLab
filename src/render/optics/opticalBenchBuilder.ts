@@ -20,22 +20,32 @@ import {
   CanvasTexture,
   CylinderGeometry,
   DoubleSide,
+  EdgesGeometry,
   ExtrudeGeometry,
+  Float32BufferAttribute,
   FrontSide,
   Group,
-  LatheGeometry,
+  InstancedMesh,
   Line,
+  LineBasicMaterial,
+  LineSegments,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  PointLight,
+  RingGeometry,
   Shape,
   SRGBColorSpace,
   SphereGeometry,
   TorusGeometry,
-  Vector2,
+  Vector3,
+  type Object3D,
   type Texture,
 } from 'three';
+import convexBenchGlbUrl from '../../../assets/models/convex-lens/convex-lens-bench.glb?url';
 import {
   BENCH_MAX_X_CM,
   BENCH_MIN_X_CM,
@@ -55,11 +65,25 @@ import {
   createLensBarrelMaterial,
   createOpticalAxisLine,
   createOpticalGlassMaterial,
+  createOpticalPlaqueMesh,
   createRoundedRectShape,
   createSharedFocalMarker,
   HALF_CARD_HEIGHT_CM,
 } from './sharedOpticsPrimitives';
+import { ATTRIBUTION_AUTHOR } from '../../design/attribution';
 import { disposeObject } from '../ThreeSceneHost';
+import { createLabMicroSurfaceMaps } from '../studioLookDev';
+import { QUALITY_PROFILES, type QualityTier } from '../qualityGovernor';
+import {
+  applyBenchMicroSurfaceMaps,
+  createGroundGlassEdgeMesh,
+  createOpticalLabTabletop,
+  createParaffinWaxMaterial,
+  createVolumetricCandleFlame,
+  enhanceOpticalLensGlassMaterial,
+  loadOpticalBenchPrecisionGlb,
+  type PrecisionBenchGlbParts,
+} from './opticsVisualPolish';
 
 export const BENCH_RAIL_TOP_Y = -10.5;
 export const BENCH_LENGTH_CM = BENCH_MAX_X_CM - BENCH_MIN_X_CM; // 105 cm
@@ -111,19 +135,19 @@ export function createBenchRulerTexture(widthPx: 2048 | 4096 = 4096): CanvasText
         : isMajor10
           ? '#f8fafc'
           : isMid5
-            ? '#cbd5e1'
-            : '#94a3b8';
-      ctx.lineWidth = isZero ? 4.5 : isMajor10 ? 3.2 : isMid5 ? 2 : 1.5;
+            ? '#e2e8f0'
+            : '#cbd5e1';
+      ctx.lineWidth = isZero ? 5.5 : isMajor10 ? 4.2 : isMid5 ? 3.0 : 2.2;
 
-      const tickH = isZero ? 94 : isMajor10 ? 80 : isMid5 ? 52 : 30;
+      const tickH = isZero ? 100 : isMajor10 ? 92 : isMid5 ? 74 : 52;
       ctx.beginPath();
-      ctx.moveTo(xPx, 8);
-      ctx.lineTo(xPx, 8 + tickH);
+      ctx.moveTo(xPx, 4);
+      ctx.lineTo(xPx, 4 + tickH);
       ctx.stroke();
 
       if (isMajor10) {
         ctx.save();
-        ctx.translate(xPx, 100);
+        ctx.translate(xPx, 104);
         ctx.scale(xScaleComp, 1);
         ctx.font = '700 108px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
         ctx.fillStyle = isZero ? '#38bdf8' : '#f8fafc';
@@ -140,6 +164,22 @@ export function createBenchRulerTexture(widthPx: 2048 | 4096 = 4096): CanvasText
     ctx.fillStyle = '#94a3b8';
     ctx.fillText('cm', 0, 0);
     ctx.restore();
+
+    // Subtle laser-etched maker markings flanking the central 0 cm datum (clear of ticks & F/2F badges)
+    const drawEtchedMark = (cmPos: number, label: string) => {
+      const mx = (cmPos - BENCH_MIN_X_CM + RULER_PAD_CM) * pxPerCm;
+      ctx.save();
+      ctx.translate(mx, 146);
+      ctx.scale(xScaleComp, 1);
+      ctx.font = '600 42px "Noto Sans SC", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = 'rgba(186, 206, 232, 0.72)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(label, 0, 0);
+      ctx.restore();
+    };
+    drawEtchedMark(-5.0, ATTRIBUTION_AUTHOR.displayName);
+    drawEtchedMark(5.0, ATTRIBUTION_AUTHOR.wechatOfficialAccount);
   }
 
   const tex = new CanvasTexture(canvas);
@@ -163,19 +203,24 @@ export interface OpticalBenchRig {
   readonly lensAssembly: {
     readonly group: Group;
     readonly glassMesh: Mesh;
+    readonly groundEdgeMesh: Mesh;
     readonly rimMesh: Mesh;
     readonly bossMesh: Mesh;
+    readonly precisionMountGroup: Group;
     readonly eyeLensGroup: Group;
     readonly stemMesh: Mesh;
     readonly dragHitbox: Mesh;
   };
   readonly sourceAssembly: {
     readonly group: Group;
+    readonly carriageGroup: Group;
     readonly stemMesh: Mesh;
     readonly fLedGroup: Group;
     readonly candleGroup: Group;
     readonly candleSaucerMesh: Mesh;
+    readonly candleSaucerGlbGroup: Group;
     readonly candleWaxMesh: Mesh;
+    readonly candleTopCapGroup: Group;
     readonly candleWickMesh: Mesh;
     readonly candleFlameGroup: Group;
     readonly pointBulbGroup: Group;
@@ -230,6 +275,16 @@ export interface OpticalBenchRig {
     imageSideScale?: number,
   ) => void;
   setFocalBeaconsDepthTest: (depthTest: boolean) => void;
+  setCandlePhase: (timeSec: number, swayStrength?: number) => void;
+  setCandleDragTilt: (tiltXCm: number) => void;
+  updateCandleWaxHeight: (waxHeightCm: number) => void;
+  setCandleLightEnabled: (enabled: boolean) => void;
+  setSourceLocalLight: (kind: 'f-led' | 'candle' | 'point-bulb' | 'uniform-disk' | 'none', yCm?: number) => void;
+  triggerSnapPulse: (worldXCm: number, worldYCm: number, colorHex?: number) => void;
+  stepSnapPulse: (dtSec: number) => boolean;
+  setCarriageShadowPositions: (positions: ReadonlyArray<{ x: number; visible: boolean }>) => void;
+  setQualityTier: (tier: QualityTier) => void;
+  getPrecisionLensMountTemplate: () => Object3D | null;
   updatePrincipalRays: (
     rays: readonly OcclusionClippedRay[],
     screenXCm: number,
@@ -237,6 +292,9 @@ export interface OpticalBenchRig {
     visible: boolean,
     screenOffsetYCm?: number,
     reverseRays?: boolean,
+    lensOffsetYCm?: number,
+    lensRadiusCm?: number,
+    animProgress?: number,
   ) => void;
   updatePointSourceRays: (params: {
     rays: readonly PointSourceFanRay3D[];
@@ -251,6 +309,7 @@ export interface OpticalBenchRig {
     occluderOffsetYCm: number;
     visible: boolean;
     reverseRays?: boolean;
+    animProgress?: number;
   }) => void;
   updateExtendedDiskBoundaryRays: (params: {
     objectDistanceCm: number;
@@ -331,6 +390,9 @@ export interface OpticalBenchRig {
  */
 function createSingleRailSaddleCarriage(accentHex: number): Group {
   const g = new Group();
+  const fallbackBody = new Group();
+  fallbackBody.name = 'Carriage_FallbackBody';
+  g.add(fallbackBody);
 
   const titaniumAlumMat = new MeshStandardMaterial({
     color: 0xd8e2ee,
@@ -357,41 +419,41 @@ function createSingleRailSaddleCarriage(accentHex: number): Group {
   // Compact CNC aluminum saddle riding directly on the centered single rail (z in [-1.15, +1.15])
   const bridge = new Mesh(new BoxGeometry(3.2, 1.15, 2.3), titaniumAlumMat);
   bridge.position.set(0, BENCH_RAIL_TOP_Y + 0.35, 0);
-  g.add(bridge);
+  fallbackBody.add(bridge);
 
-  // Sleek anodized role accent band along the front edge
-  const accentBand = new Mesh(new BoxGeometry(3.24, 0.26, 0.16), accentMat);
-  accentBand.position.set(0, BENCH_RAIL_TOP_Y + 0.78, 1.12);
+  // Sleek anodized role accent band inset cleanly on the front face of the beveled saddle
+  const accentBand = new Mesh(new BoxGeometry(2.96, 0.20, 0.08), accentMat);
+  accentBand.position.set(0, BENCH_RAIL_TOP_Y + 0.76, 1.21);
   g.add(accentBand);
 
   // Compact front vernier pointer lip reaching straight down to the vertical ruler at z = +0.78
   const pointerLip = new Mesh(new BoxGeometry(0.92, 0.72, 0.42), titaniumAlumMat);
   pointerLip.position.set(0, BENCH_RAIL_TOP_Y - 0.14, 0.96);
-  g.add(pointerLip);
+  fallbackBody.add(pointerLip);
 
   const redIndex = new Mesh(new BoxGeometry(0.18, 0.72, 0.14), redIndexMat);
-  redIndex.position.set(0, BENCH_RAIL_TOP_Y - 0.14, 1.18);
+  redIndex.position.set(0, BENCH_RAIL_TOP_Y - 0.14, 1.24);
   g.add(redIndex);
 
-  // Center cylindrical post boss + role-colored collar ring
+  // Center cylindrical post boss + fallback collar ring (hidden cleanly once GLB brass collar attaches — zero Z-fighting!)
   const postBoss = new Mesh(new CylinderGeometry(0.72, 0.8, 1.9, 28), titaniumAlumMat);
   postBoss.position.set(0, BENCH_RAIL_TOP_Y + 1.85, 0);
-  g.add(postBoss);
+  fallbackBody.add(postBoss);
 
-  const collarRing = new Mesh(new CylinderGeometry(0.78, 0.78, 0.32, 28), accentMat);
-  collarRing.position.set(0, BENCH_RAIL_TOP_Y + 2.68, 0);
-  g.add(collarRing);
+  const collarRing = new Mesh(new CylinderGeometry(0.76, 0.76, 0.3, 28), accentMat);
+  collarRing.position.set(0, BENCH_RAIL_TOP_Y + 2.66, 0);
+  fallbackBody.add(collarRing);
 
   // Side-mounted brass threaded shaft + dark knurled locking knob
   const brassScrew = new Mesh(new CylinderGeometry(0.18, 0.18, 1.15, 16), brassMat);
   brassScrew.rotation.z = Math.PI / 2;
   brassScrew.position.set(1.15, BENCH_RAIL_TOP_Y + 2.1, 0);
-  g.add(brassScrew);
+  fallbackBody.add(brassScrew);
 
   const blackKnob = new Mesh(new CylinderGeometry(0.6, 0.6, 0.8, 24), knurledDarkMat);
   blackKnob.rotation.z = Math.PI / 2;
   blackKnob.position.set(1.92, BENCH_RAIL_TOP_Y + 2.1, 0);
-  g.add(blackKnob);
+  fallbackBody.add(blackKnob);
 
   return g;
 }
@@ -399,20 +461,23 @@ function createSingleRailSaddleCarriage(accentHex: number): Group {
 export function buildOpticalBenchRig(
   screenFrontTexture: Texture,
   rulerWidthPx: 2048 | 4096 = 4096,
+  onBenchAssetReady?: (parts?: PrecisionBenchGlbParts) => void,
 ): OpticalBenchRig {
   const root = new Group();
   const focalOverlayGroup = new Group();
+  const microMaps = createLabMicroSurfaceMaps({ size: 256, repeat: 2 });
 
-  // 0. Refined Matte Charcoal Optical Lab Tabletop (low albedo + low envMapIntensity resists studio key washout)
-  const benchTableMat = new MeshStandardMaterial({
-    color: 0x090b0f,
-    roughness: 0.94,
-    metalness: 0.0,
-    envMapIntensity: 0.08,
+  // 0. Matte Obsidian Optical Lab Tabletop with M6 Breadboard Micro-Grid & Dynamic Contact Shadows
+  const tabletopHandle = createOpticalLabTabletop(BENCH_CENTER_X_CM, BENCH_RAIL_TOP_Y, microMaps);
+  root.add(tabletopHandle.group);
+
+  // Integral anodized optical-table maker nameplate flush on breadboard front-center (clear of F/2F badges)
+  const benchTablePlaque = createOpticalPlaqueMesh(13.6, 1.7, () => {
+    onBenchAssetReady?.();
   });
-  const tableTop = new Mesh(new BoxGeometry(195, 1.4, 80), benchTableMat);
-  tableTop.position.set(BENCH_CENTER_X_CM, BENCH_RAIL_TOP_Y - 5.1, 0);
-  root.add(tableTop);
+  benchTablePlaque.position.set(0, BENCH_RAIL_TOP_Y - 4.12, 4.85);
+  benchTablePlaque.rotation.x = -Math.PI * 0.32;
+  root.add(benchTablePlaque);
 
   // 1. Precision Single-Rail Anodized Optical Bench centered strictly under the optical axis (z = 0)
   //    so the vertical laser-etched ruler sits at z = +0.78 cm with near-zero perspective parallax!
@@ -462,15 +527,18 @@ export function buildOpticalBenchRig(
   centerRod.position.set(BENCH_CENTER_X_CM, BENCH_RAIL_TOP_Y + 0.22, 0);
   root.add(centerRod);
 
-  // Compact gunmetal end pedestals outside the padded ruler (zero -50/+50 clipping)
-  for (const endX of [BENCH_MIN_X_CM - RULER_PAD_CM - 1.4, BENCH_MAX_X_CM + RULER_PAD_CM + 1.4]) {
+  // Compact gunmetal end pedestals outside the padded ruler (upgraded seamlessly by Blender GLB when loaded)
+  const fallbackPedestalsGroup = new Group();
+  const endLeftX = BENCH_MIN_X_CM - RULER_PAD_CM - 1.4;
+  const endRightX = BENCH_MAX_X_CM + RULER_PAD_CM + 1.4;
+  for (const endX of [endLeftX, endRightX]) {
     const endBlock = new Mesh(new BoxGeometry(2.5, 3.2, 2.4), gunmetalEndMat);
     endBlock.position.set(endX, BENCH_RAIL_TOP_Y - 1.15, 0);
-    root.add(endBlock);
+    fallbackPedestalsGroup.add(endBlock);
 
     const endCap = new Mesh(new BoxGeometry(2.58, 0.34, 2.52), satinSilverMat);
     endCap.position.set(endX, BENCH_RAIL_TOP_Y + 0.56, 0);
-    root.add(endCap);
+    fallbackPedestalsGroup.add(endCap);
 
     const legLeft = new Mesh(new BoxGeometry(2.1, 3.4, 1.1), gunmetalEndMat);
     legLeft.position.set(endX, BENCH_RAIL_TOP_Y - 3.05, -1.65);
@@ -478,8 +546,11 @@ export function buildOpticalBenchRig(
     const legRight = new Mesh(new BoxGeometry(2.1, 3.4, 1.1), gunmetalEndMat);
     legRight.position.set(endX, BENCH_RAIL_TOP_Y - 3.05, 1.65);
     legRight.rotation.x = 0.24;
-    root.add(legLeft, legRight);
+    fallbackPedestalsGroup.add(legLeft, legRight);
   }
+  root.add(fallbackPedestalsGroup);
+  const precisionPedestalsGroup = new Group();
+  root.add(precisionPedestalsGroup);
 
   // Vertical obsidian-navy front ruler directly on the mono-rail face (z = +0.76 cm, right beneath the optical axis!)
   const rulerTex = createBenchRulerTexture(rulerWidthPx);
@@ -535,8 +606,11 @@ export function buildOpticalBenchRig(
   const glassMesh = new Mesh(buildBiconvexGlassGeometry(10, 4.0), glassMat);
   lensGroup.add(glassMesh);
 
+  const groundEdgeMesh = createGroundGlassEdgeMesh(4.0);
+  lensGroup.add(groundEdgeMesh);
+
   const lensBarrelMat = createLensBarrelMaterial();
-  // Thick realistic optical barrel (just like 光具座.webp)
+  // Fallback optical barrel (automatically hidden when Blender CNC lens mount GLB attaches)
   const rimMesh = new Mesh(new TorusGeometry(4.15, 0.34, 20, 64), lensBarrelMat);
   rimMesh.rotation.y = Math.PI / 2;
   lensGroup.add(rimMesh);
@@ -544,6 +618,10 @@ export function buildOpticalBenchRig(
   const lensBoss = new Mesh(new BoxGeometry(0.85, 0.9, 0.85), lensBarrelMat);
   lensBoss.position.set(0, -4.55, 0);
   lensGroup.add(lensBoss);
+
+  const precisionMountGroup = new Group();
+  precisionMountGroup.visible = false;
+  lensGroup.add(precisionMountGroup);
 
   // 2b. Compact Cutaway Human-Eye Lens Model (shown in Mode B when focalLengthCm <= 2.2 cm, e.g. 1.7 cm eye!)
   //     Reuses the SINGLE canonical `createAnatomicalEyeballParts` factory so Mode B and Mode C share
@@ -559,7 +637,7 @@ export function buildOpticalBenchRig(
   lensGroup.add(eyeLensGroup);
 
   const lensDragHitbox = new Mesh(
-    new BoxGeometry(3.6, 12, 9.5),
+    new BoxGeometry(2.2, 12, 9.5),
     new MeshBasicMaterial({ visible: false }),
   );
   lensDragHitbox.userData.dragTarget = 'lens';
@@ -569,7 +647,8 @@ export function buildOpticalBenchRig(
 
   // 3. Source Assembly (moves along x = -u, amber-gold carriage)
   const sourceGroup = new Group();
-  sourceGroup.add(createSingleRailSaddleCarriage(0xf59e0b));
+  const sourceCarriage = createSingleRailSaddleCarriage(0xf59e0b);
+  sourceGroup.add(sourceCarriage);
 
   // Stem height dynamically scaled in ConvexLensCanvas so it ALWAYS terminates cleanly under the lamp housing (zero clipping!)
   const sourceStem = new Mesh(new CylinderGeometry(0.28, 0.28, 1.0, 20), chromeRodMat);
@@ -581,23 +660,7 @@ export function buildOpticalBenchRig(
   const fLedGroup = createFLedLampAssembly();
   sourceGroup.add(fLedGroup);
 
-  // Helper: realistic tapered teardrop flame LatheGeometry (y in [0, height])
-  const buildTeardropFlameGeo = (height: number, maxRadius: number): LatheGeometry => {
-    const pts: Vector2[] = [];
-    const segs = 20;
-    for (let i = 0; i <= segs; i++) {
-      const t = i / segs;
-      const y = t * height;
-      // Full rounded base tapering smoothly to a crisp pointed flame tip
-      const r = Math.max(0.001, maxRadius * Math.sin(Math.PI * Math.pow(t, 0.72)) * (1 - 0.35 * t));
-      pts.push(new Vector2(r, y));
-    }
-    const geo = new LatheGeometry(pts, 24);
-    geo.computeVertexNormals();
-    return geo;
-  };
-
-  // 3b. Realistic Wax Candle (brass saucer + warm-top ivory wax + charred wick + layered teardrop flame)
+  // 3b. Realistic Wax Candle (turned brass saucer + subsurface paraffin wax + sculpted melt pool + volumetric GLSL flame)
   const candleGroup = new Group();
   const brassSaucer = new Mesh(
     new CylinderGeometry(1.5, 1.2, 0.35, 28),
@@ -606,33 +669,19 @@ export function buildOpticalBenchRig(
   brassSaucer.position.set(0, -4.35, 0);
   candleGroup.add(brassSaucer);
 
-  // Subtle top-lit warm wax gradient texture so the candle body looks softly illuminated near the flame
-  const bodyWaxCanvas = document.createElement('canvas');
-  bodyWaxCanvas.width = 16;
-  bodyWaxCanvas.height = 128;
-  const bwCtx = bodyWaxCanvas.getContext('2d');
-  if (bwCtx) {
-    const bwGrad = bwCtx.createLinearGradient(0, 0, 0, 128);
-    bwGrad.addColorStop(0.0, '#fff7ed');
-    bwGrad.addColorStop(0.16, '#fed7aa');
-    bwGrad.addColorStop(0.45, '#f5efe6');
-    bwGrad.addColorStop(1.0, '#e7e0d6');
-    bwCtx.fillStyle = bwGrad;
-    bwCtx.fillRect(0, 0, 16, 128);
-  }
-  const bodyWaxTex = new CanvasTexture(bodyWaxCanvas);
-  bodyWaxTex.colorSpace = SRGBColorSpace;
-  bodyWaxTex.needsUpdate = true;
+  const candleSaucerGlbGroup = new Group();
+  candleSaucerGlbGroup.visible = false;
+  candleGroup.add(candleSaucerGlbGroup);
 
   const candleWaxMesh = new Mesh(
     new CylinderGeometry(0.66, 0.72, 1, 28),
-    new MeshStandardMaterial({
-      map: bodyWaxTex,
-      roughness: 0.42,
-      metalness: 0.0,
-    }),
+    createParaffinWaxMaterial(),
   );
   candleGroup.add(candleWaxMesh);
+
+  const candleTopCapGroup = new Group();
+  candleTopCapGroup.visible = false;
+  candleGroup.add(candleTopCapGroup);
 
   const candleWickMesh = new Mesh(
     new CylinderGeometry(0.042, 0.042, 0.34, 10),
@@ -640,63 +689,33 @@ export function buildOpticalBenchRig(
   );
   candleGroup.add(candleWickMesh);
 
-  const candleFlameGroup = new Group();
-  const outerFlame = new Mesh(
-    buildTeardropFlameGeo(CANDLE_FLAME_HEIGHT_CM, CANDLE_FLAME_MAX_RADIUS_CM),
-    new MeshBasicMaterial({ color: 0xff6b00, transparent: true, opacity: 0.90, depthWrite: false }),
+  const liveCandleFlame = createVolumetricCandleFlame(
+    CANDLE_FLAME_HEIGHT_CM,
+    CANDLE_FLAME_MAX_RADIUS_CM,
+    { includeLight: true, renderOrderBase: 2 },
   );
-  outerFlame.position.set(0, 0.02, 0);
-  outerFlame.renderOrder = 1;
-  const innerFlame = new Mesh(
-    buildTeardropFlameGeo(CANDLE_FLAME_HEIGHT_CM * 0.62, CANDLE_FLAME_MAX_RADIUS_CM * 0.56),
-    new MeshBasicMaterial({ color: 0xfff6c2, transparent: true, opacity: 0.98, depthWrite: false }),
-  );
-  innerFlame.position.set(0, 0.2, 0);
-  innerFlame.renderOrder = 2;
-  const blueBase = new Mesh(
-    buildTeardropFlameGeo(CANDLE_FLAME_HEIGHT_CM * 0.24, CANDLE_FLAME_MAX_RADIUS_CM * 0.53),
-    new MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, depthWrite: false }),
-  );
-  blueBase.position.set(0, 0.0, 0);
-  blueBase.renderOrder = 3;
-  candleFlameGroup.add(outerFlame, innerFlame, blueBase);
+  const candleFlameGroup = liveCandleFlame.group;
   candleGroup.add(candleFlameGroup);
   candleGroup.visible = false;
   sourceGroup.add(candleGroup);
 
-  // 3c. Miniature Lab Point Light Bulb (filament strictly centered at y = 0 on the principal axis)
+  // 3c. Floating Point Light Source (glowing core + warm halo, no stand/base so it moves freely in 2D)
   const pointBulbGroup = new Group();
-  const bulbGlassMat = new MeshStandardMaterial({
-    color: 0xfffbeb,
-    roughness: 0.08,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.34,
-    depthWrite: false,
-  });
-  const bulbGlobe = new Mesh(new SphereGeometry(1.05, 28, 20), bulbGlassMat);
-  bulbGlobe.renderOrder = 3;
-  pointBulbGroup.add(bulbGlobe);
 
-  const bulbNeck = new Mesh(new CylinderGeometry(0.62, 0.56, 0.52, 24), bulbGlassMat);
-  bulbNeck.position.set(0, -1.04, 0);
-  bulbNeck.renderOrder = 3;
-  pointBulbGroup.add(bulbNeck);
-
-  // Glowing warm-white tungsten filament core centered strictly at (0, 0, 0)
+  // Glowing warm-white point source core centered strictly at (0, 0, 0)
   const filamentCore = new Mesh(
-    new SphereGeometry(0.27, 18, 14),
+    new SphereGeometry(0.30, 20, 16),
     new MeshBasicMaterial({ color: 0xfffbeb, toneMapped: false }),
   );
   filamentCore.renderOrder = 1;
   pointBulbGroup.add(filamentCore);
 
   const filamentHalo = new Mesh(
-    new SphereGeometry(0.58, 18, 14),
+    new SphereGeometry(0.68, 20, 16),
     new MeshBasicMaterial({
       color: 0xffd166,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.48,
       depthWrite: false,
       blending: AdditiveBlending,
       toneMapped: false,
@@ -705,38 +724,19 @@ export function buildOpticalBenchRig(
   filamentHalo.renderOrder = 2;
   pointBulbGroup.add(filamentHalo);
 
-  // Thin internal lead wires supporting the filament
-  const wireMat = new MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.2 });
-  for (const dz of [-0.18, 0.18]) {
-    const leadWire = new Mesh(new CylinderGeometry(0.032, 0.032, 1.15, 8), wireMat);
-    leadWire.position.set(0, -0.58, dz);
-    pointBulbGroup.add(leadWire);
-  }
-
-  // Brass E10 screw collar
-  const brassSocketMat = new MeshStandardMaterial({ color: 0xd4a359, metalness: 0.86, roughness: 0.24 });
-  const bulbCollar = new Mesh(new CylinderGeometry(0.60, 0.58, 0.68, 28), brassSocketMat);
-  bulbCollar.position.set(0, -1.52, 0);
-  pointBulbGroup.add(bulbCollar);
-
-  // Matte-black lab bakelite lamp holder base with red/black binding posts
-  const bakeliteBase = new Mesh(new CylinderGeometry(0.86, 0.94, 0.62, 28), blackAnodizedMat);
-  bakeliteBase.position.set(0, -2.14, 0);
-  pointBulbGroup.add(bakeliteBase);
-
-  const postPos = new Mesh(
-    new CylinderGeometry(0.14, 0.14, 0.36, 14),
-    new MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }),
+  const outerAura = new Mesh(
+    new SphereGeometry(1.12, 20, 16),
+    new MeshBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+      blending: AdditiveBlending,
+      toneMapped: false,
+    }),
   );
-  postPos.rotation.x = Math.PI / 2;
-  postPos.position.set(0, -2.12, 0.92);
-  const postNeg = new Mesh(
-    new CylinderGeometry(0.14, 0.14, 0.36, 14),
-    new MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 }),
-  );
-  postNeg.rotation.x = Math.PI / 2;
-  postNeg.position.set(0, -2.12, -0.92);
-  pointBulbGroup.add(postPos, postNeg);
+  outerAura.renderOrder = 2;
+  pointBulbGroup.add(outerAura);
 
   pointBulbGroup.visible = false;
   sourceGroup.add(pointBulbGroup);
@@ -751,9 +751,33 @@ export function buildOpticalBenchRig(
   lampHousing.position.set(-0.75, 0, 0);
   uniformDiskGroup.add(lampHousing);
 
+  // Calibrated softbox diffuser face: radial bright-center studio falloff + toneMapped=false so AgX never dulls it to grey
+  let softboxDiffuserTex: CanvasTexture | null = null;
+  if (typeof document !== 'undefined') {
+    const sc = document.createElement('canvas');
+    sc.width = 128;
+    sc.height = 128;
+    const sctx = sc.getContext('2d');
+    if (sctx) {
+      const sg = sctx.createRadialGradient(64, 64, 6, 64, 64, 64);
+      sg.addColorStop(0.0, '#ffffff');
+      sg.addColorStop(0.72, '#f4f8ff');
+      sg.addColorStop(0.92, '#dbe6f7');
+      sg.addColorStop(1.0, '#b9cae2');
+      sctx.fillStyle = sg;
+      sctx.fillRect(0, 0, 128, 128);
+    }
+    softboxDiffuserTex = new CanvasTexture(sc);
+    softboxDiffuserTex.colorSpace = SRGBColorSpace;
+    softboxDiffuserTex.needsUpdate = true;
+  }
   const uniformDiskFace = new Mesh(
     new CylinderGeometry(6.0, 6.0, 0.12, 48),
-    new MeshBasicMaterial({ color: 0xf8fafc }),
+    new MeshBasicMaterial({
+      color: 0xffffff,
+      ...(softboxDiffuserTex ? { map: softboxDiffuserTex } : {}),
+      toneMapped: false,
+    }),
   );
   uniformDiskFace.rotation.z = Math.PI / 2;
   uniformDiskFace.position.set(0.02, 0, 0);
@@ -761,8 +785,15 @@ export function buildOpticalBenchRig(
   uniformDiskGroup.visible = false;
   sourceGroup.add(uniformDiskGroup);
 
+  // Single reusable zero-shadow local bounce PointLight for non-candle light sources (F-LED crimson,
+  // point-bulb warm tungsten, uniform-disk cool daylight) so nearby chrome rails & lens barrel catch authentic darkroom bounce.
+  const sourceBounceLight = new PointLight(0xff2a32, 0, 24, 1.8);
+  sourceBounceLight.position.set(1.2, 1.2, 0);
+  sourceBounceLight.castShadow = false;
+  sourceGroup.add(sourceBounceLight);
+
   const sourceDragHitbox = new Mesh(
-    new BoxGeometry(4.5, 16, 8),
+    new BoxGeometry(3.8, 14, 6.5),
     new MeshBasicMaterial({ visible: false }),
   );
   sourceDragHitbox.position.set(0, -1, 0);
@@ -772,7 +803,8 @@ export function buildOpticalBenchRig(
 
   // 4. Precision Anodized-Bezel White Matte Screen / Frosted Glass Screen (emerald carriage)
   const screenGroup = new Group();
-  screenGroup.add(createSingleRailSaddleCarriage(0x10b981));
+  const screenCarriage = createSingleRailSaddleCarriage(0x10b981);
+  screenGroup.add(screenCarriage);
 
   const screenStem = new Mesh(new CylinderGeometry(0.28, 0.28, 1.0, 20), chromeRodMat);
   screenStem.scale.set(1, 1.0, 1);
@@ -788,6 +820,11 @@ export function buildOpticalBenchRig(
   );
   whiteClamp.position.set(0, -SCREEN_SIZE_CM * 0.5 - 0.1, 0);
   screenFrameGroup.add(whiteClamp);
+
+  const screenClampGlbGroup = new Group();
+  screenClampGlbGroup.position.set(0, -SCREEN_SIZE_CM * 0.5 - 0.1, 0);
+  screenClampGlbGroup.visible = false;
+  screenFrameGroup.add(screenClampGlbGroup);
 
   // Thin crisp white/silver perimeter rim (only 0.18 cm thick so screen looks clean & rimless)
   const rimEdgeMat = new MeshStandardMaterial({
@@ -821,6 +858,7 @@ export function buildOpticalBenchRig(
     }),
   );
   frontFace.position.set(-0.08, 0, 0);
+  frontFace.renderOrder = 3;
   screenFrameGroup.add(frontFace);
 
   // Rear face (facing +X): only visible in frosted-glass mode; horizontally mirrors UVs
@@ -841,6 +879,7 @@ export function buildOpticalBenchRig(
     }),
   );
   rearFace.position.set(0.08, 0, 0);
+  rearFace.renderOrder = 4;
   rearFace.visible = false;
   screenFrameGroup.add(rearFace);
 
@@ -861,7 +900,7 @@ export function buildOpticalBenchRig(
   screenGroup.add(screenFrameGroup);
 
   const screenDragHitbox = new Mesh(
-    new BoxGeometry(4.5, 18, 17),
+    new BoxGeometry(3.6, 15.5, 12.5),
     new MeshBasicMaterial({ visible: false }),
   );
   screenDragHitbox.userData.dragTarget = 'screen';
@@ -936,29 +975,40 @@ export function buildOpticalBenchRig(
   const pR = new Mesh(new BoxGeometry(0.28, plateH, 0.08), cardBorderMat);
   pR.position.set(0, 0, plateW * 0.5);
 
-  // Crisp classic "1" silhouette inside the circular window, matching ONE_OCCLUDER_SPEC 1:1.
-  // Note: rotateY(+PI/2) maps 2D shape +X -> world -Z, so stem x in [-0.23, +0.23] -> z in [-0.23, +0.23],
-  // and diagonal serif from (-0.23, +2.02) down-left to (-0.98, +1.12) -> z in [+0.23, +0.98].
+  // Crisp pointed-top "1" silhouette inside the circular window, matching ONE_OCCLUDER_SPEC 1:1.
+  // Note: rotateY(+PI/2) maps 2D shape +X -> world -Z, so apex at (shape.x = +0.23, y = +2.12)
+  // slopes straight down-left to (-0.98, +1.22) with zero flat top.
   const oneCharShape = new Shape();
   oneCharShape.moveTo(-0.23, -holeR - 0.15);
   oneCharShape.lineTo(0.23, -holeR - 0.15);
-  oneCharShape.lineTo(0.23, 2.02);
-  oneCharShape.lineTo(-0.23, 2.02);
-  oneCharShape.lineTo(-0.98, 1.12);
-  oneCharShape.lineTo(-0.98, 0.78);
-  oneCharShape.lineTo(-0.23, 1.68);
+  oneCharShape.lineTo(0.23, 2.12);
+  oneCharShape.lineTo(-0.98, 1.22);
+  oneCharShape.lineTo(-0.98, 0.88);
+  oneCharShape.lineTo(-0.23, 1.44);
   oneCharShape.closePath();
   const oneCharGeo = new ExtrudeGeometry(oneCharShape, { depth: 0.24, bevelEnabled: false });
   oneCharGeo.translate(0, 0, -0.12);
   oneCharGeo.rotateY(Math.PI / 2);
-  const oneCharMesh = new Mesh(oneCharGeo, blackCardMat);
+  const oneCharMat = new MeshStandardMaterial({
+    color: 0x0b0f16,
+    roughness: 0.85,
+    metalness: 0.08,
+    side: DoubleSide,
+  });
+  const oneCharMesh = new Mesh(oneCharGeo, oneCharMat);
+  const oneCharEdges = new LineSegments(
+    new EdgesGeometry(oneCharGeo, 25),
+    new LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.88 }),
+  );
+  const holeRim = new Mesh(new TorusGeometry(holeR, 0.045, 8, 48), cardBorderMat);
+  holeRim.rotation.y = Math.PI / 2;
 
-  oneShapeGroup.add(plateMesh, oneCharMesh, pTop, pBot, pL, pR);
+  oneShapeGroup.add(plateMesh, oneCharMesh, oneCharEdges, holeRim, pTop, pBot, pL, pR);
   oneShapeGroup.visible = false;
   occluderGroup.add(oneShapeGroup);
 
   const occDragHitbox = new Mesh(
-    new BoxGeometry(4.0, 14, 9),
+    new BoxGeometry(1.1, 9.4, 9.2),
     new MeshBasicMaterial({ visible: false }),
   );
   occDragHitbox.userData.dragTarget = 'occluder';
@@ -975,13 +1025,19 @@ export function buildOpticalBenchRig(
     transparent: true,
     opacity: 0.92,
     depthWrite: false,
+    side: DoubleSide,
     toneMapped: false,
   });
-  for (const c of F_LED_CHIPS) {
-    const m = new Mesh(vChipGeo, vChipMat);
-    m.position.set(0, c.y, c.z);
-    imgFLedGroup.add(m);
+  const vChipInst = new InstancedMesh(vChipGeo, vChipMat, F_LED_CHIPS.length);
+  const vChipMat4 = new Matrix4();
+  for (let i = 0; i < F_LED_CHIPS.length; i++) {
+    const c = F_LED_CHIPS[i]!;
+    vChipMat4.makeTranslation(0, c.y, c.z);
+    vChipInst.setMatrixAt(i, vChipMat4);
   }
+  vChipInst.instanceMatrix.needsUpdate = true;
+  vChipInst.renderOrder = 6;
+  imgFLedGroup.add(vChipInst);
   virtualImageGroup.add(imgFLedGroup);
 
   // Physically realistic spatial image of the candle:
@@ -1034,47 +1090,12 @@ export function buildOpticalBenchRig(
   const imgCandleWick = new Mesh(new CylinderGeometry(0.045, 0.045, 0.32, 10), imgWickMat);
   imgCandleGroup.add(imgCandleWick);
 
-  const imgCandleFlameGroup = new Group();
-  const imgOuterFlameMat = new MeshBasicMaterial({
-    color: 0xff6b00,
-    transparent: true,
-    opacity: 0.9,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  const imgOuterFlame = new Mesh(
-    buildTeardropFlameGeo(CANDLE_FLAME_HEIGHT_CM, CANDLE_FLAME_MAX_RADIUS_CM),
-    imgOuterFlameMat,
+  const spatialCandleFlame = createVolumetricCandleFlame(
+    CANDLE_FLAME_HEIGHT_CM,
+    CANDLE_FLAME_MAX_RADIUS_CM,
+    { includeLight: false, renderOrderBase: 11 },
   );
-  imgOuterFlame.position.set(0, 0.02, 0);
-  imgOuterFlame.renderOrder = 11;
-  const imgInnerFlameMat = new MeshBasicMaterial({
-    color: 0xfff6c2,
-    transparent: true,
-    opacity: 0.96,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  const imgInnerFlame = new Mesh(
-    buildTeardropFlameGeo(CANDLE_FLAME_HEIGHT_CM * 0.62, CANDLE_FLAME_MAX_RADIUS_CM * 0.56),
-    imgInnerFlameMat,
-  );
-  imgInnerFlame.position.set(0, 0.2, 0);
-  imgInnerFlame.renderOrder = 12;
-  const imgBlueBaseMat = new MeshBasicMaterial({
-    color: 0x38bdf8,
-    transparent: true,
-    opacity: 0.78,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  const imgBlueBase = new Mesh(
-    buildTeardropFlameGeo(CANDLE_FLAME_HEIGHT_CM * 0.24, CANDLE_FLAME_MAX_RADIUS_CM * 0.53),
-    imgBlueBaseMat,
-  );
-  imgBlueBase.position.set(0, 0.0, 0);
-  imgBlueBase.renderOrder = 13;
-  imgCandleFlameGroup.add(imgOuterFlame, imgInnerFlame, imgBlueBase);
+  const imgCandleFlameGroup = spatialCandleFlame.group;
   imgCandleGroup.add(imgCandleFlameGroup);
   imgCandleGroup.visible = false;
   virtualImageGroup.add(imgCandleGroup);
@@ -1088,24 +1109,20 @@ export function buildOpticalBenchRig(
     vChipMat.opacity = opacity * d;
     imgWaxMat.opacity = opacity * 0.65 * d;
     imgWickMat.opacity = opacity * 0.5 * d;
-    imgOuterFlameMat.opacity = Math.min(0.92, opacity * 1.15) * d;
-    imgInnerFlameMat.opacity = Math.min(0.98, opacity * 1.3) * d;
-    imgBlueBaseMat.opacity = opacity * 0.85 * d;
+    spatialCandleFlame.setOpacity(Math.min(1.0, opacity * 1.05) * d);
   };
   const applySpatialStyleOpacity = () => {
     const d = spatialOcclusionDim;
     if (spatialIsVirtual) {
-      vChipMat.opacity = 0.58 * d;
-      imgOuterFlameMat.opacity = 0.54 * d;
-      imgInnerFlameMat.opacity = 0.62 * d;
-      imgBlueBaseMat.opacity = 0.45 * d;
+      vChipMat.side = FrontSide;
+      vChipMat.opacity = 0.24 * d;
+      spatialCandleFlame.setOpacity(0.28 * d);
       imgWaxMat.opacity = 0.0;
       imgWickMat.opacity = 0.0;
     } else {
+      vChipMat.side = DoubleSide;
       vChipMat.opacity = 0.96 * d;
-      imgOuterFlameMat.opacity = 0.92 * d;
-      imgInnerFlameMat.opacity = 0.98 * d;
-      imgBlueBaseMat.opacity = 0.82 * d;
+      spatialCandleFlame.setOpacity(0.96 * d);
       imgWaxMat.opacity = 0.56 * d;
       imgWickMat.opacity = 0.45 * d;
     }
@@ -1115,8 +1132,6 @@ export function buildOpticalBenchRig(
     // Keep exact same hue as the real object/image — only reduce opacity for virtual images
     // (no color shift to gray/cyan and no outline strokes).
     vChipMat.color.setHex(0xff2228);
-    imgOuterFlameMat.color.setHex(0xff6b00);
-    imgInnerFlameMat.color.setHex(0xfff6c2);
     imgCandleWax.visible = !isVirtual;
     imgCandleWick.visible = !isVirtual;
     applySpatialStyleOpacity();
@@ -1164,12 +1179,219 @@ export function buildOpticalBenchRig(
   const blindZoneGroup = new Group();
   root.add(raysGroup, coneGroup, blindZoneGroup);
 
+  // Apply brushed-metal & satin-enamel micro-surface maps across all bench hardware
+  applyBenchMicroSurfaceMaps(root, microMaps);
+
+  // Track candle top-cap local Y coordinates so UV V-coordinates stay seamlessly synced with waxHeightCm
+  let candleTopCapMeshData: Array<{ geo: Mesh['geometry']; localYs: Float32Array; localUs: Float32Array }> = [];
+  let lastCandleCapWaxH = 3.8;
+
+  const updateCandleWaxHeight = (waxHeightCm: number) => {
+    const safeH = Math.max(0.8, Number.isFinite(waxHeightCm) ? waxHeightCm : 3.8);
+    if (Math.abs(safeH - lastCandleCapWaxH) < 0.02 || candleTopCapMeshData.length === 0) return;
+    lastCandleCapWaxH = safeH;
+    for (const item of candleTopCapMeshData) {
+      const uvAttrCap = item.geo.getAttribute('uv');
+      if (!uvAttrCap) continue;
+      for (let i = 0; i < item.localYs.length; i++) {
+        const v = Math.max(0, Math.min(1, 1.0 + item.localYs[i]! / safeH));
+        uvAttrCap.setXY(i, item.localUs[i]!, v);
+      }
+      uvAttrCap.needsUpdate = true;
+    }
+  };
+
+  // Tactile visual snap pulse ring (flashes briefly around F / 2F / sharp-focus lock-in points)
+  const snapPulseMat = new MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0,
+    side: DoubleSide,
+    depthTest: false,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    toneMapped: false,
+  });
+  const snapPulseMesh = new Mesh(new RingGeometry(0.45, 0.72, 32), snapPulseMat);
+  snapPulseMesh.visible = false;
+  snapPulseMesh.renderOrder = 22;
+  snapPulseMesh.userData.isSnapPulse = true;
+  focalOverlayGroup.add(snapPulseMesh);
+  let snapPulseProgress = 1;
+
+  const triggerSnapPulse = (worldXCm: number, worldYCm: number, colorHex = 0x38bdf8) => {
+    snapPulseMesh.position.set(worldXCm, worldYCm, 0);
+    snapPulseMat.color.setHex(colorHex);
+    snapPulseProgress = 0;
+    snapPulseMesh.visible = true;
+    snapPulseMesh.scale.setScalar(0.85);
+    snapPulseMat.opacity = 0.92;
+  };
+
+  const stepSnapPulse = (dtSec: number): boolean => {
+    if (snapPulseProgress >= 1) return false;
+    snapPulseProgress = Math.min(1, snapPulseProgress + dtSec / 0.34);
+    const ease = 1 - Math.pow(1 - snapPulseProgress, 3);
+    snapPulseMesh.scale.setScalar(0.85 + ease * 1.95);
+    snapPulseMat.opacity = (1 - ease) * 0.88;
+    if (snapPulseProgress >= 1) {
+      snapPulseMesh.visible = false;
+      snapPulseMat.opacity = 0;
+      return false;
+    }
+    return true;
+  };
+  // with CNC-beveled, 24-flute knurled Blender 4.5 parametric GLB components (`convex-lens-bench.glb`)
+  let precisionGlbParts: PrecisionBenchGlbParts | null = null;
+  let rigDisposed = false;
+  let eyeModelActive = false;
+
+  const setBenchShadowCasting = (enabled: boolean) => {
+    for (const grp of [
+      monoRailBeam,
+      centerRod,
+      fallbackPedestalsGroup,
+      precisionPedestalsGroup,
+      lensCarriage,
+      sourceCarriage,
+      screenCarriage,
+      occCarriage,
+      precisionMountGroup,
+      rimMesh,
+      lensBoss,
+      fLedGroup,
+      candleGroup,
+      screenFrameGroup,
+      halfCardGroup,
+      oneShapeGroup,
+    ]) {
+      grp.traverse((obj) => {
+        if (obj instanceof Mesh) {
+          const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          const isTranslucent = Boolean(mat && 'transparent' in mat && mat.transparent);
+          obj.castShadow = enabled && !isTranslucent;
+        }
+      });
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    loadOpticalBenchPrecisionGlb(
+      convexBenchGlbUrl,
+      (parts) => {
+        if (rigDisposed) {
+          parts.dispose();
+          return;
+        }
+        precisionGlbParts = parts;
+
+        if (parts.endPedestalLeft && parts.endPedestalRight) {
+          const pedL = parts.endPedestalLeft.clone(true);
+          pedL.position.set(endLeftX, BENCH_RAIL_TOP_Y, 0);
+          const pedR = parts.endPedestalRight.clone(true);
+          pedR.position.set(endRightX, BENCH_RAIL_TOP_Y, 0);
+          precisionPedestalsGroup.add(pedL, pedR);
+          fallbackPedestalsGroup.visible = false;
+        }
+
+        if (parts.carriageBaseTemplate) {
+          for (const carriage of [lensCarriage, sourceCarriage, screenCarriage, occCarriage]) {
+            const fb = carriage.getObjectByName('Carriage_FallbackBody');
+            if (fb) fb.visible = false;
+            const inst = parts.carriageBaseTemplate.clone(true);
+            inst.position.set(0, BENCH_RAIL_TOP_Y, 0);
+            carriage.add(inst);
+          }
+        }
+
+        if (parts.lensMountTemplate) {
+          const mountInst = parts.lensMountTemplate.clone(true);
+          precisionMountGroup.add(mountInst);
+          precisionMountGroup.visible = !eyeModelActive;
+          rimMesh.visible = false;
+          lensBoss.visible = false;
+        }
+
+        if (parts.candleSaucerTemplate) {
+          candleSaucerGlbGroup.add(parts.candleSaucerTemplate.clone(true));
+          candleSaucerGlbGroup.visible = true;
+          brassSaucer.visible = false;
+        }
+
+        if (parts.candleTopCapTemplate) {
+          const capInst = parts.candleTopCapTemplate.clone(true);
+          // Reuse the exact same subsurface paraffin wax material as `candleWaxMesh` and remap
+          // quantized GLB UVs onto height-aligned cylinder V-coordinates (dynamically updated as
+          // `waxHeightCm` changes so the melt skirt always blends seamlessly into the wax cylinder).
+          const sharedWaxMat = candleWaxMesh.material;
+          capInst.updateMatrixWorld(true);
+          const invCapMatrix = new Matrix4().copy(capInst.matrixWorld).invert();
+          const toCapSpace = new Matrix4();
+          const localPt = new Vector3();
+          const refWaxH = lastCandleCapWaxH;
+          candleTopCapMeshData = [];
+          capInst.traverse((obj) => {
+            if (obj instanceof Mesh) {
+              const geo = obj.geometry.clone();
+              const posAttr = geo.getAttribute('position');
+              if (posAttr) {
+                toCapSpace.multiplyMatrices(invCapMatrix, obj.matrixWorld);
+                const uvArray = new Float32Array(posAttr.count * 2);
+                const localYs = new Float32Array(posAttr.count);
+                const localUs = new Float32Array(posAttr.count);
+                for (let i = 0; i < posAttr.count; i++) {
+                  localPt.fromBufferAttribute(posAttr, i).applyMatrix4(toCapSpace);
+                  const u = (Math.atan2(localPt.z, localPt.x) / (Math.PI * 2) + 1) % 1;
+                  const v = Math.max(0, Math.min(1, 1.0 + localPt.y / refWaxH));
+                  localYs[i] = localPt.y;
+                  localUs[i] = u;
+                  uvArray[i * 2] = u;
+                  uvArray[i * 2 + 1] = v;
+                }
+                geo.setAttribute('uv', new Float32BufferAttribute(uvArray, 2));
+                candleTopCapMeshData.push({ geo, localYs, localUs });
+              }
+              obj.geometry = geo;
+              obj.material = sharedWaxMat;
+            }
+          });
+          capInst.scale.set(1.018, 1.0, 1.018);
+          candleTopCapGroup.add(capInst);
+          candleTopCapGroup.visible = true;
+        }
+
+        if (parts.screenClampTemplate) {
+          screenClampGlbGroup.add(parts.screenClampTemplate.clone(true));
+          screenClampGlbGroup.visible = true;
+          whiteClamp.visible = false;
+        }
+
+        applyBenchMicroSurfaceMaps(root, microMaps);
+        onBenchAssetReady?.(parts);
+      },
+      () => {
+        // Keep clean procedural fallback silently if GLB is unavailable (e.g., headless unit tests)
+      },
+    );
+  }
+
+  let lastLensRadiusCm = 4.0;
   const updateLensGeometry = (focalLengthCm: number, lensRadiusCm: number) => {
     glassMesh.geometry.dispose();
     glassMesh.geometry = buildBiconvexGlassGeometry(focalLengthCm, lensRadiusCm);
-    rimMesh.geometry.dispose();
-    rimMesh.geometry = new TorusGeometry(lensRadiusCm + 0.15, 0.34, 20, 64);
-    lensBoss.position.y = -(lensRadiusCm + 0.55);
+    // Avoid per-frame torus reallocation during focal-length glides when lens radius is unchanged
+    if (Math.abs(lensRadiusCm - lastLensRadiusCm) > 1e-4) {
+      lastLensRadiusCm = lensRadiusCm;
+      groundEdgeMesh.geometry.dispose();
+      const nextEdge = new TorusGeometry(Math.max(0.5, lensRadiusCm - 0.06), 0.11, 12, 64);
+      nextEdge.rotateY(Math.PI / 2);
+      groundEdgeMesh.geometry = nextEdge;
+      rimMesh.geometry.dispose();
+      rimMesh.geometry = new TorusGeometry(lensRadiusCm + 0.15, 0.34, 20, 64);
+      lensBoss.position.y = -(lensRadiusCm + 0.55);
+      const mountScale = lensRadiusCm / 4.0;
+      precisionMountGroup.scale.set(1, mountScale, mountScale);
+    }
     // Keep half-lens occluder card strictly in front of the lens surface (zero glass penetration at any f!)
     const sag = Math.min(lensRadiusCm * 0.42, Math.max(0.32, (lensRadiusCm * lensRadiusCm) / (1.85 * focalLengthCm)));
     const halfCenter = 0.16 + sag;
@@ -1177,12 +1399,18 @@ export function buildOpticalBenchRig(
   };
 
   const updateEyeLensModel = (enabled: boolean, retinaDistCm: number, lensOffsetYCm: number) => {
+    eyeModelActive = enabled;
     eyeLensGroup.visible = enabled;
     glassMesh.visible = !enabled;
-    rimMesh.visible = !enabled;
-    lensBoss.visible = !enabled;
+    groundEdgeMesh.visible = !enabled;
+    const hasGlbMount = precisionMountGroup.children.length > 0;
+    precisionMountGroup.visible = !enabled && hasGlbMount;
+    rimMesh.visible = !enabled && !hasGlbMount;
+    lensBoss.visible = !enabled && !hasGlbMount;
     lensCarriage.visible = !enabled;
     stemMesh.visible = !enabled;
+    // Shrink optical axis dashed stroke thickness in eye close-up so it never obscures the retinal image
+    principalAxisLine.scale.set(1, enabled ? 0.22 : 1, enabled ? 0.22 : 1);
     if (!enabled) return;
     eyeLensGroup.position.set(0, lensOffsetYCm, 0);
     const clampedRetina = Math.max(1.3, Math.min(4.2, retinaDistCm));
@@ -1201,9 +1429,14 @@ export function buildOpticalBenchRig(
     modeBEyeParts.wallCutRing.scale.set(stretchX, 1, 1);
     modeBEyeParts.wallCutRing.position.set(anchorShiftX + modeBEyeParts.baseRadius * stretchX, 0, 0);
     const nerveY = -1.75;
-    const nerveWallX =
-      anchorShiftX + modeBEyeParts.baseRadius * stretchX * (1 + Math.sqrt(Math.max(0, 1 - (nerveY / modeBEyeParts.baseRadius) ** 2)));
+    const rxOuter = modeBEyeParts.baseRadius * stretchX;
+    const nerveRelX = rxOuter * Math.sqrt(Math.max(0, 1 - (nerveY / modeBEyeParts.baseRadius) ** 2));
+    const nerveWallX = anchorShiftX + rxOuter + nerveRelX;
     modeBEyeParts.opticNerveGroup.position.set(nerveWallX, nerveY, 0);
+    // Align optic nerve stalk smoothly with the ellipsoidal outer sclera normal (zero inner-wall clipping!)
+    const normalX = nerveRelX / Math.max(1e-4, rxOuter * rxOuter);
+    const normalY = nerveY / (modeBEyeParts.baseRadius * modeBEyeParts.baseRadius);
+    modeBEyeParts.opticNerveGroup.rotation.z = Math.atan2(normalY, normalX);
   };
 
   const updateFocalMarkers = (
@@ -1228,8 +1461,9 @@ export function buildOpticalBenchRig(
     const showAxisBeacons = focalLengthCm > 2.2;
     const dotScale = Math.min(1.0, Math.max(0.22, focalLengthCm / 9.0));
     const badgeScale = Math.min(1.0, Math.max(0.46, (focalLengthCm * 0.85) / 3.4));
-    // Keep staggered 2F badge cleanly above the tabletop top surface (y = -14.9)
-    const staggerTwoF = focalLengthCm < 4.5 ? -0.36 : 0;
+    // Only stagger 2F downward when badgeScale hits its 0.46 floor (f < 1.8 cm) and F/2F would horizontally collide;
+    // keep cleanly above the tabletop top surface (y = -14.9).
+    const staggerTwoF = focalLengthCm < 1.8 ? -0.36 : 0;
     for (const [marker, xPos] of entries) {
       const inRange = xPos >= BENCH_MIN_X_CM && xPos <= BENCH_MAX_X_CM;
       marker.position.set(xPos, 0, 0);
@@ -1240,6 +1474,11 @@ export function buildOpticalBenchRig(
         beacon.scale.setScalar(dotScale);
         beacon.userData.inRange = inRange && showAxisBeacons;
         beacon.visible = inRange && showAxisBeacons;
+      }
+      const stemGroup = marker.getObjectByName('stemGroup');
+      if (stemGroup) {
+        const stemRadialScale = showAxisBeacons ? 1 : 0.22;
+        stemGroup.scale.set(stemRadialScale, 1, stemRadialScale);
       }
       const badge = marker.getObjectByName('rulerBadge');
       if (badge) {
@@ -1265,6 +1504,7 @@ export function buildOpticalBenchRig(
 
   const setFocalBeaconsDepthTest = (depthTest: boolean) => {
     focalOverlayGroup.traverse((obj) => {
+      if (obj.userData.isSnapPulse === true) return;
       const m = (obj as Mesh).material as MeshBasicMaterial | undefined;
       if (m && m.depthTest !== depthTest) {
         m.depthTest = depthTest;
@@ -1273,11 +1513,72 @@ export function buildOpticalBenchRig(
     });
   };
 
+  const setCandlePhase = (timeSec: number, swayStrength = 1.0) => {
+    const breath = liveCandleFlame.setPhase(timeSec, swayStrength);
+    spatialCandleFlame.setPhase(timeSec, swayStrength);
+    // Couple upper paraffin wax subsurface glow to the live flame's breathing intensity
+    const waxMat = candleWaxMesh.material as MeshPhysicalMaterial;
+    if (waxMat && 'emissiveIntensity' in waxMat) {
+      waxMat.emissiveIntensity = 0.84 * breath;
+    }
+  };
+
+  const setCandleDragTilt = (tiltXCm: number) => {
+    liveCandleFlame.setDragTilt(tiltXCm);
+    spatialCandleFlame.setDragTilt(tiltXCm * 0.85);
+  };
+
+  const setCandleLightEnabled = (enabled: boolean) => {
+    liveCandleFlame.setLightEnabled(enabled);
+  };
+
+  const setSourceLocalLight = (
+    kind: 'f-led' | 'candle' | 'point-bulb' | 'uniform-disk' | 'none',
+    yCm = 0,
+  ) => {
+    if (kind === 'f-led') {
+      sourceBounceLight.color.setHex(0xff2a32);
+      sourceBounceLight.intensity = 1.8;
+      sourceBounceLight.distance = 18;
+      sourceBounceLight.position.set(2.2, 1.8 + yCm, 0);
+    } else if (kind === 'point-bulb') {
+      sourceBounceLight.color.setHex(0xffd678);
+      sourceBounceLight.intensity = 11.0;
+      sourceBounceLight.distance = 24;
+      sourceBounceLight.position.set(0.4, yCm, 0);
+    } else if (kind === 'uniform-disk') {
+      sourceBounceLight.color.setHex(0xdceeff);
+      sourceBounceLight.intensity = 12.0;
+      sourceBounceLight.distance = 28;
+      sourceBounceLight.position.set(1.2, yCm, 0);
+    } else {
+      sourceBounceLight.intensity = 0;
+    }
+  };
+
+  const setCarriageShadowPositions = (positions: ReadonlyArray<{ x: number; visible: boolean }>) => {
+    tabletopHandle.setCarriageShadowPositions(positions);
+  };
+
+  const setQualityTier = (tier: QualityTier) => {
+    if (glassMat instanceof MeshPhysicalMaterial) {
+      enhanceOpticalLensGlassMaterial(glassMat, tier);
+    }
+    setBenchShadowCasting(tier === 'high');
+    tabletopHandle.setContactShadowsVisible(QUALITY_PROFILES[tier].contactShadow);
+  };
+
   const dispose = () => {
+    rigDisposed = true;
     // Detach externally owned screenFrontTexture so disposeObject never double-disposes screenRt.texture
     (frontFace.material as MeshBasicMaterial).map = null;
     (rearFace.material as MeshBasicMaterial).map = null;
     disposeRays();
+    tabletopHandle.dispose();
+    liveCandleFlame.dispose();
+    spatialCandleFlame.dispose();
+    precisionGlbParts?.dispose();
+    microMaps.dispose();
     disposeObject(root);
     disposeObject(focalOverlayGroup);
   };
@@ -1290,19 +1591,24 @@ export function buildOpticalBenchRig(
     lensAssembly: {
       group: lensGroup,
       glassMesh,
+      groundEdgeMesh,
       rimMesh,
       bossMesh: lensBoss,
+      precisionMountGroup,
       eyeLensGroup,
       stemMesh,
       dragHitbox: lensDragHitbox,
     },
     sourceAssembly: {
       group: sourceGroup,
+      carriageGroup: sourceCarriage,
       stemMesh: sourceStem,
       fLedGroup,
       candleGroup,
       candleSaucerMesh: brassSaucer,
+      candleSaucerGlbGroup,
       candleWaxMesh,
+      candleTopCapGroup,
       candleWickMesh,
       candleFlameGroup,
       pointBulbGroup,
@@ -1351,6 +1657,16 @@ export function buildOpticalBenchRig(
     updateEyeLensModel,
     updateFocalMarkers,
     setFocalBeaconsDepthTest,
+    setCandlePhase,
+    setCandleDragTilt,
+    updateCandleWaxHeight,
+    setCandleLightEnabled,
+    setSourceLocalLight,
+    triggerSnapPulse,
+    stepSnapPulse,
+    setCarriageShadowPositions,
+    setQualityTier,
+    getPrecisionLensMountTemplate: () => precisionGlbParts?.lensMountTemplate ?? null,
     updatePrincipalRays,
     updatePointSourceRays,
     updateExtendedDiskBoundaryRays,

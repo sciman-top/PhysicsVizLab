@@ -1,12 +1,13 @@
 import {
   AgXToneMapping,
   PCFSoftShadowMap,
+  Plane,
   SRGBColorSpace,
+  Vector3,
   WebGLRenderer,
   type Camera,
   type Mesh,
   type Object3D,
-  type Vector3,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
@@ -48,6 +49,10 @@ export function disposeMaterial(material: unknown): void {
 
 export function disposeObject(object: Object3D): void {
   object.traverse((child) => {
+    const inst = child as { isInstancedMesh?: boolean; dispose?: () => void };
+    if (inst.isInstancedMesh && typeof inst.dispose === 'function') {
+      inst.dispose();
+    }
     const mesh = child as Mesh;
     if (!(child as { isSprite?: boolean }).isSprite && mesh.geometry) mesh.geometry.dispose();
     const material = mesh.material;
@@ -217,4 +222,36 @@ export function bindWebGLContextRecovery(
     canvas.removeEventListener('webglcontextlost', onContextLost);
     canvas.removeEventListener('webglcontextrestored', onContextRestored);
   };
+}
+
+/**
+ * Computes a view-adaptive drag plane for 3D bench/slider manipulation so rays
+ * never become parallel to the plane under top-down or end-on camera angles.
+ */
+export function computeAdaptiveDragPlane(
+  camera: Camera,
+  anchorPoint: Vector3,
+  outPlane: Plane,
+  options: { anchorZZeroForFrontView?: boolean; tmpCamDir?: Vector3 } = {},
+): Plane {
+  const camDir = options.tmpCamDir ?? new Vector3();
+  camera.getWorldDirection(camDir);
+  if (Math.abs(camDir.y) >= 0.72) {
+    return outPlane.setFromNormalAndCoplanarPoint(new Vector3(0, 1, 0), anchorPoint);
+  }
+  if (Math.abs(camDir.z) >= 0.25) {
+    if (options.anchorZZeroForFrontView) {
+      return outPlane.set(new Vector3(0, 0, 1), 0);
+    }
+    const horizNormal = new Vector3(camDir.x, 0, camDir.z);
+    if (horizNormal.lengthSq() < 1e-4) horizNormal.set(0, 0, 1);
+    else horizNormal.normalize();
+    return outPlane.setFromNormalAndCoplanarPoint(horizNormal, anchorPoint);
+  }
+  const horizNormal = new Vector3(camDir.x, 0, camDir.z);
+  if (horizNormal.lengthSq() < 1e-4) {
+    return outPlane.setFromNormalAndCoplanarPoint(camDir.clone().negate(), anchorPoint);
+  }
+  horizNormal.normalize();
+  return outPlane.setFromNormalAndCoplanarPoint(horizNormal, anchorPoint);
 }

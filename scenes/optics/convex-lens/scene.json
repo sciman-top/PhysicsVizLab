@@ -47,7 +47,7 @@
         "point-bulb",
         "uniform-disk"
       ],
-      "default": "f-led"
+      "default": "candle"
     },
     {
       "id": "screenMaterial",
@@ -88,10 +88,18 @@
       "id": "nezha",
       "uri": "assets/models/convex-lens/nezha.glb",
       "type": "model/gltf-binary",
-      "sizeBytes": 2742804,
-      "sha256": "b20cdebc3188597005ede3479b2be39a8dea140befb79acc8ec48d9353bb414c"
+      "sizeBytes": 1731024,
+      "sha256": "2afbcec91624c37d090a11c3f7055ddcb365d47f9d0914dd1d058bf392bbfe62"
+    },
+    {
+      "id": "convex-lens-bench",
+      "uri": "assets/models/convex-lens/convex-lens-bench.glb",
+      "type": "model/gltf-binary",
+      "sizeBytes": 435004,
+      "sha256": "5103e4f5b7e87638608089bf433adc6f2c5bb4af297174c8a445413ba0157062"
     }
   ],
+  "modelSpec": "assets/models/convex-lens/convex-lens-bench.source.json",
   "pedagogicalQuestions": [
     "物距 u 从大于 2f 逐渐减小到小于 f 时，像的大小、倒正、虚实及像距 v 如何分段变化？",
     "用黑卡纸遮住凸透镜上半部分时，光屏上的像为何依然完整？在理想对称孔径与均匀照明下，总通量约如何变化？",

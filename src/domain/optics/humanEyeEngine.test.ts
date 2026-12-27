@@ -338,8 +338,20 @@ describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix
     });
     expect(shifted.retinalBlurRadiusCm).toBeCloseTo(base.retinalBlurRadiusCm, 10);
 
-    // 3. Mode C cat's-eye field stop shrinks to 0 as eye approaches real image S'
-    expect(atRealWithMyopia.visiblePrimaryImageHalfHeightCm).toBeCloseTo(0, 8);
+    // 3. Mode C cat's-eye field stop shrinks to 0 as bare eye approaches real image S',
+    //    while wearing glasses shifts the blind plane via ABCD refraction.
+    const atRealBare = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 15,
+      eyeXCm: 30,
+      mainLensRadiusCm: 4,
+    });
+    expect(atRealBare.visiblePrimaryImageHalfHeightCm).toBeCloseTo(0, 8);
+    expect(atRealWithMyopia.visiblePrimaryImageHalfHeightCm!).toBeCloseTo(
+      (Math.abs(0 - -EYE_GLASSES_TO_H_CM * EYE_GLASSES_TO_H_CM * (-1 / 16.7)) * 4) /
+        Math.abs(30 - (30 - EYE_GLASSES_TO_H_CM) * EYE_GLASSES_TO_H_CM * (-1 / 16.7)),
+      6,
+    );
     const far = evaluateEyeViewingConvexLens({
       lensFocalLengthCm: 10,
       objectDistanceCm: 20,
@@ -450,13 +462,28 @@ describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix
     expect(divergingParallel.isImageUnresolvable).toBe(true);
     expect(divergingParallel.perceivedOrientation).toBe('none');
 
-    const blurredBeyondNear = evaluateEyeViewingConvexLens({
+    // Strong concave lens (f_g = -0.5 cm) pulls S' at d1 = 14.37 cm to a virtual intermediate image
+    // at u_eff ≈ 2.11 cm in front of H (strictly inside the 10 cm near point) -> inside-near-point-blur & unresolvable
+    const blurredStrongConcave = evaluateEyeViewingConvexLens({
       lensFocalLengthCm: 10,
       objectDistanceCm: 20,
       eyeXCm: 36,
       glassesFocalLengthCm: -0.5,
       autoAccommodate: false,
       manualEyeFocalLengthCm: EYE_F_MAX_CM,
+    });
+    expect(blurredStrongConcave.effectiveUEyeCm).toBeCloseTo(2.113, 2);
+    expect(blurredStrongConcave.zone).toBe('inside-near-point-blur');
+    expect(blurredStrongConcave.isImageUnresolvable).toBe(true);
+
+    // Genuine beyond-near-point unresolvable blur (u_e = u_eff = 16 cm >= 10 cm, severe axial elongation)
+    const blurredBeyondNear = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 36,
+      axialElongationCm: 1.5,
+      autoAccommodate: false,
+      manualEyeFocalLengthCm: EYE_F_MIN_CM,
     });
     expect(blurredBeyondNear.zone).toBe('beyond-near-point-inverted');
     expect(blurredBeyondNear.isImageUnresolvable).toBe(true);
@@ -632,5 +659,149 @@ describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix
         }
       }
     }
+  });
+
+  it('EYE-16: exact glasses effective object distance u_eff = M01/(1 - d1*Pg), parallel-ray glasses stop (2.5 cm), and ABCD glasses FOV', () => {
+    // 1. Eye left of real image with strong concave lens (1 - d1*Pg < 0 -> real object inside near point)
+    const strongConcave3 = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 10,
+      glassesFocalLengthCm: -3,
+    });
+    expect(strongConcave3.effectiveUEyeCm).toBeCloseTo(5.673, 2);
+    expect(strongConcave3.zone).toBe('inside-near-point-blur');
+
+    const strongConcave2 = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 10,
+      glassesFocalLengthCm: -2,
+    });
+    expect(strongConcave2.effectiveUEyeCm).toBeCloseTo(4.045, 2);
+    expect(strongConcave2.zone).toBe('inside-near-point-blur');
+
+    // 2. Eye behind real image with strong convex lens (1 - d1*Pg < 0 -> virtual object behind eye)
+    const strongConvex36 = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 36,
+      glassesFocalLengthCm: 10,
+    });
+    expect(strongConvex36.effectiveUEyeCm).toBeCloseTo(-31.25, 2);
+    expect(strongConvex36.zone).toBe('virtual-object-in-front-of-retina');
+    expect(strongConvex36.diagnosisText).toContain('眼在实像后方');
+
+    const strongConvex35 = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 35,
+      glassesFocalLengthCm: 10,
+    });
+    expect(strongConvex35.effectiveUEyeCm).toBeCloseTo(-38.04, 2);
+    expect(strongConvex35.zone).toBe('virtual-object-in-front-of-retina');
+
+    // 3. Eye inside near point wearing reading glasses (+10 cm) -> u_eff = 11.63 cm >= 10 cm
+    const readingGlasses = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 26.63,
+      glassesFocalLengthCm: 10,
+    });
+    expect(readingGlasses.effectiveUEyeCm).toBeCloseTo(11.63, 2);
+    expect(readingGlasses.zone).toBe('beyond-near-point-inverted');
+
+    // 4. Exact collimation boundary (d1 = f_g = 10 cm -> 1 - d1*Pg = 0 -> u_eff = +Infinity, zero NaN)
+    const collimatedExit = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 31.63,
+      glassesFocalLengthCm: 10,
+    });
+    expect(collimatedExit.effectiveUEyeCm).toBe(Number.POSITIVE_INFINITY);
+    expect(collimatedExit.zone).toBe('beyond-near-point-inverted');
+    expect(collimatedExit.perceivedSharpnessPct).toBe(100);
+    expect(collimatedExit.diagnosisText).toContain('平行光入眼');
+
+    // 5. Parallel ray entering glasses (u = f) respects glassesApertureR = 2.5 cm even when mainLensRadiusCm = 4 cm
+    const parallelAtPole = evaluateHumanEyeABCD({
+      objectCoordXCm: Number.NEGATIVE_INFINITY,
+      eyePrincipalPlaneXCm: 20,
+      eyeFocalLengthCm: EYE_F_MAX_CM,
+      glassesFocalLengthCm: EYE_GLASSES_TO_H_CM, // focuses collimated beam right onto H (M_gToH[0][0] = 0)
+      glassesToHCm: EYE_GLASSES_TO_H_CM,
+      mainLensRadiusCm: 4.0,
+    });
+    const parallelNoMain = evaluateHumanEyeABCD({
+      objectCoordXCm: Number.NEGATIVE_INFINITY,
+      eyePrincipalPlaneXCm: 20,
+      eyeFocalLengthCm: EYE_F_MAX_CM,
+      glassesFocalLengthCm: EYE_GLASSES_TO_H_CM,
+      glassesToHCm: EYE_GLASSES_TO_H_CM,
+    });
+    // Both must be bounded by glassesApertureR = 2.5 cm (not 4.0 cm)
+    expect(parallelAtPole.retinalBlurRadiusCm).toBeCloseTo(parallelNoMain.retinalBlurRadiusCm, 10);
+    const expectedRetinaBlur = Math.abs(parallelAtPole.systemMatrix[0][0]) * 2.5;
+    expect(parallelAtPole.retinalBlurRadiusCm).toBeCloseTo(expectedRetinaBlur, 10);
+
+    // 6. Glasses rim (2.5 cm) caps visiblePrimaryImageHalfHeightCm when tighter than main-lens stop
+    const glassesFovLimited = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 40,
+      mainLensRadiusCm: 4.0,
+      glassesFocalLengthCm: 10,
+      glassesXCm: 10, // d_gH = 30 cm -> glasses rim angular stop 2.5/30 = 0.0833 rad
+    });
+    const d1 = 10 - 20;
+    const m01 = (40 - 20) - d1 * 30 * 0.1;
+    const thetaMain = 4.0 / Math.abs(40 - 10 * 30 * 0.1);
+    const thetaGlasses = 2.5 / 30;
+    expect(thetaGlasses).toBeLessThan(thetaMain);
+    expect(glassesFovLimited.visiblePrimaryImageHalfHeightCm!).toBeCloseTo(Math.abs(m01) * thetaGlasses, 6);
+
+    // 7. Regression: exactCorrectionGlassesFocalCm always reflects relaxed-eye prescription,
+    //    unpolluted by whatever wrong glasses the user is currently wearing.
+    const bare = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 35,
+      glassesFocalLengthCm: null,
+    });
+    const wrongGlasses = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 35,
+      glassesFocalLengthCm: -8,
+    });
+    expect(wrongGlasses.exactCorrectionGlassesFocalCm).toBeCloseTo(
+      bare.exactCorrectionGlassesFocalCm!,
+      6,
+    );
+
+    // 8. Regression: collimated u = f beam focused onto eye principal plane H reports blind zone, not divergence
+    const parallelFocusedOnH = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 10,
+      eyeXCm: 20,
+      glassesFocalLengthCm: EYE_GLASSES_TO_H_CM,
+    });
+    expect(parallelFocusedOnH.zone).toBe('at-real-image-blind');
+    expect(parallelFocusedOnH.isImageUnresolvable).toBe(true);
+    expect(parallelFocusedOnH.diagnosisText).toContain('落眼主面');
+
+    // 9. Regression: standalone eye at Pole-3 (u_e = 0, no mainLensRadiusCm) preserves translation invariance
+    const standaloneAt20 = evaluateHumanEyeABCD({
+      objectCoordXCm: 20,
+      eyePrincipalPlaneXCm: 20,
+      eyeFocalLengthCm: EYE_F_MAX_CM,
+    });
+    const standaloneAt500 = evaluateHumanEyeABCD({
+      objectCoordXCm: 500,
+      eyePrincipalPlaneXCm: 500,
+      eyeFocalLengthCm: EYE_F_MAX_CM,
+    });
+    expect(Number.isFinite(standaloneAt20.retinalBlurRadiusCm)).toBe(true);
+    expect(standaloneAt20.retinalBlurRadiusCm).toBeCloseTo(standaloneAt500.retinalBlurRadiusCm, 10);
   });
 });

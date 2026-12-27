@@ -76,6 +76,8 @@ export function SolenoidAmpereLesson() {
   // Manual teacher-controlled winding progress (NEVER auto-plays on load)
   const [windingProgressA, setWindingProgressA] = useState(0);
   const [windingProgressB, setWindingProgressB] = useState(0);
+  const progressARef = useRef(0);
+  const progressBRef = useRef(0);
   const [windingPlaying, setWindingPlaying] = useState<'none' | 'A' | 'B' | 'both'>('none');
 
   // Independent layer toggles (clean initial state: only +/- terminals & lead in/out arrows, zero auto-play)
@@ -84,7 +86,9 @@ export function SolenoidAmpereLesson() {
   const [handGrip, setHandGrip] = useState<HandGripMode>(() =>
     readUrlEnum(urlParams, 'grip', GRIP_MODES, 'default'),
   );
-  const [showCurrentArrows, setShowCurrentArrows] = useState(() => readUrlBoolean(urlParams, 'current', false));
+  const [showCurrentArrows, setShowCurrentArrows] = useState(
+    () => readUrlBoolean(urlParams, 'current', false) || readUrlBoolean(urlParams, 'play', false),
+  );
   const [wireTranslucent, setWireTranslucent] = useState(() => readUrlBoolean(urlParams, 'wireXray', false));
   const [currentSpeed, setCurrentSpeed] = useState<0.25 | 0.5 | 1 | 1.5 | 2 | 3>(0.5);
   const [currentReplaySeq, setCurrentReplaySeq] = useState(0);
@@ -121,20 +125,20 @@ export function SolenoidAmpereLesson() {
       let finishedA = windingPlaying === 'B';
       let finishedB = windingPlaying === 'A';
       if (windingPlaying === 'A' || windingPlaying === 'both') {
-        setWindingProgressA((prev) => {
-          const speed = prev < 0.18 ? 0.085 : 0.18;
-          const next = Math.min(1, prev + dt * speed);
-          if (next >= 1) finishedA = true;
-          return next;
-        });
+        const prev = progressARef.current;
+        const speed = prev < 0.18 ? 0.085 : 0.18;
+        const next = Math.min(1, prev + dt * speed);
+        progressARef.current = next;
+        setWindingProgressA(next);
+        if (next >= 1) finishedA = true;
       }
       if (windingPlaying === 'B' || windingPlaying === 'both') {
-        setWindingProgressB((prev) => {
-          const speed = prev < 0.18 ? 0.085 : 0.18;
-          const next = Math.min(1, prev + dt * speed);
-          if (next >= 1) finishedB = true;
-          return next;
-        });
+        const prev = progressBRef.current;
+        const speed = prev < 0.18 ? 0.085 : 0.18;
+        const next = Math.min(1, prev + dt * speed);
+        progressBRef.current = next;
+        setWindingProgressB(next);
+        if (next >= 1) finishedB = true;
       }
 
       if (finishedA && finishedB) {
@@ -152,12 +156,16 @@ export function SolenoidAmpereLesson() {
       setWindingPlaying('none');
       return;
     }
-    if (target === 'A' && windingProgressA >= 0.999) {
+    if (target === 'A' && progressARef.current >= 0.999) {
+      progressARef.current = 0;
       setWindingProgressA(0);
-    } else if (target === 'B' && windingProgressB >= 0.999) {
+    } else if (target === 'B' && progressBRef.current >= 0.999) {
+      progressBRef.current = 0;
       setWindingProgressB(0);
     } else if (target === 'both') {
-      if (windingProgressA >= 0.999 || windingProgressB >= 0.999) {
+      if (progressARef.current >= 0.999 || progressBRef.current >= 0.999) {
+        progressARef.current = 0;
+        progressBRef.current = 0;
         setWindingProgressA(0);
         setWindingProgressB(0);
       }
@@ -168,7 +176,12 @@ export function SolenoidAmpereLesson() {
   const resetView = () => {
     issueCameraCommand('reset');
     setWindingPlaying('none');
-    if (stage !== 'winding') {
+    if (stage === 'winding') {
+      progressARef.current = 0;
+      progressBRef.current = 0;
+      setWindingProgressA(0);
+      setWindingProgressB(0);
+    } else {
       setPlayingFlow(false);
       setShowCurrentArrows(false);
       setWireTranslucent(false);
@@ -205,7 +218,7 @@ export function SolenoidAmpereLesson() {
   const toggleCurrentArrows = () => {
     setShowCurrentArrows((prev) => {
       const next = !prev;
-      if (!next && !showFieldLines) {
+      if (!next) {
         setPlayingFlow(false);
       }
       return next;
@@ -224,7 +237,7 @@ export function SolenoidAmpereLesson() {
   };
 
   useLessonShortcuts({
-    disabled: showNotes,
+    disabled: showNotes || stage === 'winding',
     onTogglePlay: togglePlayFlow,
   });
 
@@ -271,7 +284,7 @@ export function SolenoidAmpereLesson() {
       if (typeof patch.showPoles === 'boolean') setShowPoles(patch.showPoles);
     },
     reset: resetView,
-    togglePlay: () => setPlayingFlow((v) => !v),
+    togglePlay: togglePlayFlow,
     stepClock: () => {},
     setNormalizedProgress: () => {},
     getReadyStatus: () => ({ ...renderStatus, detail: `solenoid-ampere-3d-${stage}-case${caseId}` }),
@@ -568,9 +581,13 @@ export function SolenoidAmpereLesson() {
             }}
           >
             {/* Single-row fixed-slot 4 functional groups */}
-            <div
-              aria-disabled={stage === 'winding'}
+            <fieldset
+              disabled={stage === 'winding'}
               style={{
+                border: 0,
+                margin: 0,
+                padding: 0,
+                minWidth: 0,
                 display: 'flex',
                 flexWrap: 'nowrap',
                 alignItems: 'center',
@@ -781,7 +798,7 @@ export function SolenoidAmpereLesson() {
                   {CORE_LABELS[coreMode]}
                 </button>
               </div>
-            </div>
+            </fieldset>
           </div>
         </LessonControlBar>
       </section>

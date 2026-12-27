@@ -333,6 +333,7 @@ ${catalogJsonLd}
           favBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             if (favs.has(item.id)) favs.delete(item.id); else favs.add(item.id);
+            if (activeTopic === 'fav' && favs.size === 0) activeTopic = 'all';
             saveFavs();
             renderTopics();
             renderGrid();
