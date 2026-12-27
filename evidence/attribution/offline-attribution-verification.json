@@ -1,17 +1,17 @@
 {
   "schemaVersion": "2.0",
-  "generatedAt": "2026-12-27T09:25:49.341Z",
+  "generatedAt": "2026-12-27T09:38:36.084Z",
   "buildManifest": {
     "path": "deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json",
-    "sha256": "121bd10c225d365b8d8c28a27bb565abdebc0a0bfba6d7c9ace515db7048d74b",
-    "builtAt": "2026-12-27T09:20:53.474Z",
+    "sha256": "cdf6bcdee7bbeb365a28b2dded9bdd20b626c85c876b8f14c1c74f216f23ffc8",
+    "builtAt": "2026-12-27T09:37:40.116Z",
     "gitCommit": null,
     "gitDirty": true
   },
   "artifacts": {
     "catalog": {
       "path": "deliverables/PhysicsVizLab合集/index.html",
-      "sha256": "e0bbf3928b227740be08ae9dc2e4f1343a647ba3a5352582eb1d186dbadb4a3f"
+      "sha256": "fc7f825deccf8e9480b45dbcec1646e6dbdea2d4b35589061282e2c89b7b0ce7"
     },
     "rheostat": {
       "path": "deliverables/PhysicsVizLab合集/电学/滑动变阻器（王耀强）.html",
@@ -31,7 +31,7 @@
     },
     "convex-lens": {
       "path": "deliverables/PhysicsVizLab合集/光学/凸透镜成像（王耀强）.html",
-      "sha256": "e7c47866791b08e4447b04e012c3e29f8f3143613db4e9c32cc578fcabcbb596"
+      "sha256": "6ed78bd930fb5690d637f05611735c8601793849013a898a88dd74e6722f4a62"
     },
     "solenoid-ampere": {
       "path": "deliverables/PhysicsVizLab合集/电学/通电螺线管与安培定则（王耀强）.html",
@@ -53,10 +53,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 921099,
+        "bytes": 921092,
         "width": 1920,
         "height": 1080,
-        "sha256": "3c4ff797489f2ad6eae451addb480ca1181fecc75a0d6ce5621a46c66ac315c7"
+        "sha256": "e57a3c58673e0a09718b53207669b04eb034e8269c913a0a301397c153620505"
       },
       "status": "VERIFIED"
     },
@@ -74,10 +74,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 992356,
+        "bytes": 1000566,
         "width": 1920,
         "height": 1080,
-        "sha256": "23f8f9e5858791e1d64236cfe69f9dc77d2f10a8778a5a2118904d6804e1ff5a"
+        "sha256": "47059f969c8789f5d5af6b6f5dd9e2eea5a14696132ed0ecffe7166ac9dae21b"
       },
       "status": "VERIFIED"
     },
@@ -137,10 +137,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 461538,
+        "bytes": 462883,
         "width": 1920,
         "height": 1080,
-        "sha256": "ab480dfa6f68ed212b0525c17e946e89499f261435f65894c2eb977c759a79ff"
+        "sha256": "4e1436e2cc08754c4e758fbce431517d633c4dc0e8b2e87d11760aab505bf3ed"
       },
       "status": "VERIFIED"
     },
@@ -172,10 +172,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 465989,
+        "bytes": 465997,
         "width": 1280,
         "height": 720,
-        "sha256": "42de1b262bbb320f3310279300d92dc6527c26c49fff6bdc2c9398f276308c47"
+        "sha256": "dbbadfcd4f386346d06f7262290854fd3d024fa545a5e9c9bc764f4a5dad590d"
       },
       "status": "VERIFIED"
     }

@@ -171,18 +171,31 @@ export function createBenchRaysController(
     raysGroup.visible = visible;
     if (!visible) return;
 
+    const STAGGER_T_IN: Record<'parallel' | 'center' | 'focal', number> = {
+      parallel: 0.36,
+      center: 0.50,
+      focal: 0.64,
+    };
+    const STAGGER_T_OUT: Record<'parallel' | 'center' | 'focal', number> = {
+      parallel: 0.34,
+      center: 0.48,
+      focal: 0.62,
+    };
+
     for (const ray of rays) {
       const hex = RAY_COLORS[ray.kind];
+      const tIn = STAGGER_T_IN[ray.kind];
+      const tOut = STAGGER_T_OUT[ray.kind];
       const p0 = new Vector3(ray.incident[0].x, ray.incident[0].y, ray.incident[0].z);
       const pHit = new Vector3(ray.incident[1].x, ray.incident[1].y, ray.incident[1].z);
 
       if (ray.refracted === null) {
         // An occluder absorbed this ray at or before the lens plane: only the incident segment exists.
-        addRayTube(p0, pHit, hex, 0.135);
+        addRayTube(p0, pHit, hex, 0.11);
         if (reverseRays) {
-          raysBatch.addArrowCone(pHit, p0, hex, { t: 0.48, radius: 0.36, length: 0.96 });
+          raysBatch.addArrowCone(pHit, p0, hex, { t: 1 - tIn, radius: 0.40, length: 1.12 });
         } else {
-          raysBatch.addArrowCone(p0, pHit, hex, { t: 0.52, radius: 0.34, length: 0.92 });
+          raysBatch.addArrowCone(p0, pHit, hex, { t: tIn, radius: 0.40, length: 1.12 });
         }
         continue;
       }
@@ -199,14 +212,14 @@ export function createBenchRaysController(
       }
       pEnd = clipEndAboveBench(pHit, pEnd);
 
-      addRayTube(p0, pHit, hex, 0.135);
-      addRayTube(pHit, pEnd, hex, 0.135);
+      addRayTube(p0, pHit, hex, 0.11);
+      addRayTube(pHit, pEnd, hex, 0.11);
       if (reverseRays) {
-        raysBatch.addArrowCone(pEnd, pHit, hex, { t: 0.52, radius: 0.38, length: 1.0 });
-        raysBatch.addArrowCone(pHit, p0, hex, { t: 0.48, radius: 0.38, length: 1.0 });
+        raysBatch.addArrowCone(pEnd, pHit, hex, { t: 1 - tOut, radius: 0.40, length: 1.12 });
+        raysBatch.addArrowCone(pHit, p0, hex, { t: 1 - tIn, radius: 0.40, length: 1.12 });
       } else {
-        raysBatch.addArrowCone(p0, pHit, hex, { t: 0.52, radius: 0.34, length: 0.92 });
-        raysBatch.addArrowCone(pHit, pEnd, hex, { t: 0.48, radius: 0.34, length: 0.92 });
+        raysBatch.addArrowCone(p0, pHit, hex, { t: tIn, radius: 0.40, length: 1.12 });
+        raysBatch.addArrowCone(pHit, pEnd, hex, { t: tOut, radius: 0.40, length: 1.12 });
       }
 
       if (ray.virtualExtension) {
