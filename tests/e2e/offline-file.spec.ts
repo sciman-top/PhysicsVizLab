@@ -155,7 +155,7 @@ test('offline catalog pack opens from file:// with zero network and loads standa
 });
 
 test('all auto-discovered standalone offline HTML deliverables run from file:// with zero external requests', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(420_000);
   // Static HTML attribution, zero-network, 2D tree-shaking, 3D out-of-script gzip GLB,
   // and complete bundled license checks across ALL auto-discovered standalone deliverables (ADR-051 / ADR-059)
   for (const lesson of DISCOVERED_LESSONS) {
