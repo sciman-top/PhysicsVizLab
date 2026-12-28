@@ -19,6 +19,8 @@ const port = Number(process.env.E2E_PORT ?? 4173);
 const isCI = Boolean(process.env.CI);
 const timeout = Number(process.env.E2E_TIMEOUT ?? 60_000);
 
+const skipDistBuild = Boolean(process.env.PVL_SKIP_DIST_BUILD);
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -30,8 +32,10 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'off', screenshot: 'only-on-failure' },
   webServer: {
     // npm run 保证任何 Node 环境（pnpm/npm/corepack）都可执行；scripts 与 pnpm 完全同源。
-// 端口显式传入，防止与同机其它 preview 会话抢端口。
-    command: `npm run build && npm run preview -- --port ${port}`,
+    // 端口显式传入，防止与同机其它 preview 会话抢端口；CI 已预构建时跳过重复 build。
+    command: skipDistBuild
+      ? `npm run preview -- --port ${port}`
+      : `npm run build && npm run preview -- --port ${port}`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
     timeout: 240_000,

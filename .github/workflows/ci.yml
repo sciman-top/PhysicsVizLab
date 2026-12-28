@@ -86,10 +86,52 @@ jobs:
       - name: Validate Blender laboratory asset library & PBR materials
         run: pnpm validate:lab-library
 
-  build-offline-e2e:
-    name: Web/PWA Build, Offline Collection, Attribution & Browser E2E
+  offline-attribution:
+    name: Offline Collection & 1080p Attribution Verification
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build unified offline collection & catalog pack
+        run: pnpm build:deliverables
+
+      - name: Cache Playwright Chromium browser
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install chromium --with-deps
+
+      - name: Install Playwright Chromium OS deps on cache hit
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      - name: Verify offline attribution & 1080p clean renders
+        run: pnpm verify:attribution
+
+  build-offline-e2e:
+    name: Browser & file:// E2E (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/3', '2/3', '3/3']
     steps:
       - uses: actions/checkout@v4
 
@@ -124,14 +166,12 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
 
-      - name: Verify offline attribution & 1080p clean renders
-        run: pnpm verify:attribution
-
       # E2E_TIMEOUT: this runner renders WebGL in software and is ~3x slower
-      # than a developer machine; the two offline-file tests timed out at the
-      # 60 s local budget from e38639c (2026-12-25) onwards.
+      # than a developer machine; shard across 3 runners with workers=1 to eliminate
+      # intra-runner CPU contention and skip redundant webServer rebuilds.
       - name: Run Playwright browser & file:// offline E2E suite
         env:
           PVL_SKIP_OFFLINE_BUILD: '1'
+          PVL_SKIP_DIST_BUILD: '1'
           E2E_TIMEOUT: '180000'
-        run: pnpm test:e2e
+        run: pnpm test:e2e -- --shard=${{ matrix.shard }}
