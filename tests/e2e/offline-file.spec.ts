@@ -154,8 +154,7 @@ test('offline catalog pack opens from file:// with zero network and loads standa
   g.assertClean();
 });
 
-test('all auto-discovered standalone offline HTML deliverables run from file:// with zero external requests', async ({ page }) => {
-  test.setTimeout(420_000);
+test('all auto-discovered standalone offline HTML deliverables satisfy static attribution and asset bundling', () => {
   // Static HTML attribution, zero-network, 2D tree-shaking, 3D out-of-script gzip GLB,
   // and complete bundled license checks across ALL auto-discovered standalone deliverables (ADR-051 / ADR-059)
   for (const lesson of DISCOVERED_LESSONS) {
@@ -184,7 +183,10 @@ test('all auto-discovered standalone offline HTML deliverables run from file:// 
   // Pre-baked 2D laser-etched PNG stamp is inlined as Base64 pixels
   expect(readFileSync(ARTIFACT_JOULE, 'utf8')).toContain('data:image/png;base64,');
   expect(readFileSync(ARTIFACT_RHEOSTAT, 'utf8')).toContain('data:image/png;base64,');
+});
 
+test('standalone offline rheostat runs from file:// with zero external requests', async ({ page }) => {
+  test.setTimeout(120_000);
   // Standalone V3 Rheostat (in-repo same-source build, ADR-042 / T12)
   {
     const g = await offlineGuard(page);
@@ -235,7 +237,10 @@ test('all auto-discovered standalone offline HTML deliverables run from file:// 
 
     g.assertClean();
   }
+});
 
+test('standalone offline joule runs from file:// with zero external requests', async ({ page }) => {
+  test.setTimeout(90_000);
   // Standalone Joule
   {
     const g = await offlineGuard(page);
@@ -299,7 +304,10 @@ test('all auto-discovered standalone offline HTML deliverables run from file:// 
 
     g.assertClean();
   }
+});
 
+test('standalone offline dc-motor runs from file:// with zero external requests', async ({ page }) => {
+  test.setTimeout(120_000);
   // Standalone DC Motor
   {
     const g = await offlineGuard(page);
@@ -389,7 +397,10 @@ test('all auto-discovered standalone offline HTML deliverables run from file:// 
 
     g.assertClean();
   }
+});
 
+test('standalone offline convex-lens runs from file:// with zero external requests', async ({ page }) => {
+  test.setTimeout(240_000);
   // 4. Standalone Convex Lens (3D WebGL2 optical bench + 5 tabs + split view + robust input + offline Nezha GLB)
   expect(existsSync(ARTIFACT_CONVEX_LENS)).toBe(true);
   {
