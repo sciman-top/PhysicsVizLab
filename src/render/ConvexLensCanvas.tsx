@@ -177,8 +177,6 @@ export interface ConvexLensCanvasProps {
   rayDisplayLevel: RayDisplayLevel;
   candleBaseYCm: number;
   waxHeightCm: number;
-  candleProbeEnabled?: boolean;
-  candleProbeFrac?: number;
   lensOffsetYCm: number;
   screenOffsetYCm: number;
   reversibilityGhostXCm: number | null;
@@ -745,8 +743,8 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
       rig.lensAssembly.groundEdgeMesh.position.y = p.lensOffsetYCm;
       rig.lensAssembly.precisionMountGroup.position.y = p.lensOffsetYCm;
       rig.lensAssembly.rimMesh.position.y = p.lensOffsetYCm;
-      rig.lensAssembly.bossMesh.position.y = -(DEFAULT_LENS_RADIUS_CM + 0.55) + p.lensOffsetYCm;
-      const lensStemTopY = -(DEFAULT_LENS_RADIUS_CM + 0.55) + p.lensOffsetYCm - 0.35;
+      rig.lensAssembly.bossMesh.position.y = -4.55 + p.lensOffsetYCm;
+      const lensStemTopY = -4.55 + p.lensOffsetYCm - 0.35;
       const lensStemLen = Math.max(0.4, lensStemTopY - stemBaseY);
       rig.lensAssembly.stemMesh.scale.set(1, lensStemLen, 1);
       rig.lensAssembly.stemMesh.position.y = stemBaseY + lensStemLen * 0.5;
@@ -796,17 +794,8 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
 
       if (isModeB) {
         rig.occluderAssembly.group.visible = false;
-        rig.occluderAssembly.oneShapeLabel.visible = false;
         rig.reversibilityGhostGroup.visible = false;
         rig.blindZoneGroup.visible = false;
-        rig.updateCandleProbeMarkers({
-          visible: false,
-          objectXCm: 0,
-          flameBottomYCm: 0,
-          flameTopYCm: 0,
-          probeYCm: 0,
-          imagePoint: null,
-        });
         return;
       }
 
@@ -894,21 +883,9 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
           : p.occluderMode === 1
             ? Math.max(-p.objectDistanceCm + 1.5, Math.min(0, p.occluderXCm))
             : p.occluderXCm;
-      // "等效发光点" only applies when wide backlight illuminates the left-side "1" occluder
-      rig.occluderAssembly.oneShapeLabel.visible =
-        p.occluderMode === 2 &&
-        !p.collimatedParallel &&
-        p.sourceKind === 'uniform-disk' &&
-        clampedOccX < -0.5 &&
-        clampedOccX > -p.objectDistanceCm + 0.5;
       rig.occluderAssembly.group.position.x = p.lensXCm + xSign * clampedOccX;
       rig.occluderAssembly.group.scale.x = xSign;
       rig.occluderAssembly.oneShapeGroup.scale.z = xSign;
-      rig.occluderAssembly.oneShapeLabel.position.set(
-        p.lensXCm + xSign * (clampedOccX + 3.6),
-        5.2 + p.occluderOffsetYCm,
-        0,
-      );
       rig.occluderAssembly.halfCardGroup.position.y = p.lensOffsetYCm + p.occluderOffsetYCm;
       rig.occluderAssembly.oneShapeGroup.position.y = p.occluderOffsetYCm;
       if (p.occluderMode === 2) {
@@ -1152,34 +1129,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
         sol.imageType === 'real' &&
         sol.imageDistanceCm !== null &&
         Math.abs(p.screenDistanceCm - sol.imageDistanceCm) <= 0.15;
-      const useOccluderEdgeMode = isLeftOneOccluder && p.sourceKind === 'uniform-disk';
-      const isCandleProbeActive =
-        Boolean(p.candleProbeEnabled) &&
-        p.labMode === 'mode-a' &&
-        p.sourceKind === 'candle' &&
-        !p.collimatedParallel &&
-        !useOccluderEdgeMode;
-      const clampedProbeFrac = Math.max(0, Math.min(1, p.candleProbeFrac ?? 0.5));
-      const probeOriginY = candleEval.flameBottomYCm + clampedProbeFrac * CANDLE_FLAME_HEIGHT_CM;
-      const activeRayOriginY = isCandleProbeActive ? probeOriginY : tipY;
-      rig.updateCandleProbeMarkers({
-        visible: isCandleProbeActive,
-        objectXCm: p.lensXCm - xSign * p.objectDistanceCm,
-        flameBottomYCm: candleEval.flameBottomYCm,
-        flameTopYCm: candleEval.flameTopYCm,
-        probeYCm: probeOriginY,
-        imagePoint:
-          isCandleProbeActive &&
-          sol.imageDistanceCm !== null &&
-          sol.signedMagnification !== null &&
-          Math.abs(sol.imageDistanceCm) <= SPATIAL_IMAGE_MAX_DIST_CM
-            ? {
-                x: p.lensXCm + xSign * sol.imageDistanceCm,
-                y: p.lensOffsetYCm + sol.signedMagnification * (probeOriginY - p.lensOffsetYCm),
-                isVirtual: sol.imageType === 'virtual',
-              }
-            : null,
-      });
+      const useOccluderEdgeMode = isLeftOneOccluder && !(isOneShapeNonBacklight && isFocusedRealImage);
       const showCone = (p.rayDisplayLevel === 3 || p.rayDisplayLevel === 4) && !isOneShapeNonBacklight;
       const effectiveScreenX = p.screenRemoved ? BENCH_MAX_X_CM : p.screenDistanceCm;
       if (p.collimatedParallel) {
@@ -1224,13 +1174,13 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
           srcMinYCm: srcMinY,
           srcMaxYCm: srcMaxY,
           occluderXCm: clampedOccX,
-          edgeYCm: p.occluderOffsetYCm + ONE_OCCLUDER_SPEC.stemTopYCm,
+          edgeYCm: p.occluderOffsetYCm + 2.02,
           lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
           lensOffsetYCm: p.lensOffsetYCm,
           focalLengthCm: p.focalLengthCm,
           screenXCm: effectiveScreenX,
           maxRays: p.rayDisplayLevel === 1 ? 2 : 3,
-          visible: showRays,
+          visible: showRays || p.rayDisplayLevel === 3,
         });
         rig.updateLightCone(
           p.objectDistanceCm,
@@ -1245,27 +1195,22 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
           p.occluderOffsetYCm,
           p.sourceKind === 'uniform-disk' ? p.sourceDiameterCm * 0.5 : 0,
         );
-      } else if (
-        (p.sourceKind === 'point-bulb' && Math.abs(p.sourceOffsetYCm - p.lensOffsetYCm) <= 0.05) ||
-        (isCandleProbeActive && Math.abs(activeRayOriginY - p.lensOffsetYCm) <= 0.08)
-      ) {
-        // On-axis point light source (or candle vertical-centerline probe passing through optical axis):
-        // multi-ray fan + volumetric light cone showing exact convergence/parallel/divergence through the lens.
-        const onAxisOriginY = isCandleProbeActive ? activeRayOriginY : p.sourceOffsetYCm;
-        const fanRayCount: 3 | 5 = isCandleProbeActive && p.rayDisplayLevel === 1 ? 3 : 5;
+      } else if (p.sourceKind === 'point-bulb' && Math.abs(p.sourceOffsetYCm - p.lensOffsetYCm) <= 0.05) {
+        // Point light source on principal axis: 5-ray fan + volumetric light cone
+        // showing converging (u > f), parallel (u = f), and diverging-but-bent-inward (u < f) emergence.
         const fanRays = computePointSourceFanRays3D(
           p.focalLengthCm,
           p.objectDistanceCm,
-          onAxisOriginY,
+          p.sourceOffsetYCm,
           p.lensOffsetYCm,
           DEFAULT_LENS_RADIUS_CM,
           BENCH_MAX_X_CM - p.lensXCm,
-          fanRayCount,
+          5,
         );
         rig.updatePointSourceRays({
           rays: fanRays,
           objectDistanceCm: p.objectDistanceCm,
-          sourceYCm: onAxisOriginY,
+          sourceYCm: p.sourceOffsetYCm,
           focalLengthCm: p.focalLengthCm,
           lensOffsetYCm: p.lensOffsetYCm,
           screenXCm: effectiveScreenX,
@@ -1279,7 +1224,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
         });
         rig.updateLightCone(
           p.objectDistanceCm,
-          onAxisOriginY,
+          p.sourceOffsetYCm,
           DEFAULT_LENS_RADIUS_CM,
           p.lensOffsetYCm,
           p.focalLengthCm,
@@ -1342,16 +1287,16 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
           return clipPrincipalRaysAtOccluder(visibleRays, occState);
         };
 
-        let chosenRays = buildClipped(activeRayOriginY);
+        let chosenRays = buildClipped(tipY);
         // When focused on real image behind a "1" occluder, rays pass through the circular hole off-axis
         // (left/right of the thin "1" stem at z=0), so test penetration against the hole aperture [-R, +R]
-        // while keeping the ray origin fixed at activeRayOriginY and preserving
-        // incident segments for rays blocked by the plate even when activeRayOriginY exceeds lens radius.
+        // while keeping the ray origin fixed at tipY (no sudden jump down to mid-flame) and preserving
+        // incident segments for rays blocked by the plate even when tipY exceeds lens radius.
         if (isLeftOneOccluder && isOneShapeNonBacklight && isFocusedRealImage) {
           const allRays = computeThreePrincipalRays3D(
             p.focalLengthCm,
             p.objectDistanceCm,
-            activeRayOriginY,
+            tipY,
             p.lensOffsetYCm,
             BENCH_MIN_X_CM - p.lensXCm,
             BENCH_MAX_X_CM - p.lensXCm,
@@ -1394,7 +1339,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
         );
         rig.updateLightCone(
           p.objectDistanceCm,
-          activeRayOriginY,
+          tipY,
           DEFAULT_LENS_RADIUS_CM,
           p.lensOffsetYCm,
           p.focalLengthCm,
@@ -2266,32 +2211,6 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
           beacon.quaternion.copy(camera.quaternion);
         }
       }
-      // Update F / 2F optical-axis beacons BEFORE Pass 1:
-      // Mode B (3D conjugate image) keeps them in the overlay pass so 3D objects never occlude F / 2F;
-      // all other modes place them in the bottom scene layer (depthTest=true, negative renderOrder) so they
-      // never cover objects, the lens, or real/virtual images.
-      if (isModeA || p.labMode === 'mode-b') {
-        const isModeBOverlay = p.labMode === 'mode-b';
-        const showAxisBeacons = liveRail.focalLengthCm > 2.2;
-        const sourceAbsX = liveRail.lensXCm - xSign * liveRail.objectDistanceCm;
-        const screenAbsX = liveRail.lensXCm + xSign * liveRail.screenDistanceCm;
-        rig.setFocalBeaconsOverlayMode(isModeBOverlay);
-        for (const beacon of rig.focalBeacons) {
-          beacon.quaternion.copy(camera.quaternion);
-          const inRange = beacon.userData.inRange !== false;
-          if (!showAxisBeacons || !inRange) {
-            beacon.visible = false;
-          } else if (isModeBOverlay) {
-            beacon.visible = true;
-          } else {
-            const bx = beacon.position.x;
-            const hitsSource = !p.collimatedParallel && Math.abs(bx - sourceAbsX) < 0.78;
-            const hitsLens = Math.abs(bx - liveRail.lensXCm) < 0.65;
-            const hitsScreen = !p.screenRemoved && Math.abs(bx - screenAbsX) < 0.78;
-            beacon.visible = !(hitsSource || hitsLens || hitsScreen);
-          }
-        }
-      }
       const eyePortal = isEyeViewLens && eyeViewingRig ? eyeViewingRig.getPortalState() : null;
       const eyeDxFromLens = camera.position.x;
       const eyeLensDistXZ = Math.max(1e-3, Math.hypot(eyeDxFromLens, camera.position.z));
@@ -2355,8 +2274,30 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
           renderer.autoClear = prevAutoClear;
         }
       }
-      // Pass 3: Overlay pass (Mode B always-on-top F / 2F beacons + active snap pulse ring).
-      if (p.labMode === 'mode-b' || (isModeA && rig.focalOverlayGroup.children.some((c) => c.visible))) {
+      // Pass 3: F / 2F optical-axis beacons (billboarded to face camera).
+      if (isModeA || p.labMode === 'mode-b') {
+        const isModeBOverlay = p.labMode === 'mode-b';
+        const useDepthTest = !isModeBOverlay;
+        const showAxisBeacons = liveRail.focalLengthCm > 2.2;
+        const sourceAbsX = liveRail.lensXCm - xSign * liveRail.objectDistanceCm;
+        const screenAbsX = liveRail.lensXCm + xSign * liveRail.screenDistanceCm;
+        rig.setFocalBeaconsDepthTest(useDepthTest);
+        for (const beacon of rig.focalOverlayGroup.children) {
+          beacon.quaternion.copy(camera.quaternion);
+          if (beacon.userData.isSnapPulse) continue;
+          const inRange = beacon.userData.inRange !== false;
+          if (!showAxisBeacons || !inRange) {
+            beacon.visible = false;
+          } else if (isModeBOverlay) {
+            beacon.visible = true;
+          } else {
+            const bx = beacon.position.x;
+            const hitsSource = !p.collimatedParallel && Math.abs(bx - sourceAbsX) < 0.78;
+            const hitsLens = Math.abs(bx - liveRail.lensXCm) < 0.65;
+            const hitsScreen = !p.screenRemoved && Math.abs(bx - screenAbsX) < 0.78;
+            beacon.visible = !(hitsSource || hitsLens || hitsScreen);
+          }
+        }
         const prevAutoClear = renderer.autoClear;
         try {
           renderer.autoClear = false;
@@ -2628,8 +2569,6 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     props.sourceDiameterCm,
     props.waxHeightCm,
     props.candleBaseYCm,
-    props.candleProbeEnabled,
-    props.candleProbeFrac,
     props.screenMaterial,
     props.collimatedParallel,
     props.occluderMode,
