@@ -24,6 +24,7 @@ import { LessonControlBar, useQualityMode } from '../ui/LessonControlBar';
 import { LessonNotesModal } from '../ui/LessonNotesModal';
 import { Sym, Var } from '../ui/PhysMath';
 import { StageFrame } from '../ui/StageFrame';
+import { useMergedStandaloneTopbar } from '../ui/StandaloneTopbarContext';
 import { useLessonShortcuts } from '../ui/useLessonShortcuts';
 import { presetBoolean, presetEnum, validatePreset } from './presetValidation';
 
@@ -103,6 +104,7 @@ export function SolenoidAmpereLesson() {
   const [showNotes, setShowNotes] = useState(false);
 
   const { qualityMode, setActiveTier, cycleQualityMode, qualityLabel } = useQualityMode('auto');
+  const mergedTopbar = useMergedStandaloneTopbar();
   const [renderStatus, setRenderStatus] = useState<{ ready: boolean; error?: string }>({ ready: false });
   const [cameraCommand, setCameraCommand] = useState<{ id: number; type: SolenoidCameraCommandType } | null>(null);
   const camSeqRef = useRef(0);
@@ -325,6 +327,11 @@ export function SolenoidAmpereLesson() {
         }}
       >
         <div className="standalone-group" role="group" aria-label="教学阶段">
+          {mergedTopbar.merged && (
+            <h1 className="standalone-title" style={{ marginRight: 6 }}>
+              {mergedTopbar.title}
+            </h1>
+          )}
           {STAGE_MODES.map((m) => (
             <button
               key={m}
@@ -416,20 +423,38 @@ export function SolenoidAmpereLesson() {
           <button
             type="button"
             className="secondary-action"
+            style={{ minWidth: 84, minHeight: 38, height: 38, fontSize: 14.5, borderColor: 'rgba(92, 224, 178, 0.52)', color: '#5ce0b2' }}
+            onClick={() => setShowNotes(true)}
+          >
+            原理说明
+          </button>
+          <button
+            type="button"
+            className="secondary-action"
             style={{ minWidth: 122, minHeight: 38, height: 38, fontSize: 14.5 }}
             onClick={cycleQualityMode}
             title="切换渲染画质档位"
           >
             {qualityLabel}
           </button>
-          <button
-            type="button"
-            className="secondary-action"
-            style={{ minWidth: 84, minHeight: 38, height: 38, fontSize: 14.5, borderColor: 'rgba(92, 224, 178, 0.52)', color: '#5ce0b2' }}
-            onClick={() => setShowNotes(true)}
-          >
-            原理说明
-          </button>
+          {mergedTopbar.merged && mergedTopbar.toggleFullscreen && (
+            <button
+              type="button"
+              className="secondary-action"
+              aria-pressed={mergedTopbar.isFullscreen}
+              style={{
+                minWidth: 64,
+                minHeight: 38,
+                height: 38,
+                fontSize: 14.5,
+                borderColor: mergedTopbar.isFullscreen ? '#38bdf8' : undefined,
+                color: mergedTopbar.isFullscreen ? '#f8fafc' : undefined,
+              }}
+              onClick={mergedTopbar.toggleFullscreen}
+            >
+              {mergedTopbar.isFullscreen ? '退出全屏' : '全屏'}
+            </button>
+          )}
         </div>
       </nav>
 

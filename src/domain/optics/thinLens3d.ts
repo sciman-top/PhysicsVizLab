@@ -612,10 +612,9 @@ export const LENS_INCIDENT_EPS_CM = 0.05;
 export const MODE_B_IMAGE_BOUND_CM = 75;
 
 export function createFocalClipPool(maxInputTriangles: number): FocalClipPool {
-  // Worst-case each virtual-side triangle clipped by BOTH the focal plane (x >= -f + eps)
-  // and the lens incident plane (x <= -LENS_INCIDENT_EPS_CM) becomes a pentagon (3 triangles = 9 vertices).
+  // Worst-case each triangle clipped by up to 6 AABB planes becomes a 9-gon (7 triangles = 21 vertices).
   const safeTriangles = Number.isFinite(maxInputTriangles) ? Math.max(1, Math.floor(maxInputTriangles)) : 1;
-  const maxVertices = Math.max(18, safeTriangles * 9);
+  const maxVertices = Math.max(21, safeTriangles * 21);
   return {
     maxVertices,
     realPositions: new Float32Array(maxVertices * 3),
@@ -673,6 +672,7 @@ function clipPolygonAxisHalfSpace(
   planeOffset: number,
 ): number {
   if (vertCount < 3) return 0;
+  const maxOutVerts = Math.floor(polyOut.length / STRIDE);
   let outCount = 0;
   for (let i = 0; i < vertCount; i++) {
     const curOff = i * STRIDE;
@@ -682,13 +682,13 @@ function clipPolygonAxisHalfSpace(
     const curIn = dCur >= 0;
     const nxtIn = dNxt >= 0;
 
-    if (curIn) {
+    if (curIn && outCount < maxOutVerts) {
       const dst = outCount * STRIDE;
       for (let k = 0; k < STRIDE; k++) polyOut[dst + k] = polyIn[curOff + k]!;
       outCount += 1;
     }
 
-    if (curIn !== nxtIn) {
+    if (curIn !== nxtIn && outCount < maxOutVerts) {
       const denom = dCur - dNxt;
       const t = Math.abs(denom) > 1e-12 ? dCur / denom : 0.5;
       const dst = outCount * STRIDE;
@@ -953,7 +953,7 @@ export function clipMappedTriangleToAABB(
   return appendClippedPolygon(dst, count, outPos, outNorm, outUv, cursor, maxVertices);
 }
 
-export type ModeBObjectId = 'cube' | 'sphere' | 'cone' | 'nezha';
+export type ModeBObjectId = 'cube' | 'sphere' | 'cone';
 
 export interface ModeBObjectGeometrySpec {
   /** Maximum +X protrusion toward the lens across poses (cm), used for physical lens-clearance guards. */
@@ -990,14 +990,6 @@ export const MODE_B_OBJECT_GEOMETRY: Record<ModeBObjectId, ModeBObjectGeometrySp
     bodyBackExtentCm: 3.0,
     heightCm: 6.0,
     airMinObjectDistanceCm: 4.2,
-  },
-  nezha: {
-    // Fire-tipped spear reaches ~6.5 cm ahead of torso center in bow-stance `thrust`; keep tip strictly on incident side (x1 < 0)
-    frontClearanceExtentCm: 6.6,
-    bodyFrontExtentCm: 2.8,
-    bodyBackExtentCm: 2.8,
-    heightCm: 7.0, // Matches tools/blender/build_nezha.py normalized 7.0 cm figurine height
-    airMinObjectDistanceCm: 7.0,
   },
 };
 
@@ -1088,12 +1080,9 @@ export function evaluateModeBObjectImaging(
   } else if (kind === 'cube') {
     // Largest transverse cross-section of a cube's real frustum is its near face (at u_front = u - 2.8 cm)
     maxRealImageHeightCm = uFront > focalLengthCm + tol ? (focalLengthCm / (uFront - focalLengthCm)) * spec.heightCm : null;
-  } else if (kind === 'cone') {
+  } else {
     // Cone base (diameter 6.0 cm) lies at the far end (u_back = u + 3.0 cm); tip tapers to 0 at u_front
     maxRealImageHeightCm = (focalLengthCm / (uBack - focalLengthCm)) * spec.heightCm;
-  } else {
-    // Nezha torso stands on the mid-plane u with normalized 7.0 cm figurine height
-    maxRealImageHeightCm = (focalLengthCm / du) * spec.heightCm;
   }
 
   return {

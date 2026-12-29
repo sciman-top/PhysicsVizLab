@@ -11,6 +11,8 @@
  */
 
 import { isPointOccluded, type ApertureOccluder } from './apertureIntegration.ts';
+import { resolveIncidentOccluderVisualXCm } from './occlusionModel.ts';
+import { DEFAULT_LENS_RADIUS_CM, ONE_OCCLUDER_SPEC } from './presets.ts';
 import type { PrincipalRay3D, Vec3 } from './thinLens3d.ts';
 
 /** 0 = none, 1 = half-lens card (opaque above its cut line), 2 = "1"-shaped perforated board. */
@@ -22,8 +24,15 @@ export interface PrincipalRayOccluderState {
   readonly occluderXCm: number;
   /** Height of the half-card cut line / of the "1" board centre (cm). */
   readonly occluderOffsetYCm: number;
+  /** Optional square card size (cm) for mode 1; defaults to HALF_CARD_* when omitted. */
+  readonly occluderCardSizeCm?: number;
   /** Lens axis height (cm): the half-card travels with the lens. */
   readonly lensOffsetYCm: number;
+  /** Optional lens radius & focal length so attached half-card rays stop cleanly at its visual front face. */
+  readonly lensRadiusCm?: number;
+  readonly focalLengthCm?: number;
+  /** When true for mode 2, only the opaque outer plate around the circular hole blocks rays (ignores thin "1" stem at z=0). */
+  readonly ignoreOneStem?: boolean;
 }
 
 export interface OcclusionClippedRay extends Omit<PrincipalRay3D, 'refracted'> {
@@ -42,7 +51,12 @@ function toApertureOccluder(
 ): ApertureOccluder {
   switch (state.occluderMode) {
     case 1:
-      return { kind: 'half-lens-top', xCm: state.occluderXCm, cutEdgeYCm: safeOccluderOffsetYCm };
+      return {
+        kind: 'half-lens-top',
+        xCm: state.occluderXCm,
+        cutEdgeYCm: safeOccluderOffsetYCm,
+        cardSizeCm: state.occluderCardSizeCm,
+      };
     case 2:
       return { kind: 'one-shape', xCm: state.occluderXCm, centerYCm: safeOccluderOffsetYCm };
     default:
@@ -85,29 +99,73 @@ export function clipPrincipalRaysAtOccluder(
   if (occluder.kind === 'none') return rays;
 
   // The half-card predicate uses `cutEdgeYCm` in lens-axis coordinates; the "1" board keeps bench coordinates.
-  const blocked = (yCm: number, zCm: number) =>
-    isPointOccluded(
+  const blocked = (yCm: number, zCm: number) => {
+    if (occluder.kind === 'one-shape' && state.ignoreOneStem) {
+      const dy = Math.abs(yCm - safeOccluderOffsetY);
+      const dz = Math.abs(zCm);
+      return (
+        dz <= ONE_OCCLUDER_SPEC.plateHalfWidthCm &&
+        dy <= ONE_OCCLUDER_SPEC.plateHalfHeightCm &&
+        dy * dy + dz * dz > ONE_OCCLUDER_SPEC.holeRadiusCm * ONE_OCCLUDER_SPEC.holeRadiusCm
+      );
+    }
+    return isPointOccluded(
       occluder,
       occluder.kind === 'one-shape' ? yCm : yCm - safeLensOffsetY - CUT_LINE_EPS_CM,
       zCm,
     );
+  };
+
+  const isAttachedHalfCard = state.occluderMode === 1 && Math.abs(xOcc) <= 0.05;
+  const hasVisualIncidentStop = isAttachedHalfCard && state.focalLengthCm !== undefined;
+  const effectiveIncidentX = hasVisualIncidentStop
+    ? resolveIncidentOccluderVisualXCm(
+        1,
+        xOcc,
+        state.lensRadiusCm ?? DEFAULT_LENS_RADIUS_CM,
+        state.focalLengthCm!,
+        -1e6,
+      )
+    : xOcc;
 
   return rays.map((ray) => {
     if (ray.isVirtualApertureRay) return ray;
     const [p0, pHit] = ray.incident;
     const pEnd = ray.refracted[1];
 
+    // 1. Attached half-card (|xOcc| <= 0.05): optical truth plane is strictly x = 0 (matches
+    //    resolveEffectiveOpticalOccluderXCm and the screen aperture integrator). Only when a ray
+    //    is truly blocked at x = 0 do we pull its visual stop point forward to the 3D card front face.
+    if (isAttachedHalfCard) {
+      if (!blocked(pHit.y, pHit.z)) return ray;
+      if (hasVisualIncidentStop && effectiveIncidentX < -PLANE_EPS_CM && effectiveIncidentX >= p0.x - 1e-6) {
+        const span = pHit.x - p0.x;
+        if (span > 1e-12) {
+          const t = Math.max(0, Math.min(1, (effectiveIncidentX - p0.x) / span));
+          return absorbed(ray, atPlane(p0, pHit, t, effectiveIncidentX));
+        }
+      }
+      return absorbed(ray, pHit);
+    }
+
+    // 2. Lens plane (|xOcc| <= PLANE_EPS_CM)
+    if (Math.abs(xOcc) <= PLANE_EPS_CM) {
+      if (!blocked(pHit.y, pHit.z)) return ray;
+      return absorbed(ray, pHit);
+    }
+
+    // 3. Source-side occluder (p0.x <= xOcc < -PLANE_EPS_CM)
     if (xOcc >= p0.x - 1e-6 && xOcc < -PLANE_EPS_CM) {
       const span = pHit.x - p0.x;
       if (span > 1e-12) {
         const t = Math.max(0, Math.min(1, (xOcc - p0.x) / span));
         const at = atPlane(p0, pHit, t, xOcc);
-        return blocked(at.y, at.z) ? absorbed(ray, at) : ray;
+        if (!blocked(at.y, at.z)) return ray;
+        return absorbed(ray, at);
       }
     }
-    if (Math.abs(xOcc) <= PLANE_EPS_CM) {
-      return blocked(pHit.y, pHit.z) ? absorbed(ray, pHit) : ray;
-    }
+
+    // 4. Image-side occluder (PLANE_EPS_CM < xOcc <= pEnd.x)
     if (xOcc > PLANE_EPS_CM && xOcc <= pEnd.x + 1e-6) {
       const span = pEnd.x - pHit.x;
       if (span > 1e-12) {

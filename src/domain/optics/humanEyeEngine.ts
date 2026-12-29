@@ -224,6 +224,32 @@ export function solveExactGlassesFocalCm(params: {
   return 1 / P_g;
 }
 
+/**
+ * Computes the accommodated crystalline lens focal length f_eye required to focus
+ * an object at distance objectDistCm (or +Infinity) onto the retina without glasses,
+ * clamped to the physiological accommodation range [minFocalLengthCm, maxFocalLengthCm].
+ */
+export function solveStandaloneEyeAccommodationCm(params: {
+  readonly objectDistCm: number;
+  readonly axialElongationCm: number;
+  readonly minFocalLengthCm?: number;
+  readonly maxFocalLengthCm?: number;
+}): { readonly focalLengthCm: number; readonly isWithinAccommodationRange: boolean } {
+  const fMin = params.minFocalLengthCm ?? EYE_F_MIN_CM;
+  const fMax = params.maxFocalLengthCm ?? EYE_F_MAX_CM;
+  const safeElong = Number.isFinite(params.axialElongationCm) ? params.axialElongationCm : 0;
+  const retinaDistCm = Math.max(1.5, EYE_EMMETROPIA_RETINA_CM + safeElong);
+  const isPosInf = params.objectDistCm === Number.POSITIVE_INFINITY;
+  const invU = !isPosInf && Number.isFinite(params.objectDistCm) && params.objectDistCm > 0
+    ? 1 / params.objectDistCm
+    : 0;
+  const invF = invU + EYE_N_VITREOUS / retinaDistCm;
+  const idealF = invF > 1e-6 ? 1 / invF : fMax;
+  const focalLengthCm = Math.max(fMin, Math.min(fMax, idealF));
+  const isWithinAccommodationRange = idealF >= fMin - 1e-4 && idealF <= fMax + 1e-4;
+  return { focalLengthCm, isWithinAccommodationRange };
+}
+
 export interface HumanEyeInput {
   /** Signed global coordinate of primary image S' (or external object) in cm. */
   readonly objectCoordXCm: number;

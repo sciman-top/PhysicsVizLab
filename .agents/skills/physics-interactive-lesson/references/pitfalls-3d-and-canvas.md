@@ -75,14 +75,12 @@
    - 希沃 4K 核显严禁常开全屏 `UnrealBloomPass`，用自定义 GLSL 加法柔光粒子替代；
    - 烤漆教具收敛 `clearcoat ~0.22–0.28` + 微砂纹 + 烘焙 `aoMap`，拉丝金属开 `anisotropy`，非地球场景生成贴合轮廓的程序化接触阴影，数千级铁屑用单个 `THREE.InstancedMesh`（1 draw call）+ seeded PRNG；
    - 初中永磁体教具两极末端端面须绑定对应红 N / 蓝 S 涂装材质，并在 `src/contracts/scene-manifest.test.ts` 解析 GLB JSON chunk 硬锁定两极节点材质名。
-9. **浏览器 `MediaRecorder` 码率/取消陷阱与精确 360° 离线 FFmpeg 导出**：
-   - Chromium `MediaRecorder` 常忽略高码率目标且易发糊；正式高清/PPT 视频走 Playwright 逐帧 PNG + FFmpeg `pipe:0`（`libx264` BT.709 `yuv420p` `+faststart`），经确定性角度钩子（如 `window.__PVL_SET_ORBIT_ANGLE__(p)`）匀速转满 `360°`；
-   - 若前端提供交互式 `MediaRecorder` 录屏，取消时**严禁仅在 `recorder.stop()` 前清空 `recordedChunks`**（`stop()` 会在 `onstop` 前补发最后一次 `ondataavailable` 导致误导出残缺视频），须用显式 `recordCancelled` 布尔标记并在录屏期间禁用切场景。
-10. **AgX 色调映射下 3D 教学语义指示物防洗色红线（《通电螺线管与安培定则》沉淀）**：
-    - 真实物理教具走 `AgXToneMapping` + PBR；但高饱和**教学语义指示物**（电流箭头、流动电流胶囊、受力/方向标等）若从平面无光材质升级为带 3D 倒角或受光的 `MeshPhysicalMaterial`/`MeshStandardMaterial`，**必须保留 `toneMapped: false` 并收敛 `emissiveIntensity`（≤ 0.36）与 `envMapIntensity`（≤ 0.35）**。
-    - 反例：开启高自发光并走 AgX 时，高亮鲜红会被去饱和洗成灰粉色，亮明黄会被洗成接近人手肤色的浅奶油米色导致对比度骤降；迭代外观时严禁擅自删除原代码已有的 `toneMapped: false` 防护。
-11. **离线单课多 URL 预设 Playwright 批量截屏防 `#hash` 状态复用**：
-    - 基于 `readMergedUrlParams()` 在 React `useState` 初始函数读取参数的离线单课 HTML，在同一 Playwright `page` 中仅切换 `#hash` 不会重新触发组件初始化；批量截屏复核不同教学阶段（如 `#stage=winding` 与 `#stage=single&core=iron`）时，每个预设必须使用独立 `browser.newPage()`（或先导航至 `about:blank`），防止连续截出同一旧画面造成漏检。
+9. **浏览器 `MediaRecorder` 陷阱与精确 360° FFmpeg 导出**：
+   - 正式高清视频走 Playwright 逐帧 PNG + FFmpeg `pipe:0`（`libx264` BT.709 `yuv420p` `+faststart`）与确定性角度钩子；交互式 `MediaRecorder` 取消时禁仅在 `stop()` 前清 `recordedChunks`（会补发最后 chunk），须用 `recordCancelled` 标记并在录屏期禁用切场景。
+10. **AgX 下 3D 教学语义指示物防洗色**：
+    - 物理教具走 `AgXToneMapping` + PBR；高饱和教学指示物（箭头/胶囊/受力标）升级为受光 PBR 时，须保留 `toneMapped: false` 并收敛 `emissiveIntensity ≤ 0.36`、`envMapIntensity ≤ 0.35`，防鲜红/明黄被 AgX 洗成灰粉/米色。
+11. **离线单课多 URL 预设截屏防 `#hash` 复用**：
+    - `useState` 初始读 `readMergedUrlParams()` 时，同一 Playwright `page` 仅切 `#hash` 不会重建状态；批量截屏须每个预设新开 `browser.newPage()` 或先跳 `about:blank`。
 12. **Three.js 0.187 `renderTransmissionPass` 双 Pass 透射隔离**：
     - `renderTransmissionPass` 直接渲染 `opaqueObjects`，静态 `camera.layers` 无法把不透明虚拟像体排除出玻璃透射，亦禁改 `transparent: true` 破深度；须拆独立 `imageScene` 在 Pass 2 以 `autoClear = false` 叠加渲染并及时恢复。
 13. **WebGL2 GLSL 奇点、蒙皮 `onBeforeCompile` 与线性 Mipmap 纹理**：
@@ -133,11 +131,14 @@
 32. **3D 拖拽防护、`QualityGovernor` 连续帧隔离与离屏/双联防阻塞**：
     - 3D 拖拽 `{ capture: true }` 校验 `ev.isPrimary`/`activePointerId`/`intersectPlane` 后再 `stopImmediatePropagation()`，`setPointerCapture` 加 `try/catch`，补绑 `lostpointercapture`/`window.blur`；
     - `QualityGovernor.recordFrameDuration` 仅在连续动画帧喂入、休眠清零 `lastFrameTs`，且**严禁在 `frameLoop` 每帧调用 `governor.setMode()`**（其内部会 `resetSamples()` 导致自动降级永不触发，仅在 `qualityMode` 变更时调用）；双联相机同步走命令式 ref 回调（0 React 重渲染）；隐藏承接屏时跳过离屏重着色器 Pass，双联且降级至 `safe` 档时节流持续微动并停掉无上限 `rAF` 空转，防软件渲染 / 低端核显阻塞交互。
-33. **多模式残留隐藏、遮挡真源与实体导轨四端截断（《凸透镜成像》沉淀）**：
-    - 多模式单课切模式提前 `return` 前须隐藏前模式独占组（`raysGroup`/`coneGroup`/`blindZoneGroup`/`occluderAssembly`），Playwright 1080p 须串测“前模式开辅助 → 切后模式”；
-    - CPU/GPU/3D 遮挡与开孔抽单一 `SPEC` 常量并单测三端一致；遮挡激活时射线按同 `SPEC` 截断（`clipPrincipalRaysAtOccluder`）；
-    - 带不透明导轨/桌面的 3D 台面以导轨顶面常量（`BENCH_TOP_CLIP_Y` / `RAIL_Y_CM + margin`）为单一边界真源同步守四端：① 全量光线与虚线解析截断；② 体积光锥与遮挡平面光束片挂 `clippingPlanes`（`localClippingEnabled = true`）；③ 盲区多边形 `yMin` 对齐顶面；④ 竖直拖拽下限防底座/夹具穿导轨（大倍率空间像示意层按教学语义另定）。
-34. **教学符号真源、开放场线淡出与双联视口适配（《通电螺线管与安培定则》沉淀）**：
+33. **多模式残留隐藏、导轨四端截断与遮挡单源（《凸透镜成像》沉淀）**：
+    - 切模式提前 `return` 前须隐藏前模式独占组（`raysGroup`/`coneGroup`/`blindZoneGroup`/`occluderAssembly`），Playwright 1080p 串测切模式零残留；
+    - 导轨顶面 `BENCH_TOP_CLIP_Y` 同步守四端：光线解析截断、体积光锥 `uBenchTopClipY`、盲区 `yMin` 与拖拽下限；
+    - 遮挡几何与位置单源归口 `src/domain/optics/occlusionModel.ts`（`computeAttachedOccluderVisualXCm`/`resolveEffectiveOpticalOccluderXCm`/`clampOccluderXCm`）与 `src/render/optics/occluderGlsl.ts`（`ONE_OCCLUDER_SPEC` 派生四端顶点零硬编码），有限卡本影按交点 `xApex` 构凸多边形。
+34. **体积光锥解析平滑遮挡、3D 立体本影盲区与散焦去莫尔纹**：
+    - **禁 CPU 切圆锥与稀疏离散采样**：空心双面光锥外壳禁跑 9–25 taps 离散采样（双壁叠加易生锯齿尖刺/噪点），未命中光源禁回退 `return 1.0` 造伪亮；扩展光源挡板优先用解析 $C^\infty$ 平滑遮挡（0 循环），小孔遮挡（1 字屏）按圆孔真实包络生成 3D 光束并将入射端钳位在板内消悬空断口；
+    - 3D 立体本影盲区按 `xLeftCm = -u` 截断在光源平面防穿背，保留 `z = 0` 紫色虚线主边界；Fibonacci 孔径积分叠 `rJitter`/`tapSpacing` 去莫尔纹，右侧贴屏走平滑 `occluderTransmittance` 消硬跳变。
+35. **教学符号真源、开放场线淡出与双联视口适配（《通电螺线管与安培定则》沉淀）**：
     - 方向性教学符号直接消费领域输出（如 `phys.frontCurrentDirection`），禁在渲染层重推；
     - 开放场线用 `TubeGeometry` `uv.x` 驱动两端 `smoothstep` 淡出（补 `#include <tonemapping_fragment>` / `#include <colorspace_fragment>`），脉冲光点端部收敛为 `0` 并在 `nonInferences` 声明非物理起止点；
     - 双联对比按单视口宽高比单独算适配倍率（URL 与切换同源）；盲区器件补显式视角按钮，多条微注放同一左下角堆叠容器防重叠。
@@ -153,8 +154,19 @@
 37. **空间像导轨裁剪、相机预设构图与标尺徽章防碰撞（《凸透镜成像》沉淀）**：
     - 放大倒立空间像常驻挂接 `[benchTopClipPlane]` 防穿出标尺；挂 `clippingPlanes` 子树内的自定义 `ShaderMaterial` 须开 `clipping: true` 并补 `#include <clipping_planes_*>` chunks；镜像分屏（`xSign=-1`）须成对乘两轴 `scale.set(xSign*sx, sy, xSign*sz)` 保 `det>0` 防 `FrontSide` 内翻，且父层拖拽回调须对镜像轴取反；
     - 正面视图 `pos.x === target.x` 配温和俯角（`~5°`）；3D 正交特征线投影夹角 `>50°`；标尺徽章按最小缩放实际宽度判重叠，仅真重叠时下移。
-38. **缓存图片载入器防 TDZ**：共享 `HTMLImageElement` 首次加载后 `complete === true`，构造期禁同步调 `onReady()`，仅在异步 `load` 回调并在 `dispose()` 置 `disposed` 守卫；2D 铭牌 `load` 监听在 mount 具名注册、unmount 解绑。
-39. **渲染与性能杂项红线**：
-    - `smoothstep` 射线设 `depthWrite: false`；深度预写网格与主网格同步显隐；`clear()`/`disposeObject` 释放子 `InstancedMesh`；副相机同步 `mainCamera.layers.mask`，门户补 `#include <tonemapping_fragment>`；`onRestored` 重建 FBO 并刷新 `shadowMap.needsUpdate`；Billboard 朝向须在 Pass 1 前同步；
-    - 预分配动态 VBO 仅对有效顶点数 `>0` 分支调 `clearUpdateRanges()` + `addUpdateRange(0, count*itemSize)`，重型子模式 Rig/GLB 按模式懒加载（分屏跳过非当前模式 Rig）；静止/高频改参按 `QualityTier` 限频或短时降采样；2D 避用 `ctx.roundRect()`，缓存静态轨迹并对标签防撞。
-40. **弹簧过渡期多通道相位一致**：启用 `railMotion` 时，Stencil 虚像门户、视网膜小窗与标牌遮挡判定须读 `railMotion.getCurrent()` 而非目标 `props`，防过渡帧脱框。
+38. **缓存图片防 TDZ**：共享 `HTMLImageElement` 首次加载后 `complete === true`，构造期禁同步调 `onReady()`，仅在异步 `load` 回调并设 `disposed` 守卫；2D 铭牌 `load` 在 mount 注册、unmount 解绑。
+39. **渲染与性能红线**：
+    - `smoothstep` 射线设 `depthWrite: false`；深度预写与主网格同步显隐；`clear()`/`disposeObject` 释放 `InstancedMesh`；副相机同步 `layers.mask`，门户补 `#include <tonemapping_fragment>`；`onRestored` 重建 FBO 并刷新 `shadowMap`；Billboard 在 Pass 1 前同步；
+    - 动态 VBO 仅 `count > 0` 时调 `clearUpdateRanges()` + `addUpdateRange()`；重型 Rig/GLB 按模式懒加载；静止/改参按 `QualityTier` 限频；2D 避用 `ctx.roundRect()`，缓存静态轨迹并对标签防撞。
+40. **弹簧相位、实例化着色器、空间像半影与解析光源**：
+    - `railMotion` 过渡期，门户/小窗/标牌读 `railMotion.getCurrent()`；`webglcontextrestored` 全树置 `CanvasTexture`/`DataTexture` `needsUpdate = true`；高频微动封顶 `<= 64` taps，多边形 SDF 用 `const` + AABB 早退；
+    - 子树 `onBeforeCompile` 跳过 `ShaderMaterial`、保留 `customProgramCacheKey` 前缀，算世界坐标须加 `#ifdef USE_INSTANCING` 乘 `instanceMatrix`（防实例按原点算遮挡）；
+    - 3D 空间像禁硬 `discard` 挖洞，改按孔径圆盘重叠占比做连续本影/半影 `alpha` 调制；离屏积分小光源（烛焰/LED）对焦用 AABB 早退+零超越函数解析采样，并与 3D 实物及离焦 Mipmap 1:1 等宽。
+41. **多模式 3D 物理隔离与单 `WebGLRenderer` `setScissor` 多视口（跨课架构红线）**：
+    - **禁上帝 Canvas**：多子模式 3D 课不得将全部 Rig/Scene/Pass 塞入单个巨型组件；应抽共享宿主底座（如 `src/render/optics/opticsSceneHost.ts`）+ 每模式独立轻量 Canvas，切模式直接 Unmount/Mount 彻底销毁防跨模式残留与 Pass 覆写；
+    - **单 Renderer 分屏**：双联/多视口对比统一采用**单 `WebGLRenderer` + `setScissor`/`setViewport` + `threePointerDrag` `mapClientToNdc`**（严禁双 `<Canvas>` 双 WebGL 上下文致显存翻倍与主线程饿死），并保持单/双视口共用常驻组件实例、上视口切无角标背景防切换闪烁与角标重复；
+    - **稳态仿真反过度运动学**：无时间积分的稳态物理课仅保留极简相机过渡，禁叠加多层惯性弹簧/冗余参数阻尼器制造过渡期状态不同步。
+42. **离屏目标恢复、悬停轻路径与物理防穿模（《凸透镜成像》重构沉淀，ADR-085）**：
+    - **所有 3D Canvas 必绑上下文恢复**：凡持有离屏 `WebGLRenderTarget`（如光屏孔径、视网膜画中画）或指针拖拽控制器的子 Canvas，须在 `createOpticsSceneHost` 同步传入 `onContextLost`（`dragController.reset(true)` 防 `OrbitControls` 永久锁死）与 `onContextRestored`（释放并重置 RT + 触发重同步）；
+    - **分屏 `onHover` 禁重建几何**：单 Renderer 双视口拾取/悬停时，切换另一视口仅临时交换可拖元件的 `position / scale` 并 `updateMatrixWorld(true)`，严禁在 `pointermove` 路径调用完整 `syncScene` 重建光线与着色器；
+    - **自动对焦与拖拽共享机械限位**：自动对焦/一键吸附写回的纵向偏移须与 3D 手动拖拽共用同一机械安全下界（如光屏 `screenOffsetYCm >= -0.7 cm`），防止实像偏低时器材穿模插进导轨。

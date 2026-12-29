@@ -252,6 +252,10 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
     if (!canvas) return;
     let cachedFullKey = '';
     let cachedFullPolys: ReturnType<typeof sampleShape2DLocusPolylines> = [];
+    let cachedProgKey = '';
+    let cachedProgPolys: ReturnType<typeof sampleShape2DLocusPolylines> = [];
+    let cachedBgGradH = -1;
+    let cachedBgGrad: CanvasGradient | null = null;
 
     const draw = () => {
       const w = canvas.clientWidth;
@@ -276,11 +280,15 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       const vt = buildTransform(w, h, viewZoomRef.current, viewPanCmRef.current);
       const s = stateRef.current;
 
-      // 1. Background
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-      bgGrad.addColorStop(0, '#070d1a');
-      bgGrad.addColorStop(1, '#0b1324');
-      ctx.fillStyle = bgGrad;
+      // 1. Background (cache vertical gradient across frames until canvas height changes)
+      if (!cachedBgGrad || cachedBgGradH !== h) {
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, '#070d1a');
+        g.addColorStop(1, '#0b1324');
+        cachedBgGrad = g;
+        cachedBgGradH = h;
+      }
+      ctx.fillStyle = cachedBgGrad;
       ctx.fillRect(0, 0, w, h);
 
       // 2. Coordinate grid (adaptive step with zoom)
@@ -434,6 +442,15 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
         }
 
         if (s.shape === 'square') {
+          const centerPx = toPx(vt, { x: -s.objectDistanceCm, y: 0 });
+          ctx.fillStyle = EDGE_COLORS[0];
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(centerPx.x, centerPx.y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
           const a = LOCUS_SHAPE_DIMENSIONS_CM.squareHalfSide;
           const topMid = toPx(vt, { x: -s.objectDistanceCm, y: a });
           const botMid = toPx(vt, { x: -s.objectDistanceCm, y: -a });
@@ -477,8 +494,8 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
         }
       };
 
-      if (s.showFullLocus) {
-        const fullKey = `${s.shape}|${s.objectDistanceCm.toFixed(4)}|${s.focalLengthCm.toFixed(4)}`;
+      const fullKey = `${s.shape}|${s.objectDistanceCm.toFixed(4)}|${s.focalLengthCm.toFixed(4)}`;
+      if (s.showFullLocus || s.pointProgress >= 0.999) {
         if (fullKey !== cachedFullKey) {
           cachedFullKey = fullKey;
           cachedFullPolys = sampleShape2DLocusPolylines(
@@ -490,22 +507,32 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
             140,
           );
         }
-        drawPolylines(cachedFullPolys, true, 2.4);
+        if (s.showFullLocus) {
+          drawPolylines(cachedFullPolys, true, 2.4);
+        }
       }
 
       if (s.pointProgress > 0.002) {
-        const progPolys = sampleShape2DLocusPolylines(
-          s.shape,
-          s.objectDistanceCm,
-          s.focalLengthCm,
-          s.pointProgress,
-          360,
-          140,
-        );
-        drawPolylines(progPolys, false, 4.0);
+        if (s.pointProgress >= 0.999) {
+          drawPolylines(cachedFullPolys, false, 4.0);
+        } else {
+          const progKey = `${fullKey}|${s.pointProgress.toFixed(3)}`;
+          if (progKey !== cachedProgKey) {
+            cachedProgKey = progKey;
+            cachedProgPolys = sampleShape2DLocusPolylines(
+              s.shape,
+              s.objectDistanceCm,
+              s.focalLengthCm,
+              s.pointProgress,
+              360,
+              140,
+            );
+          }
+          drawPolylines(cachedProgPolys, false, 4.0);
+        }
       }
 
-      if (s.shape === 'circle' && (s.showFullLocus || s.pointProgress > 0.002)) {
+      if ((s.shape === 'circle' || s.shape === 'square') && (s.showFullLocus || s.pointProgress > 0.002)) {
         const centerImg = computeLocus2DRays(
           { x: -s.objectDistanceCm, y: 0 },
           s.focalLengthCm,
@@ -518,8 +545,13 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
             ctx.save();
             ctx.fillStyle = EDGE_COLORS[0];
             ctx.beginPath();
-            ctx.arc(imgCenterPx.x, imgCenterPx.y, 4, 0, Math.PI * 2);
+            ctx.arc(imgCenterPx.x, imgCenterPx.y, s.shape === 'square' ? 4.5 : 4, 0, Math.PI * 2);
             ctx.fill();
+            if (s.shape === 'square') {
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+            }
             ctx.restore();
           }
         }

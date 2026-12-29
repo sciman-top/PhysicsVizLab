@@ -2,7 +2,6 @@ import type { CSSProperties } from 'react';
 import type { RayDisplayLevel, SourceKind } from '../../domain/optics/presets';
 import type { OpticalMaterialId } from '../../domain/optics/snellThickLens';
 import type { SphereConjugateStateId } from '../../domain/optics/thinLens3d';
-import type { NezhaPoseId } from '../../render/optics/modeB3dImage';
 
 export const SPHERE_SHORT_LABELS: Record<SphereConjugateStateId, string> = {
   1: '扁椭球',
@@ -38,16 +37,33 @@ export const DROPUP_PANEL_STYLE: CSSProperties = {
   boxShadow: '0 12px 32px rgba(0, 0, 0, 0.56)',
 };
 
+export const DROPDOWN_PANEL_STYLE: CSSProperties = {
+  position: 'absolute',
+  top: 'calc(100% + 8px)',
+  left: 0,
+  minWidth: 164,
+  background: 'rgba(11, 17, 30, 0.96)',
+  backdropFilter: 'blur(12px)',
+  border: '1px solid rgba(56, 189, 248, 0.42)',
+  borderRadius: 10,
+  padding: 6,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  zIndex: 40,
+  boxShadow: '0 14px 36px rgba(0, 0, 0, 0.62)',
+};
+
 export const RAY_LEVEL_LABELS: Record<RayDisplayLevel, string> = {
-  0: '关闭光路',
-  1: '两条特殊光线',
-  2: '三条特殊光线',
+  0: '无线（隐藏光线）',
+  1: '二线（两条特殊光线）',
+  2: '三线（三条特殊光线）',
   3: '体积光锥',
   4: '特殊光线 + 光锥',
+  5: '五线（五条等距光线）',
 };
 
 export const TYPICAL_FOCAL_LENGTHS_CM = [5, 8, 10, 12, 15, 20] as const;
-export const MODE_B_TYPICAL_FOCAL_LENGTHS_CM = [1.7, 5, 8, 10, 12, 15, 20] as const;
 
 export const THICK_LENS_MATERIAL_META: Record<OpticalMaterialId, { shortCn: string; tip: string }> = {
   'N-BK7': { shortCn: '冕牌玻璃', tip: 'N-BK7 冕牌光学玻璃（低色散，常作标准正透镜）' },
@@ -73,29 +89,3 @@ export const EYE_VIEW_DEFAULT_F_CM = 10;
 export const EYE_VIEW_DEFAULT_U_CM = 20;
 export const EYE_VIEW_DEFAULT_EYE_X_CM = 44;
 export const EYE_VIEW_DEFAULT_GLASSES_F_CM = -16.7;
-
-export const NEZHA_POSE_META: Record<
-  NezhaPoseId,
-  { label: string; badge: string; tip: string }
-> = {
-  stance: {
-    label: '踩轮立枪',
-    badge: '起势基准',
-    tip: '风火轮+红缨枪+混天绫全装配基准站姿，清晰对照物像关系',
-  },
-  thrust: {
-    label: '弓步直刺',
-    badge: '纵深 / 跨焦面',
-    tip: '红缨枪沿主光轴直刺透镜：实像枪尖跑最远端，空气中轴向缩放为 m² 倍',
-  },
-  crane: {
-    label: '金鸡独立',
-    badge: '上下倒 + 左右换',
-    tip: '右腿高抬、左掌擎天、右斜架枪：一眼验证实像 180° 中心倒置',
-  },
-  flourish: {
-    label: '旋身舞枪',
-    badge: '动像反向 / 同向',
-    tip: '点击“演武”播放 360° 旋身舞枪：实像区反向舞动，虚像区（u < f）同向舞动',
-  },
-};

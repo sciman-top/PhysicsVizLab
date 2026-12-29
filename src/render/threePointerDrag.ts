@@ -20,6 +20,8 @@ export type ThreePointerDragCallbacks = {
   dragCursor?: string | null;
   /** Cursor style when hovering a draggable target (defaults to `'grab'`). */
   hoverCursor?: string | null;
+  /** Optional custom client-to-NDC mapping (e.g. for single-renderer split scissor viewports). */
+  mapClientToNdc?: (event: PointerEvent, rect: DOMRect, out: Vector2) => void;
 };
 
 export type ThreePointerDragController = {
@@ -60,8 +62,12 @@ export function createThreePointerDragController(
 
   const updateRaycaster = (ev: PointerEvent) => {
     const rect = canvas.getBoundingClientRect();
-    pointerNdc.x = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-    pointerNdc.y = -((ev.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    if (callbacks.mapClientToNdc) {
+      callbacks.mapClientToNdc(ev, rect, pointerNdc);
+    } else {
+      pointerNdc.x = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+      pointerNdc.y = -((ev.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    }
     raycaster.setFromCamera(pointerNdc, camera);
   };
 

@@ -16,6 +16,7 @@ import { RheostatV3Canvas } from '../render/rheostat-v3/RheostatV3Canvas';
 import { RheostatQuad2D } from '../render/rheostat-v3/RheostatQuad2D';
 import { LessonNotesModal } from '../ui/LessonNotesModal';
 import { useQualityMode } from '../ui/LessonControlBar';
+import { useMergedStandaloneTopbar } from '../ui/StandaloneTopbarContext';
 import { useLessonShortcuts } from '../ui/useLessonShortcuts';
 import { Formula, Frac, Op, Unit, Var } from '../ui/PhysMath';
 import { useWatermark, Watermark } from '../render/Watermark';
@@ -85,6 +86,7 @@ export function RheostatLesson() {
   const initialP = readUrlNumber(urlParams, 'p', 0.5, { min: 0, max: 1, step: 0.01 });
   const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
   const watermark = useWatermark();
+  const mergedTopbar = useMergedStandaloneTopbar();
   const [mode, setMode] = useState<V3Mode>(initialMode);
   const [xray, setXray] = useState(() => readUrlBoolean(urlParams, 'xray', false));
   const [resetSignal, setResetSignal] = useState(0);
@@ -315,6 +317,11 @@ export function RheostatLesson() {
         }}
       >
         <div style={{ display: 'inline-flex', flexWrap: 'nowrap', alignItems: 'center', gap: 8 }}>
+          {mergedTopbar.merged && (
+            <h1 className="standalone-title" style={{ marginRight: 6 }}>
+              {mergedTopbar.title}
+            </h1>
+          )}
           {V3_MODES.map((m) => (
             <button
               key={m.id}
@@ -354,13 +361,6 @@ export function RheostatLesson() {
               >
                 复位
               </button>
-              <button
-                type="button"
-                style={BTN_STYLE}
-                onClick={cycleQualityMode}
-              >
-                {qualityLabel}
-              </button>
             </>
           )}
 
@@ -373,6 +373,27 @@ export function RheostatLesson() {
           >
             原理说明
           </button>
+
+          {is3DMode && (
+            <button
+              type="button"
+              style={BTN_STYLE}
+              onClick={cycleQualityMode}
+            >
+              {qualityLabel}
+            </button>
+          )}
+
+          {mergedTopbar.merged && mergedTopbar.toggleFullscreen && (
+            <button
+              type="button"
+              aria-pressed={mergedTopbar.isFullscreen}
+              style={mergedTopbar.isFullscreen ? ACTIVE_BTN_STYLE : BTN_STYLE}
+              onClick={mergedTopbar.toggleFullscreen}
+            >
+              {mergedTopbar.isFullscreen ? '退出全屏' : '全屏'}
+            </button>
+          )}
         </div>
       </nav>
 

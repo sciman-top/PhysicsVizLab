@@ -7,10 +7,14 @@ import {
   RGBAFormat,
 } from 'three';
 import {
+  DEFAULT_OCCLUDER_CARD_SIZE_CM,
+  ONE_OCCLUDER_SPEC,
   SOURCE_TEXTURE_MAX_LOD,
   SOURCE_TEXTURE_RESOLUTION,
   SOURCE_TEXTURE_WORLD_WIDTH_CM,
 } from '../../domain/optics/presets';
+import { buildOccluderGlslSnippet, getOneCharPolygon2D } from './occluderGlsl';
+import { createVolumetricBeamMaterial } from './opticsVisualPolish';
 import {
   apertureExposureResponse,
   buildLinearSourceTexture,
@@ -45,10 +49,14 @@ describe('screenApertureShader — display-calibrated exposure response (TEX-02)
     }
   });
 
-  it('TEX-02b: the GLSL carries the bounded exposure curve and finite 8.2×9.2 cm half-card predicate', () => {
-    const glsl = createScreenApertureMaterial(buildLinearSourceTexture('f-led')).fragmentShader;
+  it('TEX-02b: the GLSL carries the bounded exposure curve and finite half-card predicate', () => {
+    const mat = createScreenApertureMaterial(buildLinearSourceTexture('f-led'));
+    const glsl = mat.fragmentShader;
+    expect(mat.uniforms.uOccluderCardSize?.value).toBe(DEFAULT_OCCLUDER_CARD_SIZE_CM);
     expect(glsl).toContain('return 0.22 * (t / (t + 0.45)) + 0.78 * (tp / (tp + 0.42));');
-    expect(glsl).toContain('abs(z) <= 4.6 && yRel >= uOccluderOffsetY && yRel <= uOccluderOffsetY + 8.2');
+    expect(glsl).toContain(
+      'abs(z) <= halfW && yRel >= uOccluderOffsetY && yRel <= uOccluderOffsetY + uOccluderCardSize',
+    );
     expect(glsl).toContain('float vis = apertureExposureResponse(irrad);');
     expect(glsl).toContain('float flameVis = apertureExposureResponse(max(0.0, rawLum));');
     expect(glsl).not.toContain('exp(-1.85 * irrad)');
@@ -131,9 +139,9 @@ describe('screenApertureShader — Section 6: Linear Mipmap texture & LOD contra
     // Guard collimated focal fast path: |M| < 1e-3, black-screen backdrop branch, and output clamping
     expect(mat.fragmentShader).toContain('abs(safeScreenX - safeF) <= 0.08 || abs(M) < 1e-3');
     expect(mat.fragmentShader).toContain('vec3 col = clamp(bg + vec3(0.96, 0.99, 1.0) * spot, 0.0, 1.0);');
-    // Guard precomputed Fibonacci disk uniform table (zero per-tap trig inside GPU fragment loop)
+    // Guard precomputed Fibonacci disk uniform table + per-pixel blue-noise rotation (zero per-tap trig inside GPU fragment loop)
     expect(mat.fragmentShader).toContain('uniform vec2 uDiskSamples[144];');
-    expect(mat.fragmentShader).toContain('vec2 samplePt = uDiskSamples[i] * diskScale;');
+    expect(mat.fragmentShader).toContain('vec2 samplePt = (diskRot * uDiskSamples[i]) * diskScale;');
     const samples = mat.uniforms.uDiskSamples?.value as Array<{ x: number; y: number }>;
     expect(samples).toHaveLength(144);
     expect(Number.isFinite(samples[143]!.x)).toBe(true);
@@ -167,5 +175,30 @@ describe('screenApertureShader — Section 6: Linear Mipmap texture & LOD contra
 
     tex.dispose();
     fresh.dispose();
+  });
+
+  it('TEX-02c: screen shader and volumetric beam shader share the exact same ONE_OCCLUDER_SPEC GLSL snippet with smooth screen-plane AA', () => {
+    const snippet = buildOccluderGlslSnippet();
+    const poly = getOneCharPolygon2D();
+    expect(poly).toHaveLength(6);
+    expect(poly[0]!.z).toBeCloseTo(-ONE_OCCLUDER_SPEC.stemHalfWidthCm, 6);
+    expect(poly[4]!.z).toBeCloseTo(ONE_OCCLUDER_SPEC.serifTipZCm, 6);
+    expect(poly[4]!.y).toBeCloseTo(ONE_OCCLUDER_SPEC.serifTipYCm, 6);
+    expect(poly[5]!.y).toBeCloseTo(ONE_OCCLUDER_SPEC.stemTopYCm, 6);
+
+    const tex = buildLinearSourceTexture('f-led');
+    const screenMat = createScreenApertureMaterial(tex);
+    const beamMat = createVolumetricBeamMaterial(0xfff3d6, 0.25);
+
+    expect(screenMat.fragmentShader).toContain(snippet);
+    expect(beamMat.fragmentShader).toContain(snippet);
+    // Smooth AA on screen-plane occlusion (eliminates hard 0.05 cm jump)
+    expect(screenMat.fragmentShader).toContain('abs(uOccluderX - safeScreenX) <= 0.01');
+    expect(screenMat.fragmentShader).toContain('screenPlaneTrans = occluderTransmittance(y_s, z_s, 0.045);');
+    expect(screenMat.fragmentShader).not.toContain('abs(uOccluderX - safeScreenX) <= 0.05');
+
+    screenMat.dispose();
+    beamMat.dispose();
+    tex.dispose();
   });
 });

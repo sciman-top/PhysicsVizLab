@@ -12,18 +12,20 @@ import {
   isPointOccluded,
   type ApertureOccluder,
 } from './apertureIntegration.ts';
-import { CANDLE_FLAME_MAX_RADIUS_CM } from './presets.ts';
+import { CANDLE_FLAME_MAX_RADIUS_CM, HALF_CARD_HEIGHT_CM } from './presets.ts';
 
 describe('apertureIntegration — lens-plane open fraction (OCC-09)', () => {
   const R = 4;
 
-  it('OCC-09a: finite-height half-lens card (H=8.2 cm) follows circular-segment strip formula exactly', () => {
+  it('OCC-09a: finite-height half-lens card follows circular-segment strip formula exactly', () => {
     const card = (cutEdgeYCm: number) => ({ kind: 'half-lens-top' as const, xCm: 0, cutEdgeYCm });
     expect(computeLensPlaneOpenFraction(R, card(0))).toBeCloseTo(0.5, 12);
     expect(computeLensPlaneOpenFraction(R, card(-R))).toBe(0);
-    // Dragging the finite 8.2 cm card down to -5.5 cm puts its top edge at +2.7 cm (< R = 4), opening the top sliver.
-    const topSliver = (Math.acos(2.7 / R) - (2.7 / R) * Math.sqrt(1 - (2.7 / R) ** 2)) / Math.PI;
-    expect(computeLensPlaneOpenFraction(R, card(-5.5))).toBeCloseTo(topSliver, 12);
+    // Dragging the finite card down so its top edge sits at +2.7 cm (< R = 4) opens the top sliver.
+    const topEdge = 2.7;
+    const cutForTopSliver = topEdge - HALF_CARD_HEIGHT_CM;
+    const topSliver = (Math.acos(topEdge / R) - (topEdge / R) * Math.sqrt(1 - (topEdge / R) ** 2)) / Math.PI;
+    expect(computeLensPlaneOpenFraction(R, card(cutForTopSliver))).toBeCloseTo(topSliver, 12);
     expect(computeLensPlaneOpenFraction(R, card(R))).toBe(1);
     expect(computeLensPlaneOpenFraction(R, card(9))).toBe(1);
     // edge at +R/2: open = 1 - (acos(0.5) - 0.5·sqrt(0.75)) / π
@@ -537,7 +539,7 @@ describe('apertureIntegration — Section 3: Backward aperture integration, soli
     expect(isPointOccluded(oneOcc, 1.5, 0.6)).toBe(true); // +z top-left serif hook
     expect(isPointOccluded(oneOcc, 0, 1.5)).toBe(false); // open window area
     expect(isPointOccluded(oneOcc, 3.2, 0)).toBe(true); // opaque black plate outside 2.65 cm hole
-    expect(isPointOccluded(oneOcc, 5.5, 0)).toBe(false); // outside 8.4 x 9.2 cm plate
+    expect(isPointOccluded(oneOcc, 6.5, 0)).toBe(false); // outside 12.4 x 12.4 cm plate
   });
 
   it('OCC-10: numerical robustness guards (C-1/H-2/M-1/M-2) block NaN/Infinity/negative leaks and honor cutEdgeYCm & CANDLE_FLAME_MAX_RADIUS_CM', () => {
@@ -625,5 +627,14 @@ describe('apertureIntegration — Section 3: Backward aperture integration, soli
     const largeCentered = computeLensPlaneOpenFraction(5.5, halfCard, 0);
     const largeShifted = computeLensPlaneOpenFraction(5.5, halfCard, 2.0);
     expect(largeShifted).toBeCloseTo(largeCentered, 10);
+
+    // Custom square cardSizeCm (4 × 4 cm on R = 5 cm lens): blocks |z| <= 2, y ∈ [0, 4],
+    // leaving lateral & upper aperture open (analytic area = 16 cm² out of π*25 ≈ 78.54 cm² -> open ≈ 0.796)
+    const smallSquare = { kind: 'half-lens-top' as const, xCm: 0, cutEdgeYCm: 0, cardSizeCm: 4.0 };
+    expect(isPointOccluded(smallSquare, 2.0, 1.5)).toBe(true);
+    expect(isPointOccluded(smallSquare, 2.0, 2.5)).toBe(false);
+    expect(isPointOccluded(smallSquare, 4.5, 0.0)).toBe(false);
+    const smallOpen = computeLensPlaneOpenFraction(5.0, smallSquare, 0);
+    expect(smallOpen).toBeCloseTo(1 - 16 / (Math.PI * 25), 2);
   });
 });

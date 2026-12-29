@@ -60,6 +60,7 @@ export const LOCUS_SHAPE_DIMENSIONS_CM = {
 } as const;
 
 function wrapUnitT(t: number): number {
+  if (!Number.isFinite(t)) return 0;
   const mod = t % 1;
   return mod < 0 ? mod + 1 : mod;
 }

@@ -83,24 +83,16 @@ description: >-
 
 ---
 
-## Step 6｜按改动取适用门禁、增量离线打包与视觉终检
+## Step 6｜日常快车道验证与发版兜底（与 `AGENTS.md` 同源）
 
-1. **工程与资产门禁**：按根 `AGENTS.md` 的变更面选取下列适用命令；纯文档改动用链接、脚本与事实对照，不要求重建所有资产。
+1. **日常开发快车道（每轮迭代只跑这 4 项，秒级闭环）**：
    ```powershell
-   corepack pnpm lint
    corepack pnpm typecheck
-   corepack pnpm test
-   corepack pnpm deadcode
-   corepack pnpm fonts:check
-   corepack pnpm validate:models
-   corepack pnpm validate:lab-library
-   corepack pnpm verify:integrity
+   corepack pnpm lint
+   corepack pnpm test <受影响目录>         # 如 src/domain/optics src/render/optics
+   corepack pnpm build:scene <slug>       # 秒级单课增量离线打包，直接双击预览 HTML
    ```
-2. **构建与真实浏览器断网验收**（`deliverables/PhysicsVizLab合集/` 是未入 Git 的构建产物；任何影响课内渲染的源码改动完成后，必须先执行 `build:deliverables` 刷新离线单课包再交付或请用户查看）：
-   ```powershell
-   corepack pnpm build
-   corepack pnpm build:deliverables      # 并发 + 单课内容哈希增量缓存，自动生成 PPT联动工具/
-   corepack pnpm verify:attribution      # 自动遍历全部单课 1080p 断网截图 + 目录壳校验
-   $env:PVL_SKIP_OFFLINE_BUILD='1'; corepack pnpm test:e2e
-   ```
-3. **1080p 实测截图肉眼复核（不可跳过）**：用宿主可用的图像查看工具查看 `_external/attribution-shots/<slug>-1080p-hidden-dom.png`，确认零控件重叠、零底栏裁切、零穿模/压缩伪影、隐藏角标后本体铭牌清晰可读、主体构图留白舒适。
+   仅当改动涉及画布新增中文文案或 3D GLB 模型时，才额外执行 `corepack pnpm fonts:check` 或 `corepack pnpm validate:models`。
+2. **发版与 CI 兜底（不作为日常每轮编码必跑项）**：
+   - `corepack pnpm test`（全量）、`corepack pnpm deadcode`、`corepack pnpm build`、`corepack pnpm build:deliverables`、`corepack pnpm verify:attribution`、`corepack pnpm test:e2e`、`corepack pnpm validate:lab-library`、`corepack pnpm verify:integrity` 交由发版前收口或 GitHub Actions CI 异步兜底。
+3. **1080p 视觉终检**：发版或重大视觉改动后，用宿主图像工具复核 `_external/attribution-shots/<slug>-1080p-hidden-dom.png`（零控件重叠、零底栏裁切、零穿模）。

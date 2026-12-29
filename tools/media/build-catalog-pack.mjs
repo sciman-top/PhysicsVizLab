@@ -355,9 +355,21 @@ ${catalogJsonLd}
 
       backBtn.addEventListener('click', unmountStage);
       searchInput.addEventListener('input', renderGrid);
+      const syncFullscreenBtn = () => {
+        const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        fullscreenBtn.textContent = active ? '退出全屏' : '全屏';
+        fullscreenBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      };
+      document.addEventListener('fullscreenchange', syncFullscreenBtn);
+      document.addEventListener('webkitfullscreenchange', syncFullscreenBtn);
+      syncFullscreenBtn();
+
       fullscreenBtn.addEventListener('click', () => {
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-        else document.documentElement.requestFullscreen?.().catch(() => {});
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch(() => {});
+        } else {
+          (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)?.call(document.documentElement)?.catch(() => {});
+        }
       });
 
       renderTopics();

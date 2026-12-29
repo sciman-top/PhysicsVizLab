@@ -38,6 +38,7 @@ import {
   PointLight,
   RingGeometry,
   Shape,
+  Sprite,
   SRGBColorSpace,
   SphereGeometry,
   TorusGeometry,
@@ -51,13 +52,18 @@ import {
   BENCH_MIN_X_CM,
   CANDLE_FLAME_HEIGHT_CM,
   CANDLE_FLAME_MAX_RADIUS_CM,
+  DEFAULT_LENS_RADIUS_CM,
   F_LED_CHIPS,
+  HALF_CARD_HALF_WIDTH_CM,
+  ONE_OCCLUDER_SPEC,
   SCREEN_SIZE_CM,
 } from '../../domain/optics/presets';
 import { EYE_EMMETROPIA_RETINA_CM } from '../../domain/optics/humanEyeEngine';
+import { computeAttachedOccluderVisualXCm } from '../../domain/optics/occlusionModel';
 import type { OcclusionClippedRay } from '../../domain/optics/principalRayOcclusion';
 import type { PointSourceFanRay3D } from '../../domain/optics/thinLens3d';
 import { createBenchRaysController } from './benchRaysBuilder';
+import { getOneCharPolygon2D } from './occluderGlsl';
 import { createAnatomicalEyeballParts } from './humanEyeRig';
 import {
   buildBiconvexGlassGeometry,
@@ -66,6 +72,7 @@ import {
   createOpticalAxisLine,
   createOpticalGlassMaterial,
   createOpticalPlaqueMesh,
+  createOpticsLabelSprite,
   createRoundedRectShape,
   createSharedFocalMarker,
   HALF_CARD_HEIGHT_CM,
@@ -86,17 +93,23 @@ import {
 } from './opticsVisualPolish';
 
 export const BENCH_RAIL_TOP_Y = -10.5;
-export const BENCH_LENGTH_CM = BENCH_MAX_X_CM - BENCH_MIN_X_CM; // 105 cm
-export const BENCH_CENTER_X_CM = 0.5 * (BENCH_MIN_X_CM + BENCH_MAX_X_CM); // +2.5 cm
+export const BENCH_LENGTH_CM = BENCH_MAX_X_CM - BENCH_MIN_X_CM; // 100 cm
+export const BENCH_CENTER_X_CM = 0.5 * (BENCH_MIN_X_CM + BENCH_MAX_X_CM); // 0 cm
 const RULER_PAD_CM = 3.0;
 const RULER_TOTAL_LENGTH_CM = BENCH_LENGTH_CM + RULER_PAD_CM * 2;
 const RULER_FACE_HEIGHT_CM = 2.6;
 
+export type BenchRulerMode = 'centered' | 'zero-to-100';
+
 /**
  * Generates an undistorted, matte-black anodized aluminum ruler texture with crisp white
  * laser-etched markings (faithful to `references/凸透镜/光具座.webp`).
+ * Supports both centered (`-50 ~ +50 cm`, default) and absolute (`0 ~ 100 cm`) scales.
  */
-export function createBenchRulerTexture(widthPx: 2048 | 4096 = 4096): CanvasTexture {
+export function createBenchRulerTexture(
+  widthPx: 2048 | 4096 = 4096,
+  rulerMode: BenchRulerMode = 'centered',
+): CanvasTexture {
   const heightPx = 256;
   const canvas = document.createElement('canvas');
   canvas.width = widthPx;
@@ -151,7 +164,12 @@ export function createBenchRulerTexture(widthPx: 2048 | 4096 = 4096): CanvasText
         ctx.scale(xScaleComp, 1);
         ctx.font = '700 108px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
         ctx.fillStyle = isZero ? '#38bdf8' : '#f8fafc';
-        const label = isZero ? '0' : `${cm > 0 ? '+' : ''}${cm}`;
+        const label =
+          rulerMode === 'zero-to-100'
+            ? String(cm + 50)
+            : isZero
+              ? '0'
+              : `${cm > 0 ? '+' : ''}${cm}`;
         ctx.fillText(label, 0, 0);
         ctx.restore();
       }
@@ -191,9 +209,13 @@ export function createBenchRulerTexture(widthPx: 2048 | 4096 = 4096): CanvasText
 
 export interface OpticalBenchRig {
   readonly root: Group;
-  /** Always-on-top focal beacons (rendered in final overlay pass so Pass-2 3D images never occlude F / 2F!). */
+  /** Always-on-bottom focal beacons (rendered BEFORE Pass-1 scene for all non-3D-solid modes). */
+  readonly focalUnderlayGroup: Group;
+  /** Always-on-top focal beacons (rendered AFTER Pass-2 3D solid image in Mode B). */
   readonly focalOverlayGroup: Group;
+  readonly focalBeacons: ReadonlyArray<Group>;
   readonly rulerMesh: Mesh;
+  readonly setRulerMode: (mode: BenchRulerMode) => void;
   readonly focalMarkers: {
     readonly f1: Group;
     readonly f2: Group;
@@ -243,6 +265,7 @@ export interface OpticalBenchRig {
     readonly stemMesh: Mesh;
     readonly halfCardGroup: Group;
     readonly oneShapeGroup: Group;
+    readonly oneShapeLabel: Sprite;
     readonly dragHitbox: Mesh;
   };
   readonly virtualImageGroup: Group;
@@ -250,6 +273,7 @@ export interface OpticalBenchRig {
     readonly group: Group;
     readonly fLedGroup: Group;
     readonly candleGroup: Group;
+    readonly pointBulbGroup: Group;
     readonly candleSaucerMesh: Mesh;
     readonly candleWaxMesh: Mesh;
     readonly candleWickMesh: Mesh;
@@ -261,11 +285,26 @@ export interface OpticalBenchRig {
     readonly isVirtualStyle: () => boolean;
   };
   readonly imagePointMarker: Group;
+  readonly candleProbeDragTarget: Group;
   readonly reversibilityGhostGroup: Group;
   readonly raysGroup: Group;
   readonly coneGroup: Group;
   readonly blindZoneGroup: Group;
   readonly principalAxisLine: Line;
+  updateCandleProbeMarkers: (params: {
+    visible: boolean;
+    objectXCm: number;
+    flameBottomYCm: number;
+    flameTopYCm: number;
+    probeYCm: number;
+    imagePoint: {
+      x: number;
+      y: number;
+      flameBottomYCm: number;
+      flameTopYCm: number;
+      isVirtual: boolean;
+    } | null;
+  }) => void;
   updateLensGeometry: (focalLengthCm: number, lensRadiusCm: number) => void;
   updateEyeLensModel: (enabled: boolean, retinaDistCm: number, lensOffsetYCm: number) => void;
   updateFocalMarkers: (
@@ -275,6 +314,7 @@ export interface OpticalBenchRig {
     imageSideScale?: number,
   ) => void;
   setFocalBeaconsDepthTest: (depthTest: boolean) => void;
+  setFocalBeaconsOverlayMode: (isOverlay: boolean) => void;
   setCandlePhase: (timeSec: number, swayStrength?: number) => void;
   setCandleDragTilt: (tiltXCm: number) => void;
   updateCandleWaxHeight: (waxHeightCm: number) => void;
@@ -283,6 +323,7 @@ export interface OpticalBenchRig {
   triggerSnapPulse: (worldXCm: number, worldYCm: number, colorHex?: number) => void;
   stepSnapPulse: (dtSec: number) => boolean;
   setCarriageShadowPositions: (positions: ReadonlyArray<{ x: number; visible: boolean }>) => void;
+  setScreenTexture: (tex: Texture) => void;
   setQualityTier: (tier: QualityTier) => void;
   getPrecisionLensMountTemplate: () => Object3D | null;
   updatePrincipalRays: (
@@ -295,6 +336,7 @@ export interface OpticalBenchRig {
     lensOffsetYCm?: number,
     lensRadiusCm?: number,
     animProgress?: number,
+    imageDistanceCm?: number | null,
   ) => void;
   updatePointSourceRays: (params: {
     rays: readonly PointSourceFanRay3D[];
@@ -307,9 +349,11 @@ export interface OpticalBenchRig {
     occluderMode: number;
     occluderXCm: number;
     occluderOffsetYCm: number;
+    occluderCardSizeCm?: number;
     visible: boolean;
     reverseRays?: boolean;
     animProgress?: number;
+    showVirtualExtensions?: boolean;
   }) => void;
   updateExtendedDiskBoundaryRays: (params: {
     objectDistanceCm: number;
@@ -322,6 +366,7 @@ export interface OpticalBenchRig {
     occluderMode: number;
     occluderXCm: number;
     occluderOffsetYCm: number;
+    occluderCardSizeCm?: number;
     visible: boolean;
     reverseRays?: boolean;
   }) => void;
@@ -348,6 +393,7 @@ export interface OpticalBenchRig {
     occluderXCm: number,
     occluderOffsetYCm: number,
     rayLevel: number,
+    occluderCardSizeCm?: number,
   ) => void;
   updateCollimatedBeam: (
     lensRadiusCm: number,
@@ -358,6 +404,7 @@ export interface OpticalBenchRig {
     occluderMode?: number,
     occluderXCm?: number,
     occluderOffsetYCm?: number,
+    occluderCardSizeCm?: number,
   ) => void;
   updateLightCone: (
     objectDistanceCm: number,
@@ -371,13 +418,16 @@ export interface OpticalBenchRig {
     occluderXCm?: number,
     occluderOffsetYCm?: number,
     sourceRadiusCm?: number,
+    occluderCardSizeCm?: number,
   ) => void;
   updateOcclusionBlindZone: (params: {
     occluderMode: number;
     occluderXCm: number;
     occluderOffsetYCm: number;
+    occluderCardSizeCm?: number;
     lensRadiusCm: number;
     lensOffsetYCm: number;
+    xLeftCm?: number;
     visible: boolean;
   }) => void;
   dispose: () => void;
@@ -464,6 +514,7 @@ export function buildOpticalBenchRig(
   onBenchAssetReady?: (parts?: PrecisionBenchGlbParts) => void,
 ): OpticalBenchRig {
   const root = new Group();
+  const focalUnderlayGroup = new Group();
   const focalOverlayGroup = new Group();
   const microMaps = createLabMicroSurfaceMaps({ size: 256, repeat: 2 });
 
@@ -553,23 +604,41 @@ export function buildOpticalBenchRig(
   root.add(precisionPedestalsGroup);
 
   // Vertical obsidian-navy front ruler directly on the mono-rail face (z = +0.76 cm, right beneath the optical axis!)
-  const rulerTex = createBenchRulerTexture(rulerWidthPx);
+  const rulerTexCentered = createBenchRulerTexture(rulerWidthPx, 'centered');
+  let rulerTexZeroTo100: CanvasTexture | null = null;
+  let currentRulerMode: BenchRulerMode = 'centered';
+  const rulerMat = new MeshStandardMaterial({
+    map: rulerTexCentered,
+    metalness: 0.18,
+    roughness: 0.36,
+  });
   const rulerMesh = new Mesh(
     new PlaneGeometry(RULER_TOTAL_LENGTH_CM, RULER_FACE_HEIGHT_CM),
-    new MeshStandardMaterial({
-      map: rulerTex,
-      metalness: 0.18,
-      roughness: 0.36,
-    }),
+    rulerMat,
   );
   rulerMesh.position.set(BENCH_CENTER_X_CM, BENCH_RAIL_TOP_Y - 1.38, 0.76);
   root.add(rulerMesh);
+
+  const setRulerMode = (mode: BenchRulerMode) => {
+    if (mode === currentRulerMode) return;
+    currentRulerMode = mode;
+    if (mode === 'zero-to-100') {
+      if (!rulerTexZeroTo100) {
+        rulerTexZeroTo100 = createBenchRulerTexture(rulerWidthPx, 'zero-to-100');
+      }
+      rulerMat.map = rulerTexZeroTo100;
+    } else {
+      rulerMat.map = rulerTexCentered;
+    }
+    rulerMat.needsUpdate = true;
+  };
 
   // Crisp dashed optical axis reference line (shared primitive)
   const principalAxisLine = createOpticalAxisLine(BENCH_MIN_X_CM, BENCH_MAX_X_CM);
   root.add(principalAxisLine);
 
-  // High-contrast focal beacons (shared primitive, rendered in final overlay pass)
+  // High-contrast focal beacons (shared primitive; parented to focalUnderlayGroup or focalOverlayGroup by mode)
+  const focalBeacons: Group[] = [];
   const makeFocalMarker = (kind: 'F' | '2F'): Group => {
     const { group: grp, axisBeacon } = createSharedFocalMarker({
       kind,
@@ -579,7 +648,8 @@ export function buildOpticalBenchRig(
       badgeSize: [3.4, 1.65],
       alwaysOnTop: true,
     });
-    focalOverlayGroup.add(axisBeacon);
+    focalUnderlayGroup.add(axisBeacon);
+    focalBeacons.push(axisBeacon);
     root.add(grp);
     return grp;
   };
@@ -603,23 +673,24 @@ export function buildOpticalBenchRig(
   lensGroup.add(stemMesh);
 
   const glassMat = createOpticalGlassMaterial();
-  const glassMesh = new Mesh(buildBiconvexGlassGeometry(10, 4.0), glassMat);
+  const glassMesh = new Mesh(buildBiconvexGlassGeometry(10, DEFAULT_LENS_RADIUS_CM), glassMat);
   lensGroup.add(glassMesh);
 
-  const groundEdgeMesh = createGroundGlassEdgeMesh(4.0);
+  const groundEdgeMesh = createGroundGlassEdgeMesh(DEFAULT_LENS_RADIUS_CM);
   lensGroup.add(groundEdgeMesh);
 
   const lensBarrelMat = createLensBarrelMaterial();
   // Fallback optical barrel (automatically hidden when Blender CNC lens mount GLB attaches)
-  const rimMesh = new Mesh(new TorusGeometry(4.15, 0.34, 20, 64), lensBarrelMat);
+  const rimMesh = new Mesh(new TorusGeometry(DEFAULT_LENS_RADIUS_CM + 0.15, 0.34, 20, 64), lensBarrelMat);
   rimMesh.rotation.y = Math.PI / 2;
   lensGroup.add(rimMesh);
 
   const lensBoss = new Mesh(new BoxGeometry(0.85, 0.9, 0.85), lensBarrelMat);
-  lensBoss.position.set(0, -4.55, 0);
+  lensBoss.position.set(0, -(DEFAULT_LENS_RADIUS_CM + 0.55), 0);
   lensGroup.add(lensBoss);
 
   const precisionMountGroup = new Group();
+  precisionMountGroup.scale.set(1, DEFAULT_LENS_RADIUS_CM / 4.0, DEFAULT_LENS_RADIUS_CM / 4.0);
   precisionMountGroup.visible = false;
   lensGroup.add(precisionMountGroup);
 
@@ -637,7 +708,7 @@ export function buildOpticalBenchRig(
   lensGroup.add(eyeLensGroup);
 
   const lensDragHitbox = new Mesh(
-    new BoxGeometry(2.2, 12, 9.5),
+    new BoxGeometry(2.4, DEFAULT_LENS_RADIUS_CM * 2 + 4.0, DEFAULT_LENS_RADIUS_CM * 2 + 1.5),
     new MeshBasicMaterial({ visible: false }),
   );
   lensDragHitbox.userData.dragTarget = 'lens';
@@ -927,7 +998,7 @@ export function buildOpticalBenchRig(
   // Bottom edge sits at local y = 0 so setting halfCardGroup.position.y controls occlusion continuously.
   // Placed cleanly in front of the biconvex lens bulge (dynamically adjusted in updateLensGeometry) so it NEVER clips the glass!
   const halfCardGroup = new Group();
-  const cardW = 9.2;
+  const cardW = HALF_CARD_HALF_WIDTH_CM * 2;
   const cardH = HALF_CARD_HEIGHT_CM;
   const halfCardMesh = new Mesh(new BoxGeometry(0.18, cardH, cardW), blackCardMat);
   halfCardMesh.position.set(0, cardH * 0.5, 0);
@@ -953,9 +1024,9 @@ export function buildOpticalBenchRig(
   // Classroom physical "1"-shaped screen (faithful to reference photo: matte black rectangular plate
   // with circular window cutout + crisp upright serif "1" centered inside the window)
   const oneShapeGroup = new Group();
-  const plateW = 8.4;
-  const plateH = 9.2;
-  const holeR = 2.65;
+  const plateW = ONE_OCCLUDER_SPEC.plateHalfWidthCm * 2;
+  const plateH = ONE_OCCLUDER_SPEC.plateHalfHeightCm * 2;
+  const holeR = ONE_OCCLUDER_SPEC.holeRadiusCm;
   const plateShape = createRoundedRectShape(plateW, plateH, 0.35);
   const holePath = new Shape();
   holePath.absarc(0, 0, holeR, 0, Math.PI * 2, true);
@@ -975,16 +1046,15 @@ export function buildOpticalBenchRig(
   const pR = new Mesh(new BoxGeometry(0.28, plateH, 0.08), cardBorderMat);
   pR.position.set(0, 0, plateW * 0.5);
 
-  // Crisp pointed-top "1" silhouette inside the circular window, matching ONE_OCCLUDER_SPEC 1:1.
-  // Note: rotateY(+PI/2) maps 2D shape +X -> world -Z, so apex at (shape.x = +0.23, y = +2.12)
-  // slopes straight down-left to (-0.98, +1.22) with zero flat top.
+  // Crisp pointed-top "1" silhouette inside the circular window, derived 1:1 from ONE_OCCLUDER_SPEC.
+  // Note: rotateY(+PI/2) maps 2D shape +X -> world -Z, so shape.x = -z.
   const oneCharShape = new Shape();
-  oneCharShape.moveTo(-0.23, -holeR - 0.15);
-  oneCharShape.lineTo(0.23, -holeR - 0.15);
-  oneCharShape.lineTo(0.23, 2.12);
-  oneCharShape.lineTo(-0.98, 1.22);
-  oneCharShape.lineTo(-0.98, 0.88);
-  oneCharShape.lineTo(-0.23, 1.44);
+  const onePoly = getOneCharPolygon2D();
+  onePoly.forEach((pt, idx) => {
+    const sx = -pt.z;
+    if (idx === 0) oneCharShape.moveTo(sx, pt.y);
+    else oneCharShape.lineTo(sx, pt.y);
+  });
   oneCharShape.closePath();
   const oneCharGeo = new ExtrudeGeometry(oneCharShape, { depth: 0.24, bevelEnabled: false });
   oneCharGeo.translate(0, 0, -0.12);
@@ -1006,6 +1076,15 @@ export function buildOpticalBenchRig(
   oneShapeGroup.add(plateMesh, oneCharMesh, oneCharEdges, holeRim, pTop, pBot, pL, pR);
   oneShapeGroup.visible = false;
   occluderGroup.add(oneShapeGroup);
+
+  const oneShapeLabel = createOpticsLabelSprite('等效发光点', {
+    borderHex: 'rgba(251, 191, 36, 0.88)',
+    textHex: '#fef3c7',
+    scale: [6.8, 1.7],
+    fontSizePx: 54,
+  });
+  oneShapeLabel.visible = false;
+  root.add(oneShapeLabel);
 
   const occDragHitbox = new Mesh(
     new BoxGeometry(1.1, 9.4, 9.2),
@@ -1100,6 +1179,31 @@ export function buildOpticalBenchRig(
   imgCandleGroup.visible = false;
   virtualImageGroup.add(imgCandleGroup);
 
+  // Spatial image for point-bulb source (luminous warm core + soft halo, matching point-bulb hue)
+  const imgPointBulbGroup = new Group();
+  const imgPointCoreMat = new MeshBasicMaterial({
+    color: 0xfff8dc,
+    transparent: true,
+    opacity: 0.96,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const imgPointHaloMat = new MeshBasicMaterial({
+    color: 0xf59e0b,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    toneMapped: false,
+  });
+  const imgPointCore = new Mesh(new SphereGeometry(0.32, 18, 18), imgPointCoreMat);
+  imgPointCore.renderOrder = 12;
+  const imgPointHalo = new Mesh(new SphereGeometry(0.68, 18, 18), imgPointHaloMat);
+  imgPointHalo.renderOrder = 11;
+  imgPointBulbGroup.add(imgPointCore, imgPointHalo);
+  imgPointBulbGroup.visible = false;
+  virtualImageGroup.add(imgPointBulbGroup);
+
   let spatialIsVirtual = false;
   // Lens-plane occluder dim factor (1 = full aperture). Multiplies the opacities of whichever style is current, so
   // the overlay dims exactly like the screen texture under it when an occluder removes aperture in the lens plane.
@@ -1109,6 +1213,8 @@ export function buildOpticalBenchRig(
     vChipMat.opacity = opacity * d;
     imgWaxMat.opacity = opacity * 0.65 * d;
     imgWickMat.opacity = opacity * 0.5 * d;
+    imgPointCoreMat.opacity = Math.min(1.0, opacity * 1.0) * d;
+    imgPointHaloMat.opacity = Math.min(0.65, opacity * 0.45) * d;
     spatialCandleFlame.setOpacity(Math.min(1.0, opacity * 1.05) * d);
   };
   const applySpatialStyleOpacity = () => {
@@ -1119,12 +1225,16 @@ export function buildOpticalBenchRig(
       spatialCandleFlame.setOpacity(0.28 * d);
       imgWaxMat.opacity = 0.0;
       imgWickMat.opacity = 0.0;
+      imgPointCoreMat.opacity = 0.36 * d;
+      imgPointHaloMat.opacity = 0.22 * d;
     } else {
       vChipMat.side = DoubleSide;
       vChipMat.opacity = 0.96 * d;
       spatialCandleFlame.setOpacity(0.96 * d);
       imgWaxMat.opacity = 0.56 * d;
       imgWickMat.opacity = 0.45 * d;
+      imgPointCoreMat.opacity = 0.96 * d;
+      imgPointHaloMat.opacity = 0.42 * d;
     }
   };
   const setSpatialImageVirtualStyle = (isVirtual: boolean) => {
@@ -1156,6 +1266,154 @@ export function buildOpticalBenchRig(
   imagePointMarker.add(imgDotCore);
   imagePointMarker.visible = false;
   root.add(imagePointMarker);
+
+  // 6c. Candle flame & conjugate image vertical centerlines + luminous/image point markers
+  const candleProbeGroup = new Group();
+  candleProbeGroup.visible = false;
+  const probeCenterlineMat = new MeshBasicMaterial({
+    color: 0xfef08a,
+    transparent: true,
+    opacity: 0.72,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const probeCenterlineMesh = new Mesh(new CylinderGeometry(0.035, 0.035, 1.0, 8), probeCenterlineMat);
+  probeCenterlineMesh.renderOrder = 25;
+  const probeTickGeo = new BoxGeometry(0.04, 0.05, 0.42);
+  const probeTopTick = new Mesh(probeTickGeo, probeCenterlineMat);
+  const probeBotTick = new Mesh(probeTickGeo, probeCenterlineMat);
+  probeTopTick.renderOrder = 25;
+  probeBotTick.renderOrder = 25;
+
+  const probeImgCenterlineMat = new MeshBasicMaterial({
+    color: 0x86efac,
+    transparent: true,
+    opacity: 0.72,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const probeImgCenterlineGroup = new Group();
+  const probeImgCenterlineMesh = new Mesh(new CylinderGeometry(0.035, 0.035, 1.0, 8), probeImgCenterlineMat);
+  probeImgCenterlineMesh.renderOrder = 25;
+  const probeImgTopTick = new Mesh(probeTickGeo, probeImgCenterlineMat);
+  const probeImgBotTick = new Mesh(probeTickGeo, probeImgCenterlineMat);
+  probeImgTopTick.renderOrder = 25;
+  probeImgBotTick.renderOrder = 25;
+  probeImgCenterlineGroup.add(probeImgCenterlineMesh, probeImgTopTick, probeImgBotTick);
+  candleProbeGroup.add(probeCenterlineMesh, probeTopTick, probeBotTick, probeImgCenterlineGroup);
+
+  const buildProbePointBeacon = (ringHex: number, coreHex: number, outlineHex: number) => {
+    const g = new Group();
+    const outlineMat = new MeshBasicMaterial({
+      color: outlineHex,
+      transparent: true,
+      opacity: 0.9,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const ringMat = new MeshBasicMaterial({
+      color: ringHex,
+      transparent: true,
+      opacity: 0.98,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const coreMat = new MeshBasicMaterial({
+      color: coreHex,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const backing = new Mesh(new TorusGeometry(0.42, 0.11, 10, 28), outlineMat);
+    backing.renderOrder = 26;
+    const ring = new Mesh(new TorusGeometry(0.42, 0.068, 10, 28), ringMat);
+    ring.renderOrder = 27;
+    const core = new Mesh(new SphereGeometry(0.20, 16, 16), coreMat);
+    core.renderOrder = 28;
+    g.add(backing, ring, core);
+    return { group: g, outlineMat, ringMat, coreMat };
+  };
+
+  const probeObjBeacon = buildProbePointBeacon(0xfacc15, 0xfffbeb, 0x451a03);
+  const probeImgBeacon = buildProbePointBeacon(0x4ade80, 0xf0fdf4, 0x052e16);
+  // Dedicated drag target group (beacon + beacon-centered generous sphere + flame-height hitbox)
+  // so dragging the luminous point — even at the very bottom of the flame near the wick/wax top —
+  // reliably grabs only the probe instead of the candle body.
+  const candleProbeDragTarget = new Group();
+  const probeDragHitbox = new Mesh(
+    new BoxGeometry(3.0, 1.0, 3.0),
+    new MeshBasicMaterial({ visible: false }),
+  );
+  probeDragHitbox.userData.dragTarget = 'candle-probe';
+  const probeBeaconHitSphere = new Mesh(
+    new SphereGeometry(1.55, 12, 12),
+    new MeshBasicMaterial({ visible: false }),
+  );
+  probeBeaconHitSphere.userData.dragTarget = 'candle-probe';
+  probeObjBeacon.group.add(probeBeaconHitSphere);
+  candleProbeDragTarget.add(probeObjBeacon.group, probeDragHitbox);
+  candleProbeGroup.add(candleProbeDragTarget, probeImgBeacon.group);
+  root.add(candleProbeGroup);
+
+  const updateCandleProbeMarkers = (params: {
+    visible: boolean;
+    objectXCm: number;
+    flameBottomYCm: number;
+    flameTopYCm: number;
+    probeYCm: number;
+    imagePoint: {
+      x: number;
+      y: number;
+      flameBottomYCm: number;
+      flameTopYCm: number;
+      isVirtual: boolean;
+    } | null;
+  }) => {
+    candleProbeGroup.visible = params.visible;
+    if (!params.visible) return;
+    const flameH = Math.max(0.2, params.flameTopYCm - params.flameBottomYCm);
+    const midY = 0.5 * (params.flameBottomYCm + params.flameTopYCm);
+    probeCenterlineMesh.scale.set(1, flameH, 1);
+    probeCenterlineMesh.position.set(params.objectXCm, midY, 0);
+    probeTopTick.position.set(params.objectXCm, params.flameTopYCm, 0);
+    probeBotTick.position.set(params.objectXCm, params.flameBottomYCm, 0);
+    probeObjBeacon.group.position.set(params.objectXCm, params.probeYCm, 0);
+    const hitboxBottom = params.flameBottomYCm - 1.15;
+    const hitboxTop = params.flameTopYCm + 0.85;
+    probeDragHitbox.scale.set(1, Math.max(1.2, hitboxTop - hitboxBottom), 1);
+    probeDragHitbox.position.set(params.objectXCm, 0.5 * (hitboxBottom + hitboxTop), 0);
+
+    if (params.imagePoint) {
+      const imgSpan = Math.max(0.2, Math.abs(params.imagePoint.flameTopYCm - params.imagePoint.flameBottomYCm));
+      const imgMidY = 0.5 * (params.imagePoint.flameBottomYCm + params.imagePoint.flameTopYCm);
+      probeImgCenterlineGroup.visible = true;
+      probeImgCenterlineMesh.scale.set(1, imgSpan, 1);
+      probeImgCenterlineMesh.position.set(params.imagePoint.x, imgMidY, 0);
+      probeImgTopTick.position.set(params.imagePoint.x, params.imagePoint.flameTopYCm, 0);
+      probeImgBotTick.position.set(params.imagePoint.x, params.imagePoint.flameBottomYCm, 0);
+
+      probeImgBeacon.group.visible = true;
+      probeImgBeacon.group.position.set(params.imagePoint.x, params.imagePoint.y, 0);
+      if (params.imagePoint.isVirtual) {
+        probeImgCenterlineMat.color.setHex(0x7dd3fc);
+        probeImgBeacon.ringMat.color.setHex(0x38bdf8);
+        probeImgBeacon.coreMat.color.setHex(0xe0f2fe);
+        probeImgBeacon.outlineMat.color.setHex(0x082f49);
+      } else {
+        probeImgCenterlineMat.color.setHex(0x86efac);
+        probeImgBeacon.ringMat.color.setHex(0x4ade80);
+        probeImgBeacon.coreMat.color.setHex(0xf0fdf4);
+        probeImgBeacon.outlineMat.color.setHex(0x052e16);
+      }
+    } else {
+      probeImgCenterlineGroup.visible = false;
+      probeImgBeacon.group.visible = false;
+    }
+  };
 
   // 7. Sleek rail pointer for reversibility previous-position indicator
   const reversibilityGhostGroup = new Group();
@@ -1300,6 +1558,22 @@ export function buildOpticalBenchRig(
             if (fb) fb.visible = false;
             const inst = parts.carriageBaseTemplate.clone(true);
             inst.position.set(0, BENCH_RAIL_TOP_Y, 0);
+            // The 16 cm screen sits at y = -8.18 (clamp bottom -8.825), which is lower than the
+            // standard carriage post boss top (-7.80). Hide the tall post & side knob on the screen
+            // carriage so the screen clamp rests cleanly atop a dedicated short stem from the bridge (-9.55).
+            if (carriage === screenCarriage) {
+              const hideNames = new Set([
+                'Carriage_PostBoss',
+                'Carriage_PostCollar',
+                'Carriage_BrassSpindle',
+                'Carriage_BrassNut',
+                'Carriage_KnurledKnob',
+                'Carriage_KnobCap',
+              ]);
+              inst.traverse((obj) => {
+                if (hideNames.has(obj.name)) obj.visible = false;
+              });
+            }
             carriage.add(inst);
           }
         }
@@ -1375,7 +1649,7 @@ export function buildOpticalBenchRig(
     );
   }
 
-  let lastLensRadiusCm = 4.0;
+  let lastLensRadiusCm = DEFAULT_LENS_RADIUS_CM;
   const updateLensGeometry = (focalLengthCm: number, lensRadiusCm: number) => {
     glassMesh.geometry.dispose();
     glassMesh.geometry = buildBiconvexGlassGeometry(focalLengthCm, lensRadiusCm);
@@ -1393,9 +1667,7 @@ export function buildOpticalBenchRig(
       precisionMountGroup.scale.set(1, mountScale, mountScale);
     }
     // Keep half-lens occluder card strictly in front of the lens surface (zero glass penetration at any f!)
-    const sag = Math.min(lensRadiusCm * 0.42, Math.max(0.32, (lensRadiusCm * lensRadiusCm) / (1.85 * focalLengthCm)));
-    const halfCenter = 0.16 + sag;
-    halfCardGroup.position.x = -(halfCenter + 0.28);
+    halfCardGroup.position.x = computeAttachedOccluderVisualXCm(lensRadiusCm, focalLengthCm);
   };
 
   const updateEyeLensModel = (enabled: boolean, retinaDistCm: number, lensOffsetYCm: number) => {
@@ -1503,14 +1775,39 @@ export function buildOpticalBenchRig(
   updateFocalMarkers(10);
 
   const setFocalBeaconsDepthTest = (depthTest: boolean) => {
-    focalOverlayGroup.traverse((obj) => {
-      if (obj.userData.isSnapPulse === true) return;
-      const m = (obj as Mesh).material as MeshBasicMaterial | undefined;
-      if (m && m.depthTest !== depthTest) {
-        m.depthTest = depthTest;
-        m.needsUpdate = true;
+    for (const beacon of focalBeacons) {
+      beacon.traverse((obj) => {
+        const m = (obj as Mesh).material as MeshBasicMaterial | undefined;
+        if (m && m.depthTest !== depthTest) {
+          m.depthTest = depthTest;
+          m.needsUpdate = true;
+        }
+      });
+    }
+  };
+
+  let currentOverlayMode: boolean | null = null;
+  const setFocalBeaconsOverlayMode = (isOverlay: boolean) => {
+    if (currentOverlayMode === isOverlay) return;
+    currentOverlayMode = isOverlay;
+    const targetParent = isOverlay ? focalOverlayGroup : focalUnderlayGroup;
+    const roBase = isOverlay ? 30 : -20;
+    for (const beacon of focalBeacons) {
+      if (beacon.parent !== targetParent) {
+        targetParent.add(beacon);
       }
-    });
+      // Child order in createSharedFocalMarker: [darkBacking, darkCoreBacking, axisRing, coreDot]
+      // Always depthTest=false in both underlay (before main scene) and overlay (after Mode B 3D image)
+      // so F/2F beacons sit cleanly at the very bottom or very top with zero z-fighting/clipping.
+      beacon.children.forEach((child, idx) => {
+        child.renderOrder = idx <= 1 ? roBase : roBase + idx - 1;
+        const m = (child as Mesh).material as MeshBasicMaterial | undefined;
+        if (m && m.depthTest !== false) {
+          m.depthTest = false;
+          m.needsUpdate = true;
+        }
+      });
+    }
   };
 
   const setCandlePhase = (timeSec: number, swayStrength = 1.0) => {
@@ -1560,6 +1857,19 @@ export function buildOpticalBenchRig(
     tabletopHandle.setCarriageShadowPositions(positions);
   };
 
+  const setScreenTexture = (tex: Texture) => {
+    const fm = frontFace.material as MeshBasicMaterial;
+    const rm = rearFace.material as MeshBasicMaterial;
+    if (fm.map !== tex) {
+      fm.map = tex;
+      fm.needsUpdate = true;
+    }
+    if (rm.map !== tex) {
+      rm.map = tex;
+      rm.needsUpdate = true;
+    }
+  };
+
   const setQualityTier = (tier: QualityTier) => {
     if (glassMat instanceof MeshPhysicalMaterial) {
       enhanceOpticalLensGlassMaterial(glassMat, tier);
@@ -1573,6 +1883,9 @@ export function buildOpticalBenchRig(
     // Detach externally owned screenFrontTexture so disposeObject never double-disposes screenRt.texture
     (frontFace.material as MeshBasicMaterial).map = null;
     (rearFace.material as MeshBasicMaterial).map = null;
+    rulerMat.map = null;
+    rulerTexCentered.dispose();
+    rulerTexZeroTo100?.dispose();
     disposeRays();
     tabletopHandle.dispose();
     liveCandleFlame.dispose();
@@ -1580,13 +1893,17 @@ export function buildOpticalBenchRig(
     precisionGlbParts?.dispose();
     microMaps.dispose();
     disposeObject(root);
+    disposeObject(focalUnderlayGroup);
     disposeObject(focalOverlayGroup);
   };
 
   return {
     root,
+    focalUnderlayGroup,
     focalOverlayGroup,
+    focalBeacons,
     rulerMesh,
+    setRulerMode,
     focalMarkers,
     lensAssembly: {
       group: lensGroup,
@@ -1631,6 +1948,7 @@ export function buildOpticalBenchRig(
       stemMesh: occStem,
       halfCardGroup,
       oneShapeGroup,
+      oneShapeLabel,
       dragHitbox: occDragHitbox,
     },
     virtualImageGroup,
@@ -1638,6 +1956,7 @@ export function buildOpticalBenchRig(
       group: virtualImageGroup,
       fLedGroup: imgFLedGroup,
       candleGroup: imgCandleGroup,
+      pointBulbGroup: imgPointBulbGroup,
       candleSaucerMesh: imgCandleSaucer,
       candleWaxMesh: imgCandleWax,
       candleWickMesh: imgCandleWick,
@@ -1648,15 +1967,18 @@ export function buildOpticalBenchRig(
       isVirtualStyle: isSpatialImageVirtualStyle,
     },
     imagePointMarker,
+    candleProbeDragTarget,
     reversibilityGhostGroup,
     raysGroup,
     coneGroup,
     blindZoneGroup,
     principalAxisLine,
+    updateCandleProbeMarkers,
     updateLensGeometry,
     updateEyeLensModel,
     updateFocalMarkers,
     setFocalBeaconsDepthTest,
+    setFocalBeaconsOverlayMode,
     setCandlePhase,
     setCandleDragTilt,
     updateCandleWaxHeight,
@@ -1665,6 +1987,7 @@ export function buildOpticalBenchRig(
     triggerSnapPulse,
     stepSnapPulse,
     setCarriageShadowPositions,
+    setScreenTexture,
     setQualityTier,
     getPrecisionLensMountTemplate: () => precisionGlbParts?.lensMountTemplate ?? null,
     updatePrincipalRays,

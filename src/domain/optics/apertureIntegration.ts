@@ -176,8 +176,8 @@ export type ApertureSource =
 
 export type ApertureOccluder =
   | { readonly kind: 'none' }
-  | { readonly kind: 'half-lens-top'; readonly xCm: number; readonly cutEdgeYCm?: number }
-  | { readonly kind: 'half-lens-bottom'; readonly xCm: number; readonly cutEdgeYCm?: number }
+  | { readonly kind: 'half-lens-top'; readonly xCm: number; readonly cutEdgeYCm?: number; readonly cardSizeCm?: number }
+  | { readonly kind: 'half-lens-bottom'; readonly xCm: number; readonly cutEdgeYCm?: number; readonly cardSizeCm?: number }
   | { readonly kind: 'disk'; readonly xCm: number; readonly centerYCm: number; readonly centerZCm: number; readonly radiusCm: number }
   | { readonly kind: 'one-shape'; readonly xCm: number; readonly centerYCm?: number; readonly centerZCm?: number };
 
@@ -192,10 +192,13 @@ export function isPointOccluded(occluder: ApertureOccluder, yCm: number, zCm: nu
         occluder.cutEdgeYCm !== undefined && Number.isFinite(occluder.cutEdgeYCm)
           ? occluder.cutEdgeYCm
           : 0;
+      const hasCustomSize = occluder.cardSizeCm !== undefined && Number.isFinite(occluder.cardSizeCm) && occluder.cardSizeCm > 0;
+      const cardH = hasCustomSize ? occluder.cardSizeCm! : HALF_CARD_HEIGHT_CM;
+      const halfW = hasCustomSize ? cardH * 0.5 : HALF_CARD_HALF_WIDTH_CM;
       return (
-        Math.abs(zCm) <= HALF_CARD_HALF_WIDTH_CM &&
+        Math.abs(zCm) <= halfW &&
         yCm >= cutEdge &&
-        yCm <= cutEdge + HALF_CARD_HEIGHT_CM
+        yCm <= cutEdge + cardH
       );
     }
     case 'half-lens-bottom': {
@@ -203,10 +206,13 @@ export function isPointOccluded(occluder: ApertureOccluder, yCm: number, zCm: nu
         occluder.cutEdgeYCm !== undefined && Number.isFinite(occluder.cutEdgeYCm)
           ? occluder.cutEdgeYCm
           : 0;
+      const hasCustomSize = occluder.cardSizeCm !== undefined && Number.isFinite(occluder.cardSizeCm) && occluder.cardSizeCm > 0;
+      const cardH = hasCustomSize ? occluder.cardSizeCm! : HALF_CARD_HEIGHT_CM;
+      const halfW = hasCustomSize ? cardH * 0.5 : HALF_CARD_HALF_WIDTH_CM;
       return (
-        Math.abs(zCm) <= HALF_CARD_HALF_WIDTH_CM &&
+        Math.abs(zCm) <= halfW &&
         yCm <= cutEdge &&
-        yCm >= cutEdge - HALF_CARD_HEIGHT_CM
+        yCm >= cutEdge - cardH
       );
     }
     case 'disk': {
@@ -450,7 +456,7 @@ export function evaluateScreenIrradiance(params: ApertureIntegrationParams): Ape
   }
 
   // Scale by (R / R_ref)^2 so irradiance obeys radiometric flux conservation E ∝ π R² when R changes,
-  // while preserving exact unit calibration at DEFAULT_LENS_RADIUS_CM (4.0 cm).
+  // while preserving exact unit calibration at DEFAULT_LENS_RADIUS_CM (5.0 cm).
   const areaScale = (R / DEFAULT_LENS_RADIUS_CM) * (R / DEFAULT_LENS_RADIUS_CM);
 
   return {
@@ -547,9 +553,16 @@ export function computeLensPlaneOpenFraction(
   if (occluder.kind === 'none') return 1;
   if (!Number.isFinite(lensRadiusCm) || lensRadiusCm <= 0) return 0;
   const safeLensOffsetY = Number.isFinite(lensOffsetYCm) ? lensOffsetYCm : 0;
+  const hasCustomSize =
+    (occluder.kind === 'half-lens-top' || occluder.kind === 'half-lens-bottom') &&
+    occluder.cardSizeCm !== undefined &&
+    Number.isFinite(occluder.cardSizeCm) &&
+    occluder.cardSizeCm > 0;
+  const cardH = hasCustomSize ? occluder.cardSizeCm! : HALF_CARD_HEIGHT_CM;
+  const halfW = cardH * 0.5;
   if (
     (occluder.kind === 'half-lens-top' || occluder.kind === 'half-lens-bottom') &&
-    lensRadiusCm <= HALF_CARD_HALF_WIDTH_CM
+    lensRadiusCm <= halfW
   ) {
     // Share of the disk above line y_rel = lineY: (acos t - t·sqrt(1 - t²)) / π with t = clamp(lineY / R, -1, 1).
     const rawEdge = occluder.cutEdgeYCm;
@@ -559,11 +572,11 @@ export function computeLensPlaneOpenFraction(
       return (Math.acos(t) - t * Math.sqrt(Math.max(0, 1 - t * t))) / Math.PI;
     };
     if (occluder.kind === 'half-lens-top') {
-      // Finite classroom black card spans y_rel ∈ [edge, edge + HALF_CARD_HEIGHT_CM] (width 9.2 cm > 2R).
-      const covered = Math.max(0, diskAbove(edge) - diskAbove(edge + HALF_CARD_HEIGHT_CM));
+      // Finite classroom black card spans y_rel ∈ [edge, edge + cardH] (width >= 2R).
+      const covered = Math.max(0, diskAbove(edge) - diskAbove(edge + cardH));
       return 1 - covered;
     }
-    const covered = Math.max(0, diskAbove(edge - HALF_CARD_HEIGHT_CM) - diskAbove(edge));
+    const covered = Math.max(0, diskAbove(edge - cardH) - diskAbove(edge));
     return 1 - covered;
   }
   const samples = DEFAULT_1024_DISK_SAMPLES;

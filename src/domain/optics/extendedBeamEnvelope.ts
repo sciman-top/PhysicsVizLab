@@ -153,11 +153,15 @@ export function computeExtendedDiskPassingPolygons(params: ExtendedBeamParams): 
     !Number.isFinite(params.objectDistanceCm) ||
     !Number.isFinite(params.focalLengthCm) ||
     !Number.isFinite(params.lensRadiusCm) ||
+    params.lensRadiusCm <= 0 ||
     !Number.isFinite(params.sourceYCm) ||
     !Number.isFinite(params.sourceRadiusCm) ||
+    params.sourceRadiusCm < 0 ||
     !Number.isFinite(params.lensOffsetYCm) ||
     !Number.isFinite(params.occluderXCm) ||
-    !Number.isFinite(params.screenXCm)
+    !Number.isFinite(params.occluderOffsetYCm) ||
+    !Number.isFinite(params.screenXCm) ||
+    (params.halfCardHeightCm !== undefined && (!Number.isFinite(params.halfCardHeightCm) || params.halfCardHeightCm <= 0))
   ) {
     return [];
   }

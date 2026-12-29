@@ -12,8 +12,6 @@
  */
 
 import {
-  AnimationAction,
-  AnimationMixer,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -23,21 +21,13 @@ import {
   Group,
   LessEqualDepth,
   LinearFilter,
-  LoopRepeat,
-  Matrix3,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
-  MeshPhysicalMaterial,
   MeshStandardMaterial,
-  SkinnedMesh,
   SphereGeometry,
   SRGBColorSpace,
-  Vector3,
   type Material,
-  type Texture,
 } from 'three';
-import nezhaGlbUrl from '../../../assets/models/convex-lens/nezha.glb?url';
 import { EYE_N_VITREOUS } from '../../domain/optics/humanEyeEngine';
 import { SPHERE_RADIUS_CM } from '../../domain/optics/presets';
 import {
@@ -50,11 +40,9 @@ import {
   MODE_B_IMAGE_BOUND_CM,
   type FocalClipPool,
 } from '../../domain/optics/thinLens3d';
-import { createPreIntegratedSkinLut, enhanceRealisticSkinMaterial } from '../studioLookDev';
-import { createStudioGltfLoader, disposeObject, loadStudioGltf } from '../ThreeSceneHost';
+import { disposeObject } from '../ThreeSceneHost';
 
-export type ModeBObjectKind = 'cube' | 'sphere' | 'cone' | 'nezha';
-export type NezhaPoseId = 'stance' | 'thrust' | 'crane' | 'flourish';
+export type ModeBObjectKind = 'cube' | 'sphere' | 'cone';
 
 /**
  * Generates a crisp classic black-and-white soccer ball equirectangular texture
@@ -347,8 +335,6 @@ export interface ModeB3DRig {
     objectDistanceCm: number,
     lensXCm: number,
     lensOffsetYCm: number,
-    nezhaPose?: NezhaPoseId,
-    nezhaPlaying?: boolean,
   ) => void;
   /** Render the 3D real image as a translucent auxiliary guide (e.g. when rays would focus behind an opaque retina). */
   setRealImageAuxiliaryGhost: (ghost: boolean) => void;
@@ -357,12 +343,10 @@ export interface ModeB3DRig {
    * by toggling only `opacity` and `depthWrite` without flipping `transparent` or setting `needsUpdate = true`.
    */
   setRealImageRetinaOpaqueOverride: (override: boolean) => void;
-  /** Advance Nezha martial-arts choreography when playing; returns true if animating. */
-  tick: (dtSeconds: number) => boolean;
   dispose: () => void;
 }
 
-export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
+export function createModeB3DRig(): ModeB3DRig {
   const objectGroup = new Group();
   const imageGroup = new Group();
 
@@ -412,53 +396,12 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
   };
   objectGroup.add(objectMeshes.cube, objectMeshes.sphere, objectMeshes.cone);
 
-  const caches: Partial<Record<ModeBObjectKind, SourceMeshCache>> = {
+  const caches: Record<ModeBObjectKind, SourceMeshCache> = {
     cube: extractSourceCache(cubeGeo),
     sphere: extractSourceCache(sphereGeo),
     cone: extractSourceCache(coneGeo),
   };
 
-  interface NezhaSkinnedPart {
-    mesh: Mesh | SkinnedMesh;
-    isSkinned: boolean;
-    restPos: Float32Array;
-    restNorm: Float32Array;
-    cache: SourceMeshCache;
-    pool: FocalClipPool;
-    outRealPositions: Float32Array;
-    outRealNormals: Float32Array;
-    outRealUvs: Float32Array;
-    outVirtPositions: Float32Array;
-    outVirtNormals: Float32Array;
-    outVirtUvs: Float32Array;
-    realGeo: BufferGeometry;
-    realPosAttr: BufferAttribute;
-    realNormAttr: BufferAttribute;
-    realUvAttr: BufferAttribute;
-    realMesh: Mesh<BufferGeometry, Material>;
-    realMat: Material;
-    baseRealTransparent: boolean;
-    baseRealOpacity: number;
-    baseRealDepthWrite: boolean;
-    virtGeo: BufferGeometry;
-    virtPosAttr: BufferAttribute;
-    virtNormAttr: BufferAttribute;
-    virtUvAttr: BufferAttribute;
-    virtMesh: Mesh<BufferGeometry, Material>;
-    virtMat: Material;
-  }
-
-  let nezhaRoot: Group | null = null;
-  let nezhaMixer: AnimationMixer | null = null;
-  const nezhaActions: Partial<Record<NezhaPoseId, AnimationAction>> = {};
-  const nezhaParts: NezhaSkinnedPart[] = [];
-  const nezhaImageGroup = new Group();
-  imageGroup.add(nezhaImageGroup);
-  let nezhaReady = false;
-  let currentNezhaPose: NezhaPoseId = 'stance';
-  let currentNezhaPlaying = false;
-  let nezhaPoseSampled = false;
-  let animAccumSec = 0;
   let isRealGhost = false;
   let retinaOpaqueOverride = false;
 
@@ -479,394 +422,12 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     }
   };
 
-  const applyNezhaPartRealMatVisualState = (part: NezhaSkinnedPart, needsRecompile: boolean) => {
-    if (isRealGhost) {
-      part.realMat.transparent = true;
-      part.realMat.opacity = retinaOpaqueOverride
-        ? part.baseRealOpacity
-        : Math.min(GHOST_REAL_OPACITY, part.baseRealOpacity);
-      part.realMat.depthWrite = retinaOpaqueOverride ? part.baseRealDepthWrite : false;
-    } else {
-      part.realMat.transparent = part.baseRealTransparent;
-      part.realMat.opacity = part.baseRealOpacity;
-      part.realMat.depthWrite = part.baseRealDepthWrite;
-    }
-    if (needsRecompile) {
-      part.realMat.needsUpdate = true;
-    }
-  };
-
-  // Snapshot of latest Mode B optical params so tick() can refresh conjugate image smoothly
-  let lastOptical = {
-    enabled: false,
-    kind: 'sphere' as ModeBObjectKind,
-    focalLengthCm: 10,
-    objectDistanceCm: 25,
-    lensXCm: 0,
-    lensOffsetYCm: 0,
-  };
-
   const maxTris = Math.max(
-    caches.cube!.triCount,
-    caches.sphere!.triCount,
-    caches.cone!.triCount,
+    caches.cube.triCount,
+    caches.sphere.triCount,
+    caches.cone.triCount,
   );
   const pool: FocalClipPool = createFocalClipPool(maxTris);
-
-  const tmpPos = new Vector3();
-  const tmpNorm = new Vector3();
-  const tmpObjInv = new Matrix4();
-  const tmpRelMat = new Matrix4();
-  const tmpPostMat = new Matrix4();
-  const tmpNormalMat = new Matrix3();
-  const tmpBindNormalMat = new Matrix3();
-  const tmpPostNormalMat = new Matrix3();
-
-  /** Sample skinned vertex positions & normals into objectGroup local space (+90 deg Y facing +X lens). */
-  const sampleAllNezhaParts = () => {
-    if (!nezhaRoot || nezhaParts.length === 0) return;
-    objectGroup.updateMatrixWorld(true);
-    tmpObjInv.copy(objectGroup.matrixWorld).invert();
-    for (const part of nezhaParts) {
-      const count = Math.floor(part.restPos.length / 3);
-      if (count <= 0) continue;
-      const dstPos = part.cache.basePos;
-      const dstNorm = part.cache.baseNorm;
-
-      tmpRelMat.multiplyMatrices(tmpObjInv, part.mesh.matrixWorld);
-      tmpNormalMat.getNormalMatrix(tmpRelMat);
-
-      const sm = part.isSkinned ? (part.mesh as SkinnedMesh) : null;
-      const skinIdxAttr = sm?.geometry?.getAttribute('skinIndex');
-      const skinWgtAttr = sm?.geometry?.getAttribute('skinWeight');
-      const canSkin = Boolean(
-        sm &&
-          sm.skeleton &&
-          skinIdxAttr &&
-          skinWgtAttr &&
-          skinIdxAttr.count >= count &&
-          skinWgtAttr.count >= count,
-      );
-
-      if (canSkin && sm && sm.skeleton && skinIdxAttr && skinWgtAttr) {
-        sm.skeleton.update();
-        const boneMats = sm.skeleton.boneMatrices;
-        const boneMatLen = boneMats ? boneMats.length : 0;
-        tmpBindNormalMat.getNormalMatrix(sm.bindMatrix);
-        // boneMatrices already include bones[k].matrixWorld (which carries nezhaRoot.rotation.y = +PI/2).
-        // Multiplying by tmpRelMat * bindMatrixInverse matches Three.js's GPU skinning pipeline
-        // (modelMatrix * bindMatrixInverse * boneMatrix * bindMatrix) in objectGroup space without
-        // double-rotating by +90 deg around Y (supports both AttachedBindMode and DetachedBindMode).
-        tmpPostMat.multiplyMatrices(tmpRelMat, sm.bindMatrixInverse);
-        tmpPostNormalMat.getNormalMatrix(tmpPostMat);
-
-        for (let i = 0; i < count; i++) {
-          const i3 = i * 3;
-          tmpPos.set(part.restPos[i3]!, part.restPos[i3 + 1]!, part.restPos[i3 + 2]!);
-          sm.applyBoneTransform(i, tmpPos);
-          tmpPos.applyMatrix4(tmpRelMat);
-          dstPos[i3] = tmpPos.x;
-          dstPos[i3 + 1] = tmpPos.y;
-          dstPos[i3 + 2] = tmpPos.z;
-
-          // Linear-blend 3x3 normal skinning with bindMatrix, boneMatrices & post-transform bounds guards
-          tmpNorm
-            .set(part.restNorm[i3]!, part.restNorm[i3 + 1]!, part.restNorm[i3 + 2]!)
-            .applyMatrix3(tmpBindNormalMat);
-          const rnx = tmpNorm.x;
-          const rny = tmpNorm.y;
-          const rnz = tmpNorm.z;
-          if (boneMats && boneMatLen >= 16) {
-            let sx = 0;
-            let sy = 0;
-            let sz = 0;
-            const i0 = skinIdxAttr.getX(i);
-            const i1 = skinIdxAttr.getY(i);
-            const i2 = skinIdxAttr.getZ(i);
-            const i3b = skinIdxAttr.getW(i);
-            const w0 = skinWgtAttr.getX(i);
-            const w1 = skinWgtAttr.getY(i);
-            const w2 = skinWgtAttr.getZ(i);
-            const w3 = skinWgtAttr.getW(i);
-            if (w0 > 0) {
-              const o = i0 * 16;
-              if (o >= 0 && o + 10 < boneMatLen) {
-                sx += w0 * (boneMats[o]! * rnx + boneMats[o + 4]! * rny + boneMats[o + 8]! * rnz);
-                sy += w0 * (boneMats[o + 1]! * rnx + boneMats[o + 5]! * rny + boneMats[o + 9]! * rnz);
-                sz += w0 * (boneMats[o + 2]! * rnx + boneMats[o + 6]! * rny + boneMats[o + 10]! * rnz);
-              }
-            }
-            if (w1 > 0) {
-              const o = i1 * 16;
-              if (o >= 0 && o + 10 < boneMatLen) {
-                sx += w1 * (boneMats[o]! * rnx + boneMats[o + 4]! * rny + boneMats[o + 8]! * rnz);
-                sy += w1 * (boneMats[o + 1]! * rnx + boneMats[o + 5]! * rny + boneMats[o + 9]! * rnz);
-                sz += w1 * (boneMats[o + 2]! * rnx + boneMats[o + 6]! * rny + boneMats[o + 10]! * rnz);
-              }
-            }
-            if (w2 > 0) {
-              const o = i2 * 16;
-              if (o >= 0 && o + 10 < boneMatLen) {
-                sx += w2 * (boneMats[o]! * rnx + boneMats[o + 4]! * rny + boneMats[o + 8]! * rnz);
-                sy += w2 * (boneMats[o + 1]! * rnx + boneMats[o + 5]! * rny + boneMats[o + 9]! * rnz);
-                sz += w2 * (boneMats[o + 2]! * rnx + boneMats[o + 6]! * rny + boneMats[o + 10]! * rnz);
-              }
-            }
-            if (w3 > 0) {
-              const o = i3b * 16;
-              if (o >= 0 && o + 10 < boneMatLen) {
-                sx += w3 * (boneMats[o]! * rnx + boneMats[o + 4]! * rny + boneMats[o + 8]! * rnz);
-                sy += w3 * (boneMats[o + 1]! * rnx + boneMats[o + 5]! * rny + boneMats[o + 9]! * rnz);
-                sz += w3 * (boneMats[o + 2]! * rnx + boneMats[o + 6]! * rny + boneMats[o + 10]! * rnz);
-              }
-            }
-            tmpNorm.set(sx, sy, sz).applyMatrix3(tmpPostNormalMat);
-            const len = tmpNorm.length();
-            if (Number.isFinite(len) && len > 1e-8) {
-              dstNorm[i3] = tmpNorm.x / len;
-              dstNorm[i3 + 1] = tmpNorm.y / len;
-              dstNorm[i3 + 2] = tmpNorm.z / len;
-            } else {
-              tmpNorm
-                .set(part.restNorm[i3]!, part.restNorm[i3 + 1]!, part.restNorm[i3 + 2]!)
-                .applyMatrix3(tmpNormalMat)
-                .normalize();
-              dstNorm[i3] = tmpNorm.x;
-              dstNorm[i3 + 1] = tmpNorm.y;
-              dstNorm[i3 + 2] = tmpNorm.z;
-            }
-          } else {
-            tmpNorm
-              .set(part.restNorm[i3]!, part.restNorm[i3 + 1]!, part.restNorm[i3 + 2]!)
-              .applyMatrix3(tmpNormalMat)
-              .normalize();
-            dstNorm[i3] = tmpNorm.x;
-            dstNorm[i3 + 1] = tmpNorm.y;
-            dstNorm[i3 + 2] = tmpNorm.z;
-          }
-        }
-      } else {
-        for (let i = 0; i < count; i++) {
-          const i3 = i * 3;
-          tmpPos.set(part.restPos[i3]!, part.restPos[i3 + 1]!, part.restPos[i3 + 2]!).applyMatrix4(tmpRelMat);
-          dstPos[i3] = tmpPos.x;
-          dstPos[i3 + 1] = tmpPos.y;
-          dstPos[i3 + 2] = tmpPos.z;
-          tmpNorm
-            .set(part.restNorm[i3]!, part.restNorm[i3 + 1]!, part.restNorm[i3 + 2]!)
-            .applyMatrix3(tmpNormalMat)
-            .normalize();
-          dstNorm[i3] = tmpNorm.x;
-          dstNorm[i3 + 1] = tmpNorm.y;
-          dstNorm[i3 + 2] = tmpNorm.z;
-        }
-      }
-    }
-    nezhaPoseSampled = true;
-  };
-
-  let activeNezhaAction: AnimationAction | null = null;
-  const applyNezhaAction = (pose: NezhaPoseId) => {
-    if (!nezhaMixer) return;
-    const nextAct = nezhaActions[pose] ?? nezhaActions.stance;
-    if (!nextAct) return;
-    nextAct.setLoop(LoopRepeat, Infinity);
-    nextAct.enabled = true;
-    nextAct.setEffectiveTimeScale(1);
-    nextAct.setEffectiveWeight(1);
-    if (currentNezhaPlaying && activeNezhaAction && activeNezhaAction !== nextAct) {
-      // Smooth 0.24s Three.js AnimationAction crossfade while playing martial-arts choreography
-      nextAct.reset().play();
-      activeNezhaAction.crossFadeTo(nextAct, 0.24, false);
-    } else {
-      nezhaMixer.stopAllAction();
-      nextAct.reset().play();
-      nezhaMixer.setTime(0);
-    }
-    activeNezhaAction = nextAct;
-    sampleAllNezhaParts();
-  };
-
-  // Shared Pre-Integrated Skin SSS LUT reused from studioLookDev (identical industrial pipeline to solenoid-ampere)
-  const skinLut = createPreIntegratedSkinLut(64);
-  const extractedSssTextures = new Set<Texture>();
-
-  // Lazy-load lightweight rigged Nezha GLB on first switch to kind === 'nezha'
-  let disposed = false;
-  let nezhaLoadTriggered = false;
-  const ensureNezhaLoaded = () => {
-    if (nezhaLoadTriggered || disposed) return;
-    nezhaLoadTriggered = true;
-    const gltfLoader = createStudioGltfLoader();
-    loadStudioGltf(
-      gltfLoader,
-      nezhaGlbUrl,
-      (gltf) => {
-        if (disposed) {
-          gltf.scene.traverse((child) => {
-            const sm = child as SkinnedMesh;
-            if (sm.isSkinnedMesh && sm.skeleton) sm.skeleton.dispose();
-          });
-          disposeObject(gltf.scene);
-          return;
-        }
-
-        const root = new Group();
-        // Rotate Nezha +90° around Y so he faces directly toward the convex lens (+X)!
-        root.rotation.y = Math.PI / 2;
-        root.add(gltf.scene);
-        root.visible = false;
-        objectGroup.add(root);
-        nezhaRoot = root;
-
-        const enhancedMaterials = new WeakSet<Material>();
-        const savedSheenMaps = new WeakMap<Material, Texture | null>();
-        const maybeApplySkinSss = (mat: Material, sourceMat?: Material) => {
-          if (enhancedMaterials.has(mat)) return;
-          if (
-            (mat instanceof MeshPhysicalMaterial || mat instanceof MeshStandardMaterial)
-            && (mat.name === 'Mat_Nezha_Body' || mat.name === 'Mat_Nezha_Hand_Skin')
-          ) {
-            if (mat instanceof MeshPhysicalMaterial && sourceMat && !mat.sheenColorMap) {
-              const origSheen = savedSheenMaps.get(sourceMat);
-              if (origSheen) mat.sheenColorMap = origSheen;
-            }
-            enhanceRealisticSkinMaterial(mat, skinLut, extractedSssTextures);
-            enhancedMaterials.add(mat);
-            // Preserve vibrant costume/hair contrast on the merged body atlas while keeping supple skin SSS
-            if (mat.name === 'Mat_Nezha_Body') {
-              mat.envMapIntensity = 0.72;
-            }
-          }
-        };
-
-        gltf.scene.traverse((child) => {
-          if (!(child as Mesh).isMesh) return;
-          const m = child as Mesh | SkinnedMesh;
-          m.frustumCulled = false;
-          const isSkinned = Boolean((m as SkinnedMesh).isSkinnedMesh);
-          const cache = extractSourceCache(m.geometry);
-          const restPos = new Float32Array(cache.basePos);
-          const restNorm = new Float32Array(cache.baseNorm);
-
-          const baseMat = Array.isArray(m.material) ? m.material[0] : m.material;
-          if (!baseMat) return;
-          if (baseMat instanceof MeshPhysicalMaterial && !savedSheenMaps.has(baseMat)) {
-            savedSheenMaps.set(baseMat, baseMat.sheenColorMap ?? null);
-          }
-          const realMat = baseMat.clone();
-          if ('side' in realMat) (realMat as MeshStandardMaterial).side = DoubleSide;
-
-          const virtMat = baseMat.clone();
-          if (virtMat instanceof MeshPhysicalMaterial) {
-            virtMat.sheenColorMap = null;
-          }
-          if ('side' in virtMat) (virtMat as MeshStandardMaterial).side = DoubleSide;
-          if ('transparent' in virtMat) {
-            (virtMat as MeshStandardMaterial).transparent = true;
-            (virtMat as MeshStandardMaterial).opacity = 0.54;
-            (virtMat as MeshStandardMaterial).depthWrite = false;
-            (virtMat as MeshStandardMaterial).depthFunc = LessEqualDepth;
-          }
-
-          // Apply shared studioLookDev Pre-Integrated Skin SSS to both physical object & real conjugate image
-          maybeApplySkinSss(baseMat);
-          maybeApplySkinSss(realMat, baseMat);
-
-          const partPool = createFocalClipPool(Math.max(64, cache.triCount));
-          const outRealPositions = new Float32Array(partPool.maxVertices * 3);
-          const outRealNormals = new Float32Array(partPool.maxVertices * 3);
-          const outRealUvs = new Float32Array(partPool.maxVertices * 2);
-          const pRealGeo = new BufferGeometry();
-          const pRealPos = new BufferAttribute(outRealPositions, 3);
-          const pRealNorm = new BufferAttribute(outRealNormals, 3);
-          const pRealUv = new BufferAttribute(outRealUvs, 2);
-          pRealGeo.setAttribute('position', pRealPos);
-          pRealGeo.setAttribute('normal', pRealNorm);
-          pRealGeo.setAttribute('uv', pRealUv);
-          pRealGeo.setDrawRange(0, 0);
-
-          const outVirtPositions = new Float32Array(partPool.maxVertices * 3);
-          const outVirtNormals = new Float32Array(partPool.maxVertices * 3);
-          const outVirtUvs = new Float32Array(partPool.maxVertices * 2);
-          const pVirtGeo = new BufferGeometry();
-          const pVirtPos = new BufferAttribute(outVirtPositions, 3);
-          const pVirtNorm = new BufferAttribute(outVirtNormals, 3);
-          const pVirtUv = new BufferAttribute(outVirtUvs, 2);
-          pVirtGeo.setAttribute('position', pVirtPos);
-          pVirtGeo.setAttribute('normal', pVirtNorm);
-          pVirtGeo.setAttribute('uv', pVirtUv);
-          pVirtGeo.setDrawRange(0, 0);
-
-          const pRealMesh = new Mesh<BufferGeometry, Material>(pRealGeo, realMat);
-          const pVirtPrepass = new Mesh<BufferGeometry, Material>(pVirtGeo, virtDepthPrepassMat);
-          const pVirtMesh = new Mesh<BufferGeometry, Material>(pVirtGeo, virtMat);
-          pRealMesh.frustumCulled = false;
-          pVirtPrepass.frustumCulled = false;
-          pVirtPrepass.renderOrder = 3;
-          pVirtMesh.frustumCulled = false;
-          pVirtMesh.renderOrder = 4;
-          nezhaImageGroup.add(pRealMesh, pVirtPrepass, pVirtMesh);
-
-          nezhaParts.push({
-            mesh: m,
-            isSkinned,
-            restPos,
-            restNorm,
-            cache,
-            pool: partPool,
-            outRealPositions,
-            outRealNormals,
-            outRealUvs,
-            outVirtPositions,
-            outVirtNormals,
-            outVirtUvs,
-            realGeo: pRealGeo,
-            realPosAttr: pRealPos,
-            realNormAttr: pRealNorm,
-            realUvAttr: pRealUv,
-            realMesh: pRealMesh,
-            realMat,
-            baseRealTransparent: realMat.transparent,
-            baseRealOpacity: realMat.opacity,
-            baseRealDepthWrite: realMat.depthWrite,
-            virtGeo: pVirtGeo,
-            virtPosAttr: pVirtPos,
-            virtNormAttr: pVirtNorm,
-            virtUvAttr: pVirtUv,
-            virtMesh: pVirtMesh,
-            virtMat,
-          });
-        });
-
-        if (nezhaParts.length === 0) return;
-
-        // Sync any auxiliary ghost / retina opaque override state set before async GLB load finished
-        if (isRealGhost) {
-          for (const part of nezhaParts) {
-            applyNezhaPartRealMatVisualState(part, true);
-          }
-        }
-
-        if (gltf.animations && gltf.animations.length > 0) {
-          nezhaMixer = new AnimationMixer(gltf.scene);
-          for (const clip of gltf.animations) {
-            const name = clip.name.toLowerCase() as NezhaPoseId;
-            if (name === 'stance' || name === 'thrust' || name === 'crane' || name === 'flourish') {
-              nezhaActions[name] = nezhaMixer.clipAction(clip);
-            }
-          }
-        }
-
-        nezhaReady = true;
-        applyNezhaAction(currentNezhaPose);
-        onAssetReady?.();
-      },
-      () => {
-        // Silently ignore if GLB unavailable; cube/sphere/cone remain fully operational
-      },
-    );
-  };
 
   // Separate pre-allocated image output BufferGeometries (decoupled from focal-clip input buffers
   // so 6-plane AABB clipping can split boundary triangles smoothly without ever overwriting unread vertices)
@@ -998,71 +559,6 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     }
   };
 
-  const updateNezhaConjugateImage = (
-    focalLengthCm: number,
-    objectDistanceCm: number,
-    lensOffsetYCm: number,
-  ) => {
-    const eps = adaptiveFocalClipEps(focalLengthCm);
-    const nPrime = focalLengthCm <= 2.2 ? EYE_N_VITREOUS : 1;
-    for (const part of nezhaParts) {
-      const src = part.cache.basePos;
-      const dst = part.cache.translatedPos;
-      for (let i = 0; i < src.length; i += 3) {
-        dst[i] = src[i]! - objectDistanceCm;
-        dst[i + 1] = src[i + 1]!;
-        dst[i + 2] = src[i + 2]!;
-      }
-
-      const clipRes = clipMeshAgainstFocalPlane(
-        dst,
-        part.cache.baseNorm,
-        part.cache.baseUv,
-        part.cache.indices,
-        focalLengthCm,
-        part.pool,
-        eps,
-      );
-
-      const finalRealCount = transformClippedBuffer(
-        part.pool.realPositions,
-        part.pool.realNormals,
-        part.pool.realUvs,
-        clipRes.realVertexCount,
-        part.pool,
-        part.outRealPositions,
-        part.outRealNormals,
-        part.outRealUvs,
-        part.pool.maxVertices,
-        focalLengthCm,
-        lensOffsetYCm,
-        eps,
-        nPrime,
-      );
-      const finalVirtCount = transformClippedBuffer(
-        part.pool.virtualPositions,
-        part.pool.virtualNormals,
-        part.pool.virtualUvs,
-        clipRes.virtualVertexCount,
-        part.pool,
-        part.outVirtPositions,
-        part.outVirtNormals,
-        part.outVirtUvs,
-        part.pool.maxVertices,
-        focalLengthCm,
-        lensOffsetYCm,
-        eps,
-        nPrime,
-      );
-
-      part.realGeo.setDrawRange(0, finalRealCount);
-      uploadActiveVertexRange(part.realPosAttr, part.realNormAttr, part.realUvAttr, finalRealCount);
-
-      part.virtGeo.setDrawRange(0, finalVirtCount);
-      uploadActiveVertexRange(part.virtPosAttr, part.virtNormAttr, part.virtUvAttr, finalVirtCount);
-    }
-  };
-
   const update = (
     enabled: boolean,
     kind: ModeBObjectKind,
@@ -1070,30 +566,18 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     objectDistanceCm: number,
     lensXCm: number,
     lensOffsetYCm: number,
-    nezhaPose: NezhaPoseId = 'stance',
-    nezhaPlaying = false,
   ) => {
-    lastOptical = { enabled, kind, focalLengthCm, objectDistanceCm, lensXCm, lensOffsetYCm };
-    currentNezhaPlaying = nezhaPlaying;
-
     objectGroup.visible = enabled;
     imageGroup.visible = enabled;
     if (!enabled) return;
 
-    if (kind === 'nezha') {
-      ensureNezhaLoaded();
-    }
-
-    const useNezha = kind === 'nezha' && nezhaReady;
     objectMeshes.cube.visible = kind === 'cube';
-    objectMeshes.sphere.visible = kind === 'sphere' || (kind === 'nezha' && !nezhaReady);
+    objectMeshes.sphere.visible = kind === 'sphere';
     objectMeshes.cone.visible = kind === 'cone';
-    if (nezhaRoot) nezhaRoot.visible = useNezha;
 
-    realMesh.visible = !useNezha;
-    virtPrepassMesh.visible = !useNezha;
-    virtMesh.visible = !useNezha;
-    nezhaImageGroup.visible = useNezha;
+    realMesh.visible = true;
+    virtPrepassMesh.visible = true;
+    virtMesh.visible = true;
 
     // Keep 3D object & conjugate image strictly locked to lensXCm so dragging the lens never desyncs hitboxes or image!
     objectGroup.position.set(lensXCm - objectDistanceCm, 0, 0);
@@ -1102,18 +586,7 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     const showCenterMarkers = kind === 'sphere' || kind === 'cube';
     objCenterMarker.visible = showCenterMarkers;
 
-    if (useNezha) {
-      if (nezhaPose !== currentNezhaPose || !nezhaPoseSampled) {
-        currentNezhaPose = nezhaPose;
-        applyNezhaAction(nezhaPose);
-      }
-      updateNezhaConjugateImage(focalLengthCm, objectDistanceCm, lensOffsetYCm);
-      imgCenterMarker.visible = false;
-      return;
-    }
-
-    const activeKind: Exclude<ModeBObjectKind, 'nezha'> =
-      kind === 'cube' ? 'cube' : kind === 'cone' ? 'cone' : 'sphere';
+    const activeKind: ModeBObjectKind = kind;
 
     if (activeKind === 'cube') {
       realMesh.material = cubeMats.real;
@@ -1126,7 +599,7 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
       virtMesh.material = sphereMats.virt;
     }
 
-    const cache = caches[activeKind]!;
+    const cache = caches[activeKind];
     const src = cache.basePos;
     const dst = cache.translatedPos;
     for (let i = 0; i < src.length; i += 3) {
@@ -1229,9 +702,6 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     for (const mat of [sphereMats.real, cubeMats.real, coneMats.real]) {
       applyStandardRealMatVisualState(mat, true);
     }
-    for (const part of nezhaParts) {
-      applyNezhaPartRealMatVisualState(part, true);
-    }
   };
 
   const setRealImageRetinaOpaqueOverride = (override: boolean) => {
@@ -1241,33 +711,9 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     for (const mat of [sphereMats.real, cubeMats.real, coneMats.real]) {
       applyStandardRealMatVisualState(mat, false);
     }
-    for (const part of nezhaParts) {
-      applyNezhaPartRealMatVisualState(part, false);
-    }
-  };
-
-  const tick = (dtSeconds: number): boolean => {
-    if (!lastOptical.enabled || lastOptical.kind !== 'nezha' || !nezhaReady || !nezhaMixer || !currentNezhaPlaying) {
-      return false;
-    }
-    const clampedDt = Math.min(0.05, Math.max(0, dtSeconds));
-    nezhaMixer.update(clampedDt);
-    // Synchronize conjugate-image skinning at 60 Hz (now lightweight after 16k Nezha decimation)
-    animAccumSec += clampedDt;
-    if (animAccumSec >= 1 / 60) {
-      animAccumSec = 0;
-      sampleAllNezhaParts();
-      updateNezhaConjugateImage(
-        lastOptical.focalLengthCm,
-        lastOptical.objectDistanceCm,
-        lastOptical.lensOffsetYCm,
-      );
-    }
-    return true;
   };
 
   const dispose = () => {
-    disposed = true;
     cubeGeo.dispose();
     sphereGeo.dispose();
     coneGeo.dispose();
@@ -1286,88 +732,8 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     soccerTex.dispose();
     cubeTex.dispose();
     coneTex.dispose();
-    skinLut.dispose();
     disposeObject(objCenterMarker);
     disposeObject(imgCenterMarker);
-    extractedSssTextures.forEach((tex) => tex.dispose());
-    extractedSssTextures.clear();
-    if (nezhaMixer) {
-      nezhaMixer.stopAllAction();
-      nezhaMixer.uncacheRoot(nezhaMixer.getRoot());
-      nezhaMixer = null;
-    }
-    const disposedTextures = new Set<Texture>();
-    const disposedMats = new Set<Material>();
-    const disposedGeos = new Set<BufferGeometry>();
-    const disposeMatAndTextures = (m: Material) => {
-      if (disposedMats.has(m)) return;
-      disposedMats.add(m);
-      const rec = m as unknown as Record<string, unknown>;
-      for (const slot of [
-        'map',
-        'normalMap',
-        'roughnessMap',
-        'metalnessMap',
-        'aoMap',
-        'emissiveMap',
-        'alphaMap',
-        'bumpMap',
-        'sheenColorMap',
-        'sheenRoughnessMap',
-        'clearcoatMap',
-        'clearcoatRoughnessMap',
-        'clearcoatNormalMap',
-      ]) {
-        const tex = rec[slot];
-        if (tex && typeof (tex as Texture).dispose === 'function' && !disposedTextures.has(tex as Texture)) {
-          disposedTextures.add(tex as Texture);
-          (tex as Texture).dispose();
-        }
-      }
-      m.dispose();
-    };
-    const disposedSkeletons = new Set<SkinnedMesh['skeleton']>();
-    for (const part of nezhaParts) {
-      if (part.isSkinned) {
-        const sk = (part.mesh as SkinnedMesh).skeleton;
-        if (sk && !disposedSkeletons.has(sk)) {
-          disposedSkeletons.add(sk);
-          sk.dispose();
-        }
-      }
-      if (part.mesh.geometry && !disposedGeos.has(part.mesh.geometry)) {
-        disposedGeos.add(part.mesh.geometry);
-        part.mesh.geometry.dispose();
-      }
-      const mat = part.mesh.material;
-      if (Array.isArray(mat)) mat.forEach(disposeMatAndTextures);
-      else if (mat) disposeMatAndTextures(mat);
-      part.realGeo.dispose();
-      part.virtGeo.dispose();
-      disposeMatAndTextures(part.realMat);
-      disposeMatAndTextures(part.virtMat);
-    }
-    nezhaParts.length = 0;
-    if (nezhaRoot) {
-      nezhaRoot.traverse((child) => {
-        const sm = child as SkinnedMesh;
-        if (sm.isSkinnedMesh && sm.skeleton && !disposedSkeletons.has(sm.skeleton)) {
-          disposedSkeletons.add(sm.skeleton);
-          sm.skeleton.dispose();
-        }
-        const m = child as Mesh;
-        if (m.geometry && !disposedGeos.has(m.geometry)) {
-          disposedGeos.add(m.geometry);
-          m.geometry.dispose();
-        }
-        const rawMat = m.material;
-        if (Array.isArray(rawMat)) rawMat.forEach(disposeMatAndTextures);
-        else if (rawMat) disposeMatAndTextures(rawMat);
-      });
-      nezhaRoot.clear();
-      objectGroup.remove(nezhaRoot);
-      nezhaRoot = null;
-    }
   };
 
   objectGroup.visible = false;
@@ -1381,7 +747,6 @@ export function createModeB3DRig(onAssetReady?: () => void): ModeB3DRig {
     update,
     setRealImageAuxiliaryGhost,
     setRealImageRetinaOpaqueOverride,
-    tick,
     dispose,
   };
 }

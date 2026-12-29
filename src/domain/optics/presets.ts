@@ -7,7 +7,10 @@
  */
 
 export const BENCH_MIN_X_CM = -50;
-export const BENCH_MAX_X_CM = 55;
+export const BENCH_MAX_X_CM = 50;
+/** Safe optical-bench carriage center limits (2 cm clearance from each end cap). */
+export const BENCH_SAFE_MIN_X_CM = BENCH_MIN_X_CM + 2;
+export const BENCH_SAFE_MAX_X_CM = BENCH_MAX_X_CM - 2;
 /** Maximum |v| distance (cm) within which Mode A renders the 3D spatial image indicator. */
 export const SPATIAL_IMAGE_MAX_DIST_CM = 65;
 export const SCREEN_SIZE_CM = 16;
@@ -24,10 +27,15 @@ export const BENCH_FOCAL_MIN_CM = 5;
 export const BENCH_FOCAL_MAX_CM = 20;
 export const BENCH_FOCAL_STEP_CM = 0.5;
 
-export const DEFAULT_LENS_RADIUS_CM = 4.0;
+export const DEFAULT_LENS_RADIUS_CM = 5.0;
 /** Classroom finite black half-card dimensions (cm), shared by CPU/GPU/3D occlusion predicates. */
-export const HALF_CARD_HEIGHT_CM = 8.2;
-export const HALF_CARD_HALF_WIDTH_CM = 4.6;
+export const HALF_CARD_HEIGHT_CM = 10.2;
+export const HALF_CARD_HALF_WIDTH_CM = 5.4;
+/** Adjustable square occluder card size range (cm) for Mode A "挡板". */
+export const MIN_OCCLUDER_CARD_SIZE_CM = 2.0;
+export const MAX_OCCLUDER_CARD_SIZE_CM = 12.0;
+export const DEFAULT_OCCLUDER_CARD_SIZE_CM = 10.2;
+export const OCCLUDER_CARD_SIZE_STEP_CM = 0.2;
 export const DEFAULT_OBJECT_DISTANCE_CM = 25;
 export const MIN_OBJECT_DISTANCE_CM = 2.0;
 export const MAX_OBJECT_DISTANCE_CM = 50.0;
@@ -36,10 +44,10 @@ export const DEFAULT_SCREEN_DISTANCE_CM = 16.5;
 export const MIN_SCREEN_DISTANCE_CM = 6.0;
 export const MAX_SCREEN_DISTANCE_CM = 55.0;
 
-export const CANDLE_DEFAULT_WAX_HEIGHT_CM = 5.0;
-export const CANDLE_FLAME_HEIGHT_CM = 3.2;
-export const CANDLE_FLAME_MAX_RADIUS_CM = 0.58;
-/** "center-axis" (三心共轴) base height: flame center sits on the optical axis (y = 0), flame spans [-1.6, +1.6] cm. */
+export const CANDLE_DEFAULT_WAX_HEIGHT_CM = 4.6;
+export const CANDLE_FLAME_HEIGHT_CM = 4.4;
+export const CANDLE_FLAME_MAX_RADIUS_CM = 0.72;
+/** "center-axis" (三心共轴) base height: flame center sits on the optical axis (y = 0), flame spans [-2.2, +2.2] cm. */
 export const CANDLE_CENTER_AXIS_BASE_Y_CM = -(CANDLE_DEFAULT_WAX_HEIGHT_CM + CANDLE_FLAME_HEIGHT_CM * 0.5);
 
 /** Source Mipmap texture physical coverage width ([-12, +12] cm). */
@@ -54,7 +62,7 @@ export const SPHERE_MIN_U_CM = SPHERE_RADIUS_CM + SPHERE_CLEARANCE_CM;
 
 export type SourceKind = 'f-led' | 'candle' | 'point-bulb' | 'uniform-disk';
 export type ScreenMaterialKind = 'black-matte' | 'white-matte' | 'frosted-glass';
-export type RayDisplayLevel = 0 | 1 | 2 | 3 | 4;
+export type RayDisplayLevel = 0 | 1 | 2 | 3 | 4 | 5;
 
 export interface LedChipCoord {
   /** Vertical offset above optical axis (cm). */
@@ -106,14 +114,15 @@ export const F_LED_CHIPS: readonly LedChipCoord[] = [
  * Single source of truth for the classroom black "1"-shaped perforated occluder centered at (y = 0, z = 0).
  * Shared strictly by CPU `isPointOccluded` (`apertureIntegration.ts`), GPU `isOccluded` (`screenApertureShader.ts`),
  * and the 3D apparatus mesh (`opticalBenchBuilder.ts`):
- *   - 8.4 × 9.2 cm opaque black plate with a 2.65 cm circular window cutout
+ *   - 10.8 × 10.8 cm opaque black plate (exceeds the 10.0 cm lens diameter so collimated beams never leak around the outer frame)
+ *     with a 2.65 cm circular window cutout
  *   - Pointed-top "1" anchored to the bottom of the circular window, with vertical stem
  *     z ∈ [-0.23, +0.23] peaking sharply at (z = -0.23, y = 2.12), and top-left diagonal serif
  *     sloping straight from the apex (-0.23, 2.12) down to (+0.98, 1.22).
  */
 export const ONE_OCCLUDER_SPEC = {
-  plateHalfWidthCm: 4.2,
-  plateHalfHeightCm: 4.6,
+  plateHalfWidthCm: 6.2,
+  plateHalfHeightCm: 6.2,
   holeRadiusCm: 2.65,
   stemHalfWidthCm: 0.23,
   stemBottomYCm: -2.7,
@@ -238,15 +247,15 @@ export const OCCLUSION_PRESETS: Readonly<Record<OcclusionPresetId, OcclusionPres
   },
   B1: {
     id: 'B1',
-    label: 'B1 · 1.5f “1”字黑影',
-    description: '宽幅均匀背光在 u=16 cm，“1”字屏在 1.5f，3f 处成 2 倍放大倒立清晰黑影',
+    label: 'B1 · 1字屏',
+    description: '宽幅均匀背光在 u=25 cm，“1”字屏在 -20 cm（2f），黑光屏在 +30 cm（可点击对焦黑影至 20 cm 清晰实像）',
     focalLengthCm: 10,
     sourceKind: 'uniform-disk',
     collimatedParallel: false,
-    objectDistanceCm: 16,
+    objectDistanceCm: 25,
     sourceDiameterCm: 12,
     occluderKind: 'one-shape',
-    occluderXCm: -15,
+    occluderXCm: -20,
     screenDistanceCm: 30,
   },
   B2: {
@@ -365,7 +374,7 @@ export function parseConvexLensUrlParams(params: URLSearchParams): ConvexLensUrl
 
   const rawLevel = parseFiniteParam(params, 'rayLevel');
   let rayDisplayLevel: RayDisplayLevel;
-  if (rawLevel !== null && Number.isInteger(rawLevel) && rawLevel >= 0 && rawLevel <= 4) {
+  if (rawLevel !== null && Number.isInteger(rawLevel) && rawLevel >= 0 && rawLevel <= 5) {
     rayDisplayLevel = rawLevel as RayDisplayLevel;
   } else {
     const raysParam = parseBoolParam(params, 'rays');

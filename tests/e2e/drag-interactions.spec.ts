@@ -79,9 +79,15 @@ test('ConvexLens Mode A & Mode B: real mouse drag moves 3D objects and updates u
   expect(Math.abs(afterU_A - initialU_A)).toBeGreaterThan(0.5);
 
   // 2. Switch to Mode B (默认 2D 光路图) and drag the green 2D shape horizontally
+  const readObjectDistanceU = async () =>
+    page.evaluate(() => {
+      const director = (window as unknown as { __physicsvizlab_director?: { getState?: (id: string) => { objectDistanceCm?: number } | null } }).__physicsvizlab_director;
+      return Number(director?.getState?.('convex-lens')?.objectDistanceCm ?? Number.NaN);
+    });
   await page.getByRole('button', { name: '立体物的像' }).click();
   await page.waitForTimeout(300);
-  const initialU_B2D = Number(await uInput.inputValue());
+  const initialU_B2D = await readObjectDistanceU();
+  expect(Number.isFinite(initialU_B2D)).toBe(true);
   const box2D = await page.locator('canvas').first().boundingBox();
   expect(box2D).not.toBeNull();
   // Green circle center is at x = 0.45 * width - initialU_B2D * pxPerCm (offset slightly left, away from point P)
@@ -92,7 +98,7 @@ test('ConvexLens Mode A & Mode B: real mouse drag moves 3D objects and updates u
   await page.mouse.down();
   await page.mouse.move(grabX2D + 80, box2D!.y + box2D!.height * 0.52, { steps: 8 });
   await page.mouse.up();
-  const afterU_B2D = Number(await uInput.inputValue());
+  const afterU_B2D = await readObjectDistanceU();
   expect(Math.abs(afterU_B2D - initialU_B2D)).toBeGreaterThan(0.5);
 
   // 3. Switch to 3D 立体像 and verify the 3D object can be grabbed & dragged
@@ -100,7 +106,7 @@ test('ConvexLens Mode A & Mode B: real mouse drag moves 3D objects and updates u
   await page.waitForTimeout(600);
   const canvas3D = page.locator('canvas').first();
   await expect(canvas3D).toBeVisible();
-  const initialU_B3D = Number(await uInput.inputValue());
+  const initialU_B3D = await readObjectDistanceU();
   const grabB = await findGrabPoint(
     page,
     canvas3D,
@@ -112,7 +118,7 @@ test('ConvexLens Mode A & Mode B: real mouse drag moves 3D objects and updates u
   await page.mouse.down();
   await page.mouse.move(grabB!.x - 75, grabB!.y, { steps: 8 });
   await page.mouse.up();
-  const afterU_B3D = Number(await uInput.inputValue());
+  const afterU_B3D = await readObjectDistanceU();
   expect(Math.abs(afterU_B3D - initialU_B3D)).toBeGreaterThan(0.5);
 
   g.assertClean();

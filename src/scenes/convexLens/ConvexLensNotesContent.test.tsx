@@ -3,6 +3,7 @@ import { renderToString } from 'react-dom/server';
 import {
   CONVEX_LENS_NOTES_TITLES,
   ConvexLensNotesContent,
+  ThickLensNotesContent,
   type ConvexLensLabTabId,
 } from './ConvexLensNotesContent';
 
@@ -11,7 +12,6 @@ const ALL_TABS: readonly ConvexLensLabTabId[] = [
   'eye-single',
   'eye-view',
   'mode-b',
-  'mode-d',
 ];
 
 const toPlainText = (html: string) =>
@@ -24,14 +24,14 @@ const toPlainText = (html: string) =>
     .replace(/&amp;/g, '&');
 
 describe('ConvexLensNotesContent — per-tab principle notes & animation guides', () => {
-  it('CLN-01: provides a distinct title and animation guide for all five tabs', () => {
+  it('CLN-01: provides a distinct title and animation guide for all four convex-lens tabs', () => {
     const titles = ALL_TABS.map((tab) => CONVEX_LENS_NOTES_TITLES[tab]);
-    expect(new Set(titles).size).toBe(5);
+    expect(new Set(titles).size).toBe(4);
 
     const rendered = ALL_TABS.map((tab) =>
       toPlainText(renderToString(<ConvexLensNotesContent activeTab={tab} />)),
     );
-    expect(new Set(rendered).size).toBe(5);
+    expect(new Set(rendered).size).toBe(4);
 
     for (const content of rendered) {
       expect(content).toContain('结合动画这样理解');
@@ -74,12 +74,12 @@ describe('ConvexLensNotesContent — per-tab principle notes & animation guides'
     expect(text).toContain('扁椭球');
     expect(text).toContain('双叶双曲面');
     expect(text).toContain('薄饼');
-    expect(text).toContain('哪吒');
+    expect(text).toContain('正方体');
     expect(text).not.toContain('桶形畸变');
   });
 
-  it('CLN-06: mode-d covers Snell law, all six aberrations, glass materials and aperture stop distortion', () => {
-    const text = toPlainText(renderToString(<ConvexLensNotesContent activeTab="mode-d" />));
+  it('CLN-06: thick-lens notes cover Snell law, all six aberrations, glass materials and aperture stop distortion', () => {
+    const text = toPlainText(renderToString(<ThickLensNotesContent />));
     expect(text).toContain('斯涅尔折射定律');
     expect(text).toContain('球差');
     expect(text).toContain('色差');

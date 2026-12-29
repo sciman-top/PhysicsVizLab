@@ -21,6 +21,7 @@ type DiscoveredLesson = {
   label: string;
   topicLabel: string;
   renderEngine: string;
+  hasGlbAssets: boolean;
   artifactPath: string;
 };
 
@@ -39,6 +40,7 @@ function discoverOfflineLessons(): DiscoveredLesson[] {
       if (!existsSync(manifestPath)) continue;
       const raw = JSON.parse(readFileSync(manifestPath, 'utf-8')) as {
         title: string;
+        assets?: unknown[];
         catalog?: { label?: string; topicLabel?: string; renderEngine?: string; order?: number };
       };
       const label = raw.catalog?.label ?? raw.title;
@@ -48,6 +50,7 @@ function discoverOfflineLessons(): DiscoveredLesson[] {
         label,
         topicLabel,
         renderEngine: raw.catalog?.renderEngine ?? '2d',
+        hasGlbAssets: Array.isArray(raw.assets) && raw.assets.length > 0,
         artifactPath: resolve('deliverables/PhysicsVizLab合集', topicLabel, `${label}${suffix}.html`),
       });
     }
@@ -61,6 +64,7 @@ const ARTIFACT_RHEOSTAT = LESSON_BY_SLUG.get('rheostat')!.artifactPath;
 const ARTIFACT_JOULE = LESSON_BY_SLUG.get('joule')!.artifactPath;
 const ARTIFACT_MOTOR = LESSON_BY_SLUG.get('dc-motor')!.artifactPath;
 const ARTIFACT_CONVEX_LENS = LESSON_BY_SLUG.get('convex-lens')!.artifactPath;
+const ARTIFACT_THICK_LENS = LESSON_BY_SLUG.get('thick-lens-aberrations')!.artifactPath;
 
 test.beforeAll(() => {
   if (process.env.PVL_SKIP_OFFLINE_BUILD === '1' && existsSync(CATALOG_INDEX)) {
@@ -173,8 +177,10 @@ test('all auto-discovered standalone offline HTML deliverables satisfy static at
     expect(raw).toContain('https://creativecommons.org/licenses/by-nc-sa/4.0/');
     expect(raw).toContain('THIRD-PARTY NOTICES');
     if (lesson.renderEngine === '3d') {
-      expect(raw).toContain('data-encoding="gzip-base64"');
-      expect(raw).toContain('pvl-gz-asset:pvl-gz-asset-0');
+      if (lesson.hasGlbAssets) {
+        expect(raw).toContain('data-encoding="gzip-base64"');
+        expect(raw).toContain('pvl-gz-asset:pvl-gz-asset-0');
+      }
     } else {
       expect(raw).not.toContain('WebGLRenderer');
       expect(raw).not.toContain('Rheostat_GLB');
@@ -401,7 +407,7 @@ test('standalone offline dc-motor runs from file:// with zero external requests'
 
 test('standalone offline convex-lens runs from file:// with zero external requests', async ({ page }) => {
   test.setTimeout(240_000);
-  // 4. Standalone Convex Lens (3D WebGL2 optical bench + 5 tabs + split view + robust input + offline Nezha GLB)
+  // 4. Standalone Convex Lens (3D WebGL2 optical bench + tabs + split view + robust input)
   expect(existsSync(ARTIFACT_CONVEX_LENS)).toBe(true);
   {
     const lensSource = readFileSync(ARTIFACT_CONVEX_LENS, 'utf-8');
@@ -429,37 +435,108 @@ test('standalone offline convex-lens runs from file:// with zero external reques
     await expect(page.getByTestId('mode-a-screen-trigger')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('mode-a-screen-trigger')).toContainText('光屏：黑屏');
 
-    // Verify new point-bulb source menu item works cleanly and returns to F-LED
-    await page.getByRole('button', { name: /光源：/ }).click();
-    await page.getByRole('button', { name: /点光源/ }).click();
-    await expect(page.getByRole('button', { name: /光源：点光源/ })).toBeVisible();
-    await page.getByRole('button', { name: /光源：点光源/ }).click();
-    await page.getByRole('button', { name: /F-LED/ }).click();
+    // Verify direct source buttons in bottom bar switch cleanly between 点光源 and F灯
+    const modeNav = page.getByRole('navigation', { name: '凸透镜成像教学模式' });
+    const bar = page.getByRole('region', { name: '凸透镜成像控制栏' });
+    await bar.getByRole('button', { name: '点光源', exact: true }).click();
+    await expect(bar.getByRole('button', { name: '点光源', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await bar.getByRole('button', { name: 'F灯', exact: true }).click();
+    await expect(bar.getByRole('button', { name: 'F灯', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-    // Verify movable occlusion card preset activates cleanly and clears back to no occlusion
-    await page.getByRole('button', { name: /遮挡/ }).click();
-    await page.getByRole('button', { name: '挡板', exact: true }).click();
-    await expect(page.getByRole('button', { name: /遮挡板/ })).toBeVisible();
-    await page.getByRole('button', { name: /遮挡板/ }).click();
-    await page.getByRole('button', { name: '无遮挡' }).click();
+    // Verify movable occlusion card preset activates cleanly and 1字屏 enables BOTH 对焦实像 and 对焦黑影;
+    // 无遮挡 is removed and 挡板 / 1字屏 / 右侧软阴影 act as a mutually exclusive toggle group.
+    await modeNav.getByRole('button', { name: /遮挡/ }).click();
+    await expect(modeNav.getByRole('button', { name: '无遮挡' })).toHaveCount(0);
+    await modeNav.getByRole('button', { name: '挡板', exact: true }).click();
+    await expect(modeNav.getByRole('button', { name: /挡板/ })).toBeVisible();
+    await modeNav.getByRole('button', { name: /挡板/ }).click();
+    await modeNav.getByRole('button', { name: '1字屏', exact: true }).click();
+    await expect(bar.getByRole('button', { name: '对焦实像' })).toBeEnabled();
+    await expect(modeNav.getByRole('button', { name: '对焦黑影' })).toBeEnabled();
+    await bar.getByRole('button', { name: '对焦实像' }).click();
+    await modeNav.getByRole('button', { name: '对焦黑影' }).click();
+    await modeNav.getByRole('button', { name: /1字屏/ }).click();
+    await modeNav.getByRole('button', { name: '1字屏', exact: true }).click();
+    await expect(modeNav.getByRole('button', { name: /遮挡/ })).toBeVisible();
 
-    // Toggle reversibility split-view and verify both panes render cleanly and exit cleanly
+    // Verify candle-probe toggle above 重置视角 (shown only for 蜡烛, hidden for other sources) & 其它 dropup
+    await bar.getByRole('button', { name: '蜡烛', exact: true }).click();
+    await bar.getByRole('button', { name: /其它/ }).click();
+    await expect(bar.getByRole('button', { name: '光源在主光轴上方', exact: true })).toBeVisible();
+    await bar.getByRole('button', { name: /其它/ }).click();
+    const probeBtn = page.getByRole('button', { name: /移动火焰的发光点：/ });
+    await expect(probeBtn).toBeVisible();
+    await expect(probeBtn).toHaveText('移动火焰的发光点：关');
+    await probeBtn.click();
+    await expect(probeBtn).toHaveText('移动火焰的发光点：开');
+    await expect(page.getByTestId('mode-a-candle-probe-pill')).toBeVisible();
+    await page.getByTestId('mode-a-candle-probe-pill').getByRole('button', { name: '关闭' }).click();
+    await expect(page.getByTestId('mode-a-candle-probe-pill')).toBeHidden();
+    await expect(probeBtn).toHaveText('移动火焰的发光点：关');
+    await expect(page.getByRole('button', { name: '重置全部', exact: true })).toBeVisible();
+
+    // Verify F灯 preset (no rays, black screen, spatial image off, u=30) + probe button hidden + per-source reset
+    await bar.getByRole('button', { name: 'F灯', exact: true }).click();
+    await expect(probeBtn).toHaveCount(0);
+    await expect(bar.getByRole('button', { name: '无线', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(bar.getByRole('button', { name: '空中像', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(bar.getByTestId('mode-a-screen-trigger')).toContainText('黑屏');
+    await page.getByRole('button', { name: '重置全部', exact: true }).click();
+    await expect(bar.getByRole('button', { name: 'F灯', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+    // Verify dual bench ruler scale toggle (-50~+50 default <-> 0~100)
+    const rulerBtn = modeNav.getByRole('button', { name: /标尺/ });
+    await expect(rulerBtn).toHaveText('标尺 -50~+50');
+    await rulerBtn.click();
+    await expect(rulerBtn).toHaveText('标尺 0~100');
+    await rulerBtn.click();
+    await expect(rulerBtn).toHaveText('标尺 -50~+50');
+
+    // Switch back to 蜡烛 and verify multi-ray animation preserves 五线 & independent 光锥 toggle
+    await bar.getByRole('button', { name: '蜡烛', exact: true }).click();
+    await expect(bar.getByRole('button', { name: '全显', exact: true })).toHaveCount(0);
+    await expect(modeNav.getByRole('button', { name: /特殊光源/ })).toBeVisible();
+    await bar.getByRole('button', { name: '五线', exact: true }).click();
+    await expect(bar.getByRole('button', { name: '五线', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await bar.getByRole('button', { name: '光线动画', exact: true }).click();
+    await expect(bar.getByRole('button', { name: '五线', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const coneBtn = bar.getByRole('button', { name: '光锥', exact: true });
+    if ((await coneBtn.getAttribute('aria-pressed')) !== 'true') {
+      await coneBtn.click();
+    }
+    await expect(coneBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(bar.getByRole('button', { name: '五线', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await bar.getByRole('button', { name: '无线', exact: true }).click();
+    await expect(coneBtn).toHaveAttribute('aria-pressed', 'true');
+    await coneBtn.click();
+    await expect(coneBtn).toHaveAttribute('aria-pressed', 'false');
+    await bar.getByRole('button', { name: '二线', exact: true }).click();
+
+    // Verify Mode A topbar and bottom bar never overflow horizontally on 1920x1080 logical canvas
+    const topOverflow = await modeNav.evaluate((el) => el.scrollWidth - el.clientWidth);
+    const barOverflow = await bar.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(topOverflow, 'Mode A topbar overflowed horizontally').toBeLessThanOrEqual(1);
+    expect(barOverflow, 'Mode A bottom bar overflowed horizontally').toBeLessThanOrEqual(1);
+
+    // Toggle reversibility split-view (single-canvas dual viewport) and verify controls & clean exit
     await page.getByRole('button', { name: '物屏互换' }).click();
-    await expect(page.getByTestId('convex-lens-3d-canvas')).toHaveCount(2);
+    await expect(page.getByTestId('convex-lens-3d-canvas')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: '逆向光路' })).toBeVisible();
     await page.getByRole('button', { name: '退出双联' }).click();
     await expect(page.getByTestId('convex-lens-3d-canvas')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: '逆向光路' })).toHaveCount(0);
 
-    // Switch across all 5 decoupled optical scenario tabs cleanly under file://
+    // Switch across all 4 decoupled optical scenario tabs cleanly under file://
     await page.getByRole('button', { name: '立体物的像' }).click();
-    // Mode B precise input preserves 5-decimal precision for State-2 strict-sphere tolerance
-    const modeBUInput = page.getByLabel('精确物距 (cm)');
-    await modeBUInput.click();
-    await modeBUInput.fill('20.44031');
-    await modeBUInput.press('Enter');
-    await expect(modeBUInput).toHaveValue('20.44031');
+    // Mode B defaults to 2D locus view and unmounts the 3D WebGL canvas to save VRAM; toggling to 3D restores it
+    await expect(page.getByTestId('convex-lens-3d-canvas')).toHaveCount(0);
+    await bar.getByRole('button', { name: /2D 光路图/ }).click();
+    await expect(page.getByTestId('convex-lens-3d-canvas')).toHaveCount(1);
     await page.getByRole('button', { name: '眼观实像' }).click();
     await page.getByRole('button', { name: '眼睛与眼镜' }).click();
-    await page.getByRole('button', { name: '厚透镜像差' }).click();
+    // Regression guard: switching from emmetropia (autoAccommodate=true) to presbyopia preserves f=1.68 cm
+    await bar.getByRole('button', { name: '老花眼', exact: true }).click();
+    await expect(bar).toContainText('晶状体 f 1.68 cm');
     await page.getByRole('button', { name: '凸透镜成像' }).click();
 
     await expect(page.getByTestId('watermark')).toBeVisible();
@@ -497,6 +574,33 @@ test('standalone offline convex-lens runs from file:// with zero external reques
 
     g.assertClean();
   }
+});
+
+test('standalone offline thick-lens-aberrations runs from file:// with zero external requests', async ({ page }) => {
+  test.setTimeout(120_000);
+  expect(existsSync(ARTIFACT_THICK_LENS)).toBe(true);
+  const g = await offlineGuard(page);
+  await page.goto(`file:///${ARTIFACT_THICK_LENS.replace(/\\/g, '/')}`);
+  await expect(page).toHaveTitle('厚透镜像差');
+  await expect(page.getByTestId('stage-frame')).toHaveAttribute('data-stage-contract', '16:9');
+  await expect(page.getByTestId('watermark')).toBeVisible();
+  await expect(page.locator('canvas').first()).toBeVisible();
+
+  const nav = page.getByRole('navigation', { name: '厚透镜像差导航' });
+  await expect(nav.getByRole('button', { name: '全屏' })).toBeVisible();
+  await nav.getByRole('button', { name: '色差' }).click();
+  await nav.getByRole('button', { name: '像散' }).click();
+  await nav.getByRole('button', { name: '畸变' }).click();
+  await nav.getByRole('button', { name: '球差' }).click();
+
+  await nav.getByRole('button', { name: '原理说明' }).click();
+  const dialog = page.getByRole('dialog', { name: '厚透镜像差 · 真实球面折射与六类像差导学' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId('lesson-attribution-note')).toContainText('广州番禺王耀强');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  g.assertClean();
 });
 
 test('all electricity standalone lessons lock 16:9 letterbox/pillarbox without clipping across aspect ratios', async ({ page }) => {

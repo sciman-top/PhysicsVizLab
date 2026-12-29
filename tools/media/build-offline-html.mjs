@@ -32,9 +32,21 @@ function isUnrelatedSceneFile(relNorm, sceneMeta, allSceneEntryFiles) {
   }
   // Skip rheostat-v3 renderer folder for non-rheostat scenes.
   if (sceneMeta.slug !== 'rheostat' && relNorm.startsWith('src/render/rheostat-v3/')) return true;
+  // Skip convex-lens dedicated subtrees for unrelated scenes so editing optics does not bust every sibling cache.
+  if (
+    sceneMeta.slug !== 'convex-lens' &&
+    (relNorm.startsWith('src/scenes/convexLens/') ||
+      relNorm.startsWith('src/render/optics/') ||
+      relNorm.startsWith('src/domain/optics/') ||
+      relNorm === 'src/render/ConvexLensCanvas.tsx')
+  ) {
+    return true;
+  }
   // Skip scene-dedicated renderers for unrelated scenes.
   if (sceneMeta.slug !== 'dc-motor' && (relNorm === 'src/render/Motor3DCanvas.tsx' || relNorm === 'src/render/motor3dVisuals.ts')) return true;
   if (sceneMeta.slug !== 'joule' && relNorm === 'src/render/JouleDrudeCanvas.tsx') return true;
+  if (sceneMeta.slug !== 'solenoid-ampere' && relNorm === 'src/render/SolenoidAmpere3DCanvas.tsx') return true;
+  if (sceneMeta.slug !== 'magnetic-field' && relNorm === 'src/render/MagneticField3DCanvas.tsx') return true;
   return false;
 }
 

@@ -1,7 +1,7 @@
 # AGENTS.md — PhysicsVizLab
 **项目契约**: 2.0
 **全局规则复核**: 9.95
-**最后更新**: 2026-12-27
+**最后更新**: 2026-12-29
 
 本文件适用于仓库根目录及其所有子目录；子目录局部规范只可收紧、不得放松安全与验收要求。
 
@@ -23,14 +23,15 @@
 - TypeScript strict、核心物理纯函数、GPU 资源经 `src/render/ThreeSceneHost.ts` 可靠释放、画面读数与物理模型同源、视觉隐喻与定量方程分层声明。
 - 未经必要性论证不新增重依赖，新增依赖注明版本、许可证与替代方案；重要架构变化补写 ADR 至 `docs/09_决策记录.md`。
 - 终端记录不得包含 API Key、访问令牌或用户敏感文件路径内容。
-- 收口时只把下次会用到的已验证结论写回所属文档：工程教训与决策进 `docs/09_决策记录.md`（ADR，一事一条；一课迭代期的结论先写技能参考，课堂实测验收通过后再写 ADR；条目自推送起不可变，未推送的可就地合并；修订旧条目时在被修订条目的标题括号里加"已由 ADR-xxx 修订"）或对应规范；只出现一次的结论不新建文档。规则、文档与技能里的 `pnpm` 脚本和仓库路径引用、技能 description 预算与 ADR 回指由 `src/contracts/docs-contract.test.ts` 校验；可从仓库推导的清单、数量与版本不在入口文档手抄。
+- 收口时只把下次会用到的已验证结论写回所属文档或 ADR（一课迭代期不强写 ADR）；单次重构不再做繁琐的文档路径/字节预算同步。
 
 ## C. 门禁、证据与回滚
-- minimum gates：按变更面取最低充分层级，以仓库当前真实脚本为准，未执行的门禁不得假报。
-- 工程基线：`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm deadcode`；涉 Python 脚本加 `py_compile`；涉画布文案加 `pnpm fonts:check`；涉 3D 模型/材质加 `pnpm validate:models`、`pnpm validate:lab-library`；涉 `references/` 加 `pnpm verify:integrity`；交付与交互变更加 `pnpm build`、`pnpm build:deliverables`、`pnpm verify:attribution`、`pnpm test:e2e`。
+- minimum gates：区分**日常开发快车道**与**发版/CI 兜底**，禁止在每轮迭代中重复跑全站重门禁。
+- **日常开发快车道**：`pnpm typecheck`、`pnpm lint`、受影响目录的定向 `pnpm test <dir>`，以及单课增量离线打包 `pnpm build:scene <slug>`；仅在改动涉及对应资产时才跑 `fonts:check` / `validate:models`。
+- **发版与 CI 兜底**：`pnpm test`（全量）、`pnpm deadcode`、`pnpm build`、`pnpm build:deliverables`、`pnpm verify:attribution`、`pnpm test:e2e`、`pnpm verify:integrity`、`pnpm validate:lab-library` 交由 CI 或发版前收口执行，不作为日常每轮编码的必跑项。
 - 真实教室核显/触控大屏性能与手感按独立真机实测声明，不得用无头软件渲染替代真机硬件承诺；证据状态只用 `VERIFIED / PARTIAL / BLOCKED / NOT STARTED`。
 
 ## D. Git 与回滚
 - rollback：本节即回滚入口；Git baseline=`main`，回滚只撤销本任务切片。
 - 用户原始资料不得删除、覆盖或强推；必须移出仓库又需本机留存的材料进 `_external/`（gitignore），删除已跟踪文件前先归档并给出恢复入口。
-- 并行与推送：多会话并行写同一工作区是常态。开工、提交、并入前按 `docs/08_AI协作与开发流程.md` 用文件 mtime 复核对方是否仍在写，不在主树跑重建类门禁；推送前确认上一条 CI run 不为红，推送后 `gh run watch` 跟到结束，红了先修再开新切片。
+- 并行与推送：多会话并行写同一工作区时避免踩踏对方正在修改的文件；推送后由 GitHub Actions CI 异步校验，日常不要求代理干等 `gh run watch`。

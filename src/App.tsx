@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import './styles.css';
 import { SCENE_LABELS, type SceneId } from './scenes/manifest';
 import {
@@ -10,6 +10,7 @@ import {
 import { getSceneDirector } from './runtime/sceneDirector';
 import { computeUniformStageScale } from './runtime/viewportScale';
 import { ErrorBoundary } from './ui/ErrorBoundary';
+import { StandaloneTopbarProvider } from './ui/StandaloneTopbarContext';
 import { useWatermark } from './render/Watermark';
 
 function isAvailableSceneId(value: string | null): value is SceneId {
@@ -44,6 +45,7 @@ export function App() {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogTopic, setCatalogTopic] = useState<string>('all');
+  const [hideOuterTopbar, setHideOuterTopbar] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
     typeof document !== 'undefined'
       ? Boolean(
@@ -197,7 +199,7 @@ export function App() {
     });
   }, [catalogQuery, catalogTopic]);
 
-  const toggleFullscreen = async () => {
+  const toggleFullscreen = useCallback(async () => {
     const doc = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => Promise<void> };
     const root = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
     try {
@@ -212,7 +214,7 @@ export function App() {
     } catch {
       // Fullscreen may be blocked by embedded preview frames; ignore gracefully.
     }
-  };
+  }, []);
 
   const refreshSnapshotPanel = () => {
     try {
@@ -257,6 +259,18 @@ export function App() {
     '--pvl-stage-scale': stageScale.toFixed(6),
   } as CSSProperties;
 
+  const standaloneTopbarValue = useMemo(
+    () => ({
+      isStandalone,
+      isEmbedded,
+      title: standaloneTitle,
+      isFullscreen,
+      toggleFullscreen,
+      setHideOuterTopbar,
+    }),
+    [isStandalone, isEmbedded, standaloneTitle, isFullscreen, toggleFullscreen],
+  );
+
   return (
     <>
       <div
@@ -266,7 +280,7 @@ export function App() {
         style={viewportStyle}
       >
         <main className={shellClasses} data-shell-mode={isStandalone ? 'standalone' : 'collection'} data-build-variant="full">
-          {!isEmbedded && (
+          {!isEmbedded && !(isStandalone && hideOuterTopbar) && (
             <header className="topbar">
               {isStandalone ? (
                 <h1 className="standalone-title">{standaloneTitle}</h1>
@@ -303,16 +317,16 @@ export function App() {
                 </div>
               )}
               <div className="topbar-actions">
+                <button
+                  type="button"
+                  className={isFullscreen ? 'shell-btn active' : 'shell-btn'}
+                  aria-pressed={isFullscreen}
+                  onClick={toggleFullscreen}
+                >
+                  {isFullscreen ? '退出全屏' : '全屏'}
+                </button>
                 {!isStandalone && (
                   <>
-                    <button
-                      type="button"
-                      className={isFullscreen ? 'shell-btn active' : 'shell-btn'}
-                      aria-pressed={isFullscreen}
-                      onClick={toggleFullscreen}
-                    >
-                      {isFullscreen ? '退出全屏' : '全屏'}
-                    </button>
                     <button
                       type="button"
                       className={snapshotOpen ? 'shell-btn active' : 'shell-btn'}
@@ -353,9 +367,11 @@ export function App() {
             )}
 
             <ErrorBoundary key={sceneId} label={SCENE_LABELS[sceneId]}>
-              <Suspense fallback={<div className="scene-loading" role="status">正在装载场景…</div>}>
-                <SceneComponent />
-              </Suspense>
+              <StandaloneTopbarProvider value={standaloneTopbarValue}>
+                <Suspense fallback={<div className="scene-loading" role="status">正在装载场景…</div>}>
+                  <SceneComponent />
+                </Suspense>
+              </StandaloneTopbarProvider>
             </ErrorBoundary>
           </div>
         </main>

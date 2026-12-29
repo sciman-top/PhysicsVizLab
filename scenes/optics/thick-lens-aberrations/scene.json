@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "1.2",
+  "id": "optics.thick-lens-aberrations",
+  "title": "厚透镜像差：真实双球面 3D 矢量 Snell 折射与六类像差",
+  "grade": "初中拓展",
+  "representation": [
+    "REALISTIC",
+    "EXPLANATORY",
+    "SCHEMATIC"
+  ],
+  "scienceLevel": "S3",
+  "inputs": [
+    {
+      "id": "aberrationPreset",
+      "label": "像差类型",
+      "unit": "enum",
+      "enum": [
+        "spherical",
+        "chromatic",
+        "coma",
+        "astigmatism",
+        "field-curvature",
+        "distortion"
+      ],
+      "default": "spherical"
+    },
+    {
+      "id": "thickLensMaterial",
+      "label": "光学玻璃材料",
+      "unit": "enum",
+      "enum": [
+        "N-BK7",
+        "N-SF11",
+        "PMMA"
+      ],
+      "default": "N-BK7"
+    },
+    {
+      "id": "thickLensRadiusCm",
+      "label": "球面曲率半径 |R|",
+      "unit": "cm",
+      "min": 6.5,
+      "max": 20,
+      "step": 0.5,
+      "default": 10
+    },
+    {
+      "id": "thickLensStopSide",
+      "label": "光阑位置（畸变）",
+      "unit": "enum",
+      "enum": [
+        "front",
+        "rear"
+      ],
+      "default": "front"
+    }
+  ],
+  "assumptions": [
+    "基于真实双球面 3D 矢量斯涅尔折射定律实时追迹，折射率与色散采用 SCHOTT N-BK7 / N-SF11 与 PMMA 官方参数（F 线 486.1 nm、d 线 587.6 nm、C 线 656.3 nm）",
+    "彗差预设固定采用平凸透镜基准以清晰呈现轴外斜入射光束的不对称彗尾"
+  ],
+  "nonInferences": [
+    "不能将几何光学像差追迹视作包含波动衍射艾里斑、相干干涉或镜面多层镀膜反射损耗的完整物理光学仿真"
+  ],
+  "clockMapping": {
+    "teachingClock": "实时交互视角旋转与像差预设平滑切换时钟",
+    "physicsClock": "稳态几何光学瞬时 3D 矢量 Snell 追迹（无时间积分延迟）",
+    "mapping": "所有光线轨迹、焦线位置与像差定量读数由当前 (像差类型, 材料, |R|, 光阑位置) 瞬时唯一确定"
+  },
+  "randomSeed": 42,
+  "assets": [],
+  "pedagogicalQuestions": [
+    "为何平行于主光轴的边缘光线会比近轴光线更早相交于光轴前方（球差）？",
+    "为何高色散重火石玻璃（N-SF11）的蓝红光焦点间距显著大于冕牌玻璃（N-BK7）？",
+    "光阑置于透镜前方与后方时，为何畸变会在桶形与枕形之间翻转？"
+  ],
+  "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md)",
+  "version": "1.0.0",
+  "catalog": {
+    "order": 5,
+    "topic": "optics",
+    "topicLabel": "光学",
+    "label": "厚透镜像差",
+    "chapter": "透镜及其应用（拓展）",
+    "summary": "真实厚透镜双球面 3D 矢量 Snell 追迹：直观演示球差、色差、彗差、像散、场曲与桶形/枕形畸变，支持三种光学材料与曲率调节。",
+    "tags": [
+      "厚透镜",
+      "像差",
+      "球差",
+      "色差",
+      "斯涅尔折射",
+      "光学"
+    ],
+    "renderEngine": "3d",
+    "immersive": true,
+    "entry": "./ThickLensAberrationsLesson",
+    "exportName": "ThickLensAberrationsLesson"
+  }
+}

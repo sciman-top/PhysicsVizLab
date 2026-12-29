@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   createCameraMotionRig,
-  createCandleInertialTilt,
-  createOpticalParamDampener,
   createRailMotionSmoother,
 } from './opticsMotionController';
 
@@ -70,7 +68,7 @@ describe('opticsMotionController — camera glide & critically-damped rail motio
     expect(smoother.getCurrent().screenDistanceCm).toBeCloseTo(30.0, 2);
   });
 
-  it('smoothly glides vertical coaxial alignment & Mode C/D optical parameters alongside inertial candle tilt', () => {
+  it('smoothly glides vertical coaxial alignment without overshoot', () => {
     const smoother = createRailMotionSmoother({
       objectDistanceCm: 25,
       screenDistanceCm: 16.5,
@@ -97,17 +95,5 @@ describe('opticsMotionController — camera glide & critically-damped rail motio
     expect(midY.lensOffsetYCm).toBeLessThan(2.0);
     for (let i = 0; i < 60; i++) smoother.step(1 / 60);
     expect(smoother.getCurrent().lensOffsetYCm).toBeCloseTo(0, 2);
-
-    const damp = createOpticalParamDampener({ axial: 0, glassesF: -12 });
-    damp.setTargets({ axial: 0.45, glassesF: -20 });
-    expect(damp.isAnimating()).toBe(true);
-    for (let i = 0; i < 60; i++) damp.step(1 / 60);
-    expect(damp.getCurrent().axial).toBeCloseTo(0.45, 2);
-
-    const tilt = createCandleInertialTilt(-25);
-    const leanRight = tilt.step(-26.5, 1 / 60, true);
-    expect(leanRight).toBeGreaterThan(0); // dragging candle left tilts flame tip right (+X)
-    for (let i = 0; i < 90; i++) tilt.step(-26.5, 1 / 60, true);
-    expect(Math.abs(tilt.step(-26.5, 1 / 60, true))).toBeLessThan(0.01);
   });
 });

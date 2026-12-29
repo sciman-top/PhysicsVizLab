@@ -544,25 +544,32 @@ export function createHumanEye3DRig(): HumanEye3DRig {
   const raysGroup = new Group();
   group.add(raysGroup);
 
-  // Finite-distance object indicator (Scheme A): glowing object point + distance label (without "//" slashes)
-  const xObjVis = glassesX - 16.5;
-  const xBreak = glassesX - 12.0;
+  // Finite-distance object indicator (Scheme A): schematic position + distance label (no "//" slashes)
   const objectIndicatorGroup = new Group();
   const objPointCore = new Mesh(
     new SphereGeometry(0.32, 16, 16),
     new MeshBasicMaterial({ color: 0xfef08a, toneMapped: false }),
   );
-  objPointCore.position.set(xObjVis, 0, 0);
   const objPointHalo = new Mesh(
     new TorusGeometry(0.62, 0.065, 10, 28),
     new MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.9, toneMapped: false }),
   );
-  objPointHalo.position.set(xObjVis, 0, 0);
   let objectDistLabelSprite: Sprite | null = null;
   let lastObjectDistLabelText = '';
   objectIndicatorGroup.add(objPointCore, objPointHalo);
   objectIndicatorGroup.visible = false;
   group.add(objectIndicatorGroup);
+
+  // Infinity object indicator: off-screen object cue positioned well inside left viewport margin
+  const infinityIndicatorGroup = new Group();
+  const infLabelSprite = createOpticsLabelSprite('远处物体（屏幕外）u = ∞', {
+    borderHex: '#38bdf8',
+    textHex: '#e0f2fe',
+  });
+  infLabelSprite.position.set(glassesX - 10.5, -2.5, 0);
+  infinityIndicatorGroup.add(infLabelSprite);
+  infinityIndicatorGroup.visible = false;
+  group.add(infinityIndicatorGroup);
 
   /** Radius (scene units) of the dashed label leaders: thin against the ~5.9-unit eyeball radius. */
   const CALLOUT_LEADER_RADIUS = 0.035;
@@ -694,7 +701,7 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     glassesGroup.visible = glassesEnabled;
     if (glassesEnabled) {
       const isConvex = glassesFocalCm > 0;
-      const powerStrength = Math.min(1.25, Math.max(0.35, 32 / Math.max(8, Math.abs(glassesFocalCm))));
+      const powerStrength = Math.min(1.25, Math.max(0.35, 32 / Math.max(6, Math.abs(glassesFocalCm))));
       const sig = `${isConvex ? 'cx' : 'cc'}_${powerStrength.toFixed(2)}`;
       if (lastGlassesSignature !== sig) {
         glassesMesh.geometry.dispose();
@@ -749,10 +756,16 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     // Draw 5 representative rays using exact thin-lens vergence propagation through glasses -> eye -> retina
     clearRays();
     // Extend infinity rays well past zoomed-out left viewport edge; for finite distance use Scheme A axis break
+    const uNorm = Math.min(1, Math.max(0, (objectDistCm - 10) / 90));
+    const xObjVis = glassesX - (11.5 + uNorm * 3.0);
+    const xBreak = xObjVis + 3.8;
     const xStart = objectAtInfinity ? glassesX - 110 : xBreak;
     if (!objectAtInfinity) {
       objectIndicatorGroup.visible = true;
-      const nextLabelText = `发光点 u = ${Math.round(objectDistCm)} cm`;
+      infinityIndicatorGroup.visible = false;
+      objPointCore.position.set(xObjVis, 0, 0);
+      objPointHalo.position.set(xObjVis, 0, 0);
+      const nextLabelText = `物距 u = ${Math.round(objectDistCm)} cm（折断示意）`;
       if (nextLabelText !== lastObjectDistLabelText) {
         if (objectDistLabelSprite) {
           objectIndicatorGroup.remove(objectDistLabelSprite);
@@ -764,12 +777,15 @@ export function createHumanEye3DRig(): HumanEye3DRig {
           borderHex: '#facc15',
           textHex: '#fef08a',
         });
-        objectDistLabelSprite.position.set(xObjVis + 1.8, -2.5, 0);
         objectIndicatorGroup.add(objectDistLabelSprite);
         lastObjectDistLabelText = nextLabelText;
       }
+      if (objectDistLabelSprite) {
+        objectDistLabelSprite.position.set(xObjVis + 2.4, -2.5, 0);
+      }
     } else {
       objectIndicatorGroup.visible = false;
+      infinityIndicatorGroup.visible = true;
     }
     const rawVPhys = evalRes.vitreousImageDistCm;
     const isParallelInside = rawVPhys === null || !Number.isFinite(rawVPhys);
@@ -798,7 +814,10 @@ export function createHumanEye3DRig(): HumanEye3DRig {
       focusPointGroup.visible = false;
     }
 
-    const rayYs = [-1.15, -0.58, 0, 0.58, 1.15];
+    // Choose incident ray heights so all 5 rays stay inside the anatomical pupil aperture (1.18 vis)
+    // across the full slider range (±6..±100 cm glasses & 10..∞ cm object distance) without jumping
+    // on the left when toggling glasses.
+    const rayYs = [-0.9, -0.45, 0, 0.45, 0.9];
     // Physically consistent uniform ray color from object -> glasses -> eye -> retina
     const rayHex = 0xfde047;
     const d1Cm = Math.max(2.0, objectDistCm - EYE_GLASSES_TO_H_CM);
@@ -807,12 +826,15 @@ export function createHumanEye3DRig(): HumanEye3DRig {
 
     // Forward ray tracing with FIXED incident rays at the glasses plane (yAtGlasses = y0):
     // putting on or removing glasses NEVER shifts the incoming rays on the left!
+    const IRIS_X = 0.25;
+    const PUPIL_INNER_R_VIS = 1.18;
     for (const yAtGlasses of rayYs) {
       const mIn = (yAtGlasses * invD1) / VIS_SCALE;
       const yStart = objectAtInfinity ? yAtGlasses : yAtGlasses - mIn * (glassesX - xStart);
 
       const mAfterG = glassesEnabled ? mIn - (yAtGlasses * P_g) / VIS_SCALE : mIn;
       const yH = yAtGlasses + mAfterG * (0 - glassesX);
+      const yAtIris = yAtGlasses + mAfterG * (IRIS_X - glassesX);
 
       const pStart = new Vector3(xStart, yStart, 0);
       const pGlass = new Vector3(glassesX, yAtGlasses, 0);
@@ -820,6 +842,18 @@ export function createHumanEye3DRig(): HumanEye3DRig {
 
       if (!objectAtInfinity) {
         addDashedSeg(new Vector3(xObjVis, 0, 0), pStart, rayHex);
+      }
+
+      if (Math.abs(yAtIris) > PUPIL_INNER_R_VIS) {
+        // Ray hits opaque iris outside the pupil aperture: stop cleanly at the anterior iris surface
+        const pIris = new Vector3(IRIS_X, yAtIris, 0);
+        if (glassesEnabled) {
+          addSeg(pStart, pGlass, rayHex, 0.082);
+          addSeg(pGlass, pIris, rayHex, 0.082);
+        } else {
+          addSeg(pStart, pIris, rayHex, 0.082);
+        }
+        continue;
       }
 
       // True internal slope from exact physical focus (guarded against trueFocusVisX -> 0)

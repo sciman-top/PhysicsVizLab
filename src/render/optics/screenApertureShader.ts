@@ -26,12 +26,15 @@ import {
 import {
   CANDLE_FLAME_HEIGHT_CM,
   CANDLE_FLAME_MAX_RADIUS_CM,
+  DEFAULT_LENS_RADIUS_CM,
+  DEFAULT_OCCLUDER_CARD_SIZE_CM,
   F_LED_CHIPS,
   SCREEN_HALF_SIZE_CM,
   SOURCE_TEXTURE_MAX_LOD,
   SOURCE_TEXTURE_RESOLUTION,
   SOURCE_TEXTURE_WORLD_WIDTH_CM,
 } from '../../domain/optics/presets';
+import { buildOccluderGlslSnippet } from './occluderGlsl';
 
 export type GpuOccluderMode = 0 | 1 | 2; // 0 = none, 1 = half-lens-top, 2 = one-shape
 
@@ -65,6 +68,7 @@ uniform int uCollimated;        // 1 = Preset B3 external parallel beam
 uniform int uOccluderMode;      // 0 = none, 1 = half-lens-top, 2 = one-shape
 uniform float uOccluderX;
 uniform float uOccluderOffsetY; // Mode 1: cut-edge Y relative to lens center; Mode 2: "1"-screen vertical offset Y
+uniform float uOccluderCardSize;// Mode 1: adjustable square card side length (cm)
 uniform int uSamples;
 uniform vec2 uDiskSamples[144];
 uniform float uLod;
@@ -74,29 +78,7 @@ uniform vec2 uScreenHalfSize;
 uniform float uTexWorldWidth;
 
 const float PI = 3.14159265359;
-
-bool isOccluded(float y, float z) {
-  if (uOccluderMode == 0) return false;
-  if (uOccluderMode == 1) {
-    // Finite classroom black half-card (8.2 cm tall × 9.2 cm wide, matches HALF_CARD_* 1:1)
-    float yRel = y - uLensOffsetY;
-    return abs(z) <= 4.6 && yRel >= uOccluderOffsetY && yRel <= uOccluderOffsetY + 8.2;
-  }
-  // Mode 2: classroom black rectangular "1"-shaped perforated screen (matches ONE_OCCLUDER_SPEC 1:1)
-  float yLocal = y - uOccluderOffsetY;
-  // Outside the 2.65 cm circular window (within the 8.4 x 9.2 cm black plate) is opaque
-  if (abs(z) <= 4.2 && abs(yLocal) <= 4.6) {
-    if (z * z + yLocal * yLocal > 2.65 * 2.65) return true;
-  }
-  // Pointed-top "1": upper edge slopes straight from apex (z = -0.23, y = 2.12) to tip (z = +0.98, y = 1.22)
-  if (z >= -0.23 && z <= 0.98) {
-    float t = (z + 0.23) / 1.21;
-    float yUpper = 2.12 - t * 0.90;
-    float yLower = z <= 0.23 ? -2.7 : yUpper - 0.34;
-    if (yLocal >= yLower && yLocal <= yUpper) return true;
-  }
-  return false;
-}
+${buildOccluderGlslSnippet()}
 
 // Strictly bounded [0, 1) monotone exposure response calibrated against the renderer's AgX display transform
 // (TS twin: apertureExposureResponse). Keeps ~50% half-lens dimming clearly visible BOTH at u = 2f (E = 1 -> 0.5)
@@ -108,33 +90,118 @@ float apertureExposureResponse(float e) {
   return 0.22 * (t / (t + 0.45)) + 0.78 * (tp / (tp + 0.42));
 }
 
-vec3 sampleSource(float yObj, float zObj) {
+vec3 sampleSource(float yObj, float zObj, float tapSpacing) {
   if (uSourceKind == 2) {
-    // Analytic uniform disk backlight (zero texture border clipping; strictly ascending smoothstep edges)
+    // Analytic uniform disk backlight with tap-spacing-aware anti-aliased edge (zero concentric Moire rings)
     float r2 = yObj * yObj + zObj * zObj;
     float R = max(0.05, uSourceRadius);
-    float innerR = max(0.0, R - 0.12);
+    float softW = max(0.12, tapSpacing * 0.85);
+    float innerR = max(0.0, R - softW);
     float edge = 1.0 - smoothstep(innerR * innerR, R * R, r2);
     return vec3(0.96, 0.98, 1.0) * edge;
   }
   if (uSourceKind == 3) {
-    // Analytic miniature point-bulb tungsten filament (0.30 cm warm-white glowing core)
+    // Analytic miniature point-bulb tungsten filament (0.32 cm core) with flux-conserving defocus AA kernel
     float r2 = yObj * yObj + zObj * zObj;
-    float R = 0.32;
-    float core = 1.0 - smoothstep(0.015, R * R, r2);
-    return vec3(1.0, 0.93, 0.72) * core * 2.2;
+    float baseR = 0.32;
+    float effR = max(baseR, tapSpacing * 1.15);
+    float innerR2 = (effR > baseR + 1e-3) ? 0.0 : 0.015;
+    float core = 1.0 - smoothstep(innerR2, effR * effR, r2);
+    float fluxScale = (baseR * baseR) / (effR * effR);
+    return vec3(1.0, 0.93, 0.72) * core * 2.2 * fluxScale;
+  }
+  if (uSourceKind == 1) {
+    // Ultra-fast zero-transcendental analytic blackbody candle flame matching the 3D teardrop profile
+    // (early AABB reject + pure algebraic/sqrt profile -> 10x faster inside the 96-144 tap aperture loop)
+    float flameH = ${CANDLE_FLAME_HEIGHT_CM.toFixed(2)};
+    float maxR = ${CANDLE_FLAME_MAX_RADIUS_CM.toFixed(3)};
+    float localY = yObj - uCandleBottomY;
+    float padY = max(0.06, tapSpacing * 0.85);
+    if (localY < -padY || localY > flameH + padY) return vec3(0.0);
+    float softW = max(0.045, tapSpacing * 0.85);
+    if (abs(zObj) > maxR + softW + abs(uCandleSwayZ)) return vec3(0.0);
+
+    float t = clamp(localY / flameH, 0.0, 1.0);
+    float zRel = zObj - uCandleSwayZ * t * t;
+    float oneMinusT = 1.0 - t;
+    // Algebraic teardrop profile matching sin(PI * t^0.62) * (1 - 0.46*t) with zero sin/pow calls
+    float halfW = max(0.008, maxR * 2.72 * sqrt(t) * oneMinusT * (1.0 - 0.25 * t));
+    float effW = halfW + softW;
+    float az = abs(zRel);
+    if (az >= effW) return vec3(0.0);
+
+    float edgeZ = 1.0 - smoothstep(max(0.0, halfW - softW * 0.55), effW, az);
+    float edgeY = smoothstep(-padY, max(0.05, padY * 0.6), localY) * (1.0 - smoothstep(flameH - max(0.08, padY * 0.8), flameH + padY, localY));
+    float mask = edgeZ * edgeY;
+    if (mask <= 0.0005) return vec3(0.0);
+
+    float u = clamp(az / max(0.01, halfW), 0.0, 1.0);
+    float centerProfile = sqrt(max(0.0, 1.0 - u * u));
+
+    // Zero-exp/pow blackbody combustion zones aligned with opticsVisualPolish.ts 3D candle flame:
+    float dBlue = (t - 0.065) * 9.5;
+    float blueZone = max(0.0, 1.0 - dBlue * dBlue);
+    blueZone = blueZone * blueZone * (0.45 + 0.55 * u);
+    float dVapor = (t - 0.19) * 6.0;
+    float innerVapor = max(0.0, 1.0 - dVapor * dVapor);
+    innerVapor = innerVapor * innerVapor * smoothstep(0.68, 0.08, u);
+    float hotCore = smoothstep(0.18, 0.46, t) * (1.0 - smoothstep(0.72, 0.98, t)) * sqrt(centerProfile);
+
+    vec3 outerAmber = vec3(1.0, 0.44, 0.05);
+    vec3 midGold = vec3(1.0, 0.82, 0.28);
+    vec3 whiteHot = vec3(1.0, 0.98, 0.86);
+    vec3 vaporCore = vec3(0.38, 0.16, 0.04);
+    vec3 cobaltBlue = vec3(0.20, 0.60, 1.0);
+
+    vec3 col = mix(outerAmber, midGold, smoothstep(0.10, 0.68, centerProfile) * (1.0 - 0.22 * t));
+    col = mix(col, whiteHot, clamp(hotCore * 0.95, 0.0, 1.0));
+    col = mix(col, vaporCore, clamp(innerVapor * 0.62, 0.0, 0.65));
+    col = mix(col, cobaltBlue, clamp(blueZone * 0.88, 0.0, 0.88));
+
+    float radiance = (0.72 + 0.95 * centerProfile) * (0.38 + 0.62 * (1.0 - smoothstep(0.76, 1.0, t)));
+    return col * radiance * mask;
   }
   // Map world (zObj, yObj) in [-W/2, +W/2] -> UV [0, 1]
-  float zSample = zObj;
-  if (uSourceKind == 1 && abs(uCandleSwayZ) > 1e-5) {
-    float tFlame = clamp((yObj - uCandleBottomY) / 3.2, 0.0, 1.0);
-    zSample -= uCandleSwayZ * tFlame * tFlame;
-  }
-  vec2 uv = vec2(zSample, yObj) / uTexWorldWidth + 0.5;
+  vec2 uv = vec2(zObj, yObj) / uTexWorldWidth + 0.5;
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
     return vec3(0.0);
   }
-  return textureLod(uSourceTex, uv, uLod).rgb;
+  vec3 texCol = textureLod(uSourceTex, uv, uLod).rgb;
+  if (uSourceKind == 0 && uLod < 1.2) {
+    // O(1) analytic 23-chip SMD F-LED matching the 3D F-LED physical stroke width (0.33 x 0.33 cm, halfSide = 0.165 cm) 1:1
+    float halfSide = 0.165;
+    float aa = max(0.016, tapSpacing * 0.55);
+    float lim = halfSide + aa;
+    float chipHit = 0.0;
+    if (yObj >= 0.20 - lim && yObj <= 3.35 + lim && zObj >= -1.08 - lim && zObj <= 0.90 + lim) {
+      // 1. Vertical stem: 10 chips at z = 0.90, y = 0.20 + i * 0.35 (i = 0..9)
+      float dzStem = abs(zObj - 0.90);
+      if (dzStem < lim) {
+        float iy = clamp(floor((yObj - 0.20) / 0.35 + 0.5), 0.0, 9.0);
+        float dBox = max(dzStem, abs(yObj - (0.20 + iy * 0.35)));
+        chipHit = max(chipHit, 1.0 - smoothstep(halfSide - aa * 0.4, lim, dBox));
+      }
+      // 2. Top horizontal bar: 7 chips at y = 3.35, z = 0.58 - i * 0.28 (i = 0..5) and -1.08 (i = 6)
+      float dyTop = abs(yObj - 3.35);
+      if (dyTop < lim && zObj <= 0.58 + lim) {
+        float iz = clamp(floor((0.58 - zObj) / 0.28 + 0.5), 0.0, 6.0);
+        float chipZ = (iz > 5.5) ? -1.08 : (0.58 - iz * 0.28);
+        float dBox = max(dyTop, abs(zObj - chipZ));
+        chipHit = max(chipHit, 1.0 - smoothstep(halfSide - aa * 0.4, lim, dBox));
+      }
+      // 3. Middle horizontal bar: 6 chips at y = 1.95, z = 0.58 - i * 0.28 (i = 0..5)
+      float dyMid = abs(yObj - 1.95);
+      if (dyMid < lim && zObj >= -0.82 - lim && zObj <= 0.58 + lim) {
+        float iz = clamp(floor((0.58 - zObj) / 0.28 + 0.5), 0.0, 5.0);
+        float dBox = max(dyMid, abs(zObj - (0.58 - iz * 0.28)));
+        chipHit = max(chipHit, 1.0 - smoothstep(halfSide - aa * 0.4, lim, dBox));
+      }
+    }
+    vec3 analyticLed = vec3(1.0, 0.01, 0.006) * chipHit;
+    float lodBlend = smoothstep(0.55, 1.2, uLod);
+    return mix(analyticLed, texCol, lodBlend);
+  }
+  return texCol;
 }
 
 void main() {
@@ -152,7 +219,7 @@ void main() {
       int openCount = 0;
       int nF = clamp(uSamples, 64, 144);
       float diskScaleF = uLensRadius * inversesqrt(float(nF));
-      bool occBehindScreen = (uOccluderMode != 0 && uOccluderX > safeF + 0.001);
+      bool occBehindScreen = (uOccluderMode != 0 && uOccluderX > safeScreenX + 0.001);
       float occScale = (uOccluderMode != 0 && uOccluderX > 0.001 && !occBehindScreen)
         ? max(0.0, 1.0 - uOccluderX / safeF)
         : 1.0;
@@ -183,16 +250,17 @@ void main() {
       return;
     }
     float eta = uLensOffsetY + etaLocal;
-    bool blocked = false;
+    float trans = 1.0;
     if (uOccluderMode != 0) {
+      float aa = 0.045;
       if (uOccluderX <= 0.001) {
-        blocked = isOccluded(eta, zeta);
+        trans = occluderTransmittance(eta, zeta, aa);
       } else if (uOccluderX < safeScreenX + 0.001) {
         float mOcc = 1.0 - uOccluderX / safeF;
-        blocked = isOccluded(uLensOffsetY + mOcc * etaLocal, mOcc * zeta);
+        trans = occluderTransmittance(uLensOffsetY + mOcc * etaLocal, mOcc * zeta, aa);
       }
     }
-    float inten = blocked ? 0.0 : clamp(0.85 / max(0.18, M * M), 0.0, 2.2);
+    float inten = trans * clamp(0.85 / max(0.18, M * M), 0.0, 2.2);
     vec3 darkBg = (uIsFrosted == 1) ? vec3(0.14, 0.17, 0.21) : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : vec3(0.62, 0.65, 0.69));
     vec3 outCol = clamp(darkBg + vec3(0.88, 0.94, 1.0) * inten, 0.0, 1.0);
     float alpha = (uIsFrosted == 1) ? clamp(0.40 + inten * 0.58, 0.40, 0.98) : 1.0;
@@ -200,9 +268,11 @@ void main() {
     return;
   }
 
-  // Special case: occluder directly on screen plane (x_o == x_s) -> 1:1 blocking
-  if (uOccluderMode != 0 && abs(uOccluderX - safeScreenX) <= 0.05) {
-    if (isOccluded(y_s, z_s)) {
+  // Special case: occluder directly on screen plane (x_o == x_s) -> smooth anti-aliased 1:1 blocking (no 0.05 cm hard jump)
+  float screenPlaneTrans = 1.0;
+  if (uOccluderMode != 0 && abs(uOccluderX - safeScreenX) <= 0.01) {
+    screenPlaneTrans = occluderTransmittance(y_s, z_s, 0.045);
+    if (screenPlaneTrans <= 0.001) {
       vec3 shadowWhite = (uSourceKind == 2) ? vec3(0.28, 0.31, 0.35) : vec3(0.62, 0.65, 0.69);
       vec3 shadowFrosted = (uSourceKind == 2) ? vec3(0.12, 0.15, 0.19) : vec3(0.14, 0.17, 0.21);
       vec3 shadowCol = (uIsFrosted == 1) ? shadowFrosted : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : shadowWhite);
@@ -217,23 +287,41 @@ void main() {
   float invN = 1.0 / float(clampedSamples);
   float diskScale = uLensRadius * sqrt(invN);
 
+  // Per-pixel Interleaved Gradient Noise (IGN) blue-noise rotation + equal-area radial jitter:
+  // eliminates both angular spiral banding AND concentric radial Moire rings on defocused spots.
+  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float ignR = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vec2(17.0, 31.0), vec2(0.06711056, 0.00583715))));
+  float rotAng = ign * 6.28318530718;
+  float rc = cos(rotAng);
+  float rs = sin(rotAng);
+  mat2 diskRot = mat2(rc, -rs, rs, rc);
+  float projK = abs(1.0 + uObjectDistance / safeScreenX - uObjectDistance / safeF);
+  float tapSpacing = projK * uLensRadius * sqrt(PI * invN);
+
   for (int i = 0; i < 144; i++) {
     if (i >= clampedSamples) break;
-    vec2 samplePt = uDiskSamples[i] * diskScale;
+    float fi = float(i);
+    float rJitter = sqrt((fi + ignR) / (fi + 0.5));
+    vec2 samplePt = (diskRot * uDiskSamples[i]) * diskScale;
+    samplePt *= rJitter;
     float eta = uLensOffsetY + samplePt.x;
     float zeta = samplePt.y;
+
+    float trans = screenPlaneTrans;
 
     // 1. Right-side occluder (0 < x_o < x_s)
     if (uOccluderMode != 0 && uOccluderX > 0.01 && uOccluderX < safeScreenX - 0.01) {
       float tR = uOccluderX / safeScreenX;
       float yOcc = eta + tR * (y_s - eta);
       float zOcc = zeta + tR * (z_s - zeta);
-      if (isOccluded(yOcc, zOcc)) continue;
+      trans = occluderTransmittance(yOcc, zOcc, 0.045);
+      if (trans <= 0.001) continue;
     }
 
     // 2. Lens-plane occluder (x_o == 0)
     if (uOccluderMode != 0 && abs(uOccluderX) <= 0.01) {
-      if (isOccluded(eta, zeta)) continue;
+      trans = occluderTransmittance(eta, zeta, 0.045);
+      if (trans <= 0.001) continue;
     }
 
     // 3. Singularity-free backward thin-lens refraction
@@ -244,24 +332,25 @@ void main() {
     if (uOccluderMode != 0 && uOccluderX < -0.01 && uOccluderX >= -uObjectDistance - 0.01) {
       float yOcc = eta + mLeftY * uOccluderX;
       float zOcc = zeta + mLeftZ * uOccluderX;
-      if (isOccluded(yOcc, zOcc)) continue;
+      trans = occluderTransmittance(yOcc, zOcc, 0.045);
+      if (trans <= 0.001) continue;
     }
 
     // 5. Evaluate source plane at x = -u
     float yObj = (eta - mLeftY * uObjectDistance) - uSourceOffsetY;
     float zObj = zeta - mLeftZ * uObjectDistance;
-    vec3 src = sampleSource(yObj, zObj);
+    vec3 src = sampleSource(yObj, zObj, tapSpacing);
 
     if (src.r + src.g + src.b > 0.0001) {
       float dy = eta - y_s;
       float dz = zeta - z_s;
       float d2 = max(1e-4, safeScreenX * safeScreenX + dy * dy + dz * dz);
-      float w = (safeScreenX * safeScreenX / (d2 * d2)) * refX2;
+      float w = (safeScreenX * safeScreenX / (d2 * d2)) * refX2 * trans;
       accum += src * w;
     }
   }
 
-  float areaScale = (uLensRadius / 4.0) * (uLensRadius / 4.0);
+  float areaScale = (uLensRadius / ${DEFAULT_LENS_RADIUS_CM.toFixed(1)}) * (uLensRadius / ${DEFAULT_LENS_RADIUS_CM.toFixed(1)});
   vec3 finalColor = accum * invN * areaScale;
   float rawLum = max(finalColor.r, max(finalColor.g, finalColor.b));
 
@@ -415,8 +504,8 @@ export function buildLinearSourceTexture(
           const chip = F_LED_CHIPS[c]!;
           const dy = Math.abs(yCm - chip.y);
           const dz = Math.abs(zCm - chip.z);
-          // Flat square SMD LED die (Chebyshev box distance) matching the coplanar 3D SMD package 1:1
-          const halfSide = chip.radiusCm * 0.94;
+          // Flat square SMD LED die matching the 3D F-LED physical stroke width (0.33 x 0.33 cm, halfSide = 0.165 cm) 1:1
+          const halfSide = 0.165;
           const dBox = Math.max(dy, dz);
           if (dBox < halfSide * 1.08) {
             const core = dBox <= halfSide * 0.90 ? 1.0 : Math.max(0, 1 - (dBox - halfSide * 0.90) / (halfSide * 0.18));
@@ -549,6 +638,7 @@ export function createScreenApertureMaterial(sourceTex: DataTexture): ShaderMate
       uOccluderMode: { value: 0 },
       uOccluderX: { value: -15 },
       uOccluderOffsetY: { value: 0 },
+      uOccluderCardSize: { value: DEFAULT_OCCLUDER_CARD_SIZE_CM },
       uSamples: { value: 96 },
       uDiskSamples: { value: PRECOMPUTED_FIBONACCI_DISK },
       uLod: { value: 0 },

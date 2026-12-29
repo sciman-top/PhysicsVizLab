@@ -1,0 +1,417 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Mesh, Object3D, Plane, Vector3, type Raycaster } from 'three';
+import convexBenchGlbUrl from '../../../assets/models/convex-lens/convex-lens-bench.glb?url';
+import { createStickySnapper } from '../../domain/optics/stickySnap';
+import type { QualityMode, QualityTier } from '../qualityGovernor';
+import { computeAdaptiveDragPlane } from '../ThreeSceneHost';
+import { createThreePointerDragController } from '../threePointerDrag';
+import { createEyeViewingLens3DRig } from './eyeViewingLensRig';
+import { createHumanEye3DRig } from './humanEyeRig';
+import { createVirtualPortalPass, LAYER_VIRTUAL_IMAGE } from './offscreenPasses';
+import type { Vec3Tuple } from './opticsMotionController';
+import { createOpticsSceneHost, type OpticsSceneHost } from './opticsSceneHost';
+import { loadOpticalBenchPrecisionGlb, type PrecisionBenchGlbParts } from './opticsVisualPolish';
+
+export type ModeCCameraPreset = 'eye-lab' | 'eye-view-lens';
+
+const MODE_C_CAMERAS: Record<ModeCCameraPreset, { pos: Vec3Tuple; target: Vec3Tuple; fov: number }> = {
+  'eye-lab': { pos: [-1.5, 0, 118], target: [-1.5, 0, 0], fov: 14 },
+  'eye-view-lens': { pos: [10.5, -0.8, 82], target: [10.5, -0.8, 0], fov: 35 },
+};
+
+export interface ModeCCanvasProps {
+  eyeSubMode: 'single-eye' | 'view-lens';
+  eyeFocalLengthCm: number;
+  eyeAxialElongationCm: number;
+  eyeGlassesEnabled: boolean;
+  eyeGlassesFocalCm: number;
+  eyeObjectAtInfinity: boolean;
+  eyeObjectDistCm: number;
+  eyeShowLabels: boolean;
+  eyeViewSourceKind: 'f-led' | 'candle';
+  eyeViewLensF: number;
+  eyeViewObjU: number;
+  eyeViewEyeX: number;
+  eyeViewGlassesEnabled: boolean;
+  eyeViewGlassesFocalCm: number;
+  eyeViewGlassesX: number;
+  qualityMode: QualityMode;
+  cameraCommand: { id: number; preset: ModeCCameraPreset } | null;
+  onActiveTierChange?: (tier: QualityTier) => void;
+  onDragEyeViewX?: (nextEyeX: number) => void;
+  onDragEyeViewObjU?: (nextU: number) => void;
+  onDragEyeViewGlassesX?: (nextGlassesX: number) => void;
+  onRenderStatusChange?: (status: { ready: boolean; error?: string }) => void;
+}
+
+type EyeDragKind = 'eye-view-eye' | 'eye-view-object' | 'eye-view-glasses';
+
+function isObjectChainVisible(obj: Object3D): boolean {
+  let cur: Object3D | null = obj;
+  while (cur) {
+    if (!cur.visible) return false;
+    cur = cur.parent;
+  }
+  return true;
+}
+
+function isVisibleSolidMesh(obj: Object3D): boolean {
+  if (!(obj instanceof Mesh)) return false;
+  if (obj.userData.dragTarget) return false;
+  const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+  if (mat && 'visible' in mat && mat.visible === false) return false;
+  if (mat && 'opacity' in mat && mat.transparent && mat.opacity === 0) return false;
+  return true;
+}
+
+export function ModeCCanvas(props: ModeCCanvasProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const propsRef = useRef(props);
+  useLayoutEffect(() => {
+    propsRef.current = props;
+  });
+
+  const hostRef = useRef<OpticsSceneHost | null>(null);
+  const syncRef = useRef<(() => void) | null>(null);
+  const checkDragRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const p0 = propsRef.current;
+    const initCam = MODE_C_CAMERAS[p0.eyeSubMode === 'view-lens' ? 'eye-view-lens' : 'eye-lab'];
+
+    let eyeRig: ReturnType<typeof createHumanEye3DRig> | null = null;
+    let eyeViewingRig: ReturnType<typeof createEyeViewingLens3DRig> | null = null;
+    let virtualPortalPass: ReturnType<typeof createVirtualPortalPass> | null = null;
+    let precisionGlbParts: PrecisionBenchGlbParts | null = null;
+    let precisionGlbRequested = false;
+    let disposed = false;
+    let dragCtrlReset: (() => void) | null = null;
+
+    const host = createOpticsSceneHost({
+      container,
+      qualityMode: p0.qualityMode,
+      stencil: true,
+      camera: {
+        pos: initCam.pos,
+        target: initCam.target,
+        fov: initCam.fov,
+        minDistance: 6,
+        maxDistance: 160,
+      },
+      onTierChange: (tier) => {
+        eyeViewingRig?.setQualityTier(tier);
+      },
+      onActiveTierChange: (tier) => propsRef.current.onActiveTierChange?.(tier),
+      onRenderStatusChange: (status) => propsRef.current.onRenderStatusChange?.(status),
+      onContextLost: () => {
+        dragCtrlReset?.();
+      },
+      onContextRestored: () => {
+        syncRef.current?.();
+      },
+      onFrame: (_now, _dt, h) => {
+        const p = propsRef.current;
+        const isViewLens = p.eyeSubMode === 'view-lens' && eyeViewingRig !== null;
+        if (eyeViewingRig) {
+          eyeViewingRig.focalUnderlayGroup.visible = isViewLens;
+          if (isViewLens) {
+            for (const beacon of eyeViewingRig.focalBeacons) {
+              beacon.quaternion.copy(h.camera.quaternion);
+            }
+          }
+        }
+
+        const eyePortal = isViewLens && eyeViewingRig ? eyeViewingRig.getPortalState() : null;
+        const eyeDxFromLens = h.camera.position.x;
+        const eyeLensDistXZ = Math.max(1e-3, Math.hypot(eyeDxFromLens, h.camera.position.z));
+        const useVirtualPortal = Boolean(
+          virtualPortalPass &&
+            eyePortal !== null &&
+            eyePortal.isVirtual &&
+            eyePortal.visible &&
+            eyePortal.primaryImageXCm !== null &&
+            eyeDxFromLens > 1.5 &&
+            Math.abs(eyeDxFromLens) / eyeLensDistXZ >= 0.42,
+        );
+
+        h.renderer.autoClear = true;
+        h.renderer.render(h.underlayScene, h.camera);
+
+        const prevAutoClear = h.renderer.autoClear;
+        try {
+          h.renderer.autoClear = false;
+          h.renderer.clearDepth();
+          if (useVirtualPortal && virtualPortalPass && eyePortal && eyeViewingRig) {
+            virtualPortalPass.render({
+              renderer: h.renderer,
+              scene: h.scene,
+              camera: h.camera,
+              glassMesh: eyeViewingRig.mainLensMesh,
+              virtualGroup: eyeViewingRig.primaryImageGroup,
+              setPortalStyle: eyeViewingRig.setPortalStyle,
+              lensXCm: 0,
+              lensOffsetYCm: 0,
+              lensRadiusCm: eyePortal.lensRadiusCm,
+            });
+          } else {
+            h.camera.layers.enable(0);
+            h.camera.layers.enable(LAYER_VIRTUAL_IMAGE);
+            h.renderer.render(h.scene, h.camera);
+          }
+        } finally {
+          h.renderer.autoClear = prevAutoClear;
+        }
+        return false;
+      },
+    });
+
+    if (!host) return;
+    hostRef.current = host;
+    virtualPortalPass = createVirtualPortalPass(host.backdropTexture);
+
+    const ensureEyeRig = () => {
+      if (eyeRig) return eyeRig;
+      eyeRig = createHumanEye3DRig();
+      host.scene.add(eyeRig.group);
+      return eyeRig;
+    };
+
+    const ensureEyeViewingRig = () => {
+      if (eyeViewingRig) return eyeViewingRig;
+      eyeViewingRig = createEyeViewingLens3DRig(() => host.requestFrame());
+      eyeViewingRig.setQualityTier(host.getTier());
+      host.scene.add(eyeViewingRig.group);
+      host.underlayScene.add(eyeViewingRig.focalUnderlayGroup);
+      if (precisionGlbParts?.lensMountTemplate) {
+        eyeViewingRig.attachPrecisionLensMount(precisionGlbParts.lensMountTemplate);
+      } else if (!precisionGlbRequested) {
+        precisionGlbRequested = true;
+        loadOpticalBenchPrecisionGlb(convexBenchGlbUrl, (parts) => {
+          if (disposed) {
+            parts.dispose();
+            return;
+          }
+          precisionGlbParts = parts;
+          if (parts.lensMountTemplate) {
+            eyeViewingRig?.attachPrecisionLensMount(parts.lensMountTemplate);
+            host.markShadowsDirty();
+            host.requestFrame();
+          }
+        });
+      }
+      return eyeViewingRig;
+    };
+
+    // Drag controller for view-lens submode (object, glasses, eye)
+    const dragPlane = new Plane(new Vector3(0, 0, 1), 0);
+    const dragHitPoint = new Vector3();
+    const camDirVec = new Vector3();
+    const eyeObjUSnapper = createStickySnapper({ enterRadius: 0.4, exitRadius: 0.75, blendRadius: 0.9 });
+    let activeDrag: EyeDragKind | null = null;
+    let dragStartHitX = 0;
+    let dragStartValX = 0;
+
+    const getDraggableEntries = (): Array<{ root: Object3D; kind: EyeDragKind }> => {
+      const p = propsRef.current;
+      if (p.eyeSubMode !== 'view-lens' || !eyeViewingRig) return [];
+      return [
+        ...(p.eyeViewGlassesEnabled && eyeViewingRig.glassesDragHitbox.parent
+          ? [{ root: eyeViewingRig.glassesDragHitbox.parent, kind: 'eye-view-glasses' as const }]
+          : []),
+        ...(eyeViewingRig.eyeDragHitbox.parent
+          ? [{ root: eyeViewingRig.eyeDragHitbox.parent, kind: 'eye-view-eye' as const }]
+          : []),
+        ...(eyeViewingRig.objectDragHitbox.parent
+          ? [{ root: eyeViewingRig.objectDragHitbox.parent, kind: 'eye-view-object' as const }]
+          : []),
+      ];
+    };
+
+    const pickTarget = (raycaster: Raycaster): { kind: EyeDragKind; point: Vector3 } | null => {
+      const entries = getDraggableEntries();
+      if (entries.length === 0) return null;
+      const hits = raycaster.intersectObjects(
+        entries.map((e) => e.root),
+        true,
+      );
+      if (hits.length === 0) return null;
+      const resolveKind = (obj: Object3D): EyeDragKind | null => {
+        let cur: Object3D | null = obj;
+        while (cur) {
+          for (const entry of entries) {
+            if (cur === entry.root) return entry.kind;
+          }
+          cur = cur.parent;
+        }
+        return null;
+      };
+      let fallback: { kind: EyeDragKind; point: Vector3 } | null = null;
+      for (const hit of hits) {
+        if (!(hit.object instanceof Mesh) || !isObjectChainVisible(hit.object)) continue;
+        const kind = resolveKind(hit.object);
+        if (!kind) continue;
+        if (isVisibleSolidMesh(hit.object)) return { kind, point: hit.point };
+        if (!fallback) fallback = { kind, point: hit.point };
+      }
+      return fallback;
+    };
+
+    const intersectSafe = (raycaster: Raycaster): boolean => {
+      if (Math.abs(raycaster.ray.direction.dot(dragPlane.normal)) < 0.08) return false;
+      if (!raycaster.ray.intersectPlane(dragPlane, dragHitPoint)) return false;
+      return Number.isFinite(dragHitPoint.x) && Math.abs(dragHitPoint.x) <= 200;
+    };
+
+    const dragController = createThreePointerDragController(host.canvas, host.camera, host.controls, {
+      onHover: (raycaster) => Boolean(pickTarget(raycaster)),
+      onPick: (raycaster) => {
+        const picked = pickTarget(raycaster);
+        if (!picked) return false;
+        computeAdaptiveDragPlane(host.camera, picked.point, dragPlane, {
+          anchorZZeroForFrontView: true,
+          tmpCamDir: camDirVec,
+        });
+        if (!intersectSafe(raycaster)) return false;
+        const p = propsRef.current;
+        activeDrag = picked.kind;
+        dragStartHitX = dragHitPoint.x;
+        dragStartValX =
+          picked.kind === 'eye-view-eye'
+            ? p.eyeViewEyeX
+            : picked.kind === 'eye-view-object'
+              ? -p.eyeViewObjU
+              : p.eyeViewGlassesX;
+        eyeObjUSnapper.reset();
+        if (picked.kind === 'eye-view-object') {
+          eyeObjUSnapper.prime(p.eyeViewObjU, [p.eyeViewLensF, 2 * p.eyeViewLensF]);
+        }
+        return true;
+      },
+      onMove: (raycaster) => {
+        if (!activeDrag || !intersectSafe(raycaster)) return;
+        const rawX = dragStartValX + (dragHitPoint.x - dragStartHitX);
+        const p = propsRef.current;
+        if (activeDrag === 'eye-view-eye') {
+          const minEyeX = p.eyeViewGlassesEnabled ? Math.max(3, p.eyeViewGlassesX + 1.4) : 3;
+          p.onDragEyeViewX?.(Number(Math.max(minEyeX, Math.min(50, rawX)).toFixed(1)));
+        } else if (activeDrag === 'eye-view-glasses') {
+          const maxGlassesX = Math.max(1.7, p.eyeViewEyeX - 1.4);
+          p.onDragEyeViewGlassesX?.(Number(Math.max(1.7, Math.min(maxGlassesX, rawX)).toFixed(1)));
+        } else if (activeDrag === 'eye-view-object') {
+          const rawU = Math.max(4, Math.min(35, -rawX));
+          const snappedU = eyeObjUSnapper.step(rawU, [p.eyeViewLensF, 2 * p.eyeViewLensF]);
+          p.onDragEyeViewObjU?.(Number(Math.max(4, Math.min(35, snappedU)).toFixed(1)));
+        }
+      },
+      onEnd: () => {
+        eyeObjUSnapper.reset();
+        activeDrag = null;
+      },
+    });
+    dragCtrlReset = () => {
+      activeDrag = null;
+      dragController.reset(true);
+    };
+
+    checkDragRef.current = () => {
+      if (!activeDrag) return;
+      const p = propsRef.current;
+      const valid =
+        p.eyeSubMode === 'view-lens' &&
+        (activeDrag !== 'eye-view-glasses' || p.eyeViewGlassesEnabled);
+      if (!valid) dragController.reset(true);
+    };
+
+    const sync = () => {
+      const p = propsRef.current;
+      const isViewLens = p.eyeSubMode === 'view-lens';
+      if (isViewLens) {
+        ensureEyeViewingRig();
+      } else {
+        ensureEyeRig();
+      }
+      eyeRig?.update(
+        !isViewLens,
+        p.eyeFocalLengthCm,
+        p.eyeAxialElongationCm,
+        p.eyeGlassesEnabled,
+        p.eyeGlassesFocalCm,
+        p.eyeObjectAtInfinity,
+        p.eyeObjectDistCm,
+        p.eyeShowLabels,
+      );
+      eyeViewingRig?.update({
+        enabled: isViewLens,
+        sourceKind: p.eyeViewSourceKind,
+        lensFocalLengthCm: p.eyeViewLensF,
+        objectDistanceCm: p.eyeViewObjU,
+        eyeXCm: p.eyeViewEyeX,
+        glassesEnabled: p.eyeViewGlassesEnabled,
+        glassesFocalCm: p.eyeViewGlassesFocalCm,
+        glassesXCm: p.eyeViewGlassesX,
+        showLabels: p.eyeShowLabels,
+      });
+      host.markShadowsDirty();
+      host.requestFrame();
+    };
+    syncRef.current = sync;
+    sync();
+
+    return () => {
+      disposed = true;
+      syncRef.current = null;
+      checkDragRef.current = null;
+      hostRef.current = null;
+      dragController.dispose();
+      virtualPortalPass?.dispose();
+      precisionGlbParts?.dispose();
+      eyeRig?.dispose();
+      eyeViewingRig?.dispose();
+      host.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    hostRef.current?.setQualityMode(props.qualityMode);
+  }, [props.qualityMode]);
+
+  useEffect(() => {
+    checkDragRef.current?.();
+    syncRef.current?.();
+  }, [
+    props.eyeSubMode,
+    props.eyeFocalLengthCm,
+    props.eyeAxialElongationCm,
+    props.eyeGlassesEnabled,
+    props.eyeGlassesFocalCm,
+    props.eyeObjectAtInfinity,
+    props.eyeObjectDistCm,
+    props.eyeShowLabels,
+    props.eyeViewSourceKind,
+    props.eyeViewLensF,
+    props.eyeViewObjU,
+    props.eyeViewEyeX,
+    props.eyeViewGlassesEnabled,
+    props.eyeViewGlassesFocalCm,
+    props.eyeViewGlassesX,
+  ]);
+
+  useEffect(() => {
+    const cmd = props.cameraCommand;
+    const host = hostRef.current;
+    if (!cmd || !host) return;
+    const spec = MODE_C_CAMERAS[cmd.preset];
+    if (!spec) return;
+    host.flyTo(spec.pos, spec.target, spec.fov);
+  }, [props.cameraCommand]);
+
+  return (
+    <div
+      ref={containerRef}
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'hidden' }}
+    />
+  );
+}

@@ -19,6 +19,7 @@ import {
   Color,
   DoubleSide,
   FrontSide,
+  GLSL3,
   Group,
   LatheGeometry,
   Mesh,
@@ -33,11 +34,14 @@ import {
   SRGBColorSpace,
   TorusGeometry,
   Vector2,
+  Vector4,
   type Object3D,
 } from 'three';
 import { getPhysicalMaterial, PHYSICAL_MATERIAL_GUARDRAILS } from '../../design/materials';
+import { DEFAULT_LENS_RADIUS_CM, DEFAULT_OCCLUDER_CARD_SIZE_CM } from '../../domain/optics/presets';
 import { disposeObject, loadStudioGltf, createStudioGltfLoader } from '../ThreeSceneHost';
 import type { LabMicroSurfaceMaps } from '../studioLookDev';
+import { buildOccluderGlslSnippet, SPATIAL_APERTURE_OCCLUSION_GLSL } from './occluderGlsl';
 
 // ---------------------------------------------------------------------------
 // 1. Matte Obsidian Optical Lab Tabletop + Carriage Contact Shadow Pool
@@ -319,6 +323,8 @@ varying vec2 vUv;
 varying vec3 vNormalView;
 varying vec3 vViewDirView;
 varying float vNormY;
+varying float vPvlWorldY;
+varying float vPvlWorldZ;
 
 void main() {
   vUv = uv;
@@ -340,6 +346,9 @@ void main() {
 
   // Use Three.js inverse-transpose normalMatrix in view space so non-uniform spatial flattening
   // (e.g. inverted real image flattened onto an opaque screen) never skews normals or creates a central crease.
+  vec4 pvlWorldPos = modelMatrix * vec4(pos, 1.0);
+  vPvlWorldY = pvlWorldPos.y;
+  vPvlWorldZ = pvlWorldPos.z;
   vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
   vNormalView = normalize(normalMatrix * normal);
   vViewDirView = normalize(-mvPosition.xyz);
@@ -356,14 +365,19 @@ precision highp float;
 uniform float uTime;
 uniform float uOpacity;
 uniform float uIsHalo;
+${SPATIAL_APERTURE_OCCLUSION_GLSL}
 
 varying vec2 vUv;
 varying vec3 vNormalView;
 varying vec3 vViewDirView;
 varying float vNormY;
+varying float vPvlWorldY;
+varying float vPvlWorldZ;
 
 void main() {
   #include <clipping_planes_fragment>
+  float occVis = pvlSpatialApertureVisibility(vPvlWorldY, vPvlWorldZ);
+  if (occVis <= 0.001) discard;
   float ndotv = abs(dot(normalize(vNormalView), normalize(vViewDirView)));
   float h = clamp(vNormY, 0.0, 1.0);
 
@@ -375,7 +389,7 @@ void main() {
     float radial = pow(clamp(ndotv, 0.0, 1.0), 2.4);
     float vertical = smoothstep(0.02, 0.28, h) * (1.0 - smoothstep(0.50, 1.0, h));
     vec3 auraCol = mix(vec3(1.0, 0.34, 0.03), vec3(1.0, 0.72, 0.20), radial);
-    float alpha = radial * vertical * (0.36 + 0.07 * shimmer) * uOpacity;
+    float alpha = radial * vertical * (0.36 + 0.07 * shimmer) * uOpacity * occVis;
     gl_FragColor = vec4(auraCol, clamp(alpha, 0.0, 0.48));
     return;
   }
@@ -406,7 +420,7 @@ void main() {
   float baseFade = smoothstep(0.0, 0.05, h);
   float tipFade = 1.0 - smoothstep(0.74, 1.0, h);
   float hollowAlpha = 1.0 - innerVapor * 0.42;
-  float alpha = clamp(edgeFeather * baseFade * (0.22 + 0.78 * tipFade) * hollowAlpha * uOpacity, 0.0, 0.95);
+  float alpha = clamp(edgeFeather * baseFade * (0.22 + 0.78 * tipFade) * hollowAlpha * uOpacity * occVis, 0.0, 0.95);
 
   gl_FragColor = vec4(col, alpha);
 }
@@ -450,6 +464,8 @@ export function createVolumetricCandleFlame(
       uLeanX: { value: 0.0 },
       uOpacity: { value: 1.0 },
       uIsHalo: { value: 0.0 },
+      uPvlSpatialOccA: { value: new Vector4(0, 1, 0, 1) },
+      uPvlSpatialOccB: { value: new Vector4(0, 0, 0, 0) },
     },
   });
 
@@ -469,6 +485,8 @@ export function createVolumetricCandleFlame(
       uLeanX: { value: 0.0 },
       uOpacity: { value: 1.0 },
       uIsHalo: { value: 1.0 },
+      uPvlSpatialOccA: { value: new Vector4(0, 1, 0, 1) },
+      uPvlSpatialOccB: { value: new Vector4(0, 0, 0, 0) },
     },
   });
 
@@ -689,16 +707,22 @@ export function createLuminousRayMaterial(
 }
 
 /**
- * Single-pass volumetric Tyndall light-beam shader (inspired by John Chapman / drei Good Enough Volumetrics).
- * Uses view-angle Fresnel edge roll-off `pow(abs(dot(N, V)), uFresnelPow)` so optical light cones and
- * collimated beams fade organically at their silhouette instead of showing harsh faceted edges.
+ * Single-pass volumetric Tyndall light-beam shader (GLSL3) with unified 3D analytical occlusion.
+ *
+ * Uses the exact same `occluderTransmittance(y, z, aa)` SDF derived from `ONE_OCCLUDER_SPEC` as the
+ * WebGL2 optical bench screen shader (`screenApertureShader.ts`). Instead of fragile 2D CPU cone-mesh
+ * slicing and cut-cap geometry, each fragment maps its 3D lens-local position `(x, y, z)` back to
+ * `uOccluderX` via the thin-lens equations so small square cards, off-center "1"-screens, right-side
+ * shadows, and collimated beams cast exact 3D shadow channels through the volumetric beam.
  */
 const VOLUMETRIC_BEAM_VERTEX = /* glsl */ `
-varying vec3 vNormalWorld;
-varying vec3 vViewDirWorld;
-varying vec3 vWorldPos;
+out vec3 vLocalPos;
+out vec3 vNormalWorld;
+out vec3 vViewDirWorld;
+out vec3 vWorldPos;
 
 void main() {
+  vLocalPos = position;
   vec4 worldPos = modelMatrix * vec4(position, 1.0);
   vWorldPos = worldPos.xyz;
   vNormalWorld = normalize(mat3(modelMatrix) * normal);
@@ -714,27 +738,180 @@ uniform vec3 uColor;
 uniform float uOpacity;
 uniform float uFresnelPow;
 uniform float uBenchTopClipY;
+uniform float uFrontOnly;
 
-varying vec3 vNormalWorld;
-varying vec3 vViewDirWorld;
-varying vec3 vWorldPos;
+// Unified optical & 3D occlusion uniforms (lens-local coordinates)
+uniform int uBeamKind;          // 0 = collimated, 1 = point, 2 = extended-disk
+uniform float uFocalLength;
+uniform float uObjectDistance;
+uniform float uSourceY;
+uniform float uSourceRadius;
+uniform float uLensRadius;
+uniform float uLensOffsetY;
+uniform int uOccluderMode;      // 0 = none, 1 = half-card, 2 = one-shape
+uniform float uOccluderX;       // effective optical plane X (0 when attached half-card)
+uniform float uOccluderVisualX; // visual front-face X (<= 0 for attached half-card)
+uniform float uOccluderOffsetY;
+uniform float uOccluderCardSize;
+
+in vec3 vLocalPos;
+in vec3 vNormalWorld;
+in vec3 vViewDirWorld;
+in vec3 vWorldPos;
+
+out vec4 fragColor;
+
+${buildOccluderGlslSnippet()}
+
+float computeBeamOcclusionTrans(vec3 p) {
+  if (uOccluderMode == 0) return 1.0;
+
+  bool isAttachedCard = (uOccluderMode == 1 && abs(uOccluderX) <= 0.05);
+  float occStartX = isAttachedCard ? uOccluderVisualX : uOccluderX;
+  if (p.x <= occStartX + 0.01) return 1.0;
+
+  float safeF = max(0.1, uFocalLength);
+  float safeU = max(0.1, uObjectDistance);
+  const float AA = 0.06;
+
+  // 0. Collimated parallel beam
+  if (uBeamKind == 0) {
+    if (p.x <= 0.01) {
+      return occluderTransmittance(p.y, p.z, AA);
+    }
+    float M = 1.0 - p.x / safeF;
+    if (abs(M) < 0.002) {
+      if (uOccluderX > 0.01 && abs(uOccluderX - safeF) < 0.05) {
+        return occluderTransmittance(uLensOffsetY, 0.0, AA);
+      }
+      return 1.0;
+    }
+    float etaLocal = (p.y - uLensOffsetY) / M;
+    float zeta = p.z / M;
+    if (uOccluderX <= 0.01) {
+      return occluderTransmittance(uLensOffsetY + etaLocal, zeta, AA);
+    }
+    if (uOccluderX < p.x - 0.01) {
+      float mOcc = 1.0 - uOccluderX / safeF;
+      return occluderTransmittance(uLensOffsetY + mOcc * etaLocal, mOcc * zeta, AA);
+    }
+    return 1.0;
+  }
+
+  // 1. Point / candle / F-LED beam from (-u, uSourceY, 0)
+  if (uBeamKind == 1) {
+    if (p.x <= 0.01) {
+      // Incident segment (occStartX < p.x <= 0): test strictly at the physical/visual card front face
+      // occStartX so oblique beams never pierce through an attached half-card before reaching x = 0.
+      float tOcc = (occStartX + safeU) / max(0.05, p.x + safeU);
+      float yOcc = uSourceY + tOcc * (p.y - uSourceY);
+      float zOcc = tOcc * p.z;
+      return occluderTransmittance(yOcc, zOcc, AA);
+    }
+    float A = 1.0 + p.x * (1.0 / safeU - 1.0 / safeF);
+    float B = p.x * (-uSourceY / safeU + uLensOffsetY / safeF);
+    if (abs(A) < 0.002) {
+      if (uOccluderX > 0.01 && uOccluderX < p.x + 0.05) {
+        return occluderTransmittance(B, 0.0, AA);
+      }
+      return 1.0;
+    }
+    float eta = (p.y - B) / A;
+    float zeta = p.z / A;
+    if (uOccluderX <= 0.01) {
+      float tOcc = clamp((uOccluderX + safeU) / safeU, 0.0, 1.0);
+      return occluderTransmittance(uSourceY + tOcc * (eta - uSourceY), tOcc * zeta, AA);
+    }
+    if (uOccluderX < p.x - 0.01) {
+      float Aocc = 1.0 + uOccluderX * (1.0 / safeU - 1.0 / safeF);
+      float Bocc = uOccluderX * (-uSourceY / safeU + uLensOffsetY / safeF);
+      return occluderTransmittance(Aocc * eta + Bocc, Aocc * zeta, AA);
+    }
+    return 1.0;
+  }
+
+  // 2. Extended uniform backlight disk: pure analytical C-infinity smooth disk-vs-card occlusion
+  // for uOccluderMode == 1 (zero discrete sampling spikes, zero grain, exact umbra + penumbra).
+  if (uOccluderMode == 1) {
+    float halfW = 0.5 * uOccluderCardSize;
+    float hy = 0.5 * uOccluderCardSize;
+    float cardCenterY = uLensOffsetY + uOccluderOffsetY + hy;
+    if (p.x <= 0.01) {
+      float tOcc = clamp((occStartX + safeU) / max(0.05, p.x + safeU), 0.0, 1.0);
+      float yc = uSourceY + tOcc * (p.y - uSourceY);
+      float zc = tOcc * p.z;
+      float rProj = max(0.12, (1.0 - tOcc) * uSourceRadius);
+      vec2 dBox = abs(vec2(zc, yc - cardCenterY)) - vec2(halfW, hy);
+      float sdCard = length(max(dBox, 0.0)) + min(max(dBox.x, dBox.y), 0.0);
+      return smoothstep(-rProj, rProj, sdCard);
+    }
+    if (uOccluderX > 0.01 && uOccluderX < p.x - 0.01) {
+      float tR = uOccluderX / p.x;
+      float yc = uLensOffsetY + tR * (p.y - uLensOffsetY);
+      float zc = tR * p.z;
+      float rProj = max(0.18, (1.0 - tR) * uLensRadius);
+      vec2 dBox = abs(vec2(zc, yc - cardCenterY)) - vec2(halfW, hy);
+      float sdCard = length(max(dBox, 0.0)) + min(max(dBox.x, dBox.y), 0.0);
+      return smoothstep(-rProj, rProj, sdCard);
+    }
+    // Left-of-lens or attached half-card (uOccluderX <= 0.01) evaluated analytically on the right side (p.x > 0):
+    // Rays from lens point (eta, zeta) to p hit the occluder plane at (yCenter + kOcc * (eta - yL), zCenter + kOcc * zeta)
+    float xOccOpt = uOccluderX;
+    float kOcc = 1.0 + xOccOpt * (1.0 / safeF - 1.0 / max(0.05, p.x));
+    float yc = uLensOffsetY + xOccOpt * (p.y - uLensOffsetY) / max(0.05, p.x);
+    float zc = xOccOpt * p.z / max(0.05, p.x);
+    float fracU = clamp(abs(xOccOpt) / safeU, 0.0, 1.0);
+    float maxFieldR = fracU * uSourceRadius + (1.0 - fracU) * uLensRadius;
+    float rEff = max(0.22, min(abs(kOcc) * uLensRadius, maxFieldR));
+    vec2 dBox = abs(vec2(zc, yc - cardCenterY)) - vec2(halfW, hy);
+    float sdCard = length(max(dBox, 0.0)) + min(max(dBox.x, dBox.y), 0.0);
+    return smoothstep(-rEff, rEff, sdCard);
+  }
+
+  return 1.0;
+}
 
 void main() {
   if (vWorldPos.y < uBenchTopClipY) discard;
-  float ndotv = clamp(abs(dot(normalize(vNormalWorld), normalize(vViewDirWorld))), 0.0, 1.0);
+  vec3 viewDir = normalize(vViewDirWorld);
+  vec3 norm = normalize(vNormalWorld);
+  float rawDot = dot(norm, viewDir);
+  if (uFrontOnly > 0.5 && rawDot <= 0.0) discard;
+  float occTrans = computeBeamOcclusionTrans(vLocalPos);
+  if (occTrans <= 0.002) discard;
+  float ndotv = clamp(abs(rawDot), 0.0, 1.0);
   float soft = pow(ndotv, uFresnelPow);
-  // Subtle luminous core warmth in the beam center fading smoothly to tinted scatter at the rim
   vec3 col = mix(uColor, vec3(1.0, 0.98, 0.92), soft * 0.24);
-  gl_FragColor = vec4(col, soft * uOpacity);
+  fragColor = vec4(col, soft * uOpacity * occTrans);
 }
 `;
+
+export interface VolumetricBeamOcclusionUniforms {
+  readonly beamKind: 0 | 1 | 2;
+  readonly focalLengthCm: number;
+  readonly objectDistanceCm: number;
+  readonly sourceYCm: number;
+  readonly sourceRadiusCm: number;
+  readonly lensRadiusCm: number;
+  readonly lensOffsetYCm: number;
+  readonly occluderMode: number;
+  readonly occluderXCm: number;
+  readonly occluderVisualXCm: number;
+  readonly occluderOffsetYCm: number;
+  readonly occluderCardSizeCm: number;
+}
 
 export function createVolumetricBeamMaterial(
   colorHex: number,
   opacity: number,
-  options?: { fresnelPow?: number; benchTopClipY?: number },
+  options?: {
+    fresnelPow?: number;
+    benchTopClipY?: number;
+    frontOnly?: boolean;
+  },
 ): ShaderMaterial {
   return new ShaderMaterial({
+    glslVersion: GLSL3,
     vertexShader: VOLUMETRIC_BEAM_VERTEX,
     fragmentShader: VOLUMETRIC_BEAM_FRAGMENT,
     transparent: true,
@@ -747,8 +924,43 @@ export function createVolumetricBeamMaterial(
       uOpacity: { value: opacity },
       uFresnelPow: { value: options?.fresnelPow ?? 1.45 },
       uBenchTopClipY: { value: options?.benchTopClipY ?? -10.25 },
+      uFrontOnly: { value: options?.frontOnly ? 1.0 : 0.0 },
+      uBeamKind: { value: 1 },
+      uFocalLength: { value: 10 },
+      uObjectDistance: { value: 25 },
+      uSourceY: { value: 0 },
+      uSourceRadius: { value: 0 },
+      uLensRadius: { value: DEFAULT_LENS_RADIUS_CM },
+      uLensOffsetY: { value: 0 },
+      uOccluderMode: { value: 0 },
+      uOccluderX: { value: 0 },
+      uOccluderVisualX: { value: 0 },
+      uOccluderOffsetY: { value: 0 },
+      uOccluderCardSize: { value: DEFAULT_OCCLUDER_CARD_SIZE_CM },
     },
   });
+}
+
+export function syncVolumetricBeamMaterial(
+  mat: ShaderMaterial,
+  params: VolumetricBeamOcclusionUniforms,
+  opacity?: number,
+): void {
+  if (opacity !== undefined) {
+    mat.uniforms.uOpacity!.value = opacity;
+  }
+  mat.uniforms.uBeamKind!.value = params.beamKind;
+  mat.uniforms.uFocalLength!.value = params.focalLengthCm;
+  mat.uniforms.uObjectDistance!.value = params.objectDistanceCm;
+  mat.uniforms.uSourceY!.value = params.sourceYCm;
+  mat.uniforms.uSourceRadius!.value = params.sourceRadiusCm;
+  mat.uniforms.uLensRadius!.value = params.lensRadiusCm;
+  mat.uniforms.uLensOffsetY!.value = params.lensOffsetYCm;
+  mat.uniforms.uOccluderMode!.value = params.occluderMode;
+  mat.uniforms.uOccluderX!.value = params.occluderXCm;
+  mat.uniforms.uOccluderVisualX!.value = params.occluderVisualXCm;
+  mat.uniforms.uOccluderOffsetY!.value = params.occluderOffsetYCm;
+  mat.uniforms.uOccluderCardSize!.value = params.occluderCardSizeCm;
 }
 
 // ---------------------------------------------------------------------------

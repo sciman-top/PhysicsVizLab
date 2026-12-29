@@ -56,7 +56,7 @@ import {
 export const EYE_VIS_SCALE = 5.2;
 
 /** Shared vertical height (cm) of the half-lens opaque card in Mode A bench & blind-zone rays. */
-export const HALF_CARD_HEIGHT_CM = 8.2;
+export { HALF_CARD_HEIGHT_CM } from '../../domain/optics/presets';
 
 function computeBiconcaveProfileParams(
   powerStrength: number,
@@ -557,7 +557,9 @@ export interface SharedFocalMarkerResult {
 export function createSharedFocalMarker(options: SharedFocalMarkerOptions): SharedFocalMarkerResult {
   const style = FOCAL_MARKER_STYLES[options.kind];
   const beaconScale = options.beaconScale ?? 1.0;
-  const depthTest = !(options.alwaysOnTop ?? false);
+  const isOverlay = options.alwaysOnTop ?? false;
+  const depthTest = !isOverlay;
+  const roBase = isOverlay ? 30 : -6;
   const badgeSize = options.badgeSize ?? [3.4, 1.65];
   const badgeZ = options.badgeZ ?? 0.82;
 
@@ -577,7 +579,7 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
       toneMapped: false,
     }),
   );
-  darkBacking.renderOrder = 30;
+  darkBacking.renderOrder = roBase;
   axisBeacon.add(darkBacking);
 
   const darkCoreBacking = new Mesh(
@@ -591,7 +593,7 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
       toneMapped: false,
     }),
   );
-  darkCoreBacking.renderOrder = 30;
+  darkCoreBacking.renderOrder = roBase;
   axisBeacon.add(darkCoreBacking);
 
   // Vivid colored outer ring
@@ -606,7 +608,7 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
       toneMapped: false,
     }),
   );
-  axisRing.renderOrder = 31;
+  axisRing.renderOrder = roBase + 1;
   axisBeacon.add(axisRing);
 
   // Bright luminous center bead
@@ -621,7 +623,7 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
       toneMapped: false,
     }),
   );
-  coreDot.renderOrder = 32;
+  coreDot.renderOrder = roBase + 2;
   axisBeacon.add(coreDot);
 
   grp.userData.axisBeacon = axisBeacon;

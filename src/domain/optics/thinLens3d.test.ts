@@ -495,12 +495,12 @@ describe('thinLens3d — Section 2: 3D projective mapping, normal, clipping & 7 
   });
 
   it('M3D-11: Mode B minimum object distances, exact 3D image heights, focal straddling & out-of-bounds detection', () => {
-    // Air-mode minimum distances preserve sphere 3.5 cm contract while keeping Nezha's spear strictly on incident side
+    // Air-mode minimum distances preserve sphere 3.5 cm contract
     expect(getModeBMinObjectDistanceCm('sphere', 10)).toBe(3.5);
-    expect(getModeBMinObjectDistanceCm('nezha', 10)).toBeGreaterThanOrEqual(6.6);
+    expect(getModeBMinObjectDistanceCm('cube', 10)).toBeGreaterThanOrEqual(3.5);
     // Reduced-eye mode (f = 1.7 cm) keeps all objects safely outside the front focal plane
     expect(getModeBMinObjectDistanceCm('sphere', 1.7)).toBeGreaterThan(1.7 + 3.0);
-    expect(getModeBMinObjectDistanceCm('nezha', 1.7)).toBeGreaterThan(1.7 + 6.6);
+    expect(getModeBMinObjectDistanceCm('cone', 1.7)).toBeGreaterThan(1.7 + 3.0);
 
     // Cube at f=10, u=15: near face at u-2.8 = 12.2 => true max frustum height = 5.6 * 10 / 2.2 = 25.4545 cm
     const cubeReal = evaluateModeBObjectImaging('cube', 10, 15);
@@ -511,11 +511,6 @@ describe('thinLens3d — Section 2: 3D projective mapping, normal, clipping & 7 
     const coneReal = evaluateModeBObjectImaging('cone', 10, 15);
     expect(coneReal.regime).toBe('real');
     expect(coneReal.maxRealImageHeightCm!).toBeCloseTo(7.5, 4);
-
-    // Nezha at f=10, u=20: normalized 7.0 cm figurine height => 7.0 cm real image at u = 2f
-    const nezhaReal = evaluateModeBObjectImaging('nezha', 10, 20);
-    expect(nezhaReal.regime).toBe('real');
-    expect(nezhaReal.maxRealImageHeightCm!).toBeCloseTo(7.0, 4);
 
     // Straddling focus detection for cube & cone (u = 11.5 with f = 10 => front face inside f)
     expect(evaluateModeBObjectImaging('cube', 10, 11.5).regime).toBe('straddling-focus');

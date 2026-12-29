@@ -257,6 +257,8 @@ const FIXED_LENS_RAY_YS = [-3.4, -2.55, -1.7, -0.85, 0, 0.85, 1.7, 2.55, 3.4] as
 
 export interface EyeViewingLens3DRig {
   readonly group: Group;
+  /** Always-on-bottom F/2F focal beacons rendered before the main scene. */
+  readonly focalUnderlayGroup: Group;
   readonly eyeDragHitbox: Mesh;
   readonly objectDragHitbox: Mesh;
   readonly glassesDragHitbox: Mesh;
@@ -303,7 +305,8 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
   railPlaque.position.set(1.5, RAIL_Y_CM - 2.95, 0.54);
   group.add(railPlaque);
 
-  // Shared F and 2F focal markers — 100% identical visual appearance to Mode A/B imaging experiment!
+  // Shared F and 2F focal markers — placed in focalUnderlayGroup so F/2F beacons always sit at the very bottom
+  const focalUnderlayGroup = new Group();
   const makeFocal = (kind: 'F' | '2F') => {
     const res = createSharedFocalMarker({
       kind,
@@ -312,9 +315,9 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
       badgeZ: 0.28,
       badgeSize: [2.8, 1.36],
       beaconScale: 0.92,
-      alwaysOnTop: false,
+      alwaysOnTop: true,
     });
-    res.group.add(res.axisBeacon);
+    focalUnderlayGroup.add(res.axisBeacon);
     group.add(res.group);
     return res;
   };
@@ -616,24 +619,14 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
     fRightMarker.group.position.set(f, 0, 0);
     twoFLeftMarker.group.position.set(-2 * f, 0, 0);
     twoFRightMarker.group.position.set(2 * f, 0, 0);
-
-    // Hide the floating F/2F beacon ring when it coincides with the F-LED lamp, main lens, glasses, eyeball,
-    // or the primary image S' so it never covers foreground optics or the thick cyan 3D F-block image.
-    const glassesX = xG;
-    const primaryXForBeacon =
-      res.primaryImageXCm !== null && Math.abs(res.primaryImageXCm) <= 68 ? res.primaryImageXCm : null;
-    const isBeaconClear = (mx: number) => {
-      if (mx >= -u - 1.55 && mx <= -u + 0.65) return false;
-      if (Math.abs(mx) < 0.65) return false;
-      if (mx >= eyeX - 0.65 && mx <= eyeX + EYE_VIS_LEN + 0.65) return false;
-      if (useGlasses && Math.abs(mx - glassesX) < 0.65) return false;
-      if (primaryXForBeacon !== null && Math.abs(mx - primaryXForBeacon) < 1.15) return false;
-      return true;
-    };
-    fLeftMarker.axisBeacon.visible = isBeaconClear(-f);
-    fRightMarker.axisBeacon.visible = isBeaconClear(f);
-    twoFLeftMarker.axisBeacon.visible = isBeaconClear(-2 * f);
-    twoFRightMarker.axisBeacon.visible = isBeaconClear(2 * f);
+    fLeftMarker.axisBeacon.position.set(-f, 0, 0);
+    fRightMarker.axisBeacon.position.set(f, 0, 0);
+    twoFLeftMarker.axisBeacon.position.set(-2 * f, 0, 0);
+    twoFRightMarker.axisBeacon.position.set(2 * f, 0, 0);
+    fLeftMarker.axisBeacon.visible = true;
+    fRightMarker.axisBeacon.visible = true;
+    twoFLeftMarker.axisBeacon.visible = true;
+    twoFRightMarker.axisBeacon.visible = true;
 
     // Update object & eye positions (object tip NEVER jumps!)
     fLedLamp.visible = !isCandle;
@@ -716,7 +709,6 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
       lblCandleObj.visible = isCandle;
       lblObject.position.set(-u, OBJ_HALF_HEIGHT_CM + 3.0, 0);
       lblCandleObj.position.set(-u, OBJ_HALF_HEIGHT_CM + 3.0, 0);
-      lblEye.position.set(eyeX + EYE_VIS_LEN * 0.5, EYE_VIS_R + 2.3, 0);
       const gX = xG;
       const nearPrimary =
         primaryImageGroup.visible && res.primaryImageXCm !== null && Math.abs(res.primaryImageXCm - gX) < 5.5;
@@ -1111,6 +1103,21 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
       secondaryImgCandleWrap.visible = false;
     }
 
+    // Keep "人眼（二次成像）" label anchored to the secondary image S'' world position (eyeX + focusVisX),
+    // rather than the fixed eyeball center.
+    if (showLabels) {
+      const worldSecX = eyeX + focusVisX;
+      if (!isBlindAtReal && (showSecondaryReal || showSecondaryVirtual) && Math.abs(worldSecX) <= 68) {
+        const insideEyeX = focusVisX >= -1.2 && focusVisX <= EYE_VIS_LEN + 1.2;
+        const baseImgTopY = insideEyeX ? EYE_VIS_R + 2.3 : Math.max(EYE_VIS_R + 2.3, secondaryHalfHeight + 1.8);
+        const nearMainLens = Math.abs(worldSecX) < 5.0;
+        lblEye.visible = true;
+        lblEye.position.set(worldSecX, nearMainLens ? Math.max(baseImgTopY, 8.2) : baseImgTopY, 0);
+      } else {
+        lblEye.visible = false;
+      }
+    }
+
     // Slightly thicken crystalline lens with accommodation
     const thickFactor = 1.0 + (EYE_F_MAX_CM - res.effectiveEyeFocalLengthCm) * 1.4;
     crystalLens.scale.set(thickFactor, 1, 1);
@@ -1125,33 +1132,36 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
     rayBatch.dispose();
     const disposedTextures = new Set<Texture>();
     const disposedMats = new Set<Material>();
-    group.traverse((obj) => {
-      if (obj instanceof InstancedMesh) {
-        obj.dispose();
-      }
-      const m = obj as Mesh;
-      // Never dispose shared Three.js Sprite singleton _geometry
-      if (!(obj instanceof Sprite) && m.geometry) {
-        m.geometry.dispose();
-      }
-      const rawMat = m.material;
-      const mats = Array.isArray(rawMat) ? rawMat : rawMat ? [rawMat] : [];
-      for (const mat of mats) {
-        if (disposedMats.has(mat)) continue;
-        disposedMats.add(mat);
-        const rec = mat as unknown as Record<string, unknown>;
-        const map = rec.map;
-        if (map && typeof (map as Texture).dispose === 'function' && !disposedTextures.has(map as Texture)) {
-          disposedTextures.add(map as Texture);
-          (map as Texture).dispose();
+    for (const rootObj of [group, focalUnderlayGroup]) {
+      rootObj.traverse((obj) => {
+        if (obj instanceof InstancedMesh) {
+          obj.dispose();
         }
-        mat.dispose();
-      }
-    });
+        const m = obj as Mesh;
+        // Never dispose shared Three.js Sprite singleton _geometry
+        if (!(obj instanceof Sprite) && m.geometry) {
+          m.geometry.dispose();
+        }
+        const rawMat = m.material;
+        const mats = Array.isArray(rawMat) ? rawMat : rawMat ? [rawMat] : [];
+        for (const mat of mats) {
+          if (disposedMats.has(mat)) continue;
+          disposedMats.add(mat);
+          const rec = mat as unknown as Record<string, unknown>;
+          const map = rec.map;
+          if (map && typeof (map as Texture).dispose === 'function' && !disposedTextures.has(map as Texture)) {
+            disposedTextures.add(map as Texture);
+            (map as Texture).dispose();
+          }
+          mat.dispose();
+        }
+      });
+    }
   };
 
   return {
     group,
+    focalUnderlayGroup,
     eyeDragHitbox,
     objectDragHitbox,
     glassesDragHitbox,

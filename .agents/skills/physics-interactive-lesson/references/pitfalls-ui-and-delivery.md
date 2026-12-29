@@ -134,7 +134,7 @@
 4. **离线单文件安全拼接、双轨 Gzip 解压与并发构建零残留**：
    - `tools/media/build-offline-html.mjs` 用 `String.prototype.replace` 注入脚本、Meta 或许可文本时，**第二参数一律使用函数回调 `() => ...`**（杜绝 `$&` / `` $` `` / `$'` 元字符把整段 HTML 重复插入），JSON-LD 用 `\u003c` 转义，JS 模块避免二次转义破坏已有 `<\/script` 正则字面量；
    - 离线 3D 资产（GLB / HDR）统一复用 `src/render/ThreeSceneHost.ts` 的 `decodeGzipBase64ToArrayBuffer()`：优先原生 `DecompressionStream('gzip')`，不支持时自动回退 Three.js 内置纯 JS `fflate.gunzipSync`（零 WASM、仅增 ~4 KiB、全兼容旧核浏览器）；
-   - 并发构建归档旧版本须使用独立临时快照目录并在 `finally` 清理，严禁向已清空的交付目录回写旧 HTML 以防子进程失败残留过期文件。
+   - 并发构建归档旧版本须使用独立临时快照目录并在 `finally` 清理，严禁向已清空的交付目录回写旧 HTML；`isUnrelatedSceneFile` 须排除各单课专属子目录（`src/scenes/convexLens/`、`src/render/optics/`、`src/domain/optics/` 等）保障单课增量缓存命中。
 
 ---
 
@@ -173,4 +173,10 @@
    - **四端同源禁用**：整组禁用用 `<fieldset disabled>` 并同步屏蔽 `useLessonShortcuts`；禁用按钮 `aria-pressed`/高亮前置可用条件；舞台覆层渲染条件与开关同源，顶层弹窗捕获拦截底层快捷键；
    - **派生自动态统一退出 + 共享钳位**：自动对焦等派生态的**全部**退出入口（3D 拖拽、滑条、边界取消、Director 切态）走统一 `disable*()` 先回写 `effective*` 再关闭，防退出跳变；3D 拖拽与滑条共享同一安全钳位防区间反转；
    - **零幽灵状态与同步恢复**：切场景清上一场景 URL `#hash` 与过期 `cameraCommand`；枚举白名单校验，`reset()` 覆盖全部受控态；退出双联同步返回恢复值供切模式钳位；URL 先判模式再按域钳位（2D 模式禁残留 3D 专属对象）；
-   - **叠层防压边、SVG 锐度、按钮状态与 2D 一致性**：左上多卡放同一 `flex-column; gap` 容器，禁硬编码 `top: 64px`；清晰态禁模糊底噪并省略 `filter`，散焦 `blur` 挂外层未缩放 `<svg>`；2D 特殊点标签与轴刻度错层避让，物像图形统一中心透明、边线同色（仅圆形同步绘圆心与圆心像点）及 `grab`/`grabbing` 光标；一次性动作按钮、未开启开关及未展开菜单禁常亮彩色框/底色；数字草稿直点优先消费有效 `draft`，定宽按最长文案预留并守 GB/T 3100。
+   - **叠层、原子 Reducer 与 2D 卸载探针**：左上多卡用 `flex-column`；清晰态省 `filter`，散焦 `blur` 挂 `<svg>`；非激活按钮禁常亮彩框，浮层禁复述读数。子面板禁在 `onClick` 串联多 `onChange*`（同帧闭包覆盖预设），抽独立 `useReducer`（如 `src/scenes/convexLens/eyeStateReducer.ts`）原子 `dispatch`；2D 卸载 WebGL 时 `getReadyStatus()` 返 `{ ready: true }`、切 3D 复位 `ready: false`；后台 rAF 扫描排除分屏，分屏拖屏禁对漂移共轭目标开磁吸。
+6. **新建/拆分独立单课交付必检 5 项清单（ADR-085 沉淀）**：
+   - `<StageFrame watermark={isStandalone || watermark.visible}>` 必显式透传（默认 `false`，漏传会导致离线单课零水印且 `verify:attribution` 超时）；
+   - 使用 `useMergedStandaloneTopbar()` 隐藏外层顶栏的单课，须在自身顶栏右侧补齐 `mergedTopbar.merged && mergedTopbar.toggleFullscreen` 全屏按钮，且不在 Web 模式下重复渲染水印开关；
+   - 新增中文场景清单或文案后必跑 `corepack pnpm fonts:build && corepack pnpm fonts:check` 刷新 WOFF2 子集；
+   - 纯程序化 3D 单课（`assets: []`）须在 `scene-manifest.test.ts` 与 `offline-file.spec.ts` 中按 `assets.length > 0` 区分 GLB 校验，并补齐独立离线零外网烟测与 `baseline.spec.ts` 路由覆盖；
+   - 多模式拆分独立子 Canvas 后，凡壳层依赖的相机位姿保存/恢复（如特写切换）与 `data-testid` 契约须同步透传到每个对应子 Canvas，且切 3D 模式时复位 `renderStatus.ready = false`。

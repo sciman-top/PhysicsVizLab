@@ -1,41 +1,45 @@
 {
   "schemaVersion": "2.0",
-  "generatedAt": "2026-12-27T17:48:59.976Z",
+  "generatedAt": "2026-12-29T12:59:18.634Z",
   "buildManifest": {
     "path": "deliverables/PhysicsVizLab合集/许可与校验/BUILD_SHA256.json",
-    "sha256": "cf86e07d54b3c438436d70364f30d697a0bfcb58098a0d2df7a67f53d97b65d4",
-    "builtAt": "2026-12-27T17:48:18.388Z",
+    "sha256": "57d14228ff5b3f23d323a92d88064414babecfce7c6ed30648780fed6f01fd81",
+    "builtAt": "2026-12-29T12:58:24.044Z",
     "gitCommit": null,
     "gitDirty": true
   },
   "artifacts": {
     "catalog": {
       "path": "deliverables/PhysicsVizLab合集/index.html",
-      "sha256": "fa58ece231d72dedafcba2622d3b3300cd69b8876f0e2f35dbbfc5b8de1ecdbb"
+      "sha256": "4b936877c5c9b63066decc45c3e210393f53ec0ce35fb148e26b37794cdbf5ce"
     },
     "rheostat": {
       "path": "deliverables/PhysicsVizLab合集/电学/滑动变阻器（王耀强）.html",
-      "sha256": "549d30f1b5513fa07aeeb2cb0562293b6c8a12aa692e5978c6af43c47e59a230"
+      "sha256": "2edd14080e5ee8a6e061da26ede570586d07c86d9e229313a074f1633cd53591"
     },
     "joule": {
       "path": "deliverables/PhysicsVizLab合集/电学/焦耳定律（王耀强）.html",
-      "sha256": "8b12d2049af83a4c025dc2ae8a3ee896a40ffe8f909562b77c314c56cb9f46d4"
+      "sha256": "c7466cb83d8f3db14e325282960be5206961c34e7954b48dea94e9d343ef6dc2"
     },
     "dc-motor": {
       "path": "deliverables/PhysicsVizLab合集/电学/直流电动机（王耀强）.html",
-      "sha256": "bcf56b489ba8342c2980fd2489a79dddd95b1ced78e65713bbb5fa6f0dac0ef3"
+      "sha256": "e0ac3ddf44f42f70e7046a368e33ac3b1d831fe321a10d313fd73c43359b7832"
     },
     "magnetic-field": {
       "path": "deliverables/PhysicsVizLab合集/电学/磁场与磁感线（王耀强）.html",
-      "sha256": "20136461a964f7383000083341a146b02ce986c257bc20d439e93318530c9231"
+      "sha256": "0d4fa85a5d8acfa3138d14774fdb32a5c4dbec53b6f3f7931e7e4ce2ccc46d5c"
     },
     "convex-lens": {
       "path": "deliverables/PhysicsVizLab合集/光学/凸透镜成像（王耀强）.html",
-      "sha256": "8517c9564085742ee188d62eaa26b58eb610e99babfe087669708537a1eb41d6"
+      "sha256": "c27e92604e2e9346d94da3e37b112b87b4a84e4805e20fd5278a26f5a0db90b8"
     },
     "solenoid-ampere": {
       "path": "deliverables/PhysicsVizLab合集/电学/通电螺线管与安培定则（王耀强）.html",
-      "sha256": "62dba9729f69a4830cf4fda974c876f5ccd21be56779f003370046929ca706ea"
+      "sha256": "94ffdad75c2e5292b4cdab9986e9d147e0aa64d4c5e24b7ca732320489e5c9c8"
+    },
+    "thick-lens-aberrations": {
+      "path": "deliverables/PhysicsVizLab合集/光学/厚透镜像差（王耀强）.html",
+      "sha256": "7b91ec0efec6c8ec3eca69c3fdf1051160562a49af8e7f8d19926a14279d8f37"
     }
   },
   "checks": [
@@ -44,20 +48,20 @@
       "artifact": "deliverables/PhysicsVizLab合集/电学/滑动变阻器（王耀强）.html",
       "renderEngine": "3d",
       "domWatermarkHidden": true,
-      "cornerImprintLumRange": 64,
+      "cornerImprintLumRange": 63,
       "canvas": {
         "width": 1884,
-        "height": 882,
+        "height": 936,
         "cssWidth": 1884,
-        "cssHeight": 882
+        "cssHeight": 936
       },
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 1035972,
+        "bytes": 1093002,
         "width": 1920,
         "height": 1080,
-        "sha256": "34232a6da49d54cb0a7280f706af27a51fb0131e239961bbaa43d02e2d57cde9"
+        "sha256": "d0ea1f5c01bba2c9a20a0a5138b187c993629594576953e60da22f166bc07208"
       },
       "status": "VERIFIED"
     },
@@ -68,18 +72,18 @@
       "domWatermarkHidden": true,
       "cornerImprintLumRange": 52,
       "canvas": {
-        "width": 1662,
-        "height": 934,
-        "cssWidth": 1662,
-        "cssHeight": 934
+        "width": 1660,
+        "height": 933,
+        "cssWidth": 1660,
+        "cssHeight": 933
       },
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 1000593,
+        "bytes": 1008238,
         "width": 1920,
         "height": 1080,
-        "sha256": "4faa4f4968c3580778784348d07fa1e1dac01c65b282c73905c0aa7f1a69f875"
+        "sha256": "048530a1116ad70df90c22a72e40e912099923c8587a81c1c0ff06dcf9db700f"
       },
       "status": "VERIFIED"
     },
@@ -90,18 +94,18 @@
       "domWatermarkHidden": true,
       "cornerImprintLumRange": 64,
       "canvas": {
-        "width": 1662,
-        "height": 934,
-        "cssWidth": 1662,
-        "cssHeight": 934
+        "width": 1660,
+        "height": 933,
+        "cssWidth": 1660,
+        "cssHeight": 933
       },
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 905086,
+        "bytes": 910796,
         "width": 1920,
         "height": 1080,
-        "sha256": "73a0989c8ba4578094039ed17c5b71dfc80811759d788ca73a96aff8753b2def"
+        "sha256": "5bcbb5579f3e1376e8e196df9ec9e59b36b0cadf19f9c48452e20dbada64d804"
       },
       "status": "VERIFIED"
     },
@@ -112,18 +116,18 @@
       "domWatermarkHidden": true,
       "cornerImprintLumRange": 62,
       "canvas": {
-        "width": 1666,
-        "height": 936,
-        "cssWidth": 1666,
-        "cssHeight": 936
+        "width": 1663,
+        "height": 935,
+        "cssWidth": 1663,
+        "cssHeight": 935
       },
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 764843,
+        "bytes": 773550,
         "width": 1920,
         "height": 1080,
-        "sha256": "da6ca307e0873306a0fc215a7f5407c23fee74efa95a9d9d6cf23c0f53a79f28"
+        "sha256": "ecd8a680a74fcdbbbd586a4cb8bc23cb7b46828aab29e90210309adaad234536"
       },
       "status": "VERIFIED"
     },
@@ -132,20 +136,20 @@
       "artifact": "deliverables/PhysicsVizLab合集/光学/凸透镜成像（王耀强）.html",
       "renderEngine": "3d",
       "domWatermarkHidden": true,
-      "cornerImprintLumRange": 72,
+      "cornerImprintLumRange": 63,
       "canvas": {
-        "width": 1544,
-        "height": 867,
-        "cssWidth": 1545,
-        "cssHeight": 868
+        "width": 1633,
+        "height": 917,
+        "cssWidth": 1634,
+        "cssHeight": 918
       },
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 606822,
+        "bytes": 724263,
         "width": 1920,
         "height": 1080,
-        "sha256": "62e911752da2f67cb0264aa319072d4a2b7b8a8cfbab16d66d126c6babf34a49"
+        "sha256": "8e91f8961fada73c682563429fbd5f4d0f0621efcf4a99ec960190dc6d8318b4"
       },
       "status": "VERIFIED"
     },
@@ -156,18 +160,40 @@
       "domWatermarkHidden": true,
       "cornerImprintLumRange": 60,
       "canvas": {
-        "width": 1541,
-        "height": 866,
-        "cssWidth": 1541,
-        "cssHeight": 866
+        "width": 1637,
+        "height": 920,
+        "cssWidth": 1637,
+        "cssHeight": 920
       },
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 609016,
+        "bytes": 714276,
         "width": 1920,
         "height": 1080,
-        "sha256": "53b700d249b0b7678f11a4f3dcf3d7335b8d1fdf2211071107aacb009ef3c293"
+        "sha256": "675371848f2d5e8b30343165c3f9b6c95819f2b063891b4d3b25ebe29cd58cfc"
+      },
+      "status": "VERIFIED"
+    },
+    {
+      "id": "thick-lens-aberrations-standalone-1080p",
+      "artifact": "deliverables/PhysicsVizLab合集/光学/厚透镜像差（王耀强）.html",
+      "renderEngine": "3d",
+      "domWatermarkHidden": true,
+      "cornerImprintLumRange": 63,
+      "canvas": {
+        "width": 1640,
+        "height": 921,
+        "cssWidth": 1641,
+        "cssHeight": 922
+      },
+      "externalRequests": 0,
+      "consoleErrors": 0,
+      "screenshot": {
+        "bytes": 811261,
+        "width": 1920,
+        "height": 1080,
+        "sha256": "34bdc1060d725fba28d267a18a819e727c697b9fe7477198bfbad5f52d9c2268"
       },
       "status": "VERIFIED"
     },
@@ -178,10 +204,10 @@
       "externalRequests": 0,
       "consoleErrors": 0,
       "screenshot": {
-        "bytes": 492094,
+        "bytes": 492231,
         "width": 1280,
         "height": 720,
-        "sha256": "6a5a2cc1b9fbc496a07997cfa719fd49540c9f2b69f2762f0af93eadd5e0f087"
+        "sha256": "dec7de2cb0d3f9509e5cdaf73448f0a0ba0b13411c5ef3d5f222716a455a1fc4"
       },
       "status": "VERIFIED"
     }

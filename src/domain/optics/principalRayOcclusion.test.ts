@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BENCH_MAX_X_CM, BENCH_MIN_X_CM, ONE_OCCLUDER_SPEC } from './presets.ts';
 import { clipPrincipalRaysAtOccluder, type OcclusionClippedRay } from './principalRayOcclusion.ts';
+import { computeAttachedOccluderVisualXCm } from './occlusionModel.ts';
 import { computeThreePrincipalRays3D } from './thinLens3d.ts';
 
 // Teaching geometry shared by the cases below: f = 10 cm, F-LED tip 3.35 cm above the axis, 4 cm lens.
@@ -121,13 +122,13 @@ describe('principalRayOcclusion — "1" board on the image side (preset B2 famil
 
   it('PRO-10: beyond the image the parallel ray clears the plate edge while the others are absorbed', () => {
     const [clippedParallel, clippedCenter, clippedFocal] = three(
-      clipPrincipalRaysAtOccluder(raysFor(), oneAt(25)),
+      clipPrincipalRaysAtOccluder(raysFor(), oneAt(32)),
     );
-    const yParallel = TIP - (TIP / F) * 25; // −5.025: below the plate half-height 4.6
+    const yParallel = TIP - (TIP / F) * 32; // −7.37: below the plate half-height 6.2
     expect(Math.abs(yParallel)).toBeGreaterThan(ONE_OCCLUDER_SPEC.plateHalfHeightCm);
     expect(clippedParallel.refracted?.[1].x).toBe(BENCH_MAX_X_CM);
-    expect(clippedCenter.refracted?.[1].x).toBe(25);
-    expect(clippedFocal.refracted?.[1].x).toBe(25);
+    expect(clippedCenter.refracted?.[1].x).toBe(32);
+    expect(clippedFocal.refracted?.[1].x).toBe(32);
   });
 
   it('PRO-11: a board beyond the ray end never clips', () => {
@@ -136,8 +137,8 @@ describe('principalRayOcclusion — "1" board on the image side (preset B2 famil
     expect(clipped.every((r, i) => r === rays[i])).toBe(true);
   });
 
-  it('PRO-12: the board centre follows occluderOffsetY (board raised by 5 cm clears all three rays)', () => {
-    const clipped = clipPrincipalRaysAtOccluder(raysFor(), oneAt(10, 5));
+  it('PRO-12: the board centre follows occluderOffsetY (board raised by 7 cm clears all three rays)', () => {
+    const clipped = clipPrincipalRaysAtOccluder(raysFor(), oneAt(10, 7));
     // Raised plate spans y ∈ [0.4, 9.6]; the rays arrive at y = 0, −1.675 and −3.35, all below it.
     expect(clipped.every((r) => r.refracted !== null && r.refracted[1].x === BENCH_MAX_X_CM)).toBe(true);
   });
@@ -198,5 +199,65 @@ describe('principalRayOcclusion — geometric invariants', () => {
       // Focal ray travels horizontally at y = -3.35, hitting the opaque plate (|y| <= 4.6)
       expect(clippedFocal.refracted?.[1].x).toBe(xNearEnd);
     }
+  });
+
+  it('PRO-15: custom occluderCardSizeCm allows upper rays above cutEdge + cardSize to pass unblocked', () => {
+    const rays = raysFor(); // tip at y = 3.35 cm, parallel ray hits lens at y = 3.35 cm
+    const smallCardState = { ...halfAt(0), occluderCardSizeCm: 3.0 };
+    const clipped = clipPrincipalRaysAtOccluder(rays, smallCardState);
+    const [parallelRay] = three(clipped);
+    // Parallel ray at y = 3.35 cm > cutEdge(0) + 3.0 cm must pass above the small square card
+    expect(parallelRay.refracted).not.toBeNull();
+  });
+
+  it('PRO-16: attached half-card with focalLengthCm stops absorbed rays at the visual front face (zero penetration)', () => {
+    const rays = raysFor(); // parallel ray hits upper lens at y = 3.35 cm -> blocked by half-card at y >= 0
+    const expectedStopX = computeAttachedOccluderVisualXCm(LENS_R, F);
+    const clipped = clipPrincipalRaysAtOccluder(rays, {
+      ...halfAt(0),
+      lensRadiusCm: LENS_R,
+      focalLengthCm: F,
+    });
+    const [parallelRay] = three(clipped);
+    expect(parallelRay.refracted).toBeNull();
+    expect(parallelRay.incident[1].x).toBeCloseTo(expectedStopX, 6);
+  });
+
+  it('PRO-17: ignoreOneStem lets center ray pass through circular window while outer plate still blocks', () => {
+    const rays = raysFor(3.35, 20);
+    const blockedStem = clipPrincipalRaysAtOccluder(rays, oneAt(-10, 0));
+    const ignoreStem = clipPrincipalRaysAtOccluder(rays, { ...oneAt(-10, 0), ignoreOneStem: true });
+    const [, centerBlocked] = three(blockedStem);
+    const [, centerPassed] = three(ignoreStem);
+    // Center ray passes x = -10 at y = 1.675 cm (inside holeRadius 2.65 cm, hitting the "1" stem at z=0)
+    expect(centerBlocked.refracted).toBeNull();
+    expect(centerPassed.refracted).not.toBeNull();
+  });
+
+  it('PRO-18: attached half-card judges occlusion at optical truth plane x = 0 so center ray passes', () => {
+    // Tip at (x=-20, y=3.35) -> center ray hits x=0 at y=0 (below cutEdge=0.2), so optically it passes
+    // through the optical center consistently with resolveEffectiveOpticalOccluderXCm === 0 and screen image.
+    const rays = raysFor(3.35, 20);
+    const clipped = clipPrincipalRaysAtOccluder(rays, {
+      ...halfAt(0, 0.2),
+      lensRadiusCm: LENS_R,
+      focalLengthCm: F,
+    });
+    const [parallelRay, centerRay] = three(clipped);
+    expect(parallelRay.refracted).toBeNull();
+    expect(parallelRay.incident[1].x).toBeCloseTo(computeAttachedOccluderVisualXCm(LENS_R, F), 6);
+    expect(centerRay.refracted).not.toBeNull();
+  });
+
+  it('PRO-19: image-side occluder in (0.01, 0.05] never leaks incident across x = 0 and clips refracted segment', () => {
+    const rays = raysFor(3.35, 20);
+    const clipped = clipPrincipalRaysAtOccluder(rays, oneAt(0.03, 0));
+    for (const ray of clipped) {
+      expect(ray.incident[1].x).toBeLessThanOrEqual(0);
+    }
+    // Parallel ray hits lens at y = 3.35 (> holeRadius 2.65, <= plateHalfHeight 4.6) -> clipped at x = 0.03
+    const [parallelRay] = three(clipped);
+    expect(parallelRay.refracted).not.toBeNull();
+    expect(parallelRay.refracted![1].x).toBeCloseTo(0.03, 9);
   });
 });

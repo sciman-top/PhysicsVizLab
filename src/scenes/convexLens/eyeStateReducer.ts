@@ -1,0 +1,172 @@
+import {
+  EYE_F_MAX_CM,
+  EYE_F_MIN_CM,
+  solveStandaloneEyeAccommodationCm,
+} from '../../domain/optics/humanEyeEngine';
+import type { SingleEyePresetMode } from './SingleEyePanels';
+
+export interface SingleEyeState {
+  readonly presetMode: SingleEyePresetMode;
+  readonly focalLengthCm: number;
+  readonly axialElongationCm: number;
+  readonly glassesEnabled: boolean;
+  readonly glassesFocalCm: number;
+  readonly objectAtInfinity: boolean;
+  readonly objectDistCm: number;
+  readonly showLabels: boolean;
+  readonly autoAccommodate: boolean;
+}
+
+export const INITIAL_SINGLE_EYE_STATE: SingleEyeState = {
+  presetMode: 'emmetropia',
+  focalLengthCm: EYE_F_MAX_CM,
+  axialElongationCm: 0,
+  glassesEnabled: false,
+  glassesFocalCm: -12.1,
+  objectAtInfinity: true,
+  objectDistCm: 25,
+  showLabels: true,
+  autoAccommodate: true,
+};
+
+export type SingleEyeAction =
+  | { readonly type: 'APPLY_PRESET'; readonly preset: SingleEyePresetMode }
+  | { readonly type: 'SET_OBJECT_TARGET'; readonly objectAtInfinity: boolean; readonly objectDistCm?: number }
+  | { readonly type: 'SET_AXIAL_ELONGATION'; readonly axialElongationCm: number }
+  | { readonly type: 'SET_FOCAL_LENGTH'; readonly focalLengthCm: number }
+  | { readonly type: 'SET_GLASSES'; readonly enabled?: boolean; readonly focalCm?: number }
+  | { readonly type: 'TOGGLE_LABELS' }
+  | { readonly type: 'SET_SHOW_LABELS'; readonly showLabels: boolean }
+  | { readonly type: 'TOGGLE_AUTO_ACCOMMODATE' }
+  | { readonly type: 'RESET' };
+
+function maybeAutoAccommodate(state: SingleEyeState): SingleEyeState {
+  if (!state.autoAccommodate || state.presetMode === 'myopia' || state.presetMode === 'hyperopia') {
+    return state;
+  }
+  const minF = state.presetMode === 'presbyopia' ? 1.64 : EYE_F_MIN_CM;
+  const solved = solveStandaloneEyeAccommodationCm({
+    objectDistCm: state.objectAtInfinity ? Number.POSITIVE_INFINITY : state.objectDistCm,
+    axialElongationCm: state.axialElongationCm,
+    minFocalLengthCm: minF,
+  });
+  return {
+    ...state,
+    focalLengthCm: Number(solved.focalLengthCm.toFixed(2)),
+  };
+}
+
+/**
+ * Atomic state machine for the standalone "眼睛与眼镜" lab.
+ * Guarantees preset switches, object-distance transitions, and auto-accommodation
+ * never overwrite each other via stale React closures.
+ */
+export function singleEyeReducer(state: SingleEyeState, action: SingleEyeAction): SingleEyeState {
+  switch (action.type) {
+    case 'APPLY_PRESET': {
+      const mode = action.preset;
+      if (mode === 'emmetropia') {
+        return {
+          ...state,
+          presetMode: mode,
+          glassesEnabled: false,
+          axialElongationCm: 0,
+          focalLengthCm: EYE_F_MAX_CM,
+          objectAtInfinity: true,
+          autoAccommodate: true,
+        };
+      }
+      if (mode === 'myopia') {
+        return {
+          ...state,
+          presetMode: mode,
+          glassesEnabled: false,
+          axialElongationCm: 0.32,
+          focalLengthCm: EYE_F_MAX_CM,
+          objectAtInfinity: true,
+          autoAccommodate: false,
+        };
+      }
+      if (mode === 'hyperopia') {
+        return {
+          ...state,
+          presetMode: mode,
+          glassesEnabled: false,
+          axialElongationCm: -0.26,
+          focalLengthCm: EYE_F_MAX_CM,
+          objectAtInfinity: false,
+          objectDistCm: 25,
+          autoAccommodate: false,
+        };
+      }
+      return {
+        ...state,
+        presetMode: 'presbyopia',
+        glassesEnabled: false,
+        axialElongationCm: 0,
+        focalLengthCm: 1.68,
+        objectAtInfinity: false,
+        objectDistCm: 18,
+        autoAccommodate: false,
+      };
+    }
+
+    case 'SET_OBJECT_TARGET': {
+      const next: SingleEyeState = {
+        ...state,
+        objectAtInfinity: action.objectAtInfinity,
+        objectDistCm:
+          action.objectDistCm !== undefined && Number.isFinite(action.objectDistCm)
+            ? action.objectDistCm
+            : state.objectDistCm,
+      };
+      return maybeAutoAccommodate(next);
+    }
+
+    case 'SET_AXIAL_ELONGATION':
+      return {
+        ...state,
+        axialElongationCm: action.axialElongationCm,
+      };
+
+    case 'SET_FOCAL_LENGTH':
+      return {
+        ...state,
+        autoAccommodate: false,
+        focalLengthCm: action.focalLengthCm,
+      };
+
+    case 'SET_GLASSES':
+      return {
+        ...state,
+        glassesEnabled: action.enabled ?? state.glassesEnabled,
+        glassesFocalCm: action.focalCm ?? state.glassesFocalCm,
+      };
+
+    case 'TOGGLE_LABELS':
+      return {
+        ...state,
+        showLabels: !state.showLabels,
+      };
+
+    case 'SET_SHOW_LABELS':
+      return {
+        ...state,
+        showLabels: action.showLabels,
+      };
+
+    case 'TOGGLE_AUTO_ACCOMMODATE': {
+      if (state.presetMode === 'myopia' || state.presetMode === 'hyperopia') {
+        return state;
+      }
+      const next: SingleEyeState = {
+        ...state,
+        autoAccommodate: !state.autoAccommodate,
+      };
+      return next.autoAccommodate ? maybeAutoAccommodate(next) : next;
+    }
+
+    case 'RESET':
+      return INITIAL_SINGLE_EYE_STATE;
+  }
+}

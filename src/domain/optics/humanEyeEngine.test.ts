@@ -804,4 +804,39 @@ describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix
     expect(Number.isFinite(standaloneAt20.retinalBlurRadiusCm)).toBe(true);
     expect(standaloneAt20.retinalBlurRadiusCm).toBeCloseTo(standaloneAt500.retinalBlurRadiusCm, 10);
   });
+
+  it('EYE-17: solveStandaloneEyeAccommodationCm models normal near/far ciliary-crystalline accommodation and presbyopia limit', async () => {
+    const { solveStandaloneEyeAccommodationCm } = await import('./humanEyeEngine');
+
+    // Far object (u = ∞): relaxed emmetropic eye -> f_max = 1.70 cm
+    const far = solveStandaloneEyeAccommodationCm({ objectDistCm: Number.POSITIVE_INFINITY, axialElongationCm: 0 });
+    expect(far.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 4);
+    expect(far.isWithinAccommodationRange).toBe(true);
+
+    // Distinct vision near object (u = 25 cm): thickened crystalline lens -> f ≈ 1.5918 cm
+    const near25 = solveStandaloneEyeAccommodationCm({ objectDistCm: 25, axialElongationCm: 0 });
+    expect(near25.focalLengthCm).toBeCloseTo(1.5918, 3);
+    expect(near25.isWithinAccommodationRange).toBe(true);
+    const res25 = evaluateHumanEyeABCD({
+      objectCoordXCm: 20 - 25,
+      eyePrincipalPlaneXCm: 20,
+      eyeFocalLengthCm: near25.focalLengthCm,
+      axialElongationCm: 0,
+    });
+    expect(res25.isSharpFocus).toBe(true);
+
+    // Near point (u = 10 cm): max contraction -> f_min ≈ 1.4530 cm
+    const near10 = solveStandaloneEyeAccommodationCm({ objectDistCm: 10, axialElongationCm: 0 });
+    expect(near10.focalLengthCm).toBeCloseTo(EYE_F_MIN_CM, 4);
+    expect(near10.isWithinAccommodationRange).toBe(true);
+
+    // Presbyopia (f_min = 1.64 cm) at u = 18 cm: hits hardening limit, cannot focus sharply
+    const presby = solveStandaloneEyeAccommodationCm({
+      objectDistCm: 18,
+      axialElongationCm: 0,
+      minFocalLengthCm: 1.64,
+    });
+    expect(presby.focalLengthCm).toBeCloseTo(1.64, 4);
+    expect(presby.isWithinAccommodationRange).toBe(false);
+  });
 });

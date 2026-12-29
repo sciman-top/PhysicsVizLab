@@ -101,7 +101,7 @@ describe('extendedBeamEnvelope — every physical ray lies strictly inside compu
     const f = 10;
     const screenX = 30;
     const occX = -10;
-    const occY = 1.0;
+    const occY = 2.0;
     const lensY = 0.8;
     const srcY = -0.5;
     const srcR = 6;

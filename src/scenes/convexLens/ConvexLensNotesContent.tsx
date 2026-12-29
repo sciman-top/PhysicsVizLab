@@ -1,13 +1,12 @@
 import { Formula, Frac, Op, Sqrt, Sym, Unit, Var } from '../../ui/PhysMath';
 
-export type ConvexLensLabTabId = 'mode-a' | 'mode-b' | 'eye-view' | 'eye-single' | 'mode-d';
+export type ConvexLensLabTabId = 'mode-a' | 'mode-b' | 'eye-view' | 'eye-single';
 
 export const CONVEX_LENS_NOTES_TITLES: Record<ConvexLensLabTabId, string> = {
   'mode-a': '凸透镜成像 · 原理与动画导学',
   'eye-single': '眼睛与眼镜 · 原理与动画导学',
   'eye-view': '眼观实像 · 二次成像与视觉错觉导学',
   'mode-b': '立体物的像 · 像点轨迹与三维变形导学',
-  'mode-d': '厚透镜像差 · 真实球面折射与六类像差导学',
 };
 
 export function ConvexLensNotesContent({ activeTab }: { activeTab: ConvexLensLabTabId }) {
@@ -20,8 +19,6 @@ export function ConvexLensNotesContent({ activeTab }: { activeTab: ConvexLensLab
       return <EyeViewNotes />;
     case 'mode-b':
       return <ModeBNotes />;
-    case 'mode-d':
-      return <ModeDNotes />;
   }
 }
 
@@ -82,7 +79,7 @@ function ModeANotes() {
             <strong>清晰黑影（1字屏 / 手指黑影）的本质</strong>：用宽幅背光照明位于{' '}
             <Formula>1.5<Var>f</Var></Formula> 处的“1”字屏时，掠过字形外沿的光线等效于边界发光点，经透镜在{' '}
             <Formula>3<Var>f</Var></Formula> 光屏处会聚成<strong>2 倍放大、轮廓锐利分明的倒立黑影</strong>；若把“1”字屏移到透镜右侧焦点{' '}
-            <Formula><Var>f</Var></Formula> 处（右侧软阴影），宽幅背光充满大口径透镜，几何半影宽远大于笔画宽，字形被糊开而只见板面软阴影；若改用<strong>平行光</strong>照明，掠过边缘仅有一条水平光线，无法成像，只投射几何阴影，阴影倍率随屏距线性变化{' '}
+            <Formula><Var>f</Var></Formula> 处（透镜右侧软阴影），宽幅背光充满大口径透镜，几何半影宽远大于笔画宽，字形被糊开而只见板面软阴影；若改用<strong>平行光</strong>照明，掠过边缘仅有一条水平光线，无法成像，只投射几何阴影，阴影倍率随屏距线性变化{' '}
             <Formula>
               <Var>M</Var>
               <Op>=</Op>
@@ -99,15 +96,15 @@ function ModeANotes() {
         <h3>结合动画这样理解</h3>
         <ul>
           <li>
-            <strong>看光路成因</strong>：点击「光线动画」或切换「显示：两条 / 三条 / 光线+光锥」，拖动物体连续跨过{' '}
-            <Formula>2<Var>F</Var></Formula> 与 <Formula><Var>F</Var></Formula>，对照「规律结论」体会实像与虚像的转折。
+            <strong>看光路成因</strong>：在底栏直选「蜡烛 / F灯 / 点光源」与「无光 / 两条 / 三条 / 光锥 / 全显」或点击「光线动画」，直接在舞台拖动物体连续跨过{' '}
+            <Formula>2<Var>F</Var></Formula> 与 <Formula><Var>F</Var></Formula>，实时观察左上角成像规律与放大率变化。
           </li>
           <li>
-            <strong>验实像清晰度与共轴对齐</strong>：在「光屏」菜单装上黑屏、白屏或磨砂屏，左右移动光屏体会“线条锐利分明才是实像，模糊渐进是离焦弥散圆”；切到「蜡烛」拖动「蜡烛燃短」，观察像向上偏移并点「等高对齐」理解“三心同高”。
+            <strong>验实像清晰度与共轴对齐</strong>：在顶栏「光屏」菜单装上黑屏、白屏或磨砂屏，左右拖动光屏体会“线条锐利分明才是实像，模糊渐进是离焦弥散圆”；选「蜡烛」后可在顶栏「其它」菜单调节「蜡烛燃短」或「发光点光路」，观察像向上偏移并点底栏「等高对齐」理解“三心同高”。
           </li>
           <li>
-            <strong>探光路可逆与遮挡盲区</strong>：点「物屏互换」上下双联对比 <Formula>(<Var>u</Var>, <Var>v</Var>)</Formula> 与{' '}
-            <Formula>(<Var>v</Var>, <Var>u</Var>)</Formula>；打开「遮挡 → 挡板」先紧贴透镜看完整变暗，再拖向光源并打开「盲区边界」观察残缺像；再选「1字屏」并点「对焦黑影」看锐利放大黑影，最后切换「右侧软阴影」对比透镜孔径半影。
+            <strong>探光路可逆与遮挡盲区</strong>：点底栏「物屏互换」上下双联对比 <Formula>(<Var>u</Var>, <Var>v</Var>)</Formula> 与{' '}
+            <Formula>(<Var>v</Var>, <Var>u</Var>)</Formula>；在顶栏打开「遮挡 → 挡板」先紧贴透镜看完整变暗，再拖向光源并打开「盲区边界」观察残缺像；选「1字屏」后可交替点击底栏「对焦实像」与顶栏「对焦黑影」对照光源像面与锐利放大黑影，最后将「1字屏」拖到透镜右侧对比孔径半影。
           </li>
         </ul>
       </div>
@@ -335,7 +332,7 @@ function ModeBNotes() {
             <strong>切 3D 体验球面七态</strong>：点「2D 光路图 ⇄」切至「3D 立体像」，选「足球」并打开底部控制栏球面七态菜单，一键跳转观察从“扁椭球”到“双叶双曲面”的连续演变。
           </li>
           <li>
-            <strong>用哪吒看清三维倒置与动像方向</strong>：选「哪吒」切换「金鸡独立」（上下倒+左右换）、「弓步直刺」（枪尖纵深拉伸）与「演武」（实像区反向舞动、焦内虚像区同向舞动）；再开启「人眼视角」切入 <Formula><Var>f</Var><Op>=</Op>1.7<Unit>cm</Unit></Formula> 观察微缩实像与视网膜放大窗。
+            <strong>用正方体与圆锥看清三维纵深畸变</strong>：切换「正方体」和「圆锥」观察近面放大更甚、远面缩小的棱台/截锥透视感；再开启「人眼视角」切入 <Formula><Var>f</Var><Op>=</Op>1.7<Unit>cm</Unit></Formula> 观察微缩实像与视网膜放大窗。
           </li>
         </ul>
       </div>
@@ -355,7 +352,7 @@ function ModeBNotes() {
   );
 }
 
-function ModeDNotes() {
+export function ThickLensNotesContent() {
   return (
     <>
       <div className="standalone-note-block">
