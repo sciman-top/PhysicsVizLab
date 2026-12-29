@@ -42,7 +42,6 @@
     "scaffold:scene": "node tools/scaffold-scene.mjs",
     "nameplates:build": "uv run --project tools/models python tools/models/render-nameplates.py",
     "verify:attribution": "node tools/media/verify-attribution.mjs",
-    "verify:lesson:rheostat": "node tools/models/validate-models.mjs && tsc -b && node tools/media/build-offline-html.mjs && node tools/media/build-catalog-pack.mjs && node tools/lookdev/capture-v3-modes.mjs",
     "integrity:rebuild": "node tools/rebuild-integrity-manifest.mjs",
     "verify:integrity": "node tools/rebuild-integrity-manifest.mjs --check",
     "fonts:build": "uv run --project tools/fonts python tools/fonts/build-subset.py",

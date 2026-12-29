@@ -34,7 +34,7 @@
   },
   {
     "id": "lesson-character-seams",
-    "query": "凸透镜单课里哪吒角色脸上和胳膊上全是接缝黑线、皮肤发灰，帮我修好。",
+    "query": "通电螺线管单课里的 3D 人手模型脸上和手指上全是接缝黑线、皮肤发灰，帮我修好。",
     "expectedSkill": "blender-physics-studio",
     "coLoad": ["physics-interactive-lesson"],
     "competesWith": ["systematic-debugging"],

@@ -39,9 +39,7 @@ path = [
     "LICENSE",
     "REUSE.toml",
     "docs/**",
-    "tasks/**",
     "evidence/**",
-    "evidence-template/**",
     "deliverables/README.md",
 ]
 precedence = "closest"
@@ -57,7 +55,6 @@ path = [
     "assets/diagrams/**",
     "scenes/**",
     "docs/reviews/**",
-    "docs/*.docx",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 广州番禺王耀强 (sciman逸居 / sciman-top)"
@@ -83,11 +80,10 @@ precedence = "override"
 SPDX-FileCopyrightText = "NASA Visible Earth / Three.js Authors"
 SPDX-License-Identifier = "MIT"
 
-# 4b. Third-party MakeHuman / MPFB2 CC0 anatomical right-hand base mesh, skeleton & photographic skin
+# 4b. Third-party MakeHuman / MPFB2 CC0 anatomical right-hand base mesh & skeleton
 [[annotations]]
 path = [
     "assets/models/solenoid-ampere/vendor-mpfb2-hand-right.blend",
-    "assets/models/solenoid-ampere/vendor-mpfb2-skin-diffuse-cc0.png",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "MakeHuman Community (makehumancommunity/mpfb2 & skins01_cc0)"

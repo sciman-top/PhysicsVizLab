@@ -83,5 +83,8 @@ deliverables/*.html
 deliverables/PhysicsVizLab合集/
 deliverables/教学插图/
 dist-offline/
+docs/*.docx
+assets/models/solenoid-ampere/_tex_*.png
+assets/models/solenoid-ampere/right-hand-*.png
 .env
 .env.*

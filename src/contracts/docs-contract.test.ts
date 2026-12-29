@@ -36,7 +36,7 @@ function markdownFilesUnder(relDir: string): string[] {
 
 const surfaces = [
   ...ROOT_SURFACES,
-  ...markdownFilesUnder('docs').filter((file) => file !== ADR_LOG),
+  ...markdownFilesUnder('docs').filter((file) => file !== ADR_LOG && !file.startsWith('docs/archive/')),
   ...markdownFilesUnder('.agents/skills'),
 ].sort();
 

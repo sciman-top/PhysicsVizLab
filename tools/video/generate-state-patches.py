@@ -325,8 +325,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Generate photorealistic local apparatus state patches from 4K diagram.")
     parser.add_argument(
         "--image",
-        default="assets/diagrams/household-wiring-2/家庭配电线路示意图2_精修定稿_4K.png",
-        help="Path to 4K master diagram PNG",
+        default="assets/diagrams/household-wiring-2/家庭配电线路示意图2_精修定稿_4K.webp",
+        help="Path to 4K master diagram (WebP/PNG)",
     )
     parser.add_argument(
         "--out-dir",

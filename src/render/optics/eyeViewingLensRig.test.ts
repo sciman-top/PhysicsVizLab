@@ -312,9 +312,9 @@ describe('eyeViewingLensRig visual optical invariants', () => {
   it('maps SkinnedMesh CPU normal with +90 deg Y root rotation once (local (0,0,1) -> [1,0,0])', () => {
     const objectGroup = new Group();
     objectGroup.position.set(-25, 0, 0);
-    const nezhaRoot = new Group();
-    nezhaRoot.rotation.y = Math.PI / 2;
-    objectGroup.add(nezhaRoot);
+    const characterRoot = new Group();
+    characterRoot.rotation.y = Math.PI / 2;
+    objectGroup.add(characterRoot);
 
     const geo = new BufferGeometry();
     geo.setAttribute('position', new Float32BufferAttribute([0, 0, 1], 3));
@@ -323,9 +323,9 @@ describe('eyeViewingLensRig visual optical invariants', () => {
     geo.setAttribute('skinWeight', new Float32BufferAttribute([1, 0, 0, 0], 4));
 
     const bone = new Bone();
-    nezhaRoot.add(bone);
+    characterRoot.add(bone);
     const sm = new SkinnedMesh(geo, new MeshBasicMaterial());
-    nezhaRoot.add(sm);
+    characterRoot.add(sm);
     const skeleton = new Skeleton([bone]);
     sm.bind(skeleton);
 

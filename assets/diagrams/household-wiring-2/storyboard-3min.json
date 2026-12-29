@@ -5,7 +5,7 @@
   "title": "家庭电路的组成与工作原理（课堂精讲）",
   "subtitle": "初中物理 · 生活用电",
   "diagramPath": "diagram.json",
-  "imagePath": "家庭配电线路示意图2_精修定稿_4K.png",
+  "imagePath": "家庭配电线路示意图2_精修定稿_4K.webp",
   "fps": 30,
   "tts": {
     "backend": "gemini",

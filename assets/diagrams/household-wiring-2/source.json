@@ -101,8 +101,8 @@
     {
       "path": "storyboard-3min.json",
       "role": "support",
-      "sha256": "8e117d24d95f51fe4e97d228c75bfb4d02de7250c2170f5bea44a8ff77565db2",
-      "sizeBytes": 17222,
+      "sha256": "95b31120226122bee29bc3708f5d8591a10bb1385e28b4811cb331f4da0dedcb",
+      "sizeBytes": 17223,
       "width": null,
       "height": null
     },
@@ -115,61 +115,13 @@
       "height": null
     },
     {
-      "path": "家庭配电线路示意图2_离线展示.html",
-      "role": "support",
-      "sha256": "5e3dcc003381d8413552a8b20b9abca3a9f3cf2fc26205c22bd31e97a87fafec",
-      "sizeBytes": 1859323,
-      "width": null,
-      "height": null
-    },
-    {
-      "path": "家庭配电线路示意图2_精修定稿_2K.png",
-      "role": "final",
-      "sha256": "d489c46a6cc69a937fde34d2fca6e250f5b7f0a50544cb2f74ce5ddd22674de7",
-      "sizeBytes": 5657168,
-      "width": 2560,
-      "height": 1440
-    },
-    {
-      "path": "家庭配电线路示意图2_精修定稿_2K.webp",
-      "role": "support",
-      "sha256": "4f000b885e4a1eda1531d6d9d9bf0c331456f83b0065acf05f0f0ff55ec759d3",
-      "sizeBytes": 699584,
-      "width": 2560,
-      "height": 1440
-    },
-    {
-      "path": "家庭配电线路示意图2_精修定稿_2K_轻量.png",
-      "role": "final",
-      "sha256": "8742b9e5d5b8dd20330f53cc4cad97a5a419c9060f2857131c069b3a78973986",
-      "sizeBytes": 1565253,
-      "width": 2560,
-      "height": 1440
-    },
-    {
-      "path": "家庭配电线路示意图2_精修定稿_4K.png",
-      "role": "final",
-      "sha256": "0915adeaf0d2ca8f09321803c5e076d616d4d9628340f5caada986bb7851f5cb",
-      "sizeBytes": 11754164,
-      "width": 3840,
-      "height": 2160
-    },
-    {
       "path": "家庭配电线路示意图2_精修定稿_4K.webp",
       "role": "support",
       "sha256": "728a68fdf726d3fb495a432fe37c1b94e964c00dc53ba3ec93430c937fc6b3c9",
       "sizeBytes": 1391538,
       "width": 3840,
       "height": 2160
-    },
-    {
-      "path": "家庭配电线路示意图2_精修定稿_4K_轻量.png",
-      "role": "final",
-      "sha256": "235fe5aa26154b37f2700b5356df42c8c6ce3f0ab2d85f79c0b3611ebbe239ed",
-      "sizeBytes": 3194099,
-      "width": 3840,
-      "height": 2160
     }
   ],
-  "refreshedAt": "2026-12-15T08:48:09+08:00"
+  "refreshedAt": "2026-12-30T00:55:31+08:00"
 }
