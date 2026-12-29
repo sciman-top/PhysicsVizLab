@@ -11,6 +11,7 @@
  * lens's `transmissionRenderTarget` while preserving exact depth occlusion.
  */
 
+import { canvasFont } from '../../design/tokens';
 import {
   BoxGeometry,
   BufferAttribute,
@@ -170,7 +171,7 @@ function createSixFaceCubeAtlas(): CanvasTexture {
     ctx.strokeStyle = f.border;
     ctx.lineWidth = 6;
     ctx.strokeRect(x0 + 5, y0 + 5, cellW - 10, cellH - 10);
-    ctx.font = '800 56px sans-serif';
+    ctx.font = canvasFont(56, 800);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -356,7 +357,7 @@ export function createModeB3DRig(): ModeB3DRig {
 
   // Shared depth-only pre-pass material for 3D virtual images: writes front-most Z depth with
   // colorWrite=false before the translucent virtual pass (depthFunc=LessEqualDepth), completely
-  // eliminating internal back-face bleed-through on multi-part Nezha & 6-face cube virtual images!
+  // eliminating internal back-face bleed-through on multi-part 3D solid & 6-face cube virtual images!
   const virtDepthPrepassMat = new MeshBasicMaterial({
     colorWrite: false,
     depthWrite: true,

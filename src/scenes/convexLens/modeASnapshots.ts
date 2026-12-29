@@ -143,7 +143,7 @@ export interface InitialModeConfig {
 
 export function parseInitialModeConfig(rawUrlParams: URLSearchParams): InitialModeConfig {
   const rawMode = rawUrlParams.get('mode');
-  const rawView = rawUrlParams.get('modeBView');
+  const rawView = rawUrlParams.get('modeBView') ?? rawUrlParams.get('view');
   const hasModeBView = rawView === '2d' || rawView === '3d';
   let mode: 'mode-a' | 'mode-b' | 'mode-c' = 'mode-a';
   let eyeSub: 'single-eye' | 'view-lens' = 'single-eye';
@@ -159,10 +159,14 @@ export function parseInitialModeConfig(rawUrlParams: URLSearchParams): InitialMo
     mode = 'mode-b';
   }
   const view: ModeBViewMode = rawView === '3d' ? '3d' : '2d';
-  const obj: ModeBObjectKind = 'sphere';
+  const rawObj = rawUrlParams.get('obj')?.trim().toLowerCase();
+  const obj: ModeBObjectKind = rawObj === 'cube' || rawObj === 'cone' ? rawObj : 'sphere';
+  const rawV = rawUrlParams.get('v')?.trim() ?? '';
+  const parsedV = rawV !== '' ? Number(rawV) : Number.NaN;
+  const rawScreen = rawUrlParams.get('screen')?.trim() ?? '';
   const hasExplicitScreen =
-    (rawUrlParams.get('v') !== null && rawUrlParams.get('v')!.trim() !== '') ||
-    (rawUrlParams.get('screen') !== null && rawUrlParams.get('screen')!.trim() !== '');
+    (Number.isFinite(parsedV) && parsedV > 0) ||
+    (SCREEN_MATERIALS as readonly string[]).includes(rawScreen);
   return {
     mode,
     eyeSub,

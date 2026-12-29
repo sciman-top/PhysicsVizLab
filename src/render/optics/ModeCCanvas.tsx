@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Mesh, Object3D, Plane, Vector3, type Raycaster } from 'three';
 import convexBenchGlbUrl from '../../../assets/models/convex-lens/convex-lens-bench.glb?url';
 import { createStickySnapper } from '../../domain/optics/stickySnap';
+import { prefersReducedMotion } from '../../runtime/reducedMotion';
 import type { QualityMode, QualityTier } from '../qualityGovernor';
 import { computeAdaptiveDragPlane } from '../ThreeSceneHost';
 import { createThreePointerDragController } from '../threePointerDrag';
@@ -295,7 +296,7 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
         const rawX = dragStartValX + (dragHitPoint.x - dragStartHitX);
         const p = propsRef.current;
         if (activeDrag === 'eye-view-eye') {
-          const minEyeX = p.eyeViewGlassesEnabled ? Math.max(3, p.eyeViewGlassesX + 1.4) : 3;
+          const minEyeX = p.eyeViewGlassesEnabled ? 3.1 : 3;
           p.onDragEyeViewX?.(Number(Math.max(minEyeX, Math.min(50, rawX)).toFixed(1)));
         } else if (activeDrag === 'eye-view-glasses') {
           const maxGlassesX = Math.max(1.7, p.eyeViewEyeX - 1.4);
@@ -405,7 +406,7 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
     if (!cmd || !host) return;
     const spec = MODE_C_CAMERAS[cmd.preset];
     if (!spec) return;
-    host.flyTo(spec.pos, spec.target, spec.fov);
+    host.flyTo(spec.pos, spec.target, spec.fov, prefersReducedMotion());
   }, [props.cameraCommand]);
 
   return (

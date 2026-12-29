@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { OpticalMaterialId } from '../../domain/optics/snellThickLens';
+import { prefersReducedMotion } from '../../runtime/reducedMotion';
 import type { QualityMode, QualityTier } from '../qualityGovernor';
 import { createOpticsSceneHost, type OpticsSceneHost } from './opticsSceneHost';
 import type { Vec3Tuple } from './opticsMotionController';
@@ -123,7 +124,7 @@ export function ModeDCanvas(props: ModeDCanvasProps) {
     if (!cmd || !host) return;
     const spec = MODE_D_CAMERAS[cmd.preset];
     if (!spec) return;
-    host.flyTo(spec.pos, spec.target, 35);
+    host.flyTo(spec.pos, spec.target, 35, prefersReducedMotion());
   }, [props.cameraCommand]);
 
   return (

@@ -519,7 +519,7 @@ export function createRailClipBadgeTexture(text: string, bgHex: string, fgHex: s
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 50px ui-monospace, SFMono-Regular, Menlo, sans-serif';
+    ctx.font = canvasFont(50, 800);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 90, 46);

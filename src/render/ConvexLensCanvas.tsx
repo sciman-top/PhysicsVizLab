@@ -60,7 +60,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     ((pos: [number, number, number], target: [number, number, number], smooth?: boolean) => void) | null
   >(null);
   const setQualityModeRef = useRef<((mode: QualityMode) => void) | null>(null);
-  const syncSceneRef = useRef<(() => void) | null>(null);
+  const syncSceneRef = useRef<((probeOnly?: boolean) => void) | null>(null);
   const splitModeToggleRef = useRef<((isSplit: boolean) => void) | null>(null);
   const didInitialSyncRef = useRef(false);
 
@@ -442,10 +442,20 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
       },
     });
 
-    const syncSceneFromProps = () => {
+    const syncSceneFromProps = (probeOnly = false) => {
       const p = propsRef.current;
       const immediate = (dragCtrl?.isDragging() ?? false) || Boolean(p.isSplitPane) || prefersReducedMotion();
       railMotion.setTargets(readRailTargets(p), immediate);
+      if (probeOnly) {
+        const prevSkip = skipScreenDirtyInRayAnim;
+        skipScreenDirtyInRayAnim = true;
+        try {
+          syncSceneWithParams!({ ...p, ...railMotion.getCurrent() }, false);
+        } finally {
+          skipScreenDirtyInRayAnim = prevSkip;
+        }
+        return;
+      }
       syncSceneWithParams!({ ...p, ...railMotion.getCurrent() }, false);
     };
 
@@ -544,8 +554,6 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     props.sourceDiameterCm,
     props.waxHeightCm,
     props.candleBaseYCm,
-    props.candleProbeEnabled,
-    props.candleProbeFrac,
     props.screenMaterial,
     props.rulerMode,
     props.collimatedParallel,
@@ -567,6 +575,12 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     props.splitConjugate?.screenDistanceCm,
     props.splitConjugate?.occluderXCm,
   ]);
+
+  useEffect(() => {
+    if (!didInitialSyncRef.current) return;
+    syncSceneRef.current?.(true);
+    requestRenderRef.current?.();
+  }, [props.candleProbeEnabled, props.candleProbeFrac]);
 
   const hasSplitConjugate = Boolean(props.splitConjugate);
   const prevSplitRef = useRef(hasSplitConjugate);

@@ -14,6 +14,7 @@
  * Units: 1 scene unit = 1 cm (matches `src/domain/optics/` directly).
  */
 
+import { canvasFont } from '../../design/tokens';
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -162,7 +163,7 @@ export function createBenchRulerTexture(
         ctx.save();
         ctx.translate(xPx, 104);
         ctx.scale(xScaleComp, 1);
-        ctx.font = '700 108px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.font = canvasFont(108, 700);
         ctx.fillStyle = isZero ? '#38bdf8' : '#f8fafc';
         const label =
           rulerMode === 'zero-to-100'
@@ -178,7 +179,7 @@ export function createBenchRulerTexture(
     ctx.save();
     ctx.translate(widthPx - 78, 126);
     ctx.scale(xScaleComp, 1);
-    ctx.font = '700 72px sans-serif';
+    ctx.font = canvasFont(72, 700);
     ctx.fillStyle = '#94a3b8';
     ctx.fillText('cm', 0, 0);
     ctx.restore();
@@ -189,7 +190,7 @@ export function createBenchRulerTexture(
       ctx.save();
       ctx.translate(mx, 146);
       ctx.scale(xScaleComp, 1);
-      ctx.font = '600 42px "Noto Sans SC", "Microsoft YaHei", sans-serif';
+      ctx.font = canvasFont(42, 600);
       ctx.fillStyle = 'rgba(186, 206, 232, 0.72)';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
@@ -1861,12 +1862,14 @@ export function buildOpticalBenchRig(
     const fm = frontFace.material as MeshBasicMaterial;
     const rm = rearFace.material as MeshBasicMaterial;
     if (fm.map !== tex) {
+      const defineChanged = (fm.map === null) !== (tex === null);
       fm.map = tex;
-      fm.needsUpdate = true;
+      if (defineChanged) fm.needsUpdate = true;
     }
     if (rm.map !== tex) {
+      const defineChanged = (rm.map === null) !== (tex === null);
       rm.map = tex;
-      rm.needsUpdate = true;
+      if (defineChanged) rm.needsUpdate = true;
     }
   };
 

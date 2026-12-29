@@ -190,9 +190,9 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
   }, [onPointProgressChange, onPlayingChange, onObjectDistanceChange]);
 
   const dragRef = useRef<
-    | { kind: 'point' }
-    | { kind: 'object'; startMouseXCm: number; startU: number }
-    | { kind: 'pan'; startX: number; startY: number; startPanX: number; startPanY: number }
+    | { kind: 'point'; pointerId: number }
+    | { kind: 'object'; pointerId: number; startMouseXCm: number; startU: number }
+    | { kind: 'pan'; pointerId: number; startX: number; startY: number; startPanX: number; startPanY: number }
     | null
   >(null);
   const viewZoomRef = useRef(1);
@@ -221,11 +221,12 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
     drawRef.current();
   }, [resetViewNonce]);
 
-  // Smooth rAF animation loop for the moving luminous point — zero React re-renders per frame!
+  // Smooth rAF animation loop for the moving luminous point (throttled ~10 Hz HUD readout sync)
   useEffect(() => {
     if (!playing) return;
     let rafId = 0;
     let lastTime = performance.now();
+    let lastHudSyncTime = lastTime;
     const speedPerSec = 0.14; // ~7.1s per full perimeter loop for clear classroom observation
 
     const tick = (now: number) => {
@@ -235,6 +236,11 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       liveProgressRef.current = next;
       stateRef.current.pointProgress = next;
       drawRef.current();
+      if (now - lastHudSyncTime >= 100) {
+        lastHudSyncTime = now;
+        prevPropProgressRef.current = next;
+        callbacksRef.current.onPointProgressChange(next);
+      }
       rafId = window.requestAnimationFrame(tick);
     };
     rafId = window.requestAnimationFrame(tick);
@@ -776,9 +782,23 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
     return null;
   };
 
+  // Clear any stuck drag if the window loses focus mid-gesture
+  useEffect(() => {
+    const clearStuckDrag = () => {
+      if (!dragRef.current) return;
+      dragRef.current = null;
+      if (canvasRef.current) {
+        canvasRef.current.style.cursor = 'default';
+      }
+    };
+    window.addEventListener('blur', clearStuckDrag);
+    return () => window.removeEventListener('blur', clearStuckDrag);
+  }, []);
+
   // Pointer interaction: drag P along perimeter, drag shape for u, or pan empty canvas
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0 || !e.isPrimary) return;
+    if (dragRef.current) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const w = canvas.clientWidth;
@@ -789,7 +809,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
     const hit = hitTestDraggable(vt, local, s);
 
     if (hit === 'point') {
-      dragRef.current = { kind: 'point' };
+      dragRef.current = { kind: 'point', pointerId: e.pointerId };
       canvas.style.cursor = 'grabbing';
       callbacksRef.current.onPlayingChange(false);
       canvas.setPointerCapture(e.pointerId);
@@ -811,6 +831,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       uSnapperRef.current.prime(s.objectDistanceCm, targets);
       dragRef.current = {
         kind: 'object',
+        pointerId: e.pointerId,
         startMouseXCm: cursorCm.x,
         startU: s.objectDistanceCm,
       };
@@ -822,6 +843,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
     // Pan empty background
     dragRef.current = {
       kind: 'pan',
+      pointerId: e.pointerId,
       startX: local.x,
       startY: local.y,
       startPanX: viewPanCmRef.current.x,
@@ -835,6 +857,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
     const drag = dragRef.current;
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (drag && e.pointerId !== drag.pointerId) return;
     const vt = buildTransform(
       canvas.clientWidth,
       canvas.clientHeight,
@@ -893,6 +916,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (dragRef.current && e.pointerId !== dragRef.current.pointerId) return;
     if (dragRef.current && canvasRef.current) {
       try {
         canvasRef.current.releasePointerCapture(e.pointerId);
@@ -913,6 +937,14 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
     dragRef.current = null;
   };
 
+  const handleLostPointerCapture = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (dragRef.current && e.pointerId !== dragRef.current.pointerId) return;
+    dragRef.current = null;
+    if (canvasRef.current) {
+      canvasRef.current.style.cursor = 'default';
+    }
+  };
+
   const handleDoubleClick = () => {
     viewZoomRef.current = 1;
     viewPanCmRef.current = { x: 0, y: 0 };
@@ -926,6 +958,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onLostPointerCapture={handleLostPointerCapture}
       onDoubleClick={handleDoubleClick}
       style={{
         width: '100%',

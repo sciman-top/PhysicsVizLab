@@ -152,6 +152,44 @@ describe('occlusionModel single source of truth', () => {
     expect(pt[0]!.xB).toBeCloseTo(expectedStopX, 4);
   });
 
+  it('evaluates attached half-card passing aperture strictly at x = 0 without parallax shrinkage', () => {
+    // Near object with tall source: visualOccX is significantly negative (-2.54 cm),
+    // but optical cutoff at lens plane x = 0 must still pass the full lower half [-4.5, 0].
+    const pt = buildVolumetricBeamPlan({
+      source: { kind: 'point', objectDistanceCm: 4, sourceYCm: 3.35 },
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 5,
+      screenXCm: 20,
+      occluderMode: 1,
+      occluderXCm: 0,
+      occluderOffsetYCm: 0,
+    });
+    assertSlicesWellFormed(pt);
+    const refracted = pt.find((s) => Math.abs(s.xA) < 1e-4 && s.xB > 1);
+    expect(refracted).toBeDefined();
+    expect(refracted!.yTopA).toBeCloseTo(0, 3);
+    expect(refracted!.yBotA).toBeCloseTo(-4.5, 3);
+  });
+
+  it('never extends unoccluded point beam past screenXCm when real focus lies slightly behind screen', () => {
+    // f=10, u=25.1 -> v=16.6225 cm, screen at 16.5 cm (0 < v - screenX <= 0.15)
+    const pt = buildVolumetricBeamPlan({
+      source: { kind: 'point', objectDistanceCm: 25.1, sourceYCm: 0 },
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 16.5,
+      occluderMode: 0,
+      occluderXCm: 0,
+      occluderOffsetYCm: 0,
+    });
+    assertSlicesWellFormed(pt);
+    for (const s of pt) {
+      expect(s.xB).toBeLessThanOrEqual(16.5 + 1e-6);
+    }
+  });
+
   it('keeps extended-disk incident cone full width up to left "1"-screen before narrowing to aperture', () => {
     const slices = buildVolumetricBeamPlan({
       source: { kind: 'extended-disk', objectDistanceCm: 25, sourceYCm: 0, sourceRadiusCm: 4.0 },
@@ -466,5 +504,33 @@ describe('occlusionModel single source of truth', () => {
     });
     expect(oneRightNearImage).toBeLessThan(0.25);
     expect(oneBehindImage).toBe(1);
+
+    // Occluder placed strictly behind the object (x < -u) must NEVER block the spatial image
+    const behindSourceUmbra = evaluateSpatialImageUmbraClip({
+      occluderMode: 1,
+      collimatedParallel: false,
+      occluderXCm: -25,
+      occluderOffsetYCm: -5,
+      occluderCardSizeCm: 10.2,
+      objectDistanceCm: 20,
+      lensRadiusCm: 5,
+      lensOffsetYCm: 0,
+      signedMagnification: -1,
+      srcMinYCm: -2.2,
+      srcMaxYCm: 2.2,
+      srcMaxAbsZCm: 0.72,
+    });
+    expect(behindSourceUmbra.isFullyOccluded).toBe(false);
+    expect(behindSourceUmbra.clipActive).toBe(false);
+    expect(
+      computeSpatialPointOpenFraction({
+        ...base,
+        occluderMode: 1,
+        worldYCm: 0,
+        worldZCm: 0,
+        occluderXCm: -25,
+        occluderOffsetYCm: -5,
+      }),
+    ).toBe(1);
   });
 });

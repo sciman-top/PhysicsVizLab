@@ -10,7 +10,6 @@ import {
   CANDLE_FLAME_MAX_RADIUS_CM,
   DEFAULT_LENS_RADIUS_CM,
   F_LED_CHIPS,
-  HALF_CARD_HALF_WIDTH_CM,
   HALF_CARD_HEIGHT_CM,
   ONE_OCCLUDER_SPEC,
   SOURCE_TEXTURE_MAX_LOD,
@@ -194,7 +193,7 @@ export function isPointOccluded(occluder: ApertureOccluder, yCm: number, zCm: nu
           : 0;
       const hasCustomSize = occluder.cardSizeCm !== undefined && Number.isFinite(occluder.cardSizeCm) && occluder.cardSizeCm > 0;
       const cardH = hasCustomSize ? occluder.cardSizeCm! : HALF_CARD_HEIGHT_CM;
-      const halfW = hasCustomSize ? cardH * 0.5 : HALF_CARD_HALF_WIDTH_CM;
+      const halfW = cardH * 0.5;
       return (
         Math.abs(zCm) <= halfW &&
         yCm >= cutEdge &&
@@ -208,7 +207,7 @@ export function isPointOccluded(occluder: ApertureOccluder, yCm: number, zCm: nu
           : 0;
       const hasCustomSize = occluder.cardSizeCm !== undefined && Number.isFinite(occluder.cardSizeCm) && occluder.cardSizeCm > 0;
       const cardH = hasCustomSize ? occluder.cardSizeCm! : HALF_CARD_HEIGHT_CM;
-      const halfW = hasCustomSize ? cardH * 0.5 : HALF_CARD_HALF_WIDTH_CM;
+      const halfW = cardH * 0.5;
       return (
         Math.abs(zCm) <= halfW &&
         yCm <= cutEdge &&

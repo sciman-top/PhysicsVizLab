@@ -95,5 +95,7 @@ export function buildUpperSplitParams(p: ConvexLensCanvasProps): ConvexLensCanva
     onDragObjectDistance: sc.onDragObjectDistance ?? p.onDragObjectDistance,
     onDragLensPosition: sc.onDragLensPosition ?? p.onDragLensPosition,
     onDragScreenDistance: sc.onDragScreenDistance ?? p.onDragScreenDistance,
+    onDragOccluderX: undefined,
+    onDragOccluderOffsetY: undefined,
   };
 }

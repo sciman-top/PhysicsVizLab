@@ -512,17 +512,8 @@ export function createBenchRaysController(
     const pIn = isAnim ? Math.min(1, p / 0.45) : 1;
     const pOut = isAnim ? Math.max(0, Math.min(1, (p - 0.45) / 0.55)) : 1;
 
-    const hitsOcc = (yAtOcc: number) => {
-      if (occluderMode === 2) {
-        const dy = Math.abs(yAtOcc - occluderOffsetYCm);
-        // For symmetric non-central collimated rays inside the circular aperture, judge by the outer plate
-        // so both upper and lower symmetric rays refract cleanly through F while the central y=0 ray still hits the "1" stem.
-        if (dy > 0.5 && dy < ONE_OCCLUDER_SPEC.holeRadiusCm) {
-          return false;
-        }
-      }
-      return isRayBlockedAtOccluder(yAtOcc, occluderMode, occluderOffsetYCm, lensOffsetYCm, occluderCardSizeCm);
-    };
+    const hitsOcc = (yAtOcc: number) =>
+      isRayBlockedAtOccluder(yAtOcc, occluderMode, occluderOffsetYCm, lensOffsetYCm, occluderCardSizeCm);
 
     const isAttachedHalfCard = occluderMode === 1 && Math.abs(occluderXCm) <= 0.05;
     const occOnLeftOrLens =
@@ -745,17 +736,8 @@ export function createBenchRaysController(
     const yLensTop = lensOffsetYCm + rCone;
     const yLensBot = lensOffsetYCm - rCone;
 
-    const hitsOcc = (yAtOcc: number) => {
-      if (occluderMode === 2) {
-        const dy = Math.abs(yAtOcc - occluderOffsetYCm);
-        // For symmetric non-central collimated rays inside the circular aperture, judge by the outer plate
-        // so both upper and lower symmetric rays refract cleanly through F while the central y=0 ray still hits the "1" stem.
-        if (dy > 0.5 && dy < ONE_OCCLUDER_SPEC.holeRadiusCm) {
-          return false;
-        }
-      }
-      return isRayBlockedAtOccluder(yAtOcc, occluderMode, occluderOffsetYCm, lensOffsetYCm, occluderCardSizeCm);
-    };
+    const hitsOcc = (yAtOcc: number) =>
+      isRayBlockedAtOccluder(yAtOcc, occluderMode, occluderOffsetYCm, lensOffsetYCm, occluderCardSizeCm);
 
     const isAttachedHalfCard = occluderMode === 1 && Math.abs(occluderXCm) <= 0.05;
     const occOnLeftOrLens =

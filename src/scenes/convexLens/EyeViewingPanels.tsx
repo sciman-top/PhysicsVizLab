@@ -439,7 +439,7 @@ export function EyeViewingControlBarSlice(props: {
           } else {
             const fOpt = eyeViewingResult.exactCorrectionGlassesFocalCm;
             onChangeGlassesFocalCm(
-              fOpt !== null && fOpt > 0 ? Number(Math.max(5, Math.min(60, fOpt)).toFixed(1)) : 10.0,
+              fOpt !== null && fOpt > 0 ? Number(Math.max(2, Math.min(60, fOpt)).toFixed(1)) : 10.0,
             );
             onChangeGlassesEnabled(true);
           }
@@ -473,7 +473,7 @@ export function EyeViewingControlBarSlice(props: {
           } else {
             const fOpt = eyeViewingResult.exactCorrectionGlassesFocalCm;
             onChangeGlassesFocalCm(
-              fOpt !== null && fOpt < 0 ? Number(Math.max(-60, Math.min(-5, fOpt)).toFixed(1)) : -16.7,
+              fOpt !== null && fOpt < 0 ? Number(Math.max(-60, Math.min(-2, fOpt)).toFixed(1)) : -16.7,
             );
             onChangeGlassesEnabled(true);
           }
@@ -518,8 +518,8 @@ export function EyeViewingControlBarSlice(props: {
         <input
           type="range"
           disabled={!eyeViewGlassesEnabled}
-          min={eyeViewGlassesFocalCm > 0 ? 5 : -60}
-          max={eyeViewGlassesFocalCm > 0 ? 60 : -5}
+          min={eyeViewGlassesFocalCm > 0 ? 2 : -60}
+          max={eyeViewGlassesFocalCm > 0 ? 60 : -2}
           step={0.1}
           value={eyeViewGlassesFocalCm}
           onChange={(e) => onChangeGlassesFocalCm(Number(e.target.value))}
@@ -534,8 +534,8 @@ export function EyeViewingControlBarSlice(props: {
           if (fOpt !== null) {
             const clamped =
               fOpt < 0
-                ? Number(Math.max(-60, Math.min(-5, fOpt)).toFixed(1))
-                : Number(Math.max(5, Math.min(60, fOpt)).toFixed(1));
+                ? Number(Math.max(-60, Math.min(-2, fOpt)).toFixed(1))
+                : Number(Math.max(2, Math.min(60, fOpt)).toFixed(1));
             onChangeGlassesFocalCm(clamped);
             onChangeGlassesEnabled(true);
           }

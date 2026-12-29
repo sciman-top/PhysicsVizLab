@@ -329,6 +329,9 @@ export function sampleShape2DLocusPolylines(
   if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
     throw new RangeError('focalLengthCm must be positive and finite');
   }
+  if (!Number.isFinite(objectDistanceCm) || objectDistanceCm <= 0) {
+    throw new RangeError('objectDistanceCm must be positive and finite');
+  }
   const clampedMaxT = Math.max(0, Math.min(1, maxT));
   if (clampedMaxT <= 0) return [];
 
@@ -376,6 +379,13 @@ export function sampleShape2DLocusPolylines(
           current.points.push(mappedPt);
         }
       }
+    } else if (prevMapped !== null && prevSign === sign && !inside && !prevInside) {
+      // Both endpoints fall outside the viewport, but the segment may still cross through it (near-focal high magnification).
+      const clipped = clipSegmentToSquareBound(prevMapped, mappedPt, maxCoordCm);
+      if (clipped) {
+        polylines.push({ imageType, edgeIndex, points: [clipped[0], clipped[1]] });
+      }
+      current = null;
     } else if (inside) {
       current = { imageType, edgeIndex, points: [mappedPt] };
       polylines.push(current);

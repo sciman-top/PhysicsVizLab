@@ -250,8 +250,9 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
     }
     lastFrameTs = nowMs;
 
+    const wasCamActive = cameraMotion.isActive();
     const camStep = cameraMotion.step(dtSec);
-    if (camStep.active) {
+    if (wasCamActive) {
       camera.position.set(...camStep.pos);
       controls.target.set(...camStep.target);
       if (Math.abs(camera.fov - camStep.fov) > 1e-3) {

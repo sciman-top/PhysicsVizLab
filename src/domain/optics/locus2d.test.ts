@@ -112,5 +112,13 @@ describe('locus2d pure geometric optics solver', () => {
     // Reduced-eye small focal length f = 1.4 cm uses adaptive clip eps (~0.021 cm, not 0.08 cm)
     const smallF = sampleShape2DLocusPolylines('circle', 4.5, 1.4, 1, 360, 200);
     expect(smallF.some((p) => p.imageType === 'real' && p.points.length > 5)).toBe(true);
+
+    // Segment crossing viewport whose both sampled endpoints lie outside maxCoordCm:
+    // At u = 4, f = 10, square right vertical edge (x = -1.2, y = ±2.8) maps to (-1.364, ±3.182),
+    // both outside [-3, 3]^2 while the connecting segment crosses straight through x = -1.364, y ∈ [-3, 3].
+    const crossingBound = sampleShape2DLocusPolylines('square', 4, 10, 1, 4, 3);
+    expect(crossingBound.some((p) => p.imageType === 'virtual' && p.points.length === 2)).toBe(true);
+    expect(() => sampleShape2DLocusPolylines('circle', Number.NaN, 10)).toThrow(RangeError);
+    expect(() => sampleShape2DLocusPolylines('circle', 0, 10)).toThrow(RangeError);
   });
 });

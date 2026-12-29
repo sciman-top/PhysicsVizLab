@@ -11,13 +11,12 @@ import {
   type ShaderMaterial,
   type WebGLRenderer,
 } from 'three';
-import { CANDLE_FLAME_HEIGHT_CM, DEFAULT_LENS_RADIUS_CM } from '../../domain/optics/presets';
+import { DEFAULT_LENS_RADIUS_CM } from '../../domain/optics/presets';
 import type { QualityTier } from '../qualityGovernor';
 import {
   buildLinearSourceTexture,
   computeGpuSourceLod,
   createScreenApertureMaterial,
-  updateCandleSourceTexture,
 } from './screenApertureShader';
 import type { ConvexLensCanvasProps } from './modeATypes';
 
@@ -37,7 +36,6 @@ export interface ModeAAperturePass {
   readonly screenRt: WebGLRenderTarget;
   readonly screenMat: ShaderMaterial;
   readonly fLedTex: DataTexture;
-  readonly candleTex: DataTexture;
   ensureUpperScreenRt(tier: QualityTier): WebGLRenderTarget;
   syncTier(tier: QualityTier, p: ConvexLensCanvasProps): void;
   updateCandleBottomY(candleBottomY: number): void;
@@ -74,8 +72,6 @@ export function createModeAAperturePass(initialTier: QualityTier): ModeAAperture
   };
 
   const fLedTex = buildLinearSourceTexture('f-led');
-  const candleTex = buildLinearSourceTexture('candle', 0, CANDLE_FLAME_HEIGHT_CM, 0);
-  let lastCandleBottomY = 0;
 
   const screenMat = createScreenApertureMaterial(fLedTex);
   const screenQuadScene = new Scene();
@@ -103,11 +99,9 @@ export function createModeAAperturePass(initialTier: QualityTier): ModeAAperture
   };
 
   const updateCandleBottomY = (candleBottomY: number) => {
+    // Candle emission is evaluated analytically in screenApertureShader (uSourceKind == 1);
+    // only the uniform needs updating (no CPU canvas repaint or texture upload).
     screenMat.uniforms.uCandleBottomY!.value = candleBottomY;
-    if (Math.abs(candleBottomY - lastCandleBottomY) > 1e-4) {
-      lastCandleBottomY = candleBottomY;
-      updateCandleSourceTexture(candleTex, 0, candleBottomY, CANDLE_FLAME_HEIGHT_CM);
-    }
   };
 
   const setCandleSwayZ = (swayZ: number) => {
@@ -150,14 +144,12 @@ export function createModeAAperturePass(initialTier: QualityTier): ModeAAperture
       upperScreenRt.setSize(rtSize, rtSize);
     }
     fLedTex.needsUpdate = true;
-    candleTex.needsUpdate = true;
   };
 
   const dispose = () => {
     screenQuadMesh.geometry.dispose();
     screenMat.dispose();
     fLedTex.dispose();
-    candleTex.dispose();
     screenRt.dispose();
     upperScreenRt?.dispose();
   };
@@ -166,7 +158,6 @@ export function createModeAAperturePass(initialTier: QualityTier): ModeAAperture
     screenRt,
     screenMat,
     fLedTex,
-    candleTex,
     ensureUpperScreenRt,
     syncTier,
     updateCandleBottomY,

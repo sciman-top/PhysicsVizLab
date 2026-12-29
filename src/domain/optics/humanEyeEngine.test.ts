@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_LENS_RADIUS_CM } from './presets.ts';
 import {
   EYE_EMMETROPIA_RETINA_CM,
   EYE_F_MAX_CM,
@@ -348,7 +349,7 @@ describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix
     });
     expect(atRealBare.visiblePrimaryImageHalfHeightCm).toBeCloseTo(0, 8);
     expect(atRealWithMyopia.visiblePrimaryImageHalfHeightCm!).toBeCloseTo(
-      (Math.abs(0 - -EYE_GLASSES_TO_H_CM * EYE_GLASSES_TO_H_CM * (-1 / 16.7)) * 4) /
+      (Math.abs(0 - -EYE_GLASSES_TO_H_CM * EYE_GLASSES_TO_H_CM * (-1 / 16.7)) * DEFAULT_LENS_RADIUS_CM) /
         Math.abs(30 - (30 - EYE_GLASSES_TO_H_CM) * EYE_GLASSES_TO_H_CM * (-1 / 16.7)),
       6,
     );
@@ -587,6 +588,27 @@ describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix
     const withinF = evalPreset('eye-within-f-real');
     expect(withinF.zone).toBe('virtual-object-in-front-of-retina');
     expect(withinF.perceivedOrientation).toBe('upright');
+
+    // Preset inside-near-point-blur with its recommended convex glasses enabled must achieve clear focus
+    const nearBlurPreset = EYE_VIEWING_LENS_PRESETS.find((x) => x.id === 'inside-near-point-blur')!;
+    const nearBlurFixed = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: nearBlurPreset.lensFocalLengthCm,
+      objectDistanceCm: nearBlurPreset.objectDistanceCm,
+      eyeXCm: nearBlurPreset.eyeXCm,
+      glassesFocalLengthCm: nearBlurPreset.glassesFocalCm,
+    });
+    expect(nearBlurFixed.perceivedSharpnessPct).toBeGreaterThanOrEqual(95);
+
+    // Standalone eye near u_e -> 0 boundary must keep retinalBlurRadiusCm physically bounded
+    const ultraNear = evaluateHumanEyeABCD({
+      objectCoordXCm: 14.99999,
+      eyePrincipalPlaneXCm: 15,
+      eyeFocalLengthCm: EYE_F_MAX_CM,
+      axialElongationCm: 0,
+      glassesFocalLengthCm: null,
+      mainLensRadiusCm: null,
+    });
+    expect(ultraNear.retinalBlurRadiusCm).toBeLessThan(10);
   });
 
   it('EYE-15: exact ABCD orientation and diagnosis consistency hold across u < f, u = f, u > f and movable concave/convex lenses', () => {

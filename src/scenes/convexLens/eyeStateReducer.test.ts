@@ -65,4 +65,19 @@ describe('singleEyeReducer — atomic transitions without stale closure overwrit
     expect(withGlasses.glassesEnabled).toBe(true);
     expect(withGlasses.glassesFocalCm).toBeCloseTo(-20.0, 6);
   });
+
+  it('relaxes presbyopia crystalline lens back to EYE_F_MAX_CM when switching to infinity', () => {
+    const presbyopia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'APPLY_PRESET',
+      preset: 'presbyopia',
+    });
+    expect(presbyopia.focalLengthCm).toBeCloseTo(1.68, 6);
+
+    const far = singleEyeReducer(presbyopia, {
+      type: 'SET_OBJECT_TARGET',
+      objectAtInfinity: true,
+    });
+    expect(far.objectAtInfinity).toBe(true);
+    expect(far.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 6);
+  });
 });

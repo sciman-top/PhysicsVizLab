@@ -121,8 +121,10 @@ export interface ModeASceneSyncContext {
 export function createModeASceneSync(ctx: ModeASceneSyncContext) {
   let lastLensF = -1;
   let lastParamUpdateMs = 0;
+  let latestParams: ConvexLensCanvasProps | null = null;
 
   return (p: ConvexLensCanvasProps, modeChanged: boolean) => {
+    latestParams = p;
     const { rig, aperturePass, spatialOcc } = ctx;
     const { screenMat } = aperturePass;
     try {
@@ -360,6 +362,19 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         spatialOcc.spatialOccB.value.set(p.occluderOffsetYCm, 0, xSign, tOcc * DEFAULT_LENS_RADIUS_CM);
       } else if (
         hasValidSpatialMag &&
+        p.occluderMode === 1 &&
+        sol.imageType === 'real' &&
+        sol.imageDistanceCm !== null &&
+        sol.imageDistanceCm > 0.1 &&
+        effectiveOpticalOccX > 0.05 &&
+        effectiveOpticalOccX <= sol.imageDistanceCm + 0.05
+      ) {
+        const tOcc = Math.max(0, Math.min(1, 1 - effectiveOpticalOccX / sol.imageDistanceCm));
+        const yCut = p.lensOffsetYCm + p.occluderOffsetYCm;
+        spatialOcc.spatialOccA.value.set(1, 1, p.lensOffsetYCm, tOcc);
+        spatialOcc.spatialOccB.value.set(yCut, yCut + occCardSize, 0.5 * occCardSize, tOcc * DEFAULT_LENS_RADIUS_CM);
+      } else if (
+        hasValidSpatialMag &&
         p.occluderMode === 2 &&
         sol.imageType === 'real' &&
         sol.imageDistanceCm !== null &&
@@ -369,7 +384,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
       ) {
         const tOcc = Math.max(0, Math.min(1, 1 - effectiveOpticalOccX / sol.imageDistanceCm));
         spatialOcc.spatialOccA.value.set(2, 1, p.lensOffsetYCm, tOcc);
-        spatialOcc.spatialOccB.value.set(p.occluderOffsetYCm, 0, 1, tOcc * DEFAULT_LENS_RADIUS_CM);
+        spatialOcc.spatialOccB.value.set(p.occluderOffsetYCm, 0, xSign, tOcc * DEFAULT_LENS_RADIUS_CM);
       } else {
         spatialOcc.spatialOccA.value.set(0, 1, 0, 1);
         spatialOcc.spatialOccB.value.set(0, 0, 0, 0);
@@ -767,7 +782,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
       if (isRapidParamBurst && sampleCount < baseSamples) {
         ctx.onScheduleRefine(() => {
           if (ctx.isDisposed() || ctx.isDragging()) return;
-          aperturePass.syncTier(ctx.getTier(), p);
+          aperturePass.syncTier(ctx.getTier(), latestParams ?? p);
           ctx.onMarkScreenDirty();
         });
       } else if (!useInteractiveDownsample) {
@@ -829,8 +844,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         { x: p.lensXCm + xSign * p.screenDistanceCm, visible: rig.screenAssembly.group.visible },
         { x: p.lensXCm + xSign * clampedOccX, visible: rig.occluderAssembly.carriageGroup.visible },
       ]);
-      screenMat.uniforms.uSourceTex!.value =
-        p.sourceKind === 'candle' ? aperturePass.candleTex : aperturePass.fLedTex;
+      screenMat.uniforms.uSourceTex!.value = aperturePass.fLedTex;
       if (!skipDirty) {
         ctx.onMarkScreenDirty();
       }

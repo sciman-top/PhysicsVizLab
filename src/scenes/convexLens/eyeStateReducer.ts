@@ -119,6 +119,12 @@ export function singleEyeReducer(state: SingleEyeState, action: SingleEyeAction)
           action.objectDistCm !== undefined && Number.isFinite(action.objectDistCm)
             ? action.objectDistCm
             : state.objectDistCm,
+        // Presbyopia (aging ciliary muscle) can still relax to f_max = 1.70 cm when viewing far objects (∞),
+        // so viewing infinity stays sharp on the emmetropic retina without needing concave glasses.
+        focalLengthCm:
+          state.presetMode === 'presbyopia' && action.objectAtInfinity
+            ? EYE_F_MAX_CM
+            : state.focalLengthCm,
       };
       return maybeAutoAccommodate(next);
     }

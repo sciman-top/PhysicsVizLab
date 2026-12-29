@@ -78,7 +78,7 @@ export interface LedChipCoord {
  *   - Left side of the board is +Z, right side is -Z.
  *   - Vertical stem sits at z = +0.90 cm, top & middle bars extend toward -Z (to -1.05 cm),
  *     so the letter reads as a properly oriented "F" (not mirrored).
- *   - Height spans [0.2, 3.4] cm (safely inside the 4.0 cm lens radius so the parallel ray hits glass).
+ *   - Height spans [0.2, 3.4] cm (safely inside the 5.0 cm lens radius so the parallel ray hits glass).
  */
 export const F_LED_CHIP_RADIUS_CM = 0.14;
 export const F_LED_CHIPS: readonly LedChipCoord[] = [
@@ -114,7 +114,7 @@ export const F_LED_CHIPS: readonly LedChipCoord[] = [
  * Single source of truth for the classroom black "1"-shaped perforated occluder centered at (y = 0, z = 0).
  * Shared strictly by CPU `isPointOccluded` (`apertureIntegration.ts`), GPU `isOccluded` (`screenApertureShader.ts`),
  * and the 3D apparatus mesh (`opticalBenchBuilder.ts`):
- *   - 10.8 × 10.8 cm opaque black plate (exceeds the 10.0 cm lens diameter so collimated beams never leak around the outer frame)
+ *   - 12.4 × 12.4 cm opaque black plate (exceeds the 10.0 cm lens diameter so collimated beams never leak around the outer frame)
  *     with a 2.65 cm circular window cutout
  *   - Pointed-top "1" anchored to the bottom of the circular window, with vertical stem
  *     z ∈ [-0.23, +0.23] peaking sharply at (z = -0.23, y = 2.12), and top-left diagonal serif
@@ -213,9 +213,9 @@ export interface OcclusionPreset {
  * Five physically decoupled occlusion presets (v2.3.1):
  * - A: Half-lens opaque card at x = 0 (complete image, ~50% irradiance)
  * - A2: Half-lens opaque card between source and lens (partial blind-zone occlusion)
- * - B1: Left-side "1" occluder at 1.5f -> sharp 2x inverted black shadow at 3f, unvignetted D=12 cm backlight at u=16 cm
- * - B2: Right-side "1" occluder soft shadow (at x_o = f with wide D=12 cm backlight filling the 2R=8 cm lens,
- *   the lens-aperture penumbra is 2*R*(x_s-x_o)/x_o = 16 cm, blurring the glyph into a symmetric soft shadow)
+ * - B1: Left-side "1" occluder at 2f (-20 cm) with wide D=12 cm backlight at u=25 cm and initial screen at 30 cm (snap to 20 cm for sharp 1x inverted black shadow)
+ * - B2: Right-side "1" occluder soft shadow (at x_o = f with wide D=12 cm backlight filling the 2R=10 cm lens,
+ *   the lens-aperture penumbra blurs the glyph into a symmetric soft shadow)
  * - B3: External collimated parallel backlight (M = 1 - x_s/f, independent of u_occ)
  */
 export const OCCLUSION_PRESETS: Readonly<Record<OcclusionPresetId, OcclusionPreset>> = {

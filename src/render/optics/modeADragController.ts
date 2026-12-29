@@ -386,8 +386,13 @@ export function createModeADragController(options: ModeADragControllerOptions): 
           railMaxX = Math.min(20, maxFromOcc);
         }
         const clampedWorldX = railMinX > railMaxX ? p.lensXCm : Math.max(railMinX, Math.min(railMaxX, rawX));
-        const snappedWorldX = lensXSnapper.step(clampedWorldX, [0]);
-        const nextLensX = dragAxis === 'x' ? Number(snappedWorldX.toFixed(1)) : Number(p.lensXCm.toFixed(1));
+        let nextLensX = Number(p.lensXCm.toFixed(1));
+        if (dragAxis === 'x') {
+          const snappedWorldX = railMinX > railMaxX ? clampedWorldX : lensXSnapper.step(clampedWorldX, [0]);
+          const finalWorldX =
+            railMinX > railMaxX ? p.lensXCm : Math.max(railMinX, Math.min(railMaxX, snappedWorldX));
+          nextLensX = Number(finalWorldX.toFixed(1));
+        }
         const nextLensY =
           dragAxis === 'y'
             ? Number(lensYSnapper.step(Math.max(-1.8, Math.min(3.0, rawY)), [0]).toFixed(1))
@@ -438,6 +443,7 @@ export function createModeADragController(options: ModeADragControllerOptions): 
             screenRemoved: Boolean(p.screenRemoved),
             collimatedParallel: Boolean(p.collimatedParallel),
             lensXCm: p.lensXCm,
+            mirrorOpticalX: Boolean(p.mirrorOpticalX),
           });
           const snappedOccX = p.occluderMode === 1 ? occXSnapper.step(clampedOcc, [0]) : clampedOcc;
           const finalOccX = clampOccluderXCm({
@@ -448,6 +454,7 @@ export function createModeADragController(options: ModeADragControllerOptions): 
             screenRemoved: Boolean(p.screenRemoved),
             collimatedParallel: Boolean(p.collimatedParallel),
             lensXCm: p.lensXCm,
+            mirrorOpticalX: Boolean(p.mirrorOpticalX),
           });
           p.onDragOccluderX?.(Number(finalOccX.toFixed(1)));
         } else if (p.occluderMode === 1) {
@@ -495,9 +502,11 @@ export function createModeADragController(options: ModeADragControllerOptions): 
     isDragging: () => activeDrag !== null,
     checkStillValid,
     reset: (restoreControls = true) => {
+      dragController.reset(restoreControls);
+      for (const s of allSnappers) s.reset();
+      lastSnapKey = '';
       activeDrag = null;
       dragAxis = 'none';
-      dragController.reset(restoreControls);
     },
     dispose: () => {
       activeDrag = null;

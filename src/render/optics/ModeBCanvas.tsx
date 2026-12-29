@@ -126,7 +126,6 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
     dummyScreenTex.needsUpdate = true;
 
     const rendererLogicalSize = new Vector2();
-    const markerDirVec = new Vector3();
 
     let rig: ReturnType<typeof buildOpticalBenchRig> | null = null;
     let modeBRig: ReturnType<typeof createModeB3DRig> | null = null;
@@ -160,18 +159,6 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
         let keepAnimating = false;
         if (rig && rig.stepSnapPulse(dtSec)) {
           keepAnimating = true;
-        }
-
-        if (modeBRig) {
-          for (const g of [modeBRig.objCenterMarker, modeBRig.imgCenterMarker]) {
-            if (!g.visible) continue;
-            const ring = g.children[1];
-            if (ring) {
-              ring.quaternion.copy(h.camera.quaternion);
-              markerDirVec.subVectors(h.camera.position, g.position).normalize();
-              ring.position.copy(markerDirVec).multiplyScalar(0.32);
-            }
-          }
         }
 
         if (rig) {
@@ -521,12 +508,16 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
   ]);
 
   useEffect(() => {
+    hostRef.current?.requestFrame();
+  }, [props.overlayRightOffsetPx]);
+
+  useEffect(() => {
     const cmd = props.cameraCommand;
     const host = hostRef.current;
     if (!cmd || !host) return;
     const spec = MODE_B_CAMERAS[cmd.preset];
     if (!spec) return;
-    host.flyTo(spec.pos, spec.target, 35);
+    host.flyTo(spec.pos, spec.target, 35, prefersReducedMotion());
   }, [props.cameraCommand]);
 
   return (

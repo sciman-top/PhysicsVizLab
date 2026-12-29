@@ -22,6 +22,7 @@ import {
   BENCH_MAX_X_CM,
   BENCH_MIN_X_CM,
   CANDLE_FLAME_HEIGHT_CM,
+  DEFAULT_LENS_RADIUS_CM,
   SPHERE_CLEARANCE_CM,
   SPHERE_RADIUS_CM,
 } from './presets.ts';
@@ -127,7 +128,7 @@ export interface CandleBurnDownInput {
   readonly candleBaseYCm: number;
   /** Remaining wax column height (cm). */
   readonly waxHeightCm: number;
-  /** Flame height (cm), defaults to constant 3.2 cm (does NOT shrink proportionally with wax). */
+  /** Flame height (cm), defaults to constant 4.4 cm (CANDLE_FLAME_HEIGHT_CM; does NOT shrink proportionally with wax). */
   readonly flameHeightCm?: number;
   /** Vertical offset of lens optical center (cm). */
   readonly lensOffsetYCm?: number;
@@ -392,7 +393,7 @@ export function computePointSourceFanRays3D(
   objectDistanceCm: number,
   sourceYCm = 0,
   lensOffsetYCm = 0,
-  lensRadiusCm = 4.0,
+  lensRadiusCm = DEFAULT_LENS_RADIUS_CM,
   benchMaxXCm = BENCH_MAX_X_CM,
   rayCount: 3 | 5 = 5,
 ): readonly PointSourceFanRay3D[] {
@@ -851,7 +852,7 @@ export function clipMeshAgainstFocalPlane(
 
     const rawVirtualCount = clipTriangleHalfSpace(pool._polyA, pool._polyB, focalLengthCm, eps, 1);
     // Physical incident-side guard: discard any vertex that penetrated past the thin-lens plane (x1 > -0.05 cm)
-    // so protruding props (e.g. Nezha's spear) can NEVER generate unphysical pseudo-virtual images on the right of the lens!
+    // so protruding geometry can NEVER generate unphysical pseudo-virtual images on the right of the lens!
     const virtualPolyCount =
       rawVirtualCount >= 3
         ? clipPolygonAxisHalfSpace(pool._polyB, rawVirtualCount, pool._polyC, 0, -1, -LENS_INCIDENT_EPS_CM)
@@ -995,7 +996,7 @@ export const MODE_B_OBJECT_GEOMETRY: Record<ModeBObjectId, ModeBObjectGeometrySp
 
 /**
  * Computes the physically safe minimum object distance u (cm) for a Mode B 3D object.
- * - In external air (f > 2.2 cm): guarantees the object (including Nezha's extended spear) stays on the
+ * - In external air (f > 2.2 cm): guarantees the object stays on the
  *   incident side of the lens while preserving `SPHERE_MIN_U_CM = 3.5 cm` for sphere states 6 & 7.
  * - In reduced-eye mode (f <= 2.2 cm): keeps the entire object outside the eye's front focal plane with a
  *   2.5 cm margin so the 3D real image stays bounded around the eyeball instead of exploding into a hyperboloid.
@@ -1020,8 +1021,8 @@ export interface ModeBObjectImagingSummary {
 }
 
 /**
- * Exact 3D imaging summary for all 4 Mode B solid objects, accounting for finite axial thickness
- * (so cube near-face height, cone far-base height, Nezha 7.0 cm height, focal-plane straddling,
+ * Exact 3D imaging summary for all 3 Mode B solid objects, accounting for finite axial thickness
+ * (so cube near-face height, cone far-base height, focal-plane straddling,
  * and out-of-bounds real images are never misreported by single-point center approximations).
  */
 export function evaluateModeBObjectImaging(

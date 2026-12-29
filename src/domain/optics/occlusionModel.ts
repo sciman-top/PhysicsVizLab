@@ -14,6 +14,7 @@ import {
   BENCH_MIN_X_CM,
   BENCH_SAFE_MAX_X_CM,
   BENCH_SAFE_MIN_X_CM,
+  DEFAULT_LENS_RADIUS_CM,
   HALF_CARD_HEIGHT_CM,
   ONE_OCCLUDER_SPEC,
 } from './presets.ts';
@@ -36,7 +37,7 @@ export function computeAttachedOccluderVisualXCm(
   lensRadiusCm: number,
   focalLengthCm: number,
 ): number {
-  const safeR = Number.isFinite(lensRadiusCm) ? Math.max(0.5, lensRadiusCm) : 4.0;
+  const safeR = Number.isFinite(lensRadiusCm) ? Math.max(0.5, lensRadiusCm) : DEFAULT_LENS_RADIUS_CM;
   const safeF = Number.isFinite(focalLengthCm) ? Math.max(0.1, focalLengthCm) : 10.0;
   const sag = Math.min(safeR * 0.42, Math.max(0.32, (safeR * safeR) / (1.85 * safeF)));
   return -(0.16 + sag + 0.28);
@@ -50,6 +51,7 @@ export interface ClampOccluderXParams {
   readonly screenRemoved: boolean;
   readonly collimatedParallel: boolean;
   readonly lensXCm?: number;
+  readonly mirrorOpticalX?: boolean;
 }
 
 /**
@@ -68,10 +70,11 @@ export function clampOccluderXCm(params: ClampOccluderXParams): number {
     screenRemoved,
     collimatedParallel,
     lensXCm = 0,
+    mirrorOpticalX = false,
   } = params;
   if (!Number.isFinite(occluderXCm)) return 0;
-  const minRailLocalX = BENCH_SAFE_MIN_X_CM - lensXCm;
-  const maxRailLocalX = BENCH_SAFE_MAX_X_CM - lensXCm;
+  const minRailLocalX = mirrorOpticalX ? lensXCm - BENCH_SAFE_MAX_X_CM : BENCH_SAFE_MIN_X_CM - lensXCm;
+  const maxRailLocalX = mirrorOpticalX ? lensXCm - BENCH_SAFE_MIN_X_CM : BENCH_SAFE_MAX_X_CM - lensXCm;
   if (occluderMode === 2) {
     const minX = collimatedParallel ? minRailLocalX : Math.max(minRailLocalX, -objectDistanceCm + 1.5);
     const maxX = screenRemoved ? maxRailLocalX : Math.min(maxRailLocalX, screenDistanceCm - 1.5);
@@ -432,6 +435,7 @@ export function evaluateSpatialImageUmbraClip(
     occluderMode !== 1 ||
     collimatedParallel ||
     occluderXCm >= -0.05 ||
+    occluderXCm < -objectDistanceCm - 1e-6 ||
     objectDistanceCm <= 0.1 ||
     signedMagnification === null ||
     !Number.isFinite(signedMagnification)
@@ -567,10 +571,13 @@ export function computeSpatialPointOpenFraction(params: SpatialPointAperturePara
   let tOcc: number;
   let invMagOrOne: number;
   if (occluderXCm <= 0.05) {
+    if (occluderXCm < -objectDistanceCm - 1e-6) {
+      return 1;
+    }
     tOcc = Math.max(0, Math.min(1, (occluderXCm + objectDistanceCm) / objectDistanceCm));
     invMagOrOne = 1 / signedMagnification;
   } else if (
-    occluderMode === 2 &&
+    (occluderMode === 1 || occluderMode === 2) &&
     imageDistanceCm !== null &&
     Number.isFinite(imageDistanceCm) &&
     imageDistanceCm > 0.1 &&
@@ -975,6 +982,7 @@ function buildExtendedDiskBeamPlan(
   const occActiveRight =
     params.occluderMode !== 0 && params.occluderXCm > 0.05 && params.occluderXCm < params.screenXCm - 0.1;
 
+  const isAttachedHalfCard = params.occluderMode === 1 && Math.abs(params.occluderXCm) <= 0.05;
   const effectiveLeftOccX = occActiveLeft
     ? resolveIncidentOccluderVisualXCm(
         params.occluderMode,
@@ -984,6 +992,8 @@ function buildExtendedDiskBeamPlan(
         -safeU + 0.1,
       )
     : params.occluderXCm;
+  // Attached half-card optical truth plane is strictly x = 0 (only visual mesh is shifted forward to clear glass).
+  const opticalLeftOccX = isAttachedHalfCard ? 0 : effectiveLeftOccX;
 
   const passingPolys = computeExtendedDiskPassingPolygons({
     objectDistanceCm: safeU,
@@ -994,7 +1004,7 @@ function buildExtendedDiskBeamPlan(
     focalLengthCm: safeF,
     screenXCm: params.screenXCm,
     occluderMode: params.occluderMode,
-    occluderXCm: effectiveLeftOccX,
+    occluderXCm: opticalLeftOccX,
     occluderOffsetYCm: params.occluderOffsetYCm,
     halfCardHeightCm: occCardSize,
   });
@@ -1240,6 +1250,7 @@ function buildPointBeamPlan(
   };
 
   if (occActiveLeft) {
+    const isAttachedHalfCard = params.occluderMode === 1 && Math.abs(params.occluderXCm) <= 0.05;
     const visualOccX = resolveIncidentOccluderVisualXCm(
       params.occluderMode,
       params.occluderXCm,
@@ -1248,11 +1259,14 @@ function buildPointBeamPlan(
       -safeU + 0.1,
     );
     const fracVis = Math.max(0.02, (visualOccX + safeU) / safeU);
-    const lensBlockers: Array<[number, number]> = rawOccBlockers.map(([bLo, bHi]) => {
-      const lA = sourceYCm + (bLo - sourceYCm) / fracVis;
-      const lB = sourceYCm + (bHi - sourceYCm) / fracVis;
-      return [Math.min(lA, lB), Math.max(lA, lB)];
-    });
+    // Attached half-card blocks strictly at the lens plane x = 0; do not apply parallax projection from visualOccX.
+    const lensBlockers: Array<[number, number]> = isAttachedHalfCard
+      ? rawOccBlockers
+      : rawOccBlockers.map(([bLo, bHi]) => {
+          const lA = sourceYCm + (bLo - sourceYCm) / fracVis;
+          const lB = sourceYCm + (bHi - sourceYCm) / fracVis;
+          return [Math.min(lA, lB), Math.max(lA, lB)];
+        });
     const { passing } = splitIntervalByBlockers(yLensMin, yLensMax, lensBlockers);
     const cOccFull = sourceYCm + fracVis * (lensY - sourceYCm);
     const rOccFull = 0.08 + fracVis * (rCone - 0.08);
@@ -1310,7 +1324,7 @@ function buildPointBeamPlan(
     const yFocus = lensY + mCenter * v;
     slices.push(makeCircularSlice(0, lensY, rCone, v, yFocus, 0.04, 0.17));
     slices.push(makeCircularSlice(v, yFocus, 0.04, params.screenXCm, fScreen.c, fScreen.r, 0.12));
-  } else if (hasRealFocus && v > 0.5 && Math.abs(v - params.screenXCm) <= 0.15) {
+  } else if (hasRealFocus && v > 0.5 && v <= params.screenXCm && params.screenXCm - v <= 0.15) {
     const yFocus = lensY + mCenter * v;
     slices.push(makeCircularSlice(0, lensY, rCone, v, yFocus, 0.04, 0.16));
   } else {

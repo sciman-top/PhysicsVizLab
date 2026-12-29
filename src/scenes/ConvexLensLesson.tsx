@@ -15,6 +15,7 @@ import {
   type SourceKind,
 } from '../domain/optics/presets';
 import { clampOccluderXCm } from '../domain/optics/occlusionModel';
+import { getModeBMinObjectDistanceCm } from '../domain/optics/thinLens3d';
 import { EYE_GLASSES_TO_H_CM } from '../domain/optics/humanEyeEngine';
 import { ConvexLensCanvas, type ConvexLensCameraPreset } from '../render/ConvexLensCanvas';
 import { ModeBCanvas, type ModeBCameraPreset } from '../render/optics/ModeBCanvas';
@@ -136,17 +137,29 @@ export function ConvexLensLesson() {
 
   // 1. Mode A: Pure reducer state machine (single source of truth for all Mode A invariants)
   const [modeA, dispatchModeA] = useReducer(modeAReducer, undefined, () => {
-    const hasExplicitU = rawUrlParams.get('u') !== null && rawUrlParams.get('u')!.trim() !== '';
-    const initU =
-      !hasExplicitU && initialModeConfig.mode === 'mode-a' && initialUrl.sourceKind === 'candle'
-        ? 30
-        : initialUrl.objectDistanceCm;
+    const rawU = rawUrlParams.get('u')?.trim() ?? '';
+    const hasExplicitU = rawU !== '' && Number.isFinite(Number(rawU)) && Number(rawU) > 0;
+    const rawV = rawUrlParams.get('v')?.trim() ?? '';
+    const hasExplicitV = rawV !== '' && Number.isFinite(Number(rawV)) && Number(rawV) > 0;
+    const initF = Math.max(BENCH_FOCAL_MIN_CM, Math.min(BENCH_FOCAL_MAX_CM, initialFocalLengthCm));
+    const useDefaultCandleU =
+      !hasExplicitU && initialModeConfig.mode === 'mode-a' && initialUrl.sourceKind === 'candle';
+    const initU = useDefaultCandleU ? 30 : initialUrl.objectDistanceCm;
+    const initScreenDist =
+      useDefaultCandleU && !hasExplicitV && initU > initF + 0.1
+        ? Number(
+            Math.max(
+              MIN_SCREEN_DISTANCE_CM,
+              Math.min(MAX_SCREEN_DISTANCE_CM, (initU * initF) / (initU - initF)),
+            ).toFixed(2),
+          )
+        : initialUrl.screenDistanceCm;
     const rawProbe = rawUrlParams.get('probeFrac');
     const parsedProbe = rawProbe !== null && rawProbe.trim() !== '' ? Number(rawProbe) : NaN;
     return createInitialModeAState({
-      focalLengthCm: Math.max(BENCH_FOCAL_MIN_CM, Math.min(BENCH_FOCAL_MAX_CM, initialFocalLengthCm)),
+      focalLengthCm: initF,
       objectDistanceCm: initU,
-      screenDistanceCm: initialUrl.screenDistanceCm,
+      screenDistanceCm: initScreenDist,
       rayDisplayLevel:
         initialUrl.rayDisplayLevel === 3
           ? 0
@@ -310,23 +323,50 @@ export function ConvexLensLesson() {
     issueCamera('side-2d');
   };
 
-  useLessonShortcuts({ onReset: resetAll });
+  useLessonShortcuts({ disabled: showNotes, onReset: resetAll });
+
+  const activeParaxial = labMode === 'mode-b' ? modeB.paraxial : derivedA.paraxial;
+  const activeFocalLengthCm =
+    labMode === 'mode-b'
+      ? modeB.focalLengthCm
+      : labMode === 'mode-c'
+        ? modeC.eyeSubMode === 'view-lens'
+          ? modeC.eyeViewLensF
+          : modeC.eyeFocalLengthCm
+        : modeA.focalLengthCm;
+  const activeObjectDistanceCm =
+    labMode === 'mode-b'
+      ? modeB.objectDistanceCm
+      : labMode === 'mode-c'
+        ? modeC.eyeSubMode === 'view-lens'
+          ? modeC.eyeViewObjU
+          : modeC.eyeObjectAtInfinity
+            ? Number.POSITIVE_INFINITY
+            : modeC.eyeObjectDistCm
+        : modeA.objectDistanceCm;
+  const activeImageDistanceCm =
+    labMode === 'mode-c'
+      ? modeC.eyeSubMode === 'view-lens'
+        ? (modeC.eyeViewingResult.primaryImageXCm ?? Number.POSITIVE_INFINITY)
+        : modeC.eyeResult.retinaDistCm
+      : (activeParaxial.imageDistanceCm ?? Number.POSITIVE_INFINITY);
 
   useStageMetrics('convex-lens', {
-    focalLengthCm: labMode === 'mode-b' ? modeB.focalLengthCm : modeA.focalLengthCm,
-    objectDistanceCm: labMode === 'mode-b' ? modeB.objectDistanceCm : modeA.objectDistanceCm,
+    focalLengthCm: activeFocalLengthCm,
+    objectDistanceCm: activeObjectDistanceCm,
     screenDistanceCm: derivedA.effectiveScreenDistanceCm,
-    imageDistanceCm: derivedA.paraxial.imageDistanceCm ?? Number.POSITIVE_INFINITY,
+    imageDistanceCm: activeImageDistanceCm,
     sharpnessPct: derivedA.sharpnessPct,
-    regime: derivedA.paraxial.regime,
+    regime: activeParaxial.regime,
     sourceKind: modeA.sourceKind,
     screenMaterial: modeA.screenMaterial,
   });
 
   useSceneDirector('convex-lens', {
     getState: () => ({
-      focalLengthCm: labMode === 'mode-b' ? modeB.focalLengthCm : modeA.focalLengthCm,
-      objectDistanceCm: labMode === 'mode-b' ? modeB.objectDistanceCm : modeA.objectDistanceCm,
+      labMode,
+      focalLengthCm: activeFocalLengthCm,
+      objectDistanceCm: activeObjectDistanceCm,
       screenDistanceCm: derivedA.effectiveScreenDistanceCm,
       sourceKind: modeA.sourceKind,
       screenMaterial: modeA.screenMaterial,
@@ -354,11 +394,38 @@ export function ConvexLensLesson() {
       });
       setUDraft(null);
       if (labMode === 'mode-b') {
+        const nextF = typeof patch.focalLengthCm === 'number' ? patch.focalLengthCm : modeB.focalLengthCm;
         if (typeof patch.focalLengthCm === 'number') modeB.setFocalLengthCm(patch.focalLengthCm);
         if (typeof patch.objectDistanceCm === 'number') {
+          const minU = getModeBMinObjectDistanceCm(modeB.modeBObject, nextF);
           modeB.setObjectDistanceCm(
-            Math.max(modeB.modeBMinU, Math.min(MAX_OBJECT_DISTANCE_CM, patch.objectDistanceCm)),
+            Math.max(minU, Math.min(MAX_OBJECT_DISTANCE_CM, patch.objectDistanceCm)),
           );
+        }
+        return;
+      }
+      if (labMode === 'mode-c') {
+        if (modeC.eyeSubMode === 'view-lens') {
+          if (typeof patch.focalLengthCm === 'number') {
+            modeC.setEyeViewLensF(Math.max(5, Math.min(18, patch.focalLengthCm)));
+          }
+          if (typeof patch.objectDistanceCm === 'number') {
+            modeC.setEyeViewObjU(Math.max(4, Math.min(45, patch.objectDistanceCm)));
+          }
+        } else {
+          if (typeof patch.focalLengthCm === 'number') {
+            modeC.dispatchSingleEye({
+              type: 'SET_FOCAL_LENGTH',
+              focalLengthCm: Math.max(1.45, Math.min(1.75, patch.focalLengthCm)),
+            });
+          }
+          if (typeof patch.objectDistanceCm === 'number') {
+            modeC.dispatchSingleEye({
+              type: 'SET_OBJECT_TARGET',
+              objectAtInfinity: false,
+              objectDistCm: Math.max(8, Math.min(50, patch.objectDistanceCm)),
+            });
+          }
         }
         return;
       }
@@ -390,6 +457,20 @@ export function ConvexLensLesson() {
         modeB.setObjectDistanceCm(Number(nextU.toFixed(1)));
         return;
       }
+      if (labMode === 'mode-c') {
+        if (modeC.eyeSubMode === 'view-lens') {
+          const nextU = 6 + clamped * (40 - 6);
+          modeC.setEyeViewObjU(Number(nextU.toFixed(1)));
+        } else {
+          const nextU = 10 + clamped * (50 - 10);
+          modeC.dispatchSingleEye({
+            type: 'SET_OBJECT_TARGET',
+            objectAtInfinity: false,
+            objectDistCm: Number(nextU.toFixed(1)),
+          });
+        }
+        return;
+      }
       const minU = modeA.reversibilitySplitView ? derivedA.splitMinRealU : MIN_OBJECT_DISTANCE_CM;
       const nextU = minU + clamped * (MAX_OBJECT_DISTANCE_CM - minU);
       dispatchModeA({ type: 'SET_OBJECT_DISTANCE', objectDistanceCm: Number(nextU.toFixed(1)) });
@@ -413,26 +494,38 @@ export function ConvexLensLesson() {
     if (next !== activeLabTab) dispatchModeA({ type: 'CLEAR_GHOST' });
     setUDraft(null);
     const nextLabMode = next === 'mode-a' ? 'mode-a' : next === 'mode-b' ? 'mode-b' : 'mode-c';
-    if (nextLabMode !== labMode && !(nextLabMode === 'mode-b' && modeB.modeBViewMode === '2d')) {
-      setLowerRenderStatus({ ready: false });
+    if (nextLabMode !== labMode) {
+      if (nextLabMode === 'mode-b' && modeB.modeBViewMode === '2d') {
+        setLowerRenderStatus({ ready: true });
+      } else {
+        setLowerRenderStatus({ ready: false });
+      }
     }
     if (next === 'mode-a') {
       setLabMode('mode-a');
       issueCamera('side-2d');
-    } else if (next === 'mode-b') {
+    } else {
       if (modeA.reversibilitySplitView) {
         dispatchModeA({ type: 'EXIT_REVERSIBILITY_SPLIT', restoreSnapshot: true });
       }
-      setLabMode('mode-b');
-      issueCamera('side-2d');
-    } else if (next === 'eye-view') {
-      setLabMode('mode-c');
-      modeC.setEyeSubMode('view-lens');
-      issueCamera('eye-view-lens');
-    } else {
-      setLabMode('mode-c');
-      modeC.setEyeSubMode('single-eye');
-      issueCamera('eye-lab');
+      if (next === 'mode-b') {
+        setLabMode('mode-b');
+        if (modeB.modeBViewMode === '3d' && modeB.focalLengthCm <= 2.2) {
+          setIsModeBEyeView(true);
+          issueCamera('mode-b-eye');
+        } else {
+          setIsModeBEyeView(false);
+          setCameraCommand(null);
+        }
+      } else if (next === 'eye-view') {
+        setLabMode('mode-c');
+        modeC.setEyeSubMode('view-lens');
+        issueCamera('eye-view-lens');
+      } else {
+        setLabMode('mode-c');
+        modeC.setEyeSubMode('single-eye');
+        issueCamera('eye-lab');
+      }
     }
   };
 
@@ -448,8 +541,11 @@ export function ConvexLensLesson() {
   const handleSnapRealImageWithDraft = () => {
     let overrideU: number | undefined;
     if (uDraft !== null) {
-      const parsed = Number(uDraft.trim());
-      if (Number.isFinite(parsed)) overrideU = parsed;
+      const trimmed = uDraft.trim();
+      if (trimmed !== '') {
+        const parsed = Number(trimmed);
+        if (Number.isFinite(parsed)) overrideU = parsed;
+      }
       setUDraft(null);
     }
     dispatchModeA({ type: 'SNAP_SCREEN_TO_REAL_IMAGE', overrideU });
@@ -688,7 +784,10 @@ export function ConvexLensLesson() {
         <div style={{ display: 'inline-flex', flexWrap: 'nowrap', alignItems: 'center', gap: 6, flexShrink: 0 }}>
           <button
             type="button"
-            onClick={() => setShowNotes(true)}
+            onClick={() => {
+              setBottomMenu(null);
+              setShowNotes(true);
+            }}
             style={{
               minHeight: 38,
               padding: '0 12px',
@@ -1174,7 +1273,10 @@ export function ConvexLensLesson() {
             zIndex: 12,
           }}
         >
-          {labMode === 'mode-a' && modeA.sourceKind === 'candle' && !modeA.collimatedParallel && (
+          {labMode === 'mode-a' &&
+            modeA.sourceKind === 'candle' &&
+            !modeA.collimatedParallel &&
+            !modeA.reversibilitySplitView && (
             <button
               type="button"
               aria-pressed={modeA.candleProbeEnabled}
@@ -1388,6 +1490,7 @@ export function ConvexLensLesson() {
                   setBottomMenu(null);
                   if (nextView === '2d') {
                     modeB.setModeBRetinaEnabled(false);
+                    setLowerRenderStatus({ ready: true });
                     if (isModeBEyeView) issueCamera('side-2d');
                     if (modeB.focalLengthCm <= 2.2) modeB.setFocalLengthCm(10);
                   } else {

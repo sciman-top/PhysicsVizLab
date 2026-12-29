@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BENCH_SAFE_MAX_X_CM } from '../../domain/optics/presets';
+import { BENCH_MAX_X_CM, BENCH_SAFE_MAX_X_CM } from '../../domain/optics/presets';
+import { parseInitialModeConfig } from './modeASnapshots';
 import {
   createInitialModeAState,
   modeAReducer,
@@ -165,5 +166,89 @@ describe('modeAReducer — pure optical bench state machine invariants', () => {
     s = modeAReducer(s, { type: 'DRAG_LENS_POSITION', nextLensX: 4, nextLensY: 0 });
     expect(s.rayAnimState).toBe('hidden-after-drag');
     expect(selectModeADerived(s).effectiveShowSpatialImage).toBe(false);
+  });
+
+  it('MA-09: occluder card size accepts full [2.0, 12.0] cm range down to MIN_OCCLUDER_CARD_SIZE_CM', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_CARD_SIZE', sizeCm: 2.0 });
+    expect(s.occluderCardSizeCm).toBe(2.0);
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_CARD_SIZE', sizeCm: 1.0 });
+    expect(s.occluderCardSizeCm).toBe(2.0);
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_CARD_SIZE', sizeCm: 15.0 });
+    expect(s.occluderCardSizeCm).toBe(12.0);
+  });
+
+  it('MA-10: SNAP_SCREEN_TO_SHADOW disables autoFocusScreen so screen actually moves to shadow focal plane', () => {
+    let s = makeDefaultState();
+    // Enable auto-focus, enable baffle (mode 1), move baffle to -15 cm (with f=10 -> shadow focuses at vOcc = 30 cm)
+    s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS' });
+    expect(s.autoFocusScreen).toBe(true);
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A' });
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -15 });
+    expect(selectModeADerived(s).canSnapShadow).toBe(true);
+
+    s = modeAReducer(s, { type: 'SNAP_SCREEN_TO_SHADOW' });
+    expect(s.autoFocusScreen).toBe(false);
+    expect(s.screenDistanceCm).toBeCloseTo(30, 1);
+    expect(selectModeADerived(s).effectiveScreenDistanceCm).toBeCloseTo(30, 1);
+  });
+
+  it('MA-11: APPLY_DIRECTOR_PATCH restores screenRemoved=false when setting screenDistanceCm or screenMaterial, and B3->source switch clears stale B3 preset', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'REMOVE_SCREEN' });
+    expect(s.screenRemoved).toBe(true);
+    s = modeAReducer(s, {
+      type: 'APPLY_DIRECTOR_PATCH',
+      patch: { screenDistanceCm: 20, screenMaterial: 'white-matte' },
+    });
+    expect(s.screenRemoved).toBe(false);
+    expect(s.screenDistanceCm).toBe(20);
+
+    // Enter B3 parallel preset, then switch to f-led -> activeOccPreset must not remain stale 'B3'
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B3' });
+    expect(s.activeOccPreset).toBe('B3');
+    expect(s.collimatedParallel).toBe(true);
+    s = modeAReducer(s, { type: 'SWITCH_SOURCE', nextKey: 'f-led' });
+    expect(s.collimatedParallel).toBe(false);
+    expect(s.activeOccPreset).not.toBe('B3');
+  });
+
+  it('MA-12: SNAP_SCREEN_TO_REAL_IMAGE clamps lensXCm inside rail when screen was removed, and split mode preserves conjugate 1/u+1/v=1/f with offset lens', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'REMOVE_SCREEN' });
+    s = modeAReducer(s, { type: 'DRAG_LENS_POSITION', nextLensX: 46, nextLensY: 0 });
+    expect(s.lensXCm).toBeGreaterThan(42);
+    s = modeAReducer(s, { type: 'SNAP_SCREEN_TO_REAL_IMAGE' });
+    expect(s.screenRemoved).toBe(false);
+    expect(s.lensXCm + s.screenDistanceCm).toBeLessThanOrEqual(BENCH_SAFE_MAX_X_CM + 1e-6);
+
+    // Split mode with offset lensXCm = +15, f = 15: clamping lower u must preserve 1/u + 1/v = 1/f and rail bounds
+    let split = makeDefaultState();
+    split = modeAReducer(split, { type: 'ENTER_REVERSIBILITY_SPLIT' });
+    split = { ...split, lensXCm: 15, focalLengthCm: 15 };
+    split = modeAReducer(split, { type: 'SET_OBJECT_DISTANCE', objectDistanceCm: 21.5 });
+    expect(split.lensXCm + split.screenDistanceCm).toBeLessThanOrEqual(BENCH_MAX_X_CM + 1e-6);
+    expect(1 / split.objectDistanceCm + 1 / split.screenDistanceCm).toBeCloseTo(1 / 15, 2);
+
+    // Upper split drag also stays strictly within rail bounds
+    const splitUpper = modeAReducer(split, { type: 'SET_SCREEN_DISTANCE', screenDistanceCm: 45 });
+    expect(splitUpper.lensXCm + splitUpper.screenDistanceCm).toBeLessThanOrEqual(BENCH_MAX_X_CM + 1e-6);
+    expect(1 / splitUpper.objectDistanceCm + 1 / splitUpper.screenDistanceCm).toBeCloseTo(1 / 15, 2);
+  });
+
+  it('MA-13: RESET_ALL clears other source snapshots, and parseInitialModeConfig handles view=3d/obj=cube/invalid screen', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'SWITCH_SOURCE', nextKey: 'f-led' });
+    s = modeAReducer(s, { type: 'SET_OBJECT_DISTANCE', objectDistanceCm: 18 });
+    s = modeAReducer(s, { type: 'SWITCH_SOURCE', nextKey: 'candle' });
+    s = modeAReducer(s, { type: 'RESET_ALL' });
+    s = modeAReducer(s, { type: 'SWITCH_SOURCE', nextKey: 'f-led' });
+    expect(s.objectDistanceCm).not.toBe(18);
+
+    const parsed = parseInitialModeConfig(new URLSearchParams('mode=mode-b&view=3d&obj=cube&screen=none&v=abc'));
+    expect(parsed.mode).toBe('mode-b');
+    expect(parsed.view).toBe('3d');
+    expect(parsed.obj).toBe('cube');
+    expect(parsed.screenRemoved).toBe(true);
   });
 });

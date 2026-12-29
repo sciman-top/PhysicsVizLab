@@ -11,6 +11,7 @@
  * Pure domain module: zero DOM / Canvas / React / Three.js dependencies.
  */
 
+import { DEFAULT_LENS_RADIUS_CM } from './presets.ts';
 import { SINGULARITY_EPS_CM } from './thinLens3d.ts';
 
 export const EYE_N_VITREOUS = 1.336;
@@ -439,7 +440,7 @@ export function evaluateHumanEyeABCD(input: HumanEyeInput): HumanEyeResult {
     const yHPerUnitTheta = Math.abs(M_toH[0][1]);
     let thetaMax: number;
     if (yHPerUnitTheta > 1e-9) {
-      thetaMax = pupilR / yHPerUnitTheta;
+      thetaMax = Math.min(Math.PI / 2, pupilR / yHPerUnitTheta);
       if (P_g !== 0 && Math.abs(d1) > 1e-6) {
         thetaMax = Math.min(thetaMax, glassesApertureR / Math.abs(d1));
       }
@@ -452,7 +453,7 @@ export function evaluateHumanEyeABCD(input: HumanEyeInput): HumanEyeResult {
       const boundViaGlasses = P_g !== 0 && Math.abs(d1) > 1e-6 ? glassesApertureR / Math.abs(d1) : Number.POSITIVE_INFINITY;
       const boundViaLens = mainLensR !== null && Math.abs(xS) > 1e-6 ? mainLensR / Math.abs(xS) : Number.POSITIVE_INFINITY;
       const finiteBound = Math.min(boundViaGlasses, boundViaLens);
-      thetaMax = Number.isFinite(finiteBound) ? finiteBound : 0;
+      thetaMax = Number.isFinite(finiteBound) ? Math.min(Math.PI / 2, finiteBound) : 0;
     }
     retinalBlurRadiusCm = Math.abs(M[0][1] * thetaMax);
   }
@@ -706,7 +707,7 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
       })
     : Math.max(EYE_F_MIN_CM, Math.min(EYE_F_MAX_CM, manualEyeF));
 
-  const mainLensR = input.mainLensRadiusCm ?? 4.0;
+  const mainLensR = input.mainLensRadiusCm ?? DEFAULT_LENS_RADIUS_CM;
   // 3. Full pole-free 2x2 ABCD evaluation
   const eyeResult = evaluateHumanEyeABCD({
     objectCoordXCm: objectCoordForEye,
@@ -1057,7 +1058,7 @@ export const EYE_VIEWING_LENS_PRESETS: readonly EyeViewingLensPreset[] = [
     objectDistanceCm: 20,
     eyeXCm: 25,
     glassesEnabled: false,
-    glassesFocalCm: 10.0,
+    glassesFocalCm: 4.0,
     description: 'f=10, u=20 → 实像在 20 cm；眼在 25 cm（像后 5 cm < 10 cm 近点），晶状体调节达极限，像落视网膜后，视觉模糊倒立（可戴凸透镜看清）',
   },
   {

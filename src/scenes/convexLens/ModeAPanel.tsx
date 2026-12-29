@@ -251,7 +251,7 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
           color: occluderMode === 1 ? '#ffe4e6' : '#94a3b8',
           opacity: occluderMode === 1 ? 1 : 0.62,
           cursor: occluderMode === 1 ? 'default' : 'not-allowed',
-          fontSize: 14,
+          fontSize: 15,
           fontWeight: 600,
           whiteSpace: 'nowrap',
           fontVariantNumeric: 'tabular-nums',
@@ -741,7 +741,9 @@ export function ModeAOccluderPill(props: {
     collimatedParallel,
     lensXCm,
   });
-  const isAtLensPlane = Math.abs(cardX) <= 0.1;
+  const isAtLensPlane = Math.abs(cardX) <= 0.05;
+  const normCardX = Math.abs(cardX) < 0.05 ? 0 : cardX;
+  const normOffsetY = Math.abs(occluderOffsetYCm) < 0.05 ? 0 : occluderOffsetYCm;
 
   return (
     <div
@@ -781,7 +783,7 @@ export function ModeAOccluderPill(props: {
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>
           {isAtLensPlane
             ? `透镜遮挡 ${blockedPct}%`
-            : `下沿高度 ${occluderOffsetYCm >= 0 ? '+' : ''}${occluderOffsetYCm.toFixed(1)} cm`}
+            : `下沿高度 ${normOffsetY >= 0 ? '+' : ''}${normOffsetY.toFixed(1)} cm`}
         </span>
         <input
           type="range"
@@ -794,7 +796,7 @@ export function ModeAOccluderPill(props: {
         />
       </label>
       <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 15, color: '#e9d5ff' }}>
-        <span style={{ fontVariantNumeric: 'tabular-nums' }}>位置 {cardX.toFixed(1)} cm</span>
+        <span style={{ fontVariantNumeric: 'tabular-nums' }}>位置 {normCardX.toFixed(1)} cm</span>
         <input
           type="range"
           min={minCardX}
@@ -847,7 +849,10 @@ export function ModeACandleProbePill(props: {
     onClose,
   } = props;
 
-  const fmtY = (val: number) => `${val >= 0 ? '+' : ''}${val.toFixed(1)} cm`;
+  const fmtY = (val: number) => {
+    const norm = Math.abs(val) < 0.05 ? 0 : val;
+    return `${norm >= 0 ? '+' : ''}${norm.toFixed(1)} cm`;
+  };
   const imgLabel =
     imageYCm === null || imageType === 'none'
       ? '平行出射（无像点）'
