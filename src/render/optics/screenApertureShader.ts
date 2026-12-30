@@ -28,6 +28,7 @@ import {
   CANDLE_FLAME_MAX_RADIUS_CM,
   DEFAULT_LENS_RADIUS_CM,
   DEFAULT_OCCLUDER_CARD_SIZE_CM,
+  F_LED_CHIP_HALF_SIDE_CM,
   F_LED_CHIPS,
   SCREEN_HALF_SIZE_CM,
   SOURCE_TEXTURE_MAX_LOD,
@@ -35,6 +36,7 @@ import {
   SOURCE_TEXTURE_WORLD_WIDTH_CM,
 } from '../../domain/optics/presets';
 import { buildOccluderGlslSnippet } from './occluderGlsl';
+import { buildSourceEmitterGlslSnippet } from './sourceEmitterGlsl';
 
 export type GpuOccluderMode = 0 | 1 | 2; // 0 = none, 1 = half-lens-top, 2 = one-shape
 
@@ -79,6 +81,7 @@ uniform float uTexWorldWidth;
 
 const float PI = 3.14159265359;
 ${buildOccluderGlslSnippet()}
+${buildSourceEmitterGlslSnippet()}
 
 // Strictly bounded [0, 1) monotone exposure response calibrated against the renderer's AgX display transform
 // (TS twin: apertureExposureResponse). Keeps ~50% half-lens dimming clearly visible BOTH at u = 2f (E = 1 -> 0.5)
@@ -92,74 +95,42 @@ float apertureExposureResponse(float e) {
 
 vec3 sampleSource(float yObj, float zObj, float tapSpacing) {
   if (uSourceKind == 2) {
-    // Analytic uniform disk backlight with tap-spacing-aware anti-aliased edge (zero concentric Moire rings)
-    float r2 = yObj * yObj + zObj * zObj;
-    float R = max(0.05, uSourceRadius);
+    // Analytic uniform disk backlight with tap-spacing-aware anti-aliased edge (shared pvlEvalUniformDisk)
     float softW = max(0.12, tapSpacing * 0.85);
-    float innerR = max(0.0, R - softW);
-    float edge = 1.0 - smoothstep(innerR * innerR, R * R, r2);
-    return vec3(0.96, 0.98, 1.0) * edge;
+    vec2 disk = pvlEvalUniformDisk(yObj, zObj, uSourceRadius, softW);
+    return vec3(0.96, 0.98, 1.0) * disk.x;
   }
   if (uSourceKind == 3) {
-    // Analytic miniature point-bulb tungsten filament (0.32 cm core) with flux-conserving defocus AA kernel
-    float r2 = yObj * yObj + zObj * zObj;
-    float baseR = 0.32;
-    float effR = max(baseR, tapSpacing * 1.15);
-    float innerR2 = (effR > baseR + 1e-3) ? 0.0 : 0.015;
-    float core = 1.0 - smoothstep(innerR2, effR * effR, r2);
-    float fluxScale = (baseR * baseR) / (effR * effR);
-    return vec3(1.0, 0.93, 0.72) * core * 2.2 * fluxScale;
+    // Analytic point-bulb matching 3D object & through-lens appearance (shared pvlEvalPointBulb)
+    vec3 bulb = pvlEvalPointBulb(yObj, zObj, tapSpacing);
+    vec3 coreRgb = vec3(1.0, 0.985, 0.92) * bulb.x * 2.4;
+    vec3 haloRgb = vec3(1.0, 0.82, 0.40) * (bulb.y * 0.52) + vec3(0.98, 0.75, 0.14) * (bulb.z * 0.20);
+    return coreRgb + haloRgb;
   }
   if (uSourceKind == 1) {
-    // Ultra-fast zero-transcendental analytic blackbody candle flame matching the 3D teardrop profile
-    // (early AABB reject + pure algebraic/sqrt profile -> 10x faster inside the 96-144 tap aperture loop)
+    // Analytic blackbody teardrop candle flame (shared pvlEvalCandleFlame)
     float flameH = ${CANDLE_FLAME_HEIGHT_CM.toFixed(2)};
     float maxR = ${CANDLE_FLAME_MAX_RADIUS_CM.toFixed(3)};
-    float localY = yObj - uCandleBottomY;
     float padY = max(0.06, tapSpacing * 0.85);
-    if (localY < -padY || localY > flameH + padY) return vec3(0.0);
     float softW = max(0.045, tapSpacing * 0.85);
-    if (abs(zObj) > maxR + softW + abs(uCandleSwayZ)) return vec3(0.0);
-
-    float t = clamp(localY / flameH, 0.0, 1.0);
-    float zRel = zObj - uCandleSwayZ * t * t;
-    float oneMinusT = 1.0 - t;
-    // Algebraic teardrop profile matching sin(PI * t^0.62) * (1 - 0.46*t) with zero sin/pow calls
-    float halfW = max(0.008, maxR * 2.72 * sqrt(t) * oneMinusT * (1.0 - 0.25 * t));
-    float effW = halfW + softW;
-    float az = abs(zRel);
-    if (az >= effW) return vec3(0.0);
-
-    float edgeZ = 1.0 - smoothstep(max(0.0, halfW - softW * 0.55), effW, az);
-    float edgeY = smoothstep(-padY, max(0.05, padY * 0.6), localY) * (1.0 - smoothstep(flameH - max(0.08, padY * 0.8), flameH + padY, localY));
-    float mask = edgeZ * edgeY;
+    float centerProfile;
+    float mask;
+    vec4 flame = pvlEvalCandleFlame(
+      yObj - uCandleBottomY,
+      zObj,
+      flameH,
+      maxR,
+      uCandleSwayZ,
+      tapSpacing,
+      padY,
+      softW,
+      centerProfile,
+      mask
+    );
     if (mask <= 0.0005) return vec3(0.0);
-
-    float u = clamp(az / max(0.01, halfW), 0.0, 1.0);
-    float centerProfile = sqrt(max(0.0, 1.0 - u * u));
-
-    // Zero-exp/pow blackbody combustion zones aligned with opticsVisualPolish.ts 3D candle flame:
-    float dBlue = (t - 0.065) * 9.5;
-    float blueZone = max(0.0, 1.0 - dBlue * dBlue);
-    blueZone = blueZone * blueZone * (0.45 + 0.55 * u);
-    float dVapor = (t - 0.19) * 6.0;
-    float innerVapor = max(0.0, 1.0 - dVapor * dVapor);
-    innerVapor = innerVapor * innerVapor * smoothstep(0.68, 0.08, u);
-    float hotCore = smoothstep(0.18, 0.46, t) * (1.0 - smoothstep(0.72, 0.98, t)) * sqrt(centerProfile);
-
-    vec3 outerAmber = vec3(1.0, 0.44, 0.05);
-    vec3 midGold = vec3(1.0, 0.82, 0.28);
-    vec3 whiteHot = vec3(1.0, 0.98, 0.86);
-    vec3 vaporCore = vec3(0.38, 0.16, 0.04);
-    vec3 cobaltBlue = vec3(0.20, 0.60, 1.0);
-
-    vec3 col = mix(outerAmber, midGold, smoothstep(0.10, 0.68, centerProfile) * (1.0 - 0.22 * t));
-    col = mix(col, whiteHot, clamp(hotCore * 0.95, 0.0, 1.0));
-    col = mix(col, vaporCore, clamp(innerVapor * 0.62, 0.0, 0.65));
-    col = mix(col, cobaltBlue, clamp(blueZone * 0.88, 0.0, 0.88));
-
+    float t = flame.w;
     float radiance = (0.72 + 0.95 * centerProfile) * (0.38 + 0.62 * (1.0 - smoothstep(0.76, 1.0, t)));
-    return col * radiance * mask;
+    return flame.rgb * radiance * mask;
   }
   // Map world (zObj, yObj) in [-W/2, +W/2] -> UV [0, 1]
   vec2 uv = vec2(zObj, yObj) / uTexWorldWidth + 0.5;
@@ -168,35 +139,8 @@ vec3 sampleSource(float yObj, float zObj, float tapSpacing) {
   }
   vec3 texCol = textureLod(uSourceTex, uv, uLod).rgb;
   if (uSourceKind == 0 && uLod < 1.2) {
-    // O(1) analytic 23-chip SMD F-LED matching the 3D F-LED physical stroke width (0.33 x 0.33 cm, halfSide = 0.165 cm) 1:1
-    float halfSide = 0.165;
     float aa = max(0.016, tapSpacing * 0.55);
-    float lim = halfSide + aa;
-    float chipHit = 0.0;
-    if (yObj >= 0.20 - lim && yObj <= 3.35 + lim && zObj >= -1.08 - lim && zObj <= 0.90 + lim) {
-      // 1. Vertical stem: 10 chips at z = 0.90, y = 0.20 + i * 0.35 (i = 0..9)
-      float dzStem = abs(zObj - 0.90);
-      if (dzStem < lim) {
-        float iy = clamp(floor((yObj - 0.20) / 0.35 + 0.5), 0.0, 9.0);
-        float dBox = max(dzStem, abs(yObj - (0.20 + iy * 0.35)));
-        chipHit = max(chipHit, 1.0 - smoothstep(halfSide - aa * 0.4, lim, dBox));
-      }
-      // 2. Top horizontal bar: 7 chips at y = 3.35, z = 0.58 - i * 0.28 (i = 0..5) and -1.08 (i = 6)
-      float dyTop = abs(yObj - 3.35);
-      if (dyTop < lim && zObj <= 0.58 + lim) {
-        float iz = clamp(floor((0.58 - zObj) / 0.28 + 0.5), 0.0, 6.0);
-        float chipZ = (iz > 5.5) ? -1.08 : (0.58 - iz * 0.28);
-        float dBox = max(dyTop, abs(zObj - chipZ));
-        chipHit = max(chipHit, 1.0 - smoothstep(halfSide - aa * 0.4, lim, dBox));
-      }
-      // 3. Middle horizontal bar: 6 chips at y = 1.95, z = 0.58 - i * 0.28 (i = 0..5)
-      float dyMid = abs(yObj - 1.95);
-      if (dyMid < lim && zObj >= -0.82 - lim && zObj <= 0.58 + lim) {
-        float iz = clamp(floor((0.58 - zObj) / 0.28 + 0.5), 0.0, 5.0);
-        float dBox = max(dyMid, abs(zObj - (0.58 - iz * 0.28)));
-        chipHit = max(chipHit, 1.0 - smoothstep(halfSide - aa * 0.4, lim, dBox));
-      }
-    }
+    float chipHit = pvlEvalFLedChipMask(yObj, zObj, aa);
     vec3 analyticLed = vec3(1.0, 0.01, 0.006) * chipHit;
     float lodBlend = smoothstep(0.55, 1.2, uLod);
     return mix(analyticLed, texCol, lodBlend);
@@ -397,11 +341,12 @@ void main() {
       : mix(screenBase, flameColor, flameMix) + hotCore;
     frostedLum = flameMix;
   } else if (uSourceKind == 3) {
-    // Point-bulb warm filament projection: crisp bright point at conjugate focus, circular spot elsewhere
+    // Point-bulb warm filament projection: preserves warm-white core -> golden halo gradient at focus, uniform disk when defocused
     float bulbVis = apertureExposureResponse(max(0.0, rawLum));
     float bulbMix = clamp(bulbVis, 0.0, 1.0);
-    vec3 bulbCol = vec3(1.0, 0.94, 0.74);
-    vec3 hotCore = vec3(0.22, 0.18, 0.08) * smoothstep(0.75, 2.2, rawLum);
+    vec3 bulbNorm = finalColor / max(0.0005, rawLum);
+    vec3 bulbCol = mix(vec3(1.0, 0.94, 0.74), bulbNorm * vec3(1.03, 1.0, 0.95), 0.86);
+    vec3 hotCore = vec3(0.20, 0.17, 0.10) * smoothstep(0.75, 2.2, rawLum);
     composed = mix(screenBase, bulbCol, bulbMix) + hotCore;
     frostedLum = bulbMix;
   } else {
@@ -504,8 +449,8 @@ export function buildLinearSourceTexture(
           const chip = F_LED_CHIPS[c]!;
           const dy = Math.abs(yCm - chip.y);
           const dz = Math.abs(zCm - chip.z);
-          // Flat square SMD LED die matching the 3D F-LED physical stroke width (0.33 x 0.33 cm, halfSide = 0.165 cm) 1:1
-          const halfSide = 0.165;
+          // Flat square SMD LED die matching the 3D F-LED physical stroke width from presets.ts 1:1
+          const halfSide = F_LED_CHIP_HALF_SIDE_CM;
           const dBox = Math.max(dy, dz);
           if (dBox < halfSide * 1.08) {
             const core = dBox <= halfSide * 0.90 ? 1.0 : Math.max(0, 1 - (dBox - halfSide * 0.90) / (halfSide * 0.18));

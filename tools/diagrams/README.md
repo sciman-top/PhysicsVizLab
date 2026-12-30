@@ -1,6 +1,6 @@
 # tools/diagrams — AI 配图精修线的锁定 Python 环境
 
-三层流程 = AI 生成底图（材质/氛围/布局）→ LaMa 清除 + rembg 抠图 → SVG 矢量导线/铭牌/标注。流程与踩坑详见 `.agents/skills/diagram-precision-retouch/`；来源登记与发布审计规范见 `docs/07` 的 AI 配图线节。
+三层流程 = AI 生成底图（材质/氛围/布局）→ LaMa 清除 + rembg 抠图 → SVG 矢量导线/铭牌/标注。流程与踩坑详见 `.agents/skills/diagram-precision-retouch/`；来源登记与发布审计规范见 `docs/07_开源复用与许可证.md` 的 AI 配图线节。
 
 ## 环境（uv，Python 3.11）
 
@@ -42,7 +42,12 @@ uv run --project tools/diagrams python tools/diagrams/publish-diagram.py --slug 
 每次 `publish-diagram.py` 写入 `_external/diagrams-audit/<slug>/`：
 
 1. **改动区域比对**（ImageMagick `compare`，`--baseline` 或上一发布版）：红区高亮本次改动像素，用于核对"外科手术式"修改没有附带伤害。
-2. **OCR 标签清单**（Tesseract chi_sim+eng, psm 11）：抽取成品图中的文本，用于抽查 AI 精修后的小字幻觉（`50Hz`→`20Hz`、标准号、品牌拼写）。2026-12-14 标定：白底黑字小铭牌召回 12/13；**描边大标题仅 2/11，不可依赖**——人工对照清单（技能 references/gb-household-wiring-checklist.md）不可省略。
+2. **OCR 标签清单**（Tesseract chi_sim+eng, psm 11）：抽取成品图中的文本，用于抽查 AI 精修后的小字幻觉（`50Hz`→`20Hz`、标准号、品牌拼写）。2026-12-14 标定：白底黑字小铭牌召回 12/13；**描边大标题仅 2/11，不可依赖**——人工逐项核对不可省略。
+
+## 关键操作纪律（防踩坑）
+- **矢量承载拓扑**：导线、节点、国标铭牌与数值一律由 SVG 矢量层承载，AI 底图仅提供材质与氛围，不得作尺寸或接线依据；
+- **外科手术式局部精修**：LaMa 擦除前先出 `--preview overlay.png` 核验掩膜边界，禁止整图重绘或扩伤保护区；
+- **结构零漂移**：凡含 `diagram.json` 的配图，导出定稿前须跑 `sync-diagram.py --validate --check` 与 `verify-retouch.py`，发布统一走 `publish-diagram.py` 自动刷新 `source.json` 哈希（受 `src/contracts/diagram-source.test.ts` 门禁校验）。
 
 中文 OCR 需要 `chi_sim.traineddata`：放在 `.tools/tessdata/`（gitignored）或 `$PVL_TESSDATA_DIR`。下载源 `tesseract-ocr/tessdata_fast`（Apache-2.0）：
 

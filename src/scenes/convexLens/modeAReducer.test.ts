@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BENCH_MAX_X_CM, BENCH_SAFE_MAX_X_CM } from '../../domain/optics/presets';
+import { BENCH_MAX_X_CM, BENCH_SAFE_MAX_X_CM, BENCH_SAFE_MIN_X_CM } from '../../domain/optics/presets';
 import { parseInitialModeConfig } from './modeASnapshots';
 import {
   createInitialModeAState,
@@ -250,5 +250,194 @@ describe('modeAReducer — pure optical bench state machine invariants', () => {
     expect(parsed.view).toBe('3d');
     expect(parsed.obj).toBe('cube');
     expect(parsed.screenRemoved).toBe(true);
+  });
+
+  it('MA-14 (H5): SNAP_SCREEN_TO_SHADOW aligns to baffle center (lens-relative) in mode 1 and world-space center in mode 2', () => {
+    // Mode 1 (movable baffle): lensOffsetYCm = 1.5, cardSize = 4.0, occluderOffsetYCm = -2.0 (center on lens axis)
+    // -> relOccY = -2.0 + 2.0 = 0 -> shadowCenterY = 1.5 + (-1) * 0 = 1.5
+    let s1 = makeDefaultState();
+    s1 = modeAReducer(s1, { type: 'DRAG_LENS_POSITION', nextLensX: 0, nextLensY: 1.5 });
+    s1 = modeAReducer(s1, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A' });
+    s1 = modeAReducer(s1, { type: 'SET_OCCLUDER_CARD_SIZE', sizeCm: 4.0 });
+    s1 = modeAReducer(s1, { type: 'SET_OCCLUDER_X', xCm: -20 });
+    s1 = modeAReducer(s1, { type: 'SET_OCCLUDER_OFFSET_Y', offsetYCm: -2.0 });
+    s1 = modeAReducer(s1, { type: 'SNAP_SCREEN_TO_SHADOW' });
+    expect(s1.screenDistanceCm).toBeCloseTo(20, 2);
+    expect(s1.screenOffsetYCm).toBeCloseTo(1.5, 2);
+
+    // When baffle bottom sits at 0 (center +2.0 above lens axis), inverted real silhouette centers at 1.5 - 2.0 = -0.5
+    s1 = modeAReducer(s1, { type: 'SET_OCCLUDER_OFFSET_Y', offsetYCm: 0 });
+    s1 = modeAReducer(s1, { type: 'SNAP_SCREEN_TO_SHADOW' });
+    expect(s1.screenOffsetYCm).toBeCloseTo(-0.5, 2);
+
+    // Mode 2 ("1"-shaped occluder): lensOffsetYCm = 1.0, occluderOffsetYCm = 0 (world-space) -> relOccY = -1.0, mOcc = -1 -> shadowCenterY = 1.0 + (-1)*(-1.0) = 2.0
+    let s2 = makeDefaultState();
+    s2 = modeAReducer(s2, { type: 'DRAG_LENS_POSITION', nextLensX: 0, nextLensY: 1.0 });
+    s2 = modeAReducer(s2, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    s2 = modeAReducer(s2, { type: 'SET_OCCLUDER_X', xCm: -20 });
+    s2 = modeAReducer(s2, { type: 'SNAP_SCREEN_TO_SHADOW' });
+    expect(s2.screenDistanceCm).toBeCloseTo(20, 2);
+    expect(s2.screenOffsetYCm).toBeCloseTo(2.0, 2);
+  });
+
+  it('MA-15 (H6): APPLY_DIRECTOR_PATCH exits reversibility split before applying remaining fields when collimatedParallel=true', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'ENTER_REVERSIBILITY_SPLIT' });
+    expect(s.reversibilitySplitView).toBe(true);
+
+    s = modeAReducer(s, {
+      type: 'APPLY_DIRECTOR_PATCH',
+      patch: {
+        collimatedParallel: true,
+        focalLengthCm: 15,
+        screenDistanceCm: 30,
+        occluderMode: 2,
+        occluderXCm: -12,
+      },
+    });
+    expect(s.reversibilitySplitView).toBe(false);
+    expect(s.collimatedParallel).toBe(true);
+    expect(s.focalLengthCm).toBe(15);
+    expect(s.screenDistanceCm).toBe(30);
+    expect(s.occluderMode).toBe(2);
+    expect(s.occluderXCm).toBe(-12);
+  });
+
+  it('MA-16 (M7): SNAP_SCREEN_TO_REAL_IMAGE clamps overrideU against safeLensX rather than stale state.lensXCm', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'REMOVE_SCREEN' });
+    s = modeAReducer(s, { type: 'DRAG_LENS_POSITION', nextLensX: 46, nextLensY: 0 });
+    expect(s.lensXCm).toBe(46);
+
+    // Restoring screen clamps lensXCm to 42; overrideU = 93 must clamp to 42 - (-48) = 90 so source stays >= BENCH_SAFE_MIN_X_CM
+    s = modeAReducer(s, { type: 'SNAP_SCREEN_TO_REAL_IMAGE', overrideU: 93 });
+    expect(s.screenRemoved).toBe(false);
+    expect(s.lensXCm).toBe(42);
+    expect(s.objectDistanceCm).toBeLessThanOrEqual(s.lensXCm - BENCH_SAFE_MIN_X_CM + 1e-6);
+    expect(s.lensXCm - s.objectDistanceCm).toBeGreaterThanOrEqual(BENCH_SAFE_MIN_X_CM - 1e-6);
+  });
+
+  it('MA-17 (2-M10): SNAP_SCREEN_TO_SHADOW sets focusLimitNoticeState when shadow conjugate exceeds screen reach', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A2' });
+    // A2 places half-card at x = -11 cm with f = 10 cm -> vOcc = 110 cm > 48 cm max screen reach
+    s = modeAReducer(s, { type: 'SNAP_SCREEN_TO_SHADOW' });
+    expect(s.screenDistanceCm).toBe(48);
+    expect(s.focusLimitNoticeState?.text).toContain('超出光屏最远行程');
+  });
+
+  it('MA-18: TOGGLE_SPATIAL_SILHOUETTE and spatialSilhouetteKind classify real, virtual and focal-plane occluders', () => {
+    let s = makeDefaultState();
+    expect(s.showSpatialSilhouette).toBe(false);
+    expect(selectModeADerived(s).canShowSpatialSilhouette).toBe(false);
+
+    // Enable 1-shape screen at x = -15 (u_occ = 15 > f = 10 -> real silhouette)
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -15 });
+    expect(selectModeADerived(s).spatialSilhouetteKind).toBe('real');
+    expect(selectModeADerived(s).canShowSpatialSilhouette).toBe(true);
+
+    // Toggle spatial silhouette on independently from showSpatialImage
+    s = modeAReducer(s, { type: 'TOGGLE_SPATIAL_SILHOUETTE' });
+    expect(s.showSpatialSilhouette).toBe(true);
+
+    // Move inside focal length (u_occ = 6 < f = 10 -> virtual silhouette)
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -6 });
+    expect(selectModeADerived(s).spatialSilhouetteKind).toBe('virtual');
+    expect(selectModeADerived(s).canShowSpatialSilhouette).toBe(true);
+
+    // Move exactly onto focal plane (u_occ = 10 = f -> no image, but toggle stays enabled to prevent button flicker)
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -10 });
+    expect(selectModeADerived(s).spatialSilhouetteKind).toBeNull();
+    expect(selectModeADerived(s).canShowSpatialSilhouette).toBe(true);
+
+    // Point-bulb + square baffle (occluderMode = 1): keeps point-bulb selectable for classic half-lens
+    // experiment, while consistently disabling shadow conjugate focus & aerial silhouette controls
+    let sp = makeDefaultState();
+    sp = modeAReducer(sp, { type: 'SWITCH_SOURCE', nextKey: 'point-bulb' });
+    sp = modeAReducer(sp, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A2' });
+    sp = modeAReducer(sp, { type: 'SET_OCCLUDER_X', xCm: -15 });
+    expect(sp.sourceKind).toBe('point-bulb');
+    expect(sp.occluderMode).toBe(1);
+    const derivedPtBaffle = selectModeADerived(sp);
+    expect(derivedPtBaffle.canShowSpatialSilhouette).toBe(false);
+    expect(derivedPtBaffle.canSnapShadow).toBe(false);
+    expect(derivedPtBaffle.canAutoFocusShadow).toBe(false);
+  });
+
+  it('MA-19: TOGGLE_AUTO_FOCUS_SHADOW tracks occluder conjugate v_occ, is mutually exclusive with autoFocusScreen, and disables when crossing F', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS' });
+    expect(s.autoFocusScreen).toBe(true);
+
+    // Enable 1-shape screen at -20 cm (f=10 -> v_occ = 20 cm)
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -20 });
+    expect(selectModeADerived(s).canAutoFocusShadow).toBe(true);
+
+    // Toggle shadow auto-focus on -> disables source auto-focus and snaps screen to 20 cm
+    s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS_SHADOW' });
+    expect(s.autoFocusShadow).toBe(true);
+    expect(s.autoFocusScreen).toBe(false);
+    expect(s.screenDistanceCm).toBeCloseTo(20, 1);
+
+    // Drag 1-shape screen to -15 cm -> screen auto-tracks to v_occ = 30 cm
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -15 });
+    expect(s.screenDistanceCm).toBeCloseTo(30, 1);
+    expect(selectModeADerived(s).effectiveScreenDistanceCm).toBeCloseTo(30, 1);
+
+    // Drag lens rightward by +5 cm (1-shape screen world X = -15 -> new local occX = -20 -> v_occ = 20 cm)
+    s = modeAReducer(s, { type: 'DRAG_LENS_POSITION', nextLensX: 5, nextLensY: 0 });
+    expect(s.autoFocusShadow).toBe(true);
+    expect(s.screenDistanceCm).toBeCloseTo(20, 1);
+
+    // Drag inside focal length (-8 cm) -> shadow auto-focus turns off cleanly
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -8 });
+    expect(s.autoFocusShadow).toBe(false);
+
+    // Five-ray level (5) smoothly falls back to three-ray level (2) when enabling 1-shape screen
+    let sRay = makeDefaultState();
+    sRay = modeAReducer(sRay, { type: 'SET_RAY_LEVEL', level: 5 });
+    expect(sRay.rayDisplayLevel).toBe(5);
+    sRay = modeAReducer(sRay, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    expect(sRay.rayDisplayLevel).toBe(2);
+  });
+
+  it('MA-20: ALIGN_ALL_CENTERS centers movable baffle on optical axis and uniform-disk defaults to rays hidden', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A' });
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_CARD_SIZE', sizeCm: 6.0 });
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_OFFSET_Y', offsetYCm: 1.2 });
+    s = modeAReducer(s, { type: 'ALIGN_ALL_CENTERS' });
+    // Baffle bottom sits at -cardSize/2 so its geometric center aligns strictly with y = 0
+    expect(s.occluderOffsetYCm).toBeCloseTo(-3.0, 2);
+
+    const diskState = modeAReducer(makeDefaultState(), { type: 'SWITCH_SOURCE', nextKey: 'uniform-disk' });
+    expect(diskState.rayDisplayLevel).toBe(0);
+    expect(diskState.showLightCone).toBe(true);
+  });
+
+  it('MA-21: candle/f-led + 1-shape screen supports toggling between autoFocusScreen and autoFocusShadow while uniform-disk disables autoFocusScreen', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -20 });
+    expect(selectModeADerived(s).canAutoFocusScreen).toBe(true);
+    expect(selectModeADerived(s).canAutoFocusShadow).toBe(true);
+
+    // Toggle source auto-focus on (snaps to candle v = 16.67 cm)
+    s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS' });
+    expect(s.autoFocusScreen).toBe(true);
+    expect(s.autoFocusShadow).toBe(false);
+    expect(s.screenDistanceCm).toBeCloseTo(16.67, 1);
+
+    // Switch to shadow auto-focus (snaps to 1-shape v_occ = 20 cm)
+    s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS_SHADOW' });
+    expect(s.autoFocusScreen).toBe(false);
+    expect(s.autoFocusShadow).toBe(true);
+    expect(s.screenDistanceCm).toBeCloseTo(20, 1);
+
+    // Switching to uniform-disk disables source auto-focus
+    const diskWithOne = modeAReducer(s, { type: 'SWITCH_SOURCE', nextKey: 'uniform-disk' });
+    expect(selectModeADerived(diskWithOne).canAutoFocusScreen).toBe(false);
   });
 });

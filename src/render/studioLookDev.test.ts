@@ -15,6 +15,8 @@ import {
 import {
   configureStudioKeyShadow,
   createLabMicroSurfaceMaps,
+  createLabStudioTabletop,
+  createPedagogicalVectorMaterial,
   createPreIntegratedSkinLut,
   createSoftShadowFloor,
   createThreePhysicalMaterial,
@@ -125,8 +127,24 @@ describe('studioLookDev material calibration (ADR-050 & ADR-053)', () => {
     }
     expect(a.enamelBump.repeat.x).toBe(2);
     expect(a.brushedRoughness.repeat.y).toBe(2);
+    expect((a.castIronBump.image.data as Uint8Array).length).toBe(64 * 64 * 4);
+    expect((a.turnedMetalRoughness.image.data as Uint8Array).length).toBe(64 * 64 * 4);
     a.dispose();
     b.dispose();
+  });
+
+  it('constructs grounded studio tabletop and PBR-blended pedagogical vector materials', () => {
+    const tabletop = createLabStudioTabletop({ width: 12, depth: 8, y: -1.5, style: 'phenolic-bench' });
+    expect(tabletop.mesh.receiveShadow).toBe(true);
+    expect(tabletop.mesh.position.y).toBeCloseTo(-1.5, 5);
+    expect(tabletop.mesh.renderOrder).toBe(-10);
+    tabletop.dispose();
+
+    const vecMat = createPedagogicalVectorMaterial({ color: 0xfacc15, emissiveIntensity: 0.36 });
+    expect(vecMat.clearcoat).toBeCloseTo(0.65, 4);
+    expect(vecMat.emissiveIntensity).toBeCloseTo(0.36, 4);
+    expect(vecMat.transparent).toBe(false);
+    vecMat.dispose();
   });
 
   it('builds an energy-conserving Pre-Integrated Skin SSS LUT with warm hemoglobin shadow-terminator wrap (ADR-075)', () => {

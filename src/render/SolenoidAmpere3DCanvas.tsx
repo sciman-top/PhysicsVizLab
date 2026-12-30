@@ -70,6 +70,7 @@ import {
   configureStudioKeyShadow,
   createLabBenchContactShadow,
   createLabMicroSurfaceMaps,
+  createLabStudioTabletop,
   createPreIntegratedSkinLut,
   createSoftShadowFloor,
   createStudioBackdropTexture,
@@ -79,9 +80,13 @@ import {
   tunePhysicalLabMaterials,
   upgradeStudioEnvironment,
   type ContactShadowHandle,
+  type LabStudioTabletopHandle,
   type StudioEnvHandle,
 } from './studioLookDev';
 import { createSafeFrameLoop } from './frameScheduler';
+import { createCameraMotionRig } from './cameraMotionRig';
+import { prefersReducedMotion } from '../runtime/reducedMotion';
+import { stepCriticallyDampedSpring } from '../domain/optics/spring';
 import solenoidAmpereGlbUrl from '../../assets/models/solenoid-ampere/solenoid-ampere.glb?url';
 
 export type SolenoidStageMode = 'winding' | 'single' | 'compare-winding' | 'compare-current';
@@ -316,6 +321,7 @@ interface RigVisuals {
   scene: Scene;
   root: Group;
   keyLight: DirectionalLight;
+  studioTabletop: LabStudioTabletopHandle;
   contactShadow: ContactShadowHandle;
   shadowFloor: ContactShadowHandle;
   bobbinGroup: Object3D;
@@ -353,7 +359,9 @@ interface RigVisuals {
   pulseMat: ShaderMaterial;
   // Smooth animated states
   handYawCur: number;
+  handYawVel: number;
   handRollCur: number;
+  handRollVel: number;
   ironSlideCur: number;
   compassInitialized: boolean;
   compassLeftAngleCur: number;
@@ -436,8 +444,14 @@ function buildRigFromTemplate(
   const root = new Group();
   scene.add(root);
 
-  // Subtle tabletop contact shadow halo + real-time soft shadow receiver (high tier)
+  // Subtle matte studio bench + contact shadow halo + real-time soft shadow receiver (high tier)
   const benchY = SOLENOID_SPEC.leadBottomY - 0.24;
+  const studioTabletop = createLabStudioTabletop({
+    width: 8.6,
+    depth: 5.6,
+    y: benchY - 0.006,
+    style: 'satin-slate',
+  });
   const contactShadow = createLabBenchContactShadow({
     width: 6.2,
     depth: 3.6,
@@ -448,10 +462,10 @@ function buildRigFromTemplate(
   const shadowFloor = createSoftShadowFloor({
     radius: 3.8,
     y: benchY + 0.004,
-    opacity: 0.32,
+    opacity: 0.24,
   });
   // Never let the invisible shadow receiver / tabletop halo write depth and clip lower magnetic field arcs!
-  for (const floorMesh of [contactShadow.mesh, shadowFloor.mesh]) {
+  for (const floorMesh of [studioTabletop.mesh, contactShadow.mesh, shadowFloor.mesh]) {
     floorMesh.renderOrder = -2;
     const mat = floorMesh.material;
     if (mat && !Array.isArray(mat)) {
@@ -459,7 +473,7 @@ function buildRigFromTemplate(
     }
   }
   shadowFloor.mesh.visible = true;
-  scene.add(contactShadow.mesh, shadowFloor.mesh);
+  scene.add(studioTabletop.mesh, contactShadow.mesh, shadowFloor.mesh);
 
   const cloned = templateRoot.clone(true);
 
@@ -636,6 +650,7 @@ function buildRigFromTemplate(
     scene,
     root,
     keyLight: key,
+    studioTabletop,
     contactShadow,
     shadowFloor,
     bobbinGroup,
@@ -672,7 +687,9 @@ function buildRigFromTemplate(
     pulseSizes,
     pulseMat,
     handYawCur: 0,
+    handYawVel: 0,
     handRollCur: 0,
+    handRollVel: 0,
     ironSlideCur: 1,
     compassInitialized: false,
     compassLeftAngleCur: 0,
@@ -985,14 +1002,14 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       envMapIntensity: 1.58,
     });
 
-    // Machined satin brass for lead binding posts
+    // Machined satin brass for lead binding posts (lathe-turned micro-grooves)
     const brassMat = new MeshPhysicalMaterial({
       color: new Color('#d4af37'),
       metalness: 0.92,
       roughness: 0.24,
-      roughnessMap: microMaps.brushedRoughness,
-      bumpMap: microMaps.brushedBump,
-      bumpScale: 0.0018,
+      roughnessMap: microMaps.turnedMetalRoughness,
+      bumpMap: microMaps.turnedMetalBump,
+      bumpScale: 0.0024,
       envMapIntensity: 1.38,
     });
 
@@ -1111,16 +1128,16 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
     ro.observe(container);
     window.addEventListener('resize', resize);
 
-    // Camera transition state
+    // Critically-damped camera transition state (shared CameraMotionRig)
     let lastCamCmdId = 0;
-    let camAnimActive = false;
-    let camAnimT = 0;
-    const camFromPos = new Vector3();
     const camToPos = new Vector3();
-    const camFromTarget = new Vector3();
-    const camToTarget = new Vector3();
+    const cameraRig = createCameraMotionRig(
+      [camera.position.x, camera.position.y, camera.position.z],
+      [controls.target.x, controls.target.y, controls.target.z],
+      camera.fov,
+    );
     const onControlStart = () => {
-      camAnimActive = false;
+      cameraRig.cancel();
     };
     controls.addEventListener('start', onControlStart);
 
@@ -1297,21 +1314,23 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       // 3D Real Right Hand + Full-length 3-arrow dorsal tracks
       const showHand = !cfg.isWindingDemo && curProps.showHand;
       rig.rightHandGroup.visible = showHand;
-      // Hide tabletop contact shadow & ShadowMaterial receiver while the hand is shown:
+      // Hide tabletop, contact shadow & ShadowMaterial receiver while the hand is shown:
       // both are transparent planes (rendered after opaque meshes in Three.js) at benchY,
       // which otherwise slice horizontally across the wrist and paint coil shadows onto it.
+      rig.studioTabletop.mesh.visible = !showHand;
       rig.contactShadow.mesh.visible = !showHand;
       rig.shadowFloor.mesh.visible = !showHand && activeTier === 'high';
       if (showHand) {
         const pose = computeRightHandPose(phys.northSignX, curProps.handGrip);
-        // Shortest-angle smooth interpolation for yaw & axial roll
-        const lerpAngle = (cur: number, target: number) => {
+        // Shortest-angle critically-damped spring for smooth natural wrist & palm turn
+        const stepAngleSpring = (cur: number, vel: number, target: number): [number, number] => {
           let diff = ((target - cur + Math.PI) % (Math.PI * 2)) - Math.PI;
           if (diff < -Math.PI) diff += Math.PI * 2;
-          return cur + diff * Math.min(1, dt * 8.5);
+          const next = stepCriticallyDampedSpring({ value: cur, velocity: vel }, cur + diff, 12.0, dt);
+          return [next.value, next.velocity];
         };
-        rig.handYawCur = lerpAngle(rig.handYawCur, pose.yawYRad);
-        rig.handRollCur = lerpAngle(rig.handRollCur, pose.axialRollRad);
+        [rig.handYawCur, rig.handYawVel] = stepAngleSpring(rig.handYawCur, rig.handYawVel, pose.yawYRad);
+        [rig.handRollCur, rig.handRollVel] = stepAngleSpring(rig.handRollCur, rig.handRollVel, pose.axialRollRad);
 
         // Apply axial roll around local X, then yaw around world Y
         const qRoll = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), rig.handRollCur);
@@ -1511,9 +1530,6 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       const cmd = cameraCommandRef.current;
       if (cmd && cmd.id !== lastCamCmdId) {
         lastCamCmdId = cmd.id;
-        camFromPos.copy(camera.position);
-        camFromTarget.copy(controls.target);
-        camToTarget.copy(DEFAULT_CAM_TARGET);
 
         const viewportsNow = buildViewports(curProps);
         const distScale = viewportsNow.length === 2 ? dualFitScale() : 1.0;
@@ -1528,16 +1544,25 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         } else if (cmd.type === 'top') {
           camToPos.set(0, 5.2 * distScale, 0.35);
         }
-        camAnimT = 0;
-        camAnimActive = true;
+        cameraRig.setGoal(
+          [camera.position.x, camera.position.y, camera.position.z],
+          [controls.target.x, controls.target.y, controls.target.z],
+          camera.fov,
+          [camToPos.x, camToPos.y, camToPos.z],
+          [DEFAULT_CAM_TARGET.x, DEFAULT_CAM_TARGET.y, DEFAULT_CAM_TARGET.z],
+          camera.fov,
+          prefersReducedMotion(),
+        );
+        if (!cameraRig.isActive()) {
+          camera.position.copy(camToPos);
+          controls.target.copy(DEFAULT_CAM_TARGET);
+        }
       }
 
-      if (camAnimActive) {
-        camAnimT = Math.min(1, camAnimT + dt * 2.4);
-        const ease = 1 - Math.pow(1 - camAnimT, 3);
-        camera.position.lerpVectors(camFromPos, camToPos, ease);
-        controls.target.lerpVectors(camFromTarget, camToTarget, ease);
-        if (camAnimT >= 1) camAnimActive = false;
+      if (cameraRig.isActive()) {
+        const nextCam = cameraRig.step(dt);
+        camera.position.set(nextCam.pos[0], nextCam.pos[1], nextCam.pos[2]);
+        controls.target.set(nextCam.target[0], nextCam.target[1], nextCam.target[2]);
       }
       controls.update();
 
@@ -1741,8 +1766,10 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       controls.removeEventListener('start', onControlStart);
       controls.dispose();
       if (rigs) {
+        rigs[0].studioTabletop.dispose();
         rigs[0].contactShadow.dispose();
         rigs[0].shadowFloor.dispose();
+        rigs[1].studioTabletop.dispose();
         rigs[1].contactShadow.dispose();
         rigs[1].shadowFloor.dispose();
         disposeObject(rigs[0].scene);

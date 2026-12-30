@@ -30,8 +30,7 @@ corepack pnpm validate:models       # 自动校验全部 scene.json 声明的 3D
 corepack pnpm optimize:models       # 对 3D GLB 执行 dedup + weld + quantize + WebP 压缩
 corepack pnpm build:lab-library     # 构建公制 Blender 通用实验室资产库 assets/library/lab_kit.blend
 corepack pnpm validate:lab-library  # 校验通用实验室资产库与 physicalMaterials.json 材质注册表
-corepack pnpm scaffold:scene        # 一键生成通过 v1.2 schema 校验的新课目录与物理骨架
-corepack pnpm nameplates:build      # 确定性生成 3D/2D 教具本体可见铭牌与 ORM 蚀刻贴图；默认只比对不覆盖，与已提交贴图不一致时写入 _external/nameplates-staging/ 并报错，确认采纳才加 --write（ADR-072）
+corepack pnpm nameplates:build      # 确定性生成 3D/2D 教具本体可见铭牌与 ORM 蚀刻贴图（默认只比对不覆盖，确认采纳才加 --write，ADR-072）
 corepack pnpm fonts:build           # 自动扫描画布与物理语料重建自托管字体子集
 corepack pnpm fonts:check           # 校验字体子集覆盖当前画布语料
 corepack pnpm verify:integrity      # 校验 references/ 只读原始资料 SHA256
@@ -42,7 +41,7 @@ corepack pnpm verify:attribution    # 断网 file:// 隐藏角标后的全课 10
 corepack pnpm test:e2e              # 运行 Playwright 浏览器与 file:// 离线合集端到端测试
 ```
 
-环境要求（双机维护：Git 只同步代码与锁文件，工具实体不随行，每台机器按下述对齐）：Node ≥ 22.18；Python 由各 `tools/*/pyproject.toml` 锁定（≥3.11，经 `uv sync --project <dir>` 就地解析）；Blender 优先走仓库 `.tools/blender/` 便携版（gitignored，解析顺序见 `tools/blender/resolve-blender.mjs`）。工具链版本锚点与换机重建步骤以 `docs/08`「机器本地工具链锚点」为唯一真源，两台不得各用各的；video 线需本机 `ffmpeg`；diagrams 线外部工具缺失时会**静默跳过**对应审计步骤，发布前须按 `tools/diagrams/README.md` 核对。
+环境要求（双机维护：Git 只同步代码与锁文件，工具实体不随行，每台机器按下述对齐）：Node ≥ 22.18；Python 由各 `tools/*/pyproject.toml` 锁定（≥3.11，经 `uv sync --project <dir>` 就地解析）；Blender 优先走仓库 `.tools/blender/` 便携版（gitignored，解析顺序见 `tools/blender/resolve-blender.mjs`）。工具链版本锚点以 `docs/08_AI协作与开发流程.md` 为唯一真源；video 线需本机 `ffmpeg`；diagrams 线外部工具缺失时会**静默跳过**对应审计步骤，发布前须按 `tools/diagrams/README.md` 核对。
 
 ## 目录结构
 
@@ -52,7 +51,7 @@ corepack pnpm test:e2e              # 运行 Playwright 浏览器与 file:// 离
 - `src/design/`：视觉 Token、跨引擎物理 PBR 材质真源（`physicalMaterials.json`）、署名真源（`attribution.json`）与自托管字体子集。
 - `src/scenes/`：各课交互编排组件与基于 `virtual:pvl-scenes` 的自动发现注册层。
 - `src/ui/`：通用壳组件（`StageFrame`、`LessonControlBar`、`useLessonShortcuts`、`LessonNotesModal`、`PhysMath`、`ErrorBoundary`）。
-- `src/contracts/`：Schema、资产哈希、脚手架、署名与文档/技能引用的契约测试。
+- `src/contracts/`：Schema、资产哈希、署名与文档/技能引用的契约测试。
 - `scenes/<topic>/<slug>/scene.json`：版本化场景合同（v1.2，新增课程唯一注册入口）。
 - `assets/models/<slug>/`：Blender 源、WebP+量化优化 GLB 与稳定节点合同。
 - `assets/library/`：公制 Blender 通用实验室母件与 Geometry Nodes 参数化 Rig 库。

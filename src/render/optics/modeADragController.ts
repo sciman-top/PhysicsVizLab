@@ -3,7 +3,9 @@ import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js
 import {
   BENCH_SAFE_MAX_X_CM,
   BENCH_SAFE_MIN_X_CM,
+  CANDLE_DEFAULT_WAX_HEIGHT_CM,
   CANDLE_FLAME_HEIGHT_CM,
+  F_LED_CENTER_Y_CM,
   MAX_OBJECT_DISTANCE_CM,
   MAX_SCREEN_DISTANCE_CM,
   MIN_OBJECT_DISTANCE_CM,
@@ -65,6 +67,7 @@ function computeClampedOccX(p: ConvexLensCanvasProps): number {
     screenRemoved: Boolean(p.screenRemoved),
     collimatedParallel: Boolean(p.collimatedParallel),
     lensXCm: p.lensXCm,
+    mirrorOpticalX: Boolean(p.mirrorOpticalX),
   });
 }
 
@@ -251,7 +254,7 @@ export function createModeADragController(options: ModeADragControllerOptions): 
       if (kind === 'source') {
         uSnapper.prime(p.objectDistanceCm, [p.focalLengthCm, 2 * p.focalLengthCm]);
         if (p.sourceKind === 'candle') {
-          const alignedBaseY = p.lensOffsetYCm - ((p.waxHeightCm ?? 5.0) + CANDLE_FLAME_HEIGHT_CM * 0.5);
+          const alignedBaseY = p.lensOffsetYCm - ((p.waxHeightCm ?? CANDLE_DEFAULT_WAX_HEIGHT_CM) + CANDLE_FLAME_HEIGHT_CM * 0.5);
           sourceYSnapper.prime(p.candleBaseYCm ?? alignedBaseY, [alignedBaseY]);
         } else if (p.sourceKind === 'point-bulb') {
           pointSourceYSnapper.prime(p.sourceOffsetYCm, [p.lensOffsetYCm]);
@@ -320,7 +323,7 @@ export function createModeADragController(options: ModeADragControllerOptions): 
         if (dragAxis === 'y' || dragAxis === 'xy') {
           if (p.sourceKind === 'candle') {
             const nextBaseY = Math.max(-7.3, Math.min(8.0, rawY));
-            const alignedBaseY = p.lensOffsetYCm - ((p.waxHeightCm ?? 5.0) + CANDLE_FLAME_HEIGHT_CM * 0.5);
+            const alignedBaseY = p.lensOffsetYCm - ((p.waxHeightCm ?? CANDLE_DEFAULT_WAX_HEIGHT_CM) + CANDLE_FLAME_HEIGHT_CM * 0.5);
             const snappedBaseY = sourceYSnapper.step(nextBaseY, [alignedBaseY]);
             const hitAligned = Math.abs(snappedBaseY - alignedBaseY) < 1e-4;
             p.onDragCandleBaseY?.(hitAligned ? Number(snappedBaseY.toFixed(3)) : Number(snappedBaseY.toFixed(1)));
@@ -328,7 +331,7 @@ export function createModeADragController(options: ModeADragControllerOptions): 
             const snappedY = pointSourceYSnapper.step(Math.max(-8.8, Math.min(20.0, rawY)), [p.lensOffsetYCm]);
             p.onDragSourceOffsetY?.(Number(snappedY.toFixed(1)));
           } else {
-            const alignOffset = p.fLedAlign === 'center-axis' ? -1.775 : 0;
+            const alignOffset = p.fLedAlign === 'center-axis' ? -F_LED_CENTER_Y_CM : 0;
             const minOffsetY =
               p.sourceKind === 'uniform-disk' ? -7.5 + (p.sourceDiameterCm ?? 12) * 0.5 : -6.0 - alignOffset;
             const snappedY = sourceYSnapper.step(Math.max(minOffsetY, Math.min(20.0, rawY)), [0]);

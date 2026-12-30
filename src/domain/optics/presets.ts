@@ -30,7 +30,7 @@ export const BENCH_FOCAL_STEP_CM = 0.5;
 export const DEFAULT_LENS_RADIUS_CM = 5.0;
 /** Classroom finite black half-card dimensions (cm), shared by CPU/GPU/3D occlusion predicates. */
 export const HALF_CARD_HEIGHT_CM = 10.2;
-export const HALF_CARD_HALF_WIDTH_CM = 5.4;
+export const HALF_CARD_HALF_WIDTH_CM = HALF_CARD_HEIGHT_CM * 0.5;
 /** Adjustable square occluder card size range (cm) for Mode A "挡板". */
 export const MIN_OCCLUDER_CARD_SIZE_CM = 2.0;
 export const MAX_OCCLUDER_CARD_SIZE_CM = 12.0;
@@ -81,6 +81,16 @@ export interface LedChipCoord {
  *   - Height spans [0.2, 3.4] cm (safely inside the 5.0 cm lens radius so the parallel ray hits glass).
  */
 export const F_LED_CHIP_RADIUS_CM = 0.14;
+/** Half side length of each square SMD F-LED chip (cm), matching GPU shader & 3D mesh. */
+export const F_LED_CHIP_HALF_SIDE_CM = 0.165;
+/** Vertical midpoint of the F-LED chip array (cm): (0.20 + 3.35) / 2. */
+export const F_LED_CENTER_Y_CM = 1.775;
+/** Vertical half-span of the F-LED chip array (cm): (3.35 - 0.20) / 2. */
+export const F_LED_HALF_SPAN_CM = 1.575;
+/** Unified 3-layer point-bulb visual radii (cm) shared by 3D object, screen shader, lens shader & CPU model. */
+export const POINT_BULB_CORE_RADIUS_CM = 0.26;
+export const POINT_BULB_HALO_RADIUS_CM = 0.54;
+export const POINT_BULB_AURA_RADIUS_CM = 0.86;
 export const F_LED_CHIPS: readonly LedChipCoord[] = [
   // Vertical stem (10 chips, z = +0.90, y = 0.20 .. 3.35 step 0.35)
   { y: 0.2, z: 0.9, radiusCm: F_LED_CHIP_RADIUS_CM },
@@ -248,7 +258,7 @@ export const OCCLUSION_PRESETS: Readonly<Record<OcclusionPresetId, OcclusionPres
   B1: {
     id: 'B1',
     label: 'B1 · 1字屏',
-    description: '宽幅均匀背光在 u=25 cm，“1”字屏在 -20 cm（2f），黑光屏在 +30 cm（可点击对焦黑影至 20 cm 清晰实像）',
+    description: '宽幅均匀背光在 u=25 cm，“1”字屏在 -20 cm（2f），黑光屏在 +30 cm（可点击对焦剪影至 20 cm 清晰实像）',
     focalLengthCm: 10,
     sourceKind: 'uniform-disk',
     collimatedParallel: false,

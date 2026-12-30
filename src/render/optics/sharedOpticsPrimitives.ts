@@ -46,7 +46,7 @@ import {
   Vector3,
 } from 'three';
 import { canvasFont } from '../../design/tokens';
-import { F_LED_CHIPS } from '../../domain/optics/presets';
+import { F_LED_CENTER_Y_CM, F_LED_CHIPS } from '../../domain/optics/presets';
 import {
   createLuminousRayMaterial,
   enhanceOpticalLensGlassMaterial,
@@ -126,7 +126,7 @@ export function createFLedLampAssembly(options?: {
     metalness: 0.1,
   });
 
-  const yOffset = centeredOnAxis ? -1.775 : 0;
+  const yOffset = centeredOnAxis ? -F_LED_CENTER_Y_CM : 0;
 
   const boxShape = createRoundedRectShape(4.4, 6.4, 0.55);
   const boxGeo = new ExtrudeGeometry(boxShape, {
@@ -232,7 +232,7 @@ export function createFLedImageArray(colorHex: number, opacity = 0.92): FLedImag
   const mtx = new Matrix4();
   for (let i = 0; i < F_LED_CHIPS.length; i++) {
     const c = F_LED_CHIPS[i]!;
-    mtx.makeTranslation(-c.z, c.y - 1.775, 0);
+    mtx.makeTranslation(-c.z, c.y - F_LED_CENTER_Y_CM, 0);
     inst.setMatrixAt(i, mtx);
   }
   inst.instanceMatrix.needsUpdate = true;
@@ -246,8 +246,6 @@ export function createFLedImageArray(colorHex: number, opacity = 0.92): FLedImag
 
 /** Radius (cm) of the dashed optical axis: thinner than the ray tubes (0.048–0.135). */
 const AXIS_STROKE_RADIUS_CM = 0.05;
-/** Radius (cm) of the F / 2F vertical stem dashes. */
-const STEM_STROKE_RADIUS_CM = 0.05;
 /** Default radius (cm) of dashed ray extensions and reference planes. */
 const DASHED_STROKE_RADIUS_CM = 0.06;
 /** A trailing dash shorter than this (cm) is dropped instead of ending the stroke with a stray dot. */
@@ -499,30 +497,42 @@ export function createRailClipBadgeTexture(text: string, bgHex: string, fgHex: s
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, logicalW, logicalH);
 
-    const r = 20;
+    const r = 18;
+    const topY = 18;
+    const botY = 83;
+    const leftX = 5;
+    const rightX = 175;
+    const midX = 90;
+    const arrowHalfW = 13;
+    const arrowTipY = 3;
+
     ctx.beginPath();
-    ctx.moveTo(5 + r, 5);
-    ctx.lineTo(175 - r, 5);
-    ctx.quadraticCurveTo(175, 5, 175, 5 + r);
-    ctx.lineTo(175, 83 - r);
-    ctx.quadraticCurveTo(175, 83, 175 - r, 83);
-    ctx.lineTo(5 + r, 83);
-    ctx.quadraticCurveTo(5, 83, 5, 83 - r);
-    ctx.lineTo(5, 5 + r);
-    ctx.quadraticCurveTo(5, 5, 5 + r, 5);
+    ctx.moveTo(leftX + r, topY);
+    ctx.lineTo(midX - arrowHalfW, topY);
+    ctx.lineTo(midX, arrowTipY);
+    ctx.lineTo(midX + arrowHalfW, topY);
+    ctx.lineTo(rightX - r, topY);
+    ctx.quadraticCurveTo(rightX, topY, rightX, topY + r);
+    ctx.lineTo(rightX, botY - r);
+    ctx.quadraticCurveTo(rightX, botY, rightX - r, botY);
+    ctx.lineTo(leftX + r, botY);
+    ctx.quadraticCurveTo(leftX, botY, leftX, botY - r);
+    ctx.lineTo(leftX, topY + r);
+    ctx.quadraticCurveTo(leftX, topY, leftX + r, topY);
     ctx.closePath();
 
     ctx.fillStyle = bgHex;
     ctx.fill();
     ctx.strokeStyle = fgHex;
     ctx.lineWidth = 5;
+    ctx.lineJoin = 'round';
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = canvasFont(50, 800);
+    ctx.font = canvasFont(46, 800);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 90, 46);
+    ctx.fillText(text, midX, (topY + botY) * 0.5 + 2);
   }
   return configureCrispTextTexture(new CanvasTexture(c), true);
 }
@@ -627,28 +637,6 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
   axisBeacon.add(coreDot);
 
   grp.userData.axisBeacon = axisBeacon;
-
-  // Strictly vertical dashed hairline in the z = 0 optical plane, drawn as thin cylinders (THREE.Line is
-  // locked to 1 px on Windows/ANGLE). The stroke owns its geometry and material, so callers' generic
-  // traverse-and-dispose releases them through the child meshes.
-  const stemGroup = new Group();
-  stemGroup.name = 'stemGroup';
-  const stemGeo = createUnitStrokeGeometry();
-  const stemMat = new MeshBasicMaterial({ color: style.ringHex, transparent: true, opacity: 0.82, toneMapped: false });
-  const addedStemDashes = appendDashedStroke(
-    stemGroup,
-    stemGeo,
-    stemMat,
-    [new Vector3(0, 0, 0), new Vector3(0, options.stemBottomY, 0)],
-    { dashSize: 0.48, gapSize: 0.48, radius: STEM_STROKE_RADIUS_CM },
-    new Vector3(),
-  );
-  if (addedStemDashes === 0) {
-    stemGeo.dispose();
-    stemMat.dispose();
-  } else {
-    grp.add(stemGroup);
-  }
 
   const badgeMat = new MeshBasicMaterial({
     map: createRailClipBadgeTexture(style.label, style.bgHex, style.fgHex),
@@ -769,20 +757,21 @@ export function createOpticalGlassMaterial(options?: { transparentLite?: boolean
   }
   const mat = new MeshPhysicalMaterial({
     color: new Color(0xe0f2fe),
-    transmission: 0.88,
-    opacity: 1,
-    // Keep transparent=false on physical transmissive glass (Khronos / Three.js best practice):
-    // transmission > 0 already routes to the dedicated transmissive render pass with proper depth writing
-    // and avoids alpha-sorting clashes against nearby rays, light cones, and spatial images.
-    transparent: false,
+    // Use alpha-blended coated optical glass (transmission = 0) instead of Three.js's opaque
+    // transmission pass, which skips all transparent meshes (volumetric candle flame, light cones,
+    // and spatial silhouettes) behind the lens.
+    transmission: 0,
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
     ior: 1.517,
     thickness: 2.2,
-    roughness: 0.035,
+    roughness: 0.04,
     metalness: 0,
     reflectivity: 0.96,
     clearcoat: 1.0,
     clearcoatRoughness: 0.025,
-    sheen: 0.32,
+    sheen: 0.34,
     sheenColor: new Color(0x93c5fd),
     sheenRoughness: 0.20,
     attenuationColor: new Color(0xbae6fd),
@@ -874,6 +863,15 @@ export function createOpticalAxisLine(xMin: number, xMax: number): Line {
   return line;
 }
 
+/**
+ * Back-row classroom legibility floor for 3D optical-bench sprite labels (hard-clamped inside `createOpticsLabelSprite`
+ * so no caller can accidentally regress into tiny unreadable annotations).
+ */
+export const OPTICS_LABEL_MIN_FONT_PX = 54;
+export const OPTICS_LABEL_DEFAULT_FONT_PX = 58;
+export const OPTICS_LABEL_MIN_SCALE_H = 1.85;
+export const OPTICS_LABEL_DEFAULT_SCALE_H = 2.05;
+
 export function createOpticsLabelSprite(
   text: string,
   options?: {
@@ -881,25 +879,28 @@ export function createOpticsLabelSprite(
     textHex?: string;
     scale?: [number, number];
     fontSizePx?: number;
+    dashedBorder?: boolean;
   },
 ): Sprite {
   const dpr = 1.5;
   const baseH = 128;
   const borderHex = options?.borderHex ?? 'rgba(125, 211, 252, 0.88)';
   const textHex = options?.textHex ?? '#f8fafc';
-  const baseScale = options?.scale ?? [5.4, 1.35];
-  const fontSizePx = options?.fontSizePx ?? 50;
+  const dashedBorder = options?.dashedBorder === true;
+  const requestedH = options?.scale ? options.scale[1] : OPTICS_LABEL_DEFAULT_SCALE_H;
+  const scaleH = Math.max(OPTICS_LABEL_MIN_SCALE_H, requestedH);
+  const fontSizePx = Math.max(OPTICS_LABEL_MIN_FONT_PX, options?.fontSizePx ?? OPTICS_LABEL_DEFAULT_FONT_PX);
   const fontSpec = canvasFont(fontSizePx, 700);
 
   const canvas = document.createElement('canvas');
   canvas.height = baseH * dpr;
   const measureCtx = canvas.getContext('2d');
-  let measuredW = 420;
+  let measuredW = text.length * fontSizePx;
   if (measureCtx) {
     measureCtx.font = fontSpec;
     measuredW = measureCtx.measureText(text).width;
   }
-  const W = Math.max(512, Math.ceil(measuredW + 96));
+  const W = Math.max(240, Math.ceil(measuredW + 88));
   const H = baseH;
   canvas.width = W * dpr;
   canvas.height = H * dpr;
@@ -919,11 +920,17 @@ export function createOpticsLabelSprite(
     ctx.lineTo(12, 14 + r);
     ctx.quadraticCurveTo(12, 14, 12 + r, 14);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(10, 14, 22, 0.94)';
+    ctx.fillStyle = dashedBorder ? 'rgba(10, 14, 22, 0.84)' : 'rgba(10, 14, 22, 0.94)';
     ctx.fill();
     ctx.strokeStyle = borderHex;
     ctx.lineWidth = 6;
+    if (dashedBorder) {
+      ctx.setLineDash([16, 10]);
+    }
     ctx.stroke();
+    if (dashedBorder) {
+      ctx.setLineDash([]);
+    }
 
     ctx.fillStyle = textHex;
     ctx.font = fontSpec;
@@ -936,7 +943,7 @@ export function createOpticsLabelSprite(
   const sprite = new Sprite(
     new SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }),
   );
-  sprite.scale.set(baseScale[0] * (W / 512), baseScale[1], 1);
+  sprite.scale.set(scaleH * (W / H), scaleH, 1);
   sprite.renderOrder = 40;
   return sprite;
 }

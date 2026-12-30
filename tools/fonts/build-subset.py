@@ -79,7 +79,7 @@ NOTO_WEIGHTS = (400, 600, 700, 800)
 # Files whose text is painted by a canvas — that is what needs a bundled glyph.
 #
 # Discovered via globs so every new lesson under `src/render/` or `src/domain/`
-# (e.g. `ConvexLensCanvas.tsx`, `solvers/optics2d.ts`) automatically enters the
+# (e.g. `ConvexLensCanvas.tsx`, `optics/optics2d.ts`) automatically enters the
 # corpus without maintaining a fragile hand-edited file list.
 #
 # The rest of `src/` is DOM, and the browser's own fallback chain renders it

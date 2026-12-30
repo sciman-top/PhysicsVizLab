@@ -121,4 +121,44 @@ describe('locus2d pure geometric optics solver', () => {
     expect(() => sampleShape2DLocusPolylines('circle', Number.NaN, 10)).toThrow(RangeError);
     expect(() => sampleShape2DLocusPolylines('circle', 0, 10)).toThrow(RangeError);
   });
+
+  it('[M4] clips near-focal real and virtual ray segment endpoints to viewport [xMinCm, xMaxCm] while preserving exact imagePoint', () => {
+    const xMin = -60;
+    const xMax = 60;
+    // Near-focal real side: x0 = -10.002, f = 10 -> v = 50010 cm >> xMax
+    const realNear = computeLocus2DRays({ x: -10.002, y: 2 }, 10, xMin, xMax);
+    expect(realNear.imageType).toBe('real');
+    expect(realNear.imagePoint!.x).toBeGreaterThan(10000);
+    expect(realNear.parallelRefracted.end.x).toBe(xMax);
+    expect(realNear.parallelRefracted.end.y).toBeCloseTo(2 + (-2 / 10) * xMax, 6);
+    expect(realNear.centerRefracted.end.x).toBe(xMax);
+    expect(realNear.centerRefracted.end.y).toBeCloseTo((2 / -10.002) * xMax, 6);
+
+    // Near-focal virtual side: x0 = -9.998, f = 10 -> v = -49990 cm << xMin
+    const virtNear = computeLocus2DRays({ x: -9.998, y: 2 }, 10, xMin, xMax);
+    expect(virtNear.imageType).toBe('virtual');
+    expect(virtNear.imagePoint!.x).toBeLessThan(-10000);
+    expect(virtNear.parallelExtension!.end.x).toBe(xMin);
+    expect(virtNear.parallelExtension!.end.y).toBeCloseTo(2 + (-2 / 10) * xMin, 6);
+    expect(virtNear.centerExtension!.end.x).toBe(xMin);
+    expect(virtNear.centerExtension!.end.y).toBeCloseTo((2 / -9.998) * xMin, 6);
+  });
+
+  it('[M5] deduplicates polygon corner vertices on default 360-sample square and guards non-finite optional params', () => {
+    const sqPolys = sampleShape2DLocusPolylines('square', 20, 10, 1, 360, 200);
+    expect(sqPolys.length).toBe(4);
+    for (const poly of sqPolys) {
+      for (let i = 1; i < poly.points.length; i++) {
+        const a = poly.points[i - 1]!;
+        const b = poly.points[i]!;
+        expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeGreaterThan(1e-7);
+      }
+    }
+
+    // Non-finite maxT returns empty; non-finite totalSamples/maxCoordCm fall back safely
+    expect(sampleShape2DLocusPolylines('square', 20, 10, Number.NaN)).toEqual([]);
+    expect(sampleShape2DLocusPolylines('square', 20, 10, Number.POSITIVE_INFINITY)).toEqual([]);
+    const safeFallback = sampleShape2DLocusPolylines('square', 20, 10, 1, Number.NaN, Number.NaN);
+    expect(safeFallback.length).toBe(4);
+  });
 });

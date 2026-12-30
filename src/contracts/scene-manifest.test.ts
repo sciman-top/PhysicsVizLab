@@ -128,4 +128,49 @@ describe('scene manifests and cross-layer contracts', () => {
     expect(nailMats.map((m) => m?.name)).toEqual(['RightHand_Nail_Mat']);
     expect(nailMats[0]?.extensions).toHaveProperty('KHR_materials_clearcoat');
   });
+
+  it('isolates baked static AO (TEXCOORD_1) from moving/unbaked parts in dc-motor & rheostat GLBs', () => {
+    const inspectGlb = (relPath: string) => {
+      const buf = readFileSync(join(ROOT, relPath));
+      expect(buf.readUInt32LE(0)).toBe(0x46546c67);
+      const jsonLen = buf.readUInt32LE(12);
+      expect(buf.readUInt32LE(16)).toBe(0x4e4f534a);
+      return JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf-8')) as {
+        meshes?: Array<{
+          name?: string;
+          primitives?: Array<{ material?: number; attributes?: Record<string, number> }>;
+        }>;
+        materials?: Array<{
+          name?: string;
+          occlusionTexture?: { index: number; texCoord?: number };
+        }>;
+      };
+    };
+
+    const checkMesh = (
+      gltf: ReturnType<typeof inspectGlb>,
+      meshName: string,
+      expectBakedAoOnTc1: boolean,
+    ) => {
+      const mesh = gltf.meshes?.find((m) => m.name === meshName);
+      expect(mesh, `missing mesh ${meshName}`).toBeDefined();
+      for (const prim of mesh?.primitives ?? []) {
+        const mat = prim.material !== undefined ? gltf.materials?.[prim.material] : undefined;
+        if (expectBakedAoOnTc1) {
+          expect(mat?.occlusionTexture?.texCoord, `${meshName} should bind AO on TEXCOORD_1`).toBe(1);
+          expect(prim.attributes, `${meshName} should have TEXCOORD_1`).toHaveProperty('TEXCOORD_1');
+        } else {
+          expect(mat?.occlusionTexture, `${meshName} must not sample static AO atlas`).toBeUndefined();
+        }
+      }
+    };
+
+    const motor = inspectGlb('assets/models/dc-motor/dc-motor.glb');
+    checkMesh(motor, 'Magnet_Left', true);
+    checkMesh(motor, 'Commutator_Insulator', false);
+
+    const rheostat = inspectGlb('assets/models/rheostat/rheostat.glb');
+    checkMesh(rheostat, 'Bracket_Collar_Left', true);
+    checkMesh(rheostat, 'Slider_Rod_Collar', false);
+  });
 });

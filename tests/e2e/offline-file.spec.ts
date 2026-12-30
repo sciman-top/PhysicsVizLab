@@ -443,7 +443,7 @@ test('standalone offline convex-lens runs from file:// with zero external reques
     await bar.getByRole('button', { name: 'F灯', exact: true }).click();
     await expect(bar.getByRole('button', { name: 'F灯', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-    // Verify movable occlusion card preset activates cleanly and 1字屏 enables BOTH 对焦实像 and 对焦黑影;
+    // Verify movable occlusion card preset activates cleanly and 1字屏 enables BOTH 对焦实像 and 对焦剪影;
     // 无遮挡 is removed and 挡板 / 1字屏 / 右侧软阴影 act as a mutually exclusive toggle group.
     await modeNav.getByRole('button', { name: /遮挡/ }).click();
     await expect(modeNav.getByRole('button', { name: '无遮挡' })).toHaveCount(0);
@@ -452,9 +452,9 @@ test('standalone offline convex-lens runs from file:// with zero external reques
     await modeNav.getByRole('button', { name: /挡板/ }).click();
     await modeNav.getByRole('button', { name: '1字屏', exact: true }).click();
     await expect(bar.getByRole('button', { name: '对焦实像' })).toBeEnabled();
-    await expect(modeNav.getByRole('button', { name: '对焦黑影' })).toBeEnabled();
+    await expect(modeNav.getByRole('button', { name: '对焦剪影' })).toBeEnabled();
     await bar.getByRole('button', { name: '对焦实像' }).click();
-    await modeNav.getByRole('button', { name: '对焦黑影' }).click();
+    await modeNav.getByRole('button', { name: '对焦剪影' }).click();
     await modeNav.getByRole('button', { name: /1字屏/ }).click();
     await modeNav.getByRole('button', { name: '1字屏', exact: true }).click();
     await expect(modeNav.getByRole('button', { name: /遮挡/ })).toBeVisible();

@@ -6,7 +6,7 @@
  *      Chinese workbench controls (`getByLabel('教学时间').fill(...)`), coupling
  *      the entire media pipeline to UI labels, React's input value-tracker, and
  *      HTML `<input type="range" step="...">` quantization.
- *   2. `docs/10` requires every scene to support serializable state export /
+ *   2. `docs/02` requires every scene to support serializable state export /
  *      import (`getState` / `applyState`) so a teaching state can be saved,
  *      shared and restored identically.
  *   3. Readiness signalling (`getReadyStatus`) generalizes Remotion's
@@ -33,6 +33,11 @@ export type SceneDirectorController = {
   getReadyStatus: () => SceneReadyStatus;
   togglePlay?: () => void;
   stepClock?: (deltaSeconds: number) => void;
+  setCameraPose?: (
+    pos: [number, number, number],
+    target: [number, number, number],
+    smooth?: boolean,
+  ) => void;
 };
 
 export type SceneSnapshot = {
@@ -54,6 +59,12 @@ export type SceneDirectorHost = {
   getReadyStatus: (sceneId: string) => SceneReadyStatus;
   togglePlay: (sceneId: string) => boolean;
   stepClock: (sceneId: string, deltaSeconds: number) => boolean;
+  setCameraPose: (
+    sceneId: string,
+    pos: [number, number, number],
+    target: [number, number, number],
+    smooth?: boolean,
+  ) => boolean;
   exportSnapshot: (sceneId: string) => string;
   importSnapshot: (sceneId: string, rawJson: string) => SceneDirectorState;
 };
@@ -126,6 +137,12 @@ export function createSceneDirectorHost(): SceneDirectorHost {
       const controller = controllers.get(sceneId);
       if (!controller?.stepClock) return false;
       controller.stepClock(deltaSeconds);
+      return true;
+    },
+    setCameraPose(sceneId, pos, target, smooth = false) {
+      const controller = controllers.get(sceneId);
+      if (!controller?.setCameraPose) return false;
+      controller.setCameraPose(pos, target, smooth);
       return true;
     },
     exportSnapshot(sceneId) {

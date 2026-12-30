@@ -1,8 +1,8 @@
-import { computeLensPlaneOpenFraction } from '../../domain/optics/apertureIntegration';
-import { clampOccluderXCm } from '../../domain/optics/occlusionModel';
+import type { MutableRefObject } from 'react';
 import {
-  BENCH_SAFE_MIN_X_CM,
-  DEFAULT_LENS_RADIUS_CM,
+  BENCH_FOCAL_MAX_CM,
+  BENCH_FOCAL_MIN_CM,
+  BENCH_FOCAL_STEP_CM,
   MAX_OCCLUDER_CARD_SIZE_CM,
   MIN_OCCLUDER_CARD_SIZE_CM,
   OCCLUDER_CARD_SIZE_STEP_CM,
@@ -10,8 +10,15 @@ import {
   type ScreenMaterialKind,
   type SourceKind,
 } from '../../domain/optics/presets';
+import type { BenchRulerMode } from '../../render/optics/opticalBenchBuilder';
 import type { GpuOccluderMode } from '../../render/optics/screenApertureShader';
-import { BAR_DIVIDER_STYLE, DROPDOWN_PANEL_STYLE, DROPUP_PANEL_STYLE, SOURCE_LABELS } from './constants';
+import {
+  BAR_DIVIDER_STYLE,
+  DROPDOWN_PANEL_STYLE,
+  DROPUP_PANEL_STYLE,
+  SOURCE_LABELS,
+  TYPICAL_FOCAL_LENGTHS_CM,
+} from './constants';
 
 export type ModeAMenuId = 'screen' | 'occluder' | 'special-source' | 'source-more' | null;
 
@@ -23,7 +30,12 @@ export interface ModeATopLowFreqGroupProps {
   activeOccPreset: OcclusionPresetId | null;
   occluderMode: GpuOccluderMode;
   occluderCardSizeCm: number;
+  showSpatialSilhouette: boolean;
+  canShowSpatialSilhouette: boolean;
+  spatialSilhouetteKind: 'real' | 'virtual' | null;
   canSnapShadow: boolean;
+  canAutoFocusShadow: boolean;
+  activeAutoFocusShadow: boolean;
   openMenu: ModeAMenuId;
   onToggleMenu: (menu: Exclude<ModeAMenuId, null>) => void;
   onCloseMenu: () => void;
@@ -32,7 +44,9 @@ export interface ModeATopLowFreqGroupProps {
   onToggleReversibilitySplit: () => void;
   onToggleOcclusionPreset: (id: OcclusionPresetId) => void;
   onChangeOccluderCardSize: (sizeCm: number) => void;
+  onToggleSpatialSilhouette: () => void;
   onSnapShadow: () => void;
+  onToggleAutoFocusShadow: () => void;
 }
 
 const OCC_LABELS: Record<OcclusionPresetId, string> = {
@@ -59,7 +73,7 @@ const SCREEN_SHORT_TRIGGER: Record<ScreenMaterialKind, string> = {
 
 /**
  * Mode A top-bar low-frequency dropdown cluster:
- *   物屏互换 | 遮挡 ▾ | 对焦黑影 | 特殊光源 ▾ (均匀背光屏 / 平行光源)
+ *   物屏互换 | 遮挡 ▾ | 挡板滑条 | 空中剪影 | 对焦剪影 | 自动对焦 | 特殊光源 ▾ (均匀背光屏 / 平行光源)
  */
 export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
   const {
@@ -70,7 +84,12 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
     activeOccPreset,
     occluderMode,
     occluderCardSizeCm,
+    showSpatialSilhouette,
+    canShowSpatialSilhouette,
+    spatialSilhouetteKind,
     canSnapShadow,
+    canAutoFocusShadow,
+    activeAutoFocusShadow,
     openMenu,
     onToggleMenu,
     onCloseMenu,
@@ -79,7 +98,9 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
     onToggleReversibilitySplit,
     onToggleOcclusionPreset,
     onChangeOccluderCardSize,
+    onToggleSpatialSilhouette,
     onSnapShadow,
+    onToggleAutoFocusShadow,
   } = props;
 
   const occActiveKey: OcclusionPresetId | null =
@@ -149,7 +170,7 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
       </button>
 
       {/* 遮挡下拉（挡板 / 1字屏两项互斥开关为一组，再次点击即关闭） */}
-      <div style={{ position: 'relative' }}>
+      <div data-menu-id="occluder" style={{ position: 'relative' }}>
         <button
           type="button"
           aria-expanded={openMenu === 'occluder'}
@@ -276,15 +297,72 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
         />
       </label>
 
-      {/* 对焦黑影紧邻遮挡右侧（1字屏 / 平行光专属） */}
+      {/* 空中剪影开关（紧邻对焦剪影左侧，独立控制挡板/1字屏的剪影实像与剪影虚像） */}
+      <button
+        type="button"
+        aria-pressed={showSpatialSilhouette && canShowSpatialSilhouette}
+        disabled={!canShowSpatialSilhouette}
+        onClick={() => {
+          if (!canShowSpatialSilhouette) return;
+          onToggleSpatialSilhouette();
+        }}
+        title={
+          !canShowSpatialSilhouette
+            ? '启用左侧挡板或1字屏后可显示空中剪影实像/虚像'
+            : spatialSilhouetteKind === 'real'
+              ? '显示/隐藏遮挡物经凸透镜在空中所成的倒立剪影实像'
+              : spatialSilhouetteKind === 'virtual'
+                ? '显示/隐藏遮挡物经凸透镜所成的正立放大剪影虚像（撤去光屏从右侧透过透镜可见）'
+                : '当前遮挡物位于焦点附近或像距超界，移动遮挡物离开焦点即可显示空中剪影'
+        }
+        style={{
+          minHeight: 38,
+          padding: '0 8px',
+          borderRadius: 8,
+          border:
+            showSpatialSilhouette && canShowSpatialSilhouette
+              ? '1px solid #38bdf8'
+              : canShowSpatialSilhouette
+                ? '1px solid rgba(56,189,248,0.48)'
+                : '1px dashed rgba(148,163,184,0.42)',
+          background:
+            showSpatialSilhouette && canShowSpatialSilhouette
+              ? 'rgba(56,189,248,0.24)'
+              : canShowSpatialSilhouette
+                ? 'rgba(15,23,42,0.78)'
+                : 'rgba(15,23,42,0.55)',
+          color:
+            showSpatialSilhouette && canShowSpatialSilhouette
+              ? '#e0f2fe'
+              : canShowSpatialSilhouette
+                ? '#bae6fd'
+                : '#cbd5e1',
+          cursor: canShowSpatialSilhouette ? 'pointer' : 'not-allowed',
+          opacity: canShowSpatialSilhouette ? 1 : 0.72,
+          fontSize: 15,
+          fontWeight: showSpatialSilhouette && canShowSpatialSilhouette ? 700 : 600,
+          whiteSpace: 'nowrap',
+          touchAction: 'manipulation',
+        }}
+      >
+        空中剪影
+      </button>
+
+      {/* 对焦剪影紧邻空中剪影右侧 */}
       <button
         type="button"
         disabled={!canSnapShadow}
         onClick={onSnapShadow}
-        title={canSnapShadow ? '将光屏对焦至“1”字屏清晰黑影面（可与底栏“对焦实像”对比）' : '启用左侧“1”字遮挡或平行光后可用'}
+        title={
+          canSnapShadow
+            ? occluderMode === 1
+              ? '将光屏对焦至遮挡板清晰剪影实像面（可与底栏“对焦实像”对比）'
+              : '将光屏对焦至“1”字屏清晰剪影实像面（可与底栏“对焦实像”对比）'
+            : '启用左侧遮挡（x < -f）或平行光后可用'
+        }
         style={{
           minHeight: 38,
-          padding: '0 8px',
+          padding: '0 7px',
           borderRadius: 8,
           border: canSnapShadow ? '1px solid rgba(244,63,94,0.55)' : '1px dashed rgba(148,163,184,0.42)',
           background: canSnapShadow ? 'rgba(244,63,94,0.18)' : 'rgba(15,23,42,0.55)',
@@ -297,11 +375,53 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
           touchAction: 'manipulation',
         }}
       >
-        对焦黑影
+        对焦剪影
+      </button>
+
+      {/* 剪影自动对焦紧邻对焦剪影右侧（与底栏光源自动对焦互斥） */}
+      <button
+        type="button"
+        aria-pressed={activeAutoFocusShadow}
+        disabled={!canAutoFocusShadow}
+        onClick={() => {
+          if (!canAutoFocusShadow) return;
+          onToggleAutoFocusShadow();
+        }}
+        title={
+          canAutoFocusShadow
+            ? activeAutoFocusShadow
+              ? '关闭剪影自动对焦（手动拖动光屏也会自动关闭）'
+              : '开启后拖动挡板/1字屏或调整焦距时，光屏自动追踪清晰剪影实像面'
+            : '装上光屏且左侧挡板/1字屏成可触达剪影实像（x < -f 且像距在行程内）时可用'
+        }
+        style={{
+          minHeight: 38,
+          padding: '0 7px',
+          borderRadius: 8,
+          border: activeAutoFocusShadow
+            ? '1px solid #f43f5e'
+            : canAutoFocusShadow
+              ? '1px solid rgba(244,63,94,0.48)'
+              : '1px dashed rgba(148,163,184,0.42)',
+          background: activeAutoFocusShadow
+            ? 'rgba(244,63,94,0.28)'
+            : canAutoFocusShadow
+              ? 'rgba(30,41,59,0.78)'
+              : 'rgba(15,23,42,0.55)',
+          color: activeAutoFocusShadow ? '#fff1f2' : canAutoFocusShadow ? '#ffe4e6' : '#cbd5e1',
+          cursor: canAutoFocusShadow ? 'pointer' : 'not-allowed',
+          opacity: canAutoFocusShadow ? 1 : 0.72,
+          fontSize: 15,
+          fontWeight: activeAutoFocusShadow ? 700 : 600,
+          whiteSpace: 'nowrap',
+          touchAction: 'manipulation',
+        }}
+      >
+        自动对焦
       </button>
 
       {/* 特殊光源独立下拉（移至遮挡后） */}
-      <div style={{ position: 'relative' }}>
+      <div data-menu-id="special-source" style={{ position: 'relative' }}>
         <button
           type="button"
           aria-expanded={openMenu === 'special-source'}
@@ -394,14 +514,28 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
   );
 }
 
-/** Candle / F-LED extra controls dropup placed in Mode A bottom bar immediately after 等高对齐. */
+/** Mode A "其它" dropup: axis/F/2F toggle, bench ruler, focal length, object distance, plus source-specific extras. */
 export function ModeASourceMoreDropup(props: {
   sourceKind: SourceKind;
   collimatedParallel: boolean;
   waxHeightCm: number;
+  showAxisAndFocal: boolean;
+  benchRulerMode: BenchRulerMode;
+  focalLengthCm: number;
+  objectDistanceCm: number;
+  isCollimatedInfiniteU: boolean;
+  uMinCm: number;
+  uMaxCm: number;
+  uDraft: string | null;
+  cancelUDraftRef: MutableRefObject<boolean>;
   open: boolean;
   onToggle: () => void;
   onClose: () => void;
+  onToggleAxisAndFocal: () => void;
+  onToggleBenchRulerMode: () => void;
+  onChangeFocalLengthCm: (f: number) => void;
+  onChangeObjectDistanceCm: (u: number) => void;
+  onChangeUDraft: (val: string | null) => void;
   onPlaceAboveAxis: () => void;
   onChangeWaxHeightCm: (h: number) => void;
 }) {
@@ -409,49 +543,44 @@ export function ModeASourceMoreDropup(props: {
     sourceKind,
     collimatedParallel,
     waxHeightCm,
+    showAxisAndFocal,
+    benchRulerMode,
+    focalLengthCm,
+    objectDistanceCm,
+    isCollimatedInfiniteU,
+    uMinCm,
+    uMaxCm,
+    uDraft,
+    cancelUDraftRef,
     open,
     onToggle,
     onClose,
+    onToggleAxisAndFocal,
+    onToggleBenchRulerMode,
+    onChangeFocalLengthCm,
+    onChangeObjectDistanceCm,
+    onChangeUDraft,
     onPlaceAboveAxis,
     onChangeWaxHeightCm,
   } = props;
-  const hasMoreOptions = (sourceKind === 'f-led' || sourceKind === 'candle') && !collimatedParallel;
+  const hasSourceExtras = (sourceKind === 'f-led' || sourceKind === 'candle') && !collimatedParallel;
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div data-menu-id="source-more" style={{ position: 'relative' }}>
       <button
         type="button"
-        disabled={!hasMoreOptions}
-        aria-expanded={hasMoreOptions && open}
-        title={
-          hasMoreOptions
-            ? '光源在主光轴上方与蜡烛燃短'
-            : '选择蜡烛或 F 灯后可用'
-        }
-        onClick={() => {
-          if (!hasMoreOptions) return;
-          onToggle();
-        }}
+        aria-expanded={open}
+        title="主光轴与 F/2F 显隐、标尺刻度、焦距 f、物距 u 及光源附加选项"
+        onClick={onToggle}
         style={{
           minHeight: 40,
           minWidth: 74,
           padding: '0 9px',
           borderRadius: 8,
-          border:
-            !hasMoreOptions
-              ? '1px dashed rgba(148,163,184,0.42)'
-              : open
-                ? '1px solid #38bdf8'
-                : '1px solid rgba(148,163,184,0.42)',
-          background:
-            !hasMoreOptions
-              ? 'rgba(15,23,42,0.55)'
-              : open
-                ? 'rgba(56,189,248,0.24)'
-                : 'rgba(30,41,59,0.88)',
-          color: !hasMoreOptions ? '#cbd5e1' : open ? '#e0f2fe' : '#f1f5f9',
-          cursor: hasMoreOptions ? 'pointer' : 'not-allowed',
-          opacity: hasMoreOptions ? 1 : 0.72,
+          border: open ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.42)',
+          background: open ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.88)',
+          color: open ? '#e0f2fe' : '#f1f5f9',
+          cursor: 'pointer',
           fontSize: 15,
           fontWeight: 600,
           whiteSpace: 'nowrap',
@@ -460,59 +589,278 @@ export function ModeASourceMoreDropup(props: {
       >
         其它 ▴
       </button>
-      {hasMoreOptions && open && (
-        <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 214, borderColor: 'rgba(56,189,248,0.48)' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {open && (
+        <div
+          style={{
+            ...DROPUP_PANEL_STYLE,
+            minWidth: 248,
+            borderColor: 'rgba(56,189,248,0.48)',
+            padding: 10,
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {hasSourceExtras && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  paddingBottom: 8,
+                  marginBottom: 2,
+                  borderBottom: '1px solid rgba(148,163,184,0.2)',
+                }}
+              >
+                <button
+                  type="button"
+                  title="将当前光源底部对齐至主光轴上方（一次性定位）"
+                  onClick={() => {
+                    onPlaceAboveAxis();
+                    onClose();
+                  }}
+                  style={{
+                    minHeight: 38,
+                    padding: '4px 10px',
+                    borderRadius: 7,
+                    border: '1px solid rgba(148,163,184,0.28)',
+                    background: 'rgba(30,41,59,0.75)',
+                    color: '#f8fafc',
+                    cursor: 'pointer',
+                    fontSize: 15,
+                    textAlign: 'left',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  光源在主光轴上方
+                </button>
+              </div>
+            )}
+
             <button
               type="button"
-              title="将当前光源底部对齐至主光轴上方（一次性定位）"
-              onClick={() => {
-                onPlaceAboveAxis();
-                onClose();
-              }}
+              aria-pressed={showAxisAndFocal}
+              title="显示或隐藏主光轴与 F/2F 焦点/二倍焦点标志"
+              onClick={onToggleAxisAndFocal}
               style={{
                 minHeight: 38,
                 padding: '4px 10px',
                 borderRadius: 7,
-                border: '1px solid rgba(148,163,184,0.28)',
-                background: 'rgba(30,41,59,0.75)',
-                color: '#f8fafc',
+                border: showAxisAndFocal ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.28)',
+                background: showAxisAndFocal ? 'rgba(56,189,248,0.22)' : 'rgba(30,41,59,0.75)',
+                color: showAxisAndFocal ? '#e0f2fe' : '#cbd5e1',
                 cursor: 'pointer',
                 fontSize: 15,
                 textAlign: 'left',
                 whiteSpace: 'nowrap',
               }}
             >
-              光源在主光轴上方
+              主光轴与 F/2F：{showAxisAndFocal ? '显示' : '隐藏'}
             </button>
-            {sourceKind === 'candle' && (
+
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                marginTop: 2,
+                paddingTop: 8,
+                borderTop: '1px solid rgba(148,163,184,0.2)',
+              }}
+            >
               <label
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 4,
-                  marginTop: 2,
-                  paddingTop: 6,
-                  borderTop: '1px solid rgba(148,163,184,0.2)',
                   fontSize: 15,
-                  color: '#fde68a',
+                  color: '#e2e8f0',
                 }}
               >
                 <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  蜡烛燃短（蜡长 {waxHeightCm.toFixed(1)} cm）
+                  焦距 f = {focalLengthCm.toFixed(1)} cm
                 </span>
                 <input
                   type="range"
-                  aria-label="蜡烛燃短蜡长"
-                  min={2.0}
-                  max={4.6}
-                  step={0.2}
-                  value={waxHeightCm}
-                  onChange={(e) => onChangeWaxHeightCm(Number(e.target.value))}
+                  aria-label="焦距 f (cm)"
+                  min={BENCH_FOCAL_MIN_CM}
+                  max={BENCH_FOCAL_MAX_CM}
+                  step={BENCH_FOCAL_STEP_CM}
+                  value={focalLengthCm}
+                  onChange={(e) => onChangeFocalLengthCm(Number(e.target.value))}
                   style={{ width: '100%', touchAction: 'pan-x' }}
                 />
               </label>
-            )}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {TYPICAL_FOCAL_LENGTHS_CM.map((fVal) => {
+                  const isActive = Math.abs(focalLengthCm - fVal) < 0.08;
+                  return (
+                    <button
+                      key={fVal}
+                      type="button"
+                      onClick={() => onChangeFocalLengthCm(fVal)}
+                      style={{
+                        minHeight: 32,
+                        padding: '0 8px',
+                        borderRadius: 6,
+                        border: isActive ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.24)',
+                        background: isActive ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.6)',
+                        color: isActive ? '#e0f2fe' : '#e2e8f0',
+                        cursor: 'pointer',
+                        fontSize: 14,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {fVal}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <label
+              title={
+                isCollimatedInfiniteU
+                  ? '平行光模式下物距为无穷远 (u = ∞)，切回普通光源后可调'
+                  : '输入精确物距 u（cm），回车确认；日常可直接拖动3D舞台中的物体'
+              }
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                marginTop: 2,
+                paddingTop: 8,
+                borderTop: '1px solid rgba(148,163,184,0.2)',
+                fontSize: 15,
+                whiteSpace: 'nowrap',
+                opacity: isCollimatedInfiniteU ? 0.72 : 1,
+              }}
+            >
+              <span style={{ color: '#e2e8f0' }}>物距 u</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <input
+                  type="number"
+                  disabled={isCollimatedInfiniteU}
+                  aria-label="精确物距 (cm)"
+                  title={
+                    isCollimatedInfiniteU
+                      ? '平行光模式下物距为无穷远 (u = ∞)'
+                      : '输入精确物距 (cm)，回车确认'
+                  }
+                  min={uMinCm}
+                  max={uMaxCm}
+                  step={0.1}
+                  value={uDraft ?? String(Number(objectDistanceCm.toFixed(2)))}
+                  onChange={(e) => {
+                    cancelUDraftRef.current = false;
+                    onChangeUDraft(e.target.value);
+                  }}
+                  onBlur={() => {
+                    if (cancelUDraftRef.current) {
+                      cancelUDraftRef.current = false;
+                      onChangeUDraft(null);
+                      return;
+                    }
+                    if (uDraft === null) return;
+                    const trimmed = uDraft.trim();
+                    onChangeUDraft(null);
+                    if (trimmed === '') return;
+                    const parsed = Number(trimmed);
+                    if (!Number.isFinite(parsed)) return;
+                    const clamped = Number(Math.max(uMinCm, Math.min(uMaxCm, parsed)).toFixed(2));
+                    onChangeObjectDistanceCm(clamped);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      cancelUDraftRef.current = false;
+                      (e.currentTarget as HTMLInputElement).blur();
+                    } else if (e.key === 'Escape') {
+                      cancelUDraftRef.current = true;
+                      onChangeUDraft(null);
+                      (e.currentTarget as HTMLInputElement).blur();
+                    }
+                  }}
+                  style={{
+                    width: 72,
+                    height: 36,
+                    padding: '0 6px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(56, 189, 248, 0.45)',
+                    background: 'rgba(15, 23, 42, 0.85)',
+                    color: '#f8fafc',
+                    fontSize: 15,
+                    fontVariantNumeric: 'tabular-nums',
+                    textAlign: 'right',
+                  }}
+                />
+                <span style={{ color: '#cbd5e1', fontSize: 15 }}>cm</span>
+              </span>
+            </label>
+
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                marginTop: 2,
+                paddingTop: 8,
+                borderTop: '1px solid rgba(148,163,184,0.2)',
+              }}
+            >
+              {hasSourceExtras && sourceKind === 'candle' && (
+                <label
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                    fontSize: 15,
+                    color: '#e2e8f0',
+                    paddingBottom: 6,
+                    borderBottom: '1px solid rgba(148,163,184,0.2)',
+                  }}
+                >
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    蜡烛燃短（蜡长 {waxHeightCm.toFixed(1)} cm）
+                  </span>
+                  <input
+                    type="range"
+                    aria-label="蜡烛燃短蜡长"
+                    min={2.0}
+                    max={4.6}
+                    step={0.2}
+                    value={waxHeightCm}
+                    onChange={(e) => onChangeWaxHeightCm(Number(e.target.value))}
+                    style={{ width: '100%', touchAction: 'pan-x' }}
+                  />
+                </label>
+              )}
+              <button
+                type="button"
+                aria-pressed={benchRulerMode === 'zero-to-100'}
+                title="切换光具座标尺刻度：-50 ~ +50 cm（默认）或 0 ~ 100 cm"
+                onClick={onToggleBenchRulerMode}
+                style={{
+                  minHeight: 38,
+                  padding: '4px 10px',
+                  borderRadius: 7,
+                  border:
+                    benchRulerMode === 'zero-to-100'
+                      ? '1px solid #38bdf8'
+                      : '1px solid rgba(148,163,184,0.28)',
+                  background:
+                    benchRulerMode === 'zero-to-100'
+                      ? 'rgba(56,189,248,0.22)'
+                      : 'rgba(30,41,59,0.75)',
+                  color: benchRulerMode === 'zero-to-100' ? '#e0f2fe' : '#f8fafc',
+                  cursor: 'pointer',
+                  fontSize: 15,
+                  fontVariantNumeric: 'tabular-nums',
+                  textAlign: 'left',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                标尺：{benchRulerMode === 'centered' ? '-50 ~ +50 cm' : '0 ~ 100 cm'}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -532,7 +880,7 @@ export function ModeAScreenDropup(props: {
 }) {
   const { screenMaterial, screenRemoved, open, onToggle, onClose, onSelectScreenMaterial, onRemoveScreen } = props;
   return (
-    <div style={{ position: 'relative' }}>
+    <div data-menu-id="screen" style={{ position: 'relative' }}>
       <button
         type="button"
         aria-expanded={open}
@@ -693,65 +1041,62 @@ export function ModeADirectSourcesGroup(props: {
 
 /** Compact contextual card shown inside the top-right flex stack while a movable occlusion card is active (mode 1). */
 export function ModeAOccluderPill(props: {
-  occluderXCm: number;
-  occluderOffsetYCm: number;
-  occluderCardSizeCm: number;
-  objectDistanceCm: number;
+  sourceKind: SourceKind;
   collimatedParallel: boolean;
-  lensXCm: number;
   showBlindZone: boolean;
-  onChangeOccluderOffsetY: (y: number) => void;
-  onChangeOccluderX: (x: number) => void;
+  showUmbraZone: boolean;
+  collapsed: boolean;
   onToggleShowBlindZone: () => void;
-  onClearOcclusion: () => void;
+  onToggleShowUmbraZone: () => void;
+  onToggleCollapsed: () => void;
 }) {
   const {
-    occluderXCm,
-    occluderOffsetYCm,
-    occluderCardSizeCm,
-    objectDistanceCm,
+    sourceKind,
     collimatedParallel,
-    lensXCm,
     showBlindZone,
-    onChangeOccluderOffsetY,
-    onChangeOccluderX,
+    showUmbraZone,
+    collapsed,
     onToggleShowBlindZone,
-    onClearOcclusion,
+    onToggleShowUmbraZone,
+    onToggleCollapsed,
   } = props;
+  const supportsBlindZone = !collimatedParallel;
+  const supportsUmbraZone =
+    collimatedParallel || sourceKind === 'uniform-disk' || sourceKind === 'point-bulb';
 
-  const blockedFrac =
-    1 -
-    computeLensPlaneOpenFraction(DEFAULT_LENS_RADIUS_CM, {
-      kind: 'half-lens-top',
-      xCm: 0,
-      cutEdgeYCm: occluderOffsetYCm,
-      cardSizeCm: occluderCardSizeCm,
-    });
-  const blockedPct = Math.round(blockedFrac * 100);
-  const minRailLocalX = BENCH_SAFE_MIN_X_CM - lensXCm;
-  const minCardX = Number(
-    Math.min(0, collimatedParallel ? minRailLocalX : Math.max(minRailLocalX, -objectDistanceCm + 1.5)).toFixed(1),
-  );
-  const cardX = clampOccluderXCm({
-    occluderMode: 1,
-    occluderXCm,
-    objectDistanceCm,
-    screenDistanceCm: 20,
-    screenRemoved: false,
-    collimatedParallel,
-    lensXCm,
-  });
-  const isAtLensPlane = Math.abs(cardX) <= 0.05;
-  const normCardX = Math.abs(cardX) < 0.05 ? 0 : cardX;
-  const normOffsetY = Math.abs(occluderOffsetYCm) < 0.05 ? 0 : occluderOffsetYCm;
+  if (collapsed) {
+    return (
+      <button
+        type="button"
+        onClick={onToggleCollapsed}
+        title="展开挡板显示面板（成像盲区 / 本影区域）"
+        style={{
+          minHeight: 38,
+          padding: '0 12px',
+          borderRadius: 10,
+          border: '1px solid rgba(244, 63, 94, 0.55)',
+          background: 'rgba(15, 23, 42, 0.88)',
+          color: '#fda4af',
+          cursor: 'pointer',
+          fontSize: 15,
+          fontWeight: 700,
+          backdropFilter: 'blur(8px)',
+          pointerEvents: 'auto',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        挡板显示 ▾
+      </button>
+    );
+  }
 
   return (
     <div
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: 6,
-        width: 276,
+        gap: 8,
+        width: 248,
         padding: '10px 12px',
         borderRadius: 12,
         background: 'rgba(15, 23, 42, 0.88)',
@@ -760,13 +1105,14 @@ export function ModeAOccluderPill(props: {
         pointerEvents: 'auto',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong style={{ fontSize: 15, color: '#fda4af' }}>挡板调节</strong>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <strong style={{ fontSize: 17, color: '#fda4af' }}>挡板显示</strong>
         <button
           type="button"
-          onClick={onClearOcclusion}
+          onClick={onToggleCollapsed}
+          title="收起此面板（不撤除挡板，可随时重新展开）"
           style={{
-            minHeight: 38,
+            minHeight: 34,
             padding: '0 10px',
             borderRadius: 6,
             border: '1px solid rgba(148,163,184,0.35)',
@@ -776,53 +1122,49 @@ export function ModeAOccluderPill(props: {
             fontSize: 15,
           }}
         >
-          撤除
+          收起
         </button>
       </div>
-      <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 15, color: '#fed7aa' }}>
-        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-          {isAtLensPlane
-            ? `透镜遮挡 ${blockedPct}%`
-            : `下沿高度 ${normOffsetY >= 0 ? '+' : ''}${normOffsetY.toFixed(1)} cm`}
-        </span>
-        <input
-          type="range"
-          min={Math.min(-(DEFAULT_LENS_RADIUS_CM - 0.2), occluderOffsetYCm)}
-          max={Math.max(DEFAULT_LENS_RADIUS_CM, occluderOffsetYCm)}
-          step={0.1}
-          value={occluderOffsetYCm}
-          onChange={(e) => onChangeOccluderOffsetY(Number(e.target.value))}
-          style={{ width: 122, touchAction: 'pan-x', direction: 'rtl' }}
-        />
-      </label>
-      <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 15, color: '#e9d5ff' }}>
-        <span style={{ fontVariantNumeric: 'tabular-nums' }}>位置 {normCardX.toFixed(1)} cm</span>
-        <input
-          type="range"
-          min={minCardX}
-          max={0}
-          step={0.5}
-          value={cardX}
-          onChange={(e) => onChangeOccluderX(Number(e.target.value))}
-          style={{ width: 124, touchAction: 'pan-x' }}
-        />
-      </label>
-      <button
-        type="button"
-        aria-pressed={showBlindZone}
-        onClick={onToggleShowBlindZone}
-        style={{
-          minHeight: 38,
-          borderRadius: 8,
-          border: showBlindZone ? '1px solid #c084fc' : '1px solid rgba(148,163,184,0.28)',
-          background: showBlindZone ? 'rgba(192,132,252,0.22)' : 'rgba(30,41,59,0.75)',
-          color: '#f3e8ff',
-          cursor: 'pointer',
-          fontSize: 15,
-        }}
-      >
-        盲区边界
-      </button>
+      <div style={{ display: 'flex', gap: 6 }}>
+        {supportsBlindZone && (
+          <button
+            type="button"
+            aria-pressed={showBlindZone}
+            onClick={onToggleShowBlindZone}
+            style={{
+              flex: 1,
+              minHeight: 38,
+              borderRadius: 8,
+              border: showBlindZone ? '1px solid #c084fc' : '1px solid rgba(148,163,184,0.28)',
+              background: showBlindZone ? 'rgba(192,132,252,0.22)' : 'rgba(30,41,59,0.75)',
+              color: '#f3e8ff',
+              cursor: 'pointer',
+              fontSize: 15,
+            }}
+          >
+            成像盲区
+          </button>
+        )}
+        {supportsUmbraZone && (
+          <button
+            type="button"
+            aria-pressed={showUmbraZone}
+            onClick={onToggleShowUmbraZone}
+            style={{
+              flex: 1,
+              minHeight: 38,
+              borderRadius: 8,
+              border: showUmbraZone ? '1px solid #fb7185' : '1px solid rgba(148,163,184,0.28)',
+              background: showUmbraZone ? 'rgba(251,113,133,0.22)' : 'rgba(30,41,59,0.75)',
+              color: '#ffe4e6',
+              cursor: 'pointer',
+              fontSize: 15,
+            }}
+          >
+            本影区域
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -865,7 +1207,7 @@ export function ModeACandleProbePill(props: {
         display: 'flex',
         flexDirection: 'column',
         gap: 7,
-        width: 286,
+        width: 316,
         padding: '10px 12px',
         borderRadius: 12,
         background: 'rgba(15, 23, 42, 0.9)',
@@ -875,7 +1217,7 @@ export function ModeACandleProbePill(props: {
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong style={{ fontSize: 15, color: '#fef08a' }}>移动火焰的发光点</strong>
+        <strong style={{ fontSize: 17, color: '#fef08a' }}>移动火焰的发光点</strong>
         <button
           type="button"
           onClick={onClose}
@@ -897,14 +1239,14 @@ export function ModeACandleProbePill(props: {
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: 2,
-          fontSize: 15,
+          gap: 3,
+          fontSize: 17,
           fontVariantNumeric: 'tabular-nums',
           lineHeight: 1.35,
         }}
       >
-        <span style={{ color: '#fde68a' }}>发光点 y={fmtY(probeYCm)}</span>
-        <span style={{ color: imageType === 'virtual' ? '#7dd3fc' : '#86efac' }}>{imgLabel}</span>
+        <span style={{ color: '#fde68a', whiteSpace: 'nowrap' }}>发光点 y={fmtY(probeYCm)}</span>
+        <span style={{ color: imageType === 'virtual' ? '#7dd3fc' : '#86efac', whiteSpace: 'nowrap' }}>{imgLabel}</span>
       </div>
       <label
         style={{

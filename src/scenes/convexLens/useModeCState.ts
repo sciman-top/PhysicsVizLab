@@ -32,6 +32,7 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
 
   const [eyeViewSourceKind, setEyeViewSourceKind] = useState<'f-led' | 'candle'>('f-led');
   const [eyeViewLensF, setEyeViewLensF] = useState(EYE_VIEW_DEFAULT_F_CM);
+  const [eyeViewLensX, setEyeViewLensX] = useState(0);
   const [eyeViewObjU, setEyeViewObjU] = useState(EYE_VIEW_DEFAULT_U_CM);
   const [eyeViewEyeX, setEyeViewEyeX] = useState(EYE_VIEW_DEFAULT_EYE_X_CM);
   const [eyeViewGlassesEnabled, setEyeViewGlassesEnabled] = useState(false);
@@ -41,8 +42,13 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
   );
 
   const eyeRefraction = useMemo(
-    () => evaluateAxialRefractionError(eyeAxialElongationCm, EYE_GLASSES_TO_H_CM, EYE_F_MAX_CM),
-    [eyeAxialElongationCm],
+    () =>
+      evaluateAxialRefractionError(
+        eyeAxialElongationCm,
+        EYE_GLASSES_TO_H_CM,
+        eyeObjectAtInfinity || !eyeAutoAccommodate ? eyeFocalLengthCm : EYE_F_MAX_CM,
+      ),
+    [eyeAxialElongationCm, eyeObjectAtInfinity, eyeAutoAccommodate, eyeFocalLengthCm],
   );
 
   const exactGlassesFocalCm = useMemo(
@@ -90,6 +96,38 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
     );
   };
 
+  /**
+   * Slide the main convex lens horizontally to `rawNextLensX` while keeping the object,
+   * optional glasses, and eyeball anchored at their current world positions on the rail.
+   */
+  const updateEyeViewLensX = (rawNextLensX: number) => {
+    const objWorldX = eyeViewLensX - eyeViewObjU;
+    const eyeWorldX = eyeViewLensX + eyeViewEyeX;
+    const glassesWorldX = eyeViewLensX + eyeViewGlassesX;
+    const mainHalfThick = Math.min(2.1, 0.14 + (4.4 * 4.4) / Math.max(4.5, 2 * Math.max(3, eyeViewLensF)));
+    const minGlassesGap = Math.max(1.7, mainHalfThick + 0.72 + 0.15);
+    const minLensX = Math.max(-24, objWorldX + 4, eyeWorldX - 50);
+    const maxLensX = Math.min(
+      24,
+      objWorldX + 35,
+      eyeViewGlassesEnabled ? glassesWorldX - minGlassesGap : eyeWorldX - 3,
+      eyeWorldX - (eyeViewGlassesEnabled ? 3.1 : 3),
+    );
+    if (maxLensX < minLensX) return;
+    const nextLensX = Number(Math.max(minLensX, Math.min(maxLensX, rawNextLensX)).toFixed(1));
+    const nextObjU = Number(Math.max(4, Math.min(35, nextLensX - objWorldX)).toFixed(1));
+    const nextEyeX = Number(Math.max(eyeViewGlassesEnabled ? 3.1 : 3, Math.min(50, eyeWorldX - nextLensX)).toFixed(1));
+    const nextGlassesX = Number(
+      Math.max(minGlassesGap, Math.min(nextEyeX - 1.4, glassesWorldX - nextLensX)).toFixed(2),
+    );
+    setEyeViewLensX(nextLensX);
+    setEyeViewObjU(nextObjU);
+    setEyeViewEyeX(nextEyeX);
+    if (eyeViewGlassesEnabled) {
+      setEyeViewGlassesX(nextGlassesX);
+    }
+  };
+
   return {
     eyeSubMode,
     setEyeSubMode,
@@ -107,6 +145,8 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
     setEyeViewSourceKind,
     eyeViewLensF,
     setEyeViewLensF,
+    eyeViewLensX,
+    setEyeViewLensX,
     eyeViewObjU,
     setEyeViewObjU,
     eyeViewEyeX,
@@ -122,5 +162,6 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
     eyeResult,
     eyeViewingResult,
     updateEyeViewEyeX,
+    updateEyeViewLensX,
   };
 }

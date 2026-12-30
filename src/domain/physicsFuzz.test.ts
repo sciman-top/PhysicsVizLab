@@ -36,7 +36,6 @@ import {
   stepDrudeWorld,
   syncDrudeVisualParams,
 } from './joule-drude';
-import { evaluateJoule, JOULE_DURATION_SECONDS } from './joule';
 import {
   evaluateRheostatBulbCircuit,
   evaluateRheostatCircuit,
@@ -46,7 +45,7 @@ import {
   RHEOSTAT_CONNECTIONS,
   rheostatTopology,
 } from './rheostat';
-import { evaluateConvexLens } from './solvers/optics2d';
+import { evaluateConvexLens } from './optics/optics2d';
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -119,28 +118,8 @@ describe('Property-based & PhET-style fuzz invariants across all physics kernels
     }
   });
 
-  it('joule & joule-drude: preserves Q = I^2 R t scaling laws and survives 180-step interactive fuzz without NaN or lattice drift', () => {
+  it('joule-drude: survives 180-step interactive fuzz without NaN or lattice drift', () => {
     const rng = mulberry32(0x50564c02);
-
-    // Media-track Joule closed-form scaling laws across random times, currents & resistances
-    for (let trial = 0; trial < 80; trial += 1) {
-      const t = range(rng, 0.05, JOULE_DURATION_SECONDS);
-      const baseI = range(rng, 0.5, 3.0);
-      const baseR = range(rng, 1.0, 6.0);
-      const scaleI = range(rng, 0.5, 2.5);
-      const scaleR = range(rng, 0.5, 3.0);
-
-      const base = evaluateJoule(t, { constantCurrentA: baseI, constantResistanceOhm: baseR });
-      const scaledI = evaluateJoule(t, { constantCurrentA: baseI * scaleI, constantResistanceOhm: baseR });
-      const scaledR = evaluateJoule(t, { constantCurrentA: baseI, constantResistanceOhm: baseR * scaleR });
-
-      // Exact Q = I^2 R t and P = I^2 R scaling invariance
-      expect(base.energyJ).toBeCloseTo(baseI * baseI * baseR * t, 6);
-      expect(scaledI.energyJ).toBeCloseTo(base.energyJ * scaleI * scaleI, 6);
-      expect(scaledR.energyJ).toBeCloseTo(base.energyJ * scaleR, 6);
-      expect(scaledI.powerW).toBeCloseTo(base.powerW * scaleI * scaleI, 6);
-      expect(scaledR.powerW).toBeCloseTo(base.powerW * scaleR, 6);
-    }
 
     // Interactive Drude particle world: random rapid parameter drags + pauses + zero-current transitions
     const world = createDrudeWorld(1337, { currentA: 1.5, resistanceOhm: 2 });

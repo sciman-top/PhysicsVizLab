@@ -7,6 +7,7 @@ import {
   EYE_GLASSES_TO_H_CM,
   EYE_N_VITREOUS,
   EYE_VIEWING_LENS_PRESETS,
+  computeEyeViewingPerceptionMetrics,
   evaluateAxialMyopia,
   evaluateAxialRefractionError,
   evaluateEyeViewingConvexLens,
@@ -860,5 +861,97 @@ describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix
     });
     expect(presby.focalLengthCm).toBeCloseTo(1.64, 4);
     expect(presby.isWithinAccommodationRange).toBe(false);
+
+    // [H8] Non-positive or non-finite (other than +Infinity) objectDistCm must NOT silently relax to f_max
+    for (const badDist of [0, -5, Number.NaN, Number.NEGATIVE_INFINITY]) {
+      const res = solveStandaloneEyeAccommodationCm({ objectDistCm: badDist, axialElongationCm: 0 });
+      expect(res.focalLengthCm).toBeCloseTo(EYE_F_MIN_CM, 6);
+      expect(res.isWithinAccommodationRange).toBe(false);
+    }
+  });
+
+  it('EYE-18: [H7/L3] consistent zone under strong convex glasses for u <= f and null prescription when eyeX <= 0.1', () => {
+    // [H7] u = f with strong convex glasses converging behind eye H -> virtual object (effectiveUEyeCm < 0)
+    const parallelStrongConvexVirtualObj = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 10,
+      eyeXCm: 20,
+      glassesFocalLengthCm: 5,
+    });
+    expect(parallelStrongConvexVirtualObj.effectiveUEyeCm).toBeLessThan(0);
+    expect(parallelStrongConvexVirtualObj.zone).toBe('virtual-object-in-front-of-retina');
+
+    // [H7] u = f with strong convex second lens placed far in front of eye H -> real inverted intermediate image
+    const parallelStrongConvexInverted = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 10,
+      eyeXCm: 35,
+      glassesXCm: 10,
+      glassesFocalLengthCm: 8,
+    });
+    expect(parallelStrongConvexInverted.perceivedOrientation).toBe('inverted');
+    expect(parallelStrongConvexInverted.zone).toBe('beyond-near-point-inverted');
+
+    // [H7] u < f (virtual primary image at v = -40 cm) with strong convex lens forming virtual object behind eye H
+    const virtualStrongConvex = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 8,
+      eyeXCm: 20,
+      glassesFocalLengthCm: 8,
+    });
+    expect(virtualStrongConvex.effectiveUEyeCm).toBeLessThan(0);
+    expect(virtualStrongConvex.zone).toBe('virtual-object-in-front-of-retina');
+
+    // [H7] u < f with strong convex second lens far in front of eye H -> inverted image
+    const virtualStrongConvexInverted = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 8,
+      eyeXCm: 45,
+      glassesXCm: 10,
+      glassesFocalLengthCm: 10,
+    });
+    expect(virtualStrongConvexInverted.perceivedOrientation).toBe('inverted');
+    expect(virtualStrongConvexInverted.zone).toBe('beyond-near-point-inverted');
+
+    // [L3] eyeX <= 0.1 cm cannot fit glasses strictly to the right of main lens -> exactCorrectionGlassesFocalCm is null
+    const tooCloseEye = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 0.08,
+    });
+    expect(tooCloseEye.exactCorrectionGlassesFocalCm).toBeNull();
+  });
+
+  it('EYE-19: computeEyeViewingPerceptionMetrics computes exact 25 cm angular magnification & main-lens aperture stop', () => {
+    // f = 10, u = 20 -> v = 20, m = -1; eye at 45 cm (25 cm behind S') -> angular magnification == 1.00x
+    const resFar = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 45,
+    });
+    const mFar = computeEyeViewingPerceptionMetrics({
+      result: resFar,
+      lensFocalLengthCm: 10,
+      eyeXCm: 45,
+      glassesEnabled: false,
+      glassesFocalCm: -16.7,
+    });
+    expect(mFar.angularMagnification).toBeCloseTo(1.0, 4);
+    expect(mFar.apertureAngularMag).toBeGreaterThan(1.0);
+
+    // u = f = 10 (parallel exit beam) -> classic magnifying glass M_theta = 25 / f = 2.5x
+    const resFocal = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 10,
+      eyeXCm: 20,
+    });
+    const mFocal = computeEyeViewingPerceptionMetrics({
+      result: resFocal,
+      lensFocalLengthCm: 10,
+      eyeXCm: 20,
+      glassesEnabled: false,
+      glassesFocalCm: -16.7,
+    });
+    expect(mFocal.angularMagnification).toBeCloseTo(2.5, 4);
   });
 });

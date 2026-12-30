@@ -73,10 +73,10 @@ function createOpticalTabletopTexture(): CanvasTexture | null {
   // Base deep obsidian-charcoal phenolic optical tabletop (calibrated against AgX key light
   // so subtle studio & candlelight reflections anchor the apparatus without washing into flat grey)
   const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
-  baseGrad.addColorStop(0, '#070a10');
-  baseGrad.addColorStop(0.42, '#0e141f');
-  baseGrad.addColorStop(0.68, '#0b1019');
-  baseGrad.addColorStop(1, '#06080d');
+  baseGrad.addColorStop(0, '#04060b');
+  baseGrad.addColorStop(0.42, '#0a101b');
+  baseGrad.addColorStop(0.68, '#080d16');
+  baseGrad.addColorStop(1, '#04060a');
   ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, w, h);
 
@@ -86,7 +86,7 @@ function createOpticalTabletopTexture(): CanvasTexture | null {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  ctx.fillStyle = 'rgba(186, 204, 232, 0.024)';
+  ctx.fillStyle = 'rgba(186, 204, 232, 0.030)';
   for (let i = 0; i < 900; i++) {
     const rx = nextRand() * w;
     const ry = nextRand() * h;
@@ -103,22 +103,22 @@ function createOpticalTabletopTexture(): CanvasTexture | null {
       const dx = (px - w * 0.5) / (w * 0.44);
       const radialFade = Math.max(0, 1 - (dx * dx * 0.86 + dy * dy * 1.18));
       if (radialFade <= 0.05) continue;
-      ctx.fillStyle = `rgba(2, 3, 6, ${(0.82 * radialFade).toFixed(3)})`;
+      ctx.fillStyle = `rgba(1, 2, 4, ${(0.92 * radialFade).toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(px, py, 2.35, 0, Math.PI * 2);
+      ctx.arc(px, py, 2.55, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = `rgba(176, 194, 218, ${(0.175 * radialFade).toFixed(3)})`;
-      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = `rgba(196, 214, 240, ${(0.28 * radialFade).toFixed(3)})`;
+      ctx.lineWidth = 0.95;
       ctx.beginPath();
-      ctx.arc(px, py - 0.5, 2.55, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.arc(px, py - 0.5, 2.75, Math.PI * 1.05, Math.PI * 1.95);
       ctx.stroke();
     }
   }
 
   // Restrained central overhead studio light pool so bench grounds apparatus with depth
   const pool = ctx.createRadialGradient(w * 0.5, h * 0.5, 16, w * 0.5, h * 0.5, w * 0.44);
-  pool.addColorStop(0, 'rgba(92, 114, 148, 0.10)');
-  pool.addColorStop(0.5, 'rgba(42, 56, 82, 0.05)');
+  pool.addColorStop(0, 'rgba(98, 124, 164, 0.14)');
+  pool.addColorStop(0.5, 'rgba(42, 58, 86, 0.06)');
   pool.addColorStop(1, 'rgba(4, 6, 10, 0)');
   ctx.fillStyle = pool;
   ctx.fillRect(0, 0, w, h);
@@ -195,19 +195,20 @@ export function createOpticalLabTabletop(
 
   const tabletopTex = createOpticalTabletopTexture();
   const alphaMask = createTabletopAlphaMask();
-  const tableMat = new MeshStandardMaterial({
-    color: tabletopTex ? 0x364154 : 0x0b1018,
+  const tableMat = new MeshPhysicalMaterial({
+    color: tabletopTex ? 0xffffff : 0x0a0f18,
     ...(tabletopTex ? { map: tabletopTex } : {}),
     ...(alphaMask ? { alphaMap: alphaMask, transparent: true, depthWrite: false } : {}),
-    // Satin matte-obsidian anodized optical breadboard: catches soft warm candlelight & chrome rim
-    // bounce while avoiding a bright silvery specular hotspot in the lower-left foreground.
-    roughness: 0.72,
-    metalness: 0.06,
-    envMapIntensity: 0.14,
+    // Deep anodized obsidian optical breadboard: restrained specularIntensity eliminates the grazing-angle
+    // warm-grey rim-light washout under side-2d elevation while preserving crisp M6 hole rims & candlelight sheen.
+    roughness: 0.54,
+    metalness: 0.14,
+    specularIntensity: 0.22,
+    envMapIntensity: 0.26,
     ...(microMaps
       ? {
           bumpMap: microMaps.enamelBump,
-          bumpScale: 0.014,
+          bumpScale: 0.016,
         }
       : {}),
   });
@@ -397,9 +398,11 @@ void main() {
   // Physically ordered blackbody candle combustion zones:
   // 1. Thin cobalt-blue base collar ONLY along the outer lower rim (never muddying the center)
   float rimFactor = smoothstep(0.85, 0.12, ndotv);
-  float blueZone = exp(-pow((h - 0.065) / 0.075, 2.0)) * (0.45 + 0.55 * rimFactor);
+  float dBlue = (h - 0.065) / 0.075;
+  float blueZone = exp(-(dBlue * dBlue)) * (0.45 + 0.55 * rimFactor);
   // 2. Dark translucent inner vapor cone just above the wick (shows semi-hollow flame heart)
-  float innerVapor = exp(-pow((h - 0.19) / 0.13, 2.0)) * smoothstep(0.32, 0.92, ndotv);
+  float dVapor = (h - 0.19) / 0.13;
+  float innerVapor = exp(-(dVapor * dVapor)) * smoothstep(0.32, 0.92, ndotv);
   // 3. Incandescent yellow-white luminous soot mantle (middle & upper body)
   float hotCore = smoothstep(0.20, 0.48, h) * (1.0 - smoothstep(0.70, 0.98, h)) * pow(ndotv, 0.75);
   // 4. Warm amber-orange outer mantle & feathery flame tip
@@ -601,20 +604,20 @@ export function createParaffinWaxMaterial(): MeshPhysicalMaterial {
     };
 
     waxAlbedoTex = makeGradTex([
-      [0.0, '#fff7e6'],
-      [0.14, '#fee9c6'],
-      [0.34, '#f6ecdc'],
-      [0.72, '#eee4d3'],
-      [1.0, '#e4dac8'],
+      [0.0, '#fff9eb'],
+      [0.14, '#ffecd0'],
+      [0.36, '#f9f1e2'],
+      [0.72, '#f2e8d7'],
+      [1.0, '#ebe0cc'],
     ]);
-    // Warm subsurface scattered candlelight penetrating the upper ~30% of translucent paraffin wax
+    // Warm subsurface scattered candlelight penetrating the upper ~36% of translucent paraffin wax
     waxEmissiveTex = makeGradTex([
-      [0.0, '#ffb347'],
-      [0.08, '#f98426'],
-      [0.20, '#b54714'],
-      [0.34, '#3a1406'],
-      [0.48, '#000000'],
-      [1.0, '#000000'],
+      [0.0, '#ffc15c'],
+      [0.09, '#fb8c2c'],
+      [0.24, '#bf4e16'],
+      [0.40, '#441807'],
+      [0.56, '#120703'],
+      [1.0, '#050201'],
     ]);
   }
 
@@ -625,17 +628,17 @@ export function createParaffinWaxMaterial(): MeshPhysicalMaterial {
       ? {
           emissive: new Color(0xffb454),
           emissiveMap: waxEmissiveTex,
-          emissiveIntensity: 0.82,
+          emissiveIntensity: 0.92,
         }
       : {}),
-    roughness: 0.42,
+    roughness: 0.38,
     metalness: 0.0,
     ior: waxSpec.ior,
-    clearcoat: 0.22,
-    clearcoatRoughness: 0.28,
-    sheen: 0.36,
-    sheenColor: new Color(0xffe4bc),
-    sheenRoughness: 0.46,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.24,
+    sheen: 0.48,
+    sheenColor: new Color(0xffe8c4),
+    sheenRoughness: 0.42,
     envMapIntensity: PHYSICAL_MATERIAL_GUARDRAILS.dielectricEnvMapIntensity,
   });
 }
@@ -772,6 +775,7 @@ float computeBeamOcclusionTrans(vec3 p) {
 
   float safeF = max(0.1, uFocalLength);
   float safeU = max(0.1, uObjectDistance);
+  if (uBeamKind != 0 && uOccluderX < -safeU - 0.01) return 1.0;
   const float AA = 0.06;
 
   // 0. Collimated parallel beam
@@ -981,19 +985,22 @@ export function enhanceOpticalLensGlassMaterial(
   mat.roughness = glassSpec.roughness;
   mat.clearcoat = 1.0;
   mat.clearcoatRoughness = glassSpec.coatRoughness;
-  mat.envMapIntensity = PHYSICAL_MATERIAL_GUARDRAILS.transmissiveEnvMapIntensity;
-  // Narrow-band MgF2 anti-reflective coating (112-148 nm catches diagnostic emerald/violet reflection
+  mat.thickness = Math.max(mat.thickness || 0, 1.5);
+  mat.attenuationColor.setHex(0xd8f3ff);
+  mat.attenuationDistance = 7.0;
+  mat.envMapIntensity = Math.max(PHYSICAL_MATERIAL_GUARDRAILS.transmissiveEnvMapIntensity, 1.55);
+  // Narrow-band MgF2 anti-reflective coating (115-165 nm catches diagnostic emerald/cyan-violet reflection
   // at grazing studio angles just like coated camera & laboratory objective lenses).
-  mat.iridescence = qualityTier === 'safe' ? 0.0 : 0.34;
+  mat.iridescence = qualityTier === 'safe' ? 0.0 : 0.48;
   mat.iridescenceIOR = 1.38;
   const iridMat = mat as MeshPhysicalMaterial & {
     iridescenceThicknessMinimum?: number;
     iridescenceThicknessMaximum?: number;
   };
-  iridMat.iridescenceThicknessMinimum = 112;
-  iridMat.iridescenceThicknessMaximum = 148;
+  iridMat.iridescenceThicknessMinimum = 115;
+  iridMat.iridescenceThicknessMaximum = 165;
   // Real Abbe chromatic dispersion on high/balanced tiers (Three.js r187 native)
-  mat.dispersion = qualityTier === 'high' ? glassSpec.dispersion : qualityTier === 'balanced' ? 0.20 : 0.0;
+  mat.dispersion = qualityTier === 'high' ? glassSpec.dispersion : qualityTier === 'balanced' ? 0.22 : 0.0;
 }
 
 /**
@@ -1005,13 +1012,15 @@ export function createGroundGlassEdgeMesh(radiusCm: number, halfEdgeCm = 0.14): 
   const geo = new TorusGeometry(Math.max(0.5, radiusCm - 0.06), tubeR, 12, 64);
   geo.rotateY(Math.PI / 2);
   const mat = new MeshPhysicalMaterial({
-    color: 0xdbeafe,
-    roughness: 0.44,
+    color: 0xe0f2fe,
+    emissive: new Color(0x38bdf8),
+    emissiveIntensity: 0.16,
+    roughness: 0.36,
     metalness: 0.04,
     transparent: true,
-    opacity: 0.52,
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.22,
+    opacity: 0.62,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.18,
     depthWrite: false,
   });
   const mesh = new Mesh(geo, mat);

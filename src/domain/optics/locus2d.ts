@@ -226,6 +226,10 @@ export function computeLocus2DRays(
   const localMagnification = uLocal > 1e-6 ? -mapped.x / uLocal : null;
 
   if (isReal) {
+    const parallelEnd: Point2D =
+      imagePoint.x > xMaxCm ? { x: xMaxCm, y: parallelRightY } : imagePoint;
+    const centerEnd: Point2D =
+      imagePoint.x > xMaxCm ? { x: xMaxCm, y: centerRightY } : imagePoint;
     return {
       objectPoint: point,
       imagePoint,
@@ -234,7 +238,7 @@ export function computeLocus2DRays(
       parallelIncident,
       parallelRefracted: {
         start: { x: 0, y: y0 },
-        end: imagePoint,
+        end: parallelEnd,
       },
       parallelExtension:
         imagePoint.x < xMaxCm
@@ -246,7 +250,7 @@ export function computeLocus2DRays(
       centerIncident,
       centerRefracted: {
         start: { x: 0, y: 0 },
-        end: imagePoint,
+        end: centerEnd,
       },
       centerExtension:
         imagePoint.x < xMaxCm
@@ -258,7 +262,11 @@ export function computeLocus2DRays(
     };
   }
 
-  // Virtual image (x0 > -f): backward dashed extensions meet at imagePoint on the left
+  // Virtual image (x0 > -f): backward dashed extensions meet at imagePoint on the left, clipped to xMinCm
+  const parallelExtEnd: Point2D =
+    imagePoint.x < xMinCm ? { x: xMinCm, y: y0 + parallelSlope * xMinCm } : imagePoint;
+  const centerExtEnd: Point2D =
+    imagePoint.x < xMinCm ? { x: xMinCm, y: centerSlope * xMinCm } : imagePoint;
   return {
     objectPoint: point,
     imagePoint,
@@ -268,13 +276,13 @@ export function computeLocus2DRays(
     parallelRefracted,
     parallelExtension: {
       start: { x: 0, y: y0 },
-      end: imagePoint,
+      end: parallelExtEnd,
     },
     centerIncident,
     centerRefracted,
     centerExtension: {
       start: { x: x0, y: y0 },
-      end: imagePoint,
+      end: centerExtEnd,
     },
   };
 }
@@ -332,10 +340,12 @@ export function sampleShape2DLocusPolylines(
   if (!Number.isFinite(objectDistanceCm) || objectDistanceCm <= 0) {
     throw new RangeError('objectDistanceCm must be positive and finite');
   }
-  const clampedMaxT = Math.max(0, Math.min(1, maxT));
-  if (clampedMaxT <= 0) return [];
+  if (!Number.isFinite(maxT) || maxT <= 0) return [];
+  const clampedMaxT = Math.min(1, maxT);
+  const safeTotalSamples = Number.isFinite(totalSamples) && totalSamples > 0 ? totalSamples : 360;
+  const safeMaxCoordCm = Number.isFinite(maxCoordCm) && maxCoordCm > 0 ? maxCoordCm : 120;
 
-  const steps = Math.max(1, Math.round(totalSamples * clampedMaxT));
+  const steps = Math.max(1, Math.round(safeTotalSamples * clampedMaxT));
   const focalClipEps = adaptiveFocalClipEps(focalLengthCm);
   const edgeCount = shape === 'square' ? 4 : shape === 'triangle' ? 3 : 1;
   const polylines: { imageType: 'real' | 'virtual'; edgeIndex: number; points: Point2D[] }[] = [];
@@ -346,7 +356,15 @@ export function sampleShape2DLocusPolylines(
   let prevInside = false;
 
   const isInside = (p: Point2D): boolean =>
-    Math.abs(p.x) <= maxCoordCm && Math.abs(p.y) <= maxCoordCm;
+    Math.abs(p.x) <= safeMaxCoordCm && Math.abs(p.y) <= safeMaxCoordCm;
+  const pointsCoincide = (a: Point2D, b: Point2D): boolean =>
+    Math.hypot(a.x - b.x, a.y - b.y) <= 1e-9;
+  const appendUnique = (pts: Point2D[], pt: Point2D): void => {
+    const last = pts[pts.length - 1];
+    if (!last || !pointsCoincide(last, pt)) {
+      pts.push(pt);
+    }
+  };
 
   const pushMappedPoint = (
     mappedPt: Point2D,
@@ -359,29 +377,31 @@ export function sampleShape2DLocusPolylines(
 
     if (prevMapped !== null && prevSign === sign && (inside || prevInside)) {
       if (!inside && prevInside && current !== null) {
-        const clipped = clipSegmentToSquareBound(prevMapped, mappedPt, maxCoordCm);
-        if (clipped) current.points.push(clipped[1]);
+        const clipped = clipSegmentToSquareBound(prevMapped, mappedPt, safeMaxCoordCm);
+        if (clipped) appendUnique(current.points, clipped[1]);
         current = null;
       } else if (inside && !prevInside) {
-        const clipped = clipSegmentToSquareBound(prevMapped, mappedPt, maxCoordCm);
+        const clipped = clipSegmentToSquareBound(prevMapped, mappedPt, safeMaxCoordCm);
         const startPt = clipped ? clipped[0] : mappedPt;
-        current = { imageType, edgeIndex, points: [startPt, mappedPt] };
+        const pts: Point2D[] = [startPt];
+        appendUnique(pts, mappedPt);
+        current = { imageType, edgeIndex, points: pts };
         polylines.push(current);
       } else if (inside) {
         if (current === null) {
           current = { imageType, edgeIndex, points: [mappedPt] };
           polylines.push(current);
         } else if (splitCorner) {
-          current.points.push(mappedPt);
+          appendUnique(current.points, mappedPt);
           current = { imageType, edgeIndex, points: [mappedPt] };
           polylines.push(current);
         } else {
-          current.points.push(mappedPt);
+          appendUnique(current.points, mappedPt);
         }
       }
     } else if (prevMapped !== null && prevSign === sign && !inside && !prevInside) {
       // Both endpoints fall outside the viewport, but the segment may still cross through it (near-focal high magnification).
-      const clipped = clipSegmentToSquareBound(prevMapped, mappedPt, maxCoordCm);
+      const clipped = clipSegmentToSquareBound(prevMapped, mappedPt, safeMaxCoordCm);
       if (clipped) {
         polylines.push({ imageType, edgeIndex, points: [clipped[0], clipped[1]] });
       }

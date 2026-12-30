@@ -395,7 +395,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
       ) : (
         <>
           {modeBObject === 'sphere' && (
-            <div style={{ position: 'relative', flexShrink: 0 }}>
+            <div data-menu-id="sphere" style={{ position: 'relative', flexShrink: 0 }}>
               <button
                 type="button"
                 aria-expanded={openMenu === 'sphere'}

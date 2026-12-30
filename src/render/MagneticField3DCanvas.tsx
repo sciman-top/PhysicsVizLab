@@ -79,6 +79,8 @@ import {
   type StudioEnvHandle,
 } from './studioLookDev';
 import { createSafeFrameLoop } from './frameScheduler';
+import { createCameraMotionRig } from './cameraMotionRig';
+import { prefersReducedMotion } from '../runtime/reducedMotion';
 import { createEarthTexturePack, type EarthTexturePack } from './magneticEarthTextures';
 import magneticFieldGlbUrl from '../../assets/models/magnetic-field/magnetic-field.glb?url';
 
@@ -1663,6 +1665,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     probeResetRef.current = (nextScene) => {
       probeAnchor.position.set(...DEFAULT_PROBE_POS[nextScene]);
       probeAnchor.scale.setScalar(nextScene === 'earth' ? 0.34 : 1.0);
+      probeAngVel.set(0, 0, 0);
     };
 
     // -----------------------------------------------------------------------
@@ -1724,9 +1727,21 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     scene.add(earthDragSphere);
     let dragController: ThreePointerDragController | null = null;
     let orbitDragging = false;
+    const cameraRig = createCameraMotionRig(
+      [camera.position.x, camera.position.y, camera.position.z],
+      [controls.target.x, controls.target.y, controls.target.z],
+      camera.fov,
+    );
+    const probeAngVel = new Vector3();
+    const probeDeltaQuat = new Quaternion();
+    const probeInvQuat = new Quaternion();
+    const probeAxis = new Vector3();
+    const probeStepQuat = new Quaternion();
+
     const onControlStart = () => {
       orbitDragging = true;
       cameraGoalRef.current = null;
+      cameraRig.cancel();
       requestRenderRef.current?.();
     };
     const onControlChange = () => {
@@ -2214,16 +2229,76 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
           } else {
             targetQuat.setFromUnitVectors(zUnit, bVec);
           }
-          probeAnchor.quaternion.slerp(targetQuat, Math.min(1, dt * 14));
-          if (probeAnchor.quaternion.angleTo(targetQuat) > 0.004) {
+          // Physically-motivated underdamped magnetic dipole oscillation (omega0 = 14.5 rad/s, zeta = 0.44):
+          // swings briskly toward local B and settles with 1-2 realistic compass micro-oscillations.
+          const subSteps = 2;
+          const subDt = Math.min(0.05, Math.max(0.001, dt)) / subSteps;
+          const omega0 = 14.5;
+          const zeta = 0.44;
+          let remainingAngle = 0;
+          for (let s = 0; s < subSteps; s += 1) {
+            probeInvQuat.copy(probeAnchor.quaternion).invert();
+            probeDeltaQuat.copy(targetQuat).multiply(probeInvQuat);
+            if (probeDeltaQuat.w < 0) {
+              probeDeltaQuat.set(
+                -probeDeltaQuat.x,
+                -probeDeltaQuat.y,
+                -probeDeltaQuat.z,
+                -probeDeltaQuat.w,
+              );
+            }
+            const sinHalf = Math.hypot(probeDeltaQuat.x, probeDeltaQuat.y, probeDeltaQuat.z);
+            remainingAngle = 2 * Math.atan2(sinHalf, Math.min(1, Math.max(-1, probeDeltaQuat.w)));
+            if (sinHalf > 1e-5) {
+              probeAxis.set(
+                probeDeltaQuat.x / sinHalf,
+                probeDeltaQuat.y / sinHalf,
+                probeDeltaQuat.z / sinHalf,
+              );
+              const torqueScale = omega0 * omega0 * remainingAngle;
+              probeAngVel.x += (probeAxis.x * torqueScale - 2 * zeta * omega0 * probeAngVel.x) * subDt;
+              probeAngVel.y += (probeAxis.y * torqueScale - 2 * zeta * omega0 * probeAngVel.y) * subDt;
+              probeAngVel.z += (probeAxis.z * torqueScale - 2 * zeta * omega0 * probeAngVel.z) * subDt;
+            } else {
+              probeAngVel.multiplyScalar(Math.max(0, 1 - 2 * zeta * omega0 * subDt));
+            }
+            const speed = probeAngVel.length();
+            if (speed > 1e-5) {
+              probeAxis.copy(probeAngVel).divideScalar(speed);
+              probeStepQuat.setFromAxisAngle(probeAxis, Math.min(speed * subDt, 0.8));
+              probeAnchor.quaternion.premultiply(probeStepQuat).normalize();
+            }
+          }
+          if (remainingAngle < 0.003 && probeAngVel.length() < 0.025) {
+            probeAnchor.quaternion.copy(targetQuat);
+            probeAngVel.set(0, 0, 0);
+          } else {
             probeSettling = true;
           }
         }
       }
 
-      // 5. Camera 360° recording orbit OR smooth preset fly-to OR turntable OrbitControls
+      // 5. Camera 360° recording orbit OR critically-damped preset fly-to OR turntable OrbitControls
       let dampingMoved = false;
+      if (cameraGoalRef.current) {
+        const g = cameraGoalRef.current;
+        cameraGoalRef.current = null;
+        cameraRig.setGoal(
+          [camera.position.x, camera.position.y, camera.position.z],
+          [controls.target.x, controls.target.y, controls.target.z],
+          camera.fov,
+          [g.pos.x, g.pos.y, g.pos.z],
+          [g.target.x, g.target.y, g.target.z],
+          camera.fov,
+          prefersReducedMotion(),
+        );
+        if (!cameraRig.isActive()) {
+          camera.position.copy(g.pos);
+          controls.target.copy(g.target);
+        }
+      }
       if (orbitRecordState?.active) {
+        cameraRig.cancel();
         orbitRecordState.elapsed += dt;
         const p = Math.min(1, orbitRecordState.elapsed / orbitRecordState.durationSec);
         const angle = orbitRecordState.startAngle + p * Math.PI * 2;
@@ -2238,19 +2313,11 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
         if (p >= 1) {
           stopRecording(false);
         }
-      } else if (cameraGoalRef.current) {
-        const alpha = Math.min(1, dt * 7.5);
-        camera.position.lerp(cameraGoalRef.current.pos, alpha);
-        controls.target.lerp(cameraGoalRef.current.target, alpha);
+      } else if (cameraRig.isActive()) {
+        const nextCam = cameraRig.step(dt);
+        camera.position.set(nextCam.pos[0], nextCam.pos[1], nextCam.pos[2]);
+        controls.target.set(nextCam.target[0], nextCam.target[1], nextCam.target[2]);
         camera.up.copy(yUp);
-        if (
-          camera.position.distanceTo(cameraGoalRef.current.pos) < 0.02
-          && controls.target.distanceTo(cameraGoalRef.current.target) < 0.02
-        ) {
-          camera.position.copy(cameraGoalRef.current.pos);
-          controls.target.copy(cameraGoalRef.current.target);
-          cameraGoalRef.current = null;
-        }
         dampingMoved = controls.update();
       } else {
         dampingMoved = controls.update();
@@ -2263,6 +2330,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
         st.playing && ((st.showFieldLines && st.showDirectionPulses) || st.sceneId === 'earth');
       const keepRunning =
         Boolean(orbitRecordState?.active)
+        || cameraRig.isActive()
         || cameraGoalRef.current !== null
         || Boolean(dragController?.isDragging())
         || orbitDragging

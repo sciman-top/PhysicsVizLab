@@ -1,7 +1,7 @@
 /**
  * Pure 3D ideal air-to-air thin convex lens solver (strictly n = n' = 1).
  *
- * Reuses `src/domain/solvers/optics2d.ts` for shared regime types & snapping.
+ * Reuses `src/domain/optics/optics2d.ts` for shared regime types & snapping.
  * Never mixes human-eye vitreous refractive index (n' = 1.336) into external lens state.
  *
  * Coordinate convention (right-handed, cm):
@@ -17,7 +17,7 @@
  *     Jacobian determinant det(J) = f^4 / D^4 > 0 everywhere (chirality-preserving).
  */
 
-import { type LensRegime } from '../solvers/optics2d.ts';
+import { type LensRegime } from './optics2d.ts';
 import {
   BENCH_MAX_X_CM,
   BENCH_MIN_X_CM,
@@ -591,6 +591,61 @@ export function mapNormalThinLens3D(
   return { x: nx / len, y: ny / len, z: nz / len };
 }
 
+/**
+ * Zero-allocation fused point + inverse-transpose normal transform for hot CPU mesh mapping loops.
+ * Writes `[p2.x, p2.y, p2.z, n2.x, n2.y, n2.z]` directly into `outBuf` at `outOffset`.
+ * Returns `false` if any mapped position component is non-finite.
+ */
+export function mapPointAndNormalThinLens3DInto(
+  px: number,
+  py: number,
+  pz: number,
+  nxIn: number,
+  nyIn: number,
+  nzIn: number,
+  focalLengthCm: number,
+  lensOffsetYCm: number,
+  clipEps: number,
+  nPrime: number,
+  outBuf: Float32Array,
+  outOffset: number,
+): boolean {
+  const f = focalLengthCm;
+  const D = px + f;
+  const eps = Number.isFinite(clipEps) && clipEps > 0 ? clipEps : SINGULARITY_EPS_CM;
+  const sideSign = D < 0 ? -1 : 1;
+  const absSafeD = Math.max(Math.abs(D), eps);
+  const safeD = sideSign * absSafeD;
+  const y1Tilde = py - lensOffsetYCm;
+
+  const x2 = (nPrime * f * px) / safeD;
+  const y2 = lensOffsetYCm + (f * y1Tilde) / safeD;
+  const z2 = (f * pz) / safeD;
+  if (!Number.isFinite(x2) || !Number.isFinite(y2) || !Number.isFinite(z2)) {
+    return false;
+  }
+
+  const nx = absSafeD * nxIn + sideSign * (y1Tilde * nyIn + pz * nzIn);
+  const ny = sideSign * nPrime * f * nyIn;
+  const nz = sideSign * nPrime * f * nzIn;
+  const len = Math.hypot(nx, ny, nz);
+
+  outBuf[outOffset] = x2;
+  outBuf[outOffset + 1] = y2;
+  outBuf[outOffset + 2] = z2;
+  if (len <= 1e-12) {
+    outBuf[outOffset + 3] = sideSign;
+    outBuf[outOffset + 4] = 0;
+    outBuf[outOffset + 5] = 0;
+  } else {
+    const invLen = 1 / len;
+    outBuf[outOffset + 3] = nx * invLen;
+    outBuf[outOffset + 4] = ny * invLen;
+    outBuf[outOffset + 5] = nz * invLen;
+  }
+  return true;
+}
+
 /** Pre-allocated typed-array pool for CPU Sutherland-Hodgman focal-plane & AABB clipping. */
 export interface FocalClipPool {
   readonly maxVertices: number;
@@ -613,9 +668,10 @@ export const LENS_INCIDENT_EPS_CM = 0.05;
 export const MODE_B_IMAGE_BOUND_CM = 75;
 
 export function createFocalClipPool(maxInputTriangles: number): FocalClipPool {
-  // Worst-case each triangle clipped by up to 6 AABB planes becomes a 9-gon (7 triangles = 21 vertices).
+  // Worst-case on the virtual side: dual plane clipping (focal + lens incident) yields up to a 5-gon
+  // (3 sub-triangles), each clipped by up to 6 AABB planes into a 9-gon (7 triangles = 21 vertices) -> 63 vertices/tri.
   const safeTriangles = Number.isFinite(maxInputTriangles) ? Math.max(1, Math.floor(maxInputTriangles)) : 1;
-  const maxVertices = Math.max(21, safeTriangles * 21);
+  const maxVertices = Math.max(63, safeTriangles * 63);
   return {
     maxVertices,
     realPositions: new Float32Array(maxVertices * 3),

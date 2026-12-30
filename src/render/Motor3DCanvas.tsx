@@ -4,6 +4,7 @@ import {
   DirectionalLight,
   HemisphereLight,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
@@ -61,6 +62,8 @@ import {
 import {
   configureStudioKeyShadow,
   createLabBenchContactShadow,
+  createLabMicroSurfaceMaps,
+  createLabStudioTabletop,
   createSoftShadowFloor,
   createStudioBackdropTexture,
   createTeachingStudioEnv,
@@ -267,6 +270,7 @@ export function Motor3DCanvas({
     // reflections, so the HDRI state is scaled down (fallback keeps the
     // original calibration). Eyeballed against 1080p shots, 2026-12-14.
     const HDRI_ENV_INTENSITY_SCALE = 0.32;
+    let activeEnvBaseScale = 1.0;
     void upgradeStudioEnvironment(renderer, scene, studioEnv).then((env) => {
       if (disposed) {
         if (env.handle !== studioEnv) env.handle.dispose();
@@ -275,8 +279,10 @@ export function Motor3DCanvas({
       studioEnv = env.handle;
       canvas.dataset.studioEnv = env.source;
       if (env.source === 'hdri-studio-512') {
-        scene.environmentIntensity = HDRI_ENV_INTENSITY_SCALE;
+        activeEnvBaseScale = HDRI_ENV_INTENSITY_SCALE;
+        scene.environmentIntensity = activeEnvBaseScale * qualityGovernor.getProfile().envIntensityScale;
       }
+      requestRender();
     });
 
     const camera = new PerspectiveCamera(34, 16 / 9, 0.1, 60);
@@ -293,13 +299,24 @@ export function Motor3DCanvas({
     });
 
     // Soft studio 3-point lighting complementing PMREM softbox IBL
-    const hemi = new HemisphereLight(0xdbeafe, 0x0f172a, 0.55);
-    const keyLight = new DirectionalLight(0xfff7ed, 1.45);
+    const hemi = new HemisphereLight(0xdbeafe, 0x0f172a, 0.42);
+    const keyLight = new DirectionalLight(0xfff5e6, 1.72);
     keyLight.position.set(4.5, 6.2, 5.5);
     configureStudioKeyShadow(keyLight, { halfExtent: 4.2, far: 22, bias: -0.0005, radius: 3.2 });
-    const rimLight = new DirectionalLight(0x7dd3fc, 0.85);
+    const rimLight = new DirectionalLight(0x7dd3fc, 1.15);
     rimLight.position.set(-5.2, 3.0, -4.5);
     scene.add(hemi, keyLight, rimLight);
+
+    const microMaps = createLabMicroSurfaceMaps({ size: 256, repeat: 2, seed: 20261230 });
+    const studioTabletop = createLabStudioTabletop({
+      width: 12.2,
+      depth: 11.4,
+      y: dcMotorSpec.footBottomY - 0.009,
+      z: 0.65,
+      style: 'phenolic-bench',
+      microMaps,
+    });
+    scene.add(studioTabletop.mesh);
 
     const contactShadow = createLabBenchContactShadow({
       width: 6.6,
@@ -414,7 +431,7 @@ export function Motor3DCanvas({
 
     const applyQualityProfile = (tier: QualityTier) => {
       const profile = qualityGovernor.getProfile();
-      scene.environmentIntensity = profile.envIntensityScale;
+      scene.environmentIntensity = activeEnvBaseScale * profile.envIntensityScale;
       contactShadow.mesh.visible = profile.contactShadow;
       renderer.shadowMap.enabled = profile.shadows;
       keyLight.castShadow = profile.shadows;
@@ -842,11 +859,72 @@ export function Motor3DCanvas({
         return;
       }
       modelRoot = gltf.scene;
+      // Upgrade scalar apparatus materials with physical clearcoat + micro-surface grain
+      // while preserving Cycles baked AO (aoMap on TEXCOORD_1) and the nameplate ORM carrier.
+      const upgradedMats = new Map<MeshStandardMaterial, MeshPhysicalMaterial>();
       modelRoot.traverse((obj) => {
-        if (obj instanceof Mesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
+        if (!(obj instanceof Mesh)) return;
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        const oldMat = obj.material;
+        if (!(oldMat instanceof MeshStandardMaterial)) return;
+        if (oldMat.name === 'PowerSupply_Housing_Mat') return;
+
+        let nextMat = upgradedMats.get(oldMat);
+        if (!nextMat) {
+          const nm = `${obj.name} ${oldMat.name}`.toLowerCase();
+          const isMagnetOrPlate = nm.includes('magnet') || nm.includes('polarity');
+          const isCastBase = nm.includes('base') || nm.includes('pillar') || nm.includes('cradle');
+          const isBrassOrComm =
+            nm.includes('brass') || nm.includes('commutator') || nm.includes('holder') || nm.includes('terminal') || nm.includes('busbar');
+          const isSteel = nm.includes('shaft') || nm.includes('spring') || nm.includes('bearing');
+
+          nextMat = new MeshPhysicalMaterial({
+            name: oldMat.name,
+            color: oldMat.color.clone(),
+            metalness: oldMat.metalness,
+            roughness: oldMat.roughness,
+            ...(oldMat.aoMap ? { aoMap: oldMat.aoMap, aoMapIntensity: 0.92 } : {}),
+            ...(isMagnetOrPlate
+              ? {
+                  bumpMap: microMaps.enamelBump,
+                  bumpScale: 0.004,
+                  roughnessMap: microMaps.enamelRoughness,
+                  roughness: 0.85,
+                  clearcoat: 0.72,
+                  clearcoatRoughness: 0.16,
+                }
+              : isCastBase
+                ? {
+                    bumpMap: microMaps.castIronBump,
+                    bumpScale: 0.012,
+                    roughnessMap: microMaps.castIronRoughness,
+                    roughness: 0.96,
+                    clearcoat: 0.12,
+                    clearcoatRoughness: 0.36,
+                  }
+                : isBrassOrComm
+                  ? {
+                      bumpMap: microMaps.turnedMetalBump,
+                      bumpScale: 0.005,
+                      roughnessMap: microMaps.turnedMetalRoughness,
+                      roughness: 0.88,
+                      clearcoat: 0.18,
+                      clearcoatRoughness: 0.22,
+                    }
+                  : isSteel
+                    ? {
+                        bumpMap: microMaps.brushedBump,
+                        bumpScale: 0.006,
+                        roughnessMap: microMaps.brushedRoughness,
+                        roughness: 0.86,
+                      }
+                    : {}),
+          });
+          upgradedMats.set(oldMat, nextMat);
+          oldMat.dispose();
         }
+        obj.material = nextMat;
       });
       tunePhysicalLabMaterials(modelRoot);
       scene.add(modelRoot);
@@ -928,6 +1006,8 @@ export function Motor3DCanvas({
       badgePowerRight.dispose();
       contactShadow.dispose();
       shadowFloor.dispose();
+      studioTabletop.dispose();
+      microMaps.dispose();
       backdrop.dispose();
       studioEnv.dispose();
       renderer.dispose();

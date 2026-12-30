@@ -23,6 +23,8 @@ export function useSceneDirector(sceneId: string, controller: SceneDirectorContr
       getReadyStatus: () => latestRef.current.getReadyStatus(),
       togglePlay: () => latestRef.current.togglePlay?.(),
       stepClock: (deltaSeconds) => latestRef.current.stepClock?.(deltaSeconds),
+      setCameraPose: (pos, target, smooth) =>
+        latestRef.current.setCameraPose?.(pos, target, smooth),
     };
     director.register(sceneId, proxy);
     return () => {

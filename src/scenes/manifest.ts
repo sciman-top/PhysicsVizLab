@@ -70,6 +70,4 @@ function requireManifest(slug: string): SceneManifest {
   return found;
 }
 
-export const rheostatManifest = requireManifest('rheostat');
 export const jouleManifest = requireManifest('joule');
-export const dcMotorManifest = requireManifest('dc-motor');

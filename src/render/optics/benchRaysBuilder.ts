@@ -6,6 +6,7 @@
  */
 
 import {
+  AdditiveBlending,
   BufferGeometry,
   DoubleSide,
   Float32BufferAttribute,
@@ -14,6 +15,7 @@ import {
   MeshBasicMaterial,
   type ShaderMaterial,
   SphereGeometry,
+  type Sprite,
   Vector3,
 } from 'three';
 import {
@@ -27,13 +29,19 @@ import {
   BENCH_TOP_CLIP_Y_CM,
   buildVolumetricBeamPlan,
   computeHalfCardUmbraGeometry,
+  computeRefractedUmbraGeometry,
+  type RefractedUmbraSourceKind,
   resolveEffectiveOpticalOccluderXCm,
   resolveIncidentOccluderVisualXCm,
   type VolumetricBeamSlice,
 } from '../../domain/optics/occlusionModel';
 import type { OcclusionClippedRay } from '../../domain/optics/principalRayOcclusion';
 import type { PointSourceFanRay3D, PrincipalRay3D } from '../../domain/optics/thinLens3d';
-import { createRayBatchBuilder, HALF_CARD_HEIGHT_CM } from './sharedOpticsPrimitives';
+import {
+  createOpticsLabelSprite,
+  createRayBatchBuilder,
+  HALF_CARD_HEIGHT_CM,
+} from './sharedOpticsPrimitives';
 import {
   createVolumetricBeamMaterial,
   syncVolumetricBeamMaterial,
@@ -178,6 +186,13 @@ export interface BenchRaysController {
     lensOffsetYCm: number;
     xLeftCm?: number;
     visible: boolean;
+    showUmbra?: boolean;
+    umbraSourceKind?: RefractedUmbraSourceKind;
+    objectDistanceCm?: number;
+    sourceYCm?: number;
+    sourceRadiusCm?: number;
+    focalLengthCm?: number;
+    screenXCm?: number;
   }) => void;
   dispose: () => void;
 }
@@ -189,11 +204,126 @@ export function createBenchRaysController(
 ): BenchRaysController {
   const raysBatch = createRayBatchBuilder(raysGroup);
   const blindZoneBatch = createRayBatchBuilder(blindZoneGroup);
+  const zoneLabelsGroup = new Group();
+  zoneLabelsGroup.name = 'OcclusionZone_Labels';
+  blindZoneGroup.add(zoneLabelsGroup);
+
+  let blindZoneLabelSprite: Sprite | null = null;
+  let umbraLabelSprite: Sprite | null = null;
+  let antumbraLabelSprite: Sprite | null = null;
+
+  const ensureZoneLabelSprite = (
+    slot: 'blind' | 'umbra' | 'antumbra',
+  ): Sprite | null => {
+    if (typeof document === 'undefined') return null;
+    if (slot === 'blind') {
+      if (!blindZoneLabelSprite) {
+        blindZoneLabelSprite = createOpticsLabelSprite('成像盲区', {
+          borderHex: 'rgba(192, 132, 252, 0.95)',
+          textHex: '#f3e8ff',
+          scale: [9.4, 2.35],
+          fontSizePx: 62,
+        });
+        zoneLabelsGroup.add(blindZoneLabelSprite);
+      }
+      return blindZoneLabelSprite;
+    }
+    if (slot === 'antumbra') {
+      if (!antumbraLabelSprite) {
+        antumbraLabelSprite = createOpticsLabelSprite('伪本影', {
+          borderHex: 'rgba(251, 191, 36, 0.95)',
+          textHex: '#fef3c7',
+          scale: [9.4, 2.35],
+          fontSizePx: 62,
+        });
+        zoneLabelsGroup.add(antumbraLabelSprite);
+      }
+      return antumbraLabelSprite;
+    }
+    if (!umbraLabelSprite) {
+      umbraLabelSprite = createOpticsLabelSprite('本影', {
+        borderHex: 'rgba(251, 113, 133, 0.95)',
+        textHex: '#ffe4e6',
+        scale: [9.4, 2.35],
+        fontSizePx: 62,
+      });
+      zoneLabelsGroup.add(umbraLabelSprite);
+    }
+    return umbraLabelSprite;
+  };
+
+  const clearBlindZoneKeepingLabels = () => {
+    zoneLabelsGroup.removeFromParent();
+    blindZoneBatch.clear();
+    if (blindZoneLabelSprite) blindZoneLabelSprite.visible = false;
+    if (umbraLabelSprite) umbraLabelSprite.visible = false;
+    if (antumbraLabelSprite) antumbraLabelSprite.visible = false;
+    blindZoneGroup.add(zoneLabelsGroup);
+  };
   const sharedBeamMat: ShaderMaterial = createVolumetricBeamMaterial(0xfff3d6, 0.25, {
     fresnelPow: 1.5,
     benchTopClipY: BENCH_TOP_CLIP_Y,
     frontOnly: true,
   });
+
+  // Pooled photon wavefront pulse beads & lens-refraction spark meshes (zero per-frame geometry allocation)
+  const wavefrontGroup = new Group();
+  wavefrontGroup.name = 'OpticalRay_WavefrontPulses';
+  raysGroup.add(wavefrontGroup);
+  const pulseGeo = new SphereGeometry(0.26, 12, 10);
+  const pulseHaloGeo = new SphereGeometry(0.56, 12, 10);
+  const pulsePool: Array<{ core: Mesh; halo: Mesh }> = [];
+  let activePulseCount = 0;
+  const resetWavefrontPulses = () => {
+    activePulseCount = 0;
+    for (const item of pulsePool) {
+      item.core.visible = false;
+      item.halo.visible = false;
+    }
+  };
+  const emitWavefrontPulse = (pos: Vector3, colorHex: number, scale = 1.0, opacity = 0.92) => {
+    let slot = pulsePool[activePulseCount];
+    if (!slot) {
+      const core = new Mesh(
+        pulseGeo,
+        new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }),
+      );
+      const halo = new Mesh(
+        pulseHaloGeo,
+        new MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.55,
+          blending: AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+      );
+      core.renderOrder = 14;
+      halo.renderOrder = 13;
+      wavefrontGroup.add(halo, core);
+      slot = { core, halo };
+      pulsePool.push(slot);
+    }
+    activePulseCount += 1;
+    slot.core.position.copy(pos);
+    slot.core.scale.setScalar(scale);
+    (slot.core.material as MeshBasicMaterial).opacity = Math.min(1, opacity);
+    slot.core.visible = true;
+    slot.halo.position.copy(pos);
+    slot.halo.scale.setScalar(scale * 1.15);
+    const haloMat = slot.halo.material as MeshBasicMaterial;
+    haloMat.color.setHex(colorHex);
+    haloMat.opacity = Math.min(0.65, opacity * 0.58);
+    slot.halo.visible = true;
+  };
+
+  const clearRaysKeepingWavefront = () => {
+    wavefrontGroup.removeFromParent();
+    raysBatch.clear();
+    resetWavefrontPulses();
+    raysGroup.add(wavefrontGroup);
+  };
 
   const clearConeGroup = () => {
     for (const child of coneGroup.children) {
@@ -236,7 +366,7 @@ export function createBenchRaysController(
     animProgress = 1,
     imageDistanceCm: number | null = null,
   ) => {
-    raysBatch.clear();
+    clearRaysKeepingWavefront();
     raysGroup.visible = visible;
     if (!visible) return;
 
@@ -319,6 +449,9 @@ export function createBenchRaysController(
             } else {
               raysBatch.addArrowCone(p0, pStop, hex, { t: tIn, radius: 0.40 * aScale, length: 1.12 * aScale });
             }
+          }
+          if (isAnim && pIn > 0.02 && pIn < 0.99) {
+            emitWavefrontPulse(pStop, hex, 0.96, 0.94);
           }
         }
         continue;
@@ -404,6 +537,13 @@ export function createBenchRaysController(
           if (pEnd.distanceTo(pRevHit) > 1.2) {
             raysBatch.addArrowCone(pEnd, pRevHit, hex, { t: 1 - arrowTOut, radius: 0.40, length: 1.12 });
           }
+          if (pIn > 0.02 && pIn < 0.99) {
+            emitWavefrontPulse(pRevHit, hex, 1.0, 0.96);
+          }
+        }
+        if (p >= 0.36 && p <= 0.58) {
+          const sparkEnv = Math.sin(((p - 0.36) / 0.22) * Math.PI);
+          emitWavefrontPulse(pHit, 0xe0f2fe, 0.72 + 0.55 * sparkEnv, 0.85 * sparkEnv);
         }
         if (pOut > 0) {
           const pRevObj = pHit.clone().lerp(p0, pOut);
@@ -411,6 +551,9 @@ export function createBenchRaysController(
             addRayTube(pHit, pRevObj, hex, 0.11);
             if (pHit.distanceTo(pRevObj) > 1.2) {
               raysBatch.addArrowCone(pHit, pRevObj, hex, { t: 1 - tIn, radius: 0.40, length: 1.12 });
+            }
+            if (pOut > 0.02 && pOut < 0.99) {
+              emitWavefrontPulse(pRevObj, hex, 1.05, 0.96);
             }
           }
         }
@@ -425,6 +568,13 @@ export function createBenchRaysController(
               raysBatch.addArrowCone(p0, pHitDraw, hex, { t: tIn, radius: 0.40, length: 1.12 });
             }
           }
+          if (isAnim && pIn > 0.02 && pIn < 0.99) {
+            emitWavefrontPulse(pHitDraw, hex, 1.0, 0.96);
+          }
+        }
+        if (isAnim && p >= 0.36 && p <= 0.58) {
+          const sparkEnv = Math.sin(((p - 0.36) / 0.22) * Math.PI);
+          emitWavefrontPulse(pHit, 0xe0f2fe, 0.72 + 0.55 * sparkEnv, 0.85 * sparkEnv);
         }
         if (pOut > 0 && pHit.distanceTo(pEnd) > 0.05) {
           addRayTube(pHit, pEnd, hex, 0.11);
@@ -434,6 +584,9 @@ export function createBenchRaysController(
             } else {
               raysBatch.addArrowCone(pHit, pEnd, hex, { t: arrowTOut, radius: 0.40, length: 1.12 });
             }
+          }
+          if (isAnim && pOut > 0.02 && pOut < 0.99) {
+            emitWavefrontPulse(pEnd, hex, 1.05, 0.96);
           }
         }
       }
@@ -486,7 +639,7 @@ export function createBenchRaysController(
     animProgress?: number;
     showVirtualExtensions?: boolean;
   }) => {
-    raysBatch.clear();
+    clearRaysKeepingWavefront();
     raysGroup.visible = params.visible;
     if (!params.visible) return;
 
@@ -709,7 +862,7 @@ export function createBenchRaysController(
     visible: boolean;
     reverseRays?: boolean;
   }) => {
-    raysBatch.clear();
+    clearRaysKeepingWavefront();
     raysGroup.visible = params.visible;
     if (!params.visible) return;
 
@@ -830,7 +983,7 @@ export function createBenchRaysController(
     maxRays: number;
     visible: boolean;
   }) => {
-    raysBatch.clear();
+    clearRaysKeepingWavefront();
     raysGroup.visible = params.visible;
     if (!params.visible) return;
 
@@ -933,6 +1086,12 @@ export function createBenchRaysController(
     edgeDot.position.set(xOcc, activeYB, 0);
     raysGroup.add(edgeDot);
 
+    const uOcc = Math.abs(xOcc);
+    const hasVirtualOccImg = uOcc < safeF - 0.15;
+    const virtualOccX = hasVirtualOccImg
+      ? Math.max(BENCH_MIN_X_CM, (uOcc * safeF) / (uOcc - safeF))
+      : null;
+
     for (const { m, hex } of chosen.slice(0, targetCount)) {
       const ySrc = activeYB + m * dxToSrc;
       const yLens = activeYB + m * dxToLens;
@@ -944,8 +1103,26 @@ export function createBenchRaysController(
       const pScreen = clipEndAboveBench(pLens, new Vector3(screenXCm, yAtScreen, 0));
 
       addRayTube(pSrc, pEdge, hex, 0.045);
+      if (pSrc.distanceTo(pEdge) > 2.2) {
+        raysBatch.addArrowCone(pSrc, pEdge, hex, { t: 0.52, radius: 0.22, length: 0.64 });
+      }
       addRayTube(pEdge, pLens, hex, 0.068);
+      if (pEdge.distanceTo(pLens) > 2.0) {
+        raysBatch.addArrowCone(pEdge, pLens, hex, { t: 0.52, radius: 0.27, length: 0.78 });
+      }
       addRayTube(pLens, pScreen, hex, 0.068);
+      if (pLens.distanceTo(pScreen) > 2.2) {
+        raysBatch.addArrowCone(pLens, pScreen, hex, { t: 0.45, radius: 0.27, length: 0.78 });
+      }
+
+      // When u_occ < f (virtual silhouette), extend refracted rays backward to the virtual silhouette edge point
+      if (virtualOccX !== null) {
+        const yVirt = yLens + mOut * virtualOccX;
+        const pVirt = clipEndAboveBench(pLens, new Vector3(virtualOccX, yVirt, 0));
+        if (pLens.distanceTo(pVirt) > 0.2) {
+          addDashedLine(pLens, pVirt, hex);
+        }
+      }
     }
   };
 
@@ -961,7 +1138,7 @@ export function createBenchRaysController(
     rayLevel: number,
     occluderCardSizeCm = HALF_CARD_HEIGHT_CM,
   ) => {
-    raysBatch.clear();
+    clearRaysKeepingWavefront();
     const showLines = rayLevel === 1 || rayLevel === 2 || rayLevel === 4 || rayLevel === 5;
     raysGroup.visible = showLines;
     if (!showLines) return;
@@ -1313,8 +1490,15 @@ export function createBenchRaysController(
     lensOffsetYCm: number;
     xLeftCm?: number;
     visible: boolean;
+    showUmbra?: boolean;
+    umbraSourceKind?: RefractedUmbraSourceKind;
+    objectDistanceCm?: number;
+    sourceYCm?: number;
+    sourceRadiusCm?: number;
+    focalLengthCm?: number;
+    screenXCm?: number;
   }) => {
-    blindZoneBatch.clear();
+    clearBlindZoneKeepingLabels();
     const umbra = computeHalfCardUmbraGeometry({
       occluderMode: params.occluderMode,
       occluderXCm: params.occluderXCm,
@@ -1324,111 +1508,336 @@ export function createBenchRaysController(
       lensOffsetYCm: params.lensOffsetYCm,
       xLeftCm: params.xLeftCm,
     });
-    const active = params.visible && umbra.active;
-    blindZoneGroup.visible = active;
-    if (!active) return;
+    const blindActive = params.visible && umbra.active;
 
-    const { yLensBotCm: yLensBot, yLensTopCm: yLensTop, endLower, endUpper, polygon2D: polyPts } = umbra;
+    const refractedUmbra =
+      params.showUmbra &&
+      params.umbraSourceKind !== undefined &&
+      params.focalLengthCm !== undefined &&
+      params.screenXCm !== undefined
+        ? computeRefractedUmbraGeometry({
+            occluderMode: params.occluderMode,
+            sourceKind: params.umbraSourceKind,
+            objectDistanceCm: params.objectDistanceCm ?? 25,
+            sourceYCm: params.sourceYCm ?? params.lensOffsetYCm,
+            sourceRadiusCm: params.sourceRadiusCm ?? 0,
+            occluderXCm: params.occluderXCm,
+            occluderOffsetYCm: params.occluderOffsetYCm,
+            occluderCardSizeCm: params.occluderCardSizeCm ?? HALF_CARD_HEIGHT_CM,
+            lensRadiusCm: params.lensRadiusCm,
+            lensOffsetYCm: params.lensOffsetYCm,
+            focalLengthCm: params.focalLengthCm,
+            screenXCm: params.screenXCm,
+          })
+        : null;
+    const umbraActive = Boolean(refractedUmbra?.active);
 
-    if (polyPts.length >= 3) {
-      const cardSize = params.occluderCardSizeCm ?? HALF_CARD_HEIGHT_CM;
-      const halfW = cardSize * 0.5;
-      const xOcc = Math.min(-0.05, params.occluderXCm);
-      const lensR = Math.max(0.1, params.lensRadiusCm);
-      // Exact 3D lateral half-width zHalf(x) of the umbra cone formed by the square card (half-width halfW at xOcc)
-      // and the circular lens aperture (half-width lensR at x = 0): linearly interpolates to halfW at xOcc
-      // and converges to 0 at the same apex when halfW < lensR.
-      const slopeZ = (halfW - lensR) / xOcc;
-      const zHalfAt = (px: number) => Math.max(0, Math.min(14, halfW + slopeZ * (px - xOcc)));
+    const anyActive = blindActive || umbraActive;
+    blindZoneGroup.visible = anyActive;
+    if (!anyActive) return;
 
-      const n = polyPts.length;
-      const positions: number[] = [];
-      // First n vertices: front face (+z), next n vertices: back face (-z)
-      for (let i = 0; i < n; i++) {
-        const [px, py] = polyPts[i]!;
-        positions.push(px, py, zHalfAt(px));
+    if (blindActive) {
+      const { yLensBotCm: yLensBot, yLensTopCm: yLensTop, endLower, endUpper, polygon2D: polyPts } = umbra;
+
+      if (polyPts.length >= 3) {
+        const cardSize = params.occluderCardSizeCm ?? HALF_CARD_HEIGHT_CM;
+        const halfW = cardSize * 0.5;
+        const xOcc = Math.min(-0.05, params.occluderXCm);
+        const lensR = Math.max(0.1, params.lensRadiusCm);
+        // Exact 3D lateral half-width zHalf(x) of the umbra cone formed by the square card (half-width halfW at xOcc)
+        // and the circular lens aperture (half-width lensR at x = 0): linearly interpolates to halfW at xOcc
+        // and converges to 0 at the same apex when halfW < lensR.
+        const slopeZ = (halfW - lensR) / xOcc;
+        const zHalfAt = (px: number) => Math.max(0, Math.min(14, halfW + slopeZ * (px - xOcc)));
+
+        const n = polyPts.length;
+        const positions: number[] = [];
+        // First n vertices: front face (+z), next n vertices: back face (-z)
+        for (let i = 0; i < n; i++) {
+          const [px, py] = polyPts[i]!;
+          positions.push(px, py, zHalfAt(px));
+        }
+        for (let i = 0; i < n; i++) {
+          const [px, py] = polyPts[i]!;
+          positions.push(px, py, -zHalfAt(px));
+        }
+
+        const indices: number[] = [];
+        // Front face (+z) & Back face (-z)
+        for (let i = 1; i < n - 1; i++) {
+          indices.push(0, i, i + 1);
+          indices.push(n, n + i + 1, n + i);
+        }
+        // Perimeter side faces connecting front (+z) and back (-z) along every polygon edge
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          const zi = zHalfAt(polyPts[i]![0]);
+          const zj = zHalfAt(polyPts[j]![0]);
+          if (zi <= 1e-4 && zj <= 1e-4) continue;
+          const fI = i;
+          const fJ = j;
+          const bI = n + i;
+          const bJ = n + j;
+          indices.push(fI, fJ, bJ);
+          indices.push(fI, bJ, bI);
+        }
+
+        const polyGeo = new BufferGeometry();
+        polyGeo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+        polyGeo.setIndex(indices);
+        polyGeo.computeVertexNormals();
+        const polyMat = new MeshBasicMaterial({
+          color: 0x0f172a,
+          transparent: true,
+          opacity: 0.24,
+          depthTest: true,
+          depthWrite: false,
+          side: DoubleSide,
+        });
+        const polyMesh = new Mesh(polyGeo, polyMat);
+        polyMesh.renderOrder = -2;
+        blindZoneGroup.add(polyMesh);
+
+        // Subtle 3D wireframe ridges along front (+z) & back (-z) umbra silhouettes so oblique views read as a true 3D volume
+        for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n;
+          const [x0, y0] = polyPts[i]!;
+          const [x1, y1] = polyPts[j]!;
+          const z0 = zHalfAt(x0);
+          const z1 = zHalfAt(x1);
+          if (z0 > 0.05 || z1 > 0.05) {
+            blindZoneBatch.addDashed(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1), 0xc084fc, {
+              dashSize: 0.55,
+              gapSize: 0.4,
+              opacity: 0.28,
+            });
+            blindZoneBatch.addDashed(new Vector3(x0, y0, -z0), new Vector3(x1, y1, -z1), 0xc084fc, {
+              dashSize: 0.55,
+              gapSize: 0.4,
+              opacity: 0.28,
+            });
+          }
+        }
+
+        // Crisp 3D label + leader line pointing into the left imaging blind-zone centroid
+        const label = ensureZoneLabelSprite('blind');
+        if (label) {
+          let sx = 0;
+          let sy = 0;
+          let maxY = Number.NEGATIVE_INFINITY;
+          for (const [px, py] of polyPts) {
+            sx += px;
+            sy += py;
+            if (py > maxY) maxY = py;
+          }
+          const cx = sx / n;
+          const cy = sy / n;
+          // Shift label gently right toward the occluder when blind zone sits far left so it never clips off-viewport.
+          // Keep vertical anchor slightly lower than the right-side "本影" badge to prevent oblique-view overlap.
+          const labelX = Math.max(cx, params.occluderXCm - 3.2);
+          const labelY = Math.min(10.4, Math.max(maxY + 1.8, params.lensOffsetYCm + 3.6));
+          label.position.set(labelX, labelY, 0.32);
+          label.visible = true;
+          blindZoneBatch.addTube(
+            new Vector3(labelX, labelY - 1.15, 0.14),
+            new Vector3(cx, cy, 0.14),
+            0xc084fc,
+            0.04,
+            0.82,
+          );
+        }
       }
-      for (let i = 0; i < n; i++) {
-        const [px, py] = polyPts[i]!;
-        positions.push(px, py, -zHalfAt(px));
-      }
 
-      const indices: number[] = [];
-      // Front face (+z) & Back face (-z)
-      for (let i = 1; i < n - 1; i++) {
-        indices.push(0, i, i + 1);
-        indices.push(n, n + i + 1, n + i);
-      }
-      // Perimeter side faces connecting front (+z) and back (-z) along every polygon edge
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n;
-        const zi = zHalfAt(polyPts[i]![0]);
-        const zj = zHalfAt(polyPts[j]![0]);
-        if (zi <= 1e-4 && zj <= 1e-4) continue;
-        const fI = i;
-        const fJ = j;
-        const bI = n + i;
-        const bJ = n + j;
-        indices.push(fI, fJ, bJ);
-        indices.push(fI, bJ, bI);
-      }
-
-      const polyGeo = new BufferGeometry();
-      polyGeo.setAttribute('position', new Float32BufferAttribute(positions, 3));
-      polyGeo.setIndex(indices);
-      polyGeo.computeVertexNormals();
-      const polyMat = new MeshBasicMaterial({
-        color: 0x0f172a,
-        transparent: true,
-        opacity: 0.24,
-        depthTest: true,
-        depthWrite: false,
-        side: DoubleSide,
+      // Keep the z = 0 principal-plane dashed tangent rays for crisp 2D/classroom geometry instruction
+      blindZoneBatch.addDashed(new Vector3(0, yLensBot, 0.04), new Vector3(endLower.x, endLower.y, 0.04), 0xc084fc, {
+        dashSize: 0.85,
+        gapSize: 0.5,
+        opacity: 0.92,
       });
-      const polyMesh = new Mesh(polyGeo, polyMat);
-      polyMesh.renderOrder = -2;
-      blindZoneGroup.add(polyMesh);
+      blindZoneBatch.addDashed(new Vector3(0, yLensTop, 0.04), new Vector3(endUpper.x, endUpper.y, 0.04), 0xc084fc, {
+        dashSize: 0.85,
+        gapSize: 0.5,
+        opacity: 0.92,
+      });
+    }
 
-      // Subtle 3D wireframe ridges along front (+z) & back (-z) umbra silhouettes so oblique views read as a true 3D volume
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n;
-        const [x0, y0] = polyPts[i]!;
-        const [x1, y1] = polyPts[j]!;
-        const z0 = zHalfAt(x0);
-        const z1 = zHalfAt(x1);
-        if (z0 > 0.05 || z1 > 0.05) {
-          blindZoneBatch.addDashed(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1), 0xc084fc, {
-            dashSize: 0.55,
-            gapSize: 0.4,
-            opacity: 0.28,
-          });
-          blindZoneBatch.addDashed(new Vector3(x0, y0, -z0), new Vector3(x1, y1, -z1), 0xc084fc, {
-            dashSize: 0.55,
-            gapSize: 0.4,
-            opacity: 0.28,
+    if (umbraActive && refractedUmbra) {
+      const UMBRA_BORDER_HEX = 0xfb7185;
+      for (const poly of refractedUmbra.polygons2D) {
+        if (poly.length < 3) continue;
+        const positions: number[] = [];
+        const indices: number[] = [];
+        for (const [px, py] of poly) {
+          positions.push(px, py, 0.02);
+        }
+        for (let i = 1; i < poly.length - 1; i++) {
+          indices.push(0, i, i + 1);
+        }
+        const geo = new BufferGeometry();
+        geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        const mat = new MeshBasicMaterial({
+          color: 0x4c1d35,
+          transparent: true,
+          opacity: 0.38,
+          depthTest: true,
+          depthWrite: false,
+          side: DoubleSide,
+        });
+        const mesh = new Mesh(geo, mat);
+        mesh.renderOrder = -1;
+        blindZoneGroup.add(mesh);
+
+        // Crisp closed perimeter outline strictly tracing the true umbra polygon boundary
+        for (let i = 0; i < poly.length; i++) {
+          const [x0, y0] = poly[i]!;
+          const [x1, y1] = poly[(i + 1) % poly.length]!;
+          blindZoneBatch.addTube(new Vector3(x0, y0, 0.07), new Vector3(x1, y1, 0.07), UMBRA_BORDER_HEX, 0.07, 0.92);
+        }
+      }
+
+      // Subtle dashed construction rays framing how the lens converges the occluder edges onto the umbra
+      const isExtendedDisk = params.umbraSourceKind === 'extended-disk';
+      for (const ray of refractedUmbra.boundaryRays) {
+        for (let i = 0; i < ray.points.length - 1; i++) {
+          const [x0, y0] = ray.points[i]!;
+          const [x1, y1] = ray.points[i + 1]!;
+          blindZoneBatch.addDashed(new Vector3(x0, y0, 0.05), new Vector3(x1, y1, 0.05), UMBRA_BORDER_HEX, {
+            dashSize: 0.72,
+            gapSize: 0.52,
+            opacity: isExtendedDisk ? 0.42 : 0.78,
+            radius: isExtendedDisk ? 0.036 : 0.05,
           });
         }
       }
-    }
 
-    // Keep the z = 0 principal-plane dashed tangent rays for crisp 2D/classroom geometry instruction
-    blindZoneBatch.addDashed(new Vector3(0, yLensBot, 0.04), new Vector3(endLower.x, endLower.y, 0.04), 0xc084fc, {
-      dashSize: 0.85,
-      gapSize: 0.5,
-      opacity: 0.92,
-    });
-    blindZoneBatch.addDashed(new Vector3(0, yLensTop, 0.04), new Vector3(endUpper.x, endUpper.y, 0.04), 0xc084fc, {
-      dashSize: 0.85,
-      gapSize: 0.5,
-      opacity: 0.92,
-    });
+      // Highlight the exact conjugate silhouette real-image plane v_occ in sky-cyan (#38bdf8)
+      // clipped strictly to the umbra polygon span at x = vx (no protruding stub ends).
+      if (refractedUmbra.conjugateImageXCm !== null) {
+        const vx = refractedUmbra.conjugateImageXCm;
+        let minYAtV = Number.POSITIVE_INFINITY;
+        let maxYAtV = Number.NEGATIVE_INFINITY;
+        for (const poly of refractedUmbra.polygons2D) {
+          for (let i = 0; i < poly.length; i++) {
+            const [x0, y0] = poly[i]!;
+            const [x1, y1] = poly[(i + 1) % poly.length]!;
+            if (Math.abs(x0 - vx) <= 1e-3) {
+              minYAtV = Math.min(minYAtV, y0);
+              maxYAtV = Math.max(maxYAtV, y0);
+            }
+            if ((x0 < vx && x1 > vx) || (x1 < vx && x0 > vx)) {
+              const t = (vx - x0) / (x1 - x0);
+              const yCross = y0 + t * (y1 - y0);
+              minYAtV = Math.min(minYAtV, yCross);
+              maxYAtV = Math.max(maxYAtV, yCross);
+            }
+          }
+        }
+        if (Number.isFinite(minYAtV) && Number.isFinite(maxYAtV) && maxYAtV > minYAtV + 0.05) {
+          blindZoneBatch.addDashed(
+            new Vector3(vx, Math.max(BENCH_TOP_CLIP_Y, minYAtV), 0.08),
+            new Vector3(vx, Math.min(13, maxYAtV), 0.08),
+            0x38bdf8,
+            { dashSize: 0.48, gapSize: 0.34, opacity: 0.92, radius: 0.058 },
+          );
+        }
+      }
+
+      if (refractedUmbra.labelAnchor) {
+        const label = ensureZoneLabelSprite('umbra');
+        if (label) {
+          const anchorX = refractedUmbra.labelAnchor.x;
+          const anchorY = refractedUmbra.labelAnchor.y;
+          let maxRightY = anchorY;
+          for (const poly of refractedUmbra.polygons2D) {
+            for (const [px, py] of poly) {
+              if (Math.abs(px - anchorX) < 6 && py > maxRightY) {
+                maxRightY = py;
+              }
+            }
+          }
+          // If conjugate plane v_occ is nearby, nudge the red "本影" label slightly horizontally away from v_occ
+          // so it never overlaps the sky-cyan "剪影实像" label when both are displayed simultaneously.
+          let labelX = anchorX;
+          if (refractedUmbra.conjugateImageXCm !== null) {
+            const dx = anchorX - refractedUmbra.conjugateImageXCm;
+            if (Math.abs(dx) < 5.5) {
+              labelX = refractedUmbra.conjugateImageXCm + (dx >= 0 ? 5.6 : -5.6);
+            }
+          }
+          const labelY = Math.min(13.4, Math.max(maxRightY + 3.4, anchorY + 5.2));
+          label.position.set(labelX, labelY, 0.34);
+          label.visible = true;
+          // Crisp leader line from label bottom directly into the umbra core so the target region is unmistakable
+          blindZoneBatch.addTube(
+            new Vector3(labelX, labelY - 1.15, 0.14),
+            new Vector3(anchorX, anchorY, 0.14),
+            UMBRA_BORDER_HEX,
+            0.045,
+            0.88,
+          );
+        }
+      }
+
+      // When an extended-disk umbra diamond closes strictly before the screen, mark the antumbra (伪本影) wedge
+      // so students immediately understand why a softer dark spot still appears on the screen past the umbra apex.
+      if (refractedUmbra.antumbraSpan) {
+        const ant = refractedUmbra.antumbraSpan;
+        const ANTUMBRA_HEX = 0xfbbf24;
+        blindZoneBatch.addDashed(
+          new Vector3(ant.xApexCm, ant.yApexCm, 0.06),
+          new Vector3(ant.xScreenCm, ant.yTopAtScreenCm, 0.06),
+          ANTUMBRA_HEX,
+          { dashSize: 0.65, gapSize: 0.45, opacity: 0.72, radius: 0.045 },
+        );
+        blindZoneBatch.addDashed(
+          new Vector3(ant.xApexCm, ant.yApexCm, 0.06),
+          new Vector3(ant.xScreenCm, ant.yBotAtScreenCm, 0.06),
+          ANTUMBRA_HEX,
+          { dashSize: 0.65, gapSize: 0.45, opacity: 0.72, radius: 0.045 },
+        );
+        const antLabel = ensureZoneLabelSprite('antumbra');
+        if (antLabel) {
+          const midX = 0.5 * (ant.xApexCm + ant.xScreenCm);
+          const midY = 0.5 * (ant.yTopAtScreenCm + ant.yBotAtScreenCm);
+          const antLabelY = Math.min(12.2, Math.max(ant.yTopAtScreenCm + 2.2, midY + 4.0));
+          antLabel.position.set(midX, antLabelY, 0.34);
+          antLabel.visible = true;
+          blindZoneBatch.addTube(
+            new Vector3(midX, antLabelY - 1.15, 0.14),
+            new Vector3(midX, midY, 0.14),
+            ANTUMBRA_HEX,
+            0.042,
+            0.84,
+          );
+        }
+      }
+    }
   };
 
   const dispose = () => {
+    wavefrontGroup.removeFromParent();
+    zoneLabelsGroup.removeFromParent();
+    for (const spr of [blindZoneLabelSprite, umbraLabelSprite, antumbraLabelSprite]) {
+      if (!spr) continue;
+      spr.material.map?.dispose();
+      spr.material.dispose();
+    }
+    blindZoneLabelSprite = null;
+    umbraLabelSprite = null;
+    antumbraLabelSprite = null;
     raysBatch.dispose();
     clearConeGroup();
     sharedBeamMat.dispose();
     blindZoneBatch.dispose();
+    pulseGeo.dispose();
+    pulseHaloGeo.dispose();
+    for (const item of pulsePool) {
+      (item.core.material as MeshBasicMaterial).dispose();
+      (item.halo.material as MeshBasicMaterial).dispose();
+    }
+    pulsePool.length = 0;
   };
 
   return {

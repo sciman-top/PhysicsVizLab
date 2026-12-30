@@ -241,9 +241,10 @@ export function solveStandaloneEyeAccommodationCm(params: {
   const safeElong = Number.isFinite(params.axialElongationCm) ? params.axialElongationCm : 0;
   const retinaDistCm = Math.max(1.5, EYE_EMMETROPIA_RETINA_CM + safeElong);
   const isPosInf = params.objectDistCm === Number.POSITIVE_INFINITY;
-  const invU = !isPosInf && Number.isFinite(params.objectDistCm) && params.objectDistCm > 0
-    ? 1 / params.objectDistCm
-    : 0;
+  if (!isPosInf && (!Number.isFinite(params.objectDistCm) || params.objectDistCm <= 0)) {
+    return { focalLengthCm: fMin, isWithinAccommodationRange: false };
+  }
+  const invU = isPosInf ? 0 : 1 / params.objectDistCm;
   const invF = invU + EYE_N_VITREOUS / retinaDistCm;
   const idealF = invF > 1e-6 ? 1 / invF : fMax;
   const focalLengthCm = Math.max(fMin, Math.min(fMax, idealF));
@@ -498,7 +499,7 @@ export interface EyeViewingLensInput {
   readonly autoAccommodate?: boolean;
   /** Manual eye focal length (used when autoAccommodate === false). */
   readonly manualEyeFocalLengthCm?: number;
-  /** Optional corrective glasses focal length f_g (cm, e.g. -16.67 for -600D myopia glasses). */
+  /** Optional corrective glasses focal length f_g (cm, e.g. -16.67 for -6.00 D (600 度) myopia glasses). */
   readonly glassesFocalLengthCm?: number | null;
   /** Optional independent axial coordinate x_g (cm) for the second lens; defaults to eyeXCm - EYE_GLASSES_TO_H_CM. */
   readonly glassesXCm?: number | null;
@@ -756,13 +757,15 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
 
   // Always solve prescription for the relaxed eye (EYE_F_MAX_CM) so wearing a wrong lens never
   // pollutes the recommended exact correction focal length.
-  const exactCorrectionGlassesFocalCm = solveExactGlassesForPrimaryImageCm({
-    primaryImageXCm,
-    eyeXCm: eyeX,
-    eyeFocalLengthCm: EYE_F_MAX_CM,
-    axialElongationCm: axialElongation,
-    glassesToHCm: dGH,
-  });
+  const exactCorrectionGlassesFocalCm = canFitGlasses
+    ? solveExactGlassesForPrimaryImageCm({
+        primaryImageXCm,
+        eyeXCm: eyeX,
+        eyeFocalLengthCm: EYE_F_MAX_CM,
+        axialElongationCm: axialElongation,
+        glassesToHCm: dGH,
+      })
+    : null;
 
   // 4. Sharpness & unresolvability derived monotonically from retinal blur circle radius
   const blurR = eyeResult.retinalBlurRadiusCm;
@@ -786,6 +789,9 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
     } else {
       effectiveUEyeCm = m01ToH / m11ToH;
     }
+  } else if (primaryImageType === 'none' && glassesF !== null) {
+    // Parallel incident light (u = f) is focused by glasses to x_g + f_g -> effective object distance from eye H is dGH - f_g.
+    effectiveUEyeCm = dGH - glassesF;
   }
 
   if (!noVitreousRealFocus && vPhys !== null && Number.isFinite(vPhys)) {
@@ -843,8 +849,8 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
         ? '眼恰在实像 S′ 处：光斑铺满视网膜，看不见像'
         : '经透镜后像点落眼主面：光斑铺满视网膜，看不见像';
   } else if (primaryImageType === 'none') {
-    zone = 'parallel-at-focal-upright';
     if (noVitreousRealFocus || yFocusSign === 0) {
+      zone = 'parallel-at-focal-upright';
       retinaOrientation = 'none';
       perceivedOrientation = 'none';
       isImageUnresolvable = true;
@@ -853,6 +859,20 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
       retinaOrientation = yFocusSign < 0 ? 'inverted' : 'upright';
       perceivedOrientation = retinaOrientation === 'inverted' ? 'upright' : 'inverted';
       isImageUnresolvable = blurR > 0.16;
+      if (!isCollimatedByGlasses && effectiveUEyeCm < 0) {
+        zone = 'virtual-object-in-front-of-retina';
+      } else if (perceivedOrientation === 'inverted') {
+        zone =
+          !isCollimatedByGlasses &&
+          effectiveUEyeCm > 0 &&
+          effectiveUEyeCm < EYE_NEAR_POINT_CM &&
+          !eyeResult.isSharpFocus &&
+          perceivedSharpnessPct < 75
+            ? 'inside-near-point-blur'
+            : 'beyond-near-point-inverted';
+      } else {
+        zone = 'parallel-at-focal-upright';
+      }
       if (isImageUnresolvable) {
         diagnosisText = 'u = f 平行光入眼：极度离焦，难以分辨';
       } else if (glassesF !== null) {
@@ -868,8 +888,8 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
       }
     }
   } else if (primaryImageType === 'virtual') {
-    zone = 'virtual-image-upright';
     if (noVitreousRealFocus || yFocusSign === 0) {
+      zone = 'virtual-image-upright';
       retinaOrientation = 'none';
       perceivedOrientation = 'none';
       isImageUnresolvable = true;
@@ -878,6 +898,20 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
       retinaOrientation = yFocusSign < 0 ? 'inverted' : 'upright';
       perceivedOrientation = retinaOrientation === 'inverted' ? 'upright' : 'inverted';
       isImageUnresolvable = blurR > 0.16;
+      if (!isCollimatedByGlasses && effectiveUEyeCm < 0) {
+        zone = 'virtual-object-in-front-of-retina';
+      } else if (perceivedOrientation === 'inverted') {
+        zone =
+          !isCollimatedByGlasses &&
+          effectiveUEyeCm > 0 &&
+          effectiveUEyeCm < EYE_NEAR_POINT_CM &&
+          !eyeResult.isSharpFocus &&
+          perceivedSharpnessPct < 75
+            ? 'inside-near-point-blur'
+            : 'beyond-near-point-inverted';
+      } else {
+        zone = 'virtual-image-upright';
+      }
       if (isImageUnresolvable) {
         diagnosisText = 'u < f 虚像：极度离焦，难以分辨';
       } else if (glassesF !== null) {
@@ -1018,6 +1052,103 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
     isImageUnresolvable,
     visiblePrimaryImageHalfHeightCm,
     diagnosisText,
+  };
+}
+
+export interface EyeViewingPerceptionMetricsInput {
+  readonly result: EyeViewingLensResult;
+  readonly lensFocalLengthCm: number;
+  readonly eyeXCm: number;
+  readonly glassesEnabled: boolean;
+  readonly glassesFocalCm: number;
+  readonly glassesXCm?: number;
+  readonly objectHalfHeightCm?: number;
+  readonly mainLensRadiusCm?: number;
+  readonly nakedEyeRefDistCm?: number;
+}
+
+export interface EyeViewingPerceptionMetrics {
+  /** Paraxial angular magnification M_theta = theta_eye / theta_25 relative to naked-eye 25 cm reference. */
+  readonly angularMagnification: number;
+  /** Main-lens circular field-stop angular radius normalized to the same theta_25 reference. */
+  readonly apertureAngularMag: number;
+}
+
+/**
+ * Pure paraxial angular magnification & main-lens field-stop aperture metrics for Mode C's
+ * perception comparison card (single source of truth; keeps paraxial optics out of React UI).
+ */
+export function computeEyeViewingPerceptionMetrics(
+  input: EyeViewingPerceptionMetricsInput,
+): EyeViewingPerceptionMetrics {
+  const {
+    result,
+    lensFocalLengthCm,
+    eyeXCm,
+    glassesEnabled,
+    glassesFocalCm,
+    glassesXCm,
+    objectHalfHeightCm = 0.9,
+    mainLensRadiusCm = 4.4,
+    nakedEyeRefDistCm = 25,
+  } = input;
+
+  const fSafe = Math.max(0.5, lensFocalLengthCm);
+  const thetaRef = objectHalfHeightCm / Math.max(1, nakedEyeRefDistCm);
+  const xG = glassesXCm ?? eyeXCm - EYE_GLASSES_TO_H_CM;
+  const dGH = Math.max(0.05, eyeXCm - xG);
+  const useG = glassesEnabled && xG > 0.8 && dGH > 0.6 && Math.abs(glassesFocalCm) > 1e-3;
+  const P_g = useG ? 1 / glassesFocalCm : 0;
+
+  let mChiefAfterG: number;
+  if (result.primaryImageType === 'none' || result.primaryImageXCm === null) {
+    const mOut = -objectHalfHeightCm / fSafe;
+    const denomG = 1 - dGH * P_g;
+    if (!useG || Math.abs(denomG) < 0.05) {
+      mChiefAfterG = mOut;
+    } else {
+      const yG = (-dGH * mOut) / denomG;
+      mChiefAfterG = mOut - yG * P_g;
+    }
+  } else {
+    const v = result.primaryImageXCm;
+    const yS = objectHalfHeightCm * (result.primaryMagnification ?? -1);
+    const d1 = xG - v;
+    if (!useG) {
+      const dxEye = eyeXCm - v;
+      mChiefAfterG = Math.abs(dxEye) > 0.05 ? -yS / dxEye : 0;
+    } else if (Math.abs(d1) < 0.05) {
+      mChiefAfterG = -yS / dGH;
+    } else {
+      const denom = 1 + dGH / d1 - dGH * P_g;
+      if (Math.abs(denom) < 0.05) {
+        const dxEye = eyeXCm - v;
+        mChiefAfterG = Math.abs(dxEye) > 0.05 ? -yS / dxEye : 0;
+      } else {
+        const yG = ((dGH / d1) * yS) / denom;
+        const mBeforeG = (yG - yS) / d1;
+        mChiefAfterG = mBeforeG - yG * P_g;
+      }
+    }
+  }
+
+  const angularMagnification = Math.abs(mChiefAfterG) / thetaRef;
+  let apertureAngularMag = mainLensRadiusCm / Math.max(1, eyeXCm) / thetaRef;
+  if (
+    result.visiblePrimaryImageHalfHeightCm !== null &&
+    result.primaryMagnification !== null &&
+    Math.abs(result.primaryMagnification) > 1e-4 &&
+    angularMagnification > 1e-4
+  ) {
+    apertureAngularMag =
+      (result.visiblePrimaryImageHalfHeightCm /
+        (objectHalfHeightCm * Math.abs(result.primaryMagnification))) *
+      angularMagnification;
+  }
+
+  return {
+    angularMagnification,
+    apertureAngularMag,
   };
 }
 

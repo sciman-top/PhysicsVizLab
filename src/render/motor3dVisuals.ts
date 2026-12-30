@@ -12,6 +12,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  PointLight,
   Quaternion,
   Sprite,
   SpriteMaterial,
@@ -23,6 +24,7 @@ import {
   minClearanceToObstacles3D,
   type SolidObstacle3D,
 } from './clearance3d';
+import { createPedagogicalVectorMaterial } from './studioLookDev';
 
 export type Motor3DVectorArrow = {
   group: Group;
@@ -83,12 +85,10 @@ export function createVectorArrow3D(
   labelScale = 0.44,
 ): Motor3DVectorArrow {
   const group = new Group();
-  const mat = new MeshStandardMaterial({
-    color: new Color(colorHex),
-    emissive: new Color(colorHex),
-    emissiveIntensity: 0.56,
-    roughness: 0.28,
-    metalness: 0.14,
+  const mat = createPedagogicalVectorMaterial({
+    color: colorHex,
+    emissiveIntensity: 0.42,
+    clearcoat: 0.72,
   });
 
   const shaftGeo = new CylinderGeometry(shaftRadius, shaftRadius, 1, 14);
@@ -748,14 +748,22 @@ export function createCommutationSparkSystem(contactX: number, contactZ: number)
   spriteR.position.set(contactX, 0, contactZ);
   spriteL.renderOrder = 25;
   spriteR.renderOrder = 25;
-  group.add(spriteL, spriteR);
+
+  // Short-range zero-shadow transient arc flash lighting nearby commutator & carbon brushes
+  const arcLight = new PointLight(0x93d5ff, 0, 2.8, 2.0);
+  arcLight.position.set(0, 0.08, contactZ + 0.16);
+  arcLight.castShadow = false;
+  group.add(spriteL, spriteR, arcLight);
 
   return {
     group,
     update: (sparkIntensity, timeSeconds, visible) => {
       const active = visible && sparkIntensity > 0.04;
       group.visible = active;
-      if (!active) return;
+      if (!active) {
+        arcLight.intensity = 0;
+        return;
+      }
       const scale = 0.24 + 0.34 * sparkIntensity;
       spriteL.scale.set(scale, scale, 1);
       spriteR.scale.set(scale, scale, 1);
@@ -763,6 +771,8 @@ export function createCommutationSparkSystem(contactX: number, contactZ: number)
       matR.opacity = Math.min(1, sparkIntensity * 1.05);
       matL.rotation = timeSeconds * 11;
       matR.rotation = -timeSeconds * 11;
+      const flicker = 0.82 + 0.18 * Math.sin(timeSeconds * 53.0);
+      arcLight.intensity = sparkIntensity * 4.2 * flicker;
     },
     dispose: () => {
       tex.dispose();

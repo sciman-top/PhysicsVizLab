@@ -4,6 +4,7 @@ import {
   clampOccluderXCm,
   computeAttachedOccluderVisualXCm,
   computeHalfCardUmbraGeometry,
+  computeRefractedUmbraGeometry,
   computeSpatialPointOpenFraction,
   evaluateSpatialImageUmbraClip,
   getOccluderBlockedYIntervals,
@@ -312,7 +313,8 @@ describe('occlusionModel single source of truth', () => {
     ).toBe(-20);
   });
 
-  it('blocks collimated and point beams when right-side "1"-screen stem sits directly on focal/image point', () => {
+  it('[H4] keeps mode 2 right-side volumetric beam continuous across x = f and x = v singularities and blocks when plate covers focus', () => {
+    // Mode 2 aperture centered at y = 0: continuous across x = f (no blink-out against rawOccBlockers)
     const colAtF = buildVolumetricBeamPlan({
       source: { kind: 'collimated', xStartCm: -64 },
       lensRadiusCm: 5.0,
@@ -323,8 +325,33 @@ describe('occlusionModel single source of truth', () => {
       occluderXCm: 10,
       occluderOffsetYCm: 0,
     });
-    expect(Math.max(...colAtF.map((s) => s.xB))).toBeCloseTo(10, 4);
+    const colNearF = buildVolumetricBeamPlan({
+      source: { kind: 'collimated', xStartCm: -64 },
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 25,
+      occluderMode: 2,
+      occluderXCm: 10.05,
+      occluderOffsetYCm: 0,
+    });
+    expect(Math.max(...colAtF.map((s) => s.xB))).toBeCloseTo(24.92, 2);
+    expect(Math.max(...colNearF.map((s) => s.xB))).toBeCloseTo(24.92, 2);
 
+    // When shifted so the opaque outer plate of mode 2 covers y = 0 at x = f, focus is still blocked
+    const colPlateAtF = buildVolumetricBeamPlan({
+      source: { kind: 'collimated', xStartCm: -64 },
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 25,
+      occluderMode: 2,
+      occluderXCm: 10,
+      occluderOffsetYCm: 4,
+    });
+    expect(Math.max(...colPlateAtF.map((s) => s.xB))).toBeCloseTo(10, 4);
+
+    // Point beam at x = v = 20 cm: continuous across singularity when aperture covers y = 0, blocked when outer plate covers y = 0
     const ptAtV = buildVolumetricBeamPlan({
       source: { kind: 'point', objectDistanceCm: 20, sourceYCm: 0 },
       lensRadiusCm: 5.0,
@@ -335,7 +362,30 @@ describe('occlusionModel single source of truth', () => {
       occluderXCm: 20,
       occluderOffsetYCm: 0,
     });
-    expect(Math.max(...ptAtV.map((s) => s.xB))).toBeCloseTo(20, 4);
+    const ptNearV = buildVolumetricBeamPlan({
+      source: { kind: 'point', objectDistanceCm: 20, sourceYCm: 0 },
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 30,
+      occluderMode: 2,
+      occluderXCm: 20.05,
+      occluderOffsetYCm: 0,
+    });
+    expect(Math.max(...ptAtV.map((s) => s.xB))).toBeCloseTo(30, 2);
+    expect(Math.max(...ptNearV.map((s) => s.xB))).toBeCloseTo(30, 2);
+
+    const ptPlateAtV = buildVolumetricBeamPlan({
+      source: { kind: 'point', objectDistanceCm: 20, sourceYCm: 0 },
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 30,
+      occluderMode: 2,
+      occluderXCm: 20,
+      occluderOffsetYCm: 4,
+    });
+    expect(Math.max(...ptPlateAtV.map((s) => s.xB))).toBeCloseTo(20, 4);
   });
 
   it('preserves extended-disk bypass rays below a shifted "1"-screen plate to match GPU screen irradiance', () => {
@@ -532,5 +582,186 @@ describe('occlusionModel single source of truth', () => {
         occluderOffsetYCm: -5,
       }),
     ).toBe(1);
+  });
+
+  it('[M6] computeHalfCardUmbraGeometry keeps polygon strictly within stage Y bounds and convex when card exceeds yMaxCm/yMinCm', () => {
+    const yMinCm = -5;
+    const yMaxCm = 12;
+    // Card top (yCut=8, size=10 -> yCardTop=18) exceeds yMaxCm=12
+    const gTop = computeHalfCardUmbraGeometry({
+      occluderMode: 1,
+      occluderXCm: -10,
+      occluderOffsetYCm: 8,
+      occluderCardSizeCm: 10,
+      lensRadiusCm: 4,
+      lensOffsetYCm: 0,
+      xLeftCm: -50,
+      yMinCm,
+      yMaxCm,
+    });
+    expect(gTop.active).toBe(true);
+    expect(gTop.polygon2D.length).toBeGreaterThanOrEqual(3);
+    for (const [x, y] of gTop.polygon2D) {
+      expect(x).toBeGreaterThanOrEqual(gTop.xMinBoundCm - 1e-4);
+      expect(x).toBeLessThanOrEqual(-10 + 1e-4);
+      expect(y).toBeGreaterThanOrEqual(yMinCm - 1e-4);
+      expect(y).toBeLessThanOrEqual(yMaxCm + 1e-4);
+    }
+    // Check signed area / convexity (all cross products same sign)
+    const signs = new Set<number>();
+    for (let i = 0; i < gTop.polygon2D.length; i++) {
+      const a = gTop.polygon2D[i]!;
+      const b = gTop.polygon2D[(i + 1) % gTop.polygon2D.length]!;
+      const c = gTop.polygon2D[(i + 2) % gTop.polygon2D.length]!;
+      const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+      if (Math.abs(cross) > 1e-6) signs.add(Math.sign(cross));
+    }
+    expect(signs.size).toBe(1);
+
+    // Card bottom (yCut=-8) below yMinCm=-5
+    const gBot = computeHalfCardUmbraGeometry({
+      occluderMode: 1,
+      occluderXCm: -10,
+      occluderOffsetYCm: -8,
+      occluderCardSizeCm: 10,
+      lensRadiusCm: 4,
+      lensOffsetYCm: 0,
+      xLeftCm: -50,
+      yMinCm,
+      yMaxCm,
+    });
+    expect(gBot.active).toBe(true);
+    expect(gBot.polygon2D.length).toBeGreaterThanOrEqual(3);
+    for (const [, y] of gBot.polygon2D) {
+      expect(y).toBeGreaterThanOrEqual(yMinCm - 1e-4);
+      expect(y).toBeLessThanOrEqual(yMaxCm + 1e-4);
+    }
+  });
+
+  it('computes exact refracted umbra geometry for extended-disk backlight, point source, and collimated beam', () => {
+    // 1. Extended-disk backlight: f = 10, xOcc = -15 (u_occ = 15 -> v_occ = 30, m = -2), card [-1.5, +1.5], R_lens = 5
+    const ext = computeRefractedUmbraGeometry({
+      occluderMode: 1,
+      sourceKind: 'extended-disk',
+      objectDistanceCm: 25,
+      sourceYCm: 0,
+      sourceRadiusCm: 6,
+      occluderXCm: -15,
+      occluderOffsetYCm: -1.5,
+      occluderCardSizeCm: 3.0,
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 30,
+    });
+    expect(ext.active).toBe(true);
+    expect(ext.conjugateImageXCm).toBeCloseTo(30, 4);
+    expect(ext.boundaryRays.length).toBe(4);
+    expect(ext.labelAnchor).not.toBeNull();
+    // Right-side umbra polygon should span x in [18.75, 30] and y in [-3.0, +3.0] at x = 30
+    const rightPoly = ext.polygons2D.find((p) => p.some(([x]) => x > 10));
+    expect(rightPoly).toBeDefined();
+    const minRightX = Math.min(...rightPoly!.map(([x]) => x));
+    const ysAtScreen = rightPoly!.filter(([x]) => Math.abs(x - 30) < 1e-2).map(([, y]) => y);
+    expect(minRightX).toBeCloseTo(18.75, 2);
+    expect(Math.min(...ysAtScreen)).toBeCloseTo(-3.0, 2);
+    expect(Math.max(...ysAtScreen)).toBeCloseTo(3.0, 2);
+    expect(ext.antumbraSpan).toBeNull();
+
+    // When screen sits past the closing umbra apex (x_occ = -20, f = 10 -> closes near +38.5, screen at +44),
+    // antumbraSpan must activate cleanly from the closing apex to the screen.
+    const extAntumbra = computeRefractedUmbraGeometry({
+      occluderMode: 1,
+      sourceKind: 'extended-disk',
+      objectDistanceCm: 25,
+      sourceYCm: 0,
+      sourceRadiusCm: 6,
+      occluderXCm: -20,
+      occluderOffsetYCm: -1.5,
+      occluderCardSizeCm: 3.0,
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 44,
+    });
+    expect(extAntumbra.antumbraSpan).not.toBeNull();
+    expect(extAntumbra.antumbraSpan!.xApexCm).toBeGreaterThan(20);
+    expect(extAntumbra.antumbraSpan!.xApexCm).toBeLessThan(44);
+    expect(extAntumbra.antumbraSpan!.yTopAtScreenCm).toBeGreaterThan(extAntumbra.antumbraSpan!.yBotAtScreenCm);
+
+    // Tall default half-card (y in [0, +10.2], card top completely above all source-to-lens rays)
+    // must still produce the exact inverted lower-half post-lens umbra passing through (v_occ, 0).
+    const tallHalf = computeRefractedUmbraGeometry({
+      occluderMode: 1,
+      sourceKind: 'extended-disk',
+      objectDistanceCm: 25,
+      sourceYCm: 0,
+      sourceRadiusCm: 6,
+      occluderXCm: -20,
+      occluderOffsetYCm: 0,
+      occluderCardSizeCm: 10.2,
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 44,
+    });
+    expect(tallHalf.active).toBe(true);
+    expect(tallHalf.conjugateImageXCm).toBeCloseTo(20, 4);
+    expect(tallHalf.polygons2D.some((p) => p.some(([x]) => x > 15))).toBe(true);
+    expect(tallHalf.boundaryRays.length).toBe(2);
+
+    // Singularity-free when u_occ = f (xOcc = -10, f = 10)
+    const atFocus = computeRefractedUmbraGeometry({
+      occluderMode: 1,
+      sourceKind: 'extended-disk',
+      objectDistanceCm: 25,
+      sourceYCm: 0,
+      sourceRadiusCm: 6,
+      occluderXCm: -10,
+      occluderOffsetYCm: -1.5,
+      occluderCardSizeCm: 3.0,
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 30,
+    });
+    expect(atFocus.conjugateImageXCm).toBeNull();
+
+    // 2. Collimated parallel beam: splits cleanly at right focus F = 10 without bowtie self-intersection
+    const col = computeRefractedUmbraGeometry({
+      occluderMode: 1,
+      sourceKind: 'collimated',
+      objectDistanceCm: 25,
+      sourceYCm: 0,
+      occluderXCm: -10,
+      occluderOffsetYCm: -2.0,
+      occluderCardSizeCm: 4.0,
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 25,
+    });
+    expect(col.active).toBe(true);
+    expect(col.polygons2D.length).toBe(3); // incident strip + pre-focus triangle + post-focus triangle
+    expect(col.boundaryRays.length).toBe(2);
+    expect(col.conjugateImageXCm).toBeNull();
+
+    // 3. Point source: splits cleanly at real image v = 20 cm (u = 20, f = 10)
+    const pt = computeRefractedUmbraGeometry({
+      occluderMode: 1,
+      sourceKind: 'point',
+      objectDistanceCm: 20,
+      sourceYCm: 0,
+      occluderXCm: -10,
+      occluderOffsetYCm: -1.5,
+      occluderCardSizeCm: 3.0,
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 30,
+    });
+    expect(pt.active).toBe(true);
+    expect(pt.polygons2D.length).toBe(3);
+    expect(pt.boundaryRays.length).toBe(2);
   });
 });

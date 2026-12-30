@@ -37,6 +37,7 @@ from pbr_materials import (  # noqa: E402
     hex_to_linear_rgba,
     load_physical_materials_registry,
 )
+from mesh_polish import bake_static_ao_atlas  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -869,6 +870,48 @@ def build_dc_motor() -> None:
             mat_insulator,
             power_group,
         )
+
+    # -----------------------------------------------------------------------
+    # 5. Cycles Raytraced Crevice & Contact AO Atlas (TEXCOORD_1 / AO_UV)
+    # -----------------------------------------------------------------------
+    # Bake AO across stationary stator, brush, and power-terminal assemblies
+    # while hiding the rotating rotor assembly so spinning parts never stamp
+    # frozen shadows onto stationary brushes or magnet poles.
+    def _collect_meshes(root_obj):
+        out = []
+        stack = [root_obj]
+        while stack:
+            cur = stack.pop()
+            if cur.type == "MESH":
+                out.append(cur)
+            stack.extend(cur.children)
+        return out
+
+    rotor_meshes = _collect_meshes(rotor_group)
+    static_ao_meshes = [
+        obj
+        for grp in (stator_group, brushes_group, power_group)
+        for obj in _collect_meshes(grp)
+        if obj.name != "PowerSupply_Housing"
+    ]
+    bake_static_ao_atlas(
+        bpy,
+        target_meshes=static_ao_meshes,
+        materials_to_wire=[
+            mat_pole_north,
+            mat_pole_south,
+            mat_base_cast,
+            mat_brush_carbon,
+            mat_brush_brass,
+            mat_insulator,
+            mat_spring_steel,
+        ],
+        image_name="DCMotor_Baked_AO",
+        size=1024,
+        samples=24,
+        distance=0.85,
+        hide_during_bake=rotor_meshes,
+    )
 
     # -----------------------------------------------------------------------
     # Export .blend, .glb and single-source JSON contract

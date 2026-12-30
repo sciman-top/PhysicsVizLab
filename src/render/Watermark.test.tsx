@@ -5,7 +5,7 @@ import { WATERMARK_LINES } from '../runtime/watermarkStore';
 
 describe('Watermark', () => {
   it('keeps the three user-authored lines byte-for-byte', () => {
-    // docs/01: the third line keeps the author's original quote glyphs and no
+    // docs/04: the third line keeps the author's original quote glyphs and no
     // agent may rewrite these lines. This assertion is the guard.
     expect(WATERMARK_LINES).toEqual([
       '广州番禺王耀强',

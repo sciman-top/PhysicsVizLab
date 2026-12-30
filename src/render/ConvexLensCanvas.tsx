@@ -1,19 +1,44 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Scene } from 'three';
+import { Group, Mesh, Scene, type MeshBasicMaterial, type Texture } from 'three';
+import {
+  BENCH_SAFE_MAX_X_CM,
+  BENCH_SAFE_MIN_X_CM,
+  CANDLE_FLAME_HEIGHT_CM,
+  CANDLE_FLAME_MAX_RADIUS_CM,
+  DEFAULT_LENS_RADIUS_CM,
+  DEFAULT_OCCLUDER_CARD_SIZE_CM,
+  F_LED_CENTER_Y_CM,
+  POINT_BULB_CORE_RADIUS_CM,
+} from '../domain/optics/presets';
+import { resolveOpticalCapabilities } from '../domain/optics/opticalCapabilities';
+import {
+  clampOccluderXCm,
+  resolveEffectiveOpticalOccluderXCm,
+} from '../domain/optics/occlusionModel';
+import { isPlanarBoxOverlappingLensAperture } from '../domain/optics/pupilRayTrace';
 import { solveThinLensParaxial } from '../domain/optics/thinLens3d';
 import { prefersReducedMotion } from '../runtime/reducedMotion';
 import type { QualityMode } from './qualityGovernor';
 import { createStudioBackdropTexture } from './studioLookDev';
+import {
+  createAnalyticLensAperturePass,
+  type AnalyticLensAperturePass,
+} from './optics/analyticLensAperturePass';
+import { createBenchRaysController } from './optics/benchRaysBuilder';
 import { createModeAAperturePass } from './optics/modeAAperturePass';
 import { createModeADragController, type ModeADragController } from './optics/modeADragController';
-import { createModeASceneSync, installSpatialImageOcclusion } from './optics/modeASceneSync';
+import {
+  createModeASceneSync,
+  installSpatialImageOcclusion,
+  type ModeARaysSyncTarget,
+} from './optics/modeASceneSync';
 import {
   buildUpperSplitParams,
   type ConvexLensCameraPreset,
   type ConvexLensCanvasProps,
   type FLedAlignmentMode,
 } from './optics/modeATypes';
-import { createVirtualPortalPass, LAYER_VIRTUAL_IMAGE } from './optics/offscreenPasses';
+import { LAYER_VIRTUAL_IMAGE } from './optics/offscreenPasses';
 import { buildOpticalBenchRig, type OpticalBenchRig } from './optics/opticalBenchBuilder';
 import { createRailMotionSmoother, type RailMotionSnapshot } from './optics/opticsMotionController';
 import { createOpticsSceneHost, type OpticsSceneHost } from './optics/opticsSceneHost';
@@ -29,7 +54,7 @@ const CAMERA_PRESETS: Record<
   ConvexLensCameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  studio: { pos: [-11.5, 7.6, 86], target: [-1.0, -1.8, 0] },
+  studio: { pos: [-9.5, 11.2, 102], target: [0, -2.5, 0] },
   'side-2d': { pos: [0, -3.2, 102], target: [0, -3.2, 0] },
   'screen-rear': { pos: [52, 6, 18], target: [20, 0, 0] },
 };
@@ -56,6 +81,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
 
   const requestRenderRef = useRef<(() => void) | null>(null);
   const applyCameraPresetRef = useRef<((preset: ConvexLensCameraPreset) => void) | null>(null);
+  const lastCameraCmdIdRef = useRef<number>(-1);
   const externalPoseApplierRef = useRef<
     ((pos: [number, number, number], target: [number, number, number], smooth?: boolean) => void) | null
   >(null);
@@ -82,12 +108,21 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     let upperScreenDirty = true;
     let skipScreenDirtyInRayAnim = false;
     let lastCandleUpdateMs = 0;
+    let prevCandleWorldX: number | null = null;
+    let flameTiltPos = 0;
+    let flameTiltVel = 0;
     let refineScreenTimer: ReturnType<typeof setTimeout> | null = null;
     let isApplyingExternalPose = false;
     let rayAnimState = {
       progress: 1,
       playing: false,
       lastNonce: p0.rayAnimNonce ?? 0,
+    };
+    let probeScanState = {
+      active: false,
+      frac: p0.candleProbeFrac ?? 0.5,
+      dir: 1 as 1 | -1,
+      lastHudSyncMs: 0,
     };
 
     const railMotion = createRailMotionSmoother(readRailTargets(p0), {
@@ -97,8 +132,30 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
 
     let rig: OpticalBenchRig | null = null;
     let dragCtrl: ModeADragController | null = null;
-    let virtualPortalPass: ReturnType<typeof createVirtualPortalPass> | null = null;
-    let syncSceneWithParams: ((p: ConvexLensCanvasProps, modeChanged: boolean) => void) | null = null;
+    let lensRefractionPass: AnalyticLensAperturePass | null = null;
+    let latestCandleSwayZ = 0;
+    let syncSceneWithParams:
+      | ((p: ConvexLensCanvasProps, modeChanged: boolean, raysTarget?: ModeARaysSyncTarget) => void)
+      | null = null;
+    let upperRaysTarget: ModeARaysSyncTarget | null = null;
+    const ensureUpperRaysTarget = (): ModeARaysSyncTarget => {
+      if (!upperRaysTarget) {
+        const raysGroup = new Group();
+        const coneGroup = new Group();
+        const blindZoneGroup = new Group();
+        raysGroup.visible = false;
+        coneGroup.visible = false;
+        blindZoneGroup.visible = false;
+        rig!.root.add(raysGroup, coneGroup, blindZoneGroup);
+        upperRaysTarget = {
+          raysGroup,
+          coneGroup,
+          blindZoneGroup,
+          ctrl: createBenchRaysController(raysGroup, coneGroup, blindZoneGroup),
+        };
+      }
+      return upperRaysTarget;
+    };
 
     const host: OpticsSceneHost | null = createOpticsSceneHost({
       container,
@@ -118,6 +175,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
       onTierChange: (tier) => {
         rig?.setQualityTier(tier);
         aperturePass.syncTier(tier, propsRef.current);
+        lensRefractionPass?.setQualityTier(tier);
         screenDirty = true;
         upperScreenDirty = true;
       },
@@ -143,7 +201,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
         }
       },
       onFrame: (now, dtSec, h) => {
-        if (!rig || !virtualPortalPass || !syncSceneWithParams) return false;
+        if (!rig || !lensRefractionPass || !syncSceneWithParams) return false;
         const p = propsRef.current;
         let keepAnimating = false;
 
@@ -154,6 +212,50 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
         }
 
         if (rig.stepSnapPulse(dtSec)) keepAnimating = true;
+
+        const shouldScanProbe = Boolean(
+          p.candleProbeEnabled &&
+            p.candleProbeAutoScan &&
+            p.sourceKind === 'candle' &&
+            !p.collimatedParallel &&
+            !p.splitConjugate,
+        );
+        if (shouldScanProbe) {
+          if (!probeScanState.active) {
+            probeScanState = {
+              active: true,
+              frac: Math.max(0, Math.min(1, p.candleProbeFrac ?? 0.5)),
+              dir: 1,
+              lastHudSyncMs: now,
+            };
+          }
+          const safeStepDt = Math.min(0.05, Math.max(0, dtSec));
+          let nextFrac = probeScanState.frac + probeScanState.dir * 0.36 * safeStepDt;
+          let nextDir = probeScanState.dir;
+          if (nextFrac >= 1) {
+            nextFrac = 1;
+            nextDir = -1;
+          } else if (nextFrac <= 0) {
+            nextFrac = 0;
+            nextDir = 1;
+          }
+          probeScanState.frac = nextFrac;
+          probeScanState.dir = nextDir;
+          const prevSkip = skipScreenDirtyInRayAnim;
+          skipScreenDirtyInRayAnim = true;
+          try {
+            syncSceneWithParams({ ...p, ...railMotion.getCurrent(), candleProbeFrac: nextFrac }, false);
+          } finally {
+            skipScreenDirtyInRayAnim = prevSkip;
+          }
+          if (now - probeScanState.lastHudSyncMs >= 100) {
+            probeScanState.lastHudSyncMs = now;
+            p.onCandleProbeScanSync?.(Number(nextFrac.toFixed(3)));
+          }
+          keepAnimating = true;
+        } else if (probeScanState.active) {
+          probeScanState.active = false;
+        }
 
         const reducedMotionActive = prefersReducedMotion();
         if (rayAnimState.playing && !p.rayAnimHidden) {
@@ -174,21 +276,61 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
         }
 
         let candleSwayOnlyRedraw = false;
+        const liveRailNow = railMotion.getCurrent();
+        const xSignLive = p.mirrorOpticalX ? -1 : 1;
+        rig.setCarriageKnobSpin({
+          lensXCm: liveRailNow.lensXCm,
+          sourceXCm: liveRailNow.lensXCm - xSignLive * liveRailNow.objectDistanceCm,
+          occluderXCm: liveRailNow.lensXCm + xSignLive * liveRailNow.occluderXCm,
+        });
+
         if (!p.collimatedParallel && p.sourceKind === 'candle') {
           const isStaticCandle = reducedMotionActive || h.getTier() === 'safe';
           if (!isStaticCandle) keepAnimating = true;
           const timeSec = isStaticCandle ? 0 : now * 0.001;
+          latestCandleSwayZ = isStaticCandle ? 0 : computeCandleFlameSwayCm(timeSec);
           rig.setCandlePhase(timeSec, isStaticCandle ? 0 : 1.0);
+
+          // Inertial underdamped air-drag flame lean coupled to live candle carriage velocity
+          const liveCandleWorldX = liveRailNow.lensXCm - xSignLive * liveRailNow.objectDistanceCm;
+          if (isStaticCandle || prevCandleWorldX === null) {
+            prevCandleWorldX = liveCandleWorldX;
+            flameTiltPos = 0;
+            flameTiltVel = 0;
+            rig.setCandleDragTilt(0);
+          } else {
+            const safeDt = Math.max(1 / 240, Math.min(0.05, dtSec));
+            const velX = Math.max(-75, Math.min(75, (liveCandleWorldX - prevCandleWorldX) / safeDt));
+            prevCandleWorldX = liveCandleWorldX;
+            const targetTilt = Math.max(-0.78, Math.min(0.78, -velX * 0.0135));
+            const omega = 13.5;
+            const zeta = 0.44;
+            const acc = omega * omega * (targetTilt - flameTiltPos) - 2 * zeta * omega * flameTiltVel;
+            flameTiltVel += acc * safeDt;
+            flameTiltPos += flameTiltVel * safeDt;
+            if (Math.abs(flameTiltPos) < 0.002 && Math.abs(flameTiltVel) < 0.01 && Math.abs(targetTilt) < 0.002) {
+              flameTiltPos = 0;
+              flameTiltVel = 0;
+            } else {
+              keepAnimating = true;
+            }
+            rig.setCandleDragTilt(flameTiltPos * xSignLive);
+          }
+
           if (!p.screenRemoved) {
-            const swayIntervalMs = p.isSplitPane ? 160 : 100;
+            const swayIntervalMs = p.isSplitPane ? 160 : h.getTier() === 'balanced' ? 135 : 100;
             if (!isStaticCandle && now - lastCandleUpdateMs >= swayIntervalMs) {
               lastCandleUpdateMs = now;
-              aperturePass.setCandleSwayZ(computeCandleFlameSwayCm(timeSec));
+              aperturePass.setCandleSwayZ(latestCandleSwayZ);
               if (!screenDirty) candleSwayOnlyRedraw = true;
               screenDirty = true;
               if (p.splitConjugate) upperScreenDirty = true;
             }
           }
+        } else {
+          prevCandleWorldX = null;
+          flameTiltPos = 0;
+          flameTiltVel = 0;
         }
 
         const renderSingleViewport = (
@@ -197,28 +339,176 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
           liveY: number,
           liveF: number,
           liveU: number,
+          liveOccX: number,
+          liveOccOffsetY: number,
+          liveSourceOffsetY: number,
+          liveCandleBaseY: number,
+          liveWaxHeight: number,
+          portalBackdropTexture?: Texture,
         ) => {
-          const xSign = viewParams.mirrorOpticalX ? -1 : 1;
-          const solView = !viewParams.collimatedParallel
-            ? solveThinLensParaxial(liveF, liveU, liveY)
-            : null;
-          const dxFromLens = h.camera.position.x - liveX;
-          const lensDistXZ = Math.max(1e-3, Math.hypot(dxFromLens, h.camera.position.z));
-          const isViewingFromImageSide =
-            dxFromLens * xSign > 1.5 && Math.abs(dxFromLens) / lensDistXZ >= 0.42;
-          const useModeAVirtualPortal = Boolean(
-            !viewParams.collimatedParallel &&
-              solView?.imageType === 'virtual' &&
-              solView.imageDistanceCm !== null &&
-              rig!.spatialImage.group.visible &&
-              isViewingFromImageSide,
+          const xSign: 1 | -1 = viewParams.mirrorOpticalX ? -1 : 1;
+          const clampedOccX = clampOccluderXCm({
+            occluderMode: viewParams.occluderMode,
+            occluderXCm: liveOccX,
+            objectDistanceCm: liveU,
+            screenDistanceCm: viewParams.screenDistanceCm,
+            screenRemoved: Boolean(viewParams.screenRemoved),
+            collimatedParallel: Boolean(viewParams.collimatedParallel),
+            lensXCm: liveX,
+            mirrorOpticalX: Boolean(viewParams.mirrorOpticalX),
+          });
+          const minOccLocalX = viewParams.collimatedParallel
+            ? (viewParams.mirrorOpticalX ? liveX - BENCH_SAFE_MAX_X_CM : BENCH_SAFE_MIN_X_CM - liveX)
+            : -liveU + 0.1;
+          const effectiveOpticalOccX = resolveEffectiveOpticalOccluderXCm(
+            viewParams.occluderMode,
+            clampedOccX,
+            DEFAULT_LENS_RADIUS_CM,
+            liveF,
+            minOccLocalX,
           );
+          const fLedOffsetY =
+            (viewParams.fLedAlign === 'center-axis' ? -F_LED_CENTER_Y_CM : 0) + liveSourceOffsetY;
+          const effectiveSourceOffsetY =
+            viewParams.sourceKind === 'f-led' ? fLedOffsetY : liveSourceOffsetY;
 
+          // Single source of truth for occluder capability & through-lens eye accommodation focus
+          const opticalCaps = resolveOpticalCapabilities({
+            sourceKind: viewParams.sourceKind,
+            collimatedParallel: Boolean(viewParams.collimatedParallel),
+            focalLengthCm: liveF,
+            objectDistanceCm: liveU,
+            lensXCm: liveX,
+            lensOffsetYCm: liveY,
+            occluderMode: viewParams.occluderMode,
+            occluderXCm: effectiveOpticalOccX,
+            occluderOffsetYCm: liveOccOffsetY,
+            occluderCardSizeCm: viewParams.occluderCardSizeCm ?? DEFAULT_OCCLUDER_CARD_SIZE_CM,
+            screenDistanceCm: viewParams.screenDistanceCm,
+            screenRemoved: Boolean(viewParams.screenRemoved),
+            showSpatialImage: Boolean(viewParams.showSpatialImage),
+            showSpatialSilhouette: Boolean(viewParams.showSpatialSilhouette),
+          });
+          const preferOccluderFocus = opticalCaps.preferredLensViewFocusTarget === 'occluder';
+
+          // Update unified single-pass backward pupil-integrated thin-lens refraction shader
+          const refractionSol = lensRefractionPass!.update({
+            renderer: h.renderer,
+            camera: h.camera,
+            lensXCm: liveX,
+            lensOffsetYCm: liveY,
+            focalLengthCm: liveF,
+            lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
+            xSign,
+            sourceKind: viewParams.sourceKind,
+            objectDistanceCm: liveU,
+            sourceOffsetYCm: effectiveSourceOffsetY,
+            sourceRadiusCm: viewParams.sourceDiameterCm * 0.5,
+            candleBottomYCm: liveCandleBaseY + Math.max(0.8, liveWaxHeight),
+            candleSwayZ: viewParams.sourceKind === 'candle' ? latestCandleSwayZ : 0,
+            collimatedParallel: Boolean(viewParams.collimatedParallel),
+            occluderMode: viewParams.occluderMode,
+            occluderXCm: effectiveOpticalOccX,
+            occluderOffsetYCm: liveOccOffsetY,
+            occluderCardSizeCm: viewParams.occluderCardSizeCm ?? DEFAULT_OCCLUDER_CARD_SIZE_CM,
+            preferOccluderFocus,
+            backdropTexture: portalBackdropTexture ?? h.backdropTexture,
+          });
+
+          // Hide ONLY foreground REAL aerial images/silhouettes when their true 3D planar bounding box
+          // overlaps the lens aperture disk from the image side (virtual aerial images sit behind the
+          // lens and are naturally clipped pixel-perfectly by apertureMesh depth!).
+          const prevSpatialVis = rig!.spatialImage.group.visible;
+          const prevSilhouetteVis = rig!.spatialSilhouette.group.visible;
+          let hideSpatialImage = false;
+          if (
+            refractionSol.active &&
+            prevSpatialVis &&
+            !rig!.spatialImage.isVirtualStyle() &&
+            !viewParams.collimatedParallel
+          ) {
+            const parax = solveThinLensParaxial(liveF, liveU, liveY, liveX);
+            if (parax.signedMagnification !== null && parax.imageDistanceCm !== null) {
+              const m = parax.signedMagnification;
+              const imgWorldX = rig!.spatialImage.group.position.x;
+              let yA: number;
+              let yB: number;
+              let halfZ: number;
+              if (viewParams.sourceKind === 'f-led') {
+                yA = liveY + m * (0.2 + fLedOffsetY - liveY);
+                yB = liveY + m * (3.35 + fLedOffsetY - liveY);
+                halfZ = Math.abs(m) * 1.1;
+              } else if (viewParams.sourceKind === 'candle') {
+                const fBot = liveCandleBaseY + Math.max(0.8, liveWaxHeight);
+                const fTop = fBot + CANDLE_FLAME_HEIGHT_CM;
+                yA = liveY + m * (fBot - liveY);
+                yB = liveY + m * (fTop - liveY);
+                halfZ = Math.abs(m) * CANDLE_FLAME_MAX_RADIUS_CM;
+              } else {
+                const cyImg = liveY + m * (liveSourceOffsetY - liveY);
+                const rPt = Math.max(POINT_BULB_CORE_RADIUS_CM, Math.abs(m) * POINT_BULB_CORE_RADIUS_CM);
+                yA = cyImg - rPt;
+                yB = cyImg + rPt;
+                halfZ = rPt;
+              }
+              hideSpatialImage = isPlanarBoxOverlappingLensAperture({
+                cameraPos: [h.camera.position.x, h.camera.position.y, h.camera.position.z],
+                worldXCm: imgWorldX,
+                yMinCm: Math.min(yA, yB),
+                yMaxCm: Math.max(yA, yB),
+                zMinCm: -halfZ,
+                zMaxCm: halfZ,
+                lensXCm: liveX,
+                lensOffsetYCm: liveY,
+                lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
+              });
+            }
+          }
+
+          let hideSilhouetteImage = false;
+          if (
+            refractionSol.active &&
+            prevSilhouetteVis &&
+            !rig!.spatialSilhouette.isVirtualVisible()
+          ) {
+            const silBounds = rig!.spatialSilhouette.getActiveWorldBounds();
+            if (silBounds) {
+              hideSilhouetteImage = isPlanarBoxOverlappingLensAperture({
+                cameraPos: [h.camera.position.x, h.camera.position.y, h.camera.position.z],
+                worldXCm: silBounds.worldXCm,
+                yMinCm: silBounds.yMinCm,
+                yMaxCm: silBounds.yMaxCm,
+                zMinCm: silBounds.zMinCm,
+                zMaxCm: silBounds.zMaxCm,
+                lensXCm: liveX,
+                lensOffsetYCm: liveY,
+                lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
+              });
+            }
+          }
+
+          // Keep focal beacons on the camera side of the lens plane (e.g. +F in Fig. 1) visible in front
+          // of opaque apertureMesh with depthTest=true so screens/images closer to camera still occlude them.
           rig!.setFocalBeaconsOverlayMode(false);
           rig!.focalUnderlayGroup.visible = true;
+          const camSide = h.camera.position.x - liveX;
           for (const beacon of rig!.focalBeacons) {
             beacon.quaternion.copy(h.camera.quaternion);
-            beacon.visible = beacon.userData.inRange !== false;
+            const inRange = beacon.userData.inRange !== false;
+            beacon.visible = inRange;
+            const isFrontOfLens =
+              refractionSol.active && inRange && (beacon.position.x - liveX) * camSide > 0.1;
+            const desiredParent = isFrontOfLens ? rig!.focalOverlayGroup : rig!.focalUnderlayGroup;
+            if (beacon.parent !== desiredParent) {
+              desiredParent.add(beacon);
+            }
+            beacon.traverse((obj) => {
+              const m = (obj as Mesh).material as MeshBasicMaterial | undefined;
+              if (m && m.depthTest !== isFrontOfLens) {
+                m.depthTest = isFrontOfLens;
+                m.needsUpdate = true;
+              }
+            });
           }
 
           h.renderer.autoClear = true;
@@ -226,23 +516,16 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
 
           const prevAutoClearMain = h.renderer.autoClear;
           try {
+            if (hideSpatialImage) rig!.spatialImage.group.visible = false;
+            if (hideSilhouetteImage) rig!.spatialSilhouette.group.visible = false;
             h.renderer.autoClear = false;
             h.renderer.clearDepth();
-            if (useModeAVirtualPortal) {
-              virtualPortalPass!.render({
-                renderer: h.renderer,
-                scene: h.scene,
-                camera: h.camera,
-                rig: rig!,
-                lensXCm: liveX,
-                lensOffsetYCm: liveY,
-              });
-            } else {
-              h.camera.layers.enable(0);
-              h.camera.layers.enable(LAYER_VIRTUAL_IMAGE);
-              h.renderer.render(h.scene, h.camera);
-            }
+            h.camera.layers.enable(0);
+            h.camera.layers.enable(LAYER_VIRTUAL_IMAGE);
+            h.renderer.render(h.scene, h.camera);
           } finally {
+            rig!.spatialImage.group.visible = prevSpatialVis;
+            rig!.spatialSilhouette.group.visible = prevSilhouetteVis;
             h.renderer.autoClear = prevAutoClearMain;
           }
 
@@ -271,10 +554,17 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
             screenDirty = false;
           }
 
+          const upperTarget = ensureUpperRaysTarget();
+          const prevLowerRaysVis = rig.raysGroup.visible;
+          const prevLowerConeVis = rig.coneGroup.visible;
+          const prevLowerBlindVis = rig.blindZoneGroup.visible;
           const prevSkip = skipScreenDirtyInRayAnim;
           skipScreenDirtyInRayAnim = true;
           try {
-            syncSceneWithParams(upperParams, false);
+            rig.raysGroup.visible = false;
+            rig.coneGroup.visible = false;
+            rig.blindZoneGroup.visible = false;
+            syncSceneWithParams(upperParams, false, upperTarget);
             if (!p.screenRemoved && upperScreenDirty) {
               aperturePass.renderToTarget(h.renderer, upperRt, candleSwayOnlyRedraw);
               upperScreenDirty = false;
@@ -291,7 +581,20 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
               upperParams.lensOffsetYCm,
               upperParams.focalLengthCm,
               upperParams.objectDistanceCm,
+              upperParams.occluderXCm,
+              upperParams.occluderOffsetYCm,
+              upperParams.sourceOffsetYCm,
+              upperParams.candleBaseYCm,
+              upperParams.waxHeightCm,
+              splitUpperBackdropHandle.texture,
             );
+
+            upperTarget.raysGroup.visible = false;
+            upperTarget.coneGroup.visible = false;
+            upperTarget.blindZoneGroup.visible = false;
+            rig.raysGroup.visible = prevLowerRaysVis;
+            rig.coneGroup.visible = prevLowerConeVis;
+            rig.blindZoneGroup.visible = prevLowerBlindVis;
 
             h.underlayScene.background = h.backdropTexture;
             syncSceneWithParams({ ...p, ...liveRail }, false);
@@ -304,9 +607,17 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
               liveRail.lensOffsetYCm ?? p.lensOffsetYCm,
               liveRail.focalLengthCm,
               liveRail.objectDistanceCm,
+              liveRail.occluderXCm,
+              liveRail.occluderOffsetYCm ?? p.occluderOffsetYCm,
+              liveRail.sourceOffsetYCm ?? p.sourceOffsetYCm,
+              liveRail.candleBaseYCm ?? p.candleBaseYCm,
+              liveRail.waxHeightCm ?? p.waxHeightCm,
             );
           } finally {
             skipScreenDirtyInRayAnim = prevSkip;
+            upperTarget.raysGroup.visible = false;
+            upperTarget.coneGroup.visible = false;
+            upperTarget.blindZoneGroup.visible = false;
             h.underlayScene.background = h.backdropTexture;
             h.renderer.setScissorTest(false);
             h.renderer.setViewport(0, 0, w, height);
@@ -323,6 +634,11 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
             liveRail.lensOffsetYCm ?? p.lensOffsetYCm,
             liveRail.focalLengthCm,
             liveRail.objectDistanceCm,
+            liveRail.occluderXCm,
+            liveRail.occluderOffsetYCm ?? p.occluderOffsetYCm,
+            liveRail.sourceOffsetYCm ?? p.sourceOffsetYCm,
+            liveRail.candleBaseYCm ?? p.candleBaseYCm,
+            liveRail.waxHeightCm ?? p.waxHeightCm,
           );
         }
 
@@ -347,7 +663,8 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     rig.setQualityTier(host.getTier());
 
     const spatialOcc = installSpatialImageOcclusion(rig);
-    virtualPortalPass = createVirtualPortalPass(host.backdropTexture);
+    lensRefractionPass = createAnalyticLensAperturePass(host.getTier(), host.backdropTexture);
+    host.scene.add(lensRefractionPass.apertureMesh);
 
     syncSceneWithParams = createModeASceneSync({
       rig,
@@ -446,17 +763,18 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
       const p = propsRef.current;
       const immediate = (dragCtrl?.isDragging() ?? false) || Boolean(p.isSplitPane) || prefersReducedMotion();
       railMotion.setTargets(readRailTargets(p), immediate);
+      const effectiveProbeFrac = probeScanState.active ? probeScanState.frac : p.candleProbeFrac;
       if (probeOnly) {
         const prevSkip = skipScreenDirtyInRayAnim;
         skipScreenDirtyInRayAnim = true;
         try {
-          syncSceneWithParams!({ ...p, ...railMotion.getCurrent() }, false);
+          syncSceneWithParams!({ ...p, ...railMotion.getCurrent(), candleProbeFrac: effectiveProbeFrac }, false);
         } finally {
           skipScreenDirtyInRayAnim = prevSkip;
         }
         return;
       }
-      syncSceneWithParams!({ ...p, ...railMotion.getCurrent() }, false);
+      syncSceneWithParams!({ ...p, ...railMotion.getCurrent(), candleProbeFrac: effectiveProbeFrac }, false);
     };
 
     const applyCameraPose = (
@@ -514,8 +832,15 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
       propsRef.current.onRegisterPoseApplier?.(null);
       propsRef.current.onRegisterPoseGetter?.(null);
       dragCtrl?.dispose();
+      if (upperRaysTarget) {
+        upperRaysTarget.ctrl.dispose();
+        upperRaysTarget.raysGroup.removeFromParent();
+        upperRaysTarget.coneGroup.removeFromParent();
+        upperRaysTarget.blindZoneGroup.removeFromParent();
+        upperRaysTarget = null;
+      }
       rig?.dispose();
-      virtualPortalPass?.dispose();
+      lensRefractionPass?.dispose();
       aperturePass.dispose();
       splitUpperBackdropHandle.dispose();
       host.dispose();
@@ -564,7 +889,10 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     props.rayDisplayLevel,
     props.showLightCone,
     props.showSpatialImage,
+    props.showSpatialSilhouette,
     props.showBlindZone,
+    props.showUmbraZone,
+    props.showAxisAndFocal,
     props.reversibilityGhostXCm,
     props.rayAnimNonce,
     props.rayAnimHidden,
@@ -578,9 +906,11 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
 
   useEffect(() => {
     if (!didInitialSyncRef.current) return;
-    syncSceneRef.current?.(true);
+    if (!props.candleProbeAutoScan) {
+      syncSceneRef.current?.(true);
+    }
     requestRenderRef.current?.();
-  }, [props.candleProbeEnabled, props.candleProbeFrac]);
+  }, [props.candleProbeEnabled, props.candleProbeFrac, props.candleProbeAutoScan]);
 
   const hasSplitConjugate = Boolean(props.splitConjugate);
   const prevSplitRef = useRef(hasSplitConjugate);
@@ -596,9 +926,10 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
   }, [props.qualityMode]);
 
   useEffect(() => {
-    if (props.cameraCommand) {
-      applyCameraPresetRef.current?.(props.cameraCommand.preset);
-    }
+    const cmd = props.cameraCommand;
+    if (!cmd || cmd.id === lastCameraCmdIdRef.current) return;
+    lastCameraCmdIdRef.current = cmd.id;
+    applyCameraPresetRef.current?.(cmd.preset);
   }, [props.cameraCommand]);
 
   useEffect(() => {

@@ -40,6 +40,7 @@ if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
 
 from pbr_materials import create_principled_material, load_physical_materials_registry  # noqa: E402
+from mesh_polish import bake_static_ao_atlas  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -813,6 +814,46 @@ def create_model() -> dict:
         (0.0, math.pi / 2.0, 0.0),
         brass_mat,
         knob_mat,
+    )
+
+    # 9. Cycles Raytraced Crevice & Contact AO Atlas on stationary hardware (TEXCOORD_1 / AO_UV)
+    # Hide Slider_Assembly during bake so moving the wiper never leaves a frozen shadow on the rod/coil.
+    # Keep Ceramic_Core & Slider_Nameplate untouched (dedicated texture carriers).
+    def _collect_subtree_meshes(name: str):
+        root_obj = bpy.data.objects.get(name)
+        if root_obj is None:
+            return []
+        out = []
+        stack = [root_obj]
+        while stack:
+            cur = stack.pop()
+            if cur.type == "MESH":
+                out.append(cur)
+            stack.extend(cur.children)
+        return out
+
+    slider_meshes = _collect_subtree_meshes("Slider_Assembly")
+    static_ao_names = (
+        "Bracket_Left",
+        "Bracket_Right",
+        "Wire_End_Ring_Left",
+        "Wire_End_Ring_Right",
+        "Terminal_A",
+        "Terminal_B",
+        "Terminal_C",
+        "Terminal_D",
+        "Upper_Rod",
+    )
+    static_ao_meshes = [m for nm in static_ao_names for m in _collect_subtree_meshes(nm)]
+    bake_static_ao_atlas(
+        bpy,
+        target_meshes=static_ao_meshes,
+        materials_to_wire=[cast_iron_mat, chrome_hw_mat, chrome_rod_mat, brass_mat, knob_mat],
+        image_name="Rheostat_Baked_AO",
+        size=1024,
+        samples=24,
+        distance=0.95,
+        hide_during_bake=slider_meshes,
     )
 
     return {

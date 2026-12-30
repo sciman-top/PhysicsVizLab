@@ -1,25 +1,18 @@
 /**
  * Offscreen & Multi-Pass Rendering Modules for `ConvexLensCanvas`:
- *   1. `createVirtualPortalPass`: Stencil-clipped lens aperture virtual-image portal
- *   2. `createRetinaWindowPass`: Mode B dual retinal-inverted / brain-upright live defocus windows
+ *   - `createRetinaWindowPass`: Mode B dual retinal-inverted / brain-upright live defocus windows
+ *
+ * Note: The legacy stencil-clipped `createVirtualPortalPass` has been replaced by the
+ * first-principles `createThinLensRefractionPass` in `thinLensRefractionPass.ts`.
  */
 
 import {
-  AlwaysStencilFunc,
-  CircleGeometry,
   Color,
-  DoubleSide,
-  EqualStencilFunc,
-  Group,
   HalfFloatType,
-  KeepStencilOp,
   LinearFilter,
   Mesh,
-  MeshBasicMaterial,
   OrthographicCamera,
-  PerspectiveCamera,
   PlaneGeometry,
-  ReplaceStencilOp,
   RGBAFormat,
   Scene,
   ShaderMaterial,
@@ -27,7 +20,6 @@ import {
   Vector2,
   Vector4,
   WebGLRenderTarget,
-  type Texture,
   type WebGLRenderer,
 } from 'three';
 import { EYE_N_VITREOUS } from '../../domain/optics/humanEyeEngine';
@@ -37,270 +29,13 @@ import {
   solveThinLensParaxial,
   type ModeBObjectId,
 } from '../../domain/optics/thinLens3d';
-import type { OpticalBenchRig } from './opticalBenchBuilder';
 
 export const LAYER_VIRTUAL_IMAGE = 1;
 /** Top offset (px) matching the Mode B retina window DOM frame (top: 18 + labelHeight: 26 = 44 px). */
 export const RETINA_WINDOW_TOP_PX = 44;
 
 // ---------------------------------------------------------------------------
-// 1. Virtual-Image Stencil Aperture Portal
-// ---------------------------------------------------------------------------
-
-export interface VirtualPortalPass {
-  render: (params: {
-    renderer: WebGLRenderer;
-    scene: Scene;
-    camera: PerspectiveCamera;
-    rig?: OpticalBenchRig;
-    glassMesh?: Mesh;
-    virtualGroup?: Group;
-    setPortalStyle?: (active: boolean) => void;
-    lensXCm: number;
-    lensOffsetYCm: number;
-    lensRadiusCm?: number;
-  }) => void;
-  dispose: () => void;
-}
-
-export function createVirtualPortalPass(backdropTexture: Texture): VirtualPortalPass {
-  const portalApertureGeo = new CircleGeometry(3.86, 64);
-  const portalMaskMat = new MeshBasicMaterial({
-    side: DoubleSide,
-    colorWrite: false,
-    depthWrite: false,
-    depthTest: true,
-    stencilWrite: true,
-    stencilFunc: AlwaysStencilFunc,
-    stencilRef: 1,
-    stencilFuncMask: 0xff,
-    stencilWriteMask: 0xff,
-    stencilFail: KeepStencilOp,
-    stencilZFail: KeepStencilOp,
-    stencilZPass: ReplaceStencilOp,
-  });
-  const portalMaskMesh = new Mesh(portalApertureGeo, portalMaskMat);
-  portalMaskMesh.rotation.y = Math.PI / 2;
-  const portalMaskScene = new Scene();
-  portalMaskScene.add(portalMaskMesh);
-
-  const portalDrawingBufSize = new Vector2(1280, 720);
-  const portalBgMat = new ShaderMaterial({
-    side: DoubleSide,
-    depthTest: true,
-    depthWrite: false,
-    stencilWrite: true,
-    stencilFunc: EqualStencilFunc,
-    stencilRef: 1,
-    stencilFuncMask: 0xff,
-    stencilWriteMask: 0x00,
-    stencilFail: KeepStencilOp,
-    stencilZFail: KeepStencilOp,
-    stencilZPass: KeepStencilOp,
-    uniforms: {
-      uBackdrop: { value: backdropTexture },
-      uResolution: { value: new Vector2(1280, 720) },
-    },
-    vertexShader: /* glsl */ `
-      void main() {
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uBackdrop;
-      uniform vec2 uResolution;
-      void main() {
-        vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
-        vec3 bg = texture2D(uBackdrop, screenUv).rgb;
-        vec3 tinted = mix(bg, vec3(0.18, 0.30, 0.48), 0.24);
-        gl_FragColor = vec4(tinted, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-  const portalBgMesh = new Mesh(portalApertureGeo, portalBgMat);
-  portalBgMesh.rotation.y = Math.PI / 2;
-  const portalBgScene = new Scene();
-  portalBgScene.add(portalBgMesh);
-
-  const portalSheenMat = new ShaderMaterial({
-    side: DoubleSide,
-    transparent: true,
-    depthTest: true,
-    depthWrite: false,
-    stencilWrite: true,
-    stencilFunc: EqualStencilFunc,
-    stencilRef: 1,
-    stencilFuncMask: 0xff,
-    stencilWriteMask: 0x00,
-    stencilFail: KeepStencilOp,
-    stencilZFail: KeepStencilOp,
-    stencilZPass: KeepStencilOp,
-    vertexShader: /* glsl */ `
-      varying vec2 vLocal;
-      void main() {
-        vLocal = uv * 2.0 - 1.0;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      varying vec2 vLocal;
-      void main() {
-        float r = length(vLocal);
-        float rim = smoothstep(0.68, 1.0, r);
-        float sheenBand = (1.0 - smoothstep(0.0, 0.42, abs((vLocal.x * 0.72 + vLocal.y * 0.69) - 0.36))) * 0.08;
-        vec3 col = mix(vec3(0.86, 0.94, 1.0), vec3(0.58, 0.78, 0.99), rim);
-        float alpha = clamp(rim * 0.22 + sheenBand, 0.0, 0.30);
-        gl_FragColor = vec4(col, alpha);
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-  const portalSheenMesh = new Mesh(portalApertureGeo, portalSheenMat);
-  portalSheenMesh.rotation.y = Math.PI / 2;
-  const portalSheenScene = new Scene();
-  portalSheenScene.add(portalSheenMesh);
-
-  const render: VirtualPortalPass['render'] = ({
-    renderer,
-    scene,
-    camera,
-    rig,
-    glassMesh: customGlassMesh,
-    virtualGroup: customVirtualGroup,
-    setPortalStyle,
-    lensXCm,
-    lensOffsetYCm,
-    lensRadiusCm = 3.86,
-  }) => {
-    const glassMesh = customGlassMesh ?? rig?.lensAssembly.glassMesh;
-    const virtualGroup = customVirtualGroup ?? rig?.spatialImage.group;
-    if (!glassMesh || !virtualGroup) return;
-
-    const prevGlassVis = glassMesh.visible;
-    const prevBg = scene.background;
-    const prevAutoClear = renderer.autoClear;
-    const prevLayersMask = camera.layers.mask;
-    const prevWasVirtualStyle = rig ? rig.spatialImage.isVirtualStyle() : false;
-
-    // Deduplicate shared materials (e.g., 23 F-LED chips share one MeshBasicMaterial)
-    // so restoring never overwrites original stencil state with polluted intermediate values.
-    const prevMatStates = new Map<
-      MeshBasicMaterial,
-      {
-        opacity: number;
-        depthTest: boolean;
-        stencilWrite: boolean;
-        stencilFunc: typeof AlwaysStencilFunc;
-        stencilRef: number;
-        stencilFuncMask: number;
-        stencilWriteMask: number;
-        stencilFail: typeof KeepStencilOp;
-        stencilZFail: typeof KeepStencilOp;
-        stencilZPass: typeof KeepStencilOp;
-      }
-    >();
-
-    try {
-      glassMesh.visible = false;
-      camera.layers.set(0);
-      renderer.render(scene, camera);
-
-      const radiusScale = lensRadiusCm / 3.86;
-      portalMaskMesh.position.set(lensXCm, lensOffsetYCm, 0);
-      portalMaskMesh.scale.setScalar(radiusScale);
-      portalBgMesh.position.set(lensXCm, lensOffsetYCm, 0);
-      portalBgMesh.scale.setScalar(radiusScale);
-      portalSheenMesh.position.set(lensXCm, lensOffsetYCm, 0);
-      portalSheenMesh.scale.setScalar(radiusScale);
-      renderer.getDrawingBufferSize(portalDrawingBufSize);
-      portalBgMat.uniforms.uResolution!.value.copy(portalDrawingBufSize);
-
-      renderer.autoClear = false;
-      renderer.clearStencil();
-      renderer.render(portalMaskScene, camera);
-      renderer.render(portalBgScene, camera);
-
-      virtualGroup.traverse((obj) => {
-        const rawMat = (obj as Mesh).material;
-        const mats = Array.isArray(rawMat) ? rawMat : rawMat ? [rawMat] : [];
-        for (const item of mats) {
-          const m = item as MeshBasicMaterial;
-          if (!prevMatStates.has(m)) {
-            prevMatStates.set(m, {
-              opacity: m.opacity,
-              depthTest: m.depthTest,
-              stencilWrite: m.stencilWrite,
-              stencilFunc: m.stencilFunc as typeof AlwaysStencilFunc,
-              stencilRef: m.stencilRef,
-              stencilFuncMask: m.stencilFuncMask,
-              stencilWriteMask: m.stencilWriteMask,
-              stencilFail: m.stencilFail as typeof KeepStencilOp,
-              stencilZFail: m.stencilZFail as typeof KeepStencilOp,
-              stencilZPass: m.stencilZPass as typeof KeepStencilOp,
-            });
-            m.depthTest = false;
-            m.stencilWrite = true;
-            m.stencilFunc = EqualStencilFunc;
-            m.stencilRef = 1;
-            m.stencilFuncMask = 0xff;
-            m.stencilWriteMask = 0x00;
-            m.stencilFail = KeepStencilOp;
-            m.stencilZFail = KeepStencilOp;
-            m.stencilZPass = KeepStencilOp;
-          }
-        }
-      });
-      if (setPortalStyle) {
-        setPortalStyle(true);
-      } else if (rig) {
-        rig.spatialImage.setVirtualStyle(false);
-        rig.spatialImage.setOpacity(0.95);
-      }
-      scene.background = null;
-      camera.layers.set(LAYER_VIRTUAL_IMAGE);
-      renderer.render(scene, camera);
-      renderer.render(portalSheenScene, camera);
-    } finally {
-      scene.background = prevBg;
-      camera.layers.mask = prevLayersMask;
-      glassMesh.visible = prevGlassVis;
-      // Restore virtual style before re-applying exact saved per-material opacity & stencil state
-      // so setVirtualStyle never overwrites pre-portal opacity or stencil flags.
-      if (setPortalStyle) {
-        setPortalStyle(false);
-      } else if (rig) {
-        rig.spatialImage.setVirtualStyle(prevWasVirtualStyle);
-      }
-      prevMatStates.forEach((s, mat) => {
-        mat.opacity = s.opacity;
-        mat.depthTest = s.depthTest;
-        mat.stencilWrite = s.stencilWrite;
-        mat.stencilFunc = s.stencilFunc;
-        mat.stencilRef = s.stencilRef;
-        mat.stencilFuncMask = s.stencilFuncMask;
-        mat.stencilWriteMask = s.stencilWriteMask;
-        mat.stencilFail = s.stencilFail;
-        mat.stencilZFail = s.stencilZFail;
-        mat.stencilZPass = s.stencilZPass;
-      });
-      renderer.autoClear = prevAutoClear;
-    }
-  };
-
-  const dispose = () => {
-    portalApertureGeo.dispose();
-    portalMaskMat.dispose();
-    portalBgMat.dispose();
-    portalSheenMat.dispose();
-  };
-
-  return { render, dispose };
-}
-
-// ---------------------------------------------------------------------------
-// 2. Mode B Independent Retina + Brain Visual Cortex Imaging Windows
+// Mode B Independent Retina + Brain Visual Cortex Imaging Windows
 // ---------------------------------------------------------------------------
 
 export interface RetinaWindowPass {

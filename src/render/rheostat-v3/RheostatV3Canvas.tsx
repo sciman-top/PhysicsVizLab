@@ -51,6 +51,8 @@ import {
 import {
   configureStudioKeyShadow,
   createLabBenchContactShadow,
+  createLabMicroSurfaceMaps,
+  createLabStudioTabletop,
   createSoftShadowFloor,
   createStudioBackdropTexture,
   createTeachingStudioEnv,
@@ -225,7 +227,11 @@ export function RheostatV3Canvas(props: Props) {
 
     let renderer: WebGLRenderer;
     try {
-      renderer = createStudioRenderer({ toneMappingExposure: 1.06, shadowMapEnabled: false });
+      renderer = createStudioRenderer({
+        toneMappingExposure: 1.06,
+        shadowMapEnabled: false,
+        shadowAutoUpdate: false,
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       queueMicrotask(() => {
@@ -308,6 +314,17 @@ export function RheostatV3Canvas(props: Props) {
       canvasEl.dataset.studioEnv = env.source;
     });
 
+    const microMaps = createLabMicroSurfaceMaps({ size: 256, repeat: 2, seed: 20261231 });
+    const studioTabletop = createLabStudioTabletop({
+      width: 18.0,
+      depth: 12.0,
+      y: v3Spec.footBottomY - 0.015,
+      z: 0.08,
+      style: 'phenolic-bench',
+      microMaps,
+    });
+    scene.add(studioTabletop.mesh);
+
     const contactShadow = createLabBenchContactShadow({
       width: 12.2,
       depth: 6.0,
@@ -331,6 +348,7 @@ export function RheostatV3Canvas(props: Props) {
       scene.environmentIntensity = BASE_ENV_INTENSITY * profile.envIntensityScale;
       const p = propsRef.current;
       const showShadowInStep = p.mode !== 'assembly' || p.assemblyStep >= 2;
+      studioTabletop.mesh.visible = showShadowInStep;
       contactShadow.mesh.visible = profile.contactShadow && showShadowInStep;
       renderer.shadowMap.enabled = profile.shadows;
       key.castShadow = profile.shadows;
@@ -591,6 +609,7 @@ export function RheostatV3Canvas(props: Props) {
         } else {
           assemblyAnimating = true;
         }
+        if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
       }
 
       controls.update();
@@ -680,8 +699,10 @@ export function RheostatV3Canvas(props: Props) {
 
       const showShadowInStep = p.mode !== 'assembly' || p.assemblyStep >= 2;
       const profile = qualityGov.getProfile();
+      studioTabletop.mesh.visible = showShadowInStep;
       contactShadow.mesh.visible = profile.contactShadow && showShadowInStep;
       shadowFloor.mesh.visible = profile.shadows && showShadowInStep;
+      if (profile.shadows) renderer.shadowMap.needsUpdate = true;
 
       const { inTerm, outTerm } = getConnTerminals(p.conn);
       const showLeads = p.mode === 'path' || p.mode === 'analysis';
@@ -815,6 +836,7 @@ export function RheostatV3Canvas(props: Props) {
         runtime.liveSliderP = nextP;
         const contactU = v3ContinuousContactU(nextP);
         runtime.slider.position.x = (contactU - 0.5) * v3Spec.length;
+        if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
         const cur = propsRef.current;
         if (cur.mode === 'path') {
           const prevRatio =
@@ -904,12 +926,38 @@ export function RheostatV3Canvas(props: Props) {
           disposeObject(gltf.scene);
           return;
         }
+        const enhancedMats = new Set<MeshStandardMaterial>();
         gltf.scene.traverse((obj) => {
           if (obj.name) runtime.originalPos.set(obj.name, obj.position.clone());
-          if (obj instanceof Mesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
+          if (!(obj instanceof Mesh)) return;
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          const mat = obj.material;
+          if (!(mat instanceof MeshStandardMaterial) || enhancedMats.has(mat)) return;
+          enhancedMats.add(mat);
+          if (mat.name === 'Ceramic_Glaze_PBR' || mat.name === 'Nameplate_Aluminum') return;
+
+          if (mat.aoMap) {
+            mat.aoMapIntensity = 0.88;
           }
+          const nm = `${obj.name} ${mat.name}`.toLowerCase();
+          if (nm.includes('bracket') || nm.includes('cast')) {
+            mat.bumpMap = microMaps.castIronBump;
+            mat.bumpScale = 0.012;
+          } else if (nm.includes('brass') || nm.includes('terminal')) {
+            mat.bumpMap = microMaps.turnedMetalBump;
+            mat.bumpScale = 0.005;
+            if (!mat.roughnessMap) mat.roughnessMap = microMaps.turnedMetalRoughness;
+          } else if (nm.includes('rod') || nm.includes('chrome') || nm.includes('collar') || nm.includes('ring')) {
+            mat.bumpMap = microMaps.brushedBump;
+            mat.bumpScale = 0.005;
+            if (!mat.roughnessMap) mat.roughnessMap = microMaps.brushedRoughness;
+          } else if (nm.includes('wire') || nm.includes('resistance')) {
+            mat.bumpMap = microMaps.brushedBump;
+            mat.bumpScale = 0.004;
+            mat.roughness = Math.min(mat.roughness, 0.30);
+          }
+          mat.needsUpdate = true;
         });
         tunePhysicalLabMaterials(gltf.scene);
         runtime.model = gltf.scene;
@@ -953,6 +1001,8 @@ export function RheostatV3Canvas(props: Props) {
       disposeObject(runner.root);
       contactShadow.dispose();
       shadowFloor.dispose();
+      studioTabletop.dispose();
+      microMaps.dispose();
       studioBackdrop.dispose();
       studioEnv.dispose();
       renderer.dispose();

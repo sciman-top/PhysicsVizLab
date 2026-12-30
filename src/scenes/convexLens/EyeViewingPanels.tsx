@@ -1,16 +1,27 @@
 import {
-  EYE_GLASSES_TO_H_CM,
+  computeEyeViewingPerceptionMetrics,
   EYE_VIEWING_LENS_PRESETS,
   type EyeViewingLensPreset,
   type EyeViewingLensResult,
 } from '../../domain/optics/humanEyeEngine';
+import {
+  F_LED_CENTER_Y_CM,
+  F_LED_CHIPS,
+  F_LED_HALF_SPAN_CM,
+} from '../../domain/optics/presets';
 import { BAR_DIVIDER_STYLE, DROPDOWN_PANEL_STYLE } from './constants';
+
+const F_LED_SVG_DOTS = F_LED_CHIPS.map((c) => ({
+  cx: Number((50 - (c.z / F_LED_HALF_SPAN_CM) * 36).toFixed(2)),
+  cy: Number((50 - ((c.y - F_LED_CENTER_Y_CM) / F_LED_HALF_SPAN_CM) * 36).toFixed(2)),
+}));
 
 /** Dual Comparison Floating Card: Original Object (25cm Ref) vs Retinal Image S'' vs Brain Perception. */
 export function EyeViewingPerceptionCard({
   result,
   sourceKind = 'f-led',
   lensFocalLengthCm = 10,
+  objectDistanceCm,
   eyeXCm = 36,
   glassesEnabled = false,
   glassesFocalCm = -16.7,
@@ -20,67 +31,44 @@ export function EyeViewingPerceptionCard({
   result: EyeViewingLensResult;
   sourceKind?: 'f-led' | 'candle';
   lensFocalLengthCm?: number;
+  objectDistanceCm?: number;
   eyeXCm?: number;
   glassesEnabled?: boolean;
   glassesFocalCm?: number;
   glassesXCm?: number;
   rightOffsetPx?: number;
 }) {
-  // Illustrative blur for the schematic icons: strictly 0 when sharply focused (100% sharpness / zero CoC),
-  // monotonic in the physical blur radius when defocused, and unresolvable always blurs at least as much.
-  const rawBlurPx = result.eyeResult.retinalBlurRadiusCm * 60;
+  // Physically calibrated blur: proportional to retinal blur radius so Wang Yaoqiang Fig. 8
+  // (blurR ≈ 0.056 cm vs ~0.30 cm retinal F height) shows realistic overlapping LED bokeh,
+  // while sharply focused states remain strictly 0 px and blur stays strictly monotone.
+  const rawBlurPx = result.eyeResult.retinalBlurRadiusCm * 155;
   const blurPx =
     result.eyeResult.isSharpFocus || result.perceivedSharpnessPct >= 100 || rawBlurPx < 0.15
       ? 0
-      : Math.min(30, rawBlurPx);
-  const unresolvableBlurPx = Math.max(blurPx, 24);
+      : Math.min(28, rawBlurPx);
+  const unresolvableBlurPx = Math.max(blurPx, 18);
   const unresolvable = result.isImageUnresolvable || result.perceivedOrientation === 'none';
 
-  // Strict paraxial angular magnification M_θ = θ_eye / θ_25 (25 cm near-point naked-eye reference)
-  const objHalfH = 0.9;
-  const fSafe = Math.max(0.5, lensFocalLengthCm);
-  const theta25 = objHalfH / 25;
-  const xG = glassesXCm ?? eyeXCm - EYE_GLASSES_TO_H_CM;
-  const dGH = Math.max(0.05, eyeXCm - xG);
-  const useG = glassesEnabled && xG > 0.8 && dGH > 0.6 && Math.abs(glassesFocalCm) > 1e-3;
-  const P_g = useG ? 1 / glassesFocalCm : 0;
-
-  let mChiefAfterG: number;
-  if (result.primaryImageType === 'none' || result.primaryImageXCm === null) {
-    const mOut = -objHalfH / fSafe;
-    const denomG = 1 - dGH * P_g;
-    if (!useG || Math.abs(denomG) < 0.05) {
-      mChiefAfterG = mOut;
-    } else {
-      const yG = (-dGH * mOut) / denomG;
-      mChiefAfterG = mOut - yG * P_g;
-    }
-  } else {
-    const v = result.primaryImageXCm;
-    const yS = objHalfH * (result.primaryMagnification ?? -1);
-    const d1 = xG - v;
-    if (!useG) {
-      const dxEye = eyeXCm - v;
-      mChiefAfterG = Math.abs(dxEye) > 0.05 ? -yS / dxEye : 0;
-    } else if (Math.abs(d1) < 0.05) {
-      mChiefAfterG = -yS / dGH;
-    } else {
-      const denom = 1 + dGH / d1 - dGH * P_g;
-      if (Math.abs(denom) < 0.05) {
-        const dxEye = eyeXCm - v;
-        mChiefAfterG = Math.abs(dxEye) > 0.05 ? -yS / dxEye : 0;
-      } else {
-        const yG = ((dGH / d1) * yS) / denom;
-        const mBeforeG = (yG - yS) / d1;
-        mChiefAfterG = mBeforeG - yG * P_g;
-      }
-    }
-  }
-
-  const angularMag = Math.abs(mChiefAfterG) / theta25;
-  // Base scale 0.48 represents 1.00x (25 cm reference) inside the 134×134 box, leaving headroom up to ~2.8x unclipped
+  // Paraxial angular magnification & main-lens field-stop aperture (single source of truth in humanEyeEngine.ts)
+  const { angularMagnification: angularMag, apertureAngularMag } =
+    computeEyeViewingPerceptionMetrics({
+      result,
+      lensFocalLengthCm,
+      eyeXCm,
+      glassesEnabled,
+      glassesFocalCm,
+      glassesXCm,
+    });
+  // Base scale 0.48 represents 1.00x (25 cm reference) inside the 134×134 box; allow up to 8x expansion
+  // inside the circular lens aperture clip so approaching S' visibly overflows the lens rim (Wang Yaoqiang Figs. 6–9).
   const BASE_REF_SCALE = 0.48;
-  const imgScale = Math.min(3.2, angularMag) * BASE_REF_SCALE;
+  const imgScale = Math.min(8.0, angularMag) * BASE_REF_SCALE;
+
+  // Main-lens circular field-stop radius in 100×100 SVG space (exact cat's-eye / keyhole vignetting)
+  const refHalfHeightSvg = 36 * BASE_REF_SCALE; // 17.28 SVG units == theta25
+  const apertureRadiusSvg = Number(Math.min(47, Math.max(16, apertureAngularMag * refHalfHeightSvg)).toFixed(1));
+  const floodFillColor =
+    sourceKind === 'candle' ? 'rgba(251, 166, 60, 0.68)' : 'rgba(255, 34, 40, 0.64)';
 
   const retSign = result.retinaOrientation === 'inverted' ? -1 : 1;
   const brainSign = result.perceivedOrientation === 'inverted' ? -1 : 1;
@@ -88,7 +76,13 @@ export function EyeViewingPerceptionCard({
   const retTransform = `scale(${(imgScale * retSign).toFixed(3)}, ${(imgScale * retSign).toFixed(3)})`;
   const brainTransform = `scale(${(imgScale * brainSign).toFixed(3)}, ${(imgScale * brainSign).toFixed(3)})`;
 
-  const renderObjectSvg = (transform: string, color: string, blurOverridePx?: number, forceVisible = false) => {
+  const renderObjectSvg = (
+    transform: string,
+    color: string,
+    clipId: string | null,
+    blurOverridePx?: number,
+    forceVisible = false,
+  ) => {
     const effectiveBlurPx = blurOverridePx ?? blurPx;
     const svgFilter =
       !forceVisible && unresolvable
@@ -96,26 +90,67 @@ export function EyeViewingPerceptionCard({
         : effectiveBlurPx > 0.05
           ? `blur(${effectiveBlurPx.toFixed(1)}px)`
           : undefined;
+    const drawContent = () =>
+      !forceVisible && unresolvable ? (
+        <circle
+          cx="50"
+          cy="50"
+          r={apertureRadiusSvg}
+          fill={floodFillColor}
+          style={{ filter: `blur(${unresolvableBlurPx.toFixed(1)}px)` }}
+        />
+      ) : sourceKind === 'candle' ? (
+        <g transform={`translate(50 50) ${transform} translate(-50 -50)`}>
+          <path d="M50 12 C60 32 70 46 68 64 C66 78 58 84 50 84 C42 84 34 78 32 64 C30 46 40 32 50 12 Z" fill="#ff7a00" />
+          <path d="M50 28 C56 42 62 52 60 64 C59 73 55 78 50 78 C45 78 41 73 40 64 C38 52 44 42 50 28 Z" fill="#fff3b0" />
+          <ellipse cx="50" cy="76" rx="9" ry="7" fill="#38bdf8" opacity="0.82" />
+        </g>
+      ) : (
+        <g transform={`translate(50 50) ${transform} translate(-50 -50)`}>
+          {F_LED_SVG_DOTS.map((dot, idx) => (
+            <circle key={idx} cx={dot.cx} cy={dot.cy} r="3.45" fill={color} />
+          ))}
+        </g>
+      );
+
     return (
       <svg width="128" height="128" viewBox="0 0 100 100" style={{ display: 'block', filter: svgFilter }}>
-        {!forceVisible && unresolvable ? (
-          <circle cx="50" cy="50" r="36" fill="rgba(251, 146, 60, 0.35)" style={{ filter: `blur(${unresolvableBlurPx.toFixed(1)}px)` }} />
-        ) : sourceKind === 'candle' ? (
-          <g transform={`translate(50 50) ${transform} translate(-50 -50)`}>
-            <path d="M50 12 C60 32 70 46 68 64 C66 78 58 84 50 84 C42 84 34 78 32 64 C30 46 40 32 50 12 Z" fill="#ff7a00" />
-            <path d="M50 28 C56 42 62 52 60 64 C59 73 55 78 50 78 C45 78 41 73 40 64 C38 52 44 42 50 28 Z" fill="#fff3b0" />
-            <ellipse cx="50" cy="76" rx="9" ry="7" fill="#38bdf8" opacity="0.82" />
-          </g>
+        {clipId !== null ? (
+          <>
+            <defs>
+              <clipPath id={clipId}>
+                <circle cx="50" cy="50" r={apertureRadiusSvg} />
+              </clipPath>
+            </defs>
+            <g clipPath={`url(#${clipId})`}>{drawContent()}</g>
+            <circle
+              cx="50"
+              cy="50"
+              r={apertureRadiusSvg}
+              fill="none"
+              stroke="rgba(148, 163, 184, 0.36)"
+              strokeWidth="1.2"
+            />
+          </>
         ) : (
-          <g transform={`translate(50 50) ${transform} translate(-50 -50)`}>
-            <rect x="28" y="14" width="14" height="72" rx="2" fill={color} />
-            <rect x="28" y="14" width="46" height="13" rx="2" fill={color} />
-            <rect x="28" y="45" width="36" height="12" rx="2" fill={color} />
-          </g>
+          drawContent()
         )}
       </svg>
     );
   };
+
+  const inSituObjDistCm =
+    objectDistanceCm !== undefined && Number.isFinite(objectDistanceCm)
+      ? objectDistanceCm + eyeXCm
+      : null;
+  const imgToEyeDistText =
+    result.primaryImageXCm === null
+      ? '像在无穷远'
+      : `像距眼 ${Math.abs(eyeXCm - result.primaryImageXCm).toFixed(1)} cm`;
+  const linearMagText =
+    result.primaryMagnification !== null
+      ? ` · 线度 ${Math.abs(result.primaryMagnification).toFixed(2)}×`
+      : '';
 
   return (
     <div
@@ -123,11 +158,11 @@ export function EyeViewingPerceptionCard({
         position: 'absolute',
         top: 18,
         right: rightOffsetPx,
-        width: 548,
+        width: 632,
         background: 'rgba(15, 23, 42, 0.90)',
         border: '1px solid rgba(56, 189, 248, 0.45)',
         borderRadius: 14,
-        padding: '10px 14px',
+        padding: '12px 16px',
         color: '#f8fafc',
         pointerEvents: 'none',
         zIndex: 11,
@@ -137,10 +172,10 @@ export function EyeViewingPerceptionCard({
         gap: 8,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
         {/* Reference: Original object at 25 cm near-point (1.00x) */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <div style={{ fontSize: 16, fontWeight: 700, color: '#cbd5e1' }}>裸眼基准（25 cm）</div>
+          <div style={{ fontSize: 18, fontWeight: 700, color: '#cbd5e1', whiteSpace: 'nowrap' }}>裸眼基准（25 cm）</div>
           <div
             style={{
               width: 134,
@@ -155,15 +190,15 @@ export function EyeViewingPerceptionCard({
               flexShrink: 0,
             }}
           >
-            {renderObjectSvg(refTransform, '#ff4d4f', 0, true)}
+            {renderObjectSvg(refTransform, '#ff3036', null, 0, true)}
           </div>
         </div>
 
-        <div style={{ width: 1, height: 98, marginTop: 22, background: 'rgba(148, 163, 184, 0.28)', flexShrink: 0 }} />
+        <div style={{ width: 1, height: 98, marginTop: 24, background: 'rgba(148, 163, 184, 0.28)', flexShrink: 0 }} />
 
         {/* Middle: Retina rounded-square window (orange rim, unified with Mode B) */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <div style={{ fontSize: 16, fontWeight: 700, color: '#fed7aa' }}>
+          <div style={{ fontSize: 18, fontWeight: 700, color: '#fed7aa', whiteSpace: 'nowrap' }}>
             视网膜（{unresolvable ? '散焦' : result.retinaOrientation === 'inverted' ? '倒立实像' : '正立实像'}）
           </div>
           <div
@@ -180,15 +215,15 @@ export function EyeViewingPerceptionCard({
               flexShrink: 0,
             }}
           >
-            {renderObjectSvg(retTransform, '#ff4d4f')}
+            {renderObjectSvg(retTransform, '#ff3036', 'eye-view-retina-aperture-clip')}
           </div>
         </div>
 
-        <div style={{ color: '#7dd3fc', fontSize: 18, fontWeight: 800, paddingTop: 22 }}>→</div>
+        <div style={{ color: '#7dd3fc', fontSize: 18, fontWeight: 800, paddingTop: 24 }}>→</div>
 
         {/* Right: Brain visual cortex rounded-square window (blue rim, unified with Mode B) */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <div style={{ fontSize: 16, fontWeight: 700, color: '#bae6fd' }}>
+          <div style={{ fontSize: 18, fontWeight: 700, color: '#bae6fd', whiteSpace: 'nowrap' }}>
             大脑视觉（{unresolvable ? '看不见' : result.perceivedOrientation === 'upright' ? '正立像' : '倒立像'}）
           </div>
           <div
@@ -205,16 +240,16 @@ export function EyeViewingPerceptionCard({
               flexShrink: 0,
             }}
           >
-            {renderObjectSvg(brainTransform, '#ff4d4f')}
+            {renderObjectSvg(brainTransform, '#ff3036', 'eye-view-brain-aperture-clip')}
           </div>
         </div>
       </div>
 
       <div
         style={{
-          fontSize: 15,
+          fontSize: 18,
           color: '#e2e8f0',
-          lineHeight: '22px',
+          lineHeight: '26px',
           textAlign: 'center',
         }}
       >
@@ -222,18 +257,38 @@ export function EyeViewingPerceptionCard({
       </div>
       <div
         style={{
-          fontSize: 15,
+          fontSize: 17,
           color: '#cbd5e1',
           display: 'flex',
           justifyContent: 'space-between',
-          gap: 8,
+          gap: 10,
+          whiteSpace: 'nowrap',
         }}
       >
-        <span>视角放大率 {angularMag.toFixed(2)}× · 清晰度 {result.perceivedSharpnessPct}% · 约化眼近点 10 cm</span>
+        <span>视角放大率 {angularMag.toFixed(2)}× · 清晰度 {result.perceivedSharpnessPct}% · 近点 10 cm</span>
         {lensFocalLengthCm !== undefined && (
           <span style={{ fontVariantNumeric: 'tabular-nums' }}>主镜 f = {lensFocalLengthCm.toFixed(1)} cm</span>
         )}
       </div>
+      {inSituObjDistCm !== null && (
+        <div
+          style={{
+            fontSize: 15,
+            color: '#94a3b8',
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 10,
+            whiteSpace: 'nowrap',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          <span>原位裸眼距原物 {inSituObjDistCm.toFixed(1)} cm</span>
+          <span>
+            {imgToEyeDistText}
+            {linearMagText}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -276,7 +331,7 @@ export function EyeViewingTopToolbar(props: {
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap' }}>
-      <div style={{ position: 'relative' }}>
+      <div data-menu-id="eye-preset" style={{ position: 'relative' }}>
         <button
           type="button"
           aria-expanded={presetMenuOpen}
@@ -518,11 +573,19 @@ export function EyeViewingControlBarSlice(props: {
         <input
           type="range"
           disabled={!eyeViewGlassesEnabled}
-          min={eyeViewGlassesFocalCm > 0 ? 2 : -60}
-          max={eyeViewGlassesFocalCm > 0 ? 60 : -2}
-          step={0.1}
-          value={eyeViewGlassesFocalCm}
-          onChange={(e) => onChangeGlassesFocalCm(Number(e.target.value))}
+          min={150}
+          max={5000}
+          step={25}
+          value={
+            Math.abs(eyeViewGlassesFocalCm) > 1e-3
+              ? Math.max(150, Math.min(5000, Math.round(Math.abs(10000 / eyeViewGlassesFocalCm))))
+              : 150
+          }
+          onChange={(e) => {
+            const deg = Math.max(150, Math.min(5000, Number(e.target.value)));
+            const sign = eyeViewGlassesFocalCm < 0 ? -1 : 1;
+            onChangeGlassesFocalCm(Number((sign * (10000 / deg)).toFixed(2)));
+          }}
           style={{ width: 156, touchAction: 'pan-x', cursor: eyeViewGlassesEnabled ? 'pointer' : 'not-allowed' }}
         />
       </label>

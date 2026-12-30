@@ -42,14 +42,17 @@ export interface ModeASourceSnapshot {
   screenMaterial: ScreenMaterialKind;
   screenRemoved: boolean;
   showSpatialImage: boolean;
+  showSpatialSilhouette: boolean;
   rayDisplayLevel: RayDisplayLevel;
   showLightCone: boolean;
   showBlindZone: boolean;
+  showUmbraZone: boolean;
   candleBaseYCm: number;
   waxHeightCm: number;
   lensOffsetYCm: number;
   screenOffsetYCm: number;
   autoFocusScreen: boolean;
+  autoFocusShadow: boolean;
   candleProbeEnabled: boolean;
   candleProbeFrac: number;
   candleProbeAutoScan: boolean;
@@ -68,16 +71,19 @@ export function getDefaultSnapshotForSource(key: ModeASourceKey): ModeASourceSna
     screenMaterial: 'black-matte',
     screenRemoved: true,
     showSpatialImage: true,
+    showSpatialSilhouette: false,
     rayDisplayLevel: 1,
     showLightCone: false,
     showBlindZone: true,
+    showUmbraZone: true,
     candleBaseYCm: CANDLE_CENTER_AXIS_BASE_Y_CM,
     waxHeightCm: CANDLE_DEFAULT_WAX_HEIGHT_CM,
     lensOffsetYCm: 0,
     screenOffsetYCm: 0,
     autoFocusScreen: false,
+    autoFocusShadow: false,
     candleProbeEnabled: false,
-    candleProbeFrac: 0.5,
+    candleProbeFrac: 1,
     candleProbeAutoScan: false,
   };
   if (key === 'point-bulb') {
@@ -106,7 +112,7 @@ export function getDefaultSnapshotForSource(key: ModeASourceKey): ModeASourceSna
       objectDistanceCm: 25,
       screenDistanceCm: 30,
       screenRemoved: false,
-      rayDisplayLevel: 1,
+      rayDisplayLevel: 0,
       showLightCone: true,
     };
   }

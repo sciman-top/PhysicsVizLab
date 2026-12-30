@@ -9,7 +9,7 @@ import { AUTHOR_WATERMARK_LINES } from '../design/attribution';
  * state library — the project deliberately keeps dependencies at three.
  *
  * The three lines are user-authored content sourced from `src/design/attribution.json`.
- * docs/01 is explicit: the third line keeps the author's original quote glyphs
+ * docs/04 is explicit: the third line keeps the author's original quote glyphs
  * and **no agent may rewrite these lines**. Treat `WATERMARK_LINES` as an opaque literal.
  */
 export const WATERMARK_LINES = AUTHOR_WATERMARK_LINES;

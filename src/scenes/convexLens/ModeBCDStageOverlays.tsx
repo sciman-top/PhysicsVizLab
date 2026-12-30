@@ -61,7 +61,6 @@ export function ModeBStageOverlays({
             right: overlayRightOffsetPx,
             top: 18,
             width: 586,
-            height: 196,
             color: '#f8fafc',
             zIndex: 11,
             pointerEvents: 'none',
@@ -71,7 +70,7 @@ export function ModeBStageOverlays({
           }}
         >
           <div style={{ width: 168, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <div style={{ height: 26, fontSize: 16, fontWeight: 700, color: '#fed7aa', lineHeight: '26px' }}>
+            <div style={{ height: 26, fontSize: 17, fontWeight: 700, color: '#fed7aa', lineHeight: '26px', whiteSpace: 'nowrap' }}>
               视网膜（倒立实像）
             </div>
             <div
@@ -95,14 +94,14 @@ export function ModeBStageOverlays({
               justifyContent: 'center',
               paddingTop: 22,
               color: '#7dd3fc',
-              fontSize: 16,
+              fontSize: 17,
               fontWeight: 800,
             }}
           >
             →
           </div>
           <div style={{ width: 168, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <div style={{ height: 26, fontSize: 16, fontWeight: 700, color: '#bae6fd', lineHeight: '26px' }}>
+            <div style={{ height: 26, fontSize: 17, fontWeight: 700, color: '#bae6fd', lineHeight: '26px', whiteSpace: 'nowrap' }}>
               大脑视觉（正立还原）
             </div>
             <div
@@ -129,28 +128,29 @@ export function ModeBStageOverlays({
               display: 'flex',
               flexDirection: 'column',
               gap: 6,
-              fontSize: 15,
+              fontSize: 16,
               color: '#cbd5e1',
               pointerEvents: 'auto',
               backdropFilter: 'blur(8px)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ fontSize: 16, color: '#fed7aa' }}>视觉成像</strong>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+              <strong style={{ fontSize: 17, color: '#fed7aa', whiteSpace: 'nowrap' }}>视觉成像</strong>
               <span
                 style={{
-                  fontSize: 16,
+                  fontSize: 17,
                   fontWeight: 700,
                   color: modeBRetinaMetrics.sharpnessPct >= 85 ? '#4ade80' : '#fbbf24',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                相对清晰度 {modeBRetinaMetrics.sharpnessPct}%
+                清晰度 {modeBRetinaMetrics.sharpnessPct}%
               </span>
             </div>
-            <div style={{ fontSize: 16, fontWeight: 600, color: modeBRetinaMetrics.focusColor, lineHeight: 1.25 }}>
+            <div style={{ fontSize: 17, fontWeight: 600, color: modeBRetinaMetrics.focusColor, lineHeight: 1.25 }}>
               {modeBRetinaMetrics.focusLabel}
             </div>
-            <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: 16 }}>
+            <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: 17 }}>
               像高：
               {modeBRetinaMetrics.imageHeightCm !== null
                 ? `${modeBRetinaMetrics.imageHeightCm.toFixed(2)} cm`
@@ -164,7 +164,7 @@ export function ModeBStageOverlays({
               step={focalLengthCm <= 2.2 ? 0.02 : 0.2}
               value={modeBRetinaDistCm}
               onChange={(e) => onChangeRetinaDistCm(Number(e.target.value))}
-              style={{ width: '100%', touchAction: 'pan-x' }}
+              style={{ width: '100%', minHeight: 32, height: 32, touchAction: 'pan-x' }}
             />
             <button
               type="button"
@@ -374,7 +374,9 @@ export function SingleEyeStatusBadge({
           : '老花眼（当前物距无需老花镜）'
         : eyeRefraction.kind === 'emmetropia'
           ? '正常眼'
-          : `${eyeRefraction.kind === 'myopia' ? '近视约 ' : '远视约 '}${Math.abs(eyeRefraction.correctionDiopters * 100).toFixed(0)} 度（看远）`}
+          : eyeRefraction.correctionDiopters === 0
+            ? `${eyeRefraction.kind === 'myopia' ? '高度近视' : '高度远视'}（超常规镜片矫正范围）`
+            : `${eyeRefraction.kind === 'myopia' ? '近视约 ' : '远视约 '}${Math.abs(eyeRefraction.correctionDiopters * 100).toFixed(0)} 度（看远）`}
       {' · '}
       {eyePresetMode === 'presbyopia'
         ? '晶状体硬化调节不足'

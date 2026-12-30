@@ -12,7 +12,11 @@ import {
   isPointOccluded,
   type ApertureOccluder,
 } from './apertureIntegration.ts';
-import { CANDLE_FLAME_MAX_RADIUS_CM, HALF_CARD_HEIGHT_CM } from './presets.ts';
+import {
+  CANDLE_FLAME_MAX_RADIUS_CM,
+  F_LED_CHIP_HALF_SIDE_CM,
+  HALF_CARD_HEIGHT_CM,
+} from './presets.ts';
 
 describe('apertureIntegration — lens-plane open fraction (OCC-09)', () => {
   const R = 4;
@@ -636,5 +640,12 @@ describe('apertureIntegration — Section 3: Backward aperture integration, soli
     expect(isPointOccluded(smallSquare, 4.5, 0.0)).toBe(false);
     const smallOpen = computeLensPlaneOpenFraction(5.0, smallSquare, 0);
     expect(smallOpen).toBeCloseTo(1 - 16 / (Math.PI * 25), 2);
+
+    // [2-M7] F-LED chip radiance uses square-box predicate matching GPU/3D (half-side = F_LED_CHIP_HALF_SIDE_CM)
+    const fLedSrc = { kind: 'f-led' as const };
+    // Corner inside square box (dy = dz = 0.15 -> r ≈ 0.212 > 0.14, but |dy|, |dz| <= 0.165)
+    expect(evaluateSourceRadiance(fLedSrc, 0.2 + 0.15, 0.9 + 0.15)).toBe(1);
+    expect(evaluateSourceRadiance(fLedSrc, 0.2 + F_LED_CHIP_HALF_SIDE_CM + 0.005, 0.9)).toBe(0);
+    expect(evaluateSourceRadiance(fLedSrc, 0.2, 0.9 + F_LED_CHIP_HALF_SIDE_CM + 0.005)).toBe(0);
   });
 });

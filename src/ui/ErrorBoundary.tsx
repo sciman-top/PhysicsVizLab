@@ -3,8 +3,8 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 /**
  * Last-resort render boundary.
  *
- * docs/01 requires a diagnosable error state instead of a black screen, and
- * docs/11 records that V1/V1.1 shipped exactly that failure: the WebGL path
+ * docs/00 requires a diagnosable error state instead of a black screen, and
+ * historical V1/V1.1 shipped exactly that failure: the WebGL path
  * threw, React unmounted the tree, and the classroom saw a blank page. The
  * WebGL2-absent and GLB-failure paths are already handled inside HelixCanvas;
  * this boundary covers everything else (driver-specific renderer constructor

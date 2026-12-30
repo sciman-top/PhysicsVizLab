@@ -34,6 +34,12 @@ import { computeAdaptiveDragPlane } from '../ThreeSceneHost';
 import { createThreePointerDragController } from '../threePointerDrag';
 import { createModeB3DRig, type ModeBObjectKind } from './modeB3dImage';
 import { createRetinaWindowPass } from './offscreenPasses';
+import {
+  createThinLensRefractionPass,
+  isWorldPointOverlappingLensAperture,
+  markOpticalRefractable,
+  type ThinLensRefractionPass,
+} from './thinLensRefractionPass';
 import { buildOpticalBenchRig, type BenchRulerMode } from './opticalBenchBuilder';
 import type { Vec3Tuple } from './opticsMotionController';
 import { createOpticsSceneHost, type OpticsSceneHost } from './opticsSceneHost';
@@ -43,7 +49,8 @@ export type ModeBCameraPreset = 'studio' | 'side-2d' | 'mode-b-eye';
 const MODE_B_CAMERAS: Record<ModeBCameraPreset, { pos: Vec3Tuple; target: Vec3Tuple }> = {
   studio: { pos: [-11.5, 7.6, 86], target: [-1.0, -1.8, 0] },
   'side-2d': { pos: [0, -3.2, 102], target: [0, -3.2, 0] },
-  'mode-b-eye': { pos: [-1.35, 0.45, 4.15], target: [1.05, 0, 0] },
+  // Side-oblique retina close-up matched to reference angle, zoomed in tightly on the retina & flattened image
+  'mode-b-eye': { pos: [1.53, 0.1, 1.8], target: [1.96, 0, 0] },
 };
 
 export interface ModeBCanvasProps {
@@ -100,13 +107,14 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
 
   const hostRef = useRef<OpticsSceneHost | null>(null);
   const syncRef = useRef<(() => void) | null>(null);
+  const lastCameraCmdIdRef = useRef<number>(-1);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
     const p0 = propsRef.current;
-    const initPreset: ModeBCameraPreset = p0.focalLengthCm <= 2.2 ? 'mode-b-eye' : 'studio';
+    const initPreset: ModeBCameraPreset = p0.focalLengthCm <= 2.2 ? 'mode-b-eye' : 'side-2d';
     const initCam = MODE_B_CAMERAS[initPreset];
 
     const imageScene = new Scene();
@@ -129,6 +137,7 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
 
     let rig: ReturnType<typeof buildOpticalBenchRig> | null = null;
     let modeBRig: ReturnType<typeof createModeB3DRig> | null = null;
+    let lensRefractionPass: ThinLensRefractionPass | null = null;
     let dragCtrlReset: (() => void) | null = null;
 
     const host = createOpticsSceneHost({
@@ -139,19 +148,22 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
         pos: initCam.pos,
         target: initCam.target,
         fov: 35,
-        minDistance: 2.2,
+        near: 0.2,
+        minDistance: 1.0,
         maxDistance: 145,
       },
       onTierChange: (tier) => {
         rig?.setQualityTier(tier);
+        lensRefractionPass?.setQualityTier(tier);
       },
       onActiveTierChange: (tier) => propsRef.current.onActiveTierChange?.(tier),
       onRenderStatusChange: (status) => propsRef.current.onRenderStatusChange?.(status),
       onContextLost: () => {
         dragCtrlReset?.();
       },
-      onContextRestored: () => {
+      onContextRestored: (h) => {
         retinaPass.resetContext();
+        lensRefractionPass?.handleContextRestored(h.getTier());
         syncRef.current?.();
       },
       onFrame: (_now, dtSec, h) => {
@@ -174,6 +186,47 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
           }
         }
 
+        const useEyeLensModel = p.focalLengthCm <= 2.2;
+        let hideSchematicImage = false;
+        if (rig && lensRefractionPass) {
+          if (!useEyeLensModel) {
+            const refractionSol = lensRefractionPass.update({
+              renderer: h.renderer,
+              scene: h.scene,
+              camera: h.camera,
+              lensXCm: p.lensXCm,
+              lensOffsetYCm: p.lensOffsetYCm,
+              focalLengthCm: p.focalLengthCm,
+              lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
+              objectDistanceCm: p.objectDistanceCm,
+              glassMesh: rig.lensAssembly.glassMesh,
+              backdropTexture: h.backdropTexture,
+              excludeObjects: [
+                rig.principalAxisLine,
+                rig.lensAssembly.groundEdgeMesh,
+                rig.lensAssembly.dragHitbox,
+                rig.focalMarkers.f1,
+                rig.focalMarkers.f2,
+                rig.focalMarkers.twoF1,
+                rig.focalMarkers.twoF2,
+              ],
+            });
+            hideSchematicImage =
+              refractionSol.active &&
+              refractionSol.isObserverOnImageSide &&
+              Boolean(modeBRig) &&
+              isWorldPointOverlappingLensAperture(
+                h.camera,
+                modeBRig!.imgCenterMarker.position,
+                p.lensXCm,
+                p.lensOffsetYCm,
+                DEFAULT_LENS_RADIUS_CM,
+              );
+          } else {
+            lensRefractionPass.apertureMesh.visible = false;
+          }
+        }
+
         // Pass 0: Backdrop
         h.renderer.autoClear = true;
         h.renderer.render(h.underlayScene, h.camera);
@@ -186,7 +239,7 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
           h.renderer.render(h.scene, h.camera);
 
           // Pass 2: Mode B 3D conjugate image sharing Pass 1 depth buffer (zero double-refraction)
-          if (modeBRig) {
+          if (modeBRig && !hideSchematicImage) {
             let behindRetinaGhost = false;
             if (p.focalLengthCm <= 2.2) {
               const solB = solveThinLensParaxial(p.focalLengthCm, p.objectDistanceCm, p.lensOffsetYCm);
@@ -253,22 +306,23 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
     rig.setQualityTier(host.getTier());
 
     modeBRig = createModeB3DRig();
+    // Mode B refracts only the 3D illuminated geometric object itself (never the bench rail/stand/tabletop)
+    markOpticalRefractable(modeBRig.objectGroup);
     host.scene.add(modeBRig.objectGroup);
     imageScene.add(modeBRig.imageGroup);
 
-    // Drag controller (object + lens)
+    lensRefractionPass = createThinLensRefractionPass(host.getTier(), host.backdropTexture);
+    host.scene.add(lensRefractionPass.apertureMesh);
+
+    // Drag controller (object + lens locked strictly to horizontal X-axis along the optical rail)
     const dragPlane = new Plane(new Vector3(0, 0, 1), 0);
     const dragHitPoint = new Vector3();
     const camDirVec = new Vector3();
     const objUSnapper = createStickySnapper({ enterRadius: 0.45, exitRadius: 0.85, blendRadius: 1.0 });
     const lensXSnapper = createStickySnapper({ enterRadius: 0.35, exitRadius: 0.65, blendRadius: 0.8 });
-    const lensYSnapper = createStickySnapper({ enterRadius: 0.16, exitRadius: 0.32, blendRadius: 0.4 });
     let activeDrag: ModeBDragKind | null = null;
-    let dragAxis: 'none' | 'x' | 'y' = 'none';
     let dragStartHitX = 0;
-    let dragStartHitY = 0;
     let dragStartValX = 0;
-    let dragStartValY = 0;
     let lastSnapKey = '';
 
     const emitSnapPulse = (key: string, x: number, y: number, colorHex = 0x38bdf8) => {
@@ -331,14 +385,10 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
         if (!intersectSafe(raycaster)) return false;
         const p = propsRef.current;
         activeDrag = picked.kind;
-        dragAxis = picked.kind === 'source' ? 'x' : 'none';
         dragStartHitX = dragHitPoint.x;
-        dragStartHitY = dragHitPoint.y;
         dragStartValX = picked.kind === 'source' ? p.lensXCm - p.objectDistanceCm : p.lensXCm;
-        dragStartValY = picked.kind === 'lens' ? p.lensOffsetYCm : 0;
         objUSnapper.reset();
         lensXSnapper.reset();
-        lensYSnapper.reset();
         if (picked.kind === 'source') {
           const sphereModeB = p.modeBObject === 'sphere';
           const nPrime = sphereModeB && p.focalLengthCm <= 2.2 ? EYE_N_VITREOUS : 1;
@@ -349,20 +399,13 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
           objUSnapper.prime(p.objectDistanceCm, uTargets);
         } else {
           lensXSnapper.prime(p.lensXCm, [0]);
-          lensYSnapper.prime(p.lensOffsetYCm, [0]);
         }
         return true;
       },
       onMove: (raycaster) => {
         if (!activeDrag || !intersectSafe(raycaster)) return;
         const dx = dragHitPoint.x - dragStartHitX;
-        const dy = dragHitPoint.y - dragStartHitY;
-        if (dragAxis === 'none') {
-          if (Math.hypot(dx, dy) < 0.35) return;
-          dragAxis = Math.abs(dy) > Math.abs(dx) * 1.25 ? 'y' : 'x';
-        }
         const rawX = dragStartValX + dx;
-        const rawY = dragStartValY + dy;
         const p = propsRef.current;
         if (activeDrag === 'source') {
           const minU = getModeBMinObjectDistanceCm(p.modeBObject, p.focalLengthCm);
@@ -383,27 +426,24 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
           p.onDragObjectDistance?.(hitExact ? Number(snappedU.toFixed(4)) : Number(snappedU.toFixed(1)));
         } else if (activeDrag === 'lens') {
           const clampedX = Math.max(BENCH_MIN_X_CM + 12, Math.min(BENCH_MAX_X_CM - 12, rawX));
-          const nextX = dragAxis === 'x' ? Number(lensXSnapper.step(clampedX, [0]).toFixed(1)) : Number(p.lensXCm.toFixed(1));
-          const nextY = dragAxis === 'y' ? Number(lensYSnapper.step(Math.max(-1.8, Math.min(3.0, rawY)), [0]).toFixed(1)) : p.lensOffsetYCm;
-          p.onDragLensPosition?.(nextX, nextY);
+          const nextX = Number(lensXSnapper.step(clampedX, [0]).toFixed(1));
+          p.onDragLensPosition?.(nextX, 0);
         }
       },
       onEnd: () => {
         objUSnapper.reset();
         lensXSnapper.reset();
-        lensYSnapper.reset();
         lastSnapKey = '';
         activeDrag = null;
-        dragAxis = 'none';
       },
     });
     dragCtrlReset = () => {
       activeDrag = null;
-      dragAxis = 'none';
       dragController.reset(true);
     };
 
     let lastLensF = -1;
+    let lastModeBSig = '';
     const sync = () => {
       if (!rig || !modeBRig) return;
       const p = propsRef.current;
@@ -451,14 +491,18 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
         { x: 0, visible: false },
       ]);
 
-      modeBRig.update(
-        true,
-        p.modeBObject,
-        p.focalLengthCm,
-        p.objectDistanceCm,
-        p.lensXCm,
-        p.lensOffsetYCm,
-      );
+      const modeBSig = `${p.modeBObject}|${p.focalLengthCm}|${p.objectDistanceCm}|${p.lensXCm}|${p.lensOffsetYCm}`;
+      if (modeBSig !== lastModeBSig) {
+        lastModeBSig = modeBSig;
+        modeBRig.update(
+          true,
+          p.modeBObject,
+          p.focalLengthCm,
+          p.objectDistanceCm,
+          p.lensXCm,
+          p.lensOffsetYCm,
+        );
+      }
 
       host.markShadowsDirty();
       host.requestFrame();
@@ -481,6 +525,7 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
       syncRef.current = null;
       hostRef.current = null;
       dragController.dispose();
+      lensRefractionPass?.dispose();
       retinaPass.dispose();
       modeBRig?.dispose();
       rig?.dispose();
@@ -514,7 +559,8 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
   useEffect(() => {
     const cmd = props.cameraCommand;
     const host = hostRef.current;
-    if (!cmd || !host) return;
+    if (!cmd || !host || cmd.id === lastCameraCmdIdRef.current) return;
+    lastCameraCmdIdRef.current = cmd.id;
     const spec = MODE_B_CAMERAS[cmd.preset];
     if (!spec) return;
     host.flyTo(spec.pos, spec.target, 35, prefersReducedMotion());

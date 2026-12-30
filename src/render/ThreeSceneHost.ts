@@ -1,6 +1,6 @@
 import {
   AgXToneMapping,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   Plane,
   SRGBColorSpace,
   Vector3,
@@ -66,6 +66,8 @@ export type StudioRendererOptions = {
   alpha?: boolean;
   toneMappingExposure?: number;
   shadowMapEnabled?: boolean;
+  /** When false, Three.js only re-renders shadow maps when `renderer.shadowMap.needsUpdate = true`. */
+  shadowAutoUpdate?: boolean;
   stencil?: boolean;
 };
 
@@ -73,7 +75,8 @@ export type StudioRendererOptions = {
  * Shared Three.js WebGL2 renderer factory (P1-3).
  *
  * Enforces identical AgX tone mapping, sRGB output color space, soft shadow map
- * type, and high-performance GPU preference across every 3D lesson.
+ * type (`PCFShadowMap` per Three.js r187), and high-performance GPU preference
+ * across every 3D lesson.
  */
 export function createStudioRenderer(options: StudioRendererOptions = {}): WebGLRenderer {
   const renderer = new WebGLRenderer({
@@ -87,7 +90,13 @@ export function createStudioRenderer(options: StudioRendererOptions = {}): WebGL
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = options.toneMappingExposure ?? 1.06;
   renderer.shadowMap.enabled = options.shadowMapEnabled ?? false;
-  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.type = PCFShadowMap;
+  if (options.shadowAutoUpdate !== undefined) {
+    renderer.shadowMap.autoUpdate = options.shadowAutoUpdate;
+    if (!options.shadowAutoUpdate && renderer.shadowMap.enabled) {
+      renderer.shadowMap.needsUpdate = true;
+    }
+  }
   return renderer;
 }
 

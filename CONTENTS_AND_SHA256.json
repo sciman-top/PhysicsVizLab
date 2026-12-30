@@ -3,254 +3,19 @@
   "scope": [
     "references"
   ],
-  "generatedAt": "2026-12-27T09:28:57.123Z",
+  "generatedAt": "2026-12-30T20:33:20.259Z",
   "note": "Read-only user reference material only. Project sources and generated media are protected by Git, not by this manifest; see docs/07.",
-  "numberFilesExcludingManifest": 70,
+  "numberFilesExcludingManifest": 8,
   "files": [
-    {
-      "file": "references/magnetic-field/媒体1.mp4",
-      "bytes": 3113132,
-      "sha256": "9adb9b88660f0b42d691ae6bdc5c7b64b5520f44c39e9f04126b4a60c40f7b9a"
-    },
-    {
-      "file": "references/magnetic-field/媒体2.mp4",
-      "bytes": 2938237,
-      "sha256": "742f6e1eb60500f60486a28f1a5559cb82397e1c13469bc41e2cf3b79806bffc"
-    },
-    {
-      "file": "references/magnetic-field/媒体3.mp4",
-      "bytes": 5132107,
-      "sha256": "7a171c8446b99caf6c138330d1493d57599bdca894e9bd529f09755480a0eff6"
-    },
-    {
-      "file": "references/rheostat-v2-full/01_设计文档/01_V1审查发现与V2变更记录.md",
-      "bytes": 6259,
-      "sha256": "8a5459172bf10221968d5b32dfe59cb83a9b0ea1e52a37b201b2d3bce7391a1f"
-    },
-    {
-      "file": "references/rheostat-v2-full/01_设计文档/02_总体设计PRD与分场景分镜.md",
-      "bytes": 7744,
-      "sha256": "569067152050d463abb8b521745677cad35fd2c9fab3a0d7a23c83cf986e5f99"
-    },
     {
       "file": "references/rheostat-v2-full/01_设计文档/03_物理正确性_几何与接线唯一规范.md",
       "bytes": 5511,
       "sha256": "202f95e4cf0496540e2e8d2addcac1cd750141aed207c45dc5a5d206016fc3bc"
     },
     {
-      "file": "references/rheostat-v2-full/01_设计文档/04_参考图集使用规则_视觉系统与素材清单.md",
-      "bytes": 6262,
-      "sha256": "68aab7a8028429698cc9f62d3c56c87ee584bdd4447a94c36c0b5053cf1ee669"
-    },
-    {
-      "file": "references/rheostat-v2-full/01_设计文档/05_技术架构_失败归因与真实3D开发验收.md",
-      "bytes": 6685,
-      "sha256": "d2b5159018d8d441feb3ee6b05c6802cf9c4bff6209f5c41f8f4fc34594d63c3"
-    },
-    {
-      "file": "references/rheostat-v2-full/01_设计文档/06_验收矩阵_资产盘点_教学实施.md",
-      "bytes": 4918,
-      "sha256": "bb111ad0e9ef56ae97fd4ae58e8624b7da58e30734dd14b061b809bf29ba0fcc"
-    },
-    {
-      "file": "references/rheostat-v2-full/01_设计文档/07_来源依据_决策日志与待核验项目.md",
-      "bytes": 3594,
-      "sha256": "cae228c230af16fb89e743272abbf5ed9481b0074afdd19c2c96ba8b657a47a6"
-    },
-    {
-      "file": "references/rheostat-v2-full/01_设计文档/滑动变阻器_3D动画_全套设计审查报告_V2.0.docx",
-      "bytes": 8810827,
-      "sha256": "098ab408c30b39fca44f0a9846454824481315495bae8e351542b520ac4db0b4"
-    },
-    {
-      "file": "references/rheostat-v2-full/01_设计文档/滑动变阻器_3D动画_全套设计审查报告_V2.0.pdf",
-      "bytes": 2969188,
-      "sha256": "64a4cb48895c2753f5067c58318d39f855f2d7f9e9250b36237412bb78dd84a1"
-    },
-    {
-      "file": "references/rheostat-v2-full/02_工程基准参考图/E01_真实照片及A_B_C_D_P定位.png",
-      "bytes": 1101079,
-      "sha256": "dd93af8911fb87c30ed5c77ff00b7226517b96269b81e79cc7899a38b5379903"
-    },
-    {
-      "file": "references/rheostat-v2-full/02_工程基准参考图/E02_六接法有效电阻_逻辑对照.png",
-      "bytes": 87300,
-      "sha256": "5702b0940b99cf2418d657603b0fc17af00602d7013cbbbed60dad66e5a35f52"
-    },
-    {
-      "file": "references/rheostat-v2-full/02_工程基准参考图/E03_四格极简同步_屏幕布局.png",
-      "bytes": 73653,
-      "sha256": "41539c5f1f669482c3f263905dc14b127c9ade220fcc6d9cdbfe257957b237ee"
-    },
-    {
-      "file": "references/rheostat-v2-full/02_工程基准参考图/E04_半透明透视_前后深度规则.png",
-      "bytes": 112816,
-      "sha256": "87751441f878ef26c38d23659c46e4134abbb4b0286e1cbe58abdd2ad1338ede"
-    },
-    {
-      "file": "references/rheostat-v2-full/02_工程基准参考图/E05_单圈放大_螺旋前后连续性.png",
-      "bytes": 74904,
-      "sha256": "e7946665f974b7b512785f6d794225b1e404e71f35691535b4da90b167696f04"
-    },
-    {
-      "file": "references/rheostat-v2-full/02_工程基准参考图/E06_电阻丝结构展开_长度认知.png",
-      "bytes": 99556,
-      "sha256": "2a2fe47dc7eccb92b156f21d14f9e061a4675c7862c9d53d58764f52829bbcaf"
-    },
-    {
-      "file": "references/rheostat-v2-full/02_工程基准参考图/E07_单体主界面_极简触控布局.png",
-      "bytes": 105078,
-      "sha256": "bb8b4fb279242a50e1ce8232e046e5be5736b05cd94fe58e2c0f07a657171662"
-    },
-    {
-      "file": "references/rheostat-v2-full/02_工程基准参考图/E08_四格总结_极简交互布局.png",
-      "bytes": 70206,
-      "sha256": "a4ff9ca6e631adfd7ffb348f17f3c677ef9b1f21cdd447ae66fef6ce796521d6"
-    },
-    {
-      "file": "references/rheostat-v2-full/02_工程基准参考图/E09_开发验证关卡_交付验收.png",
-      "bytes": 140833,
-      "sha256": "b9e6b6a05b4888969627aee2b53190ffee7683773481aee2dcebe346f54dc59f"
-    },
-    {
-      "file": "references/rheostat-v2-full/02_工程基准参考图/E10_材质颜色与可隐藏水印.png",
-      "bytes": 112885,
-      "sha256": "f8b43b2b42f50fb1599c15d5e044e7169b53028eca74a102f8cab9b311156c53"
-    },
-    {
-      "file": "references/rheostat-v2-full/03_视觉概念参考图/C01_旧版_高仿真小人意向.png",
-      "bytes": 2978386,
-      "sha256": "071954fc3a53c2905bd4ceeee5dbac168abcb7892aebc5f5307e0aab8374e2ab"
-    },
-    {
-      "file": "references/rheostat-v2-full/03_视觉概念参考图/C02_旧版_结构标注意向.png",
-      "bytes": 2290764,
-      "sha256": "09b4b060f519732f6fc3b6285b594a07d30e8746d97aaa77fcd41975a461d0b6"
-    },
-    {
-      "file": "references/rheostat-v2-full/03_视觉概念参考图/C03_旧版_透视电阻线圈意向.png",
-      "bytes": 2206217,
-      "sha256": "ffab4fd24d44f88fb58ff5020ec71a6dde64a97f1424147e370a608930acb9ec"
-    },
-    {
-      "file": "references/rheostat-v2-full/03_视觉概念参考图/C04_旧版_金属杆对比意向.png",
-      "bytes": 2046954,
-      "sha256": "d37bb72a6570492779763c33d4eabfdba22e0dee1ee16cb6398093570717dc6d"
-    },
-    {
-      "file": "references/rheostat-v2-full/03_视觉概念参考图/C05_旧版_接触点特写意向.png",
-      "bytes": 2604358,
-      "sha256": "a7b955e20d2c9c65ab3cd0568fb98188c595bbc0ccb52468320effd45ea547d6"
-    },
-    {
-      "file": "references/rheostat-v2-full/03_视觉概念参考图/C06_旧版_电阻丝展开意向.png",
-      "bytes": 1963163,
-      "sha256": "16bb68227a08afcbeef0f9098fedd25bf15af779524f9f02c3cf917361cfae3f"
-    },
-    {
-      "file": "references/rheostat-v2-full/03_视觉概念参考图/C07_旧版_四格对比意向.png",
-      "bytes": 1990933,
-      "sha256": "dae8c887e7595e3043a0b2e460e022b4e8a8fbb138c48101024209f2cb036c7b"
-    },
-    {
-      "file": "references/rheostat-v2-full/03_视觉概念参考图/C08_旧版_界面氛围意向.png",
-      "bytes": 2114348,
-      "sha256": "bc73eebbd94db6f85149d8969c0448f5bfa3f449feb5293a4e2315461d61467b"
-    },
-    {
-      "file": "references/rheostat-v2-full/03_视觉概念参考图/C09_V2_器材材质渲染意向.png",
-      "bytes": 2156435,
-      "sha256": "c6791a85db32e4546301bf94ea43610857f26a405b25017f949d2dd01764dc80"
-    },
-    {
-      "file": "references/rheostat-v2-full/03_视觉概念参考图/C10_V2_综合概念海报1.png",
-      "bytes": 2450527,
-      "sha256": "ffc47e1be189837f50aed4260ac02e2cb2f391bdd72394223fb7ceb63c500556"
-    },
-    {
-      "file": "references/rheostat-v2-full/03_视觉概念参考图/C11_V2_综合概念海报2.png",
-      "bytes": 2357953,
-      "sha256": "65acbc10db94e3fa3ccdc7558c8c8fd6bb932f6efed229fd85dba5424e9d20b0"
-    },
-    {
-      "file": "references/rheostat-v2-full/03_视觉概念参考图/概念图重要说明.txt",
-      "bytes": 293,
-      "sha256": "389d3b8a61bbcb36961ca476dddc18f7c0a9b710095816c0fc159bcbe0f41441"
-    },
-    {
       "file": "references/rheostat-v2-full/04_用户实物与视频参考/原始实物照片.png",
       "bytes": 2444353,
       "sha256": "b06742140dc02dc3e2b9146083574f2ae3420cfff16857bc9f9e1f1e457c0f50"
-    },
-    {
-      "file": "references/rheostat-v2-full/04_用户实物与视频参考/视频1_六帧分镜板.png",
-      "bytes": 420288,
-      "sha256": "256417becf4d871501df606bbe0c0676bf142b2a7d5409f29fbda68f326b38c8"
-    },
-    {
-      "file": "references/rheostat-v2-full/04_用户实物与视频参考/视频2_六帧分镜板.png",
-      "bytes": 398035,
-      "sha256": "b5536f897f263656da76fb277348c89ca5ca4d556a850e0127300d9c3dfff849"
-    },
-    {
-      "file": "references/rheostat-v2-full/04_用户实物与视频参考/视频3_六帧分镜板.png",
-      "bytes": 337789,
-      "sha256": "6c0756e7e8d05a44c7eb2620f1d973233efa80956a1deeebf82d07ef80764bf4"
-    },
-    {
-      "file": "references/rheostat-v2-full/05_建模几何与逻辑基准/六接法_典型滑片位置_测试基准.csv",
-      "bytes": 1017,
-      "sha256": "8ddc1fb8c087389e06a250dd422832a41f4f74baaf2a2a94a904ca65bcdf3e3f"
-    },
-    {
-      "file": "references/rheostat-v2-full/05_建模几何与逻辑基准/参考坐标与路径映射.json",
-      "bytes": 665,
-      "sha256": "c7c30dedfc4d4e03fe50906a02e40a13efa86e7993694b431193aa5d879f7cd1"
-    },
-    {
-      "file": "references/rheostat-v2-full/06_测试与验收/test_preproduction_assets.py",
-      "bytes": 1491,
-      "sha256": "b1b1d09d91dbcafee39efdf5e7747e5b130fc76eb2188d61988cea6a3b2a2ded"
-    },
-    {
-      "file": "references/rheostat-v2-full/06_测试与验收/V2_可执行验收清单.csv",
-      "bytes": 1277,
-      "sha256": "84882b09bde39ed6be011be38d8b2e646cd7d8d663072bdc478de8f7526d0665"
-    },
-    {
-      "file": "references/rheostat-v2-full/07_原始附件/16.4变阻器（王耀强）.pdf",
-      "bytes": 8786067,
-      "sha256": "7c4880d08c9e95ec878c7e5d23bef1b3eaa084d8ea1f375def4ed5af6538719f"
-    },
-    {
-      "file": "references/rheostat-v2-full/README_请先阅读.md",
-      "bytes": 1317,
-      "sha256": "11351160d088e67685ad1d40d7aeb5e91a2d2b8bb2dbb61009b7017da8c71bcd"
-    },
-    {
-      "file": "references/rheostat-v2-full/SHA256_manifest.csv",
-      "bytes": 5722,
-      "sha256": "1f2abef3fabbacbd290394dd215f2a54c7225d23f3006cba7410d259ad630123"
-    },
-    {
-      "file": "references/rheostat-v2-full/参考图册_离线浏览.html",
-      "bytes": 15111,
-      "sha256": "3c4038e6c4bbb48d2c514b022ded1e8584d1e12530435d25ef11dfea42815d44"
-    },
-    {
-      "file": "references/rheostat-v2-full/参考图片目录与权威性分级.csv",
-      "bytes": 3412,
-      "sha256": "b3bc10b1b7a9b96bfba45585787f119f2e8d1546de103417edc8106f5bba27c3"
-    },
-    {
-      "file": "references/rheostat-v2-full/工程参考图_快速预览.png",
-      "bytes": 427430,
-      "sha256": "4ab832151c0f9017a122da15e2014287986f32ae67331583eed7ca83981f3571"
-    },
-    {
-      "file": "references/rheostat/滑动变阻器_前期审查V2.0.pdf",
-      "bytes": 2994325,
-      "sha256": "a481612669965001106a2d3fbd11607e4d7337d7acf236af06e1f2bb6e5c3d13"
     },
     {
       "file": "references/凸透镜/convex_lens_plan_v2.3.1.md",
@@ -263,89 +28,14 @@
       "sha256": "a031b88ba15b2bd79021c3703269eccd83743b10b93cd5873faa6e0a2756d34b"
     },
     {
-      "file": "references/凸透镜/nezha_back.png",
-      "bytes": 369277,
-      "sha256": "9dc965f2a2358342cc19ae664c39a07ddd7e3234c8e9b280862059095bf9eafe"
-    },
-    {
-      "file": "references/凸透镜/nezha_front.png",
-      "bytes": 399621,
-      "sha256": "d91164038b9348db708ef4bfb68ade74f10c62fa141af52c2f4d211982fc8b29"
-    },
-    {
-      "file": "references/凸透镜/nezha_left.png",
-      "bytes": 315830,
-      "sha256": "209580f6e2bcc9c33d911415411f33765065b24ec31879a69fcfe0fb429926f4"
-    },
-    {
-      "file": "references/凸透镜/nezha_turnaround_apose_1798226095059.jpg",
-      "bytes": 424510,
-      "sha256": "18a58a42b3d52fe4798682683423e7ee65df0acd8979a6a008ade1204fcf9742"
-    },
-    {
-      "file": "references/凸透镜/nezha.glb",
-      "bytes": 60716536,
-      "sha256": "2b800db8d8f48756b1dd282c7fa074c4184de91e6cabdf80674789d253bfdfe0"
-    },
-    {
       "file": "references/凸透镜/光具座.webp",
       "bytes": 100002,
       "sha256": "b902782d74d6ca4ca4d84a79679b13b2b5646fdd1d538ece16846578dd7d1131"
     },
     {
-      "file": "references/凸透镜/凸透镜成像.swf",
-      "bytes": 24954,
-      "sha256": "c4ebfba568383bc7c23071aeaa28cfa7609554dddd3ca4db91fecec2b85de876"
-    },
-    {
-      "file": "references/凸透镜/凸透镜成像的规律（王耀强）.pdf",
-      "bytes": 6253732,
-      "sha256": "40992aafc9b82f9782da7855d88bd826e2e19f1d281cee449a52036eeb35a4ff"
-    },
-    {
-      "file": "references/凸透镜/凸透镜成像规律（光路图和实验）.mp4",
-      "bytes": 4174369,
-      "sha256": "29b2231f06e3727dbea33766c3e9c6915967eed2e7cf505d0df9b092dece293c"
-    },
-    {
-      "file": "references/凸透镜/凸透镜成像规律（连续动态实验）.mp4",
-      "bytes": 13752519,
-      "sha256": "042577c9b5eb04ce20444c704f0f9e16fafc30ec32c2aefd833a450b601b222e"
-    },
-    {
-      "file": "references/凸透镜/凸透镜成像规律的光路图.mp4",
-      "bytes": 2257482,
-      "sha256": "9b41efa73c790d47e56397fab436b67160dae7a3ebc2c4a0cd040c93cfbb388f"
-    },
-    {
       "file": "references/凸透镜/凸透镜的像点轨迹以及人眼观物的立体成像（王耀强）.pdf",
       "bytes": 987146,
       "sha256": "a959234d21a4506cf4479200bfa7842874996f86e03ff11e24c7327679e0d9b2"
-    },
-    {
-      "file": "references/凸透镜/哪吒.png",
-      "bytes": 34947,
-      "sha256": "ba61cbf7868fa03109e556869d4becbaf91c0f25d783071335137d4ab3808572"
-    },
-    {
-      "file": "references/凸透镜/模拟眼睛看清物体.mp4",
-      "bytes": 6690586,
-      "sha256": "577fca64eaf8fbb01545c442775dbe0f10ea9c755c2787acdfd11f1a6b879838"
-    },
-    {
-      "file": "references/凸透镜/物点轨迹为三四边形.mp4",
-      "bytes": 13649403,
-      "sha256": "c38eb778b173c606f22550d2f2a1b12f620cf48a400c9324e0e55d756dc4349a"
-    },
-    {
-      "file": "references/凸透镜/物点轨迹为动圆.mp4",
-      "bytes": 14749717,
-      "sha256": "e8e39d491a42aad20714e281e2bb07f080f04238634ab7c3af4928814310daa1"
-    },
-    {
-      "file": "references/凸透镜/物点轨迹为定圆.mp4",
-      "bytes": 12171826,
-      "sha256": "eea564e4b7bc5cc520cdd7eb48d5cd585f162fd3fb53d37fec360f58a10edfff"
     },
     {
       "file": "references/凸透镜/眼睛直接观察凸透镜成像时的各种问题（王耀强）.pdf",
@@ -354,8 +44,8 @@
     },
     {
       "file": "references/凸透镜/遮挡透镜成像的问题（王耀强）.pdf",
-      "bytes": 831488,
-      "sha256": "9871157f15cddd2ebf3697f6a5821518636c6d1ad7305ff019aaed9add202106"
+      "bytes": 754300,
+      "sha256": "7b0f8a88e9418bc5517edc06628b6f571b706160e0b44e8cc6753421c8ac83db"
     }
   ]
 }

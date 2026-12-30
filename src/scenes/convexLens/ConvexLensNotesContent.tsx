@@ -76,10 +76,11 @@ function ModeANotes() {
             <strong>离开透镜可成残缺像</strong>：能否成完整像，关键在于<strong>哪些发光点的入射光线被全部挡住</strong>。把挡板从透镜向光源移开后，两条边界线围成<strong>盲区</strong>，落入盲区的物点光线全被截断，光屏上便出现<strong>残缺像</strong>（虚像亦然）。
           </li>
           <li>
-            <strong>清晰黑影（1字屏 / 手指黑影）的本质</strong>：用宽幅背光照明位于{' '}
-            <Formula>1.5<Var>f</Var></Formula> 处的“1”字屏时，掠过字形外沿的光线等效于边界发光点，经透镜在{' '}
-            <Formula>3<Var>f</Var></Formula> 光屏处会聚成<strong>2 倍放大、轮廓锐利分明的倒立黑影</strong>；若把“1”字屏移到透镜右侧焦点{' '}
-            <Formula><Var>f</Var></Formula> 处（透镜右侧软阴影），宽幅背光充满大口径透镜，几何半影宽远大于笔画宽，字形被糊开而只见板面软阴影；若改用<strong>平行光</strong>照明，掠过边缘仅有一条水平光线，无法成像，只投射几何阴影，阴影倍率随屏距线性变化{' '}
+            <strong>本影与剪影实像 / 剪影虚像（挡板 / 1字屏）</strong>：不透明遮挡物在背光照明下经凸透镜成像，本质是遮挡物的<strong>剪影实像</strong>（<Formula><Var sub="遮">u</Var><Op>&gt;</Op><Var>f</Var></Formula>，倒立，可用光屏承接）或<strong>剪影虚像</strong>（<Formula><Var sub="遮">u</Var><Op>&lt;</Op><Var>f</Var></Formula>，正立放大，撤去光屏后从透镜右侧透过镜片可见）；而红色三维暗区是光线完全到不了的<strong>本影</strong>，剪影实像所在平面只是本影区内半影为零的唯一清晰截面。用宽幅背光照明位于{' '}
+            <Formula>2<Var>f</Var></Formula> 处的“1”字屏（预设 B1）时，在{' '}
+            <Formula>2<Var>f</Var></Formula> 光屏处成<strong>等大、轮廓锐利分明的倒立剪影实像</strong>（若将“1”字屏移近至{' '}
+            <Formula>1.5<Var>f</Var></Formula>，则在 <Formula>3<Var>f</Var></Formula> 处成 2 倍放大倒立剪影实像）；若把“1”字屏移到透镜右侧焦点{' '}
+            <Formula><Var>f</Var></Formula> 处，宽幅背光充满大口径透镜，几何半影宽远大于笔画宽，字形被糊开而只见板面软阴影；若改用<strong>平行光</strong>照明，掠过边缘仅有一条水平光线，无法成像，只投射几何阴影，阴影倍率随屏距线性变化{' '}
             <Formula>
               <Var>M</Var>
               <Op>=</Op>
@@ -104,7 +105,7 @@ function ModeANotes() {
           </li>
           <li>
             <strong>探光路可逆与遮挡盲区</strong>：点顶栏「物屏互换」上下双联对比 <Formula>(<Var>u</Var>, <Var>v</Var>)</Formula> 与{' '}
-            <Formula>(<Var>v</Var>, <Var>u</Var>)</Formula>；在顶栏打开「遮挡 → 挡板」先紧贴透镜看完整变暗，再拖向光源并打开「盲区边界」观察残缺像；选「1字屏」后可交替点击底栏「对焦实像」与顶栏「对焦黑影」对照光源像面与锐利黑影，最后将「1字屏」拖到透镜右侧对比孔径半影。
+            <Formula>(<Var>v</Var>, <Var>u</Var>)</Formula>；在顶栏打开「遮挡 → 挡板」先紧贴透镜看完整变暗，再拖向光源观察「成像盲区」与「本影」；开启顶栏「空中剪影」可分别观察 <Formula><Var sub="遮">u</Var><Op>&gt;</Op><Var>f</Var></Formula> 时的<strong>剪影实像</strong>与 <Formula><Var sub="遮">u</Var><Op>&lt;</Op><Var>f</Var></Formula> 时的<strong>剪影虚像</strong>（撤去光屏从透镜右侧即可透过镜片观察）；选「1字屏」后可交替点击底栏「对焦实像」与顶栏「对焦剪影」对照光源像面与锐利剪影实像，最后将「1字屏」拖到透镜右侧对比孔径半影。
           </li>
         </ul>
       </div>
@@ -398,7 +399,7 @@ export function ThickLensNotesContent() {
         <h3>结合动画这样理解</h3>
         <ul>
           <li>
-            <strong>逐项拆解六类像差</strong>：依次点击底栏「球差 / 色差 / 彗差 / 像散 / 场曲 / 畸变」，对照左上角实时追迹读数（纵向球差、轴向色差 C–F、18° 像散差、20° 子午场曲等），看清各类像差的 3D 光路特征。
+            <strong>逐项拆解六类像差</strong>：依次点击顶栏「球差 / 色差 / 彗差 / 像散 / 场曲 / 畸变」，对照左上角实时追迹读数（纵向球差、轴向色差 C–F、18° 像散差、20° 子午场曲等），看清各类像差的 3D 光路特征。
           </li>
           <li>
             <strong>对比三种光学材料</strong>：在「色差」与「球差」下切换 <code>N-BK7</code>（冕牌玻璃，低色散）、<code>N-SF11</code>（重火石玻璃，高折射率、强色散）与 <code>PMMA</code>（有机玻璃），直观感受色散强弱如何拉大红蓝焦点间距。

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Unified portable-Blender 3D model build & optimize runner (ADR-059).
+ * Unified portable-Blender 3D model & lab-library build runner (ADR-059).
  *
  * Usage:
  *   node tools/blender/run-model.mjs --scene rheostat [--optimize]
- *   node tools/blender/run-model.mjs --scene dc-motor [--optimize]
  *   node tools/blender/run-model.mjs --all [--optimize]
+ *   node tools/blender/run-model.mjs --lab-library
+ *   node tools/blender/run-model.mjs --lab-library-preview
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -17,9 +18,42 @@ const MODEL_BUILD_SCRIPTS = {
   'dc-motor': 'tools/blender/build_dc_motor.py',
   'magnetic-field': 'tools/blender/build_magnetic_field.py',
   'solenoid-ampere': 'tools/blender/build_solenoid_ampere.py',
+  'convex-lens': 'tools/blender/build_convex_lens_bench.py',
 };
 
 const argv = process.argv.slice(2);
+const blenderBin = resolveBlenderBinary();
+
+function runBlenderScript(label, relScript) {
+  const absScript = join(REPO_ROOT, relScript);
+  if (!existsSync(absScript)) {
+    console.error(`[${label}] Missing Blender script: ${relScript}`);
+    process.exit(1);
+  }
+  console.log(`[${label}] ${blenderBin} -b --factory-startup --python ${relScript}`);
+  const res = spawnSync(blenderBin, ['-b', '--factory-startup', '--python', absScript], {
+    cwd: REPO_ROOT,
+    stdio: 'inherit',
+  });
+  if (res.error) {
+    console.error(`[${label}] Failed to launch Blender (${blenderBin}): ${res.error.message}`);
+    process.exit(1);
+  }
+  if ((res.status ?? 1) !== 0) {
+    process.exit(res.status ?? 1);
+  }
+}
+
+if (argv.includes('--lab-library')) {
+  runBlenderScript('build:lab-library', 'tools/blender/build_lab_asset_library.py');
+  process.exit(0);
+}
+
+if (argv.includes('--lab-library-preview')) {
+  runBlenderScript('lookdev:lab-library', 'tools/blender/render_lab_library_preview.py');
+  process.exit(0);
+}
+
 const runAll = argv.includes('--all');
 const runOptimize = argv.includes('--optimize');
 const sceneIdx = argv.indexOf('--scene');
@@ -31,31 +65,13 @@ const targets = runAll
     ? [requestedScene]
     : Object.keys(MODEL_BUILD_SCRIPTS);
 
-const blenderBin = resolveBlenderBinary();
-
 for (const slug of targets) {
   const relScript = MODEL_BUILD_SCRIPTS[slug];
   if (!relScript) {
     console.error(`[build:models] Unknown 3D model "${slug}". Supported: ${Object.keys(MODEL_BUILD_SCRIPTS).join(', ')}`);
     process.exit(1);
   }
-  const absScript = join(REPO_ROOT, relScript);
-  if (!existsSync(absScript)) {
-    console.error(`[build:models] Missing Blender script: ${relScript}`);
-    process.exit(1);
-  }
-  console.log(`[build:models] (${slug}) ${blenderBin} -b --factory-startup --python ${relScript}`);
-  const res = spawnSync(blenderBin, ['-b', '--factory-startup', '--python', absScript], {
-    cwd: REPO_ROOT,
-    stdio: 'inherit',
-  });
-  if (res.error) {
-    console.error(`[build:models] Failed to launch Blender (${blenderBin}): ${res.error.message}`);
-    process.exit(1);
-  }
-  if ((res.status ?? 1) !== 0) {
-    process.exit(res.status ?? 1);
-  }
+  runBlenderScript(`build:models:${slug}`, relScript);
 }
 
 if (runOptimize) {

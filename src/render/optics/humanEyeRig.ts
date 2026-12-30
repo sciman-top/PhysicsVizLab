@@ -7,8 +7,10 @@
  */
 
 import {
+  AdditiveBlending,
   CanvasTexture,
   CircleGeometry,
+  Color,
   CylinderGeometry,
   DoubleSide,
   Group,
@@ -279,26 +281,34 @@ export function createAnatomicalEyeballParts(scaleRatio = 1.0): AnatomicalEyebal
     side: DoubleSide,
   });
   const corneaMat = new MeshPhysicalMaterial({
-    color: 0xe0f2fe,
+    color: 0xe8f6ff,
+    emissive: new Color(0x38bdf8),
+    emissiveIntensity: 0.06,
     transparent: true,
-    opacity: 0.36,
-    roughness: 0.03,
+    opacity: 0.44,
+    roughness: 0.025,
     ior: 1.376,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.03,
-    iridescence: 0.16,
+    clearcoatRoughness: 0.02,
+    iridescence: 0.28,
     iridescenceIOR: 1.34,
+    envMapIntensity: 1.65,
     depthWrite: false,
     side: DoubleSide,
   });
   const crystalMat = new MeshPhysicalMaterial({
-    color: 0xcbeafe,
+    color: 0xd8f0ff,
+    emissive: new Color(0x0ea5e9),
+    emissiveIntensity: 0.07,
     transparent: true,
-    opacity: 0.46,
-    roughness: 0.05,
+    opacity: 0.56,
+    roughness: 0.04,
     ior: 1.41,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
+    clearcoatRoughness: 0.03,
+    iridescence: 0.14,
+    iridescenceIOR: 1.36,
+    envMapIntensity: 1.55,
     depthWrite: false,
   });
   const choroidMat = new MeshStandardMaterial({
@@ -388,10 +398,13 @@ export function createAnatomicalEyeballParts(scaleRatio = 1.0): AnatomicalEyebal
   irisMesh.position.set(0.25, 0, 0);
 
   const ciliaryMat = new MeshPhysicalMaterial({
-    color: 0x9a3412,
-    roughness: 0.52,
-    clearcoat: 0.18,
-    clearcoatRoughness: 0.34,
+    color: 0xa63a18,
+    roughness: 0.44,
+    clearcoat: 0.34,
+    clearcoatRoughness: 0.24,
+    sheen: 0.42,
+    sheenColor: new Color(0xffb4a2),
+    sheenRoughness: 0.48,
   });
   const zonuleMat = new MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.48 });
   const ciliaryNodes: Array<{ body: Mesh; signY: number; fibers: Mesh[] }> = [];
@@ -489,12 +502,30 @@ export function createHumanEye3DRig(): HumanEye3DRig {
       ...(focusSpotTex ? { map: focusSpotTex } : {}),
       transparent: true,
       opacity: 0.92,
+      blending: AdditiveBlending,
       depthWrite: false,
       side: DoubleSide,
       toneMapped: false,
     }),
   );
   focusSpot.renderOrder = 6;
+  const focusCausticCore = new Mesh(
+    focusSpotGeo,
+    new MeshBasicMaterial({
+      color: 0xffffff,
+      ...(focusSpotTex ? { map: focusSpotTex } : {}),
+      transparent: true,
+      opacity: 0.85,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      side: DoubleSide,
+      toneMapped: false,
+    }),
+  );
+  focusCausticCore.scale.set(1, 0.42, 0.42);
+  focusCausticCore.position.x = -0.02;
+  focusCausticCore.renderOrder = 7;
+  focusSpot.add(focusCausticCore);
   group.add(focusSpot);
 
   // Distinct glowing focal-point convergence marker (shown when focus is clearly in front of or behind retina)
@@ -639,11 +670,17 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     group.visible = enabled;
     if (!enabled) return;
 
+    const safeEyeF =
+      Number.isFinite(eyeFocalLengthCm) && eyeFocalLengthCm > 0 ? eyeFocalLengthCm : EYE_F_MAX_CM;
+    const safeElong = Number.isFinite(axialElongationCm) ? axialElongationCm : 0;
+    const safeGlassesF =
+      Number.isFinite(glassesFocalCm) && Math.abs(glassesFocalCm) > 1e-4 ? glassesFocalCm : -20;
+
     // Stretch eyeball posterior wall anchored strictly at anterior limbus (x = 0.25)
     // so cornea-sclera junction stays 100% seamless while posterior pole sits at exact retinaVisX!
     const LIMBUS_X = 0.25;
     const baseLength = baseRadius * 2;
-    const retinaCm = Math.max(1.5, EYE_EMMETROPIA_RETINA_CM + axialElongationCm);
+    const retinaCm = Math.max(1.5, EYE_EMMETROPIA_RETINA_CM + safeElong);
     const retinaVisX = retinaCm * VIS_SCALE;
     const stretchX = (retinaVisX - LIMBUS_X) / Math.max(0.5, baseLength - LIMBUS_X);
     const anchorShiftX = LIMBUS_X * (1 - stretchX);
@@ -671,12 +708,12 @@ export function createHumanEye3DRig(): HumanEye3DRig {
       const exactRetinaX =
         anchorShiftX + baseRadius * stretchX * (1 + Math.sqrt(Math.max(0, 1 - (RETINA_ANCHOR_Y / baseRadius) ** 2))) - 0.08;
       retinaCallout.group.position.x = exactRetinaX - retinaInitialX;
-      concaveCallout.group.visible = glassesEnabled && glassesFocalCm < 0;
-      convexCallout.group.visible = glassesEnabled && glassesFocalCm > 0;
+      concaveCallout.group.visible = glassesEnabled && safeGlassesF < 0;
+      convexCallout.group.visible = glassesEnabled && safeGlassesF > 0;
     }
 
     // Thicken crystalline lens & contract ciliary muscle / relax zonule fibers as eye accommodates
-    const thicknessFactor = Math.max(0.45, Math.min(2.2, 1.0 + (EYE_F_MAX_CM - eyeFocalLengthCm) * 1.85));
+    const thicknessFactor = Math.max(0.45, Math.min(2.2, 1.0 + (EYE_F_MAX_CM - safeEyeF) * 1.85));
     if (Math.abs(thicknessFactor - lastCrystalFactor) > 0.02) {
       crystalMesh.geometry.dispose();
       crystalMesh.geometry = buildCrystallineLensGeo(2.25, thicknessFactor);
@@ -736,6 +773,8 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     const focusSpotMat = focusSpot.material as MeshBasicMaterial;
     focusSpotMat.color.setHex(evalRes.isSharpFocus ? 0x4ade80 : 0xfbbf24);
     focusSpotMat.opacity = evalRes.isSharpFocus ? 0.96 : Math.max(0.42, 0.76 - blurVisR * 0.12);
+    const coreMat = focusCausticCore.material as MeshBasicMaterial;
+    coreMat.opacity = evalRes.isSharpFocus ? 0.92 : Math.max(0.12, 0.52 - blurVisR * 0.16);
 
     // Helper: intersect internal vitreous ray starting at (0, yH) with slope `slope` against the
     // ellipsoidal inner retina wall: ((x - rx)/rx)^2 + (y/ry)^2 = 1 so defocused rays NEVER poke through sclera!

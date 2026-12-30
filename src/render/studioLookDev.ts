@@ -650,6 +650,10 @@ export type LabMicroSurfaceMaps = {
   enamelRoughness: DataTexture;
   brushedBump: DataTexture;
   brushedRoughness: DataTexture;
+  castIronBump: DataTexture;
+  castIronRoughness: DataTexture;
+  turnedMetalBump: DataTexture;
+  turnedMetalRoughness: DataTexture;
   dispose: () => void;
 };
 
@@ -659,6 +663,8 @@ export type LabMicroSurfaceMaps = {
  * - `enamelBump` / `enamelRoughness`: fine factory baked-enamel powder coat (low-frequency
  *   variation intentionally damped to prevent blotchy patches under clearcoat)
  * - `brushedBump` / `brushedRoughness`: fine anisotropic brushed machined steel / brass streaks
+ * - `castIronBump` / `castIronRoughness`: fine sand-cast painted iron micro-pitting for brackets/bases
+ * - `turnedMetalBump` / `turnedMetalRoughness`: fine lathe-turned micro-grooves for brass posts/commutators
  */
 export function createLabMicroSurfaceMaps(options?: {
   size?: number;
@@ -707,8 +713,12 @@ export function createLabMicroSurfaceMaps(options?: {
   const eRoughData = new Uint8Array(pixelCount);
   const mBumpData = new Uint8Array(pixelCount);
   const mRoughData = new Uint8Array(pixelCount);
+  const cBumpData = new Uint8Array(pixelCount);
+  const cRoughData = new Uint8Array(pixelCount);
+  const tBumpData = new Uint8Array(pixelCount);
+  const tRoughData = new Uint8Array(pixelCount);
 
-  // 1. Baked powder-coat enamel (subtle micro-grain, blotch-free under clearcoat)
+  // 1. Baked powder-coat enamel + sand-cast iron micro-grain
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       const idx = (y * size + x) * 4;
@@ -725,6 +735,35 @@ export function createLabMicroSurfaceMaps(options?: {
       eRoughData[idx + 1] = rVal;
       eRoughData[idx + 2] = rVal;
       eRoughData[idx + 3] = 255;
+
+      // 3. Sand-cast painted iron (higher-frequency crisp granular micro-relief, matte-satin 0.42..0.60)
+      const castMid = smoothNoise(x, y, 42, 131) - 0.5;
+      const castFine = smoothNoise(x, y, 112, 173) - 0.5;
+      const grit = (rand() - 0.5) * 0.65;
+      const cbVal = Math.max(0, Math.min(255, Math.round(128 + castMid * 26 + castFine * 34 + grit * 28)));
+      const crVal = Math.max(108, Math.min(156, Math.round(132 + castMid * 18 + castFine * 16 + grit * 14)));
+      cBumpData[idx] = cbVal;
+      cBumpData[idx + 1] = cbVal;
+      cBumpData[idx + 2] = cbVal;
+      cBumpData[idx + 3] = 255;
+      cRoughData[idx] = crVal;
+      cRoughData[idx + 1] = crVal;
+      cRoughData[idx + 2] = crVal;
+      cRoughData[idx + 3] = 255;
+
+      // 4. Lathe-turned brass/copper micro-grooves (tight horizontal machining rings)
+      const ringWave = Math.sin((y / size) * Math.PI * 2 * 44) * 0.55 + Math.sin((y / size) * Math.PI * 2 * 88) * 0.25;
+      const ringNoise = (smoothNoise(x, y, 24, 211) - 0.5) * 0.4;
+      const tbVal = Math.max(0, Math.min(255, Math.round(128 + ringWave * 18 + ringNoise * 14)));
+      const trVal = Math.max(44, Math.min(84, Math.round(62 + ringWave * 10 + ringNoise * 12)));
+      tBumpData[idx] = tbVal;
+      tBumpData[idx + 1] = tbVal;
+      tBumpData[idx + 2] = tbVal;
+      tBumpData[idx + 3] = 255;
+      tRoughData[idx] = trVal;
+      tRoughData[idx + 1] = trVal;
+      tRoughData[idx + 2] = trVal;
+      tRoughData[idx + 3] = 255;
     }
   }
 
@@ -775,19 +814,205 @@ export function createLabMicroSurfaceMaps(options?: {
   const enamelRoughness = makeTex(eRoughData);
   const brushedBump = makeTex(mBumpData);
   const brushedRoughness = makeTex(mRoughData);
+  const castIronBump = makeTex(cBumpData);
+  const castIronRoughness = makeTex(cRoughData);
+  const turnedMetalBump = makeTex(tBumpData);
+  const turnedMetalRoughness = makeTex(tRoughData);
 
   return {
     enamelBump,
     enamelRoughness,
     brushedBump,
     brushedRoughness,
+    castIronBump,
+    castIronRoughness,
+    turnedMetalBump,
+    turnedMetalRoughness,
     dispose: () => {
       enamelBump.dispose();
       enamelRoughness.dispose();
       brushedBump.dispose();
       brushedRoughness.dispose();
+      castIronBump.dispose();
+      castIronRoughness.dispose();
+      turnedMetalBump.dispose();
+      turnedMetalRoughness.dispose();
     },
   };
+}
+
+export type LabStudioTabletopStyle = 'phenolic-bench' | 'satin-slate';
+
+export type LabStudioTabletopOptions = {
+  /** World-space width along X. */
+  width: number;
+  /** World-space depth along Z. */
+  depth: number;
+  /** World-space Y height of the bench top surface (just below apparatus feet). */
+  y: number;
+  /** Optional world-space Z center offset. Defaults to 0. */
+  z?: number;
+  /** Surface aesthetic preset. Defaults to 'phenolic-bench'. */
+  style?: LabStudioTabletopStyle;
+  /** Optional shared micro-surface maps for subtle phenolic grain bump. */
+  microMaps?: LabMicroSurfaceMaps;
+};
+
+export type LabStudioTabletopHandle = {
+  mesh: Mesh;
+  dispose: () => void;
+};
+
+/**
+ * Create a seamless matte-obsidian laboratory bench plane that melts radially
+ * into the dark studio cyclorama with zero harsh horizon cutoff line.
+ *
+ * Designed for grounded tabletop physics apparatus (rheostat, DC motor, solenoid
+ * terminals) so hardware sits on a tangible laboratory surface and catches soft
+ * overhead key/rim bounce + real-time shadows on `high` quality tier.
+ */
+export function createLabStudioTabletop(options: LabStudioTabletopOptions): LabStudioTabletopHandle {
+  const style = options.style ?? 'phenolic-bench';
+  let colorTex: CanvasTexture | null = null;
+  let alphaTex: CanvasTexture | null = null;
+
+  if (typeof document !== 'undefined') {
+    const w = 512;
+    const h = 512;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
+      if (style === 'satin-slate') {
+        baseGrad.addColorStop(0, '#09111f');
+        baseGrad.addColorStop(0.5, '#111d32');
+        baseGrad.addColorStop(1, '#08101c');
+      } else {
+        baseGrad.addColorStop(0, '#080c14');
+        baseGrad.addColorStop(0.48, '#101724');
+        baseGrad.addColorStop(1, '#070b12');
+      }
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle deterministic brushed laboratory matte grain
+      let seed = 0x3f9a1b47;
+      const nextRand = () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      ctx.fillStyle = 'rgba(186, 206, 236, 0.024)';
+      for (let i = 0; i < 480; i += 1) {
+        const rx = nextRand() * w;
+        const ry = nextRand() * h;
+        const rw = 12 + nextRand() * 54;
+        ctx.fillRect(rx, ry, rw, 1);
+      }
+
+      // Subtle studio key-light pool beneath apparatus
+      const pool = ctx.createRadialGradient(w * 0.5, h * 0.5, 14, w * 0.5, h * 0.5, w * 0.40);
+      pool.addColorStop(0, style === 'satin-slate' ? 'rgba(72, 108, 162, 0.09)' : 'rgba(84, 112, 150, 0.08)');
+      pool.addColorStop(0.50, 'rgba(32, 48, 74, 0.035)');
+      pool.addColorStop(1, 'rgba(4, 8, 14, 0)');
+      ctx.fillStyle = pool;
+      ctx.fillRect(0, 0, w, h);
+
+      colorTex = new CanvasTexture(c);
+      colorTex.colorSpace = SRGBColorSpace;
+      colorTex.needsUpdate = true;
+    }
+
+    const ac = document.createElement('canvas');
+    ac.width = 256;
+    ac.height = 256;
+    const actx = ac.getContext('2d');
+    if (actx) {
+      actx.fillStyle = '#000000';
+      actx.fillRect(0, 0, 256, 256);
+      const ag = actx.createRadialGradient(128, 128, 28, 128, 128, 120);
+      ag.addColorStop(0.0, '#ffffff');
+      ag.addColorStop(0.45, '#d8d8d8');
+      ag.addColorStop(0.74, '#444444');
+      ag.addColorStop(1.0, '#000000');
+      actx.fillStyle = ag;
+      actx.beginPath();
+      actx.arc(128, 128, 120, 0, Math.PI * 2);
+      actx.fill();
+
+      alphaTex = new CanvasTexture(ac);
+      alphaTex.colorSpace = NoColorSpace;
+      alphaTex.needsUpdate = true;
+    }
+  }
+
+  const geometry = new PlaneGeometry(options.width, options.depth);
+  const material = new MeshStandardMaterial({
+    color: colorTex ? 0x242e3e : 0x0a101a,
+    ...(colorTex ? { map: colorTex } : {}),
+    ...(alphaTex ? { alphaMap: alphaTex, transparent: true, depthWrite: false } : {}),
+    roughness: 0.86,
+    metalness: 0.04,
+    envMapIntensity: 0.10,
+    ...(options.microMaps
+      ? {
+          bumpMap: options.microMaps.enamelBump,
+          bumpScale: 0.008,
+        }
+      : {}),
+  });
+
+  const mesh = new Mesh(geometry, material);
+  mesh.name = 'LabBench_StudioTabletop';
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(0, options.y, options.z ?? 0);
+  mesh.receiveShadow = true;
+  mesh.renderOrder = -10;
+
+  return {
+    mesh,
+    dispose: () => {
+      geometry.dispose();
+      material.dispose();
+      colorTex?.dispose();
+      alphaTex?.dispose();
+    },
+  };
+}
+
+export type PedagogicalVectorMaterialOptions = {
+  color: number | string;
+  emissiveIntensity?: number;
+  opacity?: number;
+  clearcoat?: number;
+  depthTest?: boolean;
+};
+
+/**
+ * Create a PBR-blended satin-luminous material for 3D pedagogical vector arrows
+ * (current I, magnetic field B, Ampere force F) so teaching overlays catch studio
+ * specular highlights and blend cohesively with photorealistic apparatus instead of
+ * looking like flat unlit stickers.
+ */
+export function createPedagogicalVectorMaterial(
+  options: PedagogicalVectorMaterialOptions,
+): MeshPhysicalMaterial {
+  const baseColor = new Color(options.color);
+  const opacity = options.opacity ?? 1.0;
+  return new MeshPhysicalMaterial({
+    color: baseColor,
+    emissive: baseColor.clone(),
+    emissiveIntensity: options.emissiveIntensity ?? 0.34,
+    roughness: 0.24,
+    metalness: 0.08,
+    clearcoat: options.clearcoat ?? 0.65,
+    clearcoatRoughness: 0.14,
+    envMapIntensity: 0.92,
+    transparent: opacity < 0.999,
+    opacity,
+    depthTest: options.depthTest ?? true,
+  });
 }
 
 /**

@@ -24,7 +24,7 @@ export const ATTRIBUTION_LICENSES = {
 } as const;
 
 /**
- * The three user-authored watermark lines (docs/01).
+ * The three user-authored watermark lines (docs/04 & attribution.json).
  * Treated as an opaque literal — must remain byte-for-byte identical.
  */
 export const AUTHOR_WATERMARK_LINES: readonly string[] = rawAttribution.watermarkLines;

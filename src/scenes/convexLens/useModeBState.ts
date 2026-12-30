@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { analyticCoCDiameterCm } from '../../domain/optics/apertureIntegration';
-import { EYE_F_MAX_CM, EYE_N_VITREOUS } from '../../domain/optics/humanEyeEngine';
+import { EYE_DEFAULT_PUPIL_RADIUS_CM, EYE_F_MAX_CM, EYE_N_VITREOUS } from '../../domain/optics/humanEyeEngine';
 import type { LocusShape2D } from '../../domain/optics/locus2d';
 import {
   BENCH_MAX_X_CM,
@@ -95,7 +95,7 @@ export function useModeBState(init: ModeBInitialOptions) {
       };
     }
     const vTargetCm = paraxial.imageDistanceCm * nPrime;
-    const pupilR = isEyeScale ? 0.28 : DEFAULT_LENS_RADIUS_CM * 0.35;
+    const pupilR = isEyeScale ? EYE_DEFAULT_PUPIL_RADIUS_CM : DEFAULT_LENS_RADIUS_CM * 0.35;
     const coc = analyticCoCDiameterCm(pupilR, modeBRetinaDistCm, vTargetCm);
     const refBlur = isEyeScale ? 0.04 : 0.45;
     const normDefocus = coc / refBlur;
@@ -146,6 +146,9 @@ export function useModeBState(init: ModeBInitialOptions) {
 
   const changeFocalLength = (nextF: number) => {
     setFocalLengthCm(nextF);
+    if (nextF > 2.2 && modeBRetinaEnabled) {
+      setModeBRetinaEnabled(false);
+    }
     const nextMinU = getModeBMinObjectDistanceCm(modeBObject, nextF);
     if (objectDistanceCm < nextMinU) {
       setObjectDistanceCm(nextMinU);

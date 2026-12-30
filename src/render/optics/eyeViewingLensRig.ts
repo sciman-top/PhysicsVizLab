@@ -72,7 +72,7 @@ import {
 const OBJ_HALF_HEIGHT_CM = 0.9;
 const F_LED_HALF_HEIGHT_CM = 1.575;
 const LENS_RADIUS_CM = 4.4;
-const RAIL_Y_CM = -5.4;
+const RAIL_Y_CM = -7.6;
 const EYE_VIS_LEN = 6.2; // Visual eyeball length (scene units)
 const EYE_VIS_R = 3.1; // Visual eyeball radius (scene units)
 /** Inner spherical retina wall apex relative to eyeX: EYE_VIS_R + (EYE_VIS_R - 0.08) - 0.06 = 6.06. */
@@ -262,9 +262,12 @@ export interface EyeViewingLens3DRig {
   readonly eyeDragHitbox: Mesh;
   readonly objectDragHitbox: Mesh;
   readonly glassesDragHitbox: Mesh;
+  readonly lensDragHitbox: Mesh;
   readonly focalBeacons: readonly Group[];
   readonly mainLensMesh: Mesh;
   readonly primaryImageGroup: Group;
+  /** Non-physical teaching overlays (rays, labels, optical axis, primary ghost) excluded from lens refraction pass. */
+  readonly refractionExcludeObjects: readonly Object3D[];
   readonly getPortalState: () => {
     isVirtual: boolean;
     primaryImageXCm: number | null;
@@ -279,6 +282,7 @@ export interface EyeViewingLens3DRig {
     enabled: boolean;
     sourceKind?: 'f-led' | 'candle';
     lensFocalLengthCm: number;
+    lensXCm?: number;
     objectDistanceCm: number;
     eyeXCm: number;
     glassesEnabled: boolean;
@@ -301,8 +305,16 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
   group.add(railBar);
 
   const railPlaque = createOpticalPlaqueMesh(7.6, 0.95, onReady);
-  // Placed cleanly below the rail and clear of the right-side F marker (x = f, typically 8..14 cm)
+  // Anchored cleanly beneath the rail with twin brushed-titanium anodized brackets so it never floats in dark void
   railPlaque.position.set(1.5, RAIL_Y_CM - 2.95, 0.54);
+  const plaqueBracketMat = new MeshStandardMaterial({ color: 0x64748b, metalness: 0.72, roughness: 0.30 });
+  const plaqueBrackets: Mesh[] = [];
+  for (const bx of [-2.4, 2.4]) {
+    const bracket = new Mesh(new CylinderGeometry(0.10, 0.10, 2.75, 10), plaqueBracketMat);
+    bracket.position.set(1.5 + bx, RAIL_Y_CM - 1.48, 0.44);
+    plaqueBrackets.push(bracket);
+    group.add(bracket);
+  }
   group.add(railPlaque);
 
   // Shared F and 2F focal markers — placed in focalUnderlayGroup so F/2F beacons always sit at the very bottom
@@ -352,19 +364,31 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
   const mountScale = LENS_RADIUS_CM / 4.0;
   precisionLensMountGroup.scale.set(1, mountScale, mountScale);
   const mainLensSaddle = createCompactSaddleMount(0x0ea5e9, RAIL_Y_CM);
-  // Trim compact saddle post boss so it seats flush beneath the wider 4.4 cm lens barrel without poking into the glass
-  const saddlePost = mainLensSaddle.children[2];
-  if (saddlePost) {
-    saddlePost.scale.set(0.85, 0.32, 0.85);
-    saddlePost.position.y = RAIL_Y_CM + 0.64;
-  }
+  // Connect the wider 4.4 cm lens barrel cleanly to the lowered optical rail with a rigid metallic stem
+  const lensStemTopY = -LENS_RADIUS_CM - 0.5 - 0.25;
+  const lensStemBotY = RAIL_Y_CM + 1.05;
+  const lensStemLen = Math.max(0.4, lensStemTopY - lensStemBotY);
+  const mainLensStem = new Mesh(
+    new CylinderGeometry(0.18, 0.2, lensStemLen, 14),
+    new MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.88, roughness: 0.16 }),
+  );
+  mainLensStem.position.set(0, lensStemBotY + lensStemLen * 0.5, 0);
+  // Invisible generous raycast hitbox so dragging the convex lens left/right is effortless
+  const lensDragHitbox = new Mesh(
+    new BoxGeometry(3.2, LENS_RADIUS_CM * 2 + 2.4, LENS_RADIUS_CM * 2 + 1.2),
+    new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+  );
+  lensDragHitbox.position.set(0, 0, 0);
+  lensDragHitbox.userData.dragTarget = 'eye-view-lens';
   mainLensGroup.add(
     mainLensMesh,
     mainLensGroundEdge,
     mainLensRim,
     mainLensBoss,
     precisionLensMountGroup,
+    mainLensStem,
     mainLensSaddle,
+    lensDragHitbox,
   );
   group.add(mainLensGroup);
 
@@ -449,21 +473,12 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
   });
   group.add(primaryImageGroup);
 
-  // 5. Reused Anatomical Cutaway Eyeball Assembly anchored to optical rail carriage for physical grounding
+  // 5. Reused Anatomical Cutaway Eyeball Assembly (floating freely on the optical axis without a stand)
   const eyeAssembly = new Group();
   const eyeballScale = EYEBALL_SCALE;
   const eyeballParts = createAnatomicalEyeballParts(eyeballScale);
   eyeAssembly.add(eyeballParts.root);
   const crystalLens = eyeballParts.crystalMesh;
-  const eyeSaddle = createCompactSaddleMount(0xfacc15, RAIL_Y_CM);
-  eyeSaddle.position.x = EYE_VIS_LEN * 0.48;
-  const eyeStemLen = Math.max(0.4, Math.abs(RAIL_Y_CM) - EYE_VIS_R - 1.12);
-  const eyeStem = new Mesh(
-    new CylinderGeometry(0.13, 0.13, eyeStemLen, 12),
-    new MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.92, roughness: 0.12 }),
-  );
-  eyeStem.position.set(EYE_VIS_LEN * 0.48, -EYE_VIS_R - eyeStemLen * 0.5, 0);
-  eyeAssembly.add(eyeSaddle, eyeStem);
 
   // Secondary image S'' formed by the eye: matches source appearance (red F-LED 0xff2228 or natural candle flame)
   const secondaryImageF = createFLedImageArray(F_LED_EMIT_HEX, 1.0);
@@ -575,6 +590,7 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
     enabled: boolean;
     sourceKind?: 'f-led' | 'candle';
     lensFocalLengthCm: number;
+    lensXCm?: number;
     objectDistanceCm: number;
     eyeXCm: number;
     glassesEnabled: boolean;
@@ -588,6 +604,7 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
     const {
       sourceKind = 'f-led',
       lensFocalLengthCm: f,
+      lensXCm = 0,
       objectDistanceCm: u,
       eyeXCm: eyeX,
       glassesEnabled,
@@ -597,9 +614,26 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
     } = params;
     const isCandle = sourceKind === 'candle';
 
-    const xG = glassesXCm ?? eyeX - EYE_GLASSES_TO_H_CM;
+    // Slide the whole optical coordinate frame with lensXCm while keeping the bench rail & plaque bolted at world x = 0
+    group.position.x = lensXCm;
+    focalUnderlayGroup.position.x = lensXCm;
+    axisLine.position.x = -lensXCm;
+    railBar.position.x = -lensXCm;
+    railPlaque.position.x = 1.5 - lensXCm;
+    plaqueBrackets[0]!.position.x = 1.5 - 2.4 - lensXCm;
+    plaqueBrackets[1]!.position.x = 1.5 + 2.4 - lensXCm;
+
+    const rawXG = glassesXCm ?? eyeX - EYE_GLASSES_TO_H_CM;
+    const visualMainHalfThick = Math.min(2.1, 0.14 + (LENS_RADIUS_CM * LENS_RADIUS_CM) / Math.max(4.5, 2 * Math.max(3, f)));
+    const visualGlassesHalfThick = 0.72;
+    const minVisualGlassesX = visualMainHalfThick + visualGlassesHalfThick + 0.15;
+    const maxVisualGlassesX = eyeX - 0.71 - visualGlassesHalfThick - 0.12;
+    const hasRoomForGlasses = maxVisualGlassesX >= minVisualGlassesX - 1e-4;
+    const xG = hasRoomForGlasses
+      ? Math.max(minVisualGlassesX, Math.min(maxVisualGlassesX, rawXG))
+      : rawXG;
     const dGH = Math.max(0.05, eyeX - xG);
-    const useGlasses = glassesEnabled && xG > 0.8 && dGH > 0.6;
+    const useGlasses = glassesEnabled && hasRoomForGlasses && xG > 0.8 && dGH > 0.6;
 
     const res = evaluateEyeViewingConvexLens({
       lensFocalLengthCm: f,
@@ -1165,9 +1199,22 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
     eyeDragHitbox,
     objectDragHitbox,
     glassesDragHitbox,
+    lensDragHitbox,
     focalBeacons,
     mainLensMesh,
     primaryImageGroup,
+    refractionExcludeObjects: [
+      axisLine,
+      raysGroup,
+      labelsGroup,
+      primaryImageGroup,
+      mainLensGroundEdge,
+      lensDragHitbox,
+      fLeftMarker.group,
+      fRightMarker.group,
+      twoFLeftMarker.group,
+      twoFRightMarker.group,
+    ],
     getPortalState: () => lastPortalState,
     setPortalStyle,
     attachPrecisionLensMount,

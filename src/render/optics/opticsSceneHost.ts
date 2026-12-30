@@ -99,6 +99,13 @@ function refreshProceduralTextures(roots: Scene[]): void {
     }
   };
   for (const root of roots) {
+    if (
+      (root.background instanceof CanvasTexture || root.background instanceof DataTexture) &&
+      !refreshed.has(root.background)
+    ) {
+      root.background.needsUpdate = true;
+      refreshed.add(root.background);
+    }
     root.traverse((obj: Object3D) => {
       const mat = (obj as { material?: Material | Material[] }).material;
       if (Array.isArray(mat)) mat.forEach(touchMat);
@@ -188,9 +195,9 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
   };
   applyEnv();
 
-  const ambient = new AmbientLight(0xdce6f5, 0.24);
-  const keyLight = new DirectionalLight(0xfff5e8, 1.65);
-  keyLight.position.set(22, 46, 36);
+  const ambient = new AmbientLight(0xdce6f5, 0.16);
+  const keyLight = new DirectionalLight(0xfff5e8, 1.72);
+  keyLight.position.set(20, 48, 34);
   configureStudioKeyShadow(keyLight, {
     halfExtent: 58,
     near: 4,
@@ -200,10 +207,10 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
     radius: 3.0,
     mapSize: 2048,
   });
-  const fillLight = new DirectionalLight(0xc8dffb, 0.48);
+  const fillLight = new DirectionalLight(0xc8dffb, 0.42);
   fillLight.position.set(-36, 22, 26);
-  const rimLight = new DirectionalLight(0xffe4c7, 0.88);
-  rimLight.position.set(0, 18, -42);
+  const rimLight = new DirectionalLight(0xffe6cc, 0.94);
+  rimLight.position.set(6, 26, -38);
   scene.add(ambient, keyLight, fillLight, rimLight);
 
   const cameraMotion = createCameraMotionRig(camInit.pos, camInit.target, camInit.fov ?? 35);

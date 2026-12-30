@@ -372,7 +372,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       ctx.fill();
       ctx.stroke();
 
-      ctx.font = canvasFont(17, 700);
+      ctx.font = canvasFont(19, 700);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.lineWidth = 4;
@@ -400,12 +400,16 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
         ctx.arc(p.x, p.y, lm.label === 'O' ? 4.5 : 5, 0, Math.PI * 2);
         ctx.fill();
         if (lm.label !== 'O' && fPixelGap < 26 && lm.label.startsWith('2F')) continue;
-        ctx.font = canvasFont(17, 700);
+        ctx.font = canvasFont(19, 700);
         ctx.textAlign = 'center';
         const isStaggered = fPixelGap < 46 && lm.label.startsWith('2F');
         ctx.textBaseline = 'bottom';
         const lx = p.x + (lm.label === 'O' ? 14 : 0);
         const ly = isStaggered ? p.y - 30 : p.y - 12;
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(7, 13, 26, 0.88)';
+        ctx.strokeText(lm.label, lx, ly);
+        ctx.fillStyle = lm.color;
         ctx.fillText(lm.label, lx, ly);
         placedLandmarks.push({ x: lx, y: ly });
       }
@@ -460,13 +464,17 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
           const a = LOCUS_SHAPE_DIMENSIONS_CM.squareHalfSide;
           const topMid = toPx(vt, { x: -s.objectDistanceCm, y: a });
           const botMid = toPx(vt, { x: -s.objectDistanceCm, y: -a });
-          ctx.fillStyle = EDGE_COLORS[0];
-          ctx.font = canvasFont(18, 700);
+          ctx.font = canvasFont(19, 700);
           ctx.textAlign = 'center';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(7, 13, 26, 0.88)';
           ctx.textBaseline = 'bottom';
+          ctx.strokeText('a', topMid.x, topMid.y - 6);
+          ctx.fillStyle = EDGE_COLORS[0];
           ctx.fillText('a', topMid.x, topMid.y - 6);
-          ctx.fillStyle = EDGE_COLORS[2];
           ctx.textBaseline = 'top';
+          ctx.strokeText('b', botMid.x, botMid.y + 6);
+          ctx.fillStyle = EDGE_COLORS[2];
           ctx.fillText('b', botMid.x, botMid.y + 6);
         }
       }

@@ -36,7 +36,7 @@ import {
   clipMappedTriangleToAABB,
   clipMeshAgainstFocalPlane,
   createFocalClipPool,
-  mapNormalThinLens3D,
+  mapPointAndNormalThinLens3DInto,
   mapPointThinLens3D,
   MODE_B_IMAGE_BOUND_CM,
   type FocalClipPool,
@@ -365,21 +365,38 @@ export function createModeB3DRig(): ModeB3DRig {
   });
 
   // Physically faithful: each object and its real/virtual image share the EXACT same texture & colors!
-  const makePair = (tex: CanvasTexture) => ({
-    obj: new MeshStandardMaterial({ map: tex, roughness: 0.36, metalness: 0.1, side: DoubleSide }),
-    real: new MeshStandardMaterial({ map: tex, roughness: 0.36, metalness: 0.1, side: DoubleSide }),
-    virt: new MeshStandardMaterial({
-      map: tex,
-      roughness: 0.3,
-      metalness: 0.08,
-      transparent: true,
-      opacity: 0.56,
-      depthWrite: false,
-      depthFunc: LessEqualDepth,
-      side: DoubleSide,
-    }),
-  });
-  const sphereMats = makePair(soccerTex);
+  const makePair = (tex: CanvasTexture, opts?: { matte?: boolean }) => {
+    const matte = opts?.matte ?? false;
+    return {
+      obj: new MeshStandardMaterial({
+        map: tex,
+        roughness: matte ? 0.88 : 0.36,
+        metalness: matte ? 0.0 : 0.1,
+        envMapIntensity: matte ? 0.18 : 1.0,
+        side: DoubleSide,
+      }),
+      real: new MeshStandardMaterial({
+        map: tex,
+        roughness: matte ? 0.92 : 0.36,
+        metalness: matte ? 0.0 : 0.1,
+        envMapIntensity: matte ? 0.12 : 1.0,
+        side: DoubleSide,
+      }),
+      virt: new MeshStandardMaterial({
+        map: tex,
+        roughness: matte ? 0.86 : 0.3,
+        metalness: matte ? 0.0 : 0.08,
+        envMapIntensity: matte ? 0.15 : 1.0,
+        transparent: true,
+        opacity: 0.56,
+        depthWrite: false,
+        depthFunc: LessEqualDepth,
+        side: DoubleSide,
+      }),
+    };
+  };
+  // Soccer ball uses matte finish to prevent strong glare/reflection in the retina close-up
+  const sphereMats = makePair(soccerTex, { matte: true });
   const cubeMats = makePair(cubeTex);
   const coneMats = makePair(coneTex);
 
@@ -513,21 +530,26 @@ export function createModeB3DRig(): ModeB3DRig {
       let valid = true;
       for (let v = 0; v < 3; v++) {
         const s = b0 + v * 3;
-        const p1 = { x: srcPos[s]!, y: srcPos[s + 1]!, z: srcPos[s + 2]! };
-        const n1 = { x: srcNorm[s]!, y: srcNorm[s + 1]!, z: srcNorm[s + 2]! };
-        const p2 = mapPointThinLens3D(p1, focalLengthCm, lensOffsetYCm, clipEps, nPrime);
-        if (!Number.isFinite(p2.x) || !Number.isFinite(p2.y) || !Number.isFinite(p2.z)) {
+        const o = v * 8;
+        if (
+          !mapPointAndNormalThinLens3DInto(
+            srcPos[s]!,
+            srcPos[s + 1]!,
+            srcPos[s + 2]!,
+            srcNorm[s]!,
+            srcNorm[s + 1]!,
+            srcNorm[s + 2]!,
+            focalLengthCm,
+            lensOffsetYCm,
+            clipEps,
+            nPrime,
+            polyA,
+            o,
+          )
+        ) {
           valid = false;
           break;
         }
-        const n2 = mapNormalThinLens3D(p1, n1, focalLengthCm, lensOffsetYCm, clipEps, nPrime);
-        const o = v * 8;
-        polyA[o] = p2.x;
-        polyA[o + 1] = p2.y;
-        polyA[o + 2] = p2.z;
-        polyA[o + 3] = n2.x;
-        polyA[o + 4] = n2.y;
-        polyA[o + 5] = n2.z;
         const us = u0 + v * 2;
         polyA[o + 6] = srcUv[us]!;
         polyA[o + 7] = srcUv[us + 1]!;

@@ -11,7 +11,7 @@ export type WatermarkApi = {
   toggle: () => void;
 };
 
-/** Shared watermark preference (docs/01): default visible, toggleable, one value per app. */
+/** Shared watermark preference (docs/04): default visible, toggleable, one value per app. */
 export function useWatermark(): WatermarkApi {
   const renderOnly = typeof window !== 'undefined'
     && new URLSearchParams(window.location.search).get('render') === '1';

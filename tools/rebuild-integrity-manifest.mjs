@@ -26,7 +26,7 @@ const checkOnly = process.argv.includes('--check');
 const TRACKED_ROOTS = ['references'];
 
 // `references/legacy/` is untracked by policy (user originals, not deliverables;
-// see .gitignore and docs/11) and exists only on authoring machines, so hashing
+// see .gitignore and docs/07) and exists only on authoring machines, so hashing
 // it would make `verify:integrity` fail on every clone. Git history plus the
 // machine-local archive protect it instead.
 const SKIPPED_SUBTREES = ['references/legacy/'];

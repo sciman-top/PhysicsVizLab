@@ -1,11 +1,13 @@
-import { Mesh, MeshBasicMaterial, Plane, Vector3, Vector4 } from 'three';
+import { Group, Mesh, MeshBasicMaterial, Plane, Vector3, Vector4 } from 'three';
 import {
   BENCH_MAX_X_CM,
   BENCH_MIN_X_CM,
+  BENCH_SAFE_MAX_X_CM,
   BENCH_SAFE_MIN_X_CM,
   CANDLE_FLAME_HEIGHT_CM,
   DEFAULT_LENS_RADIUS_CM,
   DEFAULT_OCCLUDER_CARD_SIZE_CM,
+  F_LED_CENTER_Y_CM,
   HALF_CARD_HALF_WIDTH_CM,
   ONE_OCCLUDER_SPEC,
   SPATIAL_IMAGE_MAX_DIST_CM,
@@ -23,6 +25,7 @@ import {
   solveThinLensParaxial,
 } from '../../domain/optics/thinLens3d';
 import type { QualityTier } from '../qualityGovernor';
+import type { BenchRaysController } from './benchRaysBuilder';
 import { TIER_SAMPLE_COUNT, type ModeAAperturePass } from './modeAAperturePass';
 import type { ConvexLensCanvasProps } from './modeATypes';
 import { SPATIAL_APERTURE_OCCLUSION_GLSL } from './occluderGlsl';
@@ -118,12 +121,23 @@ export interface ModeASceneSyncContext {
   onSyncCompleted: (modeChanged: boolean) => void;
 }
 
+export interface ModeARaysSyncTarget {
+  raysGroup: Group;
+  coneGroup: Group;
+  blindZoneGroup: Group;
+  ctrl: BenchRaysController;
+}
+
 export function createModeASceneSync(ctx: ModeASceneSyncContext) {
   let lastLensF = -1;
   let lastParamUpdateMs = 0;
   let latestParams: ConvexLensCanvasProps | null = null;
+  const raysCacheByGroup = new WeakMap<
+    Group,
+    { sig: string; raysVisible: boolean; coneVisible: boolean; blindZoneVisible: boolean }
+  >();
 
-  return (p: ConvexLensCanvasProps, modeChanged: boolean) => {
+  return (p: ConvexLensCanvasProps, modeChanged: boolean, raysTarget?: ModeARaysSyncTarget) => {
     latestParams = p;
     const { rig, aperturePass, spatialOcc } = ctx;
     const { screenMat } = aperturePass;
@@ -136,7 +150,8 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         rig.updateLensGeometry(p.focalLengthCm, DEFAULT_LENS_RADIUS_CM);
         lastLensF = p.focalLengthCm;
       }
-      rig.updateFocalMarkers(p.focalLengthCm, p.lensXCm, p.lensOffsetYCm, 1);
+      const showAxisAndFocal = p.showAxisAndFocal !== false;
+      rig.updateFocalMarkers(p.focalLengthCm, p.lensXCm, p.lensOffsetYCm, 1, showAxisAndFocal);
 
       // 2. Position lens, source, screen, principal axis
       const stemBaseY = -10.5 + 2.8;
@@ -156,6 +171,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
       rig.lensAssembly.dragHitbox.scale.set(1, 1, 1);
       rig.lensAssembly.dragHitbox.position.set(0, p.lensOffsetYCm, 0);
       rig.principalAxisLine.position.y = p.lensOffsetYCm;
+      rig.principalAxisLine.visible = showAxisAndFocal;
 
       rig.sourceAssembly.group.position.x = p.lensXCm - xSign * p.objectDistanceCm;
       rig.sourceAssembly.group.scale.x = xSign;
@@ -174,13 +190,11 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
 
       rig.sourceAssembly.group.visible = !p.collimatedParallel;
       rig.screenAssembly.group.visible = !p.screenRemoved;
-      rig.raysGroup.visible = true;
-      rig.coneGroup.visible = true;
       rig.virtualImageGroup.visible = false;
       rig.imagePointMarker.visible = false;
 
       // 3. Source sub-models & vertical alignment
-      const fLedOffsetY = (p.fLedAlign === 'center-axis' ? -1.775 : 0) + p.sourceOffsetYCm;
+      const fLedOffsetY = (p.fLedAlign === 'center-axis' ? -F_LED_CENTER_Y_CM : 0) + p.sourceOffsetYCm;
       rig.sourceAssembly.fLedGroup.visible = p.sourceKind === 'f-led';
       rig.sourceAssembly.fLedGroup.position.y = fLedOffsetY;
       rig.sourceAssembly.candleGroup.visible = p.sourceKind === 'candle';
@@ -261,9 +275,10 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         screenRemoved: Boolean(p.screenRemoved),
         collimatedParallel: Boolean(p.collimatedParallel),
         lensXCm: p.lensXCm,
+        mirrorOpticalX: Boolean(p.mirrorOpticalX),
       });
       const minOccLocalX = p.collimatedParallel
-        ? BENCH_SAFE_MIN_X_CM - p.lensXCm
+        ? (p.mirrorOpticalX ? p.lensXCm - BENCH_SAFE_MAX_X_CM : BENCH_SAFE_MIN_X_CM - p.lensXCm)
         : -p.objectDistanceCm + 0.1;
       const effectiveOpticalOccX = resolveEffectiveOpticalOccluderXCm(
         p.occluderMode,
@@ -414,6 +429,10 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         rig.spatialImage.pointBulbGroup.visible = p.sourceKind === 'point-bulb';
         rig.spatialImage.setVirtualStyle(isVirtual);
         rig.spatialImage.setOcclusionDim(1);
+        const targetSpatialLayer = isVirtual ? LAYER_VIRTUAL_IMAGE : 0;
+        rig.spatialImage.group.traverse((obj) => {
+          obj.layers.set(targetSpatialLayer);
+        });
 
         const screenDistErr = Math.abs(sol.imageDistanceCm! - p.screenDistanceCm);
         const canFlatten = !p.screenRemoved && p.screenMaterial !== 'frosted-glass' && !isVirtual;
@@ -438,7 +457,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
             p.lensOffsetYCm + m * (p.sourceOffsetYCm - p.lensOffsetYCm),
             0,
           );
-          const ptScale = Math.min(1.6, Math.max(0.65, Math.sqrt(Math.abs(m))));
+          const ptScale = Math.min(2.6, Math.max(0.45, Math.abs(m)));
           const ptScaleX = ptScale * (1 - flatBlend) + 0.14 * flatBlend;
           rig.spatialImage.group.scale.set(xSign * ptScaleX, ptScale, ptScale);
         } else {
@@ -461,6 +480,24 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         rig.spatialImage.group.visible = false;
       }
 
+      rig.spatialSilhouette.update({
+        visible: p.showSpatialSilhouette === true,
+        occluderMode: p.occluderMode,
+        occluderXCm: effectiveOpticalOccX,
+        occluderOffsetYCm: p.occluderOffsetYCm,
+        occluderCardSizeCm: occCardSize,
+        focalLengthCm: p.focalLengthCm,
+        lensXCm: p.lensXCm,
+        lensOffsetYCm: p.lensOffsetYCm,
+        objectDistanceCm: p.objectDistanceCm,
+        collimatedParallel: Boolean(p.collimatedParallel),
+        screenXCm: p.screenDistanceCm,
+        screenRemoved: Boolean(p.screenRemoved),
+        hasSourceVirtualVisible: rig.spatialImage.group.visible && sol.imageType === 'virtual',
+        sourceKind: p.sourceKind,
+        xSign,
+      });
+
       if (p.reversibilityGhostXCm !== null) {
         rig.reversibilityGhostGroup.visible = true;
         rig.reversibilityGhostGroup.position.set(p.lensXCm + xSign * p.reversibilityGhostXCm, p.lensOffsetYCm, 0);
@@ -468,23 +505,18 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         rig.reversibilityGhostGroup.visible = false;
       }
 
-      // 7. Rays, light cone & blind zone
-      rig.raysGroup.position.x = p.lensXCm;
-      rig.raysGroup.scale.x = xSign;
-      rig.coneGroup.position.x = p.lensXCm;
-      rig.coneGroup.scale.x = xSign;
-      rig.blindZoneGroup.position.x = p.lensXCm;
-      rig.blindZoneGroup.scale.x = xSign;
-      rig.updateOcclusionBlindZone({
-        occluderMode: p.occluderMode,
-        occluderXCm: effectiveOpticalOccX,
-        occluderOffsetYCm: p.occluderOffsetYCm,
-        occluderCardSizeCm: occCardSize,
-        lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
-        lensOffsetYCm: p.lensOffsetYCm,
-        xLeftCm: p.collimatedParallel ? undefined : -p.objectDistanceCm,
-        visible: p.showBlindZone !== false && !p.collimatedParallel,
-      });
+      // 7. Rays, light cone & blind zone (cached per target group to avoid per-frame rebuilds in splitConjugate / sway)
+      const targetRaysGroup = raysTarget ? raysTarget.raysGroup : rig.raysGroup;
+      const targetConeGroup = raysTarget ? raysTarget.coneGroup : rig.coneGroup;
+      const targetBlindZoneGroup = raysTarget ? raysTarget.blindZoneGroup : rig.blindZoneGroup;
+      const raysApi = raysTarget ? raysTarget.ctrl : rig;
+
+      targetRaysGroup.position.x = p.lensXCm;
+      targetRaysGroup.scale.x = xSign;
+      targetConeGroup.position.x = p.lensXCm;
+      targetConeGroup.scale.x = xSign;
+      targetBlindZoneGroup.position.x = p.lensXCm;
+      targetBlindZoneGroup.scale.x = xSign;
 
       const showRays =
         !p.rayAnimHidden &&
@@ -571,201 +603,273 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
             ? effectiveScreenX
             : Math.max(0.1, effectiveScreenX - 0.08);
 
-      if (p.collimatedParallel) {
-        rig.updateCollimatedRays(
-          p.objectDistanceCm,
-          DEFAULT_LENS_RADIUS_CM,
-          p.lensOffsetYCm,
-          p.focalLengthCm,
-          effectiveScreenX,
-          p.occluderMode,
-          effectiveOpticalOccX,
-          p.occluderOffsetYCm,
-          p.rayDisplayLevel,
-          occCardSize,
-        );
-        rig.updateCollimatedBeam(
-          DEFAULT_LENS_RADIUS_CM,
-          p.lensOffsetYCm,
-          p.focalLengthCm,
-          effectiveScreenX,
-          showCone,
-          p.occluderMode,
-          effectiveOpticalOccX,
-          p.occluderOffsetYCm,
-          occCardSize,
-        );
-      } else if (useOccluderEdgeMode) {
-        const srcMinY =
-          p.sourceKind === 'uniform-disk'
-            ? p.sourceOffsetYCm - p.sourceDiameterCm * 0.5
-            : p.sourceKind === 'candle'
-              ? p.candleBaseYCm + p.waxHeightCm
-              : 0.2 + fLedOffsetY;
-        const srcMaxY =
-          p.sourceKind === 'uniform-disk'
-            ? p.sourceOffsetYCm + p.sourceDiameterCm * 0.5
-            : p.sourceKind === 'candle'
-              ? p.candleBaseYCm + p.waxHeightCm + CANDLE_FLAME_HEIGHT_CM
-              : 3.35 + fLedOffsetY;
-        rig.updateOccluderEdgeRays({
-          objectDistanceCm: p.objectDistanceCm,
-          srcMinYCm: srcMinY,
-          srcMaxYCm: srcMaxY,
-          occluderXCm: effectiveOpticalOccX,
-          edgeYCm: p.occluderOffsetYCm + ONE_OCCLUDER_SPEC.stemTopYCm,
-          lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
-          lensOffsetYCm: p.lensOffsetYCm,
-          focalLengthCm: p.focalLengthCm,
-          screenXCm: effectiveScreenX,
-          maxRays: p.rayDisplayLevel === 1 ? 2 : 3,
-          visible: showRays,
-        });
-        rig.updateLightCone(
-          p.objectDistanceCm,
-          tipY,
-          DEFAULT_LENS_RADIUS_CM,
-          p.lensOffsetYCm,
-          p.focalLengthCm,
-          effectiveConeRightX,
-          showCone,
-          p.occluderMode,
-          effectiveOpticalOccX,
-          p.occluderOffsetYCm,
-          p.sourceKind === 'uniform-disk' ? p.sourceDiameterCm * 0.5 : 0,
-          occCardSize,
-        );
-      } else if (
-        (p.sourceKind === 'point-bulb' && Math.abs(p.sourceOffsetYCm - p.lensOffsetYCm) <= 0.05) ||
-        (isCandleProbeActive && Math.abs(activeRayOriginY - p.lensOffsetYCm) <= 0.08) ||
-        (p.rayDisplayLevel === 5 && p.sourceKind !== 'uniform-disk')
-      ) {
-        const fanOriginY = p.sourceKind === 'point-bulb' ? p.sourceOffsetYCm : activeRayOriginY;
-        const fanRayCount: 3 | 5 =
-          p.rayDisplayLevel === 5 ? 5 : isCandleProbeActive && p.rayDisplayLevel === 1 ? 3 : 5;
-        const fanRays = computePointSourceFanRays3D(
-          p.focalLengthCm,
-          p.objectDistanceCm,
-          fanOriginY,
-          p.lensOffsetYCm,
-          DEFAULT_LENS_RADIUS_CM,
-          BENCH_MAX_X_CM - p.lensXCm,
-          fanRayCount,
-        );
-        rig.updatePointSourceRays({
-          rays: fanRays,
-          objectDistanceCm: p.objectDistanceCm,
-          sourceYCm: fanOriginY,
-          focalLengthCm: p.focalLengthCm,
-          lensOffsetYCm: p.lensOffsetYCm,
-          screenXCm: effectiveScreenX,
-          screenOffsetYCm: p.screenOffsetYCm,
+      const raysSig = [
+        p.lensXCm,
+        p.focalLengthCm,
+        p.objectDistanceCm,
+        effectiveScreenX,
+        effectiveConeRightX,
+        p.lensOffsetYCm,
+        p.sourceOffsetYCm,
+        p.screenOffsetYCm,
+        p.sourceKind,
+        p.fLedAlign,
+        p.sourceDiameterCm,
+        p.candleBaseYCm,
+        p.waxHeightCm,
+        p.collimatedParallel ? 1 : 0,
+        isFrosted ? 1 : 0,
+        p.occluderMode,
+        effectiveOpticalOccX,
+        p.occluderOffsetYCm,
+        occCardSize,
+        p.showBlindZone !== false ? 1 : 0,
+        p.showUmbraZone === true ? 1 : 0,
+        p.rayDisplayLevel,
+        showRays ? 1 : 0,
+        showCone ? 1 : 0,
+        p.reverseRays ? 1 : 0,
+        activeAnimProgress,
+        isCandleProbeActive ? 1 : 0,
+        clampedProbeFrac,
+        useOccluderEdgeMode ? 1 : 0,
+        isFocusedRealImage ? 1 : 0,
+      ].join('|');
+
+      const cachedRays = raysCacheByGroup.get(targetRaysGroup);
+      if (cachedRays && cachedRays.sig === raysSig) {
+        targetRaysGroup.visible = cachedRays.raysVisible;
+        targetConeGroup.visible = cachedRays.coneVisible;
+        targetBlindZoneGroup.visible = cachedRays.blindZoneVisible;
+      } else {
+        const umbraSourceKind = p.collimatedParallel
+          ? ('collimated' as const)
+          : p.sourceKind === 'uniform-disk'
+            ? ('extended-disk' as const)
+            : p.sourceKind === 'point-bulb'
+              ? ('point' as const)
+              : undefined;
+        raysApi.updateOcclusionBlindZone({
           occluderMode: p.occluderMode,
           occluderXCm: effectiveOpticalOccX,
           occluderOffsetYCm: p.occluderOffsetYCm,
           occluderCardSizeCm: occCardSize,
-          visible: showRays,
-          reverseRays: Boolean(p.reverseRays),
-          animProgress: activeAnimProgress,
-          showVirtualExtensions: p.rayDisplayLevel === 5,
-        });
-        rig.updateLightCone(
-          p.objectDistanceCm,
-          fanOriginY,
-          DEFAULT_LENS_RADIUS_CM,
-          p.lensOffsetYCm,
-          p.focalLengthCm,
-          effectiveConeRightX,
-          showCone,
-          p.occluderMode,
-          effectiveOpticalOccX,
-          p.occluderOffsetYCm,
-          0,
-          occCardSize,
-        );
-      } else if (p.sourceKind === 'uniform-disk') {
-        rig.updateExtendedDiskBoundaryRays({
+          lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
+          lensOffsetYCm: p.lensOffsetYCm,
+          xLeftCm: p.collimatedParallel ? undefined : -p.objectDistanceCm,
+          visible: p.showBlindZone !== false && !p.collimatedParallel,
+          showUmbra: p.showUmbraZone === true && umbraSourceKind !== undefined,
+          umbraSourceKind,
           objectDistanceCm: p.objectDistanceCm,
           sourceYCm: p.sourceOffsetYCm,
-          sourceRadiusCm: p.sourceDiameterCm * 0.5,
-          lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
-          lensOffsetYCm: p.lensOffsetYCm,
+          sourceRadiusCm: p.sourceKind === 'uniform-disk' ? p.sourceDiameterCm * 0.5 : 0,
           focalLengthCm: p.focalLengthCm,
           screenXCm: effectiveScreenX,
-          occluderMode: p.occluderMode,
-          occluderXCm: effectiveOpticalOccX,
-          occluderOffsetYCm: p.occluderOffsetYCm,
-          occluderCardSizeCm: occCardSize,
-          visible: showRays,
-          reverseRays: Boolean(p.reverseRays),
         });
-        rig.updateLightCone(
-          p.objectDistanceCm,
-          tipY,
-          DEFAULT_LENS_RADIUS_CM,
-          p.lensOffsetYCm,
-          p.focalLengthCm,
-          effectiveConeRightX,
-          showCone,
-          p.occluderMode,
-          effectiveOpticalOccX,
-          p.occluderOffsetYCm,
-          p.sourceDiameterCm * 0.5,
-          occCardSize,
-        );
-      } else {
-        const occState = {
-          occluderMode: p.occluderMode,
-          occluderXCm: effectiveOpticalOccX,
-          occluderOffsetYCm: p.occluderOffsetYCm,
-          occluderCardSizeCm: occCardSize,
-          lensOffsetYCm: p.lensOffsetYCm,
-          lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
-          focalLengthCm: p.focalLengthCm,
-          ignoreOneStem: isLeftOneOccluder && isOneShapeNonBacklight && isFocusedRealImage,
-        } as const;
-        const allRays = computeThreePrincipalRays3D(
-          p.focalLengthCm,
-          p.objectDistanceCm,
-          activeRayOriginY,
-          p.lensOffsetYCm,
-          BENCH_MIN_X_CM - p.lensXCm,
-          BENCH_MAX_X_CM - p.lensXCm,
-          DEFAULT_LENS_RADIUS_CM,
-          true,
-        );
-        const visibleRays =
-          p.rayDisplayLevel === 1
-            ? allRays.filter((r) => r.kind === 'parallel' || r.kind === 'center')
-            : allRays.filter((r) => r.kind !== 'edge');
-        const chosenRays = clipPrincipalRaysAtOccluder(visibleRays, occState);
 
-        rig.updatePrincipalRays(
-          chosenRays,
-          effectiveScreenX,
-          isFrosted,
-          showRays,
-          p.screenOffsetYCm,
-          Boolean(p.reverseRays),
-          p.lensOffsetYCm,
-          DEFAULT_LENS_RADIUS_CM,
-          activeAnimProgress,
-          sol.imageType === 'real' ? sol.imageDistanceCm : null,
-        );
-        rig.updateLightCone(
-          p.objectDistanceCm,
-          activeRayOriginY,
-          DEFAULT_LENS_RADIUS_CM,
-          p.lensOffsetYCm,
-          p.focalLengthCm,
-          effectiveConeRightX,
-          showCone,
-          p.occluderMode,
-          effectiveOpticalOccX,
-          p.occluderOffsetYCm,
-          0,
-          occCardSize,
-        );
+        if (p.collimatedParallel) {
+          raysApi.updateCollimatedRays(
+            p.objectDistanceCm,
+            DEFAULT_LENS_RADIUS_CM,
+            p.lensOffsetYCm,
+            p.focalLengthCm,
+            effectiveScreenX,
+            p.occluderMode,
+            effectiveOpticalOccX,
+            p.occluderOffsetYCm,
+            p.rayDisplayLevel,
+            occCardSize,
+          );
+          raysApi.updateCollimatedBeam(
+            DEFAULT_LENS_RADIUS_CM,
+            p.lensOffsetYCm,
+            p.focalLengthCm,
+            effectiveScreenX,
+            showCone,
+            p.occluderMode,
+            effectiveOpticalOccX,
+            p.occluderOffsetYCm,
+            occCardSize,
+          );
+        } else if (useOccluderEdgeMode) {
+          const srcMinY =
+            p.sourceKind === 'uniform-disk'
+              ? p.sourceOffsetYCm - p.sourceDiameterCm * 0.5
+              : p.sourceKind === 'candle'
+                ? p.candleBaseYCm + p.waxHeightCm
+                : 0.2 + fLedOffsetY;
+          const srcMaxY =
+            p.sourceKind === 'uniform-disk'
+              ? p.sourceOffsetYCm + p.sourceDiameterCm * 0.5
+              : p.sourceKind === 'candle'
+                ? p.candleBaseYCm + p.waxHeightCm + CANDLE_FLAME_HEIGHT_CM
+                : 3.35 + fLedOffsetY;
+          raysApi.updateOccluderEdgeRays({
+            objectDistanceCm: p.objectDistanceCm,
+            srcMinYCm: srcMinY,
+            srcMaxYCm: srcMaxY,
+            occluderXCm: effectiveOpticalOccX,
+            edgeYCm: p.occluderOffsetYCm + ONE_OCCLUDER_SPEC.stemTopYCm,
+            lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
+            lensOffsetYCm: p.lensOffsetYCm,
+            focalLengthCm: p.focalLengthCm,
+            screenXCm: effectiveScreenX,
+            maxRays: p.rayDisplayLevel === 1 ? 2 : 3,
+            visible: showRays,
+          });
+          raysApi.updateLightCone(
+            p.objectDistanceCm,
+            tipY,
+            DEFAULT_LENS_RADIUS_CM,
+            p.lensOffsetYCm,
+            p.focalLengthCm,
+            effectiveConeRightX,
+            showCone,
+            p.occluderMode,
+            effectiveOpticalOccX,
+            p.occluderOffsetYCm,
+            p.sourceKind === 'uniform-disk' ? p.sourceDiameterCm * 0.5 : 0,
+            occCardSize,
+          );
+        } else if (
+          (p.sourceKind === 'point-bulb' && Math.abs(p.sourceOffsetYCm - p.lensOffsetYCm) <= 0.05) ||
+          (isCandleProbeActive && Math.abs(activeRayOriginY - p.lensOffsetYCm) <= 0.08) ||
+          (p.rayDisplayLevel === 5 && p.sourceKind !== 'uniform-disk')
+        ) {
+          const fanOriginY = p.sourceKind === 'point-bulb' ? p.sourceOffsetYCm : activeRayOriginY;
+          const fanRayCount: 3 | 5 =
+            p.rayDisplayLevel === 5 ? 5 : isCandleProbeActive && p.rayDisplayLevel === 1 ? 3 : 5;
+          const fanRays = computePointSourceFanRays3D(
+            p.focalLengthCm,
+            p.objectDistanceCm,
+            fanOriginY,
+            p.lensOffsetYCm,
+            DEFAULT_LENS_RADIUS_CM,
+            BENCH_MAX_X_CM - p.lensXCm,
+            fanRayCount,
+          );
+          raysApi.updatePointSourceRays({
+            rays: fanRays,
+            objectDistanceCm: p.objectDistanceCm,
+            sourceYCm: fanOriginY,
+            focalLengthCm: p.focalLengthCm,
+            lensOffsetYCm: p.lensOffsetYCm,
+            screenXCm: effectiveScreenX,
+            screenOffsetYCm: p.screenOffsetYCm,
+            occluderMode: p.occluderMode,
+            occluderXCm: effectiveOpticalOccX,
+            occluderOffsetYCm: p.occluderOffsetYCm,
+            occluderCardSizeCm: occCardSize,
+            visible: showRays,
+            reverseRays: Boolean(p.reverseRays),
+            animProgress: activeAnimProgress,
+            showVirtualExtensions: p.rayDisplayLevel === 5,
+          });
+          raysApi.updateLightCone(
+            p.objectDistanceCm,
+            fanOriginY,
+            DEFAULT_LENS_RADIUS_CM,
+            p.lensOffsetYCm,
+            p.focalLengthCm,
+            effectiveConeRightX,
+            showCone,
+            p.occluderMode,
+            effectiveOpticalOccX,
+            p.occluderOffsetYCm,
+            0,
+            occCardSize,
+          );
+        } else if (p.sourceKind === 'uniform-disk') {
+          raysApi.updateExtendedDiskBoundaryRays({
+            objectDistanceCm: p.objectDistanceCm,
+            sourceYCm: p.sourceOffsetYCm,
+            sourceRadiusCm: p.sourceDiameterCm * 0.5,
+            lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
+            lensOffsetYCm: p.lensOffsetYCm,
+            focalLengthCm: p.focalLengthCm,
+            screenXCm: effectiveScreenX,
+            occluderMode: p.occluderMode,
+            occluderXCm: effectiveOpticalOccX,
+            occluderOffsetYCm: p.occluderOffsetYCm,
+            occluderCardSizeCm: occCardSize,
+            visible: showRays,
+            reverseRays: Boolean(p.reverseRays),
+          });
+          raysApi.updateLightCone(
+            p.objectDistanceCm,
+            tipY,
+            DEFAULT_LENS_RADIUS_CM,
+            p.lensOffsetYCm,
+            p.focalLengthCm,
+            effectiveConeRightX,
+            showCone,
+            p.occluderMode,
+            effectiveOpticalOccX,
+            p.occluderOffsetYCm,
+            p.sourceDiameterCm * 0.5,
+            occCardSize,
+          );
+        } else {
+          const occState = {
+            occluderMode: p.occluderMode,
+            occluderXCm: effectiveOpticalOccX,
+            occluderOffsetYCm: p.occluderOffsetYCm,
+            occluderCardSizeCm: occCardSize,
+            lensOffsetYCm: p.lensOffsetYCm,
+            lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
+            focalLengthCm: p.focalLengthCm,
+            ignoreOneStem: isLeftOneOccluder && isOneShapeNonBacklight && isFocusedRealImage,
+          } as const;
+          const allRays = computeThreePrincipalRays3D(
+            p.focalLengthCm,
+            p.objectDistanceCm,
+            activeRayOriginY,
+            p.lensOffsetYCm,
+            BENCH_MIN_X_CM - p.lensXCm,
+            BENCH_MAX_X_CM - p.lensXCm,
+            DEFAULT_LENS_RADIUS_CM,
+            true,
+          );
+          const visibleRays =
+            p.rayDisplayLevel === 1
+              ? allRays.filter((r) => r.kind === 'parallel' || r.kind === 'center')
+              : allRays.filter((r) => r.kind !== 'edge');
+          const chosenRays = clipPrincipalRaysAtOccluder(visibleRays, occState);
+
+          raysApi.updatePrincipalRays(
+            chosenRays,
+            effectiveScreenX,
+            isFrosted,
+            showRays,
+            p.screenOffsetYCm,
+            Boolean(p.reverseRays),
+            p.lensOffsetYCm,
+            DEFAULT_LENS_RADIUS_CM,
+            activeAnimProgress,
+            sol.imageType === 'real' ? sol.imageDistanceCm : null,
+          );
+          raysApi.updateLightCone(
+            p.objectDistanceCm,
+            activeRayOriginY,
+            DEFAULT_LENS_RADIUS_CM,
+            p.lensOffsetYCm,
+            p.focalLengthCm,
+            effectiveConeRightX,
+            showCone,
+            p.occluderMode,
+            effectiveOpticalOccX,
+            p.occluderOffsetYCm,
+            0,
+            occCardSize,
+          );
+        }
+
+        raysCacheByGroup.set(targetRaysGroup, {
+          sig: raysSig,
+          raysVisible: targetRaysGroup.visible,
+          coneVisible: targetConeGroup.visible,
+          blindZoneVisible: targetBlindZoneGroup.visible,
+        });
       }
 
       // 8. GPU screen aperture shader uniforms

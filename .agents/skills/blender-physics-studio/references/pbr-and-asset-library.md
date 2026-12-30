@@ -1,70 +1,35 @@
-# 物理 PBR 材质标准与 Blender 实验室通用资产库规范
+# 跨引擎 PBR 材质、母件库、装配与导出验证红线
 
-本参考文档吸收 **`physicallybased.info`**、**Khronos glTF 2.0 Asset Creation Guidelines** 与 **Blender Studio Asset Pipeline** 最佳实践，作为 `blender-physics-studio` 技能的按需加载细则。
+> 材质与母件完整列表以机读真源 `src/design/physicalMaterials.json` 与 `assets/library/lab_kit.source.json` 为准，不在此手工抄录。
 
----
+## 一、Khronos glTF 2.0 尺度与材质铁律
+- **公制真实尺度**：`1 Blender Unit = 1 m`；所有部件在父节点应用缩放（`scale = (1, 1, 1)`），原点落在物理安装基准面或旋转轴心。
+- **跨引擎单源（OpenPBR）**：Blender 通过 `tools/blender/pbr_materials.py`、Three.js 通过 `src/render/studioLookDev.ts`（`createThreePhysicalMaterial`）共读 `src/design/physicalMaterials.json`。严禁在脚本里另起手写数值造成双源漂移。
+- **数据贴图色彩空间与法线方向**：
+  - 凡非颜色通道（`ORM`、`Roughness`、`Metallic`、`AO`、`Normal`、`Bump`）贴图在 Blender Image Texture 节点必须设 `colorspace_settings.name = 'Non-Color'`；仅 `Base Color` / `Emissive` 用 `sRGB`；
+  - glTF 2.0 / Three.js 遵循 OpenGL `+Y` 切线空间法线；从 DirectX (`-Y`) 来源引入法线贴图时必须翻转 G 通道；
+  - glTF 标准 ORM 打包顺序：`R = Occlusion (AO)`、`G = Roughness`、`B = Metallic`，且 `optimize-glb.mjs` 强制对 ORM/法线走无损 WebP。
 
-## 一、跨引擎唯一 PBR 材质真源
+## 二、公制母件库（`assets/library/lab_kit.blend`）复用
+- 变更母件库或材质真源后，依次运行：
+  ```powershell
+  corepack pnpm build:lab-library
+  corepack pnpm validate:lab-library
+  corepack pnpm lookdev:lab-library
+  ```
+- 链接复用优先 `link=True`；若仅需修改尺寸参数，优先调节 Geometry Nodes Modifier 输入而非破坏母件拓扑。
 
-- **单一真源**：`src/design/physicalMaterials.json`
-- **Three.js 消费入口**：`src/design/materials.ts` → `src/render/studioLookDev.ts`
-- **Blender 4.x+ 消费入口**：`tools/blender/pbr_materials.py`（`create_principled_material(bpy, material_id)`）
+## 三、装配、硬表面与发光面 Lookdev 红线
+1. **平滑着色与法线干净**：
+   - 圆柱/管状件平端盖必 `bmesh.ops.split_edges`，或加 `WEIGHTED_NORMAL` 修改器 + 微倒角，杜绝侧面出现暗带渐变；
+   - 布尔运算后必须清理共面重合面（Z-fighting）与非流形边。
+2. **机械接触与物理一致性**：
+   - 接触件（电刷-换向器、接线柱-底座、滑片-电阻丝）用共享坐标常量定位并留 `0.001–0.003` 微过盈抵消倒角缝隙，杜绝悬空穿帮；
+   - 教学仪表盘/磁体端面遵循教学外观契约（如蹄形磁体端面与极性同色、表盘刻度与指针颜色强对比）。
+3. **发光面与玻璃材质**：
+   - 灯泡/灯丝的物理电功率（W）与渲染发光强度（Emission Strength）不同量纲，渲染侧按 `AgX` 下不过曝白块为基准标定；
+   - 光学透镜或玻璃罩若需透视内部结构，控制 `roughness` 与菲涅耳掠射反光，避免遮挡内部物理机制。
 
-### 硬性材质红线
-1. **严禁手写第二套 PBR 魔数**：新建教具优先从注册表按 ID 读取（共 15 套：`brass`、`copper`、`steel-rod`、`cast-iron`、`nichrome`、`graphite`、`porcelain`、`lab-bench`、`bakelite`、`optical-glass`、`flint-glass`、`water`、`paraffin-wax`、`magnet-north`、`magnet-south`）。
-2. **本仓不透明电介质反照率策略**：不透明电介质漫反射通道 sRGB 不得超过 `0.94`（禁止 `#ffffff` 死白），这是本仓表现策略而非所有材质的普适物理常数；AgX 是色调映射/视图变换，跨引擎外观仍需同灯光和曝光对照。
-3. **OpenPBR 光学折射、色散与次表面散射（ADR-056）**：
-   - 冕牌玻璃 BK7（`optical-glass`，凸透镜）：`IOR = 1.517`，阿贝数 $V_d = 64.17 \Rightarrow$ `dispersion = 0.31`（Khronos `KHR_materials_dispersion = 20 / V_d`）；
-   - 重火石玻璃 SF11（`flint-glass`，色散三棱镜）：`IOR = 1.785`，阿贝数 $V_d = 25.76 \Rightarrow$ `dispersion = 0.78`；
-   - 纯水 20 °C（`water`）：`IOR = 1.333`，`dispersion = 0.36`；
-   - 实验石蜡（`paraffin-wax`，光学蜡烛/相变）：`subsurfaceWeight = 0.65`（Blender 4.5 自动接 `Subsurface Weight` + `Subsurface Scale = 0.008`）。
-4. **物理热辐射与色温**：表现真实炽热钨丝或火焰辐射时，在 Cycles/EEVEE 节点树中使用 `ShaderNodeBlackbody` 驱动真实开尔文色温；若仅作教学定性热图（如焦耳功率），必须与物理黑体色温语义隔离并在画面角标声明。
-5. **ORM 贴图打包**：若为复杂教具接入纹理贴图，保持 glTF 2.0 标准 `R=Occlusion / G=Roughness / B=Metallic`，法线贴图严格设为 `Non-Color` 且遵循 OpenGL Y+ 约定。
-
----
-
-## 二、Blender 实验室通用资产库（Asset / Shot 分离）
-
-遵循 Blender Studio “母件库与镜头文件严格隔离”原则，通用教具沉淀在 `assets/library/`：
-
-- 资产包：`assets/library/lab_kit.blend`
-- 分类索引：`assets/library/blender_assets.cats.txt`（`Materials` / `Studio` / `Apparatus` / `Rigs`）
-- 机器校验清单：`assets/library/lab_kit.source.json`
-
-### 常用命令
-```powershell
-corepack pnpm build:lab-library     # 用仓内 Blender 4.5.9 重建母件库与 SHA-256 清单
-corepack pnpm validate:lab-library  # 校验 SHA-256、分类 UUID、全 OpenPBR 字段同步、GN 参数化母件、100% UV、零平滑 n-gon 与落地 z=0
-corepack pnpm lookdev:lab-library   # 渲染 1080p 棚拍预览图至 _external/lookdev/lab-kit-preview.png 供肉眼复核
-```
-
-### 已入库标准母件集合（共 11 套，公制 1:1 尺度）
-- `Studio/`：`PVL_Studio_SoftboxRig`（哑光实验台面 + 三点柔光棚）
-- `Apparatus/`：`PVL_Apparatus_BindingPost`（铜接线柱）、`PVL_Apparatus_UniversalBase`（通用底座）、`PVL_Apparatus_ConvexLens`（BK7 凸透镜与支架）、`PVL_Apparatus_MeterBody`（倾斜表盘电表壳体）、`PVL_Apparatus_KnifeSwitch`（单刀单掷刀闸开关）、`PVL_Apparatus_BatteryHolder`（双节干电池盒）、`PVL_Apparatus_OpticalRail`（600 mm 双杆光具座与滑座）
-- `Rigs/`（**Blender 4.5 Geometry Nodes 参数化可变形母件**）：`PVL_Rig_VectorArrow`（伸长杆身不拉伸箭头的 3D 物理矢量箭头）、`PVL_Rig_HelicalSpring`（拉伸保持线径不变的胡克定律螺旋弹簧）、`PVL_Rig_CatenaryLead`（带真实重力垂坠弧度的实验跨接导线）
-
-### 在新课题脚本中非破坏式链接（Link）通用母件
-```python
-from pathlib import Path
-import bpy
-
-LIB_BLEND = Path("assets/library/lab_kit.blend").resolve()
-
-def link_lab_collection(collection_name: str, instance_name: str, location=(0.0, 0.0, 0.0)):
-    with bpy.data.libraries.load(str(LIB_BLEND), link=True) as (data_from, data_to):
-        if collection_name not in data_from.collections:
-            raise KeyError(f"Asset collection not found: {collection_name}")
-        data_to.collections = [collection_name]
-    inst = bpy.data.objects.new(instance_name, None)
-    inst.instance_type = "COLLECTION"
-    inst.instance_collection = data_to.collections[0]
-    inst.location = location
-    bpy.context.scene.collection.objects.link(inst)
-    return inst
-```
-
-### 新增母件入库准入标准
-1. 严格使用 **1 Blender unit = 1 meter** 真实公制尺度，教具底部严格贴地 `minZ = 0.0`；
-2. 所有硬棱边必须带微倒角（烤漆金属教具优先使用 ≥5 段圆角截面 + 两段端面微弧倒角，金属铭牌框配四角微沉头铆钉，极性端面材质直接与本体极性材质同源），100% 网格基元必须带 `UVMap`，圆柱平端面 n-gon 保持 flat 着色防高光枕形畸变；
-3. 材质必须来自 `pbr_materials.py`（不透明实体自动开启单面裁剪，透射光学件自动接入 `KHR_materials_volume` 厚度），并在 `validate-lab-library.mjs` 补齐必填集合校验；
-4. 新 3D 课题的 GLB 校验以 `scene.json` 的 `assets[]`（精确 `sizeBytes`、`sha256`）与 `modelSpec` 稳定节点为声明，由 `tools/models/validate-models.mjs` 统一执行（ADR-057）；只有课题专属间隙与拓扑断言才另写脚本。
+## 四、导出后校验闭环
+- 所有 GLB 必须通过 `corepack pnpm validate:models`（Khronos `gltf-validator` 0 error / 0 warning、`stableNodeNames` 存在、`asset.copyright` 匹配、与 `scene.json` `sizeBytes`/`sha256` 逐字节一致）；
+- 格式校验通过不等于视觉与接触正确——重大改动须在真实浏览器中旋转前/后/斜/底四视角目视核查接缝、穿模与材质高光。

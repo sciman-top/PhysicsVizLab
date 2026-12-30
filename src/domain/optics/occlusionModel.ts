@@ -306,26 +306,46 @@ export function computeHalfCardUmbraGeometry(params: HalfCardUmbraParams): HalfC
   const endLower = clipBoundaryRay(yLensBotCm, slopeLower);
   const endUpper = clipBoundaryRay(yLensTopCm, slopeUpper);
 
-  const EDGE_EPS = 1e-3;
-  const boundaryEdgeRank = (pt: { x: number; y: number }): 0 | 1 | 2 => {
-    if (pt.y <= yMinCm + EDGE_EPS && pt.x > xMinBoundCm + EDGE_EPS) return 0;
-    if (pt.x <= xMinBoundCm + EDGE_EPS) return 1;
-    if (pt.y >= yMaxCm - EDGE_EPS) return 2;
-    return 1;
+  // Clip the exact convex umbra trapezoid [xMinBoundCm, occluderXCm] against vertical stage bounds [yMinCm, yMaxCm]
+  // using Sutherland-Hodgman so cards extending above yMaxCm or below yMinCm never invert or distort the polygon.
+  const clipPolyByYHalfSpace = (
+    poly: ReadonlyArray<readonly [number, number]>,
+    isLowerBound: boolean,
+    limitY: number,
+  ): Array<[number, number]> => {
+    if (poly.length === 0) return [];
+    const inside = (pt: readonly [number, number]): boolean =>
+      isLowerBound ? pt[1] >= limitY - 1e-6 : pt[1] <= limitY + 1e-6;
+    const out: Array<[number, number]> = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i]!;
+      const b = poly[(i + 1) % poly.length]!;
+      const aIn = inside(a);
+      const bIn = inside(b);
+      if (aIn) out.push([a[0], a[1]]);
+      if (aIn !== bIn) {
+        const dy = b[1] - a[1];
+        const t = Math.abs(dy) > 1e-12 ? (limitY - a[1]) / dy : 0;
+        const clampedT = Math.max(0, Math.min(1, t));
+        out.push([a[0] + clampedT * (b[0] - a[0]), limitY]);
+      }
+    }
+    return out;
   };
-  const eLow = boundaryEdgeRank(endLower);
-  const eHigh = boundaryEdgeRank(endUpper);
-  const rawPts: Array<[number, number]> = [
+
+  const yBotAtMin = yLensBotCm + slopeLower * xMinBoundCm;
+  const yTopAtMin = yLensTopCm + slopeUpper * xMinBoundCm;
+  const unclippedQuad: Array<[number, number]> = [
     [occluderXCm, yCutCm],
-    [endLower.x, endLower.y],
+    [xMinBoundCm, yBotAtMin],
+    [xMinBoundCm, yTopAtMin],
+    [occluderXCm, yCardTopCm],
   ];
-  if (eLow < 1 && eHigh >= 1) {
-    rawPts.push([xMinBoundCm, yMinCm]);
-  }
-  if (eLow < 2 && eHigh >= 2) {
-    rawPts.push([xMinBoundCm, yMaxCm]);
-  }
-  rawPts.push([endUpper.x, endUpper.y], [occluderXCm, yCardTopCm]);
+  const rawPts = clipPolyByYHalfSpace(
+    clipPolyByYHalfSpace(unclippedQuad, true, yMinCm),
+    false,
+    yMaxCm,
+  );
 
   const polyPts: Array<[number, number]> = [];
   for (const pt of rawPts) {
@@ -880,10 +900,7 @@ function buildCollimatedBeamPlan(
   slices.push(makeCircularSlice(xStartCm, lensY, rCone, 0, lensY, rCone, 0.16));
   const k = 1 - params.occluderXCm / safeF;
   if (Math.abs(k) < 1e-4) {
-    const focusBlocked =
-      params.occluderMode === 2
-        ? isPointOccluded({ kind: 'one-shape', xCm: params.occluderXCm, centerYCm: params.occluderOffsetYCm }, lensY, 0)
-        : rawOccBlockers.some(([bLo, bHi]) => lensY >= bLo && lensY <= bHi);
+    const focusBlocked = rawOccBlockers.some(([bLo, bHi]) => lensY >= bLo && lensY <= bHi);
     pushUnoccludedRefracted(focusBlocked ? params.occluderXCm : screenFrontX, 0.16, 0.16);
     return slices;
   }
@@ -1288,10 +1305,7 @@ function buildPointBeamPlan(
     const b = params.occluderXCm * (-sourceYCm / safeU + lensY / safeF);
     let lensBlockers: Array<[number, number]>;
     if (Math.abs(a) < 1e-4) {
-      const hitBlocked =
-        params.occluderMode === 2
-          ? isPointOccluded({ kind: 'one-shape', xCm: params.occluderXCm, centerYCm: params.occluderOffsetYCm }, b, 0)
-          : rawOccBlockers.some(([bLo, bHi]) => b >= bLo && b <= bHi);
+      const hitBlocked = rawOccBlockers.some(([bLo, bHi]) => b >= bLo && b <= bHi);
       lensBlockers = hitBlocked ? [[yLensMin, yLensMax]] : [];
     } else {
       lensBlockers = rawOccBlockers.map(([bLo, bHi]) => {
@@ -1361,4 +1375,559 @@ export function buildVolumetricBeamPlan(params: VolumetricBeamPlanParams): Volum
     case 'point':
       return buildPointBeamPlan(params.source.objectDistanceCm, params.source.sourceYCm, params);
   }
+}
+
+export type RefractedUmbraSourceKind = 'collimated' | 'point' | 'extended-disk';
+
+export interface RefractedUmbraParams {
+  readonly occluderMode: number;
+  readonly sourceKind: RefractedUmbraSourceKind;
+  readonly objectDistanceCm: number;
+  readonly sourceYCm: number;
+  readonly sourceRadiusCm?: number;
+  readonly occluderXCm: number;
+  readonly occluderOffsetYCm: number;
+  readonly occluderCardSizeCm?: number;
+  readonly lensRadiusCm: number;
+  readonly lensOffsetYCm: number;
+  readonly focalLengthCm: number;
+  readonly screenXCm: number;
+  readonly yMinCm?: number;
+  readonly yMaxCm?: number;
+}
+
+export interface RefractedUmbraRay {
+  readonly points: ReadonlyArray<readonly [number, number]>;
+}
+
+export interface RefractedAntumbraSpan {
+  readonly xApexCm: number;
+  readonly yApexCm: number;
+  readonly xScreenCm: number;
+  readonly yBotAtScreenCm: number;
+  readonly yTopAtScreenCm: number;
+}
+
+export interface RefractedUmbraGeometry {
+  readonly active: boolean;
+  /** Strictly convex, non-self-intersecting 2D umbra polygons in lens-local `(x, y)` coordinates. */
+  readonly polygons2D: ReadonlyArray<ReadonlyArray<readonly [number, number]>>;
+  /** Principal boundary rays framing the umbra region (from occluder/source through lens to screen). */
+  readonly boundaryRays: ReadonlyArray<RefractedUmbraRay>;
+  /** Exact conjugate real-image X plane of the occluder (`v_occ = u_occ * f / (u_occ - f)`) for extended-disk backlight when `0 < v_occ <= screenXCm`. */
+  readonly conjugateImageXCm: number | null;
+  /** Present when an extended-disk umbra diamond closes strictly before the screen, forming an antumbra (伪本影) onto the screen. */
+  readonly antumbraSpan: RefractedAntumbraSpan | null;
+  /** Visual centroid inside the primary right-side umbra polygon (or incident umbra fallback) for 3D label placement. */
+  readonly labelAnchor: { readonly x: number; readonly y: number } | null;
+}
+
+/** Clips a convex 2D polygon against the half-plane `a * x + b * y + c >= 0`. */
+function clipConvexPolygonByHalfPlane(
+  poly: ReadonlyArray<readonly [number, number]>,
+  a: number,
+  b: number,
+  c: number,
+): Array<[number, number]> {
+  if (poly.length === 0) return [];
+  const evalFn = (pt: readonly [number, number]) => a * pt[0] + b * pt[1] + c;
+  const out: Array<[number, number]> = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p1 = poly[i]!;
+    const p2 = poly[(i + 1) % poly.length]!;
+    const d1 = evalFn(p1);
+    const d2 = evalFn(p2);
+    const in1 = d1 >= -1e-6;
+    const in2 = d2 >= -1e-6;
+    if (in1) out.push([p1[0], p1[1]]);
+    if (in1 !== in2) {
+      const denom = d1 - d2;
+      const t = Math.abs(denom) > 1e-12 ? Math.max(0, Math.min(1, d1 / denom)) : 0;
+      out.push([p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1])]);
+    }
+  }
+  const deduped: Array<[number, number]> = [];
+  for (const pt of out) {
+    const prev = deduped[deduped.length - 1];
+    if (!prev || Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) > 1e-4) {
+      deduped.push(pt);
+    }
+  }
+  if (deduped.length > 1) {
+    const first = deduped[0]!;
+    const last = deduped[deduped.length - 1]!;
+    if (Math.hypot(first[0] - last[0], first[1] - last[1]) <= 1e-4) {
+      deduped.pop();
+    }
+  }
+  return deduped;
+}
+
+function polygonArea2D(poly: ReadonlyArray<readonly [number, number]>): number {
+  if (poly.length < 3) return 0;
+  let sum = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, y1] = poly[i]!;
+    const [x2, y2] = poly[(i + 1) % poly.length]!;
+    sum += x1 * y2 - x2 * y1;
+  }
+  return 0.5 * Math.abs(sum);
+}
+
+function polygonCentroid2D(poly: ReadonlyArray<readonly [number, number]>): { x: number; y: number } {
+  let sx = 0;
+  let sy = 0;
+  for (const [x, y] of poly) {
+    sx += x;
+    sy += y;
+  }
+  const inv = 1 / Math.max(1, poly.length);
+  return { x: sx * inv, y: sy * inv };
+}
+
+function clipSegmentToYBounds(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  yMin: number,
+  yMax: number,
+): [number, number] {
+  if (y1 >= yMin && y1 <= yMax) return [x1, y1];
+  const dy = y1 - y0;
+  if (Math.abs(dy) < 1e-9) return [x1, Math.max(yMin, Math.min(yMax, y1))];
+  const targetY = y1 < yMin ? yMin : yMax;
+  const t = Math.max(0, Math.min(1, (targetY - y0) / dy));
+  return [x0 + t * (x1 - x0), targetY];
+}
+
+function clipQuadToYBounds(
+  quad: ReadonlyArray<readonly [number, number]>,
+  yMin: number,
+  yMax: number,
+): Array<[number, number]> {
+  const step1 = clipConvexPolygonByHalfPlane(quad, 0, 1, -yMin);
+  return clipConvexPolygonByHalfPlane(step1, 0, -1, yMax);
+}
+
+/**
+ * Computes the exact 2D refracted umbra (true shadow core) geometry cast by a movable square card
+ * (`occluderMode === 1`) for the three shadow-forming light sources:
+ *   - `'collimated'`: sharp parallel-beam umbra crossing at right focus `F`
+ *   - `'point'`: sharp point-source umbra crossing at real image `v` (when `u > f`)
+ *   - `'extended-disk'`: exact half-plane-clipped refracted umbra core centered around the
+ *     occluder's conjugate real-image plane `v_occ = u_occ * f / (u_occ - f)`
+ *
+ * Pure geometric optics with zero self-intersecting bowties and zero division-by-zero singularities.
+ */
+export function computeRefractedUmbraGeometry(params: RefractedUmbraParams): RefractedUmbraGeometry {
+  const empty: RefractedUmbraGeometry = {
+    active: false,
+    polygons2D: [],
+    boundaryRays: [],
+    conjugateImageXCm: null,
+    antumbraSpan: null,
+    labelAnchor: null,
+  };
+
+  const {
+    occluderMode,
+    sourceKind,
+    objectDistanceCm,
+    sourceYCm,
+    sourceRadiusCm = 0,
+    occluderXCm,
+    occluderOffsetYCm,
+    occluderCardSizeCm = HALF_CARD_HEIGHT_CM,
+    lensRadiusCm,
+    lensOffsetYCm,
+    focalLengthCm,
+    screenXCm,
+    yMinCm = BENCH_TOP_CLIP_Y_CM,
+    yMaxCm = BLIND_ZONE_STAGE_MAX_Y_CM,
+  } = params;
+
+  if (
+    occluderMode !== 1 ||
+    !Number.isFinite(occluderXCm) ||
+    !Number.isFinite(lensRadiusCm) ||
+    lensRadiusCm <= 0.1 ||
+    !Number.isFinite(focalLengthCm) ||
+    focalLengthCm <= 0.1 ||
+    !Number.isFinite(screenXCm) ||
+    screenXCm <= 0.2 ||
+    occluderXCm > 0.05
+  ) {
+    return empty;
+  }
+
+  const yCardBot = lensOffsetYCm + occluderOffsetYCm;
+  const yCardTop = yCardBot + occluderCardSizeCm;
+  const yLensBot = lensOffsetYCm - lensRadiusCm;
+  const yLensTop = lensOffsetYCm + lensRadiusCm;
+  const polygons2D: Array<Array<[number, number]>> = [];
+  const boundaryRays: RefractedUmbraRay[] = [];
+  let conjugateImageXCm: number | null = null;
+  let antumbraSpan: RefractedAntumbraSpan | null = null;
+
+  const pushIfValid = (poly: Array<[number, number]>) => {
+    if (poly.length >= 3 && polygonArea2D(poly) > 0.15) {
+      polygons2D.push(poly);
+    }
+  };
+
+  if (sourceKind === 'collimated') {
+    const yLo = Math.max(yLensBot, yCardBot);
+    const yHi = Math.min(yLensTop, yCardTop);
+    if (yHi <= yLo + 0.05) return empty;
+
+    if (occluderXCm < -0.05) {
+      pushIfValid(
+        clipQuadToYBounds(
+          [
+            [occluderXCm, yLo],
+            [0, yLo],
+            [0, yHi],
+            [occluderXCm, yHi],
+          ],
+          yMinCm,
+          yMaxCm,
+        ),
+      );
+    }
+
+    const mHiOut = (lensOffsetYCm - yHi) / focalLengthCm;
+    const mLoOut = (lensOffsetYCm - yLo) / focalLengthCm;
+    const yHiScreen = yHi + mHiOut * screenXCm;
+    const yLoScreen = yLo + mLoOut * screenXCm;
+
+    if (focalLengthCm > 0.05 && focalLengthCm < screenXCm - 0.05) {
+      pushIfValid(
+        clipQuadToYBounds(
+          [
+            [0, yLo],
+            [focalLengthCm, lensOffsetYCm],
+            [0, yHi],
+          ],
+          yMinCm,
+          yMaxCm,
+        ),
+      );
+      pushIfValid(
+        clipQuadToYBounds(
+          [
+            [focalLengthCm, lensOffsetYCm],
+            [screenXCm, yHiScreen],
+            [screenXCm, yLoScreen],
+          ],
+          yMinCm,
+          yMaxCm,
+        ),
+      );
+    } else {
+      pushIfValid(
+        clipQuadToYBounds(
+          [
+            [0, yLo],
+            [screenXCm, yLoScreen],
+            [screenXCm, yHiScreen],
+            [0, yHi],
+          ],
+          yMinCm,
+          yMaxCm,
+        ),
+      );
+    }
+
+    const endHi = clipSegmentToYBounds(0, yHi, screenXCm, yHiScreen, yMinCm, yMaxCm);
+    const endLo = clipSegmentToYBounds(0, yLo, screenXCm, yLoScreen, yMinCm, yMaxCm);
+    boundaryRays.push({
+      points: occluderXCm < -0.05 ? [[occluderXCm, yHi], [0, yHi], endHi] : [[0, yHi], endHi],
+    });
+    boundaryRays.push({
+      points: occluderXCm < -0.05 ? [[occluderXCm, yLo], [0, yLo], endLo] : [[0, yLo], endLo],
+    });
+  } else if (sourceKind === 'point') {
+    const safeU = Math.max(0.2, objectDistanceCm);
+    if (occluderXCm <= -safeU + 0.05) return empty;
+    const dxOcc = occluderXCm + safeU;
+    const yLensHitTop = sourceYCm + ((yCardTop - sourceYCm) / dxOcc) * safeU;
+    const yLensHitBot = sourceYCm + ((yCardBot - sourceYCm) / dxOcc) * safeU;
+    const yLHi = Math.min(yLensTop, yLensHitTop);
+    const yLLo = Math.max(yLensBot, yLensHitBot);
+    if (yLHi <= yLLo + 0.05) return empty;
+
+    const mHiIn = (yLHi - sourceYCm) / safeU;
+    const mLoIn = (yLLo - sourceYCm) / safeU;
+    const yOccHi = sourceYCm + mHiIn * dxOcc;
+    const yOccLo = sourceYCm + mLoIn * dxOcc;
+
+    if (occluderXCm < -0.05) {
+      pushIfValid(
+        clipQuadToYBounds(
+          [
+            [occluderXCm, yOccLo],
+            [0, yLLo],
+            [0, yLHi],
+            [occluderXCm, yOccHi],
+          ],
+          yMinCm,
+          yMaxCm,
+        ),
+      );
+    }
+
+    const mHiOut = mHiIn - (yLHi - lensOffsetYCm) / focalLengthCm;
+    const mLoOut = mLoIn - (yLLo - lensOffsetYCm) / focalLengthCm;
+    const yHiScreen = yLHi + mHiOut * screenXCm;
+    const yLoScreen = yLLo + mLoOut * screenXCm;
+    const denom = mLoOut - mHiOut;
+    const xCross = Math.abs(denom) > 1e-6 ? (yLHi - yLLo) / denom : Number.POSITIVE_INFINITY;
+
+    if (xCross > 0.05 && xCross < screenXCm - 0.05) {
+      const yCross = yLHi + mHiOut * xCross;
+      pushIfValid(
+        clipQuadToYBounds(
+          [
+            [0, yLLo],
+            [xCross, yCross],
+            [0, yLHi],
+          ],
+          yMinCm,
+          yMaxCm,
+        ),
+      );
+      pushIfValid(
+        clipQuadToYBounds(
+          [
+            [xCross, yCross],
+            [screenXCm, yHiScreen],
+            [screenXCm, yLoScreen],
+          ],
+          yMinCm,
+          yMaxCm,
+        ),
+      );
+    } else {
+      pushIfValid(
+        clipQuadToYBounds(
+          [
+            [0, yLLo],
+            [screenXCm, yLoScreen],
+            [screenXCm, yHiScreen],
+            [0, yLHi],
+          ],
+          yMinCm,
+          yMaxCm,
+        ),
+      );
+    }
+
+    const endHi = clipSegmentToYBounds(0, yLHi, screenXCm, yHiScreen, yMinCm, yMaxCm);
+    const endLo = clipSegmentToYBounds(0, yLLo, screenXCm, yLoScreen, yMinCm, yMaxCm);
+    boundaryRays.push({
+      points: occluderXCm < -0.05 ? [[occluderXCm, yOccHi], [0, yLHi], endHi] : [[0, yLHi], endHi],
+    });
+    boundaryRays.push({
+      points: occluderXCm < -0.05 ? [[occluderXCm, yOccLo], [0, yLLo], endLo] : [[0, yLLo], endLo],
+    });
+  } else {
+    // Extended uniform-disk backlight (`uniform-disk`)
+    const safeU = Math.max(0.2, objectDistanceCm);
+    if (occluderXCm <= -safeU + 0.05 || occluderXCm >= -0.05) return empty;
+    const safeSrcR = Math.max(0.1, sourceRadiusCm);
+    const ySrcTop = sourceYCm + safeSrcR;
+    const ySrcBot = sourceYCm - safeSrcR;
+    const dxOcc = occluderXCm + safeU;
+
+    // 1. Incident-side umbra cone behind the card (x in [occluderXCm, 0])
+    const mIncUpper = (yCardTop - ySrcTop) / dxOcc;
+    const mIncLower = (yCardBot - ySrcBot) / dxOcc;
+    const incSlopeDiff = mIncLower - mIncUpper;
+    const xIncApex =
+      incSlopeDiff > 1e-6 ? occluderXCm + (yCardTop - yCardBot) / incSlopeDiff : Number.POSITIVE_INFINITY;
+    const xIncEnd = Math.min(0, xIncApex);
+    if (xIncEnd > occluderXCm + 0.08) {
+      const yIncTopEnd = yCardTop + mIncUpper * (xIncEnd - occluderXCm);
+      const yIncBotEnd = yCardBot + mIncLower * (xIncEnd - occluderXCm);
+      pushIfValid(
+        clipQuadToYBounds(
+          [
+            [occluderXCm, yCardBot],
+            [xIncEnd, yIncBotEnd],
+            [xIncEnd, yIncTopEnd],
+            [occluderXCm, yCardTop],
+          ],
+          yMinCm,
+          yMaxCm,
+        ),
+      );
+    }
+
+    // 2. Refracted right-side umbra polygon (x in [0, screenXCm]) via exact 4-half-plane clipping
+    const effLensRangeForEdge = (yEdge: number): [number, number] | null => {
+      const yAtLensFromSrcTop = yEdge + ((yEdge - ySrcTop) / dxOcc) * (0 - occluderXCm);
+      const yAtLensFromSrcBot = yEdge + ((yEdge - ySrcBot) / dxOcc) * (0 - occluderXCm);
+      const lo = Math.max(yLensBot, Math.min(yAtLensFromSrcTop, yAtLensFromSrcBot));
+      const hi = Math.min(yLensTop, Math.max(yAtLensFromSrcTop, yAtLensFromSrcBot));
+      return hi > lo + 1e-3 ? [lo, hi] : null;
+    };
+
+    const rangeBot = effLensRangeForEdge(yCardBot);
+    const rangeTop = effLensRangeForEdge(yCardTop);
+    if (rangeBot || rangeTop) {
+      const kSlope = 1 + occluderXCm / focalLengthCm;
+      let rightPoly: Array<[number, number]> = [
+        [0, yMinCm],
+        [screenXCm, yMinCm],
+        [screenXCm, yMaxCm],
+        [0, yMaxCm],
+      ];
+
+      // For every yL in rangeBot: y_occ(x, y; yL) >= yCardBot (if null, card extends below all source-to-lens rays)
+      if (rangeBot) {
+        for (const yL of rangeBot) {
+          const a = lensOffsetYCm - yCardBot + kSlope * (yL - lensOffsetYCm);
+          const b = occluderXCm;
+          const c = -occluderXCm * yL;
+          rightPoly = clipConvexPolygonByHalfPlane(rightPoly, a, b, c);
+        }
+      }
+      // For every yL in rangeTop: y_occ(x, y; yL) <= yCardTop (if null, card extends above all source-to-lens rays)
+      if (rangeTop) {
+        for (const yL of rangeTop) {
+          const a = -(lensOffsetYCm - yCardTop + kSlope * (yL - lensOffsetYCm));
+          const b = -occluderXCm;
+          const c = occluderXCm * yL;
+          rightPoly = clipConvexPolygonByHalfPlane(rightPoly, a, b, c);
+        }
+      }
+
+      // Clip to the illuminated light-beam envelope when one side of the card is unconstrained (tall half-card).
+      // Use the same visual cone aperture radius (0.9 * lensRadiusCm) as `buildExtendedDiskBeamPlan` so the
+      // red umbra boundary stays flush with the outer volumetric light beam and never pokes outside it.
+      if (!rangeBot || !rangeTop) {
+        const rBeam = lensRadiusCm * 0.9;
+        const yBeamTop = lensOffsetYCm + rBeam;
+        const yBeamBot = lensOffsetYCm - rBeam;
+        const mTT = (yBeamTop - ySrcTop) / safeU - (yBeamTop - lensOffsetYCm) / focalLengthCm;
+        const mTB = (yBeamBot - ySrcTop) / safeU - (yBeamBot - lensOffsetYCm) / focalLengthCm;
+        const mBT = (yBeamTop - ySrcBot) / safeU - (yBeamTop - lensOffsetYCm) / focalLengthCm;
+        const mBB = (yBeamBot - ySrcBot) / safeU - (yBeamBot - lensOffsetYCm) / focalLengthCm;
+        if (!rangeTop) {
+          // Card extends above all rays -> umbra lies on the lower (inverted) side; clip bottom to lowest lit ray
+          const mLow = mTB < mTT ? mTB : mTT;
+          const y0Low = mTB < mTT ? yBeamBot : yBeamTop;
+          // y >= y0Low + mLow * x  =>  -mLow * x + y - y0Low >= 0
+          rightPoly = clipConvexPolygonByHalfPlane(rightPoly, -mLow, 1, -y0Low);
+        }
+        if (!rangeBot) {
+          // Card extends below all rays -> umbra lies on the upper (inverted) side; clip top to highest lit ray
+          const mHigh = mBT > mBB ? mBT : mBB;
+          const y0High = mBT > mBB ? yBeamTop : yBeamBot;
+          // y <= y0High + mHigh * x  =>  mHigh * x - y + y0High >= 0
+          rightPoly = clipConvexPolygonByHalfPlane(rightPoly, mHigh, -1, y0High);
+        }
+      }
+
+      pushIfValid(rightPoly);
+
+      // Compute exact conjugate real-image plane v_occ of the occluder when u_occ > f
+      const uOcc = -occluderXCm;
+      if (uOcc > focalLengthCm + 0.05) {
+        const vOcc = (uOcc * focalLengthCm) / (uOcc - focalLengthCm);
+        if (vOcc > 0.2 && vOcc <= screenXCm + 0.2) {
+          conjugateImageXCm = vOcc;
+        }
+      }
+
+      // If the right-side umbra closes strictly before the screen, extend its two closing edges
+      // to form the exact antumbra (伪本影) wedge reaching the screen.
+      if (rangeBot && rangeTop && rightPoly.length >= 3 && polygonArea2D(rightPoly) > 0.15) {
+        let apexIdx = 0;
+        for (let i = 1; i < rightPoly.length; i++) {
+          if (rightPoly[i]![0] > rightPoly[apexIdx]![0]) apexIdx = i;
+        }
+        const [xApex, yApex] = rightPoly[apexIdx]!;
+        if (xApex < screenXCm - 0.5 && xApex > 0.5) {
+          const prev = rightPoly[(apexIdx - 1 + rightPoly.length) % rightPoly.length]!;
+          const next = rightPoly[(apexIdx + 1) % rightPoly.length]!;
+          const dx1 = xApex - prev[0];
+          const dx2 = xApex - next[0];
+          if (dx1 > 1e-4 && dx2 > 1e-4) {
+            const m1 = (yApex - prev[1]) / dx1;
+            const m2 = (yApex - next[1]) / dx2;
+            const dxToScreen = screenXCm - xApex;
+            const y1 = Math.max(yMinCm, Math.min(yMaxCm, yApex + m1 * dxToScreen));
+            const y2 = Math.max(yMinCm, Math.min(yMaxCm, yApex + m2 * dxToScreen));
+            antumbraSpan = {
+              xApexCm: xApex,
+              yApexCm: yApex,
+              xScreenCm: screenXCm,
+              yBotAtScreenCm: Math.min(y1, y2),
+              yTopAtScreenCm: Math.max(y1, y2),
+            };
+          }
+        }
+      }
+
+      // Framing rays from card edges through lens extremes stop cleanly at the conjugate plane v_occ
+      // (or screenXCm if v_occ is past the screen), never flying past v_occ into outer penumbra space.
+      if (rightPoly.length >= 3 && polygonArea2D(rightPoly) > 0.15) {
+        const rayStopX = conjugateImageXCm !== null ? Math.min(screenXCm, conjugateImageXCm) : screenXCm;
+        const addEdgeRay = (yEdge: number, yL: number) => {
+          const mIn = (yL - yEdge) / (0 - occluderXCm);
+          const mOut = mIn - (yL - lensOffsetYCm) / focalLengthCm;
+          const yEnd = yL + mOut * rayStopX;
+          const endPt = clipSegmentToYBounds(0, yL, rayStopX, yEnd, yMinCm, yMaxCm);
+          boundaryRays.push({
+            points: [
+              [occluderXCm, yEdge],
+              [0, yL],
+              endPt,
+            ],
+          });
+        };
+        if (rangeTop) {
+          addEdgeRay(yCardTop, rangeTop[0]);
+          addEdgeRay(yCardTop, rangeTop[1]);
+        }
+        if (rangeBot) {
+          addEdgeRay(yCardBot, rangeBot[0]);
+          addEdgeRay(yCardBot, rangeBot[1]);
+        }
+      }
+    }
+  }
+
+  if (polygons2D.length === 0) return empty;
+
+  // Choose the largest right-side polygon (x > 0) as the primary label anchor, falling back to the largest polygon overall.
+  let bestRightPoly: Array<[number, number]> | null = null;
+  let bestRightArea = 0;
+  let bestAnyPoly = polygons2D[0]!;
+  let bestAnyArea = polygonArea2D(bestAnyPoly);
+  for (const poly of polygons2D) {
+    const area = polygonArea2D(poly);
+    const centroid = polygonCentroid2D(poly);
+    if (area > bestAnyArea) {
+      bestAnyArea = area;
+      bestAnyPoly = poly;
+    }
+    if (centroid.x > 0.5 && area > bestRightArea) {
+      bestRightArea = area;
+      bestRightPoly = poly;
+    }
+  }
+  const anchorPoly = bestRightPoly ?? bestAnyPoly;
+  const labelAnchor = polygonCentroid2D(anchorPoly);
+
+  return {
+    active: true,
+    polygons2D,
+    boundaryRays,
+    conjugateImageXCm,
+    antumbraSpan,
+    labelAnchor,
+  };
 }

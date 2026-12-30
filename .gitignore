@@ -13,6 +13,7 @@ __pycache__/
 evidence/*.webm
 evidence/*.mp4
 evidence/*.zip
+evidence/attribution/offline-attribution-verification.json
 
 # Media candidates are *generated*, never committed.
 #

@@ -93,11 +93,7 @@
     "为什么蹄形磁体两极之间的磁场近似匀强，而条形磁体两极附近最密集？",
     "地理北极附近是地磁的哪一极？为什么在中国地区小磁针北极会略微偏西？"
   ],
-  "references": [
-    "references/magnetic-field/媒体1.mp4",
-    "references/magnetic-field/媒体2.mp4",
-    "references/magnetic-field/媒体3.mp4"
-  ],
+  "references": [],
   "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md)",
   "version": "0.1.0",
   "catalog": {

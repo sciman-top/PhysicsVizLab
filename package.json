@@ -14,12 +14,6 @@
   "engines": {
     "node": ">=22.18"
   },
-  "knip": {
-    "ignoreBinaries": [
-      "ffmpeg",
-      "ffprobe"
-    ]
-  },
   "scripts": {
     "dev": "vite",
     "preview": "vite preview --host 127.0.0.1 --strictPort",
@@ -36,19 +30,16 @@
     "build:models": "node tools/blender/run-model.mjs --all --optimize",
     "validate:models": "node tools/models/validate-models.mjs",
     "optimize:models": "node tools/models/optimize-glb.mjs --all --write",
-    "build:lab-library": "node tools/blender/run-lab-library.mjs",
+    "build:lab-library": "node tools/blender/run-model.mjs --lab-library",
     "validate:lab-library": "node tools/models/validate-lab-library.mjs",
-    "lookdev:lab-library": "node tools/blender/run-lab-library-preview.mjs",
-    "scaffold:scene": "node tools/scaffold-scene.mjs",
+    "lookdev:lab-library": "node tools/blender/run-model.mjs --lab-library-preview",
     "nameplates:build": "uv run --project tools/models python tools/models/render-nameplates.py",
     "verify:attribution": "node tools/media/verify-attribution.mjs",
     "integrity:rebuild": "node tools/rebuild-integrity-manifest.mjs",
     "verify:integrity": "node tools/rebuild-integrity-manifest.mjs --check",
     "fonts:build": "uv run --project tools/fonts python tools/fonts/build-subset.py",
     "fonts:check": "uv run --project tools/fonts python tools/fonts/build-subset.py --check",
-    "docs:review:electricity": "node tools/docs/capture-electricity-review.mjs",
-    "video:render": "node tools/video/render-video.mjs",
-    "video:magnetic-field": "node tools/video/capture-magnetic-field-mp4.mjs"
+    "video:render": "node tools/video/render-video.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

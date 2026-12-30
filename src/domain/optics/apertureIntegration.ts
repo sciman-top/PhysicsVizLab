@@ -9,6 +9,7 @@
 import {
   CANDLE_FLAME_MAX_RADIUS_CM,
   DEFAULT_LENS_RADIUS_CM,
+  F_LED_CHIP_HALF_SIDE_CM,
   F_LED_CHIPS,
   HALF_CARD_HEIGHT_CM,
   ONE_OCCLUDER_SPEC,
@@ -43,6 +44,7 @@ export function generateFibonacciDiskSamples(count: number): readonly DiskSample
 }
 
 /** Module-level cached 1024-sample Fibonacci disk to avoid hot-path allocations. */
+const DEFAULT_144_DISK_SAMPLES: readonly DiskSample2D[] = generateFibonacciDiskSamples(144);
 const DEFAULT_1024_DISK_SAMPLES: readonly DiskSample2D[] = generateFibonacciDiskSamples(1024);
 
 /**
@@ -259,9 +261,10 @@ export function evaluateSourceRadiance(source: ApertureSource, yCm: number, zCm:
       const oy = source.offsetYCm ?? 0;
       for (let i = 0; i < F_LED_CHIPS.length; i++) {
         const c = F_LED_CHIPS[i]!;
-        const dy = yCm - (c.y + oy);
-        const dz = zCm - c.z;
-        if (dy * dy + dz * dz <= c.radiusCm * c.radiusCm) {
+        if (
+          Math.abs(yCm - (c.y + oy)) <= F_LED_CHIP_HALF_SIDE_CM &&
+          Math.abs(zCm - c.z) <= F_LED_CHIP_HALF_SIDE_CM
+        ) {
           return 1;
         }
       }
@@ -339,7 +342,10 @@ export function evaluateScreenIrradiance(params: ApertureIntegrationParams): Ape
   const R = params.lensRadiusCm;
   const lensOffsetY = params.lensOffsetYCm ?? 0;
   const occluder: ApertureOccluder = params.occluder ?? { kind: 'none' };
-  const samples = params.samples ?? generateFibonacciDiskSamples(params.sampleCount ?? 144);
+  const requestedCount = params.sampleCount ?? 144;
+  const samples =
+    params.samples ??
+    (requestedCount === 144 ? DEFAULT_144_DISK_SAMPLES : generateFibonacciDiskSamples(requestedCount));
   const n = samples.length;
 
   if (

@@ -356,7 +356,7 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
   z-index: 25;
 }
 
-/* Studio state snapshot drawer (docs/10 serializable state import/export). */
+/* Studio state snapshot drawer (docs/02 serializable state import/export). */
 .snapshot-panel {
   margin-bottom: 20px;
   padding: 16px 18px;
@@ -1467,4 +1467,8 @@ input[type="range"]::-moz-range-thumb {
   margin: 8px 0;
   color: #94a3b8;
   font-size: 0.9rem;
+}
+
+.lesson-shell nav button {
+  touch-action: manipulation;
 }
