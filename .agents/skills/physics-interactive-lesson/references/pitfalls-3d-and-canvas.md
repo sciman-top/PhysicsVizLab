@@ -30,5 +30,6 @@
    - 像素渲染高度由 `qualityGovernor` 封顶（`balanced` 1080p / `high` 1440p），静态教具优先开启按需阴影更新（`shadowAutoUpdate: false`），仅在部件移动或参数变化时置 `shadowMap.needsUpdate = true`；
    - 2D Canvas 高频静态底图优先离屏缓存，避免每帧重绘复杂网格与阴影。
 4. **Playwright 3D 截图防超时与真实 WebGL 像素不变量门禁**：
-   - 持续重绘的 WebGL 画布上调用 `locator('canvas').screenshot()` 易卡死在稳定性等待，优先用 `page.screenshot({ clip: box, animations: 'disabled' })` 并启用 `page.emulateMedia({ reducedMotion: 'reduce' })` 防止连续微动效占满软件渲染主线程；
-   - **严禁只靠 `console.error === []` + PNG 字节哈希不等充当 3D 光学/着色器回归测试**（着色器编译黑屏或成像上下倒置时该类测试仍绿灯）：E2E 必须同时拦截 `console.warn` 中的 `THREE.WebGLProgram|Shader Error|GL_INVALID|INVALID_OPERATION|CONTEXT_LOST`（排除截图导致的无害 `ReadPixels` 性能提示），并借助 `SceneDirector.setCameraPose` 确定性机位 + `createImageBitmap` 解码采样 ROI 的颜色/亮度/上下质心不变量。
+   - 持续重绘的 WebGL 画布上调用 `locator('canvas').screenshot()` 易卡死在稳定性等待，优先用 `page.screenshot({ clip: box, animations: 'disabled' })` 并启用 `page.emulateMedia({ reducedMotion: 'reduce' })` 防止连续微动效占满软件渲染主线程；**做帧变化哈希断言时必须裁剪至避开画布上悬浮 DOM 控件的中央纯 3D ROI**，防止按钮文字切换造成 WebGL 卡死仍绿灯的假阳性；
+   - **严禁只靠 `console.error === []` + PNG 字节哈希不等充当 3D 光学/着色器回归测试**（着色器编译黑屏或成像上下倒置时该类测试仍绿灯）：E2E 必须同时拦截 `console.warn` 中的 `THREE.WebGLProgram|Shader Error|GL_INVALID|INVALID_OPERATION|CONTEXT_LOST`（排除截图导致的无害 `ReadPixels` 性能提示），并借助 `SceneDirector.setCameraPose` 确定性机位 + `createImageBitmap` 解码采样 ROI 的颜色/亮度/上下质心不变量；
+   - **GLSL 静态契约防拆分盲区**：将着色器正文拆到纯常量模块后，静态守卫不得仅凭 `new ShaderMaterial(` 过滤文件，须覆盖纯着色器子目录与 `.tsx`，并采用括号平衡提取配置对象而非固定字符窗。

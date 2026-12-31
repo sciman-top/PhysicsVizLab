@@ -12,6 +12,8 @@
 3. **严禁在 `setState(updater)` 内写副作用**：React StrictMode 会双重调用状态更新函数，任何 DOM 操作、导演通知、音频或 ref 累加严禁放进 `setState(prev => ...)` 回调内。
 4. **固定分区零位移**：顶部公共模式标签与常驻入口固定左右分区，切换任意模式公共标签 `0 px` 位移；所有按钮 `min-height >= 38–42px` + `touch-action: manipulation`，滑条 `pan-x`，画布 `none`。
 5. **3D 教室标签后排字号须进单测护栏**：仅靠口头约定照顾后排字号极易在迭代中回退；新增 3D 精灵标注须收敛到统一最小字号与世界高度常量（如 `OPTICS_LABEL_MIN_FONT_PX = 54`、`OPTICS_LABEL_MIN_SCALE_H = 1.85`），并在对应单测中做源码/常量级断言守门。
+6. **复杂状态机采用 Post-Reducer 幂等不变量收敛门**：多模式 `useReducer` 严禁在每个 `case` 零散复制 `sync*` 同步联动状态；应在 reducer 出口串联单道纯函数幂等不变量门（如 `normalizeModeAState`），配确定性随机动作 Fuzz（千步级）封杀组合边界漏同步。
+7. **多子模式共享单一 WebGL `<Canvas>` 实例**：按模式拆壳时，若多个子模式底层共用同一 3D 引擎，切子模式必须保持单一 `<Canvas>` 挂载、仅切换叠加层，避免 React 卸载重建 `WebGLRenderer` 导致核显闪烁与就绪态错乱。
 
 ## 三、离线单文件打包与署名防坑
 1. **`String.prototype.replace` 防 `$&` 误插**：在 `tools/media/build-offline-html.mjs` 等构建脚本中向 HTML 模板注入 JS/CSS/Base64 载荷时，第二参数**必须使用函数回调 `() => payload`**，严禁直接传字符串（压缩 JS 中的 `$&` / `$'` 会触发正则替换破坏脚本）。
