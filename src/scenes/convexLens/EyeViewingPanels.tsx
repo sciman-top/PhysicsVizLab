@@ -1,6 +1,7 @@
 import {
   computeEyeViewingPerceptionMetrics,
   EYE_VIEWING_LENS_PRESETS,
+  EYE_VIEWING_MAIN_LENS_RADIUS_CM,
   type EyeViewingLensPreset,
   type EyeViewingLensResult,
 } from '../../domain/optics/humanEyeEngine';
@@ -58,6 +59,7 @@ export function EyeViewingPerceptionCard({
       glassesEnabled,
       glassesFocalCm,
       glassesXCm,
+      mainLensRadiusCm: EYE_VIEWING_MAIN_LENS_RADIUS_CM,
     });
   // Base scale 0.48 represents 1.00x (25 cm reference) inside the 134×134 box; allow up to 8x expansion
   // inside the circular lens aperture clip so approaching S' visibly overflows the lens rim (Wang Yaoqiang Figs. 6–9).

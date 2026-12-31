@@ -20,9 +20,9 @@ import {
   CircleGeometry,
   Color,
   DoubleSide,
+  GLSL3,
   HalfFloatType,
   LinearFilter,
-  Matrix4,
   Mesh,
   Object3D,
   PerspectiveCamera,
@@ -234,12 +234,13 @@ export function createThinLensRefractionPass(
   // refraction sub-passes, avoiding redundant NUM_CLIPPING_PLANES=1 vs 2 GLSL shader compilations.
   const clipAlwaysPassPlane = new Plane(new Vector3(1, 0, 0), 1e6);
   const twoClipPlanes: [Plane, Plane] = [clipFarSidePlane, clipAlwaysPassPlane];
-  const dummyMat4 = new Matrix4();
-  void dummyMat4;
+  const tmpPlaneNormal = new Vector3();
+  const hiddenEntries: { obj: Object3D; prevVis: boolean }[] = [];
 
   // Refracting lens aperture disk mesh rendered in its own mini-scene
   const apertureGeo = new CircleGeometry(1.0, 64);
   const lensMat = new ShaderMaterial({
+    glslVersion: GLSL3,
     side: DoubleSide,
     transparent: false,
     depthTest: true,
@@ -258,9 +259,9 @@ export function createThinLensRefractionPass(
       uGlassRimStrength: { value: 0.42 },
     },
     vertexShader: /* glsl */ `
-      varying vec2 vDisk;
-      varying vec3 vNormalView;
-      varying vec3 vViewPos;
+      out vec2 vDisk;
+      out vec3 vNormalView;
+      out vec3 vViewPos;
       void main() {
         // CircleGeometry lies in XY with radius 1.0; rotated +90 deg around Y maps +X_local -> -Z_world, +Y_local -> +Y_world
         vDisk = position.xy;
@@ -271,6 +272,8 @@ export function createThinLensRefractionPass(
       }
     `,
     fragmentShader: /* glsl */ `
+      precision highp float;
+
       uniform sampler2D uNearTex;
       uniform sampler2D uFarTex;
       uniform sampler2D uBackdropTex;
@@ -282,9 +285,10 @@ export function createThinLensRefractionPass(
       uniform vec4 uViewport;
       uniform float uGlassRimStrength;
 
-      varying vec2 vDisk;
-      varying vec3 vNormalView;
-      varying vec3 vViewPos;
+      in vec2 vDisk;
+      in vec3 vNormalView;
+      in vec3 vViewPos;
+      out vec4 fragColor;
 
       // 12-tap Vogel disk offsets for smooth circular bokeh defocus (Wang Yaoqiang secondary imaging)
       const vec2 BOKEH_TAPS[12] = vec2[12](
@@ -303,11 +307,11 @@ export function createThinLensRefractionPass(
       );
 
       vec4 sampleRefracted(vec2 uvNear, vec2 uvFar) {
-        vec4 nearCol = texture2D(uNearTex, clamp(uvNear, vec2(0.002), vec2(0.998)));
+        vec4 nearCol = texture(uNearTex, clamp(uvNear, vec2(0.002), vec2(0.998)));
         if (uHasFarZone < 0.5) {
           return nearCol;
         }
-        vec4 farCol = texture2D(uFarTex, clamp(uvFar, vec2(0.002), vec2(0.998)));
+        vec4 farCol = texture(uFarTex, clamp(uvFar, vec2(0.002), vec2(0.998)));
         float outA = nearCol.a + farCol.a * (1.0 - nearCol.a);
         vec3 outRgb = nearCol.rgb + farCol.rgb * (1.0 - nearCol.a);
         return vec4(outRgb, outA);
@@ -356,7 +360,7 @@ export function createThinLensRefractionPass(
         vec3 bgCol = vec3(0.022, 0.032, 0.052);
         if (uHasBackdrop > 0.5) {
           vec2 screenUv = (gl_FragCoord.xy - uViewport.xy) / max(uViewport.zw, vec2(1.0));
-          bgCol = texture2D(uBackdropTex, clamp(screenUv, vec2(0.0), vec2(1.0))).rgb;
+          bgCol = texture(uBackdropTex, clamp(screenUv, vec2(0.0), vec2(1.0))).rgb;
         }
 
         // Composite premultiplied refracted luminous emitters over studio backdrop
@@ -374,8 +378,7 @@ export function createThinLensRefractionPass(
 
         col += glassTint * ((rim * 0.12 + fresnel * 0.10 + sheenBand) * uGlassRimStrength * (1.0 - alpha * 0.65));
 
-        gl_FragColor = vec4(col, 1.0);
-        #include <colorspace_fragment>
+        fragColor = linearToOutputTexel(vec4(col, 1.0));
       }
     `,
   });
@@ -449,7 +452,7 @@ export function createThinLensRefractionPass(
     const prevClearAlpha = renderer.getClearAlpha();
 
     // Hide lens glass, refraction aperture itself, and non-physical teaching overlays during capture
-    const hiddenEntries: Array<{ obj: Object3D; prevVis: boolean }> = [];
+    hiddenEntries.length = 0;
     const hideOnce = (obj: Object3D | null | undefined) => {
       if (!obj) return;
       hiddenEntries.push({ obj, prevVis: obj.visible });
@@ -467,7 +470,7 @@ export function createThinLensRefractionPass(
       renderer.localClippingEnabled = true;
 
       // Plane keeping only geometry strictly on the far side of the lens: s * x <= s * lensX - CLIP_EPS
-      clipFarSidePlane.set(new Vector3(-s, 0, 0), s * lensXCm - CLIP_EPS_CM);
+      clipFarSidePlane.set(tmpPlaneNormal.set(-s, 0, 0), s * lensXCm - CLIP_EPS_CM);
 
       if (sol.mode === 'inside-focal' && sol.nearFrustum) {
         tmpForward.set(-s, 0, 0);
@@ -494,7 +497,7 @@ export function createThinLensRefractionPass(
 
         // Pass A: Near zone (between xCross and lens) — upright, reverse-Z depth so closer to lens wins.
         // Zero gap at xCross (separate render targets cannot Z-fight) eliminates any blind-plane slice hole.
-        clipNearZoneCrossPlane.set(new Vector3(s, 0, 0), -s * xCross);
+        clipNearZoneCrossPlane.set(tmpPlaneNormal.set(s, 0, 0), -s * xCross);
         tmpForward.set(s, 0, 0);
         tmpUp.set(0, 1, 0);
         configureOffAxisPerspective(
@@ -516,7 +519,7 @@ export function createThinLensRefractionPass(
         renderer.render(scene, nearCam);
 
         // Pass B: Far zone (beyond xCross) — 180° inverted, normal depth ordering
-        clipFarZoneCrossPlane.set(new Vector3(-s, 0, 0), s * xCross);
+        clipFarZoneCrossPlane.set(tmpPlaneNormal.set(-s, 0, 0), s * xCross);
         tmpForward.set(-s, 0, 0);
         tmpUp.set(0, -1, 0);
         configureOffAxisPerspective(
@@ -542,6 +545,7 @@ export function createThinLensRefractionPass(
         const entry = hiddenEntries[i]!;
         entry.obj.visible = entry.prevVis;
       }
+      hiddenEntries.length = 0;
       scene.background = prevBg;
       renderer.clippingPlanes = prevClippingPlanes;
       renderer.localClippingEnabled = prevLocalClipping;

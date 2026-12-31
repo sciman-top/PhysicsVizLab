@@ -182,6 +182,7 @@ export function solveThinLensViewCamera(input: ThinLensViewCameraInput): ThinLen
       objectDistanceCm,
       eyeXCm: D,
       glassesFocalLengthCm: null,
+      mainLensRadiusCm: R,
     });
     viewingZone = eyeEval.zone;
     perceivedOrientation = eyeEval.perceivedOrientation;

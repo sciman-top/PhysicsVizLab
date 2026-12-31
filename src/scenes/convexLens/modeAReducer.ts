@@ -1,6 +1,9 @@
 import { analyticCoCDiameterCm } from '../../domain/optics/apertureIntegration';
 import { clampOccluderXCm } from '../../domain/optics/occlusionModel';
-import { resolveOpticalCapabilities } from '../../domain/optics/opticalCapabilities';
+import {
+  resolveOpticalCapabilities,
+  solveSilhouetteConjugate,
+} from '../../domain/optics/opticalCapabilities';
 import {
   BENCH_FOCAL_MAX_CM,
   BENCH_FOCAL_MIN_CM,
@@ -35,6 +38,7 @@ import {
   type ModeASourceKey,
   type ModeASourceSnapshot,
 } from './modeASnapshots';
+import { normalizeModeAState } from './normalizeModeAState';
 
 export type RayAnimState = 'idle' | 'playing' | 'done' | 'hidden-after-drag';
 
@@ -492,12 +496,18 @@ function syncAutoFocus(
   nextU: number,
   nextF: number,
   nextLensX = s.lensXCm,
-  overrides?: { collimatedParallel?: boolean; occluderMode?: GpuOccluderMode },
+  overrides?: { collimatedParallel?: boolean; occluderMode?: GpuOccluderMode; sourceKind?: SourceKind },
 ): ModeAState {
   if (!s.autoFocusScreen) return s;
   const effCollimated = overrides?.collimatedParallel ?? s.collimatedParallel;
   const effOccMode = overrides?.occluderMode ?? s.occluderMode;
-  if (effCollimated || s.screenRemoved || s.reversibilitySplitView || effOccMode === 2) {
+  const effSourceKind = overrides?.sourceKind ?? s.sourceKind;
+  if (
+    effCollimated ||
+    s.screenRemoved ||
+    s.reversibilitySplitView ||
+    (effOccMode === 2 && effSourceKind === 'uniform-disk')
+  ) {
     return disableAutoFocusState(s);
   }
   const nextSol = solveThinLensParaxial(nextF, nextU, s.lensOffsetYCm);
@@ -572,6 +582,10 @@ function exitSplitState(s: ModeAState, restoreSnapshot = true): ModeAState {
 }
 
 export function modeAReducer(state: ModeAState, action: ModeAAction): ModeAState {
+  return normalizeModeAState(modeAReducerCore(state, action), selectModeADerived);
+}
+
+function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
   switch (action.type) {
     case 'SET_FOCAL_LENGTH': {
       const nextF = Number(Math.max(BENCH_FOCAL_MIN_CM, Math.min(BENCH_FOCAL_MAX_CM, action.focalLengthCm)).toFixed(1));
@@ -775,6 +789,7 @@ export function modeAReducer(state: ModeAState, action: ModeAAction): ModeAState
           ...state,
           sourceKind: nextKey,
           collimatedParallel: false,
+          showLightCone: nextKey === 'uniform-disk' ? state.showLightCone : false,
           sourceOffsetYCm: 0,
           occluderXCm: clampedOccX,
           candleProbeEnabled: false,
@@ -987,12 +1002,13 @@ export function modeAReducer(state: ModeAState, action: ModeAAction): ModeAState
       };
 
     case 'SNAP_SCREEN_TO_REAL_IMAGE': {
+      const baseState = disableAutoFocusState(state);
       const maxLensWithScreen = BENCH_SAFE_MAX_X_CM - MIN_SCREEN_DISTANCE_CM;
       const safeLensX =
-        state.screenRemoved && state.lensXCm > maxLensWithScreen
+        baseState.screenRemoved && baseState.lensXCm > maxLensWithScreen
           ? Number(maxLensWithScreen.toFixed(1))
-          : state.lensXCm;
-      let nextState: ModeAState = { ...state, lensXCm: safeLensX, screenRemoved: false };
+          : baseState.lensXCm;
+      let nextState: ModeAState = { ...baseState, lensXCm: safeLensX, screenRemoved: false };
       let effectiveU = Math.max(
         MIN_OBJECT_DISTANCE_CM,
         Math.min(safeLensX - BENCH_SAFE_MIN_X_CM, state.objectDistanceCm),
@@ -1077,20 +1093,20 @@ export function modeAReducer(state: ModeAState, action: ModeAAction): ModeAState
         });
       }
       const derived = selectModeADerived(nextState);
-      if (
-        nextState.sourceKind !== 'point-bulb' &&
-        nextState.occluderMode !== 0 &&
-        !(nextState.occluderMode === 1 && Math.abs(nextState.occluderXCm) <= 0.05) &&
-        derived.effectiveOccXCm < -nextState.focalLengthCm - 0.1
-      ) {
-        const uOcc = Math.abs(derived.effectiveOccXCm);
-        const vOcc = (uOcc * nextState.focalLengthCm) / (uOcc - nextState.focalLengthCm);
-        const mOcc = -vOcc / uOcc;
-        const relOccY =
-          nextState.occluderMode === 1
-            ? nextState.occluderOffsetYCm + nextState.occluderCardSizeCm * 0.5
-            : nextState.occluderOffsetYCm - nextState.lensOffsetYCm;
-        const shadowCenterY = nextState.lensOffsetYCm + mOcc * relOccY;
+      const conj = solveSilhouetteConjugate({
+        sourceKind: nextState.sourceKind,
+        collimatedParallel: nextState.collimatedParallel,
+        focalLengthCm: nextState.focalLengthCm,
+        objectDistanceCm: nextState.objectDistanceCm,
+        lensXCm: nextState.lensXCm,
+        lensOffsetYCm: nextState.lensOffsetYCm,
+        occluderMode: nextState.occluderMode,
+        occluderXCm: derived.effectiveOccXCm,
+        occluderOffsetYCm: nextState.occluderOffsetYCm,
+        occluderCardSizeCm: nextState.occluderCardSizeCm,
+      });
+      if (conj !== null && conj.kind === 'real') {
+        const vOcc = conj.vOccCm;
         const shadowKey = `mode-a|${nextState.focalLengthCm}|${nextState.objectDistanceCm}|${nextState.lensXCm}|false|${nextState.collimatedParallel}`;
         let shadowNotice: { key: string; text: string } | null = null;
         if (vOcc < MIN_SCREEN_DISTANCE_CM - 1e-4) {
@@ -1101,7 +1117,7 @@ export function modeAReducer(state: ModeAState, action: ModeAAction): ModeAState
         return disableAutoFocusState({
           ...nextState,
           screenDistanceCm: Number(Math.max(MIN_SCREEN_DISTANCE_CM, Math.min(maxAllowedDist, vOcc)).toFixed(2)),
-          screenOffsetYCm: Number(Math.max(-0.7, Math.min(3.5, shadowCenterY)).toFixed(2)),
+          screenOffsetYCm: conj.screenCenterYCm,
           focusLimitNoticeState: shadowNotice,
         });
       }
@@ -1315,12 +1331,14 @@ export function modeAReducer(state: ModeAState, action: ModeAAction): ModeAState
         !willStaySplit &&
         (typeof patch.focalLengthCm === 'number' || typeof patch.objectDistanceCm === 'number')
       ) {
-        if (nextCollimated || nextOccMode === 2) {
+        const nextSourceKind = typeof patch.sourceKind === 'string' ? patch.sourceKind : nextState.sourceKind;
+        if (nextCollimated || (nextOccMode === 2 && nextSourceKind === 'uniform-disk')) {
           nextState = disableAutoFocusState(nextState);
         } else {
           nextState = syncAutoFocus(nextState, nextU, nextF, nextState.lensXCm, {
             collimatedParallel: nextCollimated,
             occluderMode: nextOccMode,
+            sourceKind: nextSourceKind,
           });
         }
       }
@@ -1332,7 +1350,9 @@ export function modeAReducer(state: ModeAState, action: ModeAAction): ModeAState
         nextState = { ...nextState, screenMaterial: patch.screenMaterial, screenRemoved: false };
       }
       if (typeof patch.occluderMode === 'number') {
-        if (patch.occluderMode === 2) nextState = disableAutoFocusState(nextState);
+        if (patch.occluderMode === 2 && nextState.sourceKind === 'uniform-disk') {
+          nextState = disableAutoFocusState(nextState);
+        }
         nextState = {
           ...nextState,
           occluderMode: patch.occluderMode,

@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { EYE_F_MAX_CM, EYE_F_MIN_CM, EYE_GLASSES_TO_H_CM } from '../domain/optics/humanEyeEngine';
 import {
-  BENCH_FOCAL_MAX_CM,
-  BENCH_FOCAL_MIN_CM,
-  BENCH_SAFE_MAX_X_CM,
-  BENCH_SAFE_MIN_X_CM,
-  CANDLE_FLAME_HEIGHT_CM,
   MAX_FOCAL_LENGTH_CM,
   MAX_OBJECT_DISTANCE_CM,
   MAX_SCREEN_DISTANCE_CM,
@@ -16,13 +12,10 @@ import {
   type ScreenMaterialKind,
   type SourceKind,
 } from '../domain/optics/presets';
-import { clampOccluderXCm } from '../domain/optics/occlusionModel';
 import { getModeBMinObjectDistanceCm } from '../domain/optics/thinLens3d';
-import { EYE_F_MAX_CM, EYE_F_MIN_CM, EYE_GLASSES_TO_H_CM } from '../domain/optics/humanEyeEngine';
-import { ConvexLensCanvas, type ConvexLensCameraPreset } from '../render/ConvexLensCanvas';
-import { ModeBCanvas, type ModeBCameraPreset } from '../render/optics/ModeBCanvas';
-import { ModeCCanvas, type ModeCCameraPreset } from '../render/optics/ModeCCanvas';
-import { ModeB2DRayLocusCanvas } from '../render/optics/ModeB2DRayLocusCanvas';
+import type { ConvexLensCameraPreset } from '../render/ConvexLensCanvas';
+import type { ModeBCameraPreset } from '../render/optics/ModeBCanvas';
+import type { ModeCCameraPreset } from '../render/optics/ModeCCanvas';
 import type { BenchRulerMode } from '../render/optics/opticalBenchBuilder';
 import type { GpuOccluderMode } from '../render/optics/screenApertureShader';
 import { useWatermark } from '../render/Watermark';
@@ -40,29 +33,18 @@ import {
   EYE_VIEW_DEFAULT_F_CM,
   EYE_VIEW_DEFAULT_GLASSES_F_CM,
   EYE_VIEW_DEFAULT_U_CM,
+  EYE_VIEW_MAX_U_CM,
+  EYE_VIEW_MIN_U_CM,
 } from './convexLens/constants';
 import {
   CONVEX_LENS_NOTES_TITLES,
   ConvexLensNotesContent,
   type ConvexLensLabTabId,
 } from './convexLens/ConvexLensNotesContent';
-import {
-  EyeViewingControlBarSlice,
-  EyeViewingPerceptionCard,
-  EyeViewingTopToolbar,
-} from './convexLens/EyeViewingPanels';
+import { EyeViewingControlBarSlice, EyeViewingTopToolbar } from './convexLens/EyeViewingPanels';
 import { ModeABottomControls } from './convexLens/ModeABottomControls';
-import {
-  ModeACandleProbePill,
-  ModeAOccluderPill,
-  ModeATopLowFreqGroup,
-  type ModeAMenuId,
-} from './convexLens/ModeAPanel';
-import {
-  createInitialModeAState,
-  modeAReducer,
-  selectModeADerived,
-} from './convexLens/modeAReducer';
+import { ModeATopLowFreqGroup, type ModeAMenuId } from './convexLens/ModeAPanel';
+import { modeAReducer, selectModeADerived } from './convexLens/modeAReducer';
 import {
   RAY_LEVELS,
   SCREEN_MATERIALS,
@@ -70,20 +52,15 @@ import {
   parseInitialModeConfig,
   resolveInitialFocalLengthCm,
 } from './convexLens/modeASnapshots';
-import {
-  ModeBStageOverlays,
-  SingleEyeStatusBadge,
-} from './convexLens/ModeBCDStageOverlays';
-import {
-  ModeBControlBarGroups,
-  ModeBTopToolbar,
-  type ModeBDropupId,
-} from './convexLens/ModeBPanel';
-import { RegimeStatusBadge } from './convexLens/RegimeStatusBadge';
-import {
-  SingleEyeControlBarSlice,
-  SingleEyeTopToolbar,
-} from './convexLens/SingleEyePanels';
+import { ModeBControlBarGroups, ModeBTopToolbar, type ModeBDropupId } from './convexLens/ModeBPanel';
+import { ModeCSharedCanvas } from './convexLens/ModeCSharedCanvas';
+import { buildInitialModeAStateFromUrl } from './convexLens/modes/bench/initModeAFromUrl';
+import { ModeAStageView } from './convexLens/modes/bench/ModeAStageView';
+import { EyeViewingStageView } from './convexLens/modes/eyeViewing/EyeViewingStageView';
+import { SingleEyeStageView } from './convexLens/modes/singleEye/SingleEyeStageView';
+import { ModeBStageView } from './convexLens/modes/solid3d/ModeBStageView';
+import { SingleEyeControlBarSlice, SingleEyeTopToolbar } from './convexLens/SingleEyePanels';
+import { StageQuickActionsBar } from './convexLens/StageQuickActionsBar';
 import { useModeBState } from './convexLens/useModeBState';
 import { useModeCState } from './convexLens/useModeCState';
 import { presetBoolean, presetEnum, presetNumber, validatePreset } from './presetValidation';
@@ -98,6 +75,8 @@ type BottomMenuId =
 type RenderStatus = { ready: boolean; error?: string };
 type LessonCameraPreset = ConvexLensCameraPreset | ModeBCameraPreset | ModeCCameraPreset;
 
+const OVERLAY_RIGHT_OFFSET_PX = 22;
+
 export function ConvexLensLesson() {
   const rawUrlParams = useMemo(() => readMergedUrlParams(), []);
   const initialUrl = useMemo(() => parseConvexLensUrlParams(rawUrlParams), [rawUrlParams]);
@@ -111,7 +90,7 @@ export function ConvexLensLesson() {
     [initialModeConfig, initialUrl.focalLengthCm, rawUrlParams],
   );
 
-  // Shell-level state (decoupled from per-mode physics/interaction state machines)
+  // Shell-level state (thin container over 4 isolated mode modules)
   const [labMode, setLabMode] = useState<'mode-a' | 'mode-b' | 'mode-c'>(initialModeConfig.mode);
   const [benchRulerMode, setBenchRulerMode] = useState<BenchRulerMode>('centered');
   const [uDraft, setUDraft] = useState<string | null>(null);
@@ -134,67 +113,12 @@ export function ConvexLensLesson() {
 
   const { qualityMode, setActiveTier, cycleQualityMode, qualityLabel } = useQualityMode('auto');
 
-  // 1. Mode A: Pure reducer state machine (single source of truth for all Mode A invariants)
-  const [modeA, dispatchModeA] = useReducer(modeAReducer, undefined, () => {
-    const rawU = rawUrlParams.get('u')?.trim() ?? '';
-    const hasExplicitU = rawU !== '' && Number.isFinite(Number(rawU)) && Number(rawU) > 0;
-    const rawV = rawUrlParams.get('v')?.trim() ?? '';
-    const hasExplicitV = rawV !== '' && Number.isFinite(Number(rawV)) && Number(rawV) > 0;
-    const initF = Math.max(BENCH_FOCAL_MIN_CM, Math.min(BENCH_FOCAL_MAX_CM, initialFocalLengthCm));
-    const useDefaultCandleU =
-      !hasExplicitU && initialModeConfig.mode === 'mode-a' && initialUrl.sourceKind === 'candle';
-    const initU = useDefaultCandleU ? 30 : initialUrl.objectDistanceCm;
-    const initScreenDist =
-      useDefaultCandleU && !hasExplicitV && initU > initF + 0.1
-        ? Number(
-            Math.max(
-              MIN_SCREEN_DISTANCE_CM,
-              Math.min(MAX_SCREEN_DISTANCE_CM, (initU * initF) / (initU - initF)),
-            ).toFixed(2),
-          )
-        : initialUrl.screenDistanceCm;
-    let initLensX = 0;
-    const effectiveScreenSpan = initialModeConfig.screenRemoved ? MIN_SCREEN_DISTANCE_CM : initScreenDist;
-    if (initU > BENCH_SAFE_MAX_X_CM && effectiveScreenSpan <= BENCH_SAFE_MAX_X_CM) {
-      initLensX = Number(
-        Math.max(0, Math.min(BENCH_SAFE_MAX_X_CM - effectiveScreenSpan, initU - BENCH_SAFE_MAX_X_CM)).toFixed(2),
-      );
-    } else if (effectiveScreenSpan > BENCH_SAFE_MAX_X_CM && initU <= BENCH_SAFE_MAX_X_CM) {
-      initLensX = Number(
-        (-Math.max(0, Math.min(BENCH_SAFE_MAX_X_CM - initU, effectiveScreenSpan - BENCH_SAFE_MAX_X_CM))).toFixed(2),
-      );
-    }
-    const safeInitU = Number(
-      Math.max(MIN_OBJECT_DISTANCE_CM, Math.min(initLensX - BENCH_SAFE_MIN_X_CM, initU)).toFixed(2),
-    );
-    const safeInitScreenDist = Number(
-      Math.max(MIN_SCREEN_DISTANCE_CM, Math.min(BENCH_SAFE_MAX_X_CM - initLensX, initScreenDist)).toFixed(2),
-    );
-    const rawProbe = rawUrlParams.get('probeFrac');
-    const parsedProbe = rawProbe !== null && rawProbe.trim() !== '' ? Number(rawProbe) : NaN;
-    return createInitialModeAState({
-      focalLengthCm: initF,
-      lensXCm: initLensX,
-      objectDistanceCm: safeInitU,
-      screenDistanceCm: safeInitScreenDist,
-      rayDisplayLevel:
-        initialUrl.rayDisplayLevel === 3
-          ? 0
-          : initialUrl.rayDisplayLevel === 4
-            ? 1
-            : initialUrl.rayDisplayLevel,
-      showLightCone: initialUrl.rayDisplayLevel === 3 || initialUrl.rayDisplayLevel === 4,
-      sourceKind: initialUrl.sourceKind,
-      screenMaterial: initialUrl.screenMaterial,
-      screenRemoved: initialModeConfig.screenRemoved,
-      candleProbeEnabled:
-        rawUrlParams.get('candleProbe') === '1' || rawUrlParams.get('candleProbe') === 'true',
-      candleProbeFrac: Number.isFinite(parsedProbe) ? Math.max(0, Math.min(1, parsedProbe)) : 1,
-    });
-  });
+  // Isolated mode state hooks
+  const [modeA, dispatchModeA] = useReducer(modeAReducer, undefined, () =>
+    buildInitialModeAStateFromUrl(rawUrlParams, initialModeConfig, initialUrl, initialFocalLengthCm),
+  );
   const derivedA = useMemo(() => selectModeADerived(modeA), [modeA]);
 
-  // 2. Mode B: Isolated 2D locus + 3D geometric object imaging state
   const modeB = useModeBState({
     initialView: initialModeConfig.view,
     initialObject: initialModeConfig.obj,
@@ -204,10 +128,8 @@ export function ConvexLensLesson() {
       initialModeConfig.mode === 'mode-b' && initialModeConfig.view === '3d' && initialFocalLengthCm <= 2.2,
   });
 
-  // 3. Mode C: Isolated human eye + eye-viewing-lens state
   const modeC = useModeCState(initialModeConfig.eyeSub);
 
-  // Unified dropdown/dropup menu dismiss on Escape or outside click
   const toggleBottomMenu = (id: Exclude<BottomMenuId, null>) =>
     setBottomMenu((cur) => (cur === id ? null : id));
 
@@ -216,14 +138,13 @@ export function ConvexLensLesson() {
     const onDocPointerDown = (ev: PointerEvent) => {
       const target = ev.target as Element | null;
       if (target?.closest?.(`[data-menu-id="${bottomMenu}"]`)) return;
-      const activeMenuRoot = document.querySelector(`[data-menu-id="${bottomMenu}"]`);
-      if (activeMenuRoot) {
+      if (document.querySelector(`[data-menu-id="${bottomMenu}"]`)) {
         setBottomMenu(null);
         return;
       }
-      const inTop = Boolean(topBarRef.current?.contains(target));
-      const inBottom = Boolean(bottomBarRef.current?.contains(target));
-      if (!inTop && !inBottom) setBottomMenu(null);
+      if (!topBarRef.current?.contains(target) && !bottomBarRef.current?.contains(target)) {
+        setBottomMenu(null);
+      }
     };
     const onDocKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') setBottomMenu(null);
@@ -236,14 +157,8 @@ export function ConvexLensLesson() {
     };
   }, [bottomMenu]);
 
-  const overlayRightOffsetPx = 22;
-
-  const getDefaultCameraPreset = (): LessonCameraPreset => {
-    if (labMode === 'mode-c') {
-      return modeC.eyeSubMode === 'view-lens' ? 'eye-view-lens' : 'eye-lab';
-    }
-    return 'side-2d';
-  };
+  const getDefaultCameraPreset = (): LessonCameraPreset =>
+    labMode === 'mode-c' ? (modeC.eyeSubMode === 'view-lens' ? 'eye-view-lens' : 'eye-lab') : 'side-2d';
 
   const issueCamera = (preset: LessonCameraPreset) => {
     camSeqRef.current += 1;
@@ -282,7 +197,6 @@ export function ConvexLensLesson() {
   const resetAll = () => {
     setBottomMenu(null);
     setUDraft(null);
-
     if (labMode === 'mode-c') {
       if (modeC.eyeSubMode === 'view-lens') {
         modeC.setEyeViewSourceKind('f-led');
@@ -300,14 +214,14 @@ export function ConvexLensLesson() {
       issueCamera(getDefaultCameraPreset());
       return;
     }
-
     if (labMode === 'mode-b') {
       modeB.resetModeB();
       issueCamera('side-2d');
       return;
     }
-
     dispatchModeA({ type: 'RESET_ALL' });
+    setBenchRulerMode('centered');
+    setOccluderPanelCollapsed(false);
     issueCamera('side-2d');
   };
 
@@ -339,14 +253,34 @@ export function ConvexLensLesson() {
         : modeC.eyeResult.retinaDistCm
       : (activeParaxial.imageDistanceCm ?? Number.POSITIVE_INFINITY);
 
+  // Mode-accurate stage telemetry (avoid reporting stale Mode A metrics in Mode B / Mode C)
+  const activeSharpnessPct =
+    labMode === 'mode-a'
+      ? derivedA.sharpnessPct
+      : labMode === 'mode-b'
+        ? modeB.modeBRetinaMetrics.sharpnessPct
+        : modeC.eyeSubMode === 'view-lens'
+          ? modeC.eyeViewingResult.perceivedSharpnessPct
+          : Math.round((1 / (1 + (modeC.eyeResult.retinalBlurRadiusCm / 0.04) ** 2)) * 100);
+
+  const activeSourceKind =
+    labMode === 'mode-c'
+      ? modeC.eyeSubMode === 'view-lens'
+        ? modeC.eyeViewSourceKind
+        : modeC.eyePresetMode
+      : labMode === 'mode-a'
+        ? modeA.sourceKind
+        : modeB.modeBObject;
+
   useStageMetrics('convex-lens', {
+    labMode,
     focalLengthCm: activeFocalLengthCm,
     objectDistanceCm: activeObjectDistanceCm,
-    screenDistanceCm: derivedA.effectiveScreenDistanceCm,
+    screenDistanceCm: labMode === 'mode-a' ? derivedA.effectiveScreenDistanceCm : activeImageDistanceCm,
     imageDistanceCm: activeImageDistanceCm,
-    sharpnessPct: derivedA.sharpnessPct,
-    regime: activeParaxial.regime,
-    sourceKind: modeA.sourceKind,
+    sharpnessPct: activeSharpnessPct,
+    regime: labMode === 'mode-c' ? modeC.eyeSubMode : activeParaxial.regime,
+    sourceKind: activeSourceKind,
     screenMaterial: modeA.screenMaterial,
   });
 
@@ -355,8 +289,8 @@ export function ConvexLensLesson() {
       labMode,
       focalLengthCm: activeFocalLengthCm,
       objectDistanceCm: activeObjectDistanceCm,
-      screenDistanceCm: derivedA.effectiveScreenDistanceCm,
-      sourceKind: modeA.sourceKind,
+      screenDistanceCm: labMode === 'mode-a' ? derivedA.effectiveScreenDistanceCm : activeImageDistanceCm,
+      sourceKind: activeSourceKind,
       screenMaterial: modeA.screenMaterial,
       occluderMode: modeA.occluderMode,
       occluderXCm: modeA.occluderXCm,
@@ -386,9 +320,7 @@ export function ConvexLensLesson() {
         if (typeof patch.focalLengthCm === 'number') modeB.setFocalLengthCm(patch.focalLengthCm);
         if (typeof patch.objectDistanceCm === 'number') {
           const minU = getModeBMinObjectDistanceCm(modeB.modeBObject, nextF);
-          modeB.setObjectDistanceCm(
-            Math.max(minU, Math.min(MAX_OBJECT_DISTANCE_CM, patch.objectDistanceCm)),
-          );
+          modeB.setObjectDistanceCm(Math.max(minU, Math.min(MAX_OBJECT_DISTANCE_CM, patch.objectDistanceCm)));
         }
         return;
       }
@@ -398,7 +330,7 @@ export function ConvexLensLesson() {
             modeC.setEyeViewLensF(Math.max(5, Math.min(18, patch.focalLengthCm)));
           }
           if (typeof patch.objectDistanceCm === 'number') {
-            modeC.setEyeViewObjU(Math.max(4, Math.min(45, patch.objectDistanceCm)));
+            modeC.setEyeViewObjU(Math.max(EYE_VIEW_MIN_U_CM, Math.min(EYE_VIEW_MAX_U_CM, patch.objectDistanceCm)));
           }
         } else {
           if (typeof patch.focalLengthCm === 'number') {
@@ -447,7 +379,7 @@ export function ConvexLensLesson() {
       }
       if (labMode === 'mode-c') {
         if (modeC.eyeSubMode === 'view-lens') {
-          const nextU = 6 + clamped * (40 - 6);
+          const nextU = EYE_VIEW_MIN_U_CM + clamped * (EYE_VIEW_MAX_U_CM - EYE_VIEW_MIN_U_CM);
           modeC.setEyeViewObjU(Number(nextU.toFixed(1)));
         } else {
           const nextU = 10 + clamped * (50 - 10);
@@ -463,15 +395,10 @@ export function ConvexLensLesson() {
       const nextU = minU + clamped * (MAX_OBJECT_DISTANCE_CM - minU);
       dispatchModeA({ type: 'SET_OBJECT_DISTANCE', objectDistanceCm: Number(nextU.toFixed(1)) });
     },
-    getReadyStatus: () => {
-      if (labMode === 'mode-b' && modeB.modeBViewMode === '2d') {
-        return { ready: true };
-      }
-      return {
-        ready: lowerRenderStatus.ready && !lowerRenderStatus.error,
-        error: lowerRenderStatus.error,
-      };
-    },
+    getReadyStatus: () =>
+      labMode === 'mode-b' && modeB.modeBViewMode === '2d'
+        ? { ready: true }
+        : { ready: lowerRenderStatus.ready && !lowerRenderStatus.error, error: lowerRenderStatus.error },
     setCameraPose: (pos, target, smooth = false) => {
       mainPoseApplierRef.current?.(pos, target, smooth);
     },
@@ -486,45 +413,43 @@ export function ConvexLensLesson() {
     setUDraft(null);
     const nextLabMode = next === 'mode-a' ? 'mode-a' : next === 'mode-b' ? 'mode-b' : 'mode-c';
     if (nextLabMode !== labMode) {
-      if (nextLabMode === 'mode-b' && modeB.modeBViewMode === '2d') {
-        setLowerRenderStatus({ ready: true });
-      } else {
-        setLowerRenderStatus({ ready: false });
-      }
+      setLowerRenderStatus(
+        nextLabMode === 'mode-b' && modeB.modeBViewMode === '2d' ? { ready: true } : { ready: false },
+      );
     }
     if (next === 'mode-a') {
       setLabMode('mode-a');
       issueCamera('side-2d');
-    } else {
-      if (modeA.reversibilitySplitView) {
-        dispatchModeA({ type: 'EXIT_REVERSIBILITY_SPLIT', restoreSnapshot: true });
-      }
-      if (next === 'mode-b') {
-        setLabMode('mode-b');
-        if (modeB.modeBViewMode === '3d' && modeB.focalLengthCm <= 2.2) {
-          issueCamera('mode-b-eye');
-        } else {
-          setCameraCommand(null);
-        }
-      } else if (next === 'eye-view') {
-        setLabMode('mode-c');
-        modeC.setEyeSubMode('view-lens');
-        issueCamera('eye-view-lens');
+      return;
+    }
+    if (modeA.reversibilitySplitView) {
+      dispatchModeA({ type: 'EXIT_REVERSIBILITY_SPLIT', restoreSnapshot: true });
+    }
+    if (next === 'mode-b') {
+      setLabMode('mode-b');
+      if (modeB.modeBViewMode === '3d' && modeB.focalLengthCm <= 2.2) {
+        issueCamera('mode-b-eye');
       } else {
-        setLabMode('mode-c');
-        modeC.setEyeSubMode('single-eye');
-        issueCamera('eye-lab');
+        setCameraCommand(null);
       }
+    } else if (next === 'eye-view') {
+      setLabMode('mode-c');
+      modeC.setEyeSubMode('view-lens');
+      issueCamera('eye-view-lens');
+    } else {
+      setLabMode('mode-c');
+      modeC.setEyeSubMode('single-eye');
+      issueCamera('eye-lab');
     }
   };
 
   const handleToggleReversibilitySplit = () => {
     setCameraCommand(null);
-    if (modeA.reversibilitySplitView) {
-      dispatchModeA({ type: 'EXIT_REVERSIBILITY_SPLIT', restoreSnapshot: true });
-    } else {
-      dispatchModeA({ type: 'ENTER_REVERSIBILITY_SPLIT' });
-    }
+    dispatchModeA(
+      modeA.reversibilitySplitView
+        ? { type: 'EXIT_REVERSIBILITY_SPLIT', restoreSnapshot: true }
+        : { type: 'ENTER_REVERSIBILITY_SPLIT' },
+    );
   };
 
   const handleSnapRealImageWithDraft = () => {
@@ -538,6 +463,29 @@ export function ConvexLensLesson() {
       setUDraft(null);
     }
     dispatchModeA({ type: 'SNAP_SCREEN_TO_REAL_IMAGE', overrideU });
+  };
+
+  const handleEyeViewGlassesEnabled = (enabled: boolean) => {
+    if (enabled && !modeC.eyeViewGlassesEnabled) {
+      const minEyeX = Math.max(3.1, modeC.minGlassesGapCm + 1.4);
+      const safeEyeX = Number(Math.max(minEyeX, Math.min(50, modeC.eyeViewEyeX)).toFixed(1));
+      if (safeEyeX !== modeC.eyeViewEyeX) modeC.setEyeViewEyeX(safeEyeX);
+      modeC.setEyeViewGlassesX(
+        Number(Math.max(modeC.minGlassesGapCm, Math.min(safeEyeX - 1.4, safeEyeX - EYE_GLASSES_TO_H_CM)).toFixed(2)),
+      );
+    }
+    modeC.setEyeViewGlassesEnabled(enabled);
+  };
+
+  const registerPoseApplier = (
+    fn: ((pos: [number, number, number], target: [number, number, number], smooth?: boolean) => void) | null,
+  ) => {
+    mainPoseApplierRef.current = fn;
+  };
+  const registerPoseGetter = (
+    fn: (() => { pos: [number, number, number]; target: [number, number, number] }) | null,
+  ) => {
+    mainPoseGetterRef.current = fn;
   };
 
   return (
@@ -663,44 +611,42 @@ export function ConvexLensLesson() {
           }}
         >
           {labMode === 'mode-a' && (
-            <>
-              <ModeATopLowFreqGroup
-                sourceKind={modeA.sourceKind}
-                collimatedParallel={modeA.collimatedParallel}
-                reversibilitySplitView={modeA.reversibilitySplitView}
-                canReversibilitySplit={derivedA.canReversibilitySplit}
-                activeOccPreset={modeA.activeOccPreset}
-                occluderMode={modeA.occluderMode}
-                occluderCardSizeCm={modeA.occluderCardSizeCm}
-                showSpatialSilhouette={modeA.showSpatialSilhouette}
-                canShowSpatialSilhouette={derivedA.canShowSpatialSilhouette}
-                spatialSilhouetteKind={derivedA.spatialSilhouetteKind}
-                canSnapShadow={derivedA.canSnapShadow}
-                canAutoFocusShadow={derivedA.canAutoFocusShadow}
-                activeAutoFocusShadow={derivedA.activeAutoFocusShadow}
-                openMenu={bottomMenu === 'occluder' || bottomMenu === 'special-source' ? bottomMenu : null}
-                onToggleMenu={toggleBottomMenu}
-                onCloseMenu={() => setBottomMenu(null)}
-                onSelectSource={(sk) => {
-                  setUDraft(null);
-                  dispatchModeA({ type: 'SWITCH_SOURCE', nextKey: sk });
-                }}
-                onSelectCollimatedParallel={() => {
-                  setUDraft(null);
-                  dispatchModeA({ type: 'SWITCH_SOURCE', nextKey: 'parallel' });
-                }}
-                onToggleReversibilitySplit={handleToggleReversibilitySplit}
-                onToggleOcclusionPreset={(presetId) => {
-                  if (modeA.reversibilitySplitView) setCameraCommand(null);
-                  setOccluderPanelCollapsed(false);
-                  dispatchModeA({ type: 'TOGGLE_OCCLUSION_PRESET', presetId });
-                }}
-                onChangeOccluderCardSize={(sizeCm) => dispatchModeA({ type: 'SET_OCCLUDER_CARD_SIZE', sizeCm })}
-                onToggleSpatialSilhouette={() => dispatchModeA({ type: 'TOGGLE_SPATIAL_SILHOUETTE' })}
-                onSnapShadow={() => dispatchModeA({ type: 'SNAP_SCREEN_TO_SHADOW' })}
-                onToggleAutoFocusShadow={() => dispatchModeA({ type: 'TOGGLE_AUTO_FOCUS_SHADOW' })}
-              />
-            </>
+            <ModeATopLowFreqGroup
+              sourceKind={modeA.sourceKind}
+              collimatedParallel={modeA.collimatedParallel}
+              reversibilitySplitView={modeA.reversibilitySplitView}
+              canReversibilitySplit={derivedA.canReversibilitySplit}
+              activeOccPreset={modeA.activeOccPreset}
+              occluderMode={modeA.occluderMode}
+              occluderCardSizeCm={modeA.occluderCardSizeCm}
+              showSpatialSilhouette={modeA.showSpatialSilhouette}
+              canShowSpatialSilhouette={derivedA.canShowSpatialSilhouette}
+              spatialSilhouetteKind={derivedA.spatialSilhouetteKind}
+              canSnapShadow={derivedA.canSnapShadow}
+              canAutoFocusShadow={derivedA.canAutoFocusShadow}
+              activeAutoFocusShadow={derivedA.activeAutoFocusShadow}
+              openMenu={bottomMenu === 'occluder' || bottomMenu === 'special-source' ? bottomMenu : null}
+              onToggleMenu={toggleBottomMenu}
+              onCloseMenu={() => setBottomMenu(null)}
+              onSelectSource={(sk) => {
+                setUDraft(null);
+                dispatchModeA({ type: 'SWITCH_SOURCE', nextKey: sk });
+              }}
+              onSelectCollimatedParallel={() => {
+                setUDraft(null);
+                dispatchModeA({ type: 'SWITCH_SOURCE', nextKey: 'parallel' });
+              }}
+              onToggleReversibilitySplit={handleToggleReversibilitySplit}
+              onToggleOcclusionPreset={(presetId) => {
+                if (modeA.reversibilitySplitView) setCameraCommand(null);
+                setOccluderPanelCollapsed(false);
+                dispatchModeA({ type: 'TOGGLE_OCCLUSION_PRESET', presetId });
+              }}
+              onChangeOccluderCardSize={(sizeCm) => dispatchModeA({ type: 'SET_OCCLUDER_CARD_SIZE', sizeCm })}
+              onToggleSpatialSilhouette={() => dispatchModeA({ type: 'TOGGLE_SPATIAL_SILHOUETTE' })}
+              onSnapShadow={() => dispatchModeA({ type: 'SNAP_SCREEN_TO_SHADOW' })}
+              onToggleAutoFocusShadow={() => dispatchModeA({ type: 'TOGGLE_AUTO_FOCUS_SHADOW' })}
+            />
           )}
 
           {labMode === 'mode-c' && modeC.eyeSubMode === 'single-eye' && (
@@ -726,19 +672,13 @@ export function ConvexLensLesson() {
               onChangeLensF={modeC.setEyeViewLensF}
               onChangeObjU={modeC.setEyeViewObjU}
               onChangeEyeX={modeC.updateEyeViewEyeX}
-              onChangeGlassesEnabled={(enabled) => {
-                if (enabled && !modeC.eyeViewGlassesEnabled) {
-                  const safeEyeX = Number(Math.max(3.1, Math.min(50, modeC.eyeViewEyeX)).toFixed(1));
-                  if (safeEyeX !== modeC.eyeViewEyeX) modeC.setEyeViewEyeX(safeEyeX);
-                  modeC.setEyeViewGlassesX(Number(Math.max(1.7, safeEyeX - EYE_GLASSES_TO_H_CM).toFixed(2)));
-                }
-                modeC.setEyeViewGlassesEnabled(enabled);
-              }}
+              onChangeGlassesEnabled={handleEyeViewGlassesEnabled}
               onChangeGlassesFocalCm={modeC.setEyeViewGlassesFocalCm}
               onApplyPreset={(preset) => {
                 const safeEyeX = Number(
                   Math.max(preset.glassesEnabled ? 3.1 : 3, Math.min(50, preset.eyeXCm)).toFixed(1),
                 );
+                modeC.setEyeViewLensX(0);
                 modeC.setEyeViewLensF(preset.lensFocalLengthCm);
                 modeC.setEyeViewObjU(preset.objectDistanceCm);
                 modeC.setEyeViewEyeX(safeEyeX);
@@ -820,240 +760,56 @@ export function ConvexLensLesson() {
       </nav>
 
       <StageFrame watermark={isStandalone || watermark.visible}>
-        <>
-          {labMode === 'mode-b' && modeB.modeBViewMode === '2d' && (
-            <div style={{ position: 'absolute', inset: 0, zIndex: 2 }}>
-              <ModeB2DRayLocusCanvas
-                shape={modeB.modeB2DShape}
-                focalLengthCm={modeB.focalLengthCm}
-                objectDistanceCm={modeB.objectDistanceCm}
-                minObjectDistanceCm={modeB.modeBMinU}
-                pointProgress={modeB.modeB2DPointT}
-                playing={modeB.modeB2DPlaying}
-                showFullLocus={modeB.modeB2DShowFullLocus}
-                resetViewNonce={modeB.modeB2DResetNonce}
-                onPointProgressChange={modeB.setModeB2DPointT}
-                onPlayingChange={modeB.setModeB2DPlaying}
-                onObjectDistanceChange={modeB.setObjectDistanceCm}
-              />
-            </div>
-          )}
-          {labMode === 'mode-b' && modeB.modeBViewMode !== '2d' && (
-            <div style={{ position: 'absolute', inset: 0 }}>
-              <ModeBCanvas
-                modeBObject={modeB.modeBObject}
-                modeBRetinaEnabled={modeB.modeBRetinaEnabled}
-                modeBRetinaDistCm={modeB.modeBRetinaDistCm}
-                modeBRetinaBlurFactor={modeB.modeBRetinaMetrics.blurFactor}
-                overlayRightOffsetPx={overlayRightOffsetPx}
-                focalLengthCm={modeB.focalLengthCm}
-                lensXCm={modeB.lensXCm}
-                lensOffsetYCm={modeB.lensOffsetYCm}
-                objectDistanceCm={modeB.objectDistanceCm}
-                rulerMode={benchRulerMode}
-                qualityMode={qualityMode}
-                cameraCommand={modeBCameraCommand}
-                onActiveTierChange={setActiveTier}
-                onDragObjectDistance={modeB.setObjectDistanceCm}
-                onDragLensPosition={modeB.handleDragLensPosition}
-                onRegisterPoseApplier={(fn) => {
-                  mainPoseApplierRef.current = fn;
-                }}
-                onRegisterPoseGetter={(fn) => {
-                  mainPoseGetterRef.current = fn;
-                }}
-                onRenderStatusChange={setLowerRenderStatus}
-              />
-            </div>
-          )}
-          {labMode === 'mode-c' && (
-            <div style={{ position: 'absolute', inset: 0 }}>
-              <ModeCCanvas
-                eyeSubMode={modeC.eyeSubMode}
-                eyeFocalLengthCm={modeC.eyeFocalLengthCm}
-                eyeAxialElongationCm={modeC.eyeAxialElongationCm}
-                eyeGlassesEnabled={modeC.eyeGlassesEnabled}
-                eyeGlassesFocalCm={modeC.eyeGlassesFocalCm}
-                eyeObjectAtInfinity={modeC.eyeObjectAtInfinity}
-                eyeObjectDistCm={modeC.eyeObjectDistCm}
-                eyeShowLabels={modeC.eyeShowLabels}
-                eyeViewSourceKind={modeC.eyeViewSourceKind}
-                eyeViewLensF={modeC.eyeViewLensF}
-                eyeViewLensX={modeC.eyeViewLensX}
-                eyeViewObjU={modeC.eyeViewObjU}
-                eyeViewEyeX={modeC.eyeViewEyeX}
-                eyeViewGlassesEnabled={modeC.eyeViewGlassesEnabled}
-                eyeViewGlassesFocalCm={modeC.eyeViewGlassesFocalCm}
-                eyeViewGlassesX={modeC.eyeViewGlassesX}
-                qualityMode={qualityMode}
-                cameraCommand={modeCCameraCommand}
-                onActiveTierChange={setActiveTier}
-                onDragEyeViewX={modeC.updateEyeViewEyeX}
-                onDragEyeViewLensX={modeC.updateEyeViewLensX}
-                onDragEyeViewObjU={modeC.setEyeViewObjU}
-                onDragEyeViewGlassesX={(nextGX) => {
-                  modeC.setEyeViewGlassesX(Number(Math.max(1.7, Math.min(modeC.eyeViewEyeX - 1.4, nextGX)).toFixed(1)));
-                }}
-                onRenderStatusChange={setLowerRenderStatus}
-              />
-            </div>
-          )}
-          {labMode === 'mode-a' && (
-            <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-              <ConvexLensCanvas
-                fLedAlign={modeA.fLedAlign}
-                focalLengthCm={modeA.focalLengthCm}
-                lensXCm={modeA.lensXCm}
-                objectDistanceCm={modeA.objectDistanceCm}
-                screenDistanceCm={
-                  modeA.reversibilitySplitView ? modeA.screenDistanceCm : derivedA.effectiveScreenDistanceCm
-                }
-                sourceKind={modeA.sourceKind}
-                sourceDiameterCm={modeA.sourceDiameterCm}
-                sourceOffsetYCm={modeA.sourceOffsetYCm}
-                collimatedParallel={modeA.collimatedParallel}
-                screenMaterial={modeA.screenMaterial}
-                rulerMode={benchRulerMode}
-                screenRemoved={modeA.screenRemoved}
-                showSpatialImage={derivedA.effectiveShowSpatialImage}
-                showSpatialSilhouette={modeA.showSpatialSilhouette}
-                occluderMode={modeA.occluderMode}
-                occluderXCm={derivedA.effectiveOccXCm}
-                occluderOffsetYCm={modeA.occluderOffsetYCm}
-                occluderCardSizeCm={modeA.occluderCardSizeCm}
-                showBlindZone={modeA.showBlindZone}
-                showUmbraZone={modeA.showUmbraZone}
-                showAxisAndFocal={modeA.showAxisAndFocal}
-                rayDisplayLevel={modeA.rayDisplayLevel}
-                showLightCone={modeA.showLightCone}
-                rayAnimNonce={modeA.rayAnimNonce}
-                rayAnimHidden={modeA.rayAnimState === 'hidden-after-drag'}
-                onRayAnimComplete={() => dispatchModeA({ type: 'COMPLETE_RAY_ANIM' })}
-                candleBaseYCm={modeA.candleBaseYCm}
-                waxHeightCm={modeA.waxHeightCm}
-                candleProbeEnabled={!modeA.reversibilitySplitView && modeA.candleProbeEnabled}
-                candleProbeFrac={modeA.candleProbeFrac}
-                candleProbeAutoScan={
-                  !modeA.reversibilitySplitView &&
-                  modeA.candleProbeEnabled &&
-                  modeA.candleProbeAutoScan
-                }
-                onDragCandleProbeFrac={(frac) =>
-                  dispatchModeA({ type: 'SET_CANDLE_PROBE_FRAC', frac, stopAutoScan: true })
-                }
-                onCandleProbeScanSync={(frac) =>
-                  dispatchModeA({ type: 'SET_CANDLE_PROBE_FRAC', frac })
-                }
-                lensOffsetYCm={modeA.lensOffsetYCm}
-                screenOffsetYCm={
-                  modeA.reversibilitySplitView ? modeA.screenOffsetYCm : derivedA.effectiveScreenOffsetYCm
-                }
-                reversibilityGhostXCm={modeA.reversibilityGhostXCm}
-                reverseRays={modeA.reversibilitySplitView ? modeA.lowerReverseRays : false}
-                isSplitPane={modeA.reversibilitySplitView}
-                minObjectDistanceCm={modeA.reversibilitySplitView ? derivedA.splitMinRealU : undefined}
-                splitConjugate={
-                  modeA.reversibilitySplitView
-                    ? {
-                        lensXCm: -modeA.lensXCm,
-                        objectDistanceCm: derivedA.swappedObjectDistCm,
-                        screenDistanceCm: derivedA.swappedScreenDistCm,
-                        occluderXCm: clampOccluderXCm({
-                          occluderMode: modeA.occluderMode,
-                          occluderXCm: modeA.occluderXCm,
-                          objectDistanceCm: derivedA.swappedObjectDistCm,
-                          screenDistanceCm: derivedA.swappedScreenDistCm,
-                          screenRemoved: modeA.screenRemoved,
-                          collimatedParallel: modeA.collimatedParallel,
-                          lensXCm: -modeA.lensXCm,
-                          mirrorOpticalX: true,
-                        }),
-                        onDragObjectDistance: (u) =>
-                          dispatchModeA({ type: 'SET_OBJECT_DISTANCE', objectDistanceCm: u, fromSplitUpper: true }),
-                        onDragLensPosition: (upperX, nextY) =>
-                          dispatchModeA({ type: 'DRAG_LENS_POSITION', nextLensX: -upperX, nextLensY: nextY }),
-                        onDragScreenDistance: (u) =>
-                          dispatchModeA({ type: 'SET_OBJECT_DISTANCE', objectDistanceCm: u }),
-                      }
-                    : null
-                }
-                qualityMode={qualityMode}
-                cameraCommand={modeACameraCommand}
-                onRegisterPoseApplier={(fn) => {
-                  mainPoseApplierRef.current = fn;
-                }}
-                onRegisterPoseGetter={(fn) => {
-                  mainPoseGetterRef.current = fn;
-                }}
-                onActiveTierChange={setActiveTier}
-                onDragObjectDistance={(u) => dispatchModeA({ type: 'SET_OBJECT_DISTANCE', objectDistanceCm: u })}
-                onDragSourceOffsetY={(offsetYCm) => dispatchModeA({ type: 'SET_SOURCE_OFFSET_Y', offsetYCm })}
-                onDragCandleBaseY={(baseYCm) => dispatchModeA({ type: 'SET_CANDLE_BASE_Y', baseYCm })}
-                onDragLensPosition={(nextLensX, nextLensY) =>
-                  dispatchModeA({ type: 'DRAG_LENS_POSITION', nextLensX, nextLensY })
-                }
-                onDragScreenDistance={(d) => dispatchModeA({ type: 'SET_SCREEN_DISTANCE', screenDistanceCm: d })}
-                onDragScreenOffsetY={(offsetYCm) => dispatchModeA({ type: 'SET_SCREEN_OFFSET_Y', offsetYCm })}
-                onDragOccluderX={(xCm) => dispatchModeA({ type: 'SET_OCCLUDER_X', xCm })}
-                onDragOccluderOffsetY={(offsetYCm) => dispatchModeA({ type: 'SET_OCCLUDER_OFFSET_Y', offsetYCm })}
-                onRenderStatusChange={setLowerRenderStatus}
-              />
-              {modeA.reversibilitySplitView && (
-                <>
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: 0,
-                      right: 0,
-                      top: '50%',
-                      height: 2,
-                      background: 'rgba(56, 189, 248, 0.72)',
-                      pointerEvents: 'none',
-                      zIndex: 10,
-                    }}
-                  />
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: 'calc(50% + 8px)',
-                      left: 14,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      zIndex: 11,
-                    }}
-                  >
-                    <button
-                      type="button"
-                      aria-pressed={modeA.lowerReverseRays}
-                      onClick={() => dispatchModeA({ type: 'TOGGLE_LOWER_REVERSE_RAYS' })}
-                      title="切换逆向光路（像→物）"
-                      style={{
-                        minHeight: 38,
-                        padding: '4px 12px',
-                        borderRadius: 8,
-                        border: modeA.lowerReverseRays
-                          ? '1px solid #fde047'
-                          : '1px solid rgba(148,163,184,0.38)',
-                        background: modeA.lowerReverseRays
-                          ? 'rgba(234, 179, 8, 0.34)'
-                          : 'rgba(30, 41, 59, 0.82)',
-                        color: modeA.lowerReverseRays ? '#fef9c3' : '#e2e8f0',
-                        fontSize: 16,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap',
-                        touchAction: 'manipulation',
-                      }}
-                    >
-                      逆向光路
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-        </>
+        {labMode === 'mode-a' && (
+          <ModeAStageView
+            modeA={modeA}
+            derivedA={derivedA}
+            dispatchModeA={dispatchModeA}
+            benchRulerMode={benchRulerMode}
+            qualityMode={qualityMode}
+            cameraCommand={modeACameraCommand}
+            overlayRightOffsetPx={OVERLAY_RIGHT_OFFSET_PX}
+            occluderPanelCollapsed={occluderPanelCollapsed}
+            onToggleOccluderPanelCollapsed={() => setOccluderPanelCollapsed((c) => !c)}
+            onActiveTierChange={setActiveTier}
+            onRegisterPoseApplier={registerPoseApplier}
+            onRegisterPoseGetter={registerPoseGetter}
+            onRenderStatusChange={setLowerRenderStatus}
+          />
+        )}
+
+        {labMode === 'mode-b' && (
+          <ModeBStageView
+            modeB={modeB}
+            benchRulerMode={benchRulerMode}
+            qualityMode={qualityMode}
+            cameraCommand={modeBCameraCommand}
+            overlayRightOffsetPx={OVERLAY_RIGHT_OFFSET_PX}
+            onActiveTierChange={setActiveTier}
+            onRegisterPoseApplier={registerPoseApplier}
+            onRegisterPoseGetter={registerPoseGetter}
+            onRenderStatusChange={setLowerRenderStatus}
+          />
+        )}
+
+        {labMode === 'mode-c' && (
+          <>
+            <ModeCSharedCanvas
+              modeC={modeC}
+              qualityMode={qualityMode}
+              cameraCommand={modeCCameraCommand}
+              onActiveTierChange={setActiveTier}
+              onRegisterPoseApplier={registerPoseApplier}
+              onRegisterPoseGetter={registerPoseGetter}
+              onRenderStatusChange={setLowerRenderStatus}
+            />
+            {modeC.eyeSubMode === 'single-eye' ? (
+              <SingleEyeStageView modeC={modeC} />
+            ) : (
+              <EyeViewingStageView modeC={modeC} />
+            )}
+          </>
+        )}
 
         {lowerRenderStatus.error && (
           <div className="webgl-context-banner" role="alert" style={{ zIndex: 40 }}>
@@ -1064,336 +820,49 @@ export function ConvexLensLesson() {
           </div>
         )}
 
-        {labMode === 'mode-b' && (
-          <ModeBStageOverlays
-            modeBViewMode={modeB.modeBViewMode}
-            modeBObject={modeB.modeBObject}
-            modeB2DShape={modeB.modeB2DShape}
-            modeB2DPointT={modeB.modeB2DPointT}
-            modeBRetinaEnabled={modeB.modeBRetinaEnabled}
-            modeBRetinaDistCm={modeB.modeBRetinaDistCm}
-            modeBRetinaMetrics={modeB.modeBRetinaMetrics}
-            modeBNPrime={modeB.modeBNPrime}
-            modeBImaging={modeB.modeBImaging}
-            sphereState={modeB.sphereState}
-            focalLengthCm={modeB.focalLengthCm}
-            objectDistanceCm={modeB.objectDistanceCm}
-            paraxial={modeB.paraxial}
-            overlayRightOffsetPx={overlayRightOffsetPx}
-            onChangeRetinaDistCm={modeB.setModeBRetinaDistCm}
-          />
-        )}
-
-        {labMode === 'mode-a' && !modeA.reversibilitySplitView && (() => {
-          const v = derivedA.paraxial.imageDistanceCm;
-          let warningText: string | null = modeA.collimatedParallel ? null : derivedA.focusLimitNotice;
-          if (!modeA.collimatedParallel && warningText === null && v !== null) {
-            if (derivedA.paraxial.imageType === 'real') {
-              if (derivedA.paraxial.isOutOfBenchRange) {
-                warningText = `实像超出光具座（v = ${v.toFixed(1)} cm）`;
-              } else if (v > derivedA.maxScreenReachCm + 1e-4) {
-                warningText = `实像超出光屏最远行程（v = ${v.toFixed(1)} cm）`;
-              } else if (v < MIN_SCREEN_DISTANCE_CM - 1e-4) {
-                warningText = `实像小于光屏最近行程（v = ${v.toFixed(2)} cm）`;
-              }
-            }
-          }
-          return (
-            <div
-              style={{
-                position: 'absolute',
-                top: 18,
-                left: 22,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                gap: 8,
-                pointerEvents: 'none',
-                zIndex: 10,
-              }}
-            >
-              {warningText !== null && (
-                <div
-                  data-testid="convex-lens-boundary-warning"
-                  style={{
-                    background: 'rgba(124, 45, 18, 0.9)',
-                    border: '1px solid rgba(251, 146, 60, 0.72)',
-                    borderRadius: 10,
-                    padding: '7px 14px',
-                    color: '#ffedd5',
-                    fontSize: 19,
-                    fontWeight: 600,
-                    backdropFilter: 'blur(6px)',
-                  }}
-                >
-                  {warningText}
-                </div>
-              )}
-
-              <RegimeStatusBadge
-                paraxial={derivedA.paraxial}
-                collimatedParallel={modeA.collimatedParallel}
-                sourceKind={modeA.sourceKind}
-                sourceOffsetYCm={modeA.sourceOffsetYCm}
-                lensOffsetYCm={modeA.lensOffsetYCm}
-                showConclusion
-              />
-            </div>
-          );
-        })()}
-
-        {labMode === 'mode-c' && modeC.eyeSubMode === 'single-eye' && (
-          <SingleEyeStatusBadge
-            eyePresetMode={modeC.eyePresetMode}
-            exactGlassesFocalCm={modeC.exactGlassesFocalCm}
-            eyeRefraction={modeC.eyeRefraction}
-            eyeFocalLengthCm={modeC.eyeFocalLengthCm}
-            eyeObjectAtInfinity={modeC.eyeObjectAtInfinity}
-            eyeObjectDistCm={modeC.eyeObjectDistCm}
-            retinalBlurRadiusCm={modeC.eyeResult.retinalBlurRadiusCm}
-          />
-        )}
-
-        {labMode === 'mode-a' &&
-          !modeA.reversibilitySplitView &&
-          (modeA.occluderMode === 1 ||
-            (modeA.sourceKind === 'candle' && !modeA.collimatedParallel && modeA.candleProbeEnabled)) && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 18,
-                right: overlayRightOffsetPx,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'flex-end',
-                gap: 10,
-                pointerEvents: 'none',
-                zIndex: 12,
-              }}
-            >
-              {modeA.occluderMode === 1 && (
-                <ModeAOccluderPill
-                  sourceKind={modeA.sourceKind}
-                  collimatedParallel={modeA.collimatedParallel}
-                  showBlindZone={modeA.showBlindZone}
-                  showUmbraZone={modeA.showUmbraZone}
-                  collapsed={occluderPanelCollapsed}
-                  onToggleShowBlindZone={() => dispatchModeA({ type: 'TOGGLE_BLIND_ZONE' })}
-                  onToggleShowUmbraZone={() => dispatchModeA({ type: 'TOGGLE_UMBRA_ZONE' })}
-                  onToggleCollapsed={() => setOccluderPanelCollapsed((c) => !c)}
-                />
-              )}
-              {modeA.sourceKind === 'candle' &&
-                !modeA.collimatedParallel &&
-                modeA.candleProbeEnabled && (() => {
-                  const probeYCm =
-                    modeA.candleBaseYCm + modeA.waxHeightCm + modeA.candleProbeFrac * CANDLE_FLAME_HEIGHT_CM;
-                  const imageYCm =
-                    derivedA.paraxial.signedMagnification !== null
-                      ? modeA.lensOffsetYCm + derivedA.paraxial.signedMagnification * (probeYCm - modeA.lensOffsetYCm)
-                      : null;
-                  return (
-                    <ModeACandleProbePill
-                      probeFrac={modeA.candleProbeFrac}
-                      probeYCm={probeYCm}
-                      imageYCm={imageYCm}
-                      imageType={derivedA.paraxial.imageType}
-                      autoScan={modeA.candleProbeAutoScan}
-                      onChangeProbeFrac={(frac) =>
-                        dispatchModeA({ type: 'SET_CANDLE_PROBE_FRAC', frac, stopAutoScan: true })
-                      }
-                      onToggleAutoScan={() => dispatchModeA({ type: 'TOGGLE_CANDLE_PROBE_AUTO_SCAN' })}
-                      onClose={() => dispatchModeA({ type: 'SET_CANDLE_PROBE_ENABLED', enabled: false })}
-                    />
-                  );
-                })()}
-            </div>
-          )}
-
-        {labMode === 'mode-c' && modeC.eyeSubMode === 'view-lens' && (
-          <EyeViewingPerceptionCard
-            result={modeC.eyeViewingResult}
-            sourceKind={modeC.eyeViewSourceKind}
-            lensFocalLengthCm={modeC.eyeViewLensF}
-            objectDistanceCm={modeC.eyeViewObjU}
-            eyeXCm={modeC.eyeViewEyeX}
-            glassesEnabled={modeC.eyeViewGlassesEnabled}
-            glassesFocalCm={modeC.eyeViewGlassesFocalCm}
-            glassesXCm={modeC.eyeViewGlassesX}
-          />
-        )}
-
-        {/* Bottom-left quick camera & interaction hint pill */}
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 14,
-            left: 16,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'flex-start',
-            gap: 8,
-            zIndex: 12,
-          }}
-        >
-          {labMode === 'mode-a' &&
+        <StageQuickActionsBar
+          labMode={labMode}
+          modeBViewMode={modeB.modeBViewMode}
+          modeBFocalLengthCm={modeB.focalLengthCm}
+          eyeSubMode={modeC.eyeSubMode}
+          eyeViewGlassesEnabled={modeC.eyeViewGlassesEnabled}
+          showCandleProbeToggle={
+            labMode === 'mode-a' &&
             modeA.sourceKind === 'candle' &&
             !modeA.collimatedParallel &&
-            !modeA.reversibilitySplitView && (
-            <button
-              type="button"
-              aria-pressed={modeA.candleProbeEnabled}
-              onClick={() =>
-                dispatchModeA({ type: 'SET_CANDLE_PROBE_ENABLED', enabled: !modeA.candleProbeEnabled })
-              }
-              style={{
-                minHeight: 38,
-                padding: '0 14px',
-                borderRadius: 999,
-                border: modeA.candleProbeEnabled
-                  ? '1.5px solid #facc15'
-                  : '1.5px solid rgba(250, 204, 21, 0.85)',
-                background: modeA.candleProbeEnabled
-                  ? 'rgba(250, 204, 21, 0.28)'
-                  : 'rgba(15, 23, 42, 0.86)',
-                color: modeA.candleProbeEnabled ? '#fef9c3' : '#fde047',
-                cursor: 'pointer',
-                fontSize: 15,
-                fontWeight: 700,
-                backdropFilter: 'blur(6px)',
-                touchAction: 'manipulation',
-              }}
-            >
-              {modeA.candleProbeEnabled ? '移动火焰的发光点：开' : '移动火焰的发光点：关'}
-            </button>
-          )}
-          {labMode === 'mode-b' && modeB.modeBViewMode === '3d' && modeB.focalLengthCm <= 2.2 && (
-            <button
-              type="button"
-              title="切换至眼球特写"
-              onClick={() => issueCamera('mode-b-eye')}
-              style={{
-                minHeight: 38,
-                padding: '0 14px',
-                borderRadius: 999,
-                border: '1.5px solid rgba(250, 204, 21, 0.85)',
-                background: 'rgba(15, 23, 42, 0.86)',
-                color: '#fde047',
-                cursor: 'pointer',
-                fontSize: 15,
-                fontWeight: 700,
-                backdropFilter: 'blur(6px)',
-                touchAction: 'manipulation',
-              }}
-            >
-              眼球特写
-            </button>
-          )}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              type="button"
-              title={
-                labMode === 'mode-b' && modeB.modeBViewMode === '2d'
-                  ? '仅恢复 2D 视图默认缩放与居中，不改变实验参数'
-                  : '仅恢复默认视角（正视/默认机位），不改变实验参数'
-              }
-              onClick={() => {
-                if (labMode === 'mode-b' && modeB.modeBViewMode === '2d') {
-                  modeB.setModeB2DResetNonce((n) => n + 1);
-                } else {
-                  issueCamera(getDefaultCameraPreset());
-                }
-              }}
-              style={{
-                minHeight: 38,
-                padding: '0 14px',
-                borderRadius: 999,
-                border: '1px solid rgba(148, 163, 184, 0.38)',
-                background: 'rgba(15, 23, 42, 0.84)',
-                color: '#e2e8f0',
-                cursor: 'pointer',
-                fontSize: 15,
-                fontWeight: 600,
-                backdropFilter: 'blur(6px)',
-                touchAction: 'manipulation',
-              }}
-            >
-              重置视角
-            </button>
-            <button
-              type="button"
-              onClick={resetAll}
-              title="重置当前页面全部参数与视角（快捷键 R）"
-              style={{
-                minHeight: 38,
-                padding: '0 14px',
-                borderRadius: 999,
-                border: '1px solid rgba(148, 163, 184, 0.38)',
-                background: 'rgba(15, 23, 42, 0.84)',
-                color: '#e2e8f0',
-                cursor: 'pointer',
-                fontSize: 15,
-                fontWeight: 600,
-                backdropFilter: 'blur(6px)',
-                touchAction: 'manipulation',
-              }}
-            >
-              重置全部
-            </button>
-            {labMode === 'mode-a' && !modeA.screenRemoved && modeA.screenMaterial === 'frosted-glass' && (
-              <button
-                type="button"
-                onClick={() => issueCamera('screen-rear')}
-                style={{
-                  minHeight: 38,
-                  padding: '0 14px',
-                  borderRadius: 999,
-                  border: '1px solid rgba(148, 163, 184, 0.38)',
-                  background: 'rgba(15, 23, 42, 0.84)',
-                  color: '#e2e8f0',
-                  cursor: 'pointer',
-                  fontSize: 15,
-                  fontWeight: 600,
-                  backdropFilter: 'blur(6px)',
-                  touchAction: 'manipulation',
-                }}
-              >
-                磨砂屏后
-              </button>
-            )}
-            <span
-              style={{
-                padding: '5px 12px',
-                borderRadius: 999,
-                border: '1px solid rgba(148, 163, 184, 0.24)',
-                background: 'rgba(11, 18, 30, 0.82)',
-                color: '#cbd5e1',
-                fontSize: 15,
-                lineHeight: '20px',
-                whiteSpace: 'nowrap',
-                pointerEvents: 'none',
-                marginLeft: 4,
-                backdropFilter: 'blur(6px)',
-              }}
-            >
-              {labMode === 'mode-b' && modeB.modeBViewMode === '2d'
-                ? '拖拽 P 或图形 · 拖拽空白平移 · 滚轮缩放 · 双击复原'
-                : labMode === 'mode-c' && modeC.eyeSubMode === 'view-lens'
-                  ? modeC.eyeViewGlassesEnabled
-                    ? '左键拖动物体/透镜/镜片/人眼 / 旋转 · 右键平移 · 滚轮缩放'
-                    : '左键拖动物体/透镜/人眼 / 旋转 · 右键平移 · 滚轮缩放'
-                  : labMode === 'mode-c'
-                    ? '左键旋转 · 右键平移 · 滚轮缩放'
-                    : '左键拖元件/旋转 · 右键平移 · 滚轮缩放'}
-            </span>
-          </div>
-        </div>
+            !modeA.reversibilitySplitView
+          }
+          candleProbeEnabled={modeA.candleProbeEnabled}
+          showFrostedRearBtn={
+            labMode === 'mode-a' && !modeA.screenRemoved && modeA.screenMaterial === 'frosted-glass'
+          }
+          onToggleCandleProbe={() =>
+            dispatchModeA({ type: 'SET_CANDLE_PROBE_ENABLED', enabled: !modeA.candleProbeEnabled })
+          }
+          onFocusModeBEye={() => issueCamera('mode-b-eye')}
+          onResetView={() => {
+            if (labMode === 'mode-b' && modeB.modeBViewMode === '2d') {
+              modeB.setModeB2DResetNonce((n) => n + 1);
+            } else {
+              issueCamera(getDefaultCameraPreset());
+            }
+          }}
+          onResetAll={resetAll}
+          onFocusFrostedRear={() => issueCamera('screen-rear')}
+        />
       </StageFrame>
 
       <LessonControlBar ariaLabel="凸透镜成像控制栏">
         <div
           ref={bottomBarRef}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'nowrap', width: '100%' }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            flexWrap: 'nowrap',
+            width: '100%',
+          }}
         >
           {labMode === 'mode-c' && modeC.eyeSubMode === 'view-lens' && (
             <EyeViewingControlBarSlice
@@ -1402,14 +871,7 @@ export function ConvexLensLesson() {
               eyeViewGlassesFocalCm={modeC.eyeViewGlassesFocalCm}
               eyeViewingResult={modeC.eyeViewingResult}
               onChangeSourceKind={modeC.setEyeViewSourceKind}
-              onChangeGlassesEnabled={(enabled) => {
-                if (enabled && !modeC.eyeViewGlassesEnabled) {
-                  const safeEyeX = Number(Math.max(3.1, Math.min(50, modeC.eyeViewEyeX)).toFixed(1));
-                  if (safeEyeX !== modeC.eyeViewEyeX) modeC.setEyeViewEyeX(safeEyeX);
-                  modeC.setEyeViewGlassesX(Number(Math.max(1.7, safeEyeX - EYE_GLASSES_TO_H_CM).toFixed(2)));
-                }
-                modeC.setEyeViewGlassesEnabled(enabled);
-              }}
+              onChangeGlassesEnabled={handleEyeViewGlassesEnabled}
               onChangeGlassesFocalCm={modeC.setEyeViewGlassesFocalCm}
             />
           )}
@@ -1502,11 +964,7 @@ export function ConvexLensLesson() {
               onToggleBenchRulerMode={() =>
                 setBenchRulerMode((m) => (m === 'centered' ? 'zero-to-100' : 'centered'))
               }
-              openMenu={
-                bottomMenu === 'screen' || bottomMenu === 'source-more'
-                  ? bottomMenu
-                  : null
-              }
+              openMenu={bottomMenu === 'screen' || bottomMenu === 'source-more' ? bottomMenu : null}
               onToggleMenu={toggleBottomMenu}
               onCloseMenu={() => setBottomMenu(null)}
               uDraft={uDraft}

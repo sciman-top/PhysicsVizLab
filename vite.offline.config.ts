@@ -20,9 +20,9 @@ export default mergeConfig(baseConfig, {
     __PVL_ONLY_SCENE__: JSON.stringify(onlyScene),
     __PVL_OFFLINE__: JSON.stringify(true),
   },
-  ...(useSystemFonts
-    ? {
-        plugins: [
+  plugins: [
+    ...(useSystemFonts
+      ? [
           {
             name: 'pvl-system-fonts-stub',
             enforce: 'pre' as const,
@@ -33,9 +33,29 @@ export default mergeConfig(baseConfig, {
               return null;
             },
           },
-        ],
-      }
-    : {}),
+        ]
+      : []),
+    ...(onlyScene === 'convex-lens'
+      ? [
+          {
+            name: 'pvl-offline-convex-lens-hdr-stub',
+            enforce: 'pre' as const,
+            resolveId(source: string) {
+              if (source.endsWith('studio-512.hdr?url')) {
+                return '\0pvl-no-hdr';
+              }
+              return null;
+            },
+            load(id: string) {
+              if (id === '\0pvl-no-hdr') {
+                return 'export default "";';
+              }
+              return null;
+            },
+          },
+        ]
+      : []),
+  ],
   build: {
     outDir: process.env.PVL_OFFLINE_OUT_DIR || 'dist-offline',
     assetsInlineLimit: 100_000_000,

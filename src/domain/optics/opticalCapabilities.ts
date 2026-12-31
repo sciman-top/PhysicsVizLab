@@ -182,7 +182,7 @@ export function resolveOpticalCapabilities(input: OpticalCapabilitiesInput): Opt
     occluderMode !== 0 &&
     !(occluderMode === 1 && Math.abs(occluderXCm) <= ATTACHED_BAFFLE_EPS_CM) &&
     (collimatedParallel ||
-      (leftOccluder && occluderXCm < -focalLengthCm - 0.1));
+      (silhouetteConjugate !== null && silhouetteConjugate.kind === 'real'));
 
   const canAutoFocusShadow =
     !screenRemoved &&

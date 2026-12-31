@@ -544,4 +544,75 @@ describe('pupilRayTrace — unified first-principles thin-lens & Wang Yaoqiang s
     expect(onUprightSerif.radiance).toBe(0);
     expect(atInvertedMirror.radiance).toBeGreaterThan(0.8);
   });
+
+  it('PRT-12: oblique grazing view near real-image plane (dxToTarget -> 0+) never blows up invAxialFocusDist or blacks out lens', () => {
+    // f=10, u=20 -> real image at v=20. Oblique camera at [20.1, 10, 10] has dxToTarget=0.1 but dist3D=14.14.
+    const accRight = solveEyeAccommodationForLensView({
+      cameraPos: [20.1, 10, 10],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: 5,
+      sourceKind: 'f-led',
+      objectDistanceCm: 20,
+    });
+    expect(accRight.active).toBe(true);
+    // Must stay bounded and smoothly approach 0 as dx -> 0+ instead of exploding to 10 cm^-1
+    expect(accRight.invAxialFocusDist).toBeLessThan(0.1);
+
+    // Must remain continuous across x = v = 20 without aperture blackout
+    const sample = evaluatePupilAperturePixel({
+      cameraPos: [20.1, 10, 10],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: 5,
+      sourceKind: 'f-led',
+      objectDistanceCm: 20,
+      etaCm: 0,
+      zetaCm: 0,
+    });
+    expect(sample.lensPassFraction).toBeGreaterThan(0.9);
+  });
+
+  it('PRT-13: collimated parallel beam with glasses and eye-side occluder (xG < occX < cx) stay physically consistent', () => {
+    const acc = solveEyeAccommodationForLensView({
+      cameraPos: [30, 0, 0],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: 5,
+      sourceKind: 'uniform-disk',
+      objectDistanceCm: 20,
+      collimatedParallel: true,
+      glassesEnabled: true,
+      glassesXCm: 20,
+      glassesFocalCm: -16.7,
+    });
+    expect(acc.active).toBe(true);
+    expect(acc.activeGlassesPowerInvCm).toBeCloseTo(-1 / 16.7, 5);
+    expect(acc.invAxialFocusDist).toBeGreaterThan(0);
+    expect(acc.invAxialFocusDist).toBeLessThanOrEqual(0.1);
+
+    // Eye-side occluder at occX = 25 (strictly between glasses xG=20 and eye cx=30) must use post-glasses ray segment
+    const px = evaluatePupilAperturePixel({
+      cameraPos: [30, 0, 0],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: 5,
+      sourceKind: 'uniform-disk',
+      objectDistanceCm: 20,
+      collimatedParallel: true,
+      glassesEnabled: true,
+      glassesXCm: 20,
+      glassesFocalCm: -16.7,
+      occluderMode: 2,
+      occluderXCm: 25,
+      etaCm: 0,
+      zetaCm: 0,
+    });
+    expect(px.lensPassFraction).toBeGreaterThan(0.9);
+    expect(px.occluderBlockFraction).toBeGreaterThan(0.5);
+  });
 });

@@ -226,7 +226,16 @@ test('convex-lens cross-mode closure, eye-mode orbit contract & render-loop cand
   const sampleCanvasHash = async (): Promise<string> => {
     const box = await page.locator('canvas').first().boundingBox();
     expect(box).not.toBeNull();
-    const pngBuf = await page.screenshot({ clip: box!, animations: 'disabled' });
+    // Clip to central 3D viewport ROI to avoid top/bottom floating DOM pills causing false-positive hash diffs
+    const pngBuf = await page.screenshot({
+      clip: {
+        x: box!.x + box!.width * 0.15,
+        y: box!.y + box!.height * 0.2,
+        width: box!.width * 0.7,
+        height: box!.height * 0.6,
+      },
+      animations: 'disabled',
+    });
     let xor = 0;
     for (let i = 0; i < pngBuf.length; i += 17) {
       xor = ((xor * 31) ^ pngBuf[i]!) >>> 0;
@@ -294,6 +303,8 @@ test('convex-lens cross-mode closure, eye-mode orbit contract & render-loop cand
 interface RoiPixelStats {
   meanLuma: number;
   maxLuma: number;
+  crimsonMeanRed: number;
+  crimsonRedExcess: number;
   crimsonCount: number;
   crimsonUpperCount: number;
   crimsonLowerCount: number;
@@ -334,6 +345,8 @@ async function analyzeCanvasRoi(
       const data = g.getImageData(px0, py0, w, h).data;
 
       let lumaSum = 0;
+      let crimsonRedSum = 0;
+      let crimsonRedExcess = 0;
       let maxLuma = 0;
       let crimsonCount = 0;
       let crimsonUpperCount = 0;
@@ -352,8 +365,10 @@ async function analyzeCanvasRoi(
           if (luma > maxLuma) maxLuma = luma;
           if (luma > 155) brightCount++;
           if (luma < 55) darkCount++;
-          if (R > 110 && R > G * 1.75 && R > B * 1.75) {
+          if (R > 85 && R > G * 1.65 && R > B * 1.65) {
             crimsonCount++;
+            crimsonRedSum += R;
+            crimsonRedExcess += R - Math.max(G, B);
             if (y < midY) crimsonUpperCount++;
             else crimsonLowerCount++;
           }
@@ -363,6 +378,8 @@ async function analyzeCanvasRoi(
       return {
         meanLuma: lumaSum / (w * h),
         maxLuma,
+        crimsonMeanRed: crimsonCount > 0 ? crimsonRedSum / crimsonCount : 0,
+        crimsonRedExcess,
         crimsonCount,
         crimsonUpperCount,
         crimsonLowerCount,
@@ -516,6 +533,176 @@ test('convex-lens through-lens WebGL optical invariants (orientation flip, colli
     realSilStats.brightCount,
     'opaque real silhouette must have more high-luma pixels than airy translucent virtual silhouette',
   ).toBeGreaterThan(virtualSilStats.brightCount);
+
+  ctx.assertClean();
+});
+
+test('convex-lens Mode A screen projection, Mode C eye-viewing (3D+2D), and Mode B 3D refraction WebGL pixel invariants', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const ctx = await setupGuardedConvexLens(page);
+
+  const setPose = async (pos: [number, number, number], target: [number, number, number]) => {
+    const applied = await page.evaluate(
+      ({ p, t }) => {
+        const w = window as unknown as {
+          __physicsvizlab_director?: {
+            setCameraPose: (
+              id: string,
+              pos: [number, number, number],
+              target: [number, number, number],
+              smooth?: boolean,
+            ) => boolean;
+          };
+        };
+        return w.__physicsvizlab_director?.setCameraPose('convex-lens', p, t, false) ?? false;
+      },
+      { p: pos, t: target },
+    );
+    expect(applied, 'setCameraPose must be registered').toBe(true);
+    await page.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    );
+  };
+
+  const centerRoi = { x0: 0.34, y0: 0.24, x1: 0.66, y1: 0.76 };
+
+  // === PART 1: Mode A Optical Screen Projection Invariants ===
+  // Place camera past +F (x=10) at x=11.2 looking straight at the screen front face (x=18.33) with zero beacons in front
+  await ctx.apply({
+    collimatedParallel: false,
+    sourceKind: 'f-led',
+    focalLengthCm: 10,
+    objectDistanceCm: 22,
+    screenDistanceCm: 18.33,
+    screenMaterial: 'black-matte',
+    occluderMode: 0,
+    rayDisplayLevel: 0,
+  });
+  await setPose([11.2, 0, 0], [18.33, 0, 0]);
+  const canvasA = page.locator('canvas').first();
+  const fullScreenBuf = await canvasA.screenshot({ animations: 'disabled' });
+  const fullScreenStats = await analyzeCanvasRoi(page, fullScreenBuf, centerRoi);
+  expect(fullScreenStats.crimsonCount, 'focused F-LED real image must project crimson onto optical screen').toBeGreaterThan(200);
+  expect(
+    fullScreenStats.crimsonLowerCount,
+    'inverted F-LED on optical screen must have crimson majority in lower half',
+  ).toBeGreaterThan(fullScreenStats.crimsonUpperCount * 1.3);
+
+  // Half-lens attached baffle: image stays COMPLETE in both upper & lower halves, while brightness dims noticeably
+  await ctx.apply({ occluderMode: 1, occluderXCm: 0 });
+  const halfScreenBuf = await canvasA.screenshot({ animations: 'disabled' });
+  const halfScreenStats = await analyzeCanvasRoi(page, halfScreenBuf, centerRoi);
+  expect(halfScreenStats.crimsonUpperCount, 'half-lens occluded screen image must keep upper part intact').toBeGreaterThan(60);
+  expect(halfScreenStats.crimsonLowerCount, 'half-lens occluded screen image must keep lower part intact').toBeGreaterThan(140);
+  expect(
+    halfScreenStats.crimsonMeanRed,
+    'half-lens attached baffle must measurably dim F-LED crimson brightness compared to unobstructed lens',
+  ).toBeLessThan(fullScreenStats.crimsonMeanRed * 0.85);
+
+  // Backlit 1-shape screen sharp real silhouette on screen (u_occ = 20 -> v_occ = 20)
+  await ctx.apply({
+    sourceKind: 'uniform-disk',
+    objectDistanceCm: 25,
+    focalLengthCm: 10,
+    occluderMode: 2,
+    occluderXCm: -20,
+    screenDistanceCm: 20,
+    rayDisplayLevel: 0,
+  });
+  await setPose([10.5, 0, 5], [20, 0, 0]);
+  const oneScreenBuf = await canvasA.screenshot({ animations: 'disabled' });
+  const oneScreenStats = await analyzeCanvasRoi(page, oneScreenBuf, centerRoi);
+  expect(oneScreenStats.brightCount, 'backlit 1-shape real silhouette on screen must illuminate circular window').toBeGreaterThan(150);
+  expect(oneScreenStats.darkCount, 'backlit 1-shape real silhouette on screen must project crisp dark "1"').toBeGreaterThan(40);
+
+  // === PART 2: Mode C 眼观实像 (Wang Yaoqiang Figs. 7–9) 3D + 2D Consistency ===
+  const modeNav = page.getByRole('navigation', { name: '凸透镜成像教学模式' });
+  await modeNav.getByRole('button', { name: '眼观实像', exact: true }).click();
+  await page.waitForTimeout(300);
+
+  // Hide 3D text labels so floating sprites never overlap the lens aperture ROI
+  const labelsBtn = page.getByRole('button', { name: '标注', exact: true });
+  if ((await labelsBtn.getAttribute('aria-pressed')) === 'true') {
+    await labelsBtn.click();
+    await page.waitForTimeout(150);
+  }
+
+  const selectEyePreset = async (shortLabel: string) => {
+    await page.getByRole('button', { name: '典型情景 ▾' }).click();
+    await page.locator('[data-menu-id="eye-preset"]').getByRole('button', { name: shortLabel }).click();
+    await page.waitForTimeout(220);
+  };
+
+  // 2a. Eye behind real image (eyeX = 36 > v = 20): 2D card says 清晰倒立 + 3D lens shows inverted crimson F
+  await selectEyePreset('像后看实像（清晰倒立）');
+  await expect(page.getByText('大脑视觉（倒立像）')).toBeVisible();
+  await expect(page.getByText(/清晰倒立/).first()).toBeVisible();
+  await setPose([34, 0, 0], [0, 0, 0]);
+  const canvasC = page.locator('canvas').first();
+  const eyeInvertedBuf = await canvasC.screenshot({ animations: 'disabled' });
+  const eyeInvertedStats = await analyzeCanvasRoi(page, eyeInvertedBuf, centerRoi);
+  expect(eyeInvertedStats.crimsonCount, 'Mode C far-real 3D lens view must show crimson F').toBeGreaterThan(20);
+  expect(
+    eyeInvertedStats.crimsonLowerCount,
+    'Mode C far-real 3D lens view must show inverted F matching 2D card',
+  ).toBeGreaterThan(eyeInvertedStats.crimsonUpperCount * 1.25);
+
+  // 2b. Eye at real image blind spot (eyeX = 20 == v): 2D card says 看不见 + 3D lens floods brightly (zero blackout)
+  await selectEyePreset('眼在实像处（看不见）');
+  await expect(page.getByText('大脑视觉（看不见）')).toBeVisible();
+  await setPose([19.8, 0, 0], [0, 0, 0]);
+  const eyeBlindBuf = await canvasC.screenshot({ animations: 'disabled' });
+  const eyeBlindStats = await analyzeCanvasRoi(page, eyeBlindBuf, { x0: 0.42, y0: 0.36, x1: 0.58, y1: 0.64 });
+  expect(eyeBlindStats.crimsonCount, 'Mode C blind-spot 3D lens view must flood brightly instead of blacking out').toBeGreaterThan(150);
+
+  // 2c. Eye in front of real image with concave glasses (Wang Fig. 9, eyeX = 10, f_g = -11.6): 2D card says 清晰“正立” + 3D lens shows upright crimson F
+  await selectEyePreset('像前戴凹镜（清晰正立）');
+  await expect(page.getByText('大脑视觉（正立像）')).toBeVisible();
+  await expect(page.getByText(/清晰“?正立”?/).first()).toBeVisible();
+  // Slight Z offset (0.6 cm, well inside 1.75 cm glasses radius) shifts the z=0 ray tubes rightward;
+  // sample the clean left-of-ray F region [0.38..0.495] to verify the upright top/middle bars vs bare lower stem.
+  await setPose([9.8, 0, 0.6], [0, 0, 0]);
+  const eyeFig9Buf = await canvasC.screenshot({ animations: 'disabled' });
+  const eyeFig9Stats = await analyzeCanvasRoi(page, eyeFig9Buf, { x0: 0.38, y0: 0.32, x1: 0.495, y1: 0.68 });
+  expect(eyeFig9Stats.crimsonCount, 'Mode C Fig. 9 concave-glasses 3D lens view must show crimson F').toBeGreaterThan(100);
+  expect(
+    eyeFig9Stats.crimsonUpperCount,
+    'Mode C Fig. 9 concave-glasses 3D lens view must restore upright F matching 2D card',
+  ).toBeGreaterThan(eyeFig9Stats.crimsonLowerCount * 1.4);
+
+  // === PART 3: Mode B 立体物的像 3D Refraction (thinLensRefractionPass) ===
+  await modeNav.getByRole('button', { name: '立体物的像', exact: true }).click();
+  await page.waitForTimeout(250);
+  const toggle3DBtn = page.getByRole('button', { name: /2D 光路图/ });
+  if (await toggle3DBtn.isVisible()) {
+    await toggle3DBtn.click();
+    await page.waitForTimeout(350);
+  }
+  await setPose([34, 0, 0], [0, 0, 0]);
+  const canvasB = page.locator('canvas').first();
+  const modeBCenterRoi = { x0: 0.42, y0: 0.38, x1: 0.58, y1: 0.62 };
+  const modeBOuterApertureRoi = { x0: 0.44, y0: 0.32, x1: 0.56, y1: 0.40 };
+
+  await ctx.apply({ focalLengthCm: 10, objectDistanceCm: 35 });
+  const modeBRealBuf = await canvasB.screenshot({ animations: 'disabled' });
+  const modeBRealCenter = await analyzeCanvasRoi(page, modeBRealBuf, modeBCenterRoi);
+  const modeBRealOuter = await analyzeCanvasRoi(page, modeBRealBuf, modeBOuterApertureRoi);
+
+  await ctx.apply({ focalLengthCm: 10, objectDistanceCm: 6 });
+  const modeBVirtBuf = await canvasB.screenshot({ animations: 'disabled' });
+  const modeBVirtCenter = await analyzeCanvasRoi(page, modeBVirtBuf, modeBCenterRoi);
+  const modeBVirtOuter = await analyzeCanvasRoi(page, modeBVirtBuf, modeBOuterApertureRoi);
+
+  expect(modeBRealCenter.maxLuma, 'Mode B 3D lens refraction (u=35) must render bright 3D object').toBeGreaterThan(100);
+  expect(modeBVirtCenter.maxLuma, 'Mode B 3D lens refraction (u=6 virtual magnified) must render bright 3D object').toBeGreaterThan(100);
+  expect(
+    modeBVirtOuter.meanLuma,
+    'Mode B magnified virtual 3D sphere (u=6) must fill the outer lens aperture far more brightly than shrunk real sphere (u=35)',
+  ).toBeGreaterThan(modeBRealOuter.meanLuma * 1.35);
 
   ctx.assertClean();
 });

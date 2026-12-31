@@ -698,7 +698,7 @@ export function ModeASourceMoreDropup(props: {
                       type="button"
                       onClick={() => onChangeFocalLengthCm(fVal)}
                       style={{
-                        minHeight: 32,
+                        minHeight: 38,
                         padding: '0 8px',
                         borderRadius: 6,
                         border: isActive ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.24)',
@@ -774,6 +774,7 @@ export function ModeASourceMoreDropup(props: {
                       cancelUDraftRef.current = false;
                       (e.currentTarget as HTMLInputElement).blur();
                     } else if (e.key === 'Escape') {
+                      e.stopPropagation();
                       cancelUDraftRef.current = true;
                       onChangeUDraft(null);
                       (e.currentTarget as HTMLInputElement).blur();
@@ -1112,7 +1113,7 @@ export function ModeAOccluderPill(props: {
           onClick={onToggleCollapsed}
           title="收起此面板（不撤除挡板，可随时重新展开）"
           style={{
-            minHeight: 34,
+            minHeight: 38,
             padding: '0 10px',
             borderRadius: 6,
             border: '1px solid rgba(148,163,184,0.35)',

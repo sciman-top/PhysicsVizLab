@@ -77,7 +77,7 @@ function ModeANotes() {
           </li>
           <li>
             <strong>本影与剪影实像 / 剪影虚像（挡板 / 1字屏）</strong>：不透明遮挡物在背光照明下经凸透镜成像，本质是遮挡物的<strong>剪影实像</strong>（<Formula><Var sub="遮">u</Var><Op>&gt;</Op><Var>f</Var></Formula>，倒立，可用光屏承接）或<strong>剪影虚像</strong>（<Formula><Var sub="遮">u</Var><Op>&lt;</Op><Var>f</Var></Formula>，正立放大，撤去光屏后从透镜右侧透过镜片可见）；而红色三维暗区是光线完全到不了的<strong>本影</strong>，剪影实像所在平面只是本影区内半影为零的唯一清晰截面。用宽幅背光照明位于{' '}
-            <Formula>2<Var>f</Var></Formula> 处的“1”字屏（预设 B1）时，在{' '}
+            <Formula>2<Var>f</Var></Formula> 处的“1”字屏时，在{' '}
             <Formula>2<Var>f</Var></Formula> 光屏处成<strong>等大、轮廓锐利分明的倒立剪影实像</strong>（若将“1”字屏移近至{' '}
             <Formula>1.5<Var>f</Var></Formula>，则在 <Formula>3<Var>f</Var></Formula> 处成 2 倍放大倒立剪影实像）；若把“1”字屏移到透镜右侧焦点{' '}
             <Formula><Var>f</Var></Formula> 处，宽幅背光充满大口径透镜，几何半影宽远大于笔画宽，字形被糊开而只见板面软阴影；若改用<strong>平行光</strong>照明，掠过边缘仅有一条水平光线，无法成像，只投射几何阴影，阴影倍率随屏距线性变化{' '}

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = process.cwd();
@@ -20,9 +20,27 @@ const LEGACY_SCENE_RAF_ALLOWLIST = new Set(['SolenoidAmpereLesson.tsx']);
  */
 const NEW_LESSON_SHELL_MAX_LINES = 600;
 const LEGACY_LESSON_SHELL_CEILINGS: Record<string, number> = {
-  'ConvexLensLesson.tsx': 1600,
+  'ConvexLensLesson.tsx': 1000,
   'SolenoidAmpereLesson.tsx': 880,
   'RheostatLesson.tsx': 850,
+};
+
+/**
+ * Optics sub-module line budget ratchet: new modules must stay <= 1000 lines;
+ * existing large files are ratcheted at their current ceiling so they can only shrink.
+ */
+const OPTICS_SUBMODULE_MAX_LINES = 1000;
+const OPTICS_LEGACY_SUBMODULE_CEILINGS: Record<string, number> = {
+  'src/domain/optics/humanEyeEngine.ts': 1280,
+  'src/domain/optics/occlusionModel.ts': 1950,
+  'src/domain/optics/thinLens3d.ts': 1370,
+  'src/render/optics/benchRaysBuilder.ts': 1880,
+  'src/render/optics/eyeViewingLensRig.ts': 1240,
+  'src/render/optics/opticalBenchBuilder.ts': 2070,
+  'src/render/optics/opticsVisualPolish.ts': 1070,
+  'src/render/optics/sharedOpticsPrimitives.ts': 1550,
+  'src/scenes/convexLens/ModeAPanel.tsx': 1340,
+  'src/scenes/convexLens/modeAReducer.ts': 1420,
 };
 
 function collectTsFiles(dir: string): string[] {
@@ -134,5 +152,65 @@ describe('architecture fitness contracts (anti-regression guardrails)', () => {
       hardcodedOffsetOffenders.push('src/render/ConvexLensCanvas.tsx');
     }
     expect(hardcodedOffsetOffenders).toEqual([]);
+
+    // Ensure all Mode A silhouette/capability consumers import opticalCapabilities.ts
+    for (const relPath of [
+      'src/scenes/convexLens/modeAReducer.ts',
+      'src/render/ConvexLensCanvas.tsx',
+      'src/render/optics/spatialSilhouetteBuilder.ts',
+      'src/render/optics/benchRaysBuilder.ts',
+      'src/domain/optics/pupilRayTrace.ts',
+    ]) {
+      const src = readFileSync(join(ROOT, relPath), 'utf8');
+      expect(src, `${relPath} must import opticalCapabilities.ts`).toMatch(
+        /from\s+['"][^'"]*opticalCapabilities(?:\.ts)?['"]/u,
+      );
+    }
+  });
+
+  it('enforces watertight isolation across convexLens mode modules and ratchets optics sub-module sizes', () => {
+    // 1. Watertight mode boundaries: files under modes/<A>/ must never import modes/<B>/
+    const modesRoot = join(SCENES_DIR, 'convexLens/modes');
+    const modeNames = readdirSync(modesRoot).filter((name) => statSync(join(modesRoot, name)).isDirectory());
+    const modeViolations: string[] = [];
+    for (const modeName of modeNames) {
+      const modeDir = join(modesRoot, modeName);
+      for (const file of collectTsFiles(modeDir)) {
+        const rel = relative(ROOT, file).replace(/\\/g, '/');
+        const src = readFileSync(file, 'utf8');
+        // Match static `from '...'`, side-effect `import '...'`, and dynamic `import('...')`
+        const importRe = /(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/gu;
+        let match: RegExpExecArray | null;
+        while ((match = importRe.exec(src)) !== null) {
+          const spec = match[1]!;
+          if (!spec.startsWith('.')) continue;
+          const resolved = resolve(dirname(file), spec);
+          const relToModes = relative(modesRoot, resolved).replace(/\\/g, '/');
+          const targetMode = relToModes.split('/')[0];
+          if (targetMode && targetMode !== modeName && modeNames.includes(targetMode)) {
+            modeViolations.push(`${rel} imports cross-mode module ${spec} (resolves to modes/${targetMode})`);
+          }
+        }
+      }
+    }
+    expect(modeViolations).toEqual([]);
+
+    // 2. Optics sub-module line budget ratchet
+    const sizeOffenders: string[] = [];
+    for (const dir of [
+      join(ROOT, 'src/domain/optics'),
+      join(ROOT, 'src/render/optics'),
+      join(ROOT, 'src/scenes/convexLens'),
+    ]) {
+      for (const file of collectTsFiles(dir)) {
+        const rel = relative(ROOT, file).replace(/\\/g, '/');
+        const lineCount = readFileSync(file, 'utf8').split(/\r?\n/u).length;
+        const ceiling = OPTICS_LEGACY_SUBMODULE_CEILINGS[rel] ?? OPTICS_SUBMODULE_MAX_LINES;
+        if (lineCount > ceiling) {
+          sizeOffenders.push(`${rel}: ${lineCount} lines (limit ${ceiling})`);
+        }
+      }
+    }
+    expect(sizeOffenders).toEqual([]);
   });
 });

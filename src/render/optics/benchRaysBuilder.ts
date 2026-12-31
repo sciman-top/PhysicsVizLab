@@ -21,9 +21,11 @@ import {
 import {
   BENCH_MIN_X_CM,
   DEFAULT_LENS_RADIUS_CM,
+  DEFAULT_OCCLUDER_CARD_SIZE_CM,
   ONE_OCCLUDER_SPEC,
   SCREEN_SIZE_CM,
 } from '../../domain/optics/presets';
+import { solveSilhouetteConjugate } from '../../domain/optics/opticalCapabilities';
 import { isPointOccluded } from '../../domain/optics/apertureIntegration';
 import {
   BENCH_TOP_CLIP_Y_CM,
@@ -1086,11 +1088,20 @@ export function createBenchRaysController(
     edgeDot.position.set(xOcc, activeYB, 0);
     raysGroup.add(edgeDot);
 
-    const uOcc = Math.abs(xOcc);
-    const hasVirtualOccImg = uOcc < safeF - 0.15;
-    const virtualOccX = hasVirtualOccImg
-      ? Math.max(BENCH_MIN_X_CM, (uOcc * safeF) / (uOcc - safeF))
-      : null;
+    const conj = solveSilhouetteConjugate({
+      sourceKind: 'uniform-disk',
+      collimatedParallel: false,
+      focalLengthCm: safeF,
+      objectDistanceCm: uSrc,
+      lensXCm: 0,
+      lensOffsetYCm,
+      occluderMode: 2,
+      occluderXCm: xOcc,
+      occluderOffsetYCm: 0,
+      occluderCardSizeCm: DEFAULT_OCCLUDER_CARD_SIZE_CM,
+    });
+    const virtualOccX =
+      conj !== null && conj.kind === 'virtual' ? Math.max(BENCH_MIN_X_CM, conj.vOccCm) : null;
 
     for (const { m, hex } of chosen.slice(0, targetCount)) {
       const ySrc = activeYB + m * dxToSrc;

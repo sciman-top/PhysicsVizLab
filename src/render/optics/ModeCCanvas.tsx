@@ -51,6 +51,12 @@ export interface ModeCCanvasProps {
   onDragEyeViewLensX?: (nextLensX: number) => void;
   onDragEyeViewObjU?: (nextU: number) => void;
   onDragEyeViewGlassesX?: (nextGlassesX: number) => void;
+  onRegisterPoseApplier?: (
+    applier: ((pos: [number, number, number], target: [number, number, number], smooth?: boolean) => void) | null,
+  ) => void;
+  onRegisterPoseGetter?: (
+    getter: (() => { pos: [number, number, number]; target: [number, number, number] }) | null,
+  ) => void;
   onRenderStatusChange?: (status: { ready: boolean; error?: string }) => void;
 }
 
@@ -413,8 +419,19 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
     syncRef.current = sync;
     sync();
 
+    const applyCameraPose = (pos: Vec3Tuple, target: Vec3Tuple, smooth = false) => {
+      host.flyTo(pos, target, host.camera.fov, !smooth || prefersReducedMotion());
+    };
+    propsRef.current.onRegisterPoseApplier?.(applyCameraPose);
+    propsRef.current.onRegisterPoseGetter?.(() => ({
+      pos: [host.camera.position.x, host.camera.position.y, host.camera.position.z],
+      target: [host.controls.target.x, host.controls.target.y, host.controls.target.z],
+    }));
+
     return () => {
       disposed = true;
+      propsRef.current.onRegisterPoseApplier?.(null);
+      propsRef.current.onRegisterPoseGetter?.(null);
       syncRef.current = null;
       checkDragRef.current = null;
       hostRef.current = null;

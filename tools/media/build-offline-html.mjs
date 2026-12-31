@@ -32,13 +32,26 @@ function isUnrelatedSceneFile(relNorm, sceneMeta, allSceneEntryFiles) {
   }
   // Skip rheostat-v3 renderer folder for non-rheostat scenes.
   if (sceneMeta.slug !== 'rheostat' && relNorm.startsWith('src/render/rheostat-v3/')) return true;
-  // Skip convex-lens dedicated subtrees for unrelated scenes so editing optics does not bust every sibling cache.
+  // Skip optics subtrees for unrelated scenes so editing optics does not bust non-optics sibling caches.
+  // Both convex-lens and thick-lens-aberrations share src/domain/optics/, src/render/optics/, and src/scenes/convexLens/.
   if (
     sceneMeta.slug !== 'convex-lens' &&
+    sceneMeta.slug !== 'thick-lens-aberrations' &&
     (relNorm.startsWith('src/scenes/convexLens/') ||
       relNorm.startsWith('src/render/optics/') ||
       relNorm.startsWith('src/domain/optics/') ||
       relNorm === 'src/render/ConvexLensCanvas.tsx')
+  ) {
+    return true;
+  }
+  // Skip thick-lens dedicated files when hashing convex-lens cache key.
+  if (
+    sceneMeta.slug === 'convex-lens' &&
+    (relNorm === 'src/domain/optics/snellThickLens.ts' ||
+      relNorm === 'src/render/optics/thickLensRig.ts' ||
+      relNorm === 'src/render/optics/ModeDCanvas.tsx' ||
+      relNorm === 'src/scenes/convexLens/ThickLensPanel.tsx' ||
+      relNorm === 'src/scenes/convexLens/useModeDState.ts')
   ) {
     return true;
   }

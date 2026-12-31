@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BENCH_MAX_X_CM, BENCH_SAFE_MAX_X_CM, BENCH_SAFE_MIN_X_CM } from '../../domain/optics/presets';
+import {
+  BENCH_MAX_X_CM,
+  BENCH_SAFE_MAX_X_CM,
+  BENCH_SAFE_MIN_X_CM,
+  OCCLUSION_PRESETS,
+  type OcclusionPresetId,
+} from '../../domain/optics/presets';
 import { parseInitialModeConfig } from './modeASnapshots';
 import {
   createInitialModeAState,
@@ -439,5 +445,115 @@ describe('modeAReducer — pure optical bench state machine invariants', () => {
     // Switching to uniform-disk disables source auto-focus
     const diskWithOne = modeAReducer(s, { type: 'SWITCH_SOURCE', nextKey: 'uniform-disk' });
     expect(selectModeADerived(diskWithOne).canAutoFocusScreen).toBe(false);
+  });
+
+  it('MA-22: candle + 1-shape screen keeps autoFocusScreen active when dragging u or f, and clears autoFocusShadow on preset toggle-off', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -20 });
+    s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS' });
+    expect(s.autoFocusScreen).toBe(true);
+
+    // Dragging object distance must keep autoFocusScreen active and update screenDistanceCm
+    s = modeAReducer(s, { type: 'SET_OBJECT_DISTANCE', objectDistanceCm: 30 });
+    expect(s.autoFocusScreen).toBe(true);
+    expect(s.screenDistanceCm).toBeCloseTo(15, 1);
+
+    // Turning on shadow auto-focus then toggling preset off must clear autoFocusShadow
+    s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS_SHADOW' });
+    expect(s.autoFocusShadow).toBe(true);
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    expect(s.occluderMode).toBe(0);
+    expect(s.autoFocusShadow).toBe(false);
+  });
+
+  it('MA-23: 2000-step deterministic random action fuzz never violates Mode A invariants', () => {
+    let seed = 0x51a7f00d;
+    const nextRand = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
+    const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(nextRand() * arr.length)]!;
+
+    const sources = ['candle', 'f-led', 'point-bulb', 'uniform-disk', 'parallel'] as const;
+    const presets = Object.keys(OCCLUSION_PRESETS) as OcclusionPresetId[];
+    const screenMats = ['black-matte', 'white-matte', 'frosted-glass'] as const;
+
+    let s = makeDefaultState();
+    for (let step = 0; step < 2000; step++) {
+      const r = nextRand();
+      if (r < 0.14) {
+        s = modeAReducer(s, { type: 'SET_OBJECT_DISTANCE', objectDistanceCm: 4 + nextRand() * 44 });
+      } else if (r < 0.24) {
+        s = modeAReducer(s, { type: 'SET_FOCAL_LENGTH', focalLengthCm: 5 + nextRand() * 15 });
+      } else if (r < 0.34) {
+        s = modeAReducer(s, { type: 'SET_SCREEN_DISTANCE', screenDistanceCm: 6 + nextRand() * 46 });
+      } else if (r < 0.44) {
+        s = modeAReducer(s, { type: 'SWITCH_SOURCE', nextKey: pick(sources) });
+      } else if (r < 0.54) {
+        s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: pick(presets) });
+      } else if (r < 0.62) {
+        s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -30 + nextRand() * 45 });
+      } else if (r < 0.68) {
+        s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS' });
+      } else if (r < 0.74) {
+        s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS_SHADOW' });
+      } else if (r < 0.79) {
+        s = modeAReducer(s, { type: 'SNAP_SCREEN_TO_REAL_IMAGE' });
+      } else if (r < 0.84) {
+        s = modeAReducer(s, { type: 'SNAP_SCREEN_TO_SHADOW' });
+      } else if (r < 0.89) {
+        s = modeAReducer(s, { type: 'REMOVE_SCREEN' });
+      } else if (r < 0.94) {
+        s = modeAReducer(s, { type: 'SELECT_SCREEN_MATERIAL', material: pick(screenMats) });
+      } else if (r < 0.97) {
+        s = modeAReducer(s, { type: 'CLEAR_OCCLUSION' });
+      } else {
+        s = modeAReducer(s, { type: 'RESET_ALL' });
+      }
+
+      const d = selectModeADerived(s);
+      // Invariant 1: autoFocusScreen and autoFocusShadow are mutually exclusive
+      expect(s.autoFocusScreen && s.autoFocusShadow, `step ${step}`).toBe(false);
+      // Invariant 2: autoFocus flags never stay true when capability is disabled
+      if (s.autoFocusScreen) expect(d.canAutoFocusScreen, `step ${step}`).toBe(true);
+      if (s.autoFocusShadow) expect(d.canAutoFocusShadow, `step ${step}`).toBe(true);
+      // Invariant 3: occluderMode === 0 implies no active preset or shadow autofocus
+      if (s.occluderMode === 0) {
+        expect(s.activeOccPreset, `step ${step}`).toBeNull();
+        expect(s.autoFocusShadow, `step ${step}`).toBe(false);
+      }
+      // Invariant 4: all numeric state coordinates remain finite
+      expect(Number.isFinite(s.focalLengthCm), `step ${step}`).toBe(true);
+      expect(Number.isFinite(s.objectDistanceCm), `step ${step}`).toBe(true);
+      expect(Number.isFinite(s.screenDistanceCm), `step ${step}`).toBe(true);
+      expect(Number.isFinite(s.occluderXCm), `step ${step}`).toBe(true);
+    }
+  });
+
+  it('MA-24: clicking SNAP_SCREEN_TO_REAL_IMAGE while autoFocusShadow is active disables shadow autofocus and snaps to real image', () => {
+    let s = createInitialModeAState({
+      sourceKind: 'f-led',
+      focalLengthCm: 10,
+      objectDistanceCm: 30, // real image at v = 15 cm
+      screenDistanceCm: 20,
+      rayDisplayLevel: 1,
+      showLightCone: false,
+      screenMaterial: 'black-matte',
+      screenRemoved: false,
+      candleProbeEnabled: false,
+      candleProbeFrac: 1,
+    });
+    // Enable 1-shape occluder at x = -15 cm (shadow conjugate at v_occ = 30 cm) and turn on shadow autofocus
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -15 });
+    s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS_SHADOW' });
+    expect(s.autoFocusShadow).toBe(true);
+    expect(s.screenDistanceCm).toBeCloseTo(30, 1);
+
+    // Now click "对焦实像" -> must turn off autoFocusShadow and move screen to v = 15 cm
+    s = modeAReducer(s, { type: 'SNAP_SCREEN_TO_REAL_IMAGE' });
+    expect(s.autoFocusShadow).toBe(false);
+    expect(s.screenDistanceCm).toBeCloseTo(15, 1);
   });
 });

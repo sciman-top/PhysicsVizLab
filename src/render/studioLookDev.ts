@@ -172,7 +172,7 @@ export async function upgradeStudioEnvironment(
   options?: { disposePrevious?: boolean },
 ): Promise<{ source: 'hdri-studio-512' | 'procedural-softbox'; handle: StudioEnvHandle }> {
   try {
-    if (shouldAbort?.()) {
+    if (shouldAbort?.() || !studioHdrUrl) {
       return { source: 'procedural-softbox', handle: previous };
     }
     let buffer: ArrayBuffer;

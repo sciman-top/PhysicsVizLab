@@ -104,6 +104,39 @@ export interface LensViewAccommodationSolution {
  * Uses true 3D eye-to-image distance for the 10 cm physiological near point so oblique angles never
  * trigger false near-point blur.
  */
+/**
+ * Compute physiological inverse axial focus distance (cm^-1) for a target at
+ * positive axial distance `axialDistCm` ahead of the eye, accounting for 3D
+ * off-axis viewing distance and bounding grazing near-plane views (`axialDistCm -> 0+`)
+ * so oblique cameras crossing `x = v` never explode optical power or black out the lens.
+ */
+function computeClampedInvAxialFocus(
+  axialDistCm: number,
+  dy: number,
+  lz: number,
+): { invAxialFocusDist: number; eyeFocusDist3DCm: number } {
+  if (!Number.isFinite(axialDistCm) || axialDistCm <= 1e-4) {
+    return { invAxialFocusDist: 0, eyeFocusDist3DCm: Number.POSITIVE_INFINITY };
+  }
+  const dist3D = Math.hypot(axialDistCm, dy, lz);
+  // Allow oblique 3D views (e.g. dx = 6.8 cm, dist3D = 11.3 cm >= 10 cm) to achieve exact zero-spread
+  // focus, while capping inverse axial focus at 0.5 cm^-1 and smoothly rolling off to 0 across
+  // 0 < axialDistCm < 1.0 cm so grazing the real-image plane never throws pupil rays off the lens.
+  const MAX_SAFE_AXIAL_INV_FOCUS = 0.5;
+  const crossPlaneGate = axialDistCm >= 1.0 ? 1 : axialDistCm / 1.0;
+  if (dist3D >= EYE_NEAR_POINT_CM) {
+    return {
+      invAxialFocusDist: Math.min(MAX_SAFE_AXIAL_INV_FOCUS, 1 / axialDistCm) * crossPlaneGate,
+      eyeFocusDist3DCm: dist3D,
+    };
+  }
+  const axialNear = EYE_NEAR_POINT_CM * (axialDistCm / Math.max(1e-4, dist3D));
+  return {
+    invAxialFocusDist: Math.min(MAX_SAFE_AXIAL_INV_FOCUS, 1 / Math.max(1e-3, axialNear)) * crossPlaneGate,
+    eyeFocusDist3DCm: EYE_NEAR_POINT_CM,
+  };
+}
+
 export function solveEyeAccommodationForLensView(
   input: LensViewAccommodationInput,
 ): LensViewAccommodationSolution {
@@ -184,44 +217,39 @@ export function solveEyeAccommodationForLensView(
   let invAxialFocusDist = 0;
   let eyeFocusDist3DCm = Number.POSITIVE_INFINITY;
 
-  if (validGlasses && targetU !== null) {
-    const eyeEval = evaluateEyeViewingConvexLens({
-      lensFocalLengthCm: f,
-      objectDistanceCm: targetU,
-      eyeXCm: lx,
-      glassesFocalLengthCm: glassesFocalCm,
-      glassesXCm: activeGlassesXCm,
-    });
-    const uEff = eyeEval.effectiveUEyeCm;
-    if (!Number.isFinite(uEff) || uEff <= 0) {
-      invAxialFocusDist = 0;
-      eyeFocusDist3DCm = Number.POSITIVE_INFINITY;
-    } else if (uEff >= EYE_NEAR_POINT_CM) {
-      invAxialFocusDist = 1 / uEff;
-      eyeFocusDist3DCm = uEff;
+  if (validGlasses && (targetU !== null || input.collimatedParallel)) {
+    let uEff: number;
+    if (targetU !== null) {
+      const eyeEval = evaluateEyeViewingConvexLens({
+        lensFocalLengthCm: f,
+        objectDistanceCm: targetU,
+        eyeXCm: lx,
+        glassesFocalLengthCm: glassesFocalCm,
+        glassesXCm: activeGlassesXCm,
+      });
+      uEff = eyeEval.effectiveUEyeCm;
     } else {
-      invAxialFocusDist = 1 / EYE_NEAR_POINT_CM;
-      eyeFocusDist3DCm = EYE_NEAR_POINT_CM;
-    }
-  } else if (primaryTargetImageXCm !== null) {
-    const dxToTarget = lx - primaryTargetImageXCm;
-    if (dxToTarget <= 1e-4) {
-      // Virtual object behind eye or eye right at real image -> relaxed eye (focus at infinity)
-      invAxialFocusDist = 0;
-      eyeFocusDist3DCm = Number.POSITIVE_INFINITY;
-    } else {
-      const dist3D = Math.hypot(dxToTarget, dy, lz);
-      if (dist3D >= EYE_NEAR_POINT_CM) {
-        // Physiologically accommodable: exact axial focus at dxToTarget gives zero pupil spread on target plane
-        invAxialFocusDist = 1 / dxToTarget;
-        eyeFocusDist3DCm = dist3D;
+      // Collimated parallel light focuses at xS = f; refract through glasses at xG to obtain effective object distance uEff before eye H at lx.
+      const xS = f;
+      const dGH = lx - activeGlassesXCm;
+      const d1 = activeGlassesXCm - xS;
+      const uG = d1;
+      const denomG = uG - glassesFocalCm;
+      if (Math.abs(denomG) <= 1e-5) {
+        uEff = Number.POSITIVE_INFINITY;
       } else {
-        // Inside 10 cm physiological near point: clamp 3D accommodation distance to 10 cm along viewing ray
-        const axialNear = EYE_NEAR_POINT_CM * (dxToTarget / Math.max(1e-4, dist3D));
-        invAxialFocusDist = 1 / Math.max(1e-3, axialNear);
-        eyeFocusDist3DCm = EYE_NEAR_POINT_CM;
+        const vG = (uG * glassesFocalCm) / denomG;
+        uEff = dGH - vG;
       }
     }
+    const clamped = computeClampedInvAxialFocus(uEff, dy, lz);
+    invAxialFocusDist = clamped.invAxialFocusDist;
+    eyeFocusDist3DCm = clamped.eyeFocusDist3DCm;
+  } else if (primaryTargetImageXCm !== null) {
+    const dxToTarget = lx - primaryTargetImageXCm;
+    const clamped = computeClampedInvAxialFocus(dxToTarget, dy, lz);
+    invAxialFocusDist = clamped.invAxialFocusDist;
+    eyeFocusDist3DCm = clamped.eyeFocusDist3DCm;
   }
 
   return {
@@ -398,8 +426,10 @@ export function evaluatePupilAperturePixel(params: PupilRayTraceParams): PupilRa
     const dyp = tap.u * rPupil;
     const dzp = tap.v * rPupil;
 
-    let myRight = mY0 + dyp * invFoc;
-    let mzRight = mZ0 + dzp * invFoc;
+    const myAfterGlasses = mY0 + dyp * invFoc;
+    const mzAfterGlasses = mZ0 + dzp * invFoc;
+    let myRight = myAfterGlasses;
+    let mzRight = mzAfterGlasses;
     let etaK: number;
     let zetaK: number;
 
@@ -427,8 +457,13 @@ export function evaluatePupilAperturePixel(params: PupilRayTraceParams): PupilRa
     // 2. Right-side occluder (0 < occX < cx)
     let blocked = false;
     if (occMode !== 0 && occX > 0.01 && occX < cx - 0.01) {
-      const yOcc = etaK + occX * myRight;
-      const zOcc = zetaK + occX * mzRight;
+      const useEyeSideSegment = Pg !== 0 && occX > xG;
+      const yOcc = useEyeSideSegment
+        ? cy + dyp - (cx - occX) * myAfterGlasses
+        : etaK + occX * myRight;
+      const zOcc = useEyeSideSegment
+        ? cz + dzp - (cx - occX) * mzAfterGlasses
+        : zetaK + occX * mzRight;
       occPlaneYs.push(yOcc);
       if (isPointOccluded(domainOcc, yOcc, zOcc)) {
         blocked = true;

@@ -618,6 +618,9 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
             upperTarget.raysGroup.visible = false;
             upperTarget.coneGroup.visible = false;
             upperTarget.blindZoneGroup.visible = false;
+            rig.raysGroup.visible = prevLowerRaysVis;
+            rig.coneGroup.visible = prevLowerConeVis;
+            rig.blindZoneGroup.visible = prevLowerBlindVis;
             h.underlayScene.background = h.backdropTexture;
             h.renderer.setScissorTest(false);
             h.renderer.setViewport(0, 0, w, height);

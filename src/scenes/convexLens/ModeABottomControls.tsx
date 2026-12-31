@@ -332,8 +332,8 @@ export function ModeABottomControls(props: ModeABottomControlsProps) {
           title={
             derived.canAutoFocusScreen
               ? '开启后光屏随物体同步移动，始终显示清晰实像'
-              : state.occluderMode === 2
-                ? '1字屏模式下已禁用光源自动对焦，可使用“对焦实像”与顶栏“对焦剪影 / 自动对焦”对比'
+              : state.occluderMode === 2 && state.sourceKind === 'uniform-disk'
+                ? '均匀背光配 1 字屏无光源局部像特征，请使用顶栏“对焦剪影 / 自动对焦”观察 1 字剪影'
                 : '仅在已装光屏且实像位于光具座内时可开启'
           }
           style={{

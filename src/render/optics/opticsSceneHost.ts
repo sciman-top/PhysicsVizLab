@@ -352,6 +352,7 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
       controls.dispose();
       envHandle.dispose();
       backdropHandle.dispose();
+      keyLight.shadow.dispose();
       renderer.dispose();
       if (canvas.parentElement === container) {
         container.removeChild(canvas);

@@ -8,6 +8,7 @@
 
 import {
   Color,
+  GLSL3,
   HalfFloatType,
   LinearFilter,
   Mesh,
@@ -78,9 +79,11 @@ export function createRetinaWindowPass(): RetinaWindowPass {
   };
   const retinaCam = new OrthographicCamera(-1, 1, 1, -1, 0.05, 160);
   const retinaMat = new ShaderMaterial({
+    glslVersion: GLSL3,
     transparent: true,
     depthTest: false,
     depthWrite: false,
+    toneMapped: false,
     uniforms: {
       uTex: { value: null },
       uBlur: { value: 0.0 },
@@ -88,11 +91,13 @@ export function createRetinaWindowPass(): RetinaWindowPass {
       uHasRealImage: { value: 1.0 },
     },
     vertexShader: /* glsl */ `
-      varying vec2 vUv;
+      out vec2 vUv;
       void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
     `,
     fragmentShader: /* glsl */ `
-      varying vec2 vUv;
+      precision highp float;
+      in vec2 vUv;
+      out vec4 fragColor;
       uniform sampler2D uTex;
       uniform float uBlur;
       uniform float uFlip;
@@ -119,19 +124,18 @@ export function createRetinaWindowPass(): RetinaWindowPass {
             vec2 offset = vec2(cos(ang), sin(ang)) * rad;
             vec2 sUv = clamp(uv + offset, 0.004, 0.996);
             float w = 1.0 - 0.25 * (rad / max(uBlur, 0.0001));
-            col += texture2D(uTex, sUv).rgb * w;
+            col += texture(uTex, sUv).rgb * w;
             totalW += w;
           }
           col /= max(totalW, 0.0001);
         } else {
-          col = texture2D(uTex, uv).rgb;
+          col = texture(uTex, uv).rgb;
         }
-        gl_FragColor = vec4(col, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
+        // Strictly bounded Reinhard highlight roll-off [0, 1) + sRGB output encoding
+        vec3 mapped = col / (1.0 + col);
+        vec4 srgb = linearToOutputTexel(vec4(mapped, 1.0));
         float vig = smoothstep(0.38, 0.495, r) * ((uFlip > 0.5) ? 0.14 : 0.25);
-        gl_FragColor.rgb = clamp(gl_FragColor.rgb - vig, 0.0, 1.0);
-        gl_FragColor.a = 1.0;
+        fragColor = vec4(clamp(srgb.rgb - vig, 0.0, 1.0), 1.0);
       }
     `,
   });

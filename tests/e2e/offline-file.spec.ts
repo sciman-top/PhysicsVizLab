@@ -79,7 +79,15 @@ async function offlineGuard(page: Page) {
   const external: string[] = [];
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
   page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console.error: ${message.text()}`);
+    const txt = message.text();
+    if (message.type() === 'error') {
+      errors.push(`console.error: ${txt}`);
+    } else if (
+      message.type() === 'warning' &&
+      /THREE\.WebGLProgram|Shader Error|GL_INVALID|INVALID_OPERATION/i.test(txt)
+    ) {
+      errors.push(`webgl.warning: ${txt}`);
+    }
   });
   await page.route('http://**', (route) => {
     external.push(route.request().url());
@@ -416,8 +424,10 @@ test('standalone offline convex-lens runs from file:// with zero external reques
     await page.goto(`file:///${ARTIFACT_CONVEX_LENS.replace(/\\/g, '/')}`);
     await expect(page.getByTestId('convex-lens-3d-canvas')).toBeVisible();
 
-    // Verify precise object-distance numeric input allows clearing, typing multi-digit value, committing on Enter,
-    // and cancelling cleanly on Escape without committing the draft.
+    // Verify precise object-distance numeric input inside 「其它 ▴」 menu allows clearing, typing multi-digit value,
+    // committing on Enter, and cancelling cleanly on Escape without closing the menu or committing the draft.
+    const bar = page.getByRole('region', { name: '凸透镜成像控制栏' });
+    await bar.getByRole('button', { name: /其它/ }).click();
     const uInput = page.getByLabel('精确物距 (cm)');
     await uInput.click();
     await uInput.fill('');
@@ -429,6 +439,7 @@ test('standalone offline convex-lens runs from file:// with zero external reques
     await uInput.fill('42');
     await uInput.press('Escape');
     await expect(uInput).toHaveValue('15');
+    await bar.getByRole('button', { name: /其它/ }).click();
 
     // Regression guard: snapping to real image keeps the optical screen mounted (never hides it)
     await page.getByRole('button', { name: '对焦实像' }).click();
@@ -437,7 +448,6 @@ test('standalone offline convex-lens runs from file:// with zero external reques
 
     // Verify direct source buttons in bottom bar switch cleanly between 点光源 and F灯
     const modeNav = page.getByRole('navigation', { name: '凸透镜成像教学模式' });
-    const bar = page.getByRole('region', { name: '凸透镜成像控制栏' });
     await bar.getByRole('button', { name: '点光源', exact: true }).click();
     await expect(bar.getByRole('button', { name: '点光源', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await bar.getByRole('button', { name: 'F灯', exact: true }).click();
@@ -484,13 +494,15 @@ test('standalone offline convex-lens runs from file:// with zero external reques
     await page.getByRole('button', { name: '重置全部', exact: true }).click();
     await expect(bar.getByRole('button', { name: 'F灯', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-    // Verify dual bench ruler scale toggle (-50~+50 default <-> 0~100)
-    const rulerBtn = modeNav.getByRole('button', { name: /标尺/ });
-    await expect(rulerBtn).toHaveText('标尺 -50~+50');
+    // Verify dual bench ruler scale toggle (-50~+50 default <-> 0~100) inside 「其它 ▴」 menu
+    await bar.getByRole('button', { name: /其它/ }).click();
+    const rulerBtn = bar.getByRole('button', { name: /标尺/ });
+    await expect(rulerBtn).toHaveText('标尺：-50 ~ +50 cm');
     await rulerBtn.click();
-    await expect(rulerBtn).toHaveText('标尺 0~100');
+    await expect(rulerBtn).toHaveText('标尺：0 ~ 100 cm');
     await rulerBtn.click();
-    await expect(rulerBtn).toHaveText('标尺 -50~+50');
+    await expect(rulerBtn).toHaveText('标尺：-50 ~ +50 cm');
+    await bar.getByRole('button', { name: /其它/ }).click();
 
     // Switch back to 蜡烛 and verify multi-ray animation preserves 五线 & independent 光锥 toggle
     await bar.getByRole('button', { name: '蜡烛', exact: true }).click();
@@ -524,6 +536,10 @@ test('standalone offline convex-lens runs from file:// with zero external reques
     await expect(page.getByRole('button', { name: '逆向光路' })).toBeVisible();
     await page.getByRole('button', { name: '退出双联' }).click();
     await expect(page.getByTestId('convex-lens-3d-canvas')).toHaveCount(1);
+    const lensCanvasShot = await page.getByTestId('convex-lens-3d-canvas').screenshot();
+    expect(lensCanvasShot.byteLength, 'convex-lens offline WebGL canvas must render non-blank pixels').toBeGreaterThan(
+      8_000,
+    );
     await expect(page.getByRole('button', { name: '逆向光路' })).toHaveCount(0);
 
     // Switch across all 4 decoupled optical scenario tabs cleanly under file://

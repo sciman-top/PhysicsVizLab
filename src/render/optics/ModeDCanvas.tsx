@@ -43,6 +43,7 @@ export function ModeDCanvas(props: ModeDCanvasProps) {
 
   const hostRef = useRef<OpticsSceneHost | null>(null);
   const syncRef = useRef<(() => void) | null>(null);
+  const lastCameraCmdIdRef = useRef<number>(-1);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -121,7 +122,8 @@ export function ModeDCanvas(props: ModeDCanvasProps) {
   useEffect(() => {
     const cmd = props.cameraCommand;
     const host = hostRef.current;
-    if (!cmd || !host) return;
+    if (!cmd || !host || cmd.id === lastCameraCmdIdRef.current) return;
+    lastCameraCmdIdRef.current = cmd.id;
     const spec = MODE_D_CAMERAS[cmd.preset];
     if (!spec) return;
     host.flyTo(spec.pos, spec.target, 35, prefersReducedMotion());

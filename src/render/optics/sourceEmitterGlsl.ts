@@ -95,7 +95,7 @@ vec4 pvlEvalCandleFlame(
   blueZone = blueZone * blueZone * (0.45 + 0.55 * uFrac);
   float dVapor = (t - 0.19) * 6.0;
   float innerVapor = max(0.0, 1.0 - dVapor * dVapor);
-  innerVapor = innerVapor * innerVapor * smoothstep(0.68, 0.08, uFrac);
+  innerVapor = innerVapor * innerVapor * (1.0 - smoothstep(0.08, 0.68, uFrac));
   float hotCore = smoothstep(0.18, 0.46, t) * (1.0 - smoothstep(0.72, 0.98, t)) * sqrt(centerProfile);
 
   vec3 outerAmber = vec3(1.0, 0.44, 0.05);

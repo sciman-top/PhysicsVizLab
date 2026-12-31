@@ -643,6 +643,31 @@ export function solveExactGlassesForPrimaryImageCm(params: {
  * Complete secondary-imaging evaluator for an observer looking directly through a convex lens
  * without a screen (王耀强《眼睛直接观察凸透镜成像时的各种问题》).
  */
+/** Mode C 3D main convex lens radius (cm), shared by eyeViewingLensRig & EyeViewingPanels. */
+export const EYE_VIEWING_MAIN_LENS_RADIUS_CM = 4.4;
+
+/**
+ * Resolve glasses plane position `xG` and glasses-to-eye spacing `dGH` consistently
+ * between `evaluateEyeViewingConvexLens` and `computeEyeViewingPerceptionMetrics`.
+ */
+function resolveEyeGlassesSpacing(
+  eyeXCm: number,
+  rawGlassesX: number | null | undefined,
+): { canFitGlasses: boolean; dGH: number; xG: number } {
+  const canFitGlasses = eyeXCm > 0.1;
+  const dGH =
+    rawGlassesX !== null && rawGlassesX !== undefined && Number.isFinite(rawGlassesX)
+      ? Math.max(0.05, Math.min(Math.max(0.05, eyeXCm - 0.05), eyeXCm - rawGlassesX))
+      : canFitGlasses
+        ? Math.min(EYE_GLASSES_TO_H_CM, Math.max(0.05, eyeXCm * 0.5))
+        : EYE_GLASSES_TO_H_CM;
+  return {
+    canFitGlasses,
+    dGH,
+    xG: eyeXCm - dGH,
+  };
+}
+
 export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeViewingLensResult {
   const f = input.lensFocalLengthCm;
   const u = input.objectDistanceCm;
@@ -665,14 +690,8 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
       : null;
   const rawGlassesX = input.glassesXCm ?? null;
   // Keep spectacle plane strictly to the right of the main convex lens (x_g > 0) and in front of eye H.
-  const canFitGlasses = eyeX > 0.1;
+  const { canFitGlasses, dGH } = resolveEyeGlassesSpacing(eyeX, rawGlassesX);
   const glassesF = canFitGlasses ? rawValidGlassesF : null;
-  const dGH =
-    rawGlassesX !== null && Number.isFinite(rawGlassesX)
-      ? Math.max(0.05, Math.min(eyeX - 0.05, eyeX - rawGlassesX))
-      : canFitGlasses
-        ? Math.min(EYE_GLASSES_TO_H_CM, Math.max(0.05, eyeX * 0.5))
-        : EYE_GLASSES_TO_H_CM;
   const autoAccommodate = input.autoAccommodate ?? true;
   const rawManualEyeF = input.manualEyeFocalLengthCm ?? EYE_F_MAX_CM;
   const manualEyeF =
@@ -1089,15 +1108,14 @@ export function computeEyeViewingPerceptionMetrics(
     glassesFocalCm,
     glassesXCm,
     objectHalfHeightCm = 0.9,
-    mainLensRadiusCm = 4.4,
+    mainLensRadiusCm = DEFAULT_LENS_RADIUS_CM,
     nakedEyeRefDistCm = 25,
   } = input;
 
   const fSafe = Math.max(0.5, lensFocalLengthCm);
   const thetaRef = objectHalfHeightCm / Math.max(1, nakedEyeRefDistCm);
-  const xG = glassesXCm ?? eyeXCm - EYE_GLASSES_TO_H_CM;
-  const dGH = Math.max(0.05, eyeXCm - xG);
-  const useG = glassesEnabled && xG > 0.8 && dGH > 0.6 && Math.abs(glassesFocalCm) > 1e-3;
+  const { canFitGlasses, dGH, xG } = resolveEyeGlassesSpacing(eyeXCm, glassesXCm);
+  const useG = glassesEnabled && canFitGlasses && Math.abs(glassesFocalCm) > 1e-3;
   const P_g = useG ? 1 / glassesFocalCm : 0;
 
   let mChiefAfterG: number;

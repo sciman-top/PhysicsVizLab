@@ -954,4 +954,23 @@ describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix
     });
     expect(mFocal.angularMagnification).toBeCloseTo(2.5, 4);
   });
+
+  it('EYE-20: computeEyeViewingPerceptionMetrics matches evaluateEyeViewingConvexLens glasses gate near main lens (eyeX < 1.68)', () => {
+    const closeEye = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 1.2,
+      glassesFocalLengthCm: -16.7,
+    });
+    const metrics = computeEyeViewingPerceptionMetrics({
+      result: closeEye,
+      lensFocalLengthCm: 10,
+      eyeXCm: 1.2,
+      glassesEnabled: true,
+      glassesFocalCm: -16.7,
+    });
+    expect(Number.isFinite(metrics.angularMagnification)).toBe(true);
+    expect(Number.isFinite(metrics.apertureAngularMag)).toBe(true);
+    expect(metrics.apertureAngularMag).toBeGreaterThan(0);
+  });
 });

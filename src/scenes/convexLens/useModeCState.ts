@@ -2,6 +2,7 @@ import { useMemo, useReducer, useState } from 'react';
 import {
   EYE_F_MAX_CM,
   EYE_GLASSES_TO_H_CM,
+  EYE_VIEWING_MAIN_LENS_RADIUS_CM,
   evaluateAxialRefractionError,
   evaluateEyeViewingConvexLens,
   evaluateHumanEyeABCD,
@@ -12,6 +13,8 @@ import {
   EYE_VIEW_DEFAULT_F_CM,
   EYE_VIEW_DEFAULT_GLASSES_F_CM,
   EYE_VIEW_DEFAULT_U_CM,
+  EYE_VIEW_MAX_U_CM,
+  EYE_VIEW_MIN_U_CM,
 } from './constants';
 import { INITIAL_SINGLE_EYE_STATE, singleEyeReducer } from './eyeStateReducer';
 
@@ -73,6 +76,14 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
     [eyeObjectAtInfinity, eyeObjectDistCm, eyeFocalLengthCm, eyeAxialElongationCm, eyeGlassesEnabled, eyeGlassesFocalCm],
   );
 
+  const minGlassesGapCm = useMemo(() => {
+    const mainHalfThick = Math.min(
+      2.1,
+      0.14 + (EYE_VIEWING_MAIN_LENS_RADIUS_CM * EYE_VIEWING_MAIN_LENS_RADIUS_CM) / Math.max(4.5, 2 * Math.max(3, eyeViewLensF)),
+    );
+    return Number(Math.max(1.7, mainHalfThick + 0.72 + 0.15).toFixed(2));
+  }, [eyeViewLensF]);
+
   const eyeViewingResult = useMemo(
     () =>
       evaluateEyeViewingConvexLens({
@@ -81,17 +92,18 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
         eyeXCm: eyeViewEyeX,
         glassesFocalLengthCm: eyeViewGlassesEnabled ? eyeViewGlassesFocalCm : null,
         glassesXCm: eyeViewGlassesEnabled ? eyeViewGlassesX : null,
+        mainLensRadiusCm: EYE_VIEWING_MAIN_LENS_RADIUS_CM,
       }),
     [eyeViewLensF, eyeViewObjU, eyeViewEyeX, eyeViewGlassesEnabled, eyeViewGlassesFocalCm, eyeViewGlassesX],
   );
 
   const updateEyeViewEyeX = (rawNextX: number) => {
-    const minEyeX = eyeViewGlassesEnabled ? 3.1 : 3;
+    const minEyeX = eyeViewGlassesEnabled ? Math.max(3.1, minGlassesGapCm + 1.4) : 3;
     const clampedX = Number(Math.max(minEyeX, Math.min(50, rawNextX)).toFixed(1));
     setEyeViewEyeX(clampedX);
     setEyeViewGlassesX((prevGX) =>
-      !eyeViewGlassesEnabled || prevGX > clampedX - 1.4 || prevGX < 1.7
-        ? Number(Math.max(1.7, Math.min(clampedX - 1.4, clampedX - EYE_GLASSES_TO_H_CM)).toFixed(2))
+      !eyeViewGlassesEnabled || prevGX > clampedX - 1.4 || prevGX < minGlassesGapCm
+        ? Number(Math.max(minGlassesGapCm, Math.min(clampedX - 1.4, clampedX - EYE_GLASSES_TO_H_CM)).toFixed(2))
         : prevGX,
     );
   };
@@ -104,19 +116,21 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
     const objWorldX = eyeViewLensX - eyeViewObjU;
     const eyeWorldX = eyeViewLensX + eyeViewEyeX;
     const glassesWorldX = eyeViewLensX + eyeViewGlassesX;
-    const mainHalfThick = Math.min(2.1, 0.14 + (4.4 * 4.4) / Math.max(4.5, 2 * Math.max(3, eyeViewLensF)));
-    const minGlassesGap = Math.max(1.7, mainHalfThick + 0.72 + 0.15);
-    const minLensX = Math.max(-24, objWorldX + 4, eyeWorldX - 50);
+    const minGlassesGap = minGlassesGapCm;
+    const minEyeX = eyeViewGlassesEnabled ? Math.max(3.1, minGlassesGap + 1.4) : 3;
+    const minLensX = Math.max(-24, objWorldX + EYE_VIEW_MIN_U_CM, eyeWorldX - 50);
     const maxLensX = Math.min(
       24,
-      objWorldX + 35,
+      objWorldX + EYE_VIEW_MAX_U_CM,
       eyeViewGlassesEnabled ? glassesWorldX - minGlassesGap : eyeWorldX - 3,
-      eyeWorldX - (eyeViewGlassesEnabled ? 3.1 : 3),
+      eyeWorldX - minEyeX,
     );
     if (maxLensX < minLensX) return;
     const nextLensX = Number(Math.max(minLensX, Math.min(maxLensX, rawNextLensX)).toFixed(1));
-    const nextObjU = Number(Math.max(4, Math.min(35, nextLensX - objWorldX)).toFixed(1));
-    const nextEyeX = Number(Math.max(eyeViewGlassesEnabled ? 3.1 : 3, Math.min(50, eyeWorldX - nextLensX)).toFixed(1));
+    const nextObjU = Number(
+      Math.max(EYE_VIEW_MIN_U_CM, Math.min(EYE_VIEW_MAX_U_CM, nextLensX - objWorldX)).toFixed(1),
+    );
+    const nextEyeX = Number(Math.max(minEyeX, Math.min(50, eyeWorldX - nextLensX)).toFixed(1));
     const nextGlassesX = Number(
       Math.max(minGlassesGap, Math.min(nextEyeX - 1.4, glassesWorldX - nextLensX)).toFixed(2),
     );
@@ -161,6 +175,7 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
     exactGlassesFocalCm,
     eyeResult,
     eyeViewingResult,
+    minGlassesGapCm,
     updateEyeViewEyeX,
     updateEyeViewLensX,
   };

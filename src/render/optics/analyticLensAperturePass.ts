@@ -254,8 +254,10 @@ void main() {
     float dyp = pOff.x;
     float dzp = pOff.y;
 
-    float myRight = mY0 + dyp * uInvAxialFocus;
-    float mzRight = mZ0 + dzp * uInvAxialFocus;
+    float myAfterGlasses = mY0 + dyp * uInvAxialFocus;
+    float mzAfterGlasses = mZ0 + dzp * uInvAxialFocus;
+    float myRight = myAfterGlasses;
+    float mzRight = mzAfterGlasses;
     float etaK;
     float zetaK;
 
@@ -280,8 +282,13 @@ void main() {
     // 2. Right-side occluder (0 < uOccluderX < cx)
     float trans = 1.0;
     if (uOccluderMode != 0 && uOccluderX > 0.01 && uOccluderX < cx - 0.01) {
-      float yOcc = etaK + uOccluderX * myRight;
-      float zOcc = zetaK + uOccluderX * mzRight;
+      bool useEyeSideSegment = abs(uGlassesPower) > 1e-6 && uOccluderX > uGlassesX;
+      float yOcc = useEyeSideSegment
+        ? (cy + dyp - (cx - uOccluderX) * myAfterGlasses)
+        : (etaK + uOccluderX * myRight);
+      float zOcc = useEyeSideSegment
+        ? (cz + dzp - (cx - uOccluderX) * mzAfterGlasses)
+        : (zetaK + uOccluderX * mzRight);
       trans = occluderTransmittance(yOcc, zOcc, occAA);
       if (trans <= 0.001) continue;
     }

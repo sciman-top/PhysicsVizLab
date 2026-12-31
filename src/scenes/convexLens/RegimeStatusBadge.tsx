@@ -33,7 +33,7 @@ export function RegimeStatusBadge(props: RegimeStatusBadgeProps) {
   const m = paraxial.signedMagnification;
 
   let conclusion: ReactNode = null;
-  if (collimatedParallel) {
+  if (collimatedParallel && showConclusion) {
     conclusion = '平行光（物在无穷远）· 会聚于焦点 F′';
   } else if (isPointSourceOnAxis && showConclusion) {
     if (paraxial.imageType === 'real') {
