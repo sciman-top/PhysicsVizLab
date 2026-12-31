@@ -269,7 +269,10 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       if (w <= 0 || h <= 0) return;
 
       const cssScale = getEffectiveCanvasScale(canvas);
-      const dpr = Math.min(2.5, (window.devicePixelRatio || 1) * cssScale);
+      const rawDpr = Math.min(2.5, (window.devicePixelRatio || 1) * cssScale);
+      // Cap backing-store vertical height to 1440px (matching 3D high tier) so 4K classroom displays
+      // do not allocate 4800×2400 2D buffers during 60fps locus animation.
+      const dpr = h * rawDpr > 1440 ? Math.max(1, 1440 / h) : rawDpr;
       const targetW = Math.max(1, Math.round(w * dpr));
       const targetH = Math.max(1, Math.round(h * dpr));
       if (canvas.width !== targetW || canvas.height !== targetH) {

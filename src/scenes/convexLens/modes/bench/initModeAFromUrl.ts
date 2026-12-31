@@ -29,10 +29,22 @@ export function buildInitialModeAStateFromUrl(
   const hasExplicitU = rawU !== '' && Number.isFinite(Number(rawU)) && Number(rawU) > 0;
   const rawV = rawUrlParams.get('v')?.trim() ?? '';
   const hasExplicitV = rawV !== '' && Number.isFinite(Number(rawV)) && Number(rawV) > 0;
-  const hasExplicitScreen = rawUrlParams.has('screen') || hasExplicitV;
+  const rawScreen = rawUrlParams.get('screen')?.trim() ?? '';
+  const hasExplicitScreen =
+    rawScreen === 'none' ||
+    rawScreen === 'black-matte' ||
+    rawScreen === 'white-matte' ||
+    rawScreen === 'frosted-glass' ||
+    hasExplicitV;
   const hasExplicitRays =
     rawUrlParams.has('rays') || rawUrlParams.has('rayLevel') || rawUrlParams.has('cone');
-  const hasExplicitSource = rawUrlParams.has('source');
+  const rawSource = rawUrlParams.get('source')?.trim() ?? '';
+  const hasExplicitSource =
+    rawSource === 'candle' ||
+    rawSource === 'f-led' ||
+    rawSource === 'point-bulb' ||
+    rawSource === 'uniform-disk' ||
+    rawSource === 'parallel';
 
   const sourceDefaultSnap = getDefaultSnapshotForSource(initialUrl.sourceKind);
   const initF = Math.max(BENCH_FOCAL_MIN_CM, Math.min(BENCH_FOCAL_MAX_CM, initialFocalLengthCm));

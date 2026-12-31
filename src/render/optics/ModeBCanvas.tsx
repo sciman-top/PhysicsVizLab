@@ -37,6 +37,7 @@ import { createRetinaWindowPass } from './offscreenPasses';
 import {
   createThinLensRefractionPass,
   isWorldPointOverlappingLensAperture,
+  LAYER_OPTICAL_REFRACT,
   markOpticalRefractable,
   type ThinLensRefractionPass,
 } from './thinLensRefractionPass';
@@ -134,6 +135,7 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
     dummyScreenTex.needsUpdate = true;
 
     const rendererLogicalSize = new Vector2();
+    const realImgWorldCenter = new Vector3();
 
     let rig: ReturnType<typeof buildOpticalBenchRig> | null = null;
     let modeBRig: ReturnType<typeof createModeB3DRig> | null = null;
@@ -215,9 +217,10 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
               refractionSol.active &&
               refractionSol.isObserverOnImageSide &&
               Boolean(modeBRig) &&
+              modeBRig!.getRealImageWorldCenter(realImgWorldCenter) &&
               isWorldPointOverlappingLensAperture(
                 h.camera,
-                modeBRig!.imgCenterMarker.position,
+                realImgWorldCenter,
                 p.lensXCm,
                 p.lensOffsetYCm,
                 DEFAULT_LENS_RADIUS_CM,
@@ -306,8 +309,15 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
     rig.setQualityTier(host.getTier());
 
     modeBRig = createModeB3DRig();
-    // Mode B refracts only the 3D illuminated geometric object itself (never the bench rail/stand/tabletop)
+    // Mode B refracts only the 3D illuminated geometric object itself (never the bench rail/stand/tabletop).
+    // Also enable LAYER_OPTICAL_REFRACT on all lights in host.scene so Three.js WebGLRenderer.projectObject
+    // illuminates the refracted 3D mesh identically to the main pass instead of rendering it dark.
     markOpticalRefractable(modeBRig.objectGroup);
+    host.scene.traverse((obj) => {
+      if ((obj as { isLight?: boolean }).isLight) {
+        obj.layers.enable(LAYER_OPTICAL_REFRACT);
+      }
+    });
     host.scene.add(modeBRig.objectGroup);
     imageScene.add(modeBRig.imageGroup);
 
@@ -457,7 +467,7 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
       rig.updateFocalMarkers(p.focalLengthCm, p.lensXCm, p.lensOffsetYCm, useEyeLensModel ? EYE_N_VITREOUS : 1);
       rig.updateEyeLensModel(useEyeLensModel, p.modeBRetinaDistCm ?? p.focalLengthCm, p.lensOffsetYCm);
 
-      const stemBaseY = -7.7;
+      const stemBaseY = -7.95;
       rig.lensAssembly.group.position.x = p.lensXCm;
       rig.lensAssembly.glassMesh.position.y = p.lensOffsetYCm;
       rig.lensAssembly.groundEdgeMesh.position.y = p.lensOffsetYCm;

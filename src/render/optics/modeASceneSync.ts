@@ -154,7 +154,9 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
       rig.updateFocalMarkers(p.focalLengthCm, p.lensXCm, p.lensOffsetYCm, 1, showAxisAndFocal);
 
       // 2. Position lens, source, screen, principal axis
-      const stemBaseY = -10.5 + 2.8;
+      // Seat vertical post stems slightly inside Carriage_PostCollar (top at BENCH_RAIL_TOP_Y + 2.7 = -7.80)
+      // so there is zero visible air gap between the chrome post and brass collar in close-up views.
+      const stemBaseY = -10.5 + 2.55;
       rig.updateEyeLensModel(false, p.focalLengthCm, p.lensOffsetYCm);
       rig.lensAssembly.group.position.x = p.lensXCm;
       rig.lensAssembly.glassMesh.position.y = p.lensOffsetYCm;
@@ -226,7 +228,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         rig.sourceAssembly.dragHitbox.position.set(0, p.candleBaseYCm + 4.0, 0);
         rig.sourceAssembly.dragHitbox.scale.set(1, 1, 1);
       } else {
-        rig.sourceAssembly.dragHitbox.position.set(0, -1, 0);
+        rig.sourceAssembly.dragHitbox.position.set(0, -1 + p.sourceOffsetYCm, 0);
         rig.sourceAssembly.dragHitbox.scale.set(1, 1, 1);
       }
 

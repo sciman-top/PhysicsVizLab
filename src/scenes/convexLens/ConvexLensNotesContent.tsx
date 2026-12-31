@@ -182,7 +182,7 @@ function EyeSingleNotes() {
             <Formula><Frac num={<Var sub="e">v′</Var>} den={<Var sub="retina">v′</Var>} /></Formula> 严格由真实光学方程驱动。
           </li>
           <li>
-            模型调节近点取 <Formula>10<Unit>cm</Unit></Formula>（对应青少年 <Formula>10<Unit>D</Unit></Formula> 调节极限，区别于教材常规明视距离 <Formula>25<Unit>cm</Unit></Formula>），简化瞳孔与眼主平面重合，不包含非球面角膜与梯度折射率晶状体。
+            模型调节近点取 <Formula>10<Unit>cm</Unit></Formula>（对应青少年 <Formula>10<Unit>D</Unit></Formula> 调节极限，区别于教材常规明视距离 <Formula>25<Unit>cm</Unit></Formula>），精准配镜已计入镜眼距 <Formula><Var sub="gH">d</Var><Op>≈</Op>1.63<Unit>cm</Unit></Formula>，简化瞳孔与眼主平面重合，不包含非球面角膜与梯度折射率晶状体。
           </li>
         </ul>
       </div>
@@ -202,7 +202,7 @@ function EyeViewNotes() {
           <li>
             <strong>眼睛从远到近靠近透镜的四段视觉变化</strong>：
             ① <strong>在 <Formula><Var>S′</Var></Formula> 后方大于近点（<Formula><Op>&gt;</Op>10<Unit>cm</Unit></Formula>）</strong>：视网膜成正立实像，大脑还原为<strong>清晰倒立像</strong>；
-            ② <strong>在 <Formula><Var>S′</Var></Formula> 后方近点内</strong>：超出晶状体变焦极限，像落视网膜后，<strong>模糊倒立</strong>（小于眼焦距时无法成像）；
+            ② <strong>在 <Formula><Var>S′</Var></Formula> 后方近点内</strong>：超出晶状体变焦极限，像落视网膜后，<strong>模糊倒立</strong>（小于眼焦距时出射光在眼内发散，无法在视网膜后汇聚成实像）；
             ③ <strong>恰好位于 <Formula><Var>S′</Var></Formula> 处</strong>：对人眼物距 <Formula><Var sub="e">u</Var><Op>=</Op>0</Formula>、像距 <Formula><Var sub="e">v</Var><Op>=</Op>0</Formula>，<strong>看不见像</strong>（注意：此时物体并不在凸透镜焦点上！）；
             ④ <strong>在 <Formula><Var>S′</Var></Formula> 前方（透镜与 <Formula><Var>S′</Var></Formula> 之间）</strong>：会聚光束尚未相交即入眼，<Formula><Var>S′</Var></Formula> 成为人眼的<strong>虚物（<Formula><Var sub="e">u</Var><Op>&lt;</Op>0</Formula>）</strong>，视网膜成<strong>倒立缩小实像</strong>，大脑颠倒后竟看到<strong>“正立”的像</strong>！
           </li>

@@ -130,11 +130,13 @@ export function createModeADragController(options: ModeADragControllerOptions): 
   };
 
   const getDraggableEntries = (): Array<{ root: Object3D; kind: ModeADragTargetKind }> => {
-    const p = getProps();
+    const p = getActiveDragProps();
     const probeActive = Boolean(p.candleProbeEnabled) && p.sourceKind === 'candle' && !p.collimatedParallel;
+    const canDragOccluder =
+      rig.occluderAssembly.group.visible && Boolean(p.onDragOccluderX || p.onDragOccluderOffsetY);
     return [
       ...(probeActive ? [{ root: rig.candleProbeDragTarget, kind: 'candle-probe' as const }] : []),
-      ...(rig.occluderAssembly.group.visible ? [{ root: rig.occluderAssembly.group, kind: 'occluder' as const }] : []),
+      ...(canDragOccluder ? [{ root: rig.occluderAssembly.group, kind: 'occluder' as const }] : []),
       ...(!p.collimatedParallel ? [{ root: rig.sourceAssembly.group, kind: 'source' as const }] : []),
       { root: rig.lensAssembly.group, kind: 'lens' as const },
       ...(!p.screenRemoved ? [{ root: rig.screenAssembly.group, kind: 'screen' as const }] : []),

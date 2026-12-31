@@ -326,6 +326,7 @@ export function ModeABottomControls(props: ModeABottomControlsProps) {
         </button>
         <button
           type="button"
+          aria-label="自动对焦实像"
           aria-pressed={derived.activeAutoFocus}
           disabled={!derived.canAutoFocusScreen}
           onClick={() => dispatch({ type: 'TOGGLE_AUTO_FOCUS' })}

@@ -269,7 +269,11 @@ export interface HumanEyeInput {
   readonly pupilRadiusCm?: number;
   /** External main convex lens radius (cm). Only pass when observing through a main lens at x = 0; omit for standalone eye. */
   readonly mainLensRadiusCm?: number | null;
+  /** Spectacle lens aperture radius (cm). Defaults to EYE_DEFAULT_GLASSES_RADIUS_CM (1.75 cm, matching 3D rig & pupilRayTrace). */
+  readonly glassesApertureRadiusCm?: number;
 }
+
+export const EYE_DEFAULT_GLASSES_RADIUS_CM = 1.75;
 
 export interface HumanEyeResult {
   readonly systemMatrix: Matrix2x2;
@@ -327,7 +331,8 @@ export function evaluateHumanEyeABCD(input: HumanEyeInput): HumanEyeResult {
     }
     mainLensR = Math.max(0.05, input.mainLensRadiusCm);
   }
-  const glassesApertureR = 2.5;
+  const rawGlassesR = input.glassesApertureRadiusCm ?? EYE_DEFAULT_GLASSES_RADIUS_CM;
+  const glassesApertureR = Number.isFinite(rawGlassesR) && rawGlassesR > 0.05 ? rawGlassesR : EYE_DEFAULT_GLASSES_RADIUS_CM;
   const fG = input.glassesFocalLengthCm ?? null;
 
   const isInfinityObject = xS === Number.POSITIVE_INFINITY || xS === Number.NEGATIVE_INFINITY;
@@ -740,16 +745,9 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
     pupilRadiusCm: input.pupilRadiusCm ?? EYE_DEFAULT_PUPIL_RADIUS_CM,
   });
 
-  // Exact ABCD chief-ray field-stop half-height visible on primary image plane S' through
-  // BOTH the main lens aperture (at x = 0, radius mainLensR) and optional glasses rim (at x_g, radius 2.5 cm).
-  // For a chief ray passing through pupil center (eyeX, 0) with angle theta_H just before H:
-  //   y_g = -dGH * theta_H
-  //   theta_beforeG = (1 - dGH * P_g) * theta_H
-  //   y(v) = -(u_e - d1 * dGH * P_g) * theta_H = -m01 * theta_H
-  //   y(0) = -(eyeX - x_g * dGH * P_g) * theta_H
-  // Bare eye (P_g = 0) reduces identically to R_lens * |u_e| / eyeX.
+  // Exact ABCD chief-ray field-stop half-height visible on S' through main lens (mainLensR) & glasses (glassesApertureR).
   const glassesPower = glassesF !== null ? 1 / glassesF : 0;
-  const glassesApertureR = 2.5;
+  const glassesApertureR = EYE_DEFAULT_GLASSES_RADIUS_CM;
   const xG = eyeX - dGH;
   const d1Primary = primaryImageXCm !== null ? xG - primaryImageXCm : null;
   const m01ToH =

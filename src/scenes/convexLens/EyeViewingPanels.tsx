@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   computeEyeViewingPerceptionMetrics,
   EYE_VIEWING_LENS_PRESETS,
@@ -39,6 +40,9 @@ export function EyeViewingPerceptionCard({
   glassesXCm?: number;
   rightOffsetPx?: number;
 }) {
+  const clipIdBase = useId();
+  const retinaClipId = `${clipIdBase}-retina-aperture-clip`;
+  const brainClipId = `${clipIdBase}-brain-aperture-clip`;
   // Physically calibrated blur: proportional to retinal blur radius so Wang Yaoqiang Fig. 8
   // (blurR ≈ 0.056 cm vs ~0.30 cm retinal F height) shows realistic overlapping LED bokeh,
   // while sharply focused states remain strictly 0 px and blur stays strictly monotone.
@@ -217,7 +221,7 @@ export function EyeViewingPerceptionCard({
               flexShrink: 0,
             }}
           >
-            {renderObjectSvg(retTransform, '#ff3036', 'eye-view-retina-aperture-clip')}
+            {renderObjectSvg(retTransform, '#ff3036', retinaClipId)}
           </div>
         </div>
 
@@ -242,7 +246,7 @@ export function EyeViewingPerceptionCard({
               flexShrink: 0,
             }}
           >
-            {renderObjectSvg(brainTransform, '#ff3036', 'eye-view-brain-aperture-clip')}
+            {renderObjectSvg(brainTransform, '#ff3036', brainClipId)}
           </div>
         </div>
       </div>
@@ -504,7 +508,7 @@ export function EyeViewingControlBarSlice(props: {
           } else {
             const fOpt = eyeViewingResult.exactCorrectionGlassesFocalCm;
             onChangeGlassesFocalCm(
-              fOpt !== null && fOpt > 0 ? Number(Math.max(2, Math.min(60, fOpt)).toFixed(1)) : 10.0,
+              fOpt !== null && fOpt > 0 ? Number(Math.max(2, Math.min(66.67, fOpt)).toFixed(2)) : 10.0,
             );
             onChangeGlassesEnabled(true);
           }
@@ -538,7 +542,7 @@ export function EyeViewingControlBarSlice(props: {
           } else {
             const fOpt = eyeViewingResult.exactCorrectionGlassesFocalCm;
             onChangeGlassesFocalCm(
-              fOpt !== null && fOpt < 0 ? Number(Math.max(-60, Math.min(-2, fOpt)).toFixed(2)) : -16.67,
+              fOpt !== null && fOpt < 0 ? Number(Math.max(-66.67, Math.min(-2, fOpt)).toFixed(2)) : -16.67,
             );
             onChangeGlassesEnabled(true);
           }
@@ -582,10 +586,11 @@ export function EyeViewingControlBarSlice(props: {
         </span>
         <input
           type="range"
+          aria-label="眼镜片度数"
           disabled={!eyeViewGlassesEnabled}
           min={150}
           max={5000}
-          step={5}
+          step={1}
           value={
             Math.abs(eyeViewGlassesFocalCm) > 1e-3
               ? Math.max(150, Math.min(5000, Math.round(Math.abs(10000 / eyeViewGlassesFocalCm))))
@@ -607,8 +612,8 @@ export function EyeViewingControlBarSlice(props: {
           if (fOpt !== null) {
             const clamped =
               fOpt < 0
-                ? Number(Math.max(-60, Math.min(-2, fOpt)).toFixed(1))
-                : Number(Math.max(2, Math.min(60, fOpt)).toFixed(1));
+                ? Number(Math.max(-66.67, Math.min(-2, fOpt)).toFixed(2))
+                : Number(Math.max(2, Math.min(66.67, fOpt)).toFixed(2));
             onChangeGlassesFocalCm(clamped);
             onChangeGlassesEnabled(true);
           }

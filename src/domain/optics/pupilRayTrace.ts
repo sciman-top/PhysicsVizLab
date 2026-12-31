@@ -28,6 +28,7 @@ import {
   type DiskSample2D,
 } from './apertureIntegration.ts';
 import {
+  EYE_DEFAULT_GLASSES_RADIUS_CM,
   EYE_DEFAULT_PUPIL_RADIUS_CM,
   EYE_NEAR_POINT_CM,
   evaluateEyeViewingConvexLens,
@@ -43,7 +44,7 @@ import {
 } from './presets.ts';
 import { SINGULARITY_EPS_CM } from './thinLens3d.ts';
 
-export const PUPIL_GLASSES_RADIUS_CM = 1.75;
+export const PUPIL_GLASSES_RADIUS_CM = EYE_DEFAULT_GLASSES_RADIUS_CM;
 export const COLLIMATED_HALF_ANGLE_RAD = 0.03;
 const MIN_AXIAL_COSINE = 0.14;
 
@@ -436,8 +437,9 @@ export function evaluatePupilAperturePixel(params: PupilRayTraceParams): PupilRa
     if (Pg !== 0) {
       const yG = cy + dyp - dGH * myRight;
       const zG = cz + dzp - dGH * mzRight;
-      if (yG * yG + zG * zG <= PUPIL_GLASSES_RADIUS_CM * PUPIL_GLASSES_RADIUS_CM) {
-        myRight = myRight + yG * Pg;
+      const dyG = yG - yL;
+      if (dyG * dyG + zG * zG <= PUPIL_GLASSES_RADIUS_CM * PUPIL_GLASSES_RADIUS_CM) {
+        myRight = myRight + dyG * Pg;
         mzRight = mzRight + zG * Pg;
       }
       etaK = yG - xG * myRight;

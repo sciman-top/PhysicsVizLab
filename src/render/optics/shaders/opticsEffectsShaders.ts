@@ -86,7 +86,7 @@ void main() {
 
   if (uIsHalo > 0.5) {
     // Soft outer thermal aura enveloping the candle flame
-    float radial = pow(clamp(ndotv, 0.0, 1.0), 2.4);
+    float radial = pow(max(clamp(ndotv, 0.0, 1.0), 1e-5), 2.4);
     float vertical = smoothstep(0.02, 0.28, h) * (1.0 - smoothstep(0.50, 1.0, h));
     vec3 auraCol = mix(vec3(1.0, 0.34, 0.03), vec3(1.0, 0.72, 0.20), radial);
     float alpha = radial * vertical * (0.36 + 0.07 * shimmer) * uOpacity * occVis;
@@ -103,7 +103,7 @@ void main() {
   float dVapor = (h - 0.19) / 0.13;
   float innerVapor = exp(-(dVapor * dVapor)) * smoothstep(0.32, 0.92, ndotv);
   // 3. Incandescent yellow-white luminous soot mantle (middle & upper body)
-  float hotCore = smoothstep(0.20, 0.48, h) * (1.0 - smoothstep(0.70, 0.98, h)) * pow(ndotv, 0.75);
+  float hotCore = smoothstep(0.20, 0.48, h) * (1.0 - smoothstep(0.70, 0.98, h)) * pow(max(ndotv, 1e-5), 0.75);
   // 4. Warm amber-orange outer mantle & feathery flame tip
   vec3 outerAmber = vec3(1.0, 0.42, 0.04);
   vec3 midGold = vec3(1.0, 0.80, 0.24);
@@ -118,7 +118,7 @@ void main() {
   col += vec3(0.12, 0.06, 0.01) * shimmer * smoothstep(0.40, 0.95, h);
 
   // Soft atmospheric edge & tip feathering so the flame never looks like a solid plastic droplet
-  float edgeFeather = pow(smoothstep(0.02, 0.64, ndotv), 1.15);
+  float edgeFeather = pow(max(smoothstep(0.02, 0.64, ndotv), 1e-5), 1.15);
   float baseFade = smoothstep(0.0, 0.05, h);
   float tipFade = 1.0 - smoothstep(0.74, 1.0, h);
   float hollowAlpha = 1.0 - innerVapor * 0.42;
@@ -160,7 +160,7 @@ out vec4 fragColor;
 void main() {
   float ndotv = clamp(abs(dot(normalize(vNormalWorld), normalize(vViewDirWorld))), 0.0, 1.0);
   // Incandescent center axis fading smoothly into vivid saturated outer halo
-  float core = pow(ndotv, 1.9) * uCoreBoost;
+  float core = pow(max(ndotv, 1e-5), 1.9) * uCoreBoost;
   vec3 col = mix(uColor, vec3(1.0, 0.99, 0.96), clamp(core, 0.0, 0.68));
   float alpha = smoothstep(0.08, 0.42, ndotv) * uOpacity;
   fragColor = vec4(col, alpha);
@@ -328,7 +328,7 @@ void main() {
   float occTrans = computeBeamOcclusionTrans(vLocalPos);
   if (occTrans <= 0.002) discard;
   float ndotv = clamp(abs(rawDot), 0.0, 1.0);
-  float soft = pow(ndotv, uFresnelPow);
+  float soft = pow(max(ndotv, 1e-5), uFresnelPow);
   vec3 col = mix(uColor, vec3(1.0, 0.98, 0.92), soft * 0.24);
   fragColor = vec4(col, soft * uOpacity * occTrans);
 }

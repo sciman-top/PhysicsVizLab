@@ -264,8 +264,9 @@ void main() {
     if (abs(uGlassesPower) > 1e-6) {
       float yG = cy + dyp - dGH * myRight;
       float zG = cz + dzp - dGH * mzRight;
-      if (yG * yG + zG * zG <= GLASSES_R2) {
-        myRight = myRight + yG * uGlassesPower;
+      float dyG = yG - uLensOffsetY;
+      if (dyG * dyG + zG * zG <= GLASSES_R2) {
+        myRight = myRight + dyG * uGlassesPower;
         mzRight = mzRight + zG * uGlassesPower;
       }
       etaK = yG - uGlassesX * myRight;
@@ -391,7 +392,7 @@ void main() {
   vec3 N = normalize(vNormalView);
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(vViewPos);
-  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+  float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 1e-5), 3.2);
   float rim = smoothstep(0.76, 1.0, rNorm);
   float sheenBand = (1.0 - smoothstep(0.0, 0.34, abs((vDisk.x * 0.72 + vDisk.y * 0.69) - 0.38))) * 0.022;
   vec3 glassTint = vec3(0.51, 0.75, 1.0);

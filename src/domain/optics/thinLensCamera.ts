@@ -142,6 +142,33 @@ export function solveThinLensViewCamera(input: ThinLensViewCameraInput): ThinLen
     collimatedParallel = false,
   } = input;
 
+  if (
+    !Number.isFinite(cx) ||
+    !Number.isFinite(cy) ||
+    !Number.isFinite(cz) ||
+    !Number.isFinite(lensXCm) ||
+    !Number.isFinite(lensOffsetYCm) ||
+    !Number.isFinite(focalLengthCm) ||
+    !Number.isFinite(lensRadiusCm)
+  ) {
+    return {
+      active: false,
+      mode: 'grazing',
+      observerWorldSide: 1,
+      isObserverOnImageSide: false,
+      cameraDistCm: 0,
+      axialCosine: 0,
+      conjugatePos: null,
+      crossoverWorldX: null,
+      parallelDirWorld: null,
+      nearFrustum: null,
+      farFrustum: null,
+      defocusBlurUv: 0,
+      viewingZone: null,
+      perceivedOrientation: null,
+    };
+  }
+
   const f = Math.max(0.5, focalLengthCm);
   const R = Math.max(0.5, lensRadiusCm);
   const dx = cx - lensXCm;
@@ -172,15 +199,29 @@ export function solveThinLensViewCamera(input: ThinLensViewCameraInput): ThinLen
     };
   }
 
-  // Secondary-imaging defocus via 王耀强 reduced-eye model when viewing from image side
+  // Secondary-imaging defocus via 王耀强 reduced-eye model when viewing from image side.
+  // Use true 3D eye-to-real-image distance for oblique views so an off-axis camera sitting on
+  // the x = v plane (e.g. [v, 0, 40]) is not misclassified as the axial blind spot D == v.
   let defocusBlurUv = 0;
   let viewingZone: EyeViewingZone | null = null;
   let perceivedOrientation: ImageOrientation | null = null;
   if (isObserverOnImageSide && !collimatedParallel && objectDistanceCm !== null && objectDistanceCm > 0.1) {
+    let effectiveEyeX = D;
+    const denom = objectDistanceCm - f;
+    if (denom > FOCAL_EPS_CM) {
+      const vReal = (objectDistanceCm * f) / denom;
+      const offAxisDist = Math.hypot(dy, dz);
+      if (offAxisDist > 0.5) {
+        const dist3DToReal = Math.hypot(D - vReal, dy, dz);
+        // Continuous 3D eye-to-real-image distance across D = vReal for oblique off-axis views
+        // (avoids jumping from vReal + dist3D to 0.5 cm when crossing the x = vReal plane sideways).
+        effectiveEyeX = vReal + dist3DToReal;
+      }
+    }
     const eyeEval = evaluateEyeViewingConvexLens({
       lensFocalLengthCm: f,
       objectDistanceCm,
-      eyeXCm: D,
+      eyeXCm: effectiveEyeX,
       glassesFocalLengthCm: null,
       mainLensRadiusCm: R,
     });

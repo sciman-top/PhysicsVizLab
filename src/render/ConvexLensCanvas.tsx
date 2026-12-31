@@ -506,7 +506,6 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
               const m = (obj as Mesh).material as MeshBasicMaterial | undefined;
               if (m && m.depthTest !== isFrontOfLens) {
                 m.depthTest = isFrontOfLens;
-                m.needsUpdate = true;
               }
             });
           }

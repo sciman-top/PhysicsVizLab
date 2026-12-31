@@ -746,7 +746,7 @@ describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix
     expect(collimatedExit.perceivedSharpnessPct).toBe(100);
     expect(collimatedExit.diagnosisText).toContain('平行光入眼');
 
-    // 5. Parallel ray entering glasses (u = f) respects glassesApertureR = 2.5 cm even when mainLensRadiusCm = 4 cm
+    // 5. Parallel ray entering glasses (u = f) respects EYE_DEFAULT_GLASSES_RADIUS_CM (1.75 cm) even when mainLensRadiusCm = 4 cm
     const parallelAtPole = evaluateHumanEyeABCD({
       objectCoordXCm: Number.NEGATIVE_INFINITY,
       eyePrincipalPlaneXCm: 20,
@@ -762,24 +762,24 @@ describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix
       glassesFocalLengthCm: EYE_GLASSES_TO_H_CM,
       glassesToHCm: EYE_GLASSES_TO_H_CM,
     });
-    // Both must be bounded by glassesApertureR = 2.5 cm (not 4.0 cm)
+    // Both must be bounded by glassesApertureR = 1.75 cm (not 4.0 cm)
     expect(parallelAtPole.retinalBlurRadiusCm).toBeCloseTo(parallelNoMain.retinalBlurRadiusCm, 10);
-    const expectedRetinaBlur = Math.abs(parallelAtPole.systemMatrix[0][0]) * 2.5;
+    const expectedRetinaBlur = Math.abs(parallelAtPole.systemMatrix[0][0]) * 1.75;
     expect(parallelAtPole.retinalBlurRadiusCm).toBeCloseTo(expectedRetinaBlur, 10);
 
-    // 6. Glasses rim (2.5 cm) caps visiblePrimaryImageHalfHeightCm when tighter than main-lens stop
+    // 6. Glasses rim (1.75 cm) caps visiblePrimaryImageHalfHeightCm when tighter than main-lens stop
     const glassesFovLimited = evaluateEyeViewingConvexLens({
       lensFocalLengthCm: 10,
       objectDistanceCm: 20,
       eyeXCm: 40,
       mainLensRadiusCm: 4.0,
       glassesFocalLengthCm: 10,
-      glassesXCm: 10, // d_gH = 30 cm -> glasses rim angular stop 2.5/30 = 0.0833 rad
+      glassesXCm: 10, // d_gH = 30 cm -> glasses rim angular stop 1.75/30 = 0.0583 rad
     });
     const d1 = 10 - 20;
     const m01 = (40 - 20) - d1 * 30 * 0.1;
     const thetaMain = 4.0 / Math.abs(40 - 10 * 30 * 0.1);
-    const thetaGlasses = 2.5 / 30;
+    const thetaGlasses = 1.75 / 30;
     expect(thetaGlasses).toBeLessThan(thetaMain);
     expect(glassesFovLimited.visiblePrimaryImageHalfHeightCm!).toBeCloseTo(Math.abs(m01) * thetaGlasses, 6);
 

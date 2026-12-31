@@ -62,7 +62,6 @@ import { useModeCState } from './convexLens/useModeCState';
 import { presetBoolean, presetEnum, presetNumber, validatePreset } from './presetValidation';
 
 type BottomMenuId =
-  | 'focal'
   | 'eye-preset'
   | Exclude<ModeAMenuId, null>
   | Exclude<ModeBDropupId, null>
@@ -126,8 +125,15 @@ export function ConvexLensLesson() {
 
   const modeC = useModeCState(initialModeConfig.eyeSub);
 
+  const closeBottomMenu = () => {
+    setBottomMenu(null);
+    setUDraft(null);
+  };
   const toggleBottomMenu = (id: Exclude<BottomMenuId, null>) =>
-    setBottomMenu((cur) => (cur === id ? null : id));
+    setBottomMenu((cur) => {
+      if (cur === 'source-more') setUDraft(null);
+      return cur === id ? null : id;
+    });
 
   useEffect(() => {
     if (bottomMenu === null) return;
@@ -135,15 +141,15 @@ export function ConvexLensLesson() {
       const target = ev.target as Element | null;
       if (target?.closest?.(`[data-menu-id="${bottomMenu}"]`)) return;
       if (document.querySelector(`[data-menu-id="${bottomMenu}"]`)) {
-        setBottomMenu(null);
+        closeBottomMenu();
         return;
       }
       if (!topBarRef.current?.contains(target) && !bottomBarRef.current?.contains(target)) {
-        setBottomMenu(null);
+        closeBottomMenu();
       }
     };
     const onDocKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') setBottomMenu(null);
+      if (ev.key === 'Escape') closeBottomMenu();
     };
     document.addEventListener('pointerdown', onDocPointerDown);
     document.addEventListener('keydown', onDocKeyDown);
@@ -273,24 +279,64 @@ export function ConvexLensLesson() {
   });
 
   useSceneDirector('convex-lens', {
-    getState: () => ({
-      labMode,
-      focalLengthCm: activeFocalLengthCm,
-      objectDistanceCm: activeObjectDistanceCm,
-      screenDistanceCm: labMode === 'mode-a' ? derivedA.effectiveScreenDistanceCm : activeImageDistanceCm,
-      sourceKind: activeSourceKind,
-      screenMaterial: modeA.screenMaterial,
-      occluderMode: modeA.occluderMode,
-      occluderXCm: modeA.occluderXCm,
-      rayDisplayLevel:
-        modeA.showLightCone && modeA.rayDisplayLevel === 0
-          ? 3
-          : modeA.showLightCone && modeA.rayDisplayLevel === 1
-            ? 4
-            : modeA.rayDisplayLevel,
-      collimatedParallel: modeA.collimatedParallel,
-    }),
+    getState: () =>
+      labMode === 'mode-b'
+        ? { labMode, focalLengthCm: modeB.focalLengthCm, objectDistanceCm: modeB.objectDistanceCm }
+        : labMode === 'mode-c'
+          ? modeC.eyeSubMode === 'view-lens'
+            ? { labMode, focalLengthCm: modeC.eyeViewLensF, objectDistanceCm: modeC.eyeViewObjU }
+            : { labMode, focalLengthCm: modeC.eyeFocalLengthCm, objectDistanceCm: modeC.eyeObjectDistCm, eyeObjectAtInfinity: modeC.eyeObjectAtInfinity }
+          : {
+              labMode,
+              focalLengthCm: modeA.focalLengthCm,
+              objectDistanceCm: modeA.objectDistanceCm,
+              screenDistanceCm: derivedA.effectiveScreenDistanceCm,
+              sourceKind: modeA.sourceKind,
+              screenMaterial: modeA.screenMaterial,
+              occluderMode: modeA.occluderMode,
+              occluderXCm: modeA.occluderXCm,
+              rayDisplayLevel:
+                modeA.showLightCone && modeA.rayDisplayLevel === 0 ? 3
+                : modeA.showLightCone && modeA.rayDisplayLevel === 1 ? 4
+                : modeA.rayDisplayLevel,
+              collimatedParallel: modeA.collimatedParallel,
+            },
     applyState: (patch) => {
+      if (labMode === 'mode-b') {
+        validatePreset(patch, {
+          focalLengthCm: presetNumber(modeB.modeBViewMode === '2d' ? 5 : MIN_FOCAL_LENGTH_CM, MAX_FOCAL_LENGTH_CM),
+          objectDistanceCm: presetNumber(MIN_OBJECT_DISTANCE_CM, MAX_OBJECT_DISTANCE_CM),
+        });
+        setUDraft(null);
+        const nextF = typeof patch.focalLengthCm === 'number' ? patch.focalLengthCm : modeB.focalLengthCm;
+        if (typeof patch.focalLengthCm === 'number') modeB.setFocalLengthCm(patch.focalLengthCm);
+        if (typeof patch.objectDistanceCm === 'number') {
+          modeB.setObjectDistanceCm(Math.max(getModeBMinObjectDistanceCm(modeB.modeBObject, nextF), Math.min(MAX_OBJECT_DISTANCE_CM, patch.objectDistanceCm)));
+        }
+        return;
+      }
+      if (labMode === 'mode-c') {
+        if (modeC.eyeSubMode === 'view-lens') {
+          validatePreset(patch, { focalLengthCm: presetNumber(5, 18), objectDistanceCm: presetNumber(EYE_VIEW_MIN_U_CM, EYE_VIEW_MAX_U_CM) });
+          setUDraft(null);
+          if (typeof patch.focalLengthCm === 'number') modeC.setEyeViewLensF(Math.max(5, Math.min(18, patch.focalLengthCm)));
+          if (typeof patch.objectDistanceCm === 'number') modeC.setEyeViewObjU(Math.max(EYE_VIEW_MIN_U_CM, Math.min(EYE_VIEW_MAX_U_CM, patch.objectDistanceCm)));
+        } else {
+          validatePreset(patch, { focalLengthCm: presetNumber(EYE_F_MIN_CM, EYE_F_MAX_CM), objectDistanceCm: presetNumber(10, 104), eyeObjectAtInfinity: presetBoolean });
+          setUDraft(null);
+          if (typeof patch.focalLengthCm === 'number') {
+            modeC.dispatchSingleEye({ type: 'SET_FOCAL_LENGTH', focalLengthCm: Math.max(EYE_F_MIN_CM, Math.min(EYE_F_MAX_CM, patch.focalLengthCm)) });
+          }
+          if (typeof patch.eyeObjectAtInfinity === 'boolean' || typeof patch.objectDistanceCm === 'number') {
+            modeC.dispatchSingleEye({
+              type: 'SET_OBJECT_TARGET',
+              objectAtInfinity: typeof patch.eyeObjectAtInfinity === 'boolean' ? patch.eyeObjectAtInfinity : false,
+              objectDistCm: typeof patch.objectDistanceCm === 'number' ? Math.max(10, Math.min(104, patch.objectDistanceCm)) : modeC.eyeObjectDistCm,
+            });
+          }
+        }
+        return;
+      }
       validatePreset(patch, {
         focalLengthCm: presetNumber(MIN_FOCAL_LENGTH_CM, MAX_FOCAL_LENGTH_CM),
         objectDistanceCm: presetNumber(MIN_OBJECT_DISTANCE_CM, MAX_OBJECT_DISTANCE_CM),
@@ -303,40 +349,6 @@ export function ConvexLensLesson() {
         collimatedParallel: presetBoolean,
       });
       setUDraft(null);
-      if (labMode === 'mode-b') {
-        const nextF = typeof patch.focalLengthCm === 'number' ? patch.focalLengthCm : modeB.focalLengthCm;
-        if (typeof patch.focalLengthCm === 'number') modeB.setFocalLengthCm(patch.focalLengthCm);
-        if (typeof patch.objectDistanceCm === 'number') {
-          const minU = getModeBMinObjectDistanceCm(modeB.modeBObject, nextF);
-          modeB.setObjectDistanceCm(Math.max(minU, Math.min(MAX_OBJECT_DISTANCE_CM, patch.objectDistanceCm)));
-        }
-        return;
-      }
-      if (labMode === 'mode-c') {
-        if (modeC.eyeSubMode === 'view-lens') {
-          if (typeof patch.focalLengthCm === 'number') {
-            modeC.setEyeViewLensF(Math.max(5, Math.min(18, patch.focalLengthCm)));
-          }
-          if (typeof patch.objectDistanceCm === 'number') {
-            modeC.setEyeViewObjU(Math.max(EYE_VIEW_MIN_U_CM, Math.min(EYE_VIEW_MAX_U_CM, patch.objectDistanceCm)));
-          }
-        } else {
-          if (typeof patch.focalLengthCm === 'number') {
-            modeC.dispatchSingleEye({
-              type: 'SET_FOCAL_LENGTH',
-              focalLengthCm: Math.max(EYE_F_MIN_CM, Math.min(EYE_F_MAX_CM, patch.focalLengthCm)),
-            });
-          }
-          if (typeof patch.objectDistanceCm === 'number') {
-            modeC.dispatchSingleEye({
-              type: 'SET_OBJECT_TARGET',
-              objectAtInfinity: false,
-              objectDistCm: Math.max(10, Math.min(50, patch.objectDistanceCm)),
-            });
-          }
-        }
-        return;
-      }
       dispatchModeA({
         type: 'APPLY_DIRECTOR_PATCH',
         patch: {
@@ -344,15 +356,11 @@ export function ConvexLensLesson() {
           objectDistanceCm: typeof patch.objectDistanceCm === 'number' ? patch.objectDistanceCm : undefined,
           screenDistanceCm: typeof patch.screenDistanceCm === 'number' ? patch.screenDistanceCm : undefined,
           sourceKind: typeof patch.sourceKind === 'string' ? (patch.sourceKind as SourceKind) : undefined,
-          screenMaterial:
-            typeof patch.screenMaterial === 'string' ? (patch.screenMaterial as ScreenMaterialKind) : undefined,
-          occluderMode:
-            typeof patch.occluderMode === 'number' ? (patch.occluderMode as GpuOccluderMode) : undefined,
+          screenMaterial: typeof patch.screenMaterial === 'string' ? (patch.screenMaterial as ScreenMaterialKind) : undefined,
+          occluderMode: typeof patch.occluderMode === 'number' ? (patch.occluderMode as GpuOccluderMode) : undefined,
           occluderXCm: typeof patch.occluderXCm === 'number' ? patch.occluderXCm : undefined,
-          rayDisplayLevel:
-            typeof patch.rayDisplayLevel === 'number' ? (patch.rayDisplayLevel as RayDisplayLevel) : undefined,
-          collimatedParallel:
-            typeof patch.collimatedParallel === 'boolean' ? patch.collimatedParallel : undefined,
+          rayDisplayLevel: typeof patch.rayDisplayLevel === 'number' ? (patch.rayDisplayLevel as RayDisplayLevel) : undefined,
+          collimatedParallel: typeof patch.collimatedParallel === 'boolean' ? patch.collimatedParallel : undefined,
         },
       });
     },

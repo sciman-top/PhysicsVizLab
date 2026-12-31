@@ -163,7 +163,7 @@ export function ModeBStageOverlays({
               step={focalLengthCm <= 2.2 ? 0.02 : 0.2}
               value={modeBRetinaDistCm}
               onChange={(e) => onChangeRetinaDistCm(Number(e.target.value))}
-              style={{ width: '100%', minHeight: 32, height: 32, touchAction: 'pan-x' }}
+              style={{ width: '100%', minHeight: 40, height: 40, touchAction: 'pan-x' }}
             />
             <button
               type="button"

@@ -167,8 +167,8 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
             candleBottomYCm: -0.9,
             candleFlameHeightCm: 1.8,
             candleMaxRadiusCm: 0.44,
-            glassesEnabled: p.eyeViewGlassesEnabled,
-            glassesXCm: p.eyeViewGlassesX,
+            glassesEnabled: eyePortal.effectiveGlassesEnabled,
+            glassesXCm: eyePortal.effectiveGlassesXCm,
             glassesFocalCm: p.eyeViewGlassesFocalCm,
             backdropTexture: h.backdropTexture,
           });

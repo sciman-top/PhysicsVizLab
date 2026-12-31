@@ -27,6 +27,7 @@ import {
   MeshStandardMaterial,
   SphereGeometry,
   SRGBColorSpace,
+  Vector3,
   type Material,
 } from 'three';
 import { EYE_N_VITREOUS } from '../../domain/optics/humanEyeEngine';
@@ -329,6 +330,11 @@ export interface ModeB3DRig {
   readonly imageGroup: Group;
   readonly objCenterMarker: Group;
   readonly imgCenterMarker: Group;
+  /**
+   * Writes the world-space center of the active closed 3D real image (sphere / cube / cone)
+   * into `out` and returns `true`; returns `false` when no closed real image exists.
+   */
+  getRealImageWorldCenter: (out: Vector3) => boolean;
   update: (
     enabled: boolean,
     kind: ModeBObjectKind,
@@ -420,6 +426,8 @@ export function createModeB3DRig(): ModeB3DRig {
     cone: extractSourceCache(coneGeo),
   };
 
+  const realImageWorldCenter = new Vector3();
+  let hasClosedRealImage = false;
   let isRealGhost = false;
   let retinaOpaqueOverride = false;
 
@@ -680,39 +688,47 @@ export function createModeB3DRig(): ModeB3DRig {
     virtGeo.setDrawRange(0, finalVirtCount);
     uploadActiveVertexRange(virtPosAttr, virtNormAttr, virtUvAttr, finalVirtCount);
 
-    // Position the image marker:
+    // Position the image marker & closed real-image world center:
     // - For sphere: exact geometric center of the conjugate ellipsoid/sphere = midpoint of front & back poles
     //   (for State 2 strict sphere, u = f + sqrt(f^2+r^2) = 20.44 cm, geometric center is ALSO at +20.44 cm != 2F!)
-    // - For cube: exact conjugate image of the cube's geometric center (-u, 0, 0), landing right on the center
-    //   of the mapped front/back face label instead of drifting into empty frustum space!
-    if (showCenterMarkers) {
-      const halfSpan = kind === 'sphere' ? SPHERE_RADIUS_CM : 2.8;
-      const isClosedReal = objectDistanceCm > focalLengthCm + halfSpan + 0.05;
-      const isClosedVirt = objectDistanceCm < focalLengthCm - halfSpan - 0.05;
-      if (isClosedReal || isClosedVirt) {
-        let cx: number;
-        let cy: number;
-        if (kind === 'sphere') {
-          const pFront = mapPointThinLens3D({ x: -objectDistanceCm + halfSpan, y: 0, z: 0 }, focalLengthCm, lensOffsetYCm, eps, nPrime);
-          const pBack = mapPointThinLens3D({ x: -objectDistanceCm - halfSpan, y: 0, z: 0 }, focalLengthCm, lensOffsetYCm, eps, nPrime);
-          cx = 0.5 * (pFront.x + pBack.x);
-          cy = 0.5 * (pFront.y + pBack.y);
-        } else {
-          const pCenter = mapPointThinLens3D({ x: -objectDistanceCm, y: 0, z: 0 }, focalLengthCm, lensOffsetYCm, eps, nPrime);
-          cx = pCenter.x;
-          cy = pCenter.y;
-        }
+    // - For cube / cone: exact conjugate image of the geometric center (-u, 0, 0).
+    hasClosedRealImage = false;
+    const halfSpan =
+      activeKind === 'sphere' ? SPHERE_RADIUS_CM : activeKind === 'cube' ? 2.8 : 2.6;
+    const isClosedReal = objectDistanceCm > focalLengthCm + halfSpan + 0.05;
+    const isClosedVirt = objectDistanceCm < focalLengthCm - halfSpan - 0.05;
+    if (isClosedReal || isClosedVirt) {
+      let cx: number;
+      let cy: number;
+      if (kind === 'sphere') {
+        const pFront = mapPointThinLens3D({ x: -objectDistanceCm + halfSpan, y: 0, z: 0 }, focalLengthCm, lensOffsetYCm, eps, nPrime);
+        const pBack = mapPointThinLens3D({ x: -objectDistanceCm - halfSpan, y: 0, z: 0 }, focalLengthCm, lensOffsetYCm, eps, nPrime);
+        cx = 0.5 * (pFront.x + pBack.x);
+        cy = 0.5 * (pFront.y + pBack.y);
+      } else {
+        const pCenter = mapPointThinLens3D({ x: -objectDistanceCm, y: 0, z: 0 }, focalLengthCm, lensOffsetYCm, eps, nPrime);
+        cx = pCenter.x;
+        cy = pCenter.y;
+      }
+      if (isClosedReal && Number.isFinite(cx) && Number.isFinite(cy) && Math.abs(cx) <= MODE_B_IMAGE_BOUND_CM) {
+        realImageWorldCenter.set(lensXCm + cx, cy, 0);
+        hasClosedRealImage = true;
+      }
+      if (showCenterMarkers) {
         const scale = Math.min(1.0, Math.max(0.28, focalLengthCm / 8.0));
         // Hide pink image-center dot at eye focal lengths (f <= 2.2 cm) so it never occludes the tiny retinal 3D image!
         imgCenterMarker.visible = focalLengthCm > 2.2 && Math.abs(cx) <= MODE_B_IMAGE_BOUND_CM;
         imgCenterMarker.position.set(cx, cy, 0);
         imgCenterMarker.scale.setScalar(scale);
+        objCenterMarker.scale.setScalar(Math.min(1.0, Math.max(0.55, focalLengthCm / 8.0)));
       } else {
         imgCenterMarker.visible = false;
       }
-      objCenterMarker.scale.setScalar(Math.min(1.0, Math.max(0.55, focalLengthCm / 8.0)));
     } else {
       imgCenterMarker.visible = false;
+      if (showCenterMarkers) {
+        objCenterMarker.scale.setScalar(Math.min(1.0, Math.max(0.55, focalLengthCm / 8.0)));
+      }
     }
   };
 
@@ -767,6 +783,11 @@ export function createModeB3DRig(): ModeB3DRig {
     imageGroup,
     objCenterMarker,
     imgCenterMarker,
+    getRealImageWorldCenter: (out: Vector3) => {
+      if (!hasClosedRealImage) return false;
+      out.copy(realImageWorldCenter);
+      return true;
+    },
     update,
     setRealImageAuxiliaryGhost,
     setRealImageRetinaOpaqueOverride,

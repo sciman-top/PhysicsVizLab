@@ -381,6 +381,7 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
       {/* 剪影自动对焦紧邻对焦剪影右侧（与底栏光源自动对焦互斥） */}
       <button
         type="button"
+        aria-label="自动对焦剪影"
         aria-pressed={activeAutoFocusShadow}
         disabled={!canAutoFocusShadow}
         onClick={() => {
@@ -705,7 +706,7 @@ export function ModeASourceMoreDropup(props: {
                         background: isActive ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.6)',
                         color: isActive ? '#e0f2fe' : '#e2e8f0',
                         cursor: 'pointer',
-                        fontSize: 14,
+                        fontSize: 15,
                         fontVariantNumeric: 'tabular-nums',
                       }}
                     >
@@ -782,7 +783,7 @@ export function ModeASourceMoreDropup(props: {
                   }}
                   style={{
                     width: 72,
-                    height: 36,
+                    height: 40,
                     padding: '0 6px',
                     borderRadius: 6,
                     border: '1px solid rgba(56, 189, 248, 0.45)',
@@ -1246,7 +1247,7 @@ export function ModeACandleProbePill(props: {
           lineHeight: 1.35,
         }}
       >
-        <span style={{ color: '#fde68a', whiteSpace: 'nowrap' }}>发光点 y={fmtY(probeYCm)}</span>
+        <span style={{ color: '#fde68a', whiteSpace: 'nowrap' }}>发光点 y = {fmtY(probeYCm)}</span>
         <span style={{ color: imageType === 'virtual' ? '#7dd3fc' : '#86efac', whiteSpace: 'nowrap' }}>{imgLabel}</span>
       </div>
       <label

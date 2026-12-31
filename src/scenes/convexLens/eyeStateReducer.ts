@@ -133,6 +133,10 @@ export function singleEyeReducer(state: SingleEyeState, action: SingleEyeAction)
       return {
         ...state,
         axialElongationCm: action.axialElongationCm,
+        autoAccommodate:
+          state.presetMode === 'emmetropia' && Math.abs(action.axialElongationCm) > 1e-4
+            ? false
+            : state.autoAccommodate,
       };
 
     case 'SET_FOCAL_LENGTH':

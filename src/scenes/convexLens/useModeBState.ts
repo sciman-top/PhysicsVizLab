@@ -62,7 +62,7 @@ export function useModeBState(init: ModeBInitialOptions) {
     [focalLengthCm, objectDistanceCm, lensOffsetYCm, lensXCm],
   );
 
-  const modeBNPrime = focalLengthCm <= 2.2 ? EYE_N_VITREOUS : 1;
+  const modeBNPrime = modeBViewMode === '3d' && focalLengthCm <= 2.2 ? EYE_N_VITREOUS : 1;
   const modeBMinU = getModeBMinObjectDistanceCm(modeBObject, focalLengthCm);
 
   const modeBImaging = useMemo(

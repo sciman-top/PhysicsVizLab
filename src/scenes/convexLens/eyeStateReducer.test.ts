@@ -80,4 +80,13 @@ describe('singleEyeReducer — atomic transitions without stale closure overwrit
     expect(far.objectAtInfinity).toBe(true);
     expect(far.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 6);
   });
+
+  it('disables autoAccommodate when manually elongating emmetropic eye axis', () => {
+    const elongated = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'SET_AXIAL_ELONGATION',
+      axialElongationCm: 0.25,
+    });
+    expect(elongated.axialElongationCm).toBeCloseTo(0.25, 6);
+    expect(elongated.autoAccommodate).toBe(false);
+  });
 });

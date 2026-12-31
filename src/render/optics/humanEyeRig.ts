@@ -836,11 +836,13 @@ export function createHumanEye3DRig(): HumanEye3DRig {
       : retinaVisX + 20;
 
     // Show crisp focal-point convergence marker whenever a real focus lies clearly in front of or behind the retina
+    // and stays within the rendered ray-extension clip range (retinaVisX + 7.5).
     if (
       !evalRes.isSharpFocus &&
       !isParallelInside &&
       !isDegenerateFocus &&
       !isVirtualInside &&
+      trueFocusVisX <= retinaVisX + 7.5 &&
       Math.abs(trueFocusVisX - retinaVisX) > 0.28
     ) {
       const isInFront = trueFocusVisX < retinaVisX;

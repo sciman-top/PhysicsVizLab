@@ -32,15 +32,17 @@ export function useLessonShortcuts({
     if (disabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(target.tagName)) return;
+      const isTextControl = Boolean(target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName));
+      if (isTextControl) return;
+      const isButton = Boolean(target && target.tagName === 'BUTTON');
       const h = handlersRef.current;
-      if (event.code === 'Space' && h.onTogglePlay) {
+      if (!isButton && event.code === 'Space' && h.onTogglePlay) {
         event.preventDefault();
         h.onTogglePlay();
-      } else if (event.code === 'ArrowRight' && h.onStepForward) {
+      } else if (!isButton && event.code === 'ArrowRight' && h.onStepForward) {
         event.preventDefault();
         h.onStepForward();
-      } else if (event.code === 'ArrowLeft' && h.onStepBackward) {
+      } else if (!isButton && event.code === 'ArrowLeft' && h.onStepBackward) {
         event.preventDefault();
         h.onStepBackward();
       } else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey && h.onReset) {

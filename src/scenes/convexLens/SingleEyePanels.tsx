@@ -417,10 +417,11 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           </span>
           <input
             type="range"
+            aria-label="眼镜片度数"
             disabled={!eyeGlassesEnabled}
             min={100}
             max={1650}
-            step={5}
+            step={1}
             value={
               Math.abs(eyeGlassesFocalCm) > 1e-3
                 ? Math.max(100, Math.min(1650, Math.round(Math.abs(10000 / eyeGlassesFocalCm))))
@@ -446,9 +447,9 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
             if (exactGlassesFocalCm !== null && Number.isFinite(exactGlassesFocalCm)) {
               const clamped =
                 exactGlassesFocalCm < 0
-                  ? Math.max(-100, Math.min(-6, exactGlassesFocalCm))
-                  : Math.max(6, Math.min(100, exactGlassesFocalCm));
-              onChangeGlasses(true, Number(clamped.toFixed(1)));
+                  ? Math.max(-100, Math.min(-6.06, exactGlassesFocalCm))
+                  : Math.max(6.06, Math.min(100, exactGlassesFocalCm));
+              onChangeGlasses(true, Number(clamped.toFixed(2)));
             }
           }}
           style={{

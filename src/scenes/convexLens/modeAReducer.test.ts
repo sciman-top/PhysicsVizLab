@@ -556,4 +556,43 @@ describe('modeAReducer — pure optical bench state machine invariants', () => {
     expect(s.autoFocusShadow).toBe(false);
     expect(s.screenDistanceCm).toBeCloseTo(15, 1);
   });
+
+  it('MA-25: shadow focusLimitNotice clears immediately once occluder moves back into reachable range', () => {
+    let s = createInitialModeAState({
+      sourceKind: 'uniform-disk',
+      focalLengthCm: 10,
+      objectDistanceCm: 25,
+      screenDistanceCm: 20,
+      rayDisplayLevel: 1,
+      showLightCone: false,
+      screenMaterial: 'black-matte',
+      screenRemoved: false,
+      candleProbeEnabled: false,
+      candleProbeFrac: 1,
+    });
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -11 }); // v_occ = 110 cm > max reach
+    s = modeAReducer(s, { type: 'SNAP_SCREEN_TO_SHADOW' });
+    expect(selectModeADerived(s).focusLimitNotice).toContain('剪影实像面超出光屏最远行程');
+
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -20 }); // v_occ = 20 cm <= max reach
+    expect(selectModeADerived(s).focusLimitNotice).toBeNull();
+  });
+
+  it('MA-26: pulling screen inward clamps right-side occluderXCm in state so pushing screen back does not rebound occluder', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'SET_SCREEN_DISTANCE', screenDistanceCm: 25 });
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A' });
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: 15 });
+    expect(s.occluderXCm).toBeCloseTo(15, 2);
+
+    // Pull screen inward to 10 cm -> right-side occluder must be clamped in state (<= 8.5 cm)
+    s = modeAReducer(s, { type: 'SET_SCREEN_DISTANCE', screenDistanceCm: 10 });
+    expect(s.occluderXCm).toBeLessThanOrEqual(8.51);
+    const clampedX = s.occluderXCm;
+
+    // Move screen back to 25 cm -> occluder must stay at clampedX rather than rebounding to 15 cm
+    s = modeAReducer(s, { type: 'SET_SCREEN_DISTANCE', screenDistanceCm: 25 });
+    expect(s.occluderXCm).toBeCloseTo(clampedX, 2);
+  });
 });

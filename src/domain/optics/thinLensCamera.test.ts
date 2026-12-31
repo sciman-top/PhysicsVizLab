@@ -260,4 +260,42 @@ describe('solveThinLensViewCamera — exact optical equivalence & Wang Yaoqiang 
     expect(sol.active).toBe(false);
     expect(sol.mode).toBe('grazing');
   });
+
+  it('does not trigger axial D==v blind-spot defocus and stays continuous across D=v when observing obliquely at z=40', () => {
+    const solAfter = solveThinLensViewCamera({
+      cameraPos: [20.1, 0, 40],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 20,
+    });
+    const solBefore = solveThinLensViewCamera({
+      cameraPos: [19.9, 0, 40],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 20,
+    });
+    expect(solAfter.active).toBe(true);
+    expect(solBefore.active).toBe(true);
+    expect(solAfter.viewingZone).not.toBe('at-real-image-blind');
+    expect(solBefore.viewingZone).not.toBe('at-real-image-blind');
+    expect(solAfter.defocusBlurUv).toBeLessThan(0.01);
+    expect(solBefore.defocusBlurUv).toBeLessThan(0.01);
+    expect(Math.abs(solAfter.defocusBlurUv - solBefore.defocusBlurUv)).toBeLessThan(0.002);
+  });
+
+  it('guards against non-finite inputs without propagating NaN', () => {
+    const sol = solveThinLensViewCamera({
+      cameraPos: [Number.NaN, 0, 10],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+    });
+    expect(sol.active).toBe(false);
+    expect(Number.isFinite(sol.defocusBlurUv)).toBe(true);
+  });
 });

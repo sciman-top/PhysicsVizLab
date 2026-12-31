@@ -274,6 +274,8 @@ export interface EyeViewingLens3DRig {
     objectDistanceCm: number;
     lensRadiusCm: number;
     visible: boolean;
+    effectiveGlassesEnabled: boolean;
+    effectiveGlassesXCm: number;
   };
   readonly setPortalStyle: (active: boolean) => void;
   readonly attachPrecisionLensMount: (template: Object3D) => void;
@@ -559,6 +561,8 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
     objectDistanceCm: 20,
     lensRadiusCm: LENS_RADIUS_CM,
     visible: false,
+    effectiveGlassesEnabled: false,
+    effectiveGlassesXCm: 8.5,
   };
   let lastPrimaryIsVirtual = false;
   let lastPrimaryIsCandle = false;
@@ -722,6 +726,8 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
         objectDistanceCm: u,
         lensRadiusCm: LENS_RADIUS_CM,
         visible: true,
+        effectiveGlassesEnabled: useGlasses,
+        effectiveGlassesXCm: xG,
       };
     } else {
       primaryImageGroup.visible = false;
@@ -733,6 +739,8 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
         objectDistanceCm: u,
         lensRadiusCm: LENS_RADIUS_CM,
         visible: false,
+        effectiveGlassesEnabled: useGlasses,
+        effectiveGlassesXCm: xG,
       };
     }
 

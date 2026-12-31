@@ -834,17 +834,19 @@ export function createBenchRaysController(
       }
     }
 
-    // Highlight real convergence point when u > f and at least 2 rays actually reach v unobstructed
-    if (convergingCount >= 2 && u > f + 1e-4) {
+    // Highlight real convergence point when u > f, rays have reached v, and the image point stays above the bench rail
+    if (convergingCount >= 2 && u > f + 1e-4 && (!isAnim || pOut >= 0.98)) {
       const v = realV;
       if (v > 0.5 && v <= screenXCm + 0.1) {
         const yImg = lensOffsetYCm + (-v / u) * (sourceYCm - lensOffsetYCm);
-        const convDot = new Mesh(
-          new SphereGeometry(0.24, 16, 16),
-          new MeshBasicMaterial({ color: 0xfff3b0, toneMapped: false }),
-        );
-        convDot.position.set(v, yImg, 0);
-        raysGroup.add(convDot);
+        if (yImg >= BENCH_TOP_CLIP_Y) {
+          const convDot = new Mesh(
+            new SphereGeometry(0.24, 16, 16),
+            new MeshBasicMaterial({ color: 0xfff3b0, toneMapped: false }),
+          );
+          convDot.position.set(v, yImg, 0);
+          raysGroup.add(convDot);
+        }
       }
     }
   };

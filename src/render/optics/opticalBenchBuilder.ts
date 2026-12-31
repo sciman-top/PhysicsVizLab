@@ -1597,17 +1597,25 @@ export function buildOpticalBenchRig(
                 if (hideNames.has(obj.name)) obj.visible = false;
               });
             } else {
-              // Re-center the 24-flute knurled handwheel onto its exact brass spindle axis (1.96, 2.10, 0)
-              // so smooth local X rotation spins in place with zero orbital wobble during carriage motion.
+              // Carriage_KnurledKnob is already centered around its own local origin in the quantized
+              // GLB (with node translation [1.96, 2.10, 0] and scale [0.64, 0.64, 0.64]). Never call
+              // BufferGeometry.translate() on normalized Int16 attributes (which wraps modulo 65536
+              // and tears the knob mesh); only normalize position if a non-centered fallback arrives.
               const knobObj = inst.getObjectByName('Carriage_KnurledKnob');
               if (knobObj instanceof Mesh) {
-                if (!sharedCenteredKnobGeo) {
-                  const centered = knobObj.geometry.clone();
-                  centered.translate(-1.96, -2.10, 0);
-                  sharedCenteredKnobGeo = centered;
+                const posAttr = knobObj.geometry.getAttribute('position');
+                const alreadyCentered =
+                  knobObj.position.lengthSq() > 0.25 ||
+                  Boolean(posAttr && 'normalized' in posAttr && posAttr.normalized);
+                if (!alreadyCentered) {
+                  if (!sharedCenteredKnobGeo) {
+                    const centered = knobObj.geometry.clone();
+                    centered.translate(-1.96, -2.10, 0);
+                    sharedCenteredKnobGeo = centered;
+                  }
+                  knobObj.geometry = sharedCenteredKnobGeo;
+                  knobObj.position.set(1.96, 2.10, 0);
                 }
-                knobObj.geometry = sharedCenteredKnobGeo;
-                knobObj.position.set(1.96, 2.10, 0);
                 carriageKnobMeshes[key] = knobObj;
               }
             }
@@ -1818,7 +1826,6 @@ export function buildOpticalBenchRig(
         const m = (obj as Mesh).material as MeshBasicMaterial | undefined;
         if (m && m.depthTest !== depthTest) {
           m.depthTest = depthTest;
-          m.needsUpdate = true;
         }
       });
     }
@@ -1842,7 +1849,6 @@ export function buildOpticalBenchRig(
         const m = (child as Mesh).material as MeshBasicMaterial | undefined;
         if (m && m.depthTest !== false) {
           m.depthTest = false;
-          m.needsUpdate = true;
         }
       });
     }

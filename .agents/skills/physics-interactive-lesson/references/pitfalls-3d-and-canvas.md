@@ -19,11 +19,11 @@
 5. **真实薄透镜光学折射（双边界架构 + 共享 GLSL 单真源）**：
    - 严禁用 `MeshPhysicalMaterial.transmission`（仅屏幕空间 UV 偏移，无法产生过焦 180° 倒立）或 Stencil 盖色门户补丁（实像/斜视角必穿帮）伪造透镜成像；
    - **平面发光体/多深度遮挡场景（Mode A/C）**：采用**单 Pass WebGL2 反向瞳孔积分着色器**（`src/render/optics/analyticLensAperturePass.ts` + 纯领域 `src/domain/optics/pupilRayTrace.ts`），零离屏 `WebGLRenderTarget`、天然隔离外壳/支架且彻底消除实像盲区 $D=v$ 的背面剔除黑洞，原生支持多深度独立离焦、平行光焦斑与眼镜二次折射；光屏与透镜着色器必须共享同一份 GLSL 光源/遮挡片段（`sourceEmitterGlsl.ts`、`occluderGlsl.ts`），严禁跨着色器复制几何公式；
-   - **任意 3D 实体几何折射（Mode B 球/锥/立方体）**：专用几何光学虚拟共轭相机 + Off-Axis Frustum（`thinLensCamera.ts` + `thinLensRefractionPass.ts` + `LAYER_OPTICAL_REFRACT` 白名单），严禁将其回流至 Mode A/C；多子通道 `renderer.clippingPlanes` 保持恒定数组长度防重编译；3D 空中像穿孔淡出判定用精确 3D 射线–圆盘平面求交（禁止 2D NDC 近似）。
+   - **任意 3D 实体几何折射（Mode B 球/锥/立方体）**：专用几何光学虚拟共轭相机 + Off-Axis Frustum（`thinLensCamera.ts` + `thinLensRefractionPass.ts` + `LAYER_OPTICAL_REFRACT` 白名单），严禁将其回流至 Mode A/C；多子通道 `renderer.clippingPlanes` 保持恒定数组长度防重编译；**Three.js 严格按 `camera.layers` 过滤光源，使用独立白名单 Layer 渲染受光网格时必须同步为场景内所有 `isLight` 对象启用该 Layer，否则折射体失去直接照明严重发黑**；3D 空中像穿孔淡出判定用精确 3D 射线–圆盘平面求交（禁止 2D NDC 近似）。
 6. **高辨识度 3D 虚线边框禁依赖 `LineDashedMaterial`**：Windows/ANGLE 下 `THREE.Line` / `LineDashedMaterial` 锁死 1px，教室大屏下作为虚像/虚剪影轮廓几乎不可见（且缩放后会拉断步长）。需清晰可读的 3D 虚线环/虚线框一律改用**单 DrawCall 3D 丝带分段网格**（`BufferGeometry` 弧段/边段合并）；仅非关键辅助细线才可使用本地步长 `LineDashedMaterial`。
 
 ## 三、几何读取、跨平台渲染与教室核显优化
-1. **读取量化 GLB 顶点**：经 `@gltf-transform` 量化后的 `BufferAttribute` 可能是 `InterleavedBufferAttribute` 或整型归一化缓冲，CPU 侧读取顶点严禁直接索引 `.array[i*3]`，必须用 `attr.getX(i)` / `getY(i)` / `getZ(i)`。
+1. **读取/变换量化 GLB 顶点**：经 `@gltf-transform` 量化后的 `BufferAttribute` 可能是 `InterleavedBufferAttribute` 或 `normalized Int16` 缓冲，CPU 侧读取顶点严禁直接索引 `.array[i*3]`，必须用 `attr.getX(i)` / `getY(i)` / `getZ(i)`；**严禁对 `normalized` 整型属性直接调用 `BufferGeometry.translate()` / `applyMatrix4()`**（超 `[-1, 1]` 写回 `Int16Array` 会模 65536 溢出回绕导致网格撕裂内翻），确实需要平移时须先解包为 `Float32BufferAttribute`。
 2. **Windows ANGLE 线宽锁 1px**：Windows 上 `THREE.Line` 恒为 1px；需要粗线条（光路、磁感线、导线）必须用 `TubeGeometry` / `CylinderGeometry` / 屏幕空间宽线或 2D Canvas 叠加。
 3. **希沃 4K 核显预算红线**：
    - 严禁常开 `UnrealBloomPass` 或整屏透射重绘；

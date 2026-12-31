@@ -371,7 +371,7 @@ export function createThinLensRefractionPass(
         vec3 N = normalize(vNormalView);
         if (!gl_FrontFacing) N = -N;
         vec3 V = normalize(vViewPos);
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+        float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 1e-5), 3.2);
         float rim = smoothstep(0.76, 1.0, r);
         float sheenBand = (1.0 - smoothstep(0.0, 0.34, abs((vDisk.x * 0.72 + vDisk.y * 0.69) - 0.38))) * 0.028;
         vec3 glassTint = vec3(0.74, 0.88, 1.0);

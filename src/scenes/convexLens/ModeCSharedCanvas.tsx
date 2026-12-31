@@ -1,3 +1,4 @@
+import { EYE_VIEWING_MIN_GLASSES_TO_EYE_CM } from '../../domain/optics/presets';
 import { ModeCCanvas, type ModeCCameraPreset } from '../../render/optics/ModeCCanvas';
 import type { QualityMode, QualityTier } from '../../render/qualityGovernor';
 import type { useModeCState } from './useModeCState';
@@ -57,7 +58,9 @@ export function ModeCSharedCanvas({
         onDragEyeViewObjU={modeC.setEyeViewObjU}
         onDragEyeViewGlassesX={(nextGX) => {
           modeC.setEyeViewGlassesX(
-            Number(Math.max(modeC.minGlassesGapCm, Math.min(modeC.eyeViewEyeX - 1.4, nextGX)).toFixed(1)),
+            Number(
+              Math.max(modeC.minGlassesGapCm, Math.min(modeC.eyeViewEyeX - EYE_VIEWING_MIN_GLASSES_TO_EYE_CM, nextGX)).toFixed(1),
+            ),
           );
         }}
         onRegisterPoseApplier={onRegisterPoseApplier}
