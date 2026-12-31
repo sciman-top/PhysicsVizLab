@@ -1,10 +1,9 @@
 import { EYE_F_MAX_CM } from '../../domain/optics/humanEyeEngine';
 import { computeLocus2DRays, sampleShape2DPoint, type LocusShape2D } from '../../domain/optics/locus2d';
-import type { OpticalMaterialId } from '../../domain/optics/snellThickLens';
 import type { ModeBObjectImagingSummary, ParaxialImageSolution, SphereConjugateClassification } from '../../domain/optics/thinLens3d';
 import type { ModeBObjectKind } from '../../render/optics/modeB3dImage';
-import { Formula, Op, Unit, Var } from '../../ui/PhysMath';
-import { SPHERE_SHORT_LABELS, THICK_LENS_MATERIAL_META } from './constants';
+import { Formula, Op, Var } from '../../ui/PhysMath';
+import { SPHERE_SHORT_LABELS } from './constants';
 import type { ModeBViewMode } from './ModeBPanel';
 
 export interface ModeBRetinaMetrics {
@@ -385,49 +384,6 @@ export function SingleEyeStatusBadge({
           : '睫状体放松 · 晶状体变薄'}
       {' · '}物距 {eyeObjectAtInfinity ? '∞' : `${eyeObjectDistCm} cm`}
       {' · '}光斑 {retinalBlurRadiusCm.toFixed(2)} cm
-    </div>
-  );
-}
-
-export interface ThickLensStatusBadgeProps {
-  thickLensMaterial: OpticalMaterialId;
-  metricLabel: string;
-  metricValue: string;
-  fEffCm: number;
-  edgeThicknessCm: number;
-}
-
-export function ThickLensStatusBadge({
-  thickLensMaterial,
-  metricLabel,
-  metricValue,
-  fEffCm,
-  edgeThicknessCm,
-}: ThickLensStatusBadgeProps) {
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        top: 18,
-        left: 22,
-        background: 'rgba(15, 23, 42, 0.86)',
-        border: '1px solid rgba(251, 191, 36, 0.45)',
-        borderRadius: 10,
-        padding: '7px 14px',
-        color: '#e2e8f0',
-        fontSize: 19,
-        fontWeight: 600,
-        fontVariantNumeric: 'tabular-nums',
-        pointerEvents: 'none',
-        zIndex: 10,
-        backdropFilter: 'blur(8px)',
-      }}
-    >
-      {thickLensMaterial}（{THICK_LENS_MATERIAL_META[thickLensMaterial].shortCn}） · {metricLabel} {metricValue} ·{' '}
-      <Formula>
-        <Var>f</Var><Op>=</Op>{fEffCm.toFixed(1)}<Unit>cm</Unit>
-      </Formula>{' '}
-      · 边缘厚度 {edgeThicknessCm.toFixed(2)} <Unit>cm</Unit>
     </div>
   );
 }

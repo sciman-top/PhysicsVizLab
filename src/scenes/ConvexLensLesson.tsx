@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { EYE_F_MAX_CM, EYE_F_MIN_CM, EYE_GLASSES_TO_H_CM } from '../domain/optics/humanEyeEngine';
+import { EYE_F_MAX_CM, EYE_F_MIN_CM } from '../domain/optics/humanEyeEngine';
 import {
   MAX_FOCAL_LENGTH_CM,
   MAX_OBJECT_DISTANCE_CM,
@@ -29,10 +29,6 @@ import { useMergedStandaloneTopbar } from '../ui/StandaloneTopbarContext';
 import { useLessonShortcuts } from '../ui/useLessonShortcuts';
 import {
   BAR_DIVIDER_STYLE,
-  EYE_VIEW_DEFAULT_EYE_X_CM,
-  EYE_VIEW_DEFAULT_F_CM,
-  EYE_VIEW_DEFAULT_GLASSES_F_CM,
-  EYE_VIEW_DEFAULT_U_CM,
   EYE_VIEW_MAX_U_CM,
   EYE_VIEW_MIN_U_CM,
 } from './convexLens/constants';
@@ -199,15 +195,7 @@ export function ConvexLensLesson() {
     setUDraft(null);
     if (labMode === 'mode-c') {
       if (modeC.eyeSubMode === 'view-lens') {
-        modeC.setEyeViewSourceKind('f-led');
-        modeC.setEyeViewLensF(EYE_VIEW_DEFAULT_F_CM);
-        modeC.setEyeViewLensX(0);
-        modeC.setEyeViewObjU(EYE_VIEW_DEFAULT_U_CM);
-        modeC.setEyeViewEyeX(EYE_VIEW_DEFAULT_EYE_X_CM);
-        modeC.setEyeViewGlassesEnabled(false);
-        modeC.setEyeViewGlassesFocalCm(EYE_VIEW_DEFAULT_GLASSES_F_CM);
-        modeC.setEyeViewGlassesX(Number(Math.max(1.7, EYE_VIEW_DEFAULT_EYE_X_CM - EYE_GLASSES_TO_H_CM).toFixed(2)));
-        modeC.dispatchSingleEye({ type: 'SET_SHOW_LABELS', showLabels: true });
+        modeC.resetEyeViewing();
       } else {
         modeC.dispatchSingleEye({ type: 'RESET' });
       }
@@ -281,7 +269,7 @@ export function ConvexLensLesson() {
     sharpnessPct: activeSharpnessPct,
     regime: labMode === 'mode-c' ? modeC.eyeSubMode : activeParaxial.regime,
     sourceKind: activeSourceKind,
-    screenMaterial: modeA.screenMaterial,
+    screenMaterial: labMode === 'mode-a' ? modeA.screenMaterial : 'none',
   });
 
   useSceneDirector('convex-lens', {
@@ -465,17 +453,7 @@ export function ConvexLensLesson() {
     dispatchModeA({ type: 'SNAP_SCREEN_TO_REAL_IMAGE', overrideU });
   };
 
-  const handleEyeViewGlassesEnabled = (enabled: boolean) => {
-    if (enabled && !modeC.eyeViewGlassesEnabled) {
-      const minEyeX = Math.max(3.1, modeC.minGlassesGapCm + 1.4);
-      const safeEyeX = Number(Math.max(minEyeX, Math.min(50, modeC.eyeViewEyeX)).toFixed(1));
-      if (safeEyeX !== modeC.eyeViewEyeX) modeC.setEyeViewEyeX(safeEyeX);
-      modeC.setEyeViewGlassesX(
-        Number(Math.max(modeC.minGlassesGapCm, Math.min(safeEyeX - 1.4, safeEyeX - EYE_GLASSES_TO_H_CM)).toFixed(2)),
-      );
-    }
-    modeC.setEyeViewGlassesEnabled(enabled);
-  };
+  const handleEyeViewGlassesEnabled = modeC.setEyeViewGlassesEnabledSafe;
 
   const registerPoseApplier = (
     fn: ((pos: [number, number, number], target: [number, number, number], smooth?: boolean) => void) | null,
@@ -649,6 +627,26 @@ export function ConvexLensLesson() {
             />
           )}
 
+          {labMode === 'mode-b' && (
+            <ModeBTopToolbar
+              modeBViewMode={modeB.modeBViewMode}
+              modeBRetinaEnabled={modeB.modeBRetinaEnabled}
+              onChangeViewMode={(nextView) => {
+                modeB.setModeBViewMode(nextView);
+                setBottomMenu(null);
+                if (nextView === '2d') {
+                  modeB.setModeBRetinaEnabled(false);
+                  setLowerRenderStatus({ ready: true });
+                  setCameraCommand(null);
+                  if (modeB.focalLengthCm <= 2.2) modeB.setFocalLengthCm(10);
+                } else {
+                  setLowerRenderStatus({ ready: false });
+                }
+              }}
+              onToggleRetina={() => modeB.toggleRetina(() => issueCamera('side-2d'))}
+            />
+          )}
+
           {labMode === 'mode-c' && modeC.eyeSubMode === 'single-eye' && (
             <SingleEyeTopToolbar
               eyePresetMode={modeC.eyePresetMode}
@@ -674,18 +672,7 @@ export function ConvexLensLesson() {
               onChangeEyeX={modeC.updateEyeViewEyeX}
               onChangeGlassesEnabled={handleEyeViewGlassesEnabled}
               onChangeGlassesFocalCm={modeC.setEyeViewGlassesFocalCm}
-              onApplyPreset={(preset) => {
-                const safeEyeX = Number(
-                  Math.max(preset.glassesEnabled ? 3.1 : 3, Math.min(50, preset.eyeXCm)).toFixed(1),
-                );
-                modeC.setEyeViewLensX(0);
-                modeC.setEyeViewLensF(preset.lensFocalLengthCm);
-                modeC.setEyeViewObjU(preset.objectDistanceCm);
-                modeC.setEyeViewEyeX(safeEyeX);
-                modeC.setEyeViewGlassesFocalCm(preset.glassesFocalCm);
-                modeC.setEyeViewGlassesX(Number(Math.max(1.7, safeEyeX - EYE_GLASSES_TO_H_CM).toFixed(2)));
-                modeC.setEyeViewGlassesEnabled(preset.glassesEnabled);
-              }}
+              onApplyPreset={modeC.applyEyeViewingPreset}
               onToggleLabels={() => modeC.dispatchSingleEye({ type: 'TOGGLE_LABELS' })}
             />
           )}
@@ -903,56 +890,35 @@ export function ConvexLensLesson() {
           )}
 
           {labMode === 'mode-b' && (
-            <>
-              <ModeBTopToolbar
-                modeBViewMode={modeB.modeBViewMode}
-                modeB2DShape={modeB.modeB2DShape}
-                modeBObject={modeB.modeBObject}
-                modeBRetinaEnabled={modeB.modeBRetinaEnabled}
-                onChangeViewMode={(nextView) => {
-                  modeB.setModeBViewMode(nextView);
-                  setBottomMenu(null);
-                  if (nextView === '2d') {
-                    modeB.setModeBRetinaEnabled(false);
-                    setLowerRenderStatus({ ready: true });
-                    setCameraCommand(null);
-                    if (modeB.focalLengthCm <= 2.2) modeB.setFocalLengthCm(10);
-                  } else {
-                    setLowerRenderStatus({ ready: false });
-                  }
-                }}
-                onChange2DShape={(shape) => {
-                  setUDraft(null);
-                  modeB.change2DShape(shape);
-                }}
-                onChangeObject={(kind) => {
-                  setUDraft(null);
-                  modeB.changeObject(kind);
-                }}
-                onToggleRetina={() => modeB.toggleRetina(() => issueCamera('side-2d'))}
-              />
-              <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
-              <ModeBControlBarGroups
-                modeBViewMode={modeB.modeBViewMode}
-                modeB2DPlaying={modeB.modeB2DPlaying}
-                modeB2DShowFullLocus={modeB.modeB2DShowFullLocus}
-                modeBObject={modeB.modeBObject}
-                focalLengthCm={modeB.focalLengthCm}
-                minObjectDistanceCm={modeB.modeBMinU}
-                sphereState={modeB.sphereState}
-                sphereAvail={modeB.sphereAvail}
-                openMenu={bottomMenu === 'sphere' ? bottomMenu : null}
-                onToggle2DPlaying={() => modeB.setModeB2DPlaying((v) => !v)}
-                onToggle2DFullLocus={() => modeB.setModeB2DShowFullLocus((v) => !v)}
-                onReset2DLocus={() => {
-                  modeB.setModeB2DPointT(0);
-                  modeB.setModeB2DPlaying(true);
-                }}
-                onToggleMenu={toggleBottomMenu}
-                onCloseMenu={() => setBottomMenu(null)}
-                onChangeObjectDistanceCm={modeB.setObjectDistanceCm}
-              />
-            </>
+            <ModeBControlBarGroups
+              modeBViewMode={modeB.modeBViewMode}
+              modeB2DShape={modeB.modeB2DShape}
+              modeB2DPlaying={modeB.modeB2DPlaying}
+              modeB2DShowFullLocus={modeB.modeB2DShowFullLocus}
+              modeBObject={modeB.modeBObject}
+              focalLengthCm={modeB.focalLengthCm}
+              minObjectDistanceCm={modeB.modeBMinU}
+              sphereState={modeB.sphereState}
+              sphereAvail={modeB.sphereAvail}
+              openMenu={bottomMenu === 'sphere' ? bottomMenu : null}
+              onChange2DShape={(shape) => {
+                setUDraft(null);
+                modeB.change2DShape(shape);
+              }}
+              onChangeObject={(kind) => {
+                setUDraft(null);
+                modeB.changeObject(kind);
+              }}
+              onToggle2DPlaying={() => modeB.setModeB2DPlaying((v) => !v)}
+              onToggle2DFullLocus={() => modeB.setModeB2DShowFullLocus((v) => !v)}
+              onReset2DLocus={() => {
+                modeB.setModeB2DPointT(0);
+                modeB.setModeB2DPlaying(true);
+              }}
+              onToggleMenu={toggleBottomMenu}
+              onCloseMenu={() => setBottomMenu(null)}
+              onChangeObjectDistanceCm={modeB.setObjectDistanceCm}
+            />
           )}
 
           {labMode === 'mode-a' && (

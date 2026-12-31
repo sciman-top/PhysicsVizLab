@@ -4,7 +4,8 @@ import {
   EYE_VIEWING_LENS_PRESETS,
   evaluateEyeViewingConvexLens,
 } from '../../domain/optics/humanEyeEngine';
-import { EyeViewingPerceptionCard } from './EyeViewingPanels';
+import { EYE_VIEW_DEFAULT_GLASSES_F_CM } from './constants';
+import { EyeViewingControlBarSlice, EyeViewingPerceptionCard } from './EyeViewingPanels';
 
 describe('EyeViewingPerceptionCard sharpness-to-blur rendering', () => {
   it('verifies all 8 EYE_VIEWING_LENS_PRESETS: sharp presets render zero blur, defocused presets blur on outer <svg>, blind preset renders soft unresolvable circle', () => {
@@ -72,5 +73,28 @@ describe('EyeViewingPerceptionCard sharpness-to-blur rendering', () => {
     expect(bClear).toBe(0);
     expect(bMild).toBeGreaterThan(0);
     expect(bStrong).toBeGreaterThan(bMild);
+  });
+
+  it('renders exact 600-degree label and slider alignment for default concave glasses focal length', () => {
+    const res = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: 10,
+      objectDistanceCm: 20,
+      eyeXCm: 44,
+      glassesFocalLengthCm: EYE_VIEW_DEFAULT_GLASSES_F_CM,
+    });
+    const html = renderToStaticMarkup(
+      <EyeViewingControlBarSlice
+        eyeViewSourceKind="f-led"
+        eyeViewGlassesEnabled
+        eyeViewGlassesFocalCm={EYE_VIEW_DEFAULT_GLASSES_F_CM}
+        eyeViewingResult={res}
+        onChangeSourceKind={() => {}}
+        onChangeGlassesEnabled={() => {}}
+        onChangeGlassesFocalCm={() => {}}
+      />,
+    );
+    expect(html).toContain('凹 600 度');
+    expect(html).toContain('value="600"');
+    expect(html).not.toContain('599 度');
   });
 });

@@ -21,7 +21,7 @@ import { LessonNotesModal } from '../ui/LessonNotesModal';
 import { Formula, Frac, Op, Sqrt, Sym, Unit, Var } from '../ui/PhysMath';
 import { StageFrame } from '../ui/StageFrame';
 import { useLessonShortcuts } from '../ui/useLessonShortcuts';
-import { jouleManifest } from './manifest';
+import { getSceneManifest } from './manifest';
 import { presetBoolean, presetEnum, presetNumber, validatePreset } from './presetValidation';
 
 const STANDALONE_SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
@@ -131,7 +131,7 @@ export function JouleLesson() {
               playing={playing}
               showTracer={showTracer}
               resetSignal={resetSignal}
-              randomSeed={jouleManifest.randomSeed ?? 42}
+              randomSeed={getSceneManifest('joule')?.randomSeed ?? 42}
             />
             <div className="stage-boundary-hint" data-testid="joule-boundary-hint">
               颜色与基础振幅表示电热功率 <Formula><Var tone="heat">P</Var><Op>=</Op><Var tone="current" sup="2">I</Var><Var tone="resistance">R</Var></Formula>，非真实温度

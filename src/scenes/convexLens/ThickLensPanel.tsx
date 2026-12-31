@@ -1,6 +1,6 @@
 import type { OpticalMaterialId } from '../../domain/optics/snellThickLens';
 import type { AberrationPresetId } from '../../render/optics/thickLensRig';
-import { Formula, Unit, Var } from '../../ui/PhysMath';
+import { Formula, Op, Unit, Var } from '../../ui/PhysMath';
 import { BAR_DIVIDER_STYLE, THICK_LENS_MATERIAL_META } from './constants';
 
 export interface ThickLensTopToolbarProps {
@@ -213,5 +213,48 @@ export function ThickLensControlBarGroups(props: ThickLensControlBarProps) {
         />
       </label>
     </>
+  );
+}
+
+export interface ThickLensStatusBadgeProps {
+  thickLensMaterial: OpticalMaterialId;
+  metricLabel: string;
+  metricValue: string;
+  fEffCm: number;
+  edgeThicknessCm: number;
+}
+
+export function ThickLensStatusBadge({
+  thickLensMaterial,
+  metricLabel,
+  metricValue,
+  fEffCm,
+  edgeThicknessCm,
+}: ThickLensStatusBadgeProps) {
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        top: 18,
+        left: 22,
+        background: 'rgba(15, 23, 42, 0.86)',
+        border: '1px solid rgba(251, 191, 36, 0.45)',
+        borderRadius: 10,
+        padding: '7px 14px',
+        color: '#e2e8f0',
+        fontSize: 19,
+        fontWeight: 600,
+        fontVariantNumeric: 'tabular-nums',
+        pointerEvents: 'none',
+        zIndex: 10,
+        backdropFilter: 'blur(8px)',
+      }}
+    >
+      {thickLensMaterial}（{THICK_LENS_MATERIAL_META[thickLensMaterial].shortCn}） · {metricLabel} {metricValue} ·{' '}
+      <Formula>
+        <Var>f</Var><Op>=</Op>{fEffCm.toFixed(1)}<Unit>cm</Unit>
+      </Formula>{' '}
+      · 边缘厚度 {edgeThicknessCm.toFixed(2)} <Unit>cm</Unit>
+    </div>
   );
 }

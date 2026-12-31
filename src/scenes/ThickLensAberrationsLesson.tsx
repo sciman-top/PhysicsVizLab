@@ -13,8 +13,11 @@ import { useMergedStandaloneTopbar } from '../ui/StandaloneTopbarContext';
 import { useLessonShortcuts } from '../ui/useLessonShortcuts';
 import { BAR_DIVIDER_STYLE } from './convexLens/constants';
 import { ThickLensNotesContent } from './convexLens/ConvexLensNotesContent';
-import { ThickLensStatusBadge } from './convexLens/ModeBCDStageOverlays';
-import { ThickLensControlBarGroups, ThickLensTopToolbar } from './convexLens/ThickLensPanel';
+import {
+  ThickLensControlBarGroups,
+  ThickLensStatusBadge,
+  ThickLensTopToolbar,
+} from './convexLens/ThickLensPanel';
 import { useModeDState } from './convexLens/useModeDState';
 import { presetEnum, presetNumber, validatePreset } from './presetValidation';
 

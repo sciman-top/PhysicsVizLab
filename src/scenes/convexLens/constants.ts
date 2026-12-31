@@ -90,4 +90,4 @@ export const EYE_VIEW_DEFAULT_U_CM = 20;
 export const EYE_VIEW_MIN_U_CM = 4;
 export const EYE_VIEW_MAX_U_CM = 35;
 export const EYE_VIEW_DEFAULT_EYE_X_CM = 44;
-export const EYE_VIEW_DEFAULT_GLASSES_F_CM = -16.7;
+export const EYE_VIEW_DEFAULT_GLASSES_F_CM = -16.67;

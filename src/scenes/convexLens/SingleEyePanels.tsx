@@ -406,7 +406,11 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
             color: eyeGlassesEnabled ? (eyeGlassesFocalCm > 0 ? '#fde68a' : '#bae6fd') : '#cbd5e1',
             opacity: eyeGlassesEnabled ? 1 : 0.72,
           }}
-          title={eyeGlassesEnabled ? '眼镜片焦距' : '戴上凹透镜或凸透镜后可调'}
+          title={
+            eyeGlassesEnabled
+              ? `眼镜片度数（约 ${eyeGlassesFocalCm > 0 ? '+' : '-'}${Math.round(Math.abs(10000 / eyeGlassesFocalCm))} 度，右拖度数增强）`
+              : '戴上凹透镜或凸透镜后可调'
+          }
         >
           <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 100, display: 'inline-block' }}>
             镜 f {eyeGlassesEnabled ? `${eyeGlassesFocalCm > 0 ? '+' : ''}${eyeGlassesFocalCm.toFixed(1)} cm` : '未佩戴'}
@@ -414,11 +418,19 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           <input
             type="range"
             disabled={!eyeGlassesEnabled}
-            min={eyeGlassesFocalCm > 0 ? 6 : -100}
-            max={eyeGlassesFocalCm > 0 ? 100 : -6}
-            step={0.1}
-            value={eyeGlassesFocalCm}
-            onChange={(e) => onChangeGlasses(undefined, Number(e.target.value))}
+            min={100}
+            max={1650}
+            step={5}
+            value={
+              Math.abs(eyeGlassesFocalCm) > 1e-3
+                ? Math.max(100, Math.min(1650, Math.round(Math.abs(10000 / eyeGlassesFocalCm))))
+                : 100
+            }
+            onChange={(e) => {
+              const deg = Math.max(100, Math.min(1650, Number(e.target.value)));
+              const sign = eyeGlassesFocalCm < 0 ? -1 : 1;
+              onChangeGlasses(undefined, Number((sign * (10000 / deg)).toFixed(2)));
+            }}
             style={{ width: 112, touchAction: 'pan-x', cursor: eyeGlassesEnabled ? 'pointer' : 'not-allowed' }}
           />
         </label>

@@ -23,8 +23,11 @@ export function scenesVirtualPlugin() {
     },
     load(id) {
       if (id !== RESOLVED_VIRTUAL_ID) return null;
-      const scenes = discoverScenes(ROOT);
+      const allScenes = discoverScenes(ROOT);
       const onlySceneEnv = process.env.PVL_ONLY_SCENE || null;
+      const scenes = onlySceneEnv
+        ? allScenes.filter((scene) => scene.slug === onlySceneEnv)
+        : allScenes;
       const manifestImports = scenes.map((scene, i) => {
         const absManifest = resolve(ROOT, scene.manifestRelPath).replaceAll('\\', '/');
         return `import manifest_${i} from ${JSON.stringify(absManifest)};`;
@@ -34,10 +37,7 @@ export function scenesVirtualPlugin() {
         (scene, i) => `  ${JSON.stringify(scene.slug)}: manifest_${i},`,
       );
 
-      const registryBlocks = scenes
-        .map((scene, i) => ({ scene, i }))
-        .filter(({ scene }) => onlySceneEnv === null || onlySceneEnv === scene.slug)
-        .map(({ scene, i }) => {
+      const registryBlocks = scenes.map((scene, i) => {
           const entryModule = resolve(ROOT, 'src/scenes', `${scene.entry.replace(/^\.\//, '')}.tsx`).replaceAll('\\', '/');
           return `  if (onlyScene === null || onlyScene === ${JSON.stringify(scene.slug)}) {
     entries.push({

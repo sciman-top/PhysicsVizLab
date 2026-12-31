@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { parseConvexLensUrlParams } from '../../domain/optics/presets';
+import {
+  EYE_VIEWING_MIN_GLASSES_TO_EYE_CM,
+  computeEyeViewingMinEyeXCm,
+  computeEyeViewingMinGlassesGapCm,
+  parseConvexLensUrlParams,
+} from '../../domain/optics/presets';
 import { parseInitialModeConfig, resolveInitialFocalLengthCm } from './modeASnapshots';
 import { buildInitialModeAStateFromUrl } from './modes/bench/initModeAFromUrl';
 import { useModeBState } from './useModeBState';
@@ -79,5 +84,14 @@ describe('convexLens mode state initialization & invariants', () => {
     expect(captured!.eyeViewObjU).toBeLessThanOrEqual(35);
     expect(captured!.eyeViewingResult.primaryImageType).toBe('real');
     expect(Number.isFinite(captured!.eyeViewingResult.eyeResult.retinalBlurRadiusCm)).toBe(true);
+  });
+
+  it('computeEyeViewingMinGlassesGapCm increases monotonically as focal length shortens and prevents lens-glasses collision', () => {
+    const gapLongF = computeEyeViewingMinGlassesGapCm(18);
+    const gapShortF = computeEyeViewingMinGlassesGapCm(5);
+    expect(gapShortF).toBeGreaterThan(gapLongF);
+    const minEyeWithGlasses = computeEyeViewingMinEyeXCm(5, true);
+    expect(minEyeWithGlasses).toBeGreaterThanOrEqual(gapShortF + EYE_VIEWING_MIN_GLASSES_TO_EYE_CM - 1e-6);
+    expect(computeEyeViewingMinEyeXCm(5, false)).toBe(3);
   });
 });

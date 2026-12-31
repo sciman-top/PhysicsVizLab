@@ -64,10 +64,6 @@ export const SCENE_IDS: readonly SceneId[] = VIRTUAL_SCENE_IDS;
 export const SCENE_MANIFESTS: Readonly<Record<string, SceneManifest>> = VIRTUAL_SCENE_MANIFESTS;
 export const SCENE_LABELS: Readonly<Record<string, string>> = VIRTUAL_SCENE_LABELS;
 
-function requireManifest(slug: string): SceneManifest {
-  const found = SCENE_MANIFESTS[slug];
-  if (!found) throw new Error(`Missing required scene manifest for "${slug}"`);
-  return found;
+export function getSceneManifest(slug: string): SceneManifest | undefined {
+  return SCENE_MANIFESTS[slug];
 }
-
-export const jouleManifest = requireManifest('joule');

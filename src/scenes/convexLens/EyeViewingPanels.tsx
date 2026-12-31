@@ -355,7 +355,15 @@ export function EyeViewingTopToolbar(props: {
           典型情景 ▾
         </button>
         {presetMenuOpen && (
-          <div style={{ ...DROPDOWN_PANEL_STYLE, minWidth: 248, borderColor: 'rgba(45,212,191,0.5)' }}>
+          <div
+            style={{
+              ...DROPDOWN_PANEL_STYLE,
+              left: 'auto',
+              right: 0,
+              minWidth: 248,
+              borderColor: 'rgba(45,212,191,0.5)',
+            }}
+          >
             {EYE_VIEWING_LENS_PRESETS.map((preset) => {
               const active =
                 Math.abs(preset.objectDistanceCm - eyeViewObjU) < 0.05 &&
@@ -530,7 +538,7 @@ export function EyeViewingControlBarSlice(props: {
           } else {
             const fOpt = eyeViewingResult.exactCorrectionGlassesFocalCm;
             onChangeGlassesFocalCm(
-              fOpt !== null && fOpt < 0 ? Number(Math.max(-60, Math.min(-2, fOpt)).toFixed(1)) : -16.7,
+              fOpt !== null && fOpt < 0 ? Number(Math.max(-60, Math.min(-2, fOpt)).toFixed(2)) : -16.67,
             );
             onChangeGlassesEnabled(true);
           }
@@ -577,7 +585,7 @@ export function EyeViewingControlBarSlice(props: {
           disabled={!eyeViewGlassesEnabled}
           min={150}
           max={5000}
-          step={25}
+          step={5}
           value={
             Math.abs(eyeViewGlassesFocalCm) > 1e-3
               ? Math.max(150, Math.min(5000, Math.round(Math.abs(10000 / eyeViewGlassesFocalCm))))

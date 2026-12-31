@@ -60,6 +60,28 @@ export const SPHERE_RADIUS_CM = 3.0;
 export const SPHERE_CLEARANCE_CM = 0.5;
 export const SPHERE_MIN_U_CM = SPHERE_RADIUS_CM + SPHERE_CLEARANCE_CM;
 
+/** Mode C eye-viewing geometric clearance constants (shared by state, 3D drag & presets). */
+export const EYE_VIEWING_MIN_GLASSES_TO_EYE_CM = 1.4;
+
+export function computeEyeViewingMinGlassesGapCm(
+  lensFocalLengthCm: number,
+  mainLensRadiusCm = 4.4,
+): number {
+  const safeF = Math.max(3, Number.isFinite(lensFocalLengthCm) ? lensFocalLengthCm : 10);
+  const mainHalfThick = Math.min(2.1, 0.14 + (mainLensRadiusCm * mainLensRadiusCm) / Math.max(4.5, 2 * safeF));
+  return Number(Math.max(1.7, mainHalfThick + 0.72 + 0.15).toFixed(2));
+}
+
+export function computeEyeViewingMinEyeXCm(
+  lensFocalLengthCm: number,
+  glassesEnabled: boolean,
+  mainLensRadiusCm = 4.4,
+): number {
+  if (!glassesEnabled) return 3;
+  const minGap = computeEyeViewingMinGlassesGapCm(lensFocalLengthCm, mainLensRadiusCm);
+  return Number(Math.max(3.1, minGap + EYE_VIEWING_MIN_GLASSES_TO_EYE_CM).toFixed(2));
+}
+
 export type SourceKind = 'f-led' | 'candle' | 'point-bulb' | 'uniform-disk';
 export type ScreenMaterialKind = 'black-matte' | 'white-matte' | 'frosted-glass';
 export type RayDisplayLevel = 0 | 1 | 2 | 3 | 4 | 5;

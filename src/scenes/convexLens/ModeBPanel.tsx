@@ -10,17 +10,14 @@ export type ModeBViewMode = '3d' | '2d';
 
 export interface ModeBTopToolbarProps {
   modeBViewMode: ModeBViewMode;
-  modeB2DShape: LocusShape2D;
-  modeBObject: ModeBObjectKind;
   modeBRetinaEnabled: boolean;
   onChangeViewMode: (view: ModeBViewMode) => void;
-  onChange2DShape: (shape: LocusShape2D) => void;
-  onChangeObject: (kind: ModeBObjectKind) => void;
   onToggleRetina: () => void;
 }
 
 export interface ModeBControlBarProps {
   modeBViewMode: ModeBViewMode;
+  modeB2DShape: LocusShape2D;
   modeB2DPlaying: boolean;
   modeB2DShowFullLocus: boolean;
   modeBObject: ModeBObjectKind;
@@ -29,6 +26,8 @@ export interface ModeBControlBarProps {
   sphereState: ReturnType<typeof classifySphereConjugateState>;
   sphereAvail: ReturnType<typeof getSpherePresetAvailability>;
   openMenu: ModeBDropupId;
+  onChange2DShape: (shape: LocusShape2D) => void;
+  onChangeObject: (kind: ModeBObjectKind) => void;
   onToggle2DPlaying: () => void;
   onToggle2DFullLocus: () => void;
   onReset2DLocus: () => void;
@@ -79,31 +78,11 @@ function renderObject3DIcon(kind: ModeBObjectKind) {
 }
 
 /**
- * Mode B top-bar middle toolbar (fixed slot widths guarantee zero horizontal drift):
- *   2D 光路图 ⇄ 3D 立体像 | 形状 / 立体物 | 人眼视角
+ * Mode B top-bar middle toolbar:
+ *   2D 光路图 ⇄ 3D 立体像 | 人眼视角
  */
 export function ModeBTopToolbar(props: ModeBTopToolbarProps) {
-  const {
-    modeBViewMode,
-    modeB2DShape,
-    modeBObject,
-    modeBRetinaEnabled,
-    onChangeViewMode,
-    onChange2DShape,
-    onChangeObject,
-    onToggleRetina,
-  } = props;
-
-  const shape2DWidths: Record<LocusShape2D, number> = {
-    circle: 78,
-    square: 102,
-    triangle: 124,
-  };
-  const object3DWidths: Record<ModeBObjectKind, number> = {
-    sphere: 96,
-    cube: 108,
-    cone: 96,
-  };
+  const { modeBViewMode, modeBRetinaEnabled, onChangeViewMode, onToggleRetina } = props;
   const retinaDisabled = modeBViewMode === '2d';
 
   return (
@@ -132,99 +111,6 @@ export function ModeBTopToolbar(props: ModeBTopToolbarProps) {
       >
         {modeBViewMode === '2d' ? '2D 光路图 ⇄' : '3D 立体像 ⇄'}
       </button>
-
-      <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
-
-      <div
-        style={{
-          width: 316,
-          flexShrink: 0,
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 6,
-        }}
-      >
-        {modeBViewMode === '2d'
-          ? (
-              [
-                ['circle', '圆'],
-                ['square', '正方形'],
-                ['triangle', '等边三角形'],
-              ] as const
-            ).map(([shapeId, lbl]) => {
-              const active = modeB2DShape === shapeId;
-              return (
-                <button
-                  key={shapeId}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onChange2DShape(shapeId)}
-                  style={{
-                    minHeight: 38,
-                    width: shape2DWidths[shapeId],
-                    flexShrink: 0,
-                    padding: '0 8px',
-                    borderRadius: 8,
-                    border: active ? '1px solid #4ade80' : '1px solid rgba(148,163,184,0.28)',
-                    background: active ? 'rgba(74,222,128,0.22)' : 'rgba(30,41,59,0.75)',
-                    color: active ? '#dcfce7' : '#f8fafc',
-                    cursor: 'pointer',
-                    fontSize: 15,
-                    fontWeight: active ? 700 : 500,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 5,
-                    whiteSpace: 'nowrap',
-                    touchAction: 'manipulation',
-                  }}
-                >
-                  {renderShape2DIcon(shapeId)}
-                  <span>{lbl}</span>
-                </button>
-              );
-            })
-          : (
-              [
-                ['sphere', '足球'],
-                ['cube', '正方体'],
-                ['cone', '圆锥'],
-              ] as const
-            ).map(([k, lbl]) => {
-              const active = modeBObject === k;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onChangeObject(k)}
-                  style={{
-                    minHeight: 38,
-                    width: object3DWidths[k],
-                    flexShrink: 0,
-                    padding: '0 6px',
-                    borderRadius: 8,
-                    border: active ? '1px solid #a78bfa' : '1px solid rgba(148,163,184,0.28)',
-                    background: active ? 'rgba(167,139,250,0.24)' : 'rgba(30,41,59,0.75)',
-                    color: '#f8fafc',
-                    cursor: 'pointer',
-                    fontSize: 15,
-                    fontWeight: active ? 700 : 500,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 5,
-                    whiteSpace: 'nowrap',
-                    touchAction: 'manipulation',
-                  }}
-                >
-                  {renderObject3DIcon(k)}
-                  <span>{lbl}</span>
-                </button>
-              );
-            })}
-      </div>
 
       <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
 
@@ -273,13 +159,14 @@ export function ModeBTopToolbar(props: ModeBTopToolbarProps) {
 }
 
 /**
- * Mode B bottom-bar contextual demonstration group (fixed width 304px so f / u stay anchored):
- *   2D: 播放 / 完整轨迹 / 重绘
- *   3D: 球面7态（球面/圆锥/正方体自由切换）
+ * Mode B bottom-bar demonstration controls (auto-sized & centered with zero trailing dead space):
+ *   2D: 圆/正方形/等边三角形 | 播放 / 完整轨迹 / 重绘
+ *   3D: 足球/正方体/圆锥 [| 球面7态]
  */
 export function ModeBControlBarGroups(props: ModeBControlBarProps) {
   const {
     modeBViewMode,
+    modeB2DShape,
     modeB2DPlaying,
     modeB2DShowFullLocus,
     modeBObject,
@@ -288,6 +175,8 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
     sphereState,
     sphereAvail,
     openMenu,
+    onChange2DShape,
+    onChangeObject,
     onToggle2DPlaying,
     onToggle2DFullLocus,
     onReset2DLocus,
@@ -295,6 +184,17 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
     onCloseMenu,
     onChangeObjectDistanceCm,
   } = props;
+
+  const shape2DWidths: Record<LocusShape2D, number> = {
+    circle: 78,
+    square: 102,
+    triangle: 124,
+  };
+  const object3DWidths: Record<ModeBObjectKind, number> = {
+    sphere: 96,
+    cube: 108,
+    cone: 96,
+  };
 
   const nPrime = focalLengthCm <= 2.2 ? EYE_N_VITREOUS : 1;
   const uSphereExact = focalLengthCm + Math.hypot(nPrime * focalLengthCm, SPHERE_RADIUS_CM);
@@ -316,16 +216,98 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
   return (
     <div
       style={{
-        width: 304,
-        flexShrink: 0,
         display: 'inline-flex',
         alignItems: 'center',
-        justifyContent: 'flex-start',
+        justifyContent: 'center',
         gap: 8,
+        flexWrap: 'nowrap',
       }}
     >
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        {modeBViewMode === '2d'
+          ? (
+              [
+                ['circle', '圆'],
+                ['square', '正方形'],
+                ['triangle', '等边三角形'],
+              ] as const
+            ).map(([shapeId, lbl]) => {
+              const active = modeB2DShape === shapeId;
+              return (
+                <button
+                  key={shapeId}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onChange2DShape(shapeId)}
+                  style={{
+                    minHeight: 40,
+                    width: shape2DWidths[shapeId],
+                    flexShrink: 0,
+                    padding: '0 8px',
+                    borderRadius: 8,
+                    border: active ? '1px solid #4ade80' : '1px solid rgba(148,163,184,0.28)',
+                    background: active ? 'rgba(74,222,128,0.22)' : 'rgba(30,41,59,0.75)',
+                    color: active ? '#dcfce7' : '#f8fafc',
+                    cursor: 'pointer',
+                    fontSize: 15,
+                    fontWeight: active ? 700 : 500,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 5,
+                    whiteSpace: 'nowrap',
+                    touchAction: 'manipulation',
+                  }}
+                >
+                  {renderShape2DIcon(shapeId)}
+                  <span>{lbl}</span>
+                </button>
+              );
+            })
+          : (
+              [
+                ['sphere', '足球'],
+                ['cube', '正方体'],
+                ['cone', '圆锥'],
+              ] as const
+            ).map(([k, lbl]) => {
+              const active = modeBObject === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onChangeObject(k)}
+                  style={{
+                    minHeight: 40,
+                    width: object3DWidths[k],
+                    flexShrink: 0,
+                    padding: '0 6px',
+                    borderRadius: 8,
+                    border: active ? '1px solid #a78bfa' : '1px solid rgba(148,163,184,0.28)',
+                    background: active ? 'rgba(167,139,250,0.24)' : 'rgba(30,41,59,0.75)',
+                    color: '#f8fafc',
+                    cursor: 'pointer',
+                    fontSize: 15,
+                    fontWeight: active ? 700 : 500,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 5,
+                    whiteSpace: 'nowrap',
+                    touchAction: 'manipulation',
+                  }}
+                >
+                  {renderObject3DIcon(k)}
+                  <span>{lbl}</span>
+                </button>
+              );
+            })}
+      </div>
+
       {modeBViewMode === '2d' ? (
         <>
+          <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
           <button
             type="button"
             aria-pressed={modeB2DPlaying}
@@ -395,7 +377,9 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
       ) : (
         <>
           {modeBObject === 'sphere' && (
-            <div data-menu-id="sphere" style={{ position: 'relative', flexShrink: 0 }}>
+            <>
+              <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
+              <div data-menu-id="sphere" style={{ position: 'relative', flexShrink: 0 }}>
               <button
                 type="button"
                 aria-expanded={openMenu === 'sphere'}
@@ -455,7 +439,8 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
                   })}
                 </div>
               )}
-            </div>
+              </div>
+            </>
           )}
         </>
       )}

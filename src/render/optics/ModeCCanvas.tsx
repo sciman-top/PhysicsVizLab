@@ -3,7 +3,14 @@ import { Mesh, Object3D, Plane, Vector3, type Raycaster } from 'three';
 import convexBenchGlbUrl from '../../../assets/models/convex-lens/convex-lens-bench.glb?url';
 import { createStickySnapper } from '../../domain/optics/stickySnap';
 import { isPlanarBoxOverlappingLensAperture } from '../../domain/optics/pupilRayTrace';
-import { F_LED_CENTER_Y_CM, F_LED_HALF_SPAN_CM } from '../../domain/optics/presets';
+import {
+  EYE_VIEWING_MIN_GLASSES_TO_EYE_CM,
+  F_LED_CENTER_Y_CM,
+  F_LED_HALF_SPAN_CM,
+  computeEyeViewingMinEyeXCm,
+  computeEyeViewingMinGlassesGapCm,
+} from '../../domain/optics/presets';
+import { EYE_VIEWING_MAIN_LENS_RADIUS_CM } from '../../domain/optics/humanEyeEngine';
 import { solveThinLensParaxial } from '../../domain/optics/thinLens3d';
 import { prefersReducedMotion } from '../../runtime/reducedMotion';
 import type { QualityMode, QualityTier } from '../qualityGovernor';
@@ -348,15 +355,19 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
           p.onDragEyeViewLensX?.(Number(rawWorldX.toFixed(1)));
         } else if (activeDrag === 'eye-view-eye') {
           const relX = rawWorldX - p.eyeViewLensX;
-          const mainHalfThick = Math.min(2.1, 0.14 + (4.4 * 4.4) / Math.max(4.5, 2 * Math.max(3, p.eyeViewLensF)));
-          const minGlassesX = Math.max(1.7, mainHalfThick + 0.72 + 0.15);
-          const minEyeX = p.eyeViewGlassesEnabled ? Math.max(3.1, minGlassesX + 1.55) : 3;
+          const minEyeX = computeEyeViewingMinEyeXCm(
+            p.eyeViewLensF,
+            p.eyeViewGlassesEnabled,
+            EYE_VIEWING_MAIN_LENS_RADIUS_CM,
+          );
           p.onDragEyeViewX?.(Number(Math.max(minEyeX, Math.min(50, relX)).toFixed(1)));
         } else if (activeDrag === 'eye-view-glasses') {
           const relX = rawWorldX - p.eyeViewLensX;
-          const mainHalfThick = Math.min(2.1, 0.14 + (4.4 * 4.4) / Math.max(4.5, 2 * Math.max(3, p.eyeViewLensF)));
-          const minGlassesX = Math.max(1.7, mainHalfThick + 0.72 + 0.15);
-          const maxGlassesX = Math.max(minGlassesX, p.eyeViewEyeX - 1.55);
+          const minGlassesX = computeEyeViewingMinGlassesGapCm(
+            p.eyeViewLensF,
+            EYE_VIEWING_MAIN_LENS_RADIUS_CM,
+          );
+          const maxGlassesX = Math.max(minGlassesX, p.eyeViewEyeX - EYE_VIEWING_MIN_GLASSES_TO_EYE_CM);
           p.onDragEyeViewGlassesX?.(Number(Math.max(minGlassesX, Math.min(maxGlassesX, relX)).toFixed(1)));
         } else if (activeDrag === 'eye-view-object') {
           const rawU = Math.max(4, Math.min(35, p.eyeViewLensX - rawWorldX));
