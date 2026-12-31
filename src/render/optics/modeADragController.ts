@@ -12,6 +12,7 @@ import {
   MIN_SCREEN_DISTANCE_CM,
 } from '../../domain/optics/presets';
 import { clampOccluderXCm } from '../../domain/optics/occlusionModel';
+import { solveSilhouetteConjugate } from '../../domain/optics/opticalCapabilities';
 import { createStickySnapper } from '../../domain/optics/stickySnap';
 import { solveThinLensParaxial } from '../../domain/optics/thinLens3d';
 import { prefersReducedMotion } from '../../runtime/reducedMotion';
@@ -267,12 +268,37 @@ export function createModeADragController(options: ModeADragControllerOptions): 
         lensXSnapper.prime(p.lensXCm, [0]);
         lensYSnapper.prime(p.lensOffsetYCm, [0]);
       } else if (kind === 'screen') {
+        const clampedOcc = computeClampedOccX(p);
         const sol = solveThinLensParaxial(p.focalLengthCm, p.objectDistanceCm);
-        const screenTargets = sol.imageType === 'real' && sol.imageDistanceCm !== null ? [sol.imageDistanceCm] : [];
+        const screenTargets: number[] = [];
+        if (sol.imageType === 'real' && sol.imageDistanceCm !== null) {
+          screenTargets.push(sol.imageDistanceCm);
+        }
+        if (p.occluderMode !== 0 && !p.collimatedParallel && clampedOcc < -0.05) {
+          const conj = solveSilhouetteConjugate({
+            sourceKind: p.sourceKind,
+            collimatedParallel: p.collimatedParallel,
+            focalLengthCm: p.focalLengthCm,
+            lensXCm: p.lensXCm,
+            lensOffsetYCm: p.lensOffsetYCm,
+            objectDistanceCm: p.objectDistanceCm,
+            occluderMode: p.occluderMode,
+            occluderXCm: clampedOcc,
+            occluderOffsetYCm: p.occluderOffsetYCm,
+            occluderCardSizeCm: p.occluderCardSizeCm ?? 8,
+          });
+          if (conj && conj.kind === 'real' && conj.vOccCm > 0) {
+            screenTargets.push(conj.vOccCm);
+          }
+        }
         screenXSnapper.prime(p.screenDistanceCm, screenTargets);
         screenYSnapper.prime(p.screenOffsetYCm, [0]);
       } else if (kind === 'occluder') {
-        occXSnapper.prime(computeClampedOccX(p), p.occluderMode === 1 ? [0] : []);
+        const occTargets =
+          p.occluderMode === 1
+            ? [0, -p.focalLengthCm, -2 * p.focalLengthCm]
+            : [-p.focalLengthCm, -2 * p.focalLengthCm];
+        occXSnapper.prime(computeClampedOccX(p), occTargets);
         occYSnapper.prime(p.occluderOffsetYCm, [0]);
       }
       return true;
@@ -417,13 +443,37 @@ export function createModeADragController(options: ModeADragControllerOptions): 
           );
           const clampedDist = Math.max(minScreenDist, Math.min(maxScreenDist, xSign * (rawX - p.lensXCm)));
           const sol = p.isSplitPane ? null : solveThinLensParaxial(p.focalLengthCm, p.objectDistanceCm);
-          const screenTargets =
-            sol && sol.imageType === 'real' && sol.imageDistanceCm !== null ? [sol.imageDistanceCm] : [];
+          const sourceTarget =
+            sol && sol.imageType === 'real' && sol.imageDistanceCm !== null ? sol.imageDistanceCm : null;
+          let silhouetteTarget: number | null = null;
+          if (!p.isSplitPane && p.occluderMode !== 0 && !p.collimatedParallel && clampedOccX < -0.05) {
+            const conj = solveSilhouetteConjugate({
+              sourceKind: p.sourceKind,
+              collimatedParallel: p.collimatedParallel,
+              focalLengthCm: p.focalLengthCm,
+              lensXCm: p.lensXCm,
+              lensOffsetYCm: p.lensOffsetYCm,
+              objectDistanceCm: p.objectDistanceCm,
+              occluderMode: p.occluderMode,
+              occluderXCm: clampedOccX,
+              occluderOffsetYCm: p.occluderOffsetYCm,
+              occluderCardSizeCm: p.occluderCardSizeCm ?? 8,
+            });
+            if (conj && conj.kind === 'real' && conj.vOccCm > 0) {
+              silhouetteTarget = conj.vOccCm;
+            }
+          }
+          const screenTargets: number[] = [];
+          if (sourceTarget !== null) screenTargets.push(sourceTarget);
+          if (silhouetteTarget !== null) screenTargets.push(silhouetteTarget);
           const snappedDist = screenTargets.length > 0 ? screenXSnapper.step(clampedDist, screenTargets) : clampedDist;
           const clampedDistOut = Math.max(minScreenDist, Math.min(maxScreenDist, snappedDist));
-          const hitExactScreen = screenTargets.some((t) => Math.abs(clampedDistOut - t) < 1e-4);
+          const hitSource = sourceTarget !== null && Math.abs(clampedDistOut - sourceTarget) < 1e-4;
+          const hitSilhouette = silhouetteTarget !== null && Math.abs(clampedDistOut - silhouetteTarget) < 1e-4;
+          const hitExactScreen = hitSource || hitSilhouette;
           if (hitExactScreen) {
-            emitSnapPulse(`s_${clampedDistOut.toFixed(2)}`, p.lensXCm + xSign * clampedDistOut, p.lensOffsetYCm, 0x10b981);
+            const pulseColor = hitSource ? 0x10b981 : 0x38bdf8;
+            emitSnapPulse(`s_${hitSource ? 'src' : 'occ'}_${clampedDistOut.toFixed(2)}`, p.lensXCm + xSign * clampedDistOut, p.lensOffsetYCm, pulseColor);
           } else {
             lastSnapKey = '';
           }
@@ -451,7 +501,11 @@ export function createModeADragController(options: ModeADragControllerOptions): 
             lensXCm: p.lensXCm,
             mirrorOpticalX: Boolean(p.mirrorOpticalX),
           });
-          const snappedOccX = p.occluderMode === 1 ? occXSnapper.step(clampedOcc, [0]) : clampedOcc;
+          const occTargets =
+            p.occluderMode === 1
+              ? [0, -p.focalLengthCm, -2 * p.focalLengthCm]
+              : [-p.focalLengthCm, -2 * p.focalLengthCm];
+          const snappedOccX = occXSnapper.step(clampedOcc, occTargets);
           const finalOccX = clampOccluderXCm({
             occluderMode: p.occluderMode,
             occluderXCm: snappedOccX,
@@ -462,6 +516,13 @@ export function createModeADragController(options: ModeADragControllerOptions): 
             lensXCm: p.lensXCm,
             mirrorOpticalX: Boolean(p.mirrorOpticalX),
           });
+          const hitOccTarget = occTargets.some((t) => Math.abs(finalOccX - t) < 1e-4);
+          if (hitOccTarget) {
+            const pulseColor = Math.abs(finalOccX) < 1e-4 ? 0x38bdf8 : 0xf59e0b;
+            emitSnapPulse(`occ_${finalOccX.toFixed(2)}`, p.lensXCm + xSign * finalOccX, p.lensOffsetYCm, pulseColor);
+          } else {
+            lastSnapKey = '';
+          }
           p.onDragOccluderX?.(Number(finalOccX.toFixed(1)));
         } else if (p.occluderMode === 1) {
           const clampedCutY = Math.max(-6.5, Math.min(5.5, rawY));

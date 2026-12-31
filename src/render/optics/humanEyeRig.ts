@@ -37,6 +37,7 @@ import {
   EYE_N_VITREOUS,
   evaluateHumanEyeABCD,
 } from '../../domain/optics/humanEyeEngine';
+import { prefersReducedMotion } from '../../runtime/reducedMotion';
 import {
   buildBiconcaveLensGeometry,
   buildBiconvexGlassesGeometry,
@@ -222,6 +223,7 @@ export interface HumanEye3DRig {
     objectDistCm: number,
     showLabels?: boolean,
   ) => void;
+  stepSnapPulse: (dtSec: number) => boolean;
   dispose: () => void;
 }
 
@@ -561,6 +563,46 @@ export function createHumanEye3DRig(): HumanEye3DRig {
   focusPointGroup.visible = false;
   group.add(focusPointGroup);
 
+  // Sharp-focus ripple ring (plays when adjusting axial length / lens / glasses brings focus onto the retina)
+  const snapPulseMat = new MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    depthTest: false,
+    side: DoubleSide,
+    toneMapped: false,
+  });
+  const snapPulseMesh = new Mesh(new RingGeometry(0.45, 0.72, 32), snapPulseMat);
+  snapPulseMesh.visible = false;
+  snapPulseMesh.renderOrder = 22;
+  group.add(snapPulseMesh);
+  let snapPulseProgress = 1;
+  let prevIsSharpFocus: boolean | null = null;
+  const triggerSnapPulse = (x: number, colorHex = 0x38bdf8) => {
+    if (prefersReducedMotion()) return;
+    snapPulseMesh.position.set(x, 0, 0);
+    snapPulseMat.color.setHex(colorHex);
+    snapPulseProgress = 0;
+    snapPulseMesh.visible = true;
+    snapPulseMesh.scale.setScalar(0.85);
+    snapPulseMat.opacity = 0.92;
+  };
+  const stepSnapPulse = (dtSec: number): boolean => {
+    if (snapPulseProgress >= 1) return false;
+    snapPulseProgress = Math.min(1, snapPulseProgress + dtSec / 0.38);
+    const ease = 1 - Math.pow(1 - snapPulseProgress, 3);
+    snapPulseMesh.scale.setScalar(0.85 + ease * 2.35);
+    snapPulseMat.opacity = (1 - ease) * 0.9;
+    if (snapPulseProgress >= 1) {
+      snapPulseMesh.visible = false;
+      snapPulseMat.opacity = 0;
+      return false;
+    }
+    return true;
+  };
+
   // Corrective Glasses (dynamically switches between biconcave for myopia and biconvex for hyperopia)
   const glassesGroup = new Group();
   const glassesX = -EYE_GLASSES_TO_H_CM * VIS_SCALE;
@@ -687,7 +729,13 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     showLabels = false,
   ) => {
     group.visible = enabled;
-    if (!enabled) return;
+    if (!enabled) {
+      prevIsSharpFocus = null;
+      snapPulseProgress = 1;
+      snapPulseMesh.visible = false;
+      snapPulseMat.opacity = 0;
+      return;
+    }
 
     const safeEyeF =
       Number.isFinite(eyeFocalLengthCm) && eyeFocalLengthCm > 0 ? eyeFocalLengthCm : EYE_F_MAX_CM;
@@ -796,11 +844,22 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     focusSpot.position.set(retinaVisX - 0.14, 0, 0);
     focusSpot.scale.set(1, blurVisR, blurVisR);
     const focusSpotMat = focusSpot.material as MeshBasicMaterial;
+    // Domain `evalRes.isSharpFocus` uses strict 1e-4 analytic tolerance; for slider-driven visual cue
+    // (0.01 cm steps) treat |v - retina| <= 0.04 cm as visually focused on the retina (aligned with 0.28 vis marker gap).
+    const isVisuallyOnRetina =
+      evalRes.isSharpFocus ||
+      (evalRes.vitreousImageDistCm !== null &&
+        Number.isFinite(evalRes.vitreousImageDistCm) &&
+        Math.abs(evalRes.vitreousImageDistCm - evalRes.retinaDistCm) <= 0.04);
     // CVD-safe pair: crisp sky-blue when sharply focused vs amber when defocused (paired with spot size & opacity)
-    focusSpotMat.color.setHex(evalRes.isSharpFocus ? 0x38bdf8 : 0xfbbf24);
-    focusSpotMat.opacity = evalRes.isSharpFocus ? 0.96 : Math.max(0.42, 0.76 - blurVisR * 0.12);
+    focusSpotMat.color.setHex(isVisuallyOnRetina ? 0x38bdf8 : 0xfbbf24);
+    focusSpotMat.opacity = isVisuallyOnRetina ? 0.96 : Math.max(0.42, 0.76 - blurVisR * 0.12);
     const coreMat = focusCausticCore.material as MeshBasicMaterial;
-    coreMat.opacity = evalRes.isSharpFocus ? 0.92 : Math.max(0.12, 0.52 - blurVisR * 0.16);
+    coreMat.opacity = isVisuallyOnRetina ? 0.92 : Math.max(0.12, 0.52 - blurVisR * 0.16);
+    if (prevIsSharpFocus === false && isVisuallyOnRetina) {
+      triggerSnapPulse(retinaVisX - 0.14, 0x38bdf8);
+    }
+    prevIsSharpFocus = isVisuallyOnRetina;
 
     // Helper: intersect internal vitreous ray starting at (0, yH) with slope `slope` against the
     // ellipsoidal inner retina wall: ((x - rx)/rx)^2 + (y/ry)^2 = 1 so defocused rays NEVER poke through sclera!
@@ -864,7 +923,7 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     // Show crisp focal-point convergence marker whenever a real focus lies clearly in front of or behind the retina
     // and stays within the rendered ray-extension clip range (retinaVisX + 7.5).
     if (
-      !evalRes.isSharpFocus &&
+      !isVisuallyOnRetina &&
       !isParallelInside &&
       !isDegenerateFocus &&
       !isVirtualInside &&
@@ -991,5 +1050,5 @@ export function createHumanEye3DRig(): HumanEye3DRig {
   };
 
   group.visible = false;
-  return { group, labelsGroup, update, dispose };
+  return { group, labelsGroup, update, stepSnapPulse, dispose };
 }

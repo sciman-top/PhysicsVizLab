@@ -8,7 +8,6 @@
 import {
   AdditiveBlending,
   BufferGeometry,
-  DoubleSide,
   Float32BufferAttribute,
   Group,
   Mesh,
@@ -368,28 +367,12 @@ export function createBenchRaysController(
   );
   edgeDotMesh.visible = false;
   wavefrontGroup.add(edgeDotMesh);
-  let edgeFocusLabelSprite: Sprite | null = null;
-  const ensureEdgeFocusLabelSprite = (): Sprite | null => {
-    if (typeof document === 'undefined') return null;
-    if (!edgeFocusLabelSprite) {
-      edgeFocusLabelSprite = createOpticsLabelSprite('边缘实像', {
-        borderHex: 'rgba(251, 146, 60, 0.92)',
-        textHex: '#ffedd5',
-        scale: [7.6, 1.9],
-        fontSizePx: 54,
-      });
-      edgeFocusLabelSprite.visible = false;
-      wavefrontGroup.add(edgeFocusLabelSprite);
-    }
-    return edgeFocusLabelSprite;
-  };
   const pulsePool: Array<{ core: Mesh; halo: Mesh }> = [];
   let activePulseCount = 0;
   const resetWavefrontPulses = () => {
     activePulseCount = 0;
     convDotMesh.visible = false;
     edgeDotMesh.visible = false;
-    if (edgeFocusLabelSprite) edgeFocusLabelSprite.visible = false;
     for (const item of pulsePool) {
       item.core.visible = false;
       item.halo.visible = false;
@@ -1177,9 +1160,8 @@ export function createBenchRaysController(
     const { lo: mMin, hi: mMax } = range;
     if (mMax <= mMin + 1e-4) return;
 
-    // Uniform warm-orange family with clear hierarchy: softer incident illumination, brighter middle ray
-    const EDGE_BOUND_HEX = 0xf97316;
-    const EDGE_MID_HEX = 0xfdba74;
+    // Uniform color, thickness, opacity, and arrowhead style across all edge rays (before and after B)
+    const EDGE_RAY_HEX = 0xf97316;
     const chosen = selectOccluderEdgeRaySlopes({
       mMin,
       mMax,
@@ -1209,51 +1191,12 @@ export function createBenchRaysController(
     const virtualOccX =
       conj !== null && conj.kind === 'virtual' ? Math.max(BENCH_MIN_X_CM, conj.vOccCm) : null;
 
-    // Pooled translucent ribbon material between extreme boundary rays (zero per-rebuild material allocation)
-    const edgeRibbonMat = new MeshBasicMaterial({
-      color: EDGE_BOUND_HEX,
-      transparent: true,
-      opacity: 0.09,
-      depthWrite: false,
-      side: DoubleSide,
-      toneMapped: false,
-    });
-    const addEdgeRibbonSegment = (a1: Vector3, a2: Vector3, b1: Vector3, b2: Vector3, opacity: number) => {
-      const z = -0.025;
-      const d1 = a1.y - a2.y;
-      const d2 = b1.y - b2.y;
-      const verts: number[] = [];
-      const pushTri = (p1: Vector3, p2: Vector3, p3: Vector3) => {
-        verts.push(p1.x, p1.y, z, p2.x, p2.y, z, p3.x, p3.y, z);
-      };
-      if (d1 * d2 < -1e-6) {
-        const tCross = Math.abs(d1) / (Math.abs(d1) + Math.abs(d2));
-        const pCross = new Vector3(
-          a1.x + tCross * (b1.x - a1.x),
-          a1.y + tCross * (b1.y - a1.y),
-          z,
-        );
-        pushTri(a1, a2, pCross);
-        pushTri(pCross, b2, b1);
-      } else {
-        pushTri(a1, a2, b2);
-        pushTri(a1, b2, b1);
-      }
-      const geo = new BufferGeometry();
-      geo.setAttribute('position', new Float32BufferAttribute(verts, 3));
-      edgeRibbonMat.opacity = opacity;
-      const mesh = new Mesh(geo, edgeRibbonMat);
-      mesh.renderOrder = 3;
-      raysGroup.add(mesh);
-    };
-
     const pEdge = new Vector3(xOcc, activeYB, 0);
-    const boundSegments: Array<{ pLens: Vector3; pScreen: Vector3 }> = [];
 
     for (const spec of chosen) {
       const m = spec.slope;
       const isMiddle = spec.role === 'middle';
-      const hex = isMiddle ? EDGE_MID_HEX : EDGE_BOUND_HEX;
+      const hex = EDGE_RAY_HEX;
       const ySrc = activeYB + m * dxToSrc;
       const yLens = activeYB + m * dxToLens;
       const mOut = m - (yLens - lensOffsetYCm) / safeF;
@@ -1262,42 +1205,39 @@ export function createBenchRaysController(
       const yAtScreen = yLens + mOut * screenXCm;
       const pScreen = clipEndAboveBench(pLens, new Vector3(screenXCm, yAtScreen, 0));
 
-      if (!isMiddle) {
-        boundSegments.push({ pLens, pScreen });
-      }
-
       // Stagger arrowheads by role so cones never pile up into a single blob
       const tSrc = spec.role === 'lower-bound' ? 0.36 : isMiddle ? 0.52 : 0.68;
       const tMid = spec.role === 'lower-bound' ? 0.36 : isMiddle ? 0.52 : 0.68;
       const tOut = spec.role === 'lower-bound' ? 0.30 : isMiddle ? 0.48 : 0.66;
-      const outRadius = isMiddle ? 0.068 : 0.048;
-      const outOpacity = isMiddle ? 0.99 : 0.88;
-      const arrowScale = isMiddle ? 1.0 : 0.84;
+      const rayRadius = 0.056;
+      const rayOpacity = 0.92;
+      const arrowRadius = 0.24;
+      const arrowLength = 0.68;
 
-      // Left side (source -> equivalent point B): softer illumination rays
-      raysBatch.addTube(pSrc, pEdge, EDGE_BOUND_HEX, 0.048, 0.66);
+      // Left side (source -> equivalent point B)
+      raysBatch.addTube(pSrc, pEdge, hex, rayRadius, rayOpacity);
       if (pSrc.distanceTo(pEdge) > 2.2) {
-        raysBatch.addArrowCone(pSrc, pEdge, EDGE_BOUND_HEX, {
+        raysBatch.addArrowCone(pSrc, pEdge, hex, {
           t: tSrc,
-          radius: 0.19 * arrowScale,
-          length: 0.54 * arrowScale,
+          radius: arrowRadius,
+          length: arrowLength,
         });
       }
-      // Right side (equivalent point B -> lens -> screen): primary imaging bundle
-      raysBatch.addTube(pEdge, pLens, hex, outRadius, outOpacity);
+      // Right side (equivalent point B -> lens -> screen)
+      raysBatch.addTube(pEdge, pLens, hex, rayRadius, rayOpacity);
       if (pEdge.distanceTo(pLens) > 2.0) {
         raysBatch.addArrowCone(pEdge, pLens, hex, {
           t: tMid,
-          radius: 0.25 * arrowScale,
-          length: 0.72 * arrowScale,
+          radius: arrowRadius,
+          length: arrowLength,
         });
       }
-      raysBatch.addTube(pLens, pScreen, hex, outRadius, outOpacity);
+      raysBatch.addTube(pLens, pScreen, hex, rayRadius, rayOpacity);
       if (pLens.distanceTo(pScreen) > 2.2) {
         raysBatch.addArrowCone(pLens, pScreen, hex, {
           t: tOut,
-          radius: 0.25 * arrowScale,
-          length: 0.72 * arrowScale,
+          radius: arrowRadius,
+          length: arrowLength,
         });
       }
 
@@ -1311,15 +1251,6 @@ export function createBenchRaysController(
       }
     }
 
-    if (boundSegments.length === 2) {
-      const [bLo, bHi] = boundSegments as [
-        (typeof boundSegments)[number],
-        (typeof boundSegments)[number],
-      ];
-      addEdgeRibbonSegment(pEdge, pEdge, bLo.pLens, bHi.pLens, 0.09);
-      addEdgeRibbonSegment(bLo.pLens, bHi.pLens, bLo.pScreen, bHi.pScreen, 0.09);
-    }
-
     // Highlight real convergence point B' in mid-air when defocused from the screen so students understand
     // why the rays cross before reaching the screen and diverge onto it
     if (conj !== null && conj.kind === 'real' && conj.vOccCm > 0.8 && conj.vOccCm <= screenXCm + 0.5) {
@@ -1327,24 +1258,6 @@ export function createBenchRaysController(
       if (yFocus > BENCH_TOP_CLIP_Y + 0.25 && yFocus < 14) {
         convDotMesh.position.set(conj.vOccCm, yFocus, 0);
         convDotMesh.visible = true;
-        if (Math.abs(conj.vOccCm - screenXCm) > 2.2 && conj.vOccCm < screenXCm - 1.5) {
-          const lbl = ensureEdgeFocusLabelSprite();
-          if (lbl) {
-            const labelAbove = yFocus <= 0.5;
-            const labelY = labelAbove
-              ? Math.min(11.0, yFocus + 2.5)
-              : Math.max(BENCH_TOP_CLIP_Y + 1.8, yFocus - 2.5);
-            lbl.position.set(conj.vOccCm, labelY, 0.2);
-            lbl.visible = true;
-            raysBatch.addTube(
-              new Vector3(conj.vOccCm, yFocus, 0.05),
-              new Vector3(conj.vOccCm, labelAbove ? labelY - 0.95 : labelY + 0.95, 0.05),
-              EDGE_MID_HEX,
-              0.028,
-              0.72,
-            );
-          }
-        }
       }
     }
   };
@@ -1716,7 +1629,7 @@ export function createBenchRaysController(
   const dispose = () => {
     wavefrontGroup.removeFromParent();
     zoneLabelsGroup.removeFromParent();
-    for (const spr of [blindZoneLabelSprite, umbraLabelSprite, antumbraLabelSprite, edgeFocusLabelSprite]) {
+    for (const spr of [blindZoneLabelSprite, umbraLabelSprite, antumbraLabelSprite]) {
       if (!spr) continue;
       spr.material.map?.dispose();
       spr.material.dispose();
@@ -1724,7 +1637,6 @@ export function createBenchRaysController(
     blindZoneLabelSprite = null;
     umbraLabelSprite = null;
     antumbraLabelSprite = null;
-    edgeFocusLabelSprite = null;
     raysBatch.dispose();
     clearConeGroup();
     sharedBeamMat.dispose();

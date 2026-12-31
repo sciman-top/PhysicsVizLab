@@ -260,7 +260,9 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
           }
           h.renderer.autoClear = prevAutoClear;
         }
-        return (isLiveCandle && !isStaticCandle) || tiltSettling;
+        const eyePulseActive = !isViewLens && eyeRig ? eyeRig.stepSnapPulse(dtSec) : false;
+        const eyeViewPulseActive = isViewLens && eyeViewingRig ? eyeViewingRig.stepSnapPulse(dtSec) : false;
+        return (isLiveCandle && !isStaticCandle) || tiltSettling || eyePulseActive || eyeViewPulseActive;
       },
     });
 
@@ -309,6 +311,7 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
     const dragHitPoint = new Vector3();
     const camDirVec = new Vector3();
     const eyeObjUSnapper = createStickySnapper({ enterRadius: 0.4, exitRadius: 0.75, blendRadius: 0.9 });
+    let lastEyeViewSnapKey = '';
     let activeDrag: EyeDragKind | null = null;
     let dragStartHitX = 0;
     let dragStartValX = 0;
@@ -419,12 +422,25 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
           p.onDragEyeViewGlassesX?.(Number(Math.max(minGlassesX, Math.min(maxGlassesX, relX)).toFixed(1)));
         } else if (activeDrag === 'eye-view-object') {
           const rawU = Math.max(4, Math.min(35, p.eyeViewLensX - rawWorldX));
-          const snappedU = eyeObjUSnapper.step(rawU, [p.eyeViewLensF, 2 * p.eyeViewLensF]);
-          p.onDragEyeViewObjU?.(Number(Math.max(4, Math.min(35, snappedU)).toFixed(1)));
+          const targets = [p.eyeViewLensF, 2 * p.eyeViewLensF];
+          const snappedU = Math.max(4, Math.min(35, eyeObjUSnapper.step(rawU, targets)));
+          const hitExact = targets.some((t) => Math.abs(snappedU - t) < 1e-4);
+          if (hitExact && eyeViewingRig && !prefersReducedMotion()) {
+            const key = `ev_u_${snappedU.toFixed(2)}`;
+            if (lastEyeViewSnapKey !== key) {
+              lastEyeViewSnapKey = key;
+              eyeViewingRig.triggerSnapPulse(-snappedU, 0, 0xf59e0b);
+              host.requestFrame();
+            }
+          } else {
+            lastEyeViewSnapKey = '';
+          }
+          p.onDragEyeViewObjU?.(hitExact ? Number(snappedU.toFixed(4)) : Number(snappedU.toFixed(1)));
         }
       },
       onEnd: () => {
         eyeObjUSnapper.reset();
+        lastEyeViewSnapKey = '';
         activeDrag = null;
       },
     });

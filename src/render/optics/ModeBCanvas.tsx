@@ -433,7 +433,14 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
           p.onDragObjectDistance?.(hitExact ? Number(snappedU.toFixed(4)) : Number(snappedU.toFixed(1)));
         } else if (activeDrag === 'lens') {
           const clampedX = Math.max(BENCH_MIN_X_CM + 12, Math.min(BENCH_MAX_X_CM - 12, rawX));
-          const nextX = Number(lensXSnapper.step(clampedX, [0]).toFixed(1));
+          const snappedX = lensXSnapper.step(clampedX, [0]);
+          const hitCenter = Math.abs(snappedX) < 1e-4;
+          if (hitCenter) {
+            emitSnapPulse('lens_0', 0, p.lensOffsetYCm, 0x38bdf8);
+          } else {
+            lastSnapKey = '';
+          }
+          const nextX = Number(snappedX.toFixed(1));
           p.onDragLensPosition?.(nextX, p.lensOffsetYCm);
         }
       },

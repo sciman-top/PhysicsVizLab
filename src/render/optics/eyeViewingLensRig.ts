@@ -18,6 +18,7 @@
  */
 
 import {
+  AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
   CylinderGeometry,
@@ -28,6 +29,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
+  RingGeometry,
   MeshStandardMaterial,
   SphereGeometry,
   Sprite,
@@ -58,6 +60,7 @@ import {
   OBJ_HALF_HEIGHT_CM,
   RAIL_Y_CM,
 } from './eyeViewingOpticsMath';
+import { prefersReducedMotion } from '../../runtime/reducedMotion';
 import type { QualityTier } from '../qualityGovernor';
 import { TEXTURE_SLOTS } from '../ThreeSceneHost';
 import { createAnatomicalEyeballParts } from './humanEyeRig';
@@ -126,6 +129,8 @@ export interface EyeViewingLens3DRig {
   readonly setQualityTier: (tier: QualityTier) => void;
   readonly setCandlePhase: (timeSec: number, swayStrength?: number) => void;
   readonly setCandleDragTilt: (tiltXCm: number) => void;
+  readonly triggerSnapPulse: (worldXCm: number, worldYCm: number, colorHex?: number) => void;
+  readonly stepSnapPulse: (dtSec: number) => boolean;
   update: (params: {
     enabled: boolean;
     sourceKind?: 'f-led' | 'candle';
@@ -148,6 +153,46 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
   // 1. Shared optical axis & compact anodized single-rail (-38 .. +54 cm, covers full u in [4, 35] cm & eyeX in [3, 50] cm)
   const axisLine = createOpticalAxisLine(-38, 54);
   group.add(axisLine);
+
+  // Snap / retinal-focus ripple ring (shared visual cue with Mode A & single-eye mode)
+  const snapPulseMat = new MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    depthTest: false,
+    side: DoubleSide,
+    toneMapped: false,
+  });
+  const snapPulseMesh = new Mesh(new RingGeometry(0.45, 0.72, 32), snapPulseMat);
+  snapPulseMesh.visible = false;
+  snapPulseMesh.renderOrder = 22;
+  group.add(snapPulseMesh);
+  let snapPulseProgress = 1;
+  let prevOnRetina: boolean | null = null;
+  const triggerSnapPulse = (worldXCm: number, worldYCm: number, colorHex = 0x38bdf8) => {
+    if (prefersReducedMotion()) return;
+    snapPulseMesh.position.set(worldXCm, worldYCm, 0);
+    snapPulseMat.color.setHex(colorHex);
+    snapPulseProgress = 0;
+    snapPulseMesh.visible = true;
+    snapPulseMesh.scale.setScalar(0.85);
+    snapPulseMat.opacity = 0.92;
+  };
+  const stepSnapPulse = (dtSec: number): boolean => {
+    if (snapPulseProgress >= 1) return false;
+    snapPulseProgress = Math.min(1, snapPulseProgress + dtSec / 0.36);
+    const ease = 1 - Math.pow(1 - snapPulseProgress, 3);
+    snapPulseMesh.scale.setScalar(0.85 + ease * 2.15);
+    snapPulseMat.opacity = (1 - ease) * 0.9;
+    if (snapPulseProgress >= 1) {
+      snapPulseMesh.visible = false;
+      snapPulseMat.opacity = 0;
+      return false;
+    }
+    return true;
+  };
 
   const railBar = createCompactBenchRail(-38, 54, RAIL_Y_CM);
   group.add(railBar);
@@ -456,7 +501,13 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
     showLabels: boolean;
   }): EyeViewingLensResult | null => {
     group.visible = params.enabled;
-    if (!params.enabled) return null;
+    if (!params.enabled) {
+      prevOnRetina = null;
+      snapPulseProgress = 1;
+      snapPulseMesh.visible = false;
+      snapPulseMat.opacity = 0;
+      return null;
+    }
 
     const {
       sourceKind = 'f-led',
@@ -672,6 +723,14 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
     });
     const { focusVisX, focusVisY, secondaryHalfHeight, secondarySign, showSecondaryReal, showSecondaryVirtual } =
       visFocus;
+    const isOnRetina =
+      showSecondaryReal &&
+      Number.isFinite(focusVisX) &&
+      Math.abs(focusVisX - EYE_RETINA_VIS_X) <= 0.18;
+    if (prevOnRetina === false && isOnRetina) {
+      triggerSnapPulse(eyeX + EYE_RETINA_VIS_X - 0.12, focusVisY, 0x38bdf8);
+    }
+    prevOnRetina = isOnRetina;
 
     // Helper: intersect an internal vitreous ray starting at (x0, y0) with slope `slope`
     // against the spherical inner retina wall centered at (eyeX + EYE_VIS_R, 0) of radius (EYE_VIS_R - 0.08).
@@ -1192,6 +1251,8 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
       primaryImgCandle.setDragTilt(-tiltXCm * 0.85);
       secondaryImgCandle.setDragTilt(tiltXCm * 0.75);
     },
+    triggerSnapPulse,
+    stepSnapPulse,
     update,
     dispose,
   };

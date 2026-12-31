@@ -206,6 +206,30 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
   );
   const liveProgressRef = useRef(pointProgress);
   const prevPropProgressRef = useRef(pointProgress);
+  const snapPulseRef = useRef<{ xCm: number; yCm: number; startMs: number; color: string } | null>(null);
+  const snapPulseRafRef = useRef<number | null>(null);
+  const lastSnapKeyRef = useRef('');
+
+  const triggerSnapPulse2D = (key: string, xCm: number, yCm: number, color = '#38bdf8') => {
+    if (lastSnapKeyRef.current === key || prefersReducedMotion()) return;
+    lastSnapKeyRef.current = key;
+    snapPulseRef.current = { xCm, yCm, startMs: performance.now(), color };
+    if (snapPulseRafRef.current !== null) return;
+    const step = () => {
+      snapPulseRafRef.current = null;
+      const pulse = snapPulseRef.current;
+      if (!pulse) return;
+      const t = (performance.now() - pulse.startMs) / 360;
+      if (t >= 1) {
+        snapPulseRef.current = null;
+        drawRef.current();
+        return;
+      }
+      drawRef.current();
+      snapPulseRafRef.current = requestAnimationFrame(step);
+    };
+    snapPulseRafRef.current = requestAnimationFrame(step);
+  };
 
   // Sync external pointProgress updates (e.g. "重绘" button reset to 0 or drag) into the ref
   useEffect(() => {
@@ -708,6 +732,22 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       }
       drawCornerAttributionImprint(ctx, w, h);
 
+      const pulse = snapPulseRef.current;
+      if (pulse) {
+        const t = Math.min(1, Math.max(0, (performance.now() - pulse.startMs) / 360));
+        const ease = 1 - Math.pow(1 - t, 3);
+        const centerPx = toPx(vt, { x: pulse.xCm, y: pulse.yCm });
+        const radiusPx = (14 + ease * 42) * Math.min(1.35, Math.max(0.75, vt.pxPerCm / 12));
+        ctx.save();
+        ctx.globalAlpha = (1 - ease) * 0.9;
+        ctx.strokeStyle = pulse.color;
+        ctx.lineWidth = Math.max(1.5, 4.2 * (1 - ease * 0.55));
+        ctx.beginPath();
+        ctx.arc(centerPx.x, centerPx.y, radiusPx, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.restore();
     };
 
@@ -729,6 +769,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
     window.visualViewport?.addEventListener('resize', scheduleDraw);
     return () => {
       if (resizeRafId !== null) cancelAnimationFrame(resizeRafId);
+      if (snapPulseRafRef.current !== null) cancelAnimationFrame(snapPulseRafRef.current);
       plaqueImgOnMount?.removeEventListener('load', onPlaqueLoad);
       ro.disconnect();
       window.removeEventListener('resize', scheduleDraw);
@@ -742,6 +783,9 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
     const staticKey = `${shape}|${focalLengthCm}|${objectDistanceCm}|${showFullLocus}`;
     const staticChanged = staticKey !== prevStaticDrawKeyRef.current;
     prevStaticDrawKeyRef.current = staticKey;
+    if (staticChanged) {
+      lastSnapKeyRef.current = '';
+    }
     if (!staticChanged && Math.abs(pointProgress - liveProgressRef.current) < 1e-6) {
       return;
     }
@@ -934,6 +978,16 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       const snapped = uSnapperRef.current.step(rawU, targets);
       const clampedU = Math.max(s.minObjectDistanceCm, Math.min(MAX_OBJECT_DISTANCE_CM, snapped));
       const hitExact = targets.some((t) => Math.abs(clampedU - t) < 1e-4);
+      if (hitExact) {
+        const isCircleConic = s.shape === 'circle';
+        const isSphereTarget =
+          isCircleConic &&
+          Math.abs(clampedU - (s.focalLengthCm + Math.hypot(s.focalLengthCm, LOCUS_SHAPE_DIMENSIONS_CM.circleRadius))) < 0.02;
+        const pulseColor = isSphereTarget ? '#38bdf8' : '#fbbf24';
+        triggerSnapPulse2D(`u_${s.shape}_${clampedU.toFixed(2)}`, -clampedU, 0, pulseColor);
+      } else {
+        lastSnapKeyRef.current = '';
+      }
       callbacksRef.current.onObjectDistanceChange(
         hitExact ? Number(clampedU.toFixed(5)) : Number(clampedU.toFixed(1)),
       );
@@ -960,11 +1014,13 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       canvas.style.cursor = hit ? 'grab' : 'default';
     }
     dragRef.current = null;
+    lastSnapKeyRef.current = '';
   };
 
   const handleLostPointerCapture = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (dragRef.current && e.pointerId !== dragRef.current.pointerId) return;
     dragRef.current = null;
+    lastSnapKeyRef.current = '';
     if (canvasRef.current) {
       canvasRef.current.style.cursor = 'default';
     }
