@@ -311,6 +311,30 @@ describe('occlusionModel single source of truth', () => {
         lensXCm: 0,
       }),
     ).toBe(-20);
+
+    // Mode 2 1-shape screen never clips into the convex lens glass zone (-1.5, +1.5)
+    expect(
+      clampOccluderXCm({
+        occluderMode: 2,
+        occluderXCm: 0,
+        objectDistanceCm: 20,
+        screenDistanceCm: 20,
+        screenRemoved: false,
+        collimatedParallel: false,
+        lensXCm: 0,
+      }),
+    ).toBe(1.5);
+    expect(
+      clampOccluderXCm({
+        occluderMode: 2,
+        occluderXCm: -0.4,
+        objectDistanceCm: 20,
+        screenDistanceCm: 20,
+        screenRemoved: false,
+        collimatedParallel: false,
+        lensXCm: 0,
+      }),
+    ).toBe(-1.5);
   });
 
   it('[H4] keeps mode 2 right-side volumetric beam continuous across x = f and x = v singularities and blocks when plate covers focus', () => {
@@ -470,9 +494,10 @@ describe('occlusionModel single source of truth', () => {
     expect(closedApex.interiorUmbraHalfZCm).toBe(0);
   });
 
-  it('unifies optical plane and visual plane via resolveEffectiveOpticalOccluderXCm (zero floating blind-zone gap)', () => {
+  it('keeps attached half-card optical truth at x = 0 while unifying detached optical & visual planes', () => {
     const attachedVis = computeAttachedOccluderVisualXCm(5.0, 10.0);
-    // Attached half-card (|x| <= 0.05) stays strictly on optical lens plane x = 0
+    // Attached half-card (|x| <= 0.05) keeps thin-lens optical truth strictly at x = 0
+    // so short-f/near-u spatial images stay complete with zero spurious blind-zone clipping
     expect(resolveEffectiveOpticalOccluderXCm(1, 0, 5.0, 10.0, -30)).toBe(0);
     expect(resolveEffectiveOpticalOccluderXCm(1, -0.04, 5.0, 10.0, -30)).toBe(0);
     // Detached half-card (-1.0) snaps optical plane directly onto the 3D card front face so blind-zone & shader are coplanar
@@ -480,6 +505,26 @@ describe('occlusionModel single source of truth', () => {
     expect(resolveEffectiveOpticalOccluderXCm(1, -8.0, 5.0, 10.0, -30)).toBeCloseTo(-8.0, 6);
     // Mode 2 passes through unchanged
     expect(resolveEffectiveOpticalOccluderXCm(2, 12.0, 5.0, 10.0, -30)).toBe(12.0);
+
+    // Regression guard: attached half-card at short f=5, u=8 with downward offset never clips the spatial image
+    const attachedOptX = resolveEffectiveOpticalOccluderXCm(1, 0, 5.0, 5.0, -7.9);
+    const clip = evaluateSpatialImageUmbraClip({
+      occluderMode: 1,
+      collimatedParallel: false,
+      occluderXCm: attachedOptX,
+      occluderOffsetYCm: -2.5,
+      occluderCardSizeCm: 10.2,
+      objectDistanceCm: 8.0,
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      signedMagnification: -5 / 3,
+      srcMinYCm: 0,
+      srcMaxYCm: 4.4,
+      srcMaxAbsZCm: 0.7,
+    });
+    expect(clip.isFullyOccluded).toBe(false);
+    expect(clip.clipActive).toBe(false);
+    expect(clip.hasInteriorUmbra).toBe(false);
   });
 
   it('computes continuous umbra (0), smooth penumbra (0..1), and unoccluded (1) open fraction for 3D spatial images', () => {

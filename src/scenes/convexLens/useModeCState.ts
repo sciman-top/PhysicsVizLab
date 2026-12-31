@@ -55,9 +55,13 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
       evaluateAxialRefractionError(
         eyeAxialElongationCm,
         EYE_GLASSES_TO_H_CM,
-        eyeObjectAtInfinity || !eyeAutoAccommodate ? eyeFocalLengthCm : EYE_F_MAX_CM,
+        eyePresetMode === 'presbyopia'
+          ? EYE_F_MAX_CM
+          : eyeObjectAtInfinity || !eyeAutoAccommodate
+            ? eyeFocalLengthCm
+            : EYE_F_MAX_CM,
       ),
-    [eyeAxialElongationCm, eyeObjectAtInfinity, eyeAutoAccommodate, eyeFocalLengthCm],
+    [eyePresetMode, eyeAxialElongationCm, eyeObjectAtInfinity, eyeAutoAccommodate, eyeFocalLengthCm],
   );
 
   const exactGlassesFocalCm = useMemo(

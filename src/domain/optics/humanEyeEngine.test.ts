@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LENS_RADIUS_CM } from './presets.ts';
 import {
   EYE_EMMETROPIA_RETINA_CM,
   EYE_F_MAX_CM,
@@ -7,6 +6,7 @@ import {
   EYE_GLASSES_TO_H_CM,
   EYE_N_VITREOUS,
   EYE_VIEWING_LENS_PRESETS,
+  EYE_VIEWING_MAIN_LENS_RADIUS_CM,
   computeEyeViewingPerceptionMetrics,
   evaluateAxialMyopia,
   evaluateAxialRefractionError,
@@ -350,7 +350,8 @@ describe('humanEyeEngine — Section 4: Decoupled Reduced Eye & Full ABCD Matrix
     });
     expect(atRealBare.visiblePrimaryImageHalfHeightCm).toBeCloseTo(0, 8);
     expect(atRealWithMyopia.visiblePrimaryImageHalfHeightCm!).toBeCloseTo(
-      (Math.abs(0 - -EYE_GLASSES_TO_H_CM * EYE_GLASSES_TO_H_CM * (-1 / 16.7)) * DEFAULT_LENS_RADIUS_CM) /
+      (Math.abs(0 - -EYE_GLASSES_TO_H_CM * EYE_GLASSES_TO_H_CM * (-1 / 16.7)) *
+        EYE_VIEWING_MAIN_LENS_RADIUS_CM) /
         Math.abs(30 - (30 - EYE_GLASSES_TO_H_CM) * EYE_GLASSES_TO_H_CM * (-1 / 16.7)),
       6,
     );

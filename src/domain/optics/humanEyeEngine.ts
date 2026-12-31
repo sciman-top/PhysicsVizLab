@@ -11,8 +11,10 @@
  * Pure domain module: zero DOM / Canvas / React / Three.js dependencies.
  */
 
-import { DEFAULT_LENS_RADIUS_CM } from './presets.ts';
-import { SINGULARITY_EPS_CM } from './thinLens3d.ts';
+import { EYE_VIEWING_MAIN_LENS_RADIUS_CM } from './presets.ts';
+import { solveThinLensParaxial } from './thinLens3d.ts';
+
+export { EYE_VIEWING_MAIN_LENS_RADIUS_CM };
 
 export const EYE_N_VITREOUS = 1.336;
 export const EYE_F_MAX_CM = 1.7; // relaxed emmetropic eye air-side focal length
@@ -368,7 +370,6 @@ export function evaluateHumanEyeABCD(input: HumanEyeInput): HumanEyeResult {
 
   // Compute vitreous image distance v'_e consistently via M_toAfterH across all poles
   let vitreousImageDistCm: number | null;
-  let L2Prime: number | null = null;
   if (isInfinityObject) {
     const M_toAfterH = matMul2x2(
       refractionMatrix(P_e),
@@ -377,15 +378,7 @@ export function evaluateHumanEyeABCD(input: HumanEyeInput): HumanEyeResult {
     // Incident parallel ray (y_g = 1, theta_g = 0) -> after H: (yH = M[0][0], nThetaH = M[1][0])
     const yH = M_toAfterH[0][0];
     const nThetaH = M_toAfterH[1][0];
-    if (Math.abs(nThetaH) > 1e-12) {
-      vitreousImageDistCm = -EYE_N_VITREOUS * (yH / nThetaH);
-      if (Math.abs(yH) > 1e-12) {
-        L2Prime = -nThetaH / yH;
-      }
-    } else {
-      vitreousImageDistCm = null;
-      L2Prime = 0;
-    }
+    vitreousImageDistCm = Math.abs(nThetaH) > 1e-12 ? -EYE_N_VITREOUS * (yH / nThetaH) : null;
   } else {
     // Matrix from S' to just after eye lens H: M_toAfterH = L(P_e) · T(dGH) · L(P_g) · T(d1)
     const d1 = xG - xS;
@@ -399,16 +392,8 @@ export function evaluateHumanEyeABCD(input: HumanEyeInput): HumanEyeResult {
     // An axial ray from S' has (y0=0, theta0=1) -> at after H: yH = M_toAfterH[0][1], nThetaH = M_toAfterH[1][1]
     const yH = M_toAfterH[0][1];
     const nThetaH = M_toAfterH[1][1];
-    if (Math.abs(nThetaH) > 1e-12) {
-      // Hits axis at reduced distance s' = -yH / nThetaH -> v'_e = n' * s'
-      vitreousImageDistCm = -EYE_N_VITREOUS * (yH / nThetaH);
-      if (Math.abs(yH) > 1e-12) {
-        L2Prime = -nThetaH / yH;
-      }
-    } else {
-      vitreousImageDistCm = null;
-      L2Prime = 0;
-    }
+    // Hits axis at reduced distance s' = -yH / nThetaH -> v'_e = n' * s'
+    vitreousImageDistCm = Math.abs(nThetaH) > 1e-12 ? -EYE_N_VITREOUS * (yH / nThetaH) : null;
   }
 
   // Determine retinal blur radius without any division by zero or Pole-2 blow-up across all 4 poles!
@@ -469,7 +454,6 @@ export function evaluateHumanEyeABCD(input: HumanEyeInput): HumanEyeResult {
     ? Math.abs(M[0][0]) < 1e-4
     : Math.abs(M[0][1]) < 1e-4;
   const focusedMagnification = !isInfinityObject && isSharpFocus ? M[0][0] : null;
-  void L2Prime;
 
   return {
     systemMatrix: M,
@@ -648,8 +632,6 @@ export function solveExactGlassesForPrimaryImageCm(params: {
  * Complete secondary-imaging evaluator for an observer looking directly through a convex lens
  * without a screen (王耀强《眼睛直接观察凸透镜成像时的各种问题》).
  */
-/** Mode C 3D main convex lens radius (cm), shared by eyeViewingLensRig & EyeViewingPanels. */
-export const EYE_VIEWING_MAIN_LENS_RADIUS_CM = 4.4;
 
 /**
  * Resolve glasses plane position `xG` and glasses-to-eye spacing `dGH` consistently
@@ -702,21 +684,11 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
   const manualEyeF =
     Number.isFinite(rawManualEyeF) && rawManualEyeF > 1e-6 ? rawManualEyeF : EYE_F_MAX_CM;
 
-  // 1. Primary thin-lens image S' (shares SINGULARITY_EPS_CM with thinLens3d.ts)
-  const denomPrimary = u - f;
-  let primaryImageType: 'real' | 'virtual' | 'none';
-  let primaryImageXCm: number | null;
-  let primaryMagnification: number | null;
-  if (Math.abs(denomPrimary) <= SINGULARITY_EPS_CM) {
-    primaryImageType = 'none';
-    primaryImageXCm = null;
-    primaryMagnification = null;
-  } else {
-    const v = (u * f) / denomPrimary;
-    primaryImageType = v > 0 ? 'real' : 'virtual';
-    primaryImageXCm = v;
-    primaryMagnification = -v / u;
-  }
+  // 1. Primary thin-lens image S' (reuses canonical paraxial thin-lens solver)
+  const primarySol = solveThinLensParaxial(f, u);
+  const primaryImageType = primarySol.imageType;
+  const primaryImageXCm = primarySol.imageDistanceCm;
+  const primaryMagnification = primarySol.signedMagnification;
 
   const objectCoordForEye = primaryImageXCm === null ? Number.NEGATIVE_INFINITY : primaryImageXCm;
   const uEyeCm = primaryImageXCm === null ? Number.POSITIVE_INFINITY : eyeX - primaryImageXCm;
@@ -732,7 +704,7 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
       })
     : Math.max(EYE_F_MIN_CM, Math.min(EYE_F_MAX_CM, manualEyeF));
 
-  const mainLensR = input.mainLensRadiusCm ?? DEFAULT_LENS_RADIUS_CM;
+  const mainLensR = input.mainLensRadiusCm ?? EYE_VIEWING_MAIN_LENS_RADIUS_CM;
   // 3. Full pole-free 2x2 ABCD evaluation
   const eyeResult = evaluateHumanEyeABCD({
     objectCoordXCm: objectCoordForEye,
@@ -1106,7 +1078,7 @@ export function computeEyeViewingPerceptionMetrics(
     glassesFocalCm,
     glassesXCm,
     objectHalfHeightCm = 0.9,
-    mainLensRadiusCm = DEFAULT_LENS_RADIUS_CM,
+    mainLensRadiusCm = EYE_VIEWING_MAIN_LENS_RADIUS_CM,
     nakedEyeRefDistCm = 25,
   } = input;
 

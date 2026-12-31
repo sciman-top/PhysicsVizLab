@@ -17,7 +17,7 @@
  *     Jacobian determinant det(J) = f^4 / D^4 > 0 everywhere (chirality-preserving).
  */
 
-import { type LensRegime } from './optics2d.ts';
+import { SINGULARITY_EPS_CM, type LensRegime } from './optics2d.ts';
 import {
   BENCH_MAX_X_CM,
   BENCH_MIN_X_CM,
@@ -27,9 +27,7 @@ import {
   SPHERE_RADIUS_CM,
 } from './presets.ts';
 
-export { type LensRegime };
-
-export const SINGULARITY_EPS_CM = 1e-7;
+export { SINGULARITY_EPS_CM, type LensRegime };
 
 export interface Vec3 {
   readonly x: number;
@@ -395,7 +393,7 @@ export function computePointSourceFanRays3D(
   lensOffsetYCm = 0,
   lensRadiusCm = DEFAULT_LENS_RADIUS_CM,
   benchMaxXCm = BENCH_MAX_X_CM,
-  rayCount: 3 | 5 = 5,
+  rayCount: 2 | 3 | 5 = 5,
 ): readonly PointSourceFanRay3D[] {
   if (!Number.isFinite(focalLengthCm) || focalLengthCm <= 0) {
     throw new RangeError('focalLengthCm must be positive and finite');
@@ -418,7 +416,12 @@ export function computePointSourceFanRays3D(
   const u = objectDistanceCm;
   const origin: Vec3 = { x: -u, y: sourceYCm, z: 0 };
   const isVirtual = u < f - SINGULARITY_EPS_CM;
-  const fracs = rayCount === 3 ? ([-0.82, 0, 0.82] as const) : ([-0.84, -0.42, 0, 0.42, 0.84] as const);
+  const fracs =
+    rayCount === 2
+      ? ([-0.82, 0.82] as const)
+      : rayCount === 3
+        ? ([-0.82, 0, 0.82] as const)
+        : ([-0.84, -0.42, 0, 0.42, 0.84] as const);
 
   return fracs.map((frac) => {
     const h = frac * lensRadiusCm;
@@ -1054,13 +1057,15 @@ export const MODE_B_OBJECT_GEOMETRY: Record<ModeBObjectId, ModeBObjectGeometrySp
  * Computes the physically safe minimum object distance u (cm) for a Mode B 3D object.
  * - In external air (f > 2.2 cm): guarantees the object stays on the
  *   incident side of the lens while preserving `SPHERE_MIN_U_CM = 3.5 cm` for sphere states 6 & 7.
- * - In reduced-eye mode (f <= 2.2 cm): keeps the entire object outside the eye's front focal plane with a
- *   2.5 cm margin so the 3D real image stays bounded around the eyeball instead of exploding into a hyperboloid.
+ * - In reduced-eye mode (f <= 2.2 cm): keeps the entire object safely outside the eye's front focal plane with a
+ *   3.8 cm margin (u_min = 8.5 cm for sphere at f = 1.7 cm, front surface 5.5 cm < 10 cm near point) so students can
+ *   clearly observe near-point defocus while the real image stays compact (<= ~1.7 cm height) instead of inflating
+ *   to multiple times the eyeball diameter behind the retina.
  */
 export function getModeBMinObjectDistanceCm(kind: ModeBObjectId, focalLengthCm: number): number {
   const spec = MODE_B_OBJECT_GEOMETRY[kind];
   if (focalLengthCm <= 2.2) {
-    return Number(Math.max(spec.airMinObjectDistanceCm, focalLengthCm + spec.frontClearanceExtentCm + 2.5).toFixed(2));
+    return Number(Math.max(spec.airMinObjectDistanceCm, focalLengthCm + spec.frontClearanceExtentCm + 3.8).toFixed(2));
   }
   return spec.airMinObjectDistanceCm;
 }

@@ -755,6 +755,35 @@ export function createCommutationSparkSystem(contactX: number, contactZ: number)
   arcLight.castShadow = false;
   group.add(spriteL, spriteR, arcLight);
 
+  // Zero-GC pre-allocated micro-spark embers flung tangentially from both carbon brushes
+  const EMBER_COUNT = 6;
+  const emberMats: SpriteMaterial[] = [];
+  const emberSprites: Sprite[] = [];
+  const emberDirs: ReadonlyArray<readonly [number, number, number, number]> = [
+    [-1, 0.85, 0.52, 0.15],
+    [-1, 0.32, -0.88, 0.42],
+    [-1, -0.58, 0.72, 0.71],
+    [1, 0.82, 0.56, 0.24],
+    [1, 0.36, -0.84, 0.53],
+    [1, -0.54, 0.76, 0.82],
+  ];
+  for (let i = 0; i < EMBER_COUNT; i += 1) {
+    const emMat = new SpriteMaterial({
+      map: tex,
+      color: i % 2 === 0 ? 0xfef08a : 0xbae6fd,
+      transparent: true,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      opacity: 0,
+    });
+    const emSprite = new Sprite(emMat);
+    emSprite.renderOrder = 26;
+    group.add(emSprite);
+    emberMats.push(emMat);
+    emberSprites.push(emSprite);
+  }
+
   return {
     group,
     update: (sparkIntensity, timeSeconds, visible) => {
@@ -773,11 +802,27 @@ export function createCommutationSparkSystem(contactX: number, contactZ: number)
       matR.rotation = -timeSeconds * 11;
       const flicker = 0.82 + 0.18 * Math.sin(timeSeconds * 53.0);
       arcLight.intensity = sparkIntensity * 4.2 * flicker;
+
+      for (let i = 0; i < EMBER_COUNT; i += 1) {
+        const [side, dy, dz, phaseOff] = emberDirs[i]!;
+        const life = (timeSeconds * 7.5 + phaseOff) % 1;
+        const reach = 0.06 + life * (0.28 + 0.22 * sparkIntensity);
+        const em = emberSprites[i]!;
+        em.position.set(
+          side * (contactX + reach * 0.55),
+          dy * reach - 0.12 * life * life,
+          contactZ + dz * reach * 0.45,
+        );
+        const emScale = (0.065 + 0.055 * sparkIntensity) * (1 - life * 0.72);
+        em.scale.set(emScale, emScale, 1);
+        emberMats[i]!.opacity = Math.min(1, sparkIntensity * 1.15 * (1 - life));
+      }
     },
     dispose: () => {
       tex.dispose();
       matL.dispose();
       matR.dispose();
+      for (const emMat of emberMats) emMat.dispose();
     },
   };
 }

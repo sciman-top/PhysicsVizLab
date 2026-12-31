@@ -4,13 +4,17 @@ import {
   BENCH_SAFE_MAX_X_CM,
   BENCH_SAFE_MIN_X_CM,
   OCCLUSION_PRESETS,
+  parseConvexLensUrlParams,
   type OcclusionPresetId,
 } from '../../domain/optics/presets';
+import { buildInitialModeAStateFromUrl } from './modes/bench/initModeAFromUrl';
 import { parseInitialModeConfig } from './modeASnapshots';
+import { normalizeModeAState } from './normalizeModeAState';
 import {
   createInitialModeAState,
   modeAReducer,
   selectModeADerived,
+  type ModeAAction,
   type ModeAState,
 } from './modeAReducer';
 
@@ -78,8 +82,8 @@ describe('modeAReducer — pure optical bench state machine invariants', () => {
     s = modeAReducer(s, { type: 'SET_OBJECT_DISTANCE', objectDistanceCm: 15 });
     s = modeAReducer(s, { type: 'ENTER_REVERSIBILITY_SPLIT' });
     expect(s.reversibilitySplitView).toBe(true);
-    expect(s.objectDistanceCm).toBe(25);
-    expect(s.screenDistanceCm).toBeCloseTo(16.7, 1);
+    expect(s.objectDistanceCm).toBe(30);
+    expect(s.screenDistanceCm).toBeCloseTo(15, 1);
 
     // Dragging upper split pane object distance swaps (u, v) conjugates cleanly
     s = modeAReducer(s, { type: 'SET_OBJECT_DISTANCE', objectDistanceCm: 30, fromSplitUpper: true });
@@ -91,6 +95,11 @@ describe('modeAReducer — pure optical bench state machine invariants', () => {
     expect(s.reversibilitySplitView).toBe(false);
     expect(s.objectDistanceCm).toBe(15);
     expect(s.screenDistanceCm).toBe(16.5);
+
+    // Re-entering split view preserves the most recent split state instead of resetting to 30 cm
+    s = modeAReducer(s, { type: 'ENTER_REVERSIBILITY_SPLIT' });
+    expect(s.objectDistanceCm).toBeCloseTo(15, 1);
+    expect(s.screenDistanceCm).toBe(30);
   });
 
   it('MA-04: 1-shape occluder disables auto-focus, blocks point-bulb switch, and toggles off cleanly', () => {
@@ -357,18 +366,20 @@ describe('modeAReducer — pure optical bench state machine invariants', () => {
     expect(selectModeADerived(s).spatialSilhouetteKind).toBeNull();
     expect(selectModeADerived(s).canShowSpatialSilhouette).toBe(true);
 
-    // Point-bulb + square baffle (occluderMode = 1): keeps point-bulb selectable for classic half-lens
-    // experiment, while consistently disabling shadow conjugate focus & aerial silhouette controls
+    // Point-bulb is mutually exclusive with both baffle (mode 1) and 1-shape screen (mode 2)
     let sp = makeDefaultState();
     sp = modeAReducer(sp, { type: 'SWITCH_SOURCE', nextKey: 'point-bulb' });
     sp = modeAReducer(sp, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A2' });
-    sp = modeAReducer(sp, { type: 'SET_OCCLUDER_X', xCm: -15 });
     expect(sp.sourceKind).toBe('point-bulb');
-    expect(sp.occluderMode).toBe(1);
-    const derivedPtBaffle = selectModeADerived(sp);
-    expect(derivedPtBaffle.canShowSpatialSilhouette).toBe(false);
-    expect(derivedPtBaffle.canSnapShadow).toBe(false);
-    expect(derivedPtBaffle.canAutoFocusShadow).toBe(false);
+    expect(sp.occluderMode).toBe(0);
+
+    // Conversely, enabling baffle blocks switching to point-bulb
+    let sb = makeDefaultState();
+    sb = modeAReducer(sb, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A' });
+    expect(sb.occluderMode).toBe(1);
+    expect(sb.showBlindZone).toBe(true);
+    sb = modeAReducer(sb, { type: 'SWITCH_SOURCE', nextKey: 'point-bulb' });
+    expect(sb.sourceKind).toBe('candle');
   });
 
   it('MA-19: TOGGLE_AUTO_FOCUS_SHADOW tracks occluder conjugate v_occ, is mutually exclusive with autoFocusScreen, and disables when crossing F', () => {
@@ -594,5 +605,370 @@ describe('modeAReducer — pure optical bench state machine invariants', () => {
     // Move screen back to 25 cm -> occluder must stay at clampedX rather than rebounding to 15 cm
     s = modeAReducer(s, { type: 'SET_SCREEN_DISTANCE', screenDistanceCm: 25 });
     expect(s.occluderXCm).toBeCloseTo(clampedX, 2);
+  });
+
+  it('MA-27: APPLY_DIRECTOR_PATCH clamps explicit occluderXCm, rail bounds, and blocks point-bulb + 1-screen combo', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, {
+      type: 'APPLY_DIRECTOR_PATCH',
+      patch: {
+        objectDistanceCm: 25,
+        screenDistanceCm: 15,
+        occluderMode: 1,
+        occluderXCm: 48, // way beyond screenDistanceCm=15
+      },
+    });
+    expect(s.occluderXCm).toBeLessThanOrEqual(15 - 1.49);
+
+    s = modeAReducer(s, {
+      type: 'APPLY_DIRECTOR_PATCH',
+      patch: {
+        sourceKind: 'point-bulb',
+        occluderMode: 2,
+        focalLengthCm: Number.NaN,
+        objectDistanceCm: Number.NaN,
+      },
+    });
+    expect(s.sourceKind).toBe('point-bulb');
+    expect(s.occluderMode).toBe(0);
+  });
+
+  it('MA-28: F-LED hides axis/F/2F initially, lamp+occluder mounts screen, and backlight/1-shape ray toggles behave per contract', () => {
+    let s = makeDefaultState();
+    // F-LED default hides principal axis & F/2F
+    s = modeAReducer(s, { type: 'SWITCH_SOURCE', nextKey: 'f-led' });
+    expect(s.showAxisAndFocal).toBe(false);
+    // Toggling on and switching away/back preserves recent state
+    s = modeAReducer(s, { type: 'TOGGLE_AXIS_AND_FOCAL' });
+    expect(s.showAxisAndFocal).toBe(true);
+    s = modeAReducer(s, { type: 'SWITCH_SOURCE', nextKey: 'candle' });
+    s = modeAReducer(s, { type: 'SWITCH_SOURCE', nextKey: 'f-led' });
+    expect(s.showAxisAndFocal).toBe(true);
+
+    // Lamp + baffle / 1-shape screen initially mounts screen
+    let sLamp = makeDefaultState();
+    sLamp = modeAReducer(sLamp, { type: 'REMOVE_SCREEN' });
+    expect(sLamp.screenRemoved).toBe(true);
+    sLamp = modeAReducer(sLamp, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A' });
+    expect(sLamp.screenRemoved).toBe(false);
+    expect(sLamp.showBlindZone).toBe(true);
+
+    // 1-shape ray target toggle
+    sLamp = modeAReducer(sLamp, { type: 'TOGGLE_ONE_SHAPE_RAY_TARGET' });
+    expect(sLamp.oneShapeRayTarget).toBe('source');
+
+    // Backlight + baffle hides rays initially (rayDisplayLevel = 0) and shows cone
+    let sBack = makeDefaultState();
+    sBack = modeAReducer(sBack, { type: 'SWITCH_SOURCE', nextKey: 'uniform-disk' });
+    sBack = modeAReducer(sBack, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A' });
+    expect(sBack.showLightCone).toBe(true);
+    expect(sBack.rayDisplayLevel).toBe(0);
+    sBack = modeAReducer(sBack, { type: 'SET_RAY_LEVEL', level: 1 });
+    expect(sBack.rayDisplayLevel).toBe(1);
+
+    // Backlight + 1-shape shows cone and silhouette rays initially
+    let sBackOne = makeDefaultState();
+    sBackOne = modeAReducer(sBackOne, { type: 'SWITCH_SOURCE', nextKey: 'uniform-disk' });
+    sBackOne = modeAReducer(sBackOne, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    expect(sBackOne.showLightCone).toBe(true);
+    expect(sBackOne.rayDisplayLevel).toBeGreaterThan(0);
+
+    // Turning rays off via bottom bar sets rayDisplayLevel back to 0 cleanly
+    sBackOne = modeAReducer(sBackOne, { type: 'SET_RAY_LEVEL', level: 0 });
+    expect(sBackOne.rayDisplayLevel).toBe(0);
+    sBackOne = modeAReducer(sBackOne, { type: 'SET_RAY_LEVEL', level: 2 });
+    expect(sBackOne.rayDisplayLevel).toBe(2);
+
+    // Switching sources under 1-shape screen preserves per-source snapshots
+    let sOneSnap = makeDefaultState();
+    sOneSnap = modeAReducer(sOneSnap, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    sOneSnap = modeAReducer(sOneSnap, { type: 'SET_OBJECT_DISTANCE', objectDistanceCm: 36 });
+    sOneSnap = modeAReducer(sOneSnap, { type: 'SWITCH_SOURCE', nextKey: 'f-led' });
+    sOneSnap = modeAReducer(sOneSnap, { type: 'SWITCH_SOURCE', nextKey: 'candle' });
+    expect(sOneSnap.objectDistanceCm).toBe(36);
+
+    // 5-ray snapshot saved without occluder downgrades cleanly to 3-ray (2) under non-parallel 1-shape screen
+    let sFiveGuard = makeDefaultState();
+    sFiveGuard = modeAReducer(sFiveGuard, { type: 'SWITCH_SOURCE', nextKey: 'f-led' });
+    sFiveGuard = modeAReducer(sFiveGuard, { type: 'SET_RAY_LEVEL', level: 5 });
+    sFiveGuard = modeAReducer(sFiveGuard, { type: 'SWITCH_SOURCE', nextKey: 'candle' });
+    sFiveGuard = modeAReducer(sFiveGuard, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    sFiveGuard = modeAReducer(sFiveGuard, { type: 'SWITCH_SOURCE', nextKey: 'f-led' });
+    expect(sFiveGuard.rayDisplayLevel).toBe(2);
+
+    // APPLY_DIRECTOR_PATCH also downgrades 1-shape + non-parallel + 5-ray to 3-ray (2)
+    const sPatched = modeAReducer(makeDefaultState(), {
+      type: 'APPLY_DIRECTOR_PATCH',
+      patch: { occluderMode: 2, collimatedParallel: false, rayDisplayLevel: 5 },
+    });
+    expect(sPatched.rayDisplayLevel).toBe(2);
+
+    // Updating rayDisplayLevel (0/1/2/5) via director patch preserves existing showLightCone
+    const sConeKept = modeAReducer(
+      { ...makeDefaultState(), showLightCone: true, rayDisplayLevel: 1 },
+      { type: 'APPLY_DIRECTOR_PATCH', patch: { rayDisplayLevel: 2 } },
+    );
+    expect(sConeKept.rayDisplayLevel).toBe(2);
+    expect(sConeKept.showLightCone).toBe(true);
+    expect(Number.isFinite(s.focalLengthCm)).toBe(true);
+    expect(Number.isFinite(s.objectDistanceCm)).toBe(true);
+  });
+
+  it('MA-29: switching to or initializing parallel source defaults rayDisplayLevel > 0 so parallel rays render', () => {
+    const sInit = createInitialModeAState({
+      sourceKind: 'uniform-disk',
+      collimatedParallel: true,
+      focalLengthCm: 10,
+      objectDistanceCm: 25,
+      screenDistanceCm: 20,
+      rayDisplayLevel: 1,
+      showLightCone: true,
+      screenMaterial: 'black-matte',
+      screenRemoved: false,
+      candleProbeEnabled: false,
+      candleProbeFrac: 1,
+    });
+    expect(sInit.collimatedParallel).toBe(true);
+    expect(sInit.rayDisplayLevel).toBe(1);
+
+    const switched = modeAReducer(makeDefaultState(), { type: 'SWITCH_SOURCE', nextKey: 'parallel' });
+    expect(switched.collimatedParallel).toBe(true);
+    expect(switched.rayDisplayLevel).toBe(1);
+    expect(switched.showLightCone).toBe(true);
+  });
+
+  it('MA-30: snapping screen or toggling auto-focus clamps right-side occluder so it never penetrates behind the screen', () => {
+    const base: ModeAState = {
+      ...makeDefaultState(),
+      focalLengthCm: 10,
+      objectDistanceCm: 20, // v = 20 cm
+      screenDistanceCm: 30,
+      occluderMode: 2,
+      occluderXCm: 25, // right side, between lens and screen (30)
+    };
+    const snapped = modeAReducer(base, { type: 'SNAP_SCREEN_TO_REAL_IMAGE' });
+    expect(snapped.screenDistanceCm).toBeCloseTo(20, 1);
+    expect(snapped.occluderXCm).toBeLessThan(snapped.screenDistanceCm);
+
+    const autoFocused = modeAReducer(base, { type: 'TOGGLE_AUTO_FOCUS' });
+    expect(autoFocused.autoFocusScreen).toBe(true);
+    expect(autoFocused.screenDistanceCm).toBeCloseTo(20, 1);
+    expect(autoFocused.occluderXCm).toBeLessThan(autoFocused.screenDistanceCm);
+  });
+
+  it('MA-31: toggling B3 off or clearing occlusion restores the pre-B3 non-parallel source', () => {
+    const base = makeDefaultState(); // default f-led or candle, non-parallel
+    expect(base.collimatedParallel).toBe(false);
+    const origSource = base.sourceKind;
+
+    const withB3 = modeAReducer(base, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B3' });
+    expect(withB3.collimatedParallel).toBe(true);
+    expect(withB3.activeOccPreset).toBe('B3');
+
+    const toggledOff = modeAReducer(withB3, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B3' });
+    expect(toggledOff.collimatedParallel).toBe(false);
+    expect(toggledOff.sourceKind).toBe(origSource);
+    expect(toggledOff.occluderMode).toBe(0);
+
+    const cleared = modeAReducer(withB3, { type: 'CLEAR_OCCLUSION' });
+    expect(cleared.collimatedParallel).toBe(false);
+    expect(cleared.sourceKind).toBe(origSource);
+    expect(cleared.occluderMode).toBe(0);
+
+    // Switching source after B3 must clear preB3SourceKey so later parallel->B3 toggle stays parallel
+    const switchedToCandle = modeAReducer(withB3, { type: 'SWITCH_SOURCE', nextKey: 'candle' });
+    const clearedCandle = modeAReducer(switchedToCandle, { type: 'CLEAR_OCCLUSION' });
+    const toParallel = modeAReducer(clearedCandle, { type: 'SWITCH_SOURCE', nextKey: 'parallel' });
+    const parallelWithB3 = modeAReducer(toParallel, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B3' });
+    const parallelWithoutB3 = modeAReducer(parallelWithB3, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B3' });
+    expect(parallelWithoutB3.collimatedParallel).toBe(true);
+  });
+
+  it('MA-32: dragging lens left in collimatedParallel mode is not blocked by hidden objectDistanceCm', () => {
+    const base = {
+      ...makeDefaultState(),
+      collimatedParallel: true,
+      lensXCm: 0,
+      objectDistanceCm: 20, // hidden source would have been at -20 cm
+      screenRemoved: true,
+      occluderMode: 0 as const,
+    };
+    const dragged = modeAReducer(base, {
+      type: 'DRAG_LENS_POSITION',
+      nextLensX: -35,
+      nextLensY: 0,
+    });
+    expect(dragged.lensXCm).toBe(-35);
+    expect(dragged.objectDistanceCm).toBe(20);
+  });
+
+  it('MA-33: re-mounting the screen via SELECT_SCREEN_MATERIAL clamps right-side occluders in front of the screen', () => {
+    // 1. Half-card occluder placed past previous screenDistance while screen is removed
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A' });
+    s = modeAReducer(s, { type: 'REMOVE_SCREEN' });
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: 34 });
+    expect(s.screenRemoved).toBe(true);
+    expect(s.occluderXCm).toBeGreaterThan(20);
+
+    const remountedCard = modeAReducer(s, { type: 'SELECT_SCREEN_MATERIAL', material: 'black-matte' });
+    expect(remountedCard.screenRemoved).toBe(false);
+    expect(remountedCard.occluderXCm).toBeLessThanOrEqual(remountedCard.screenDistanceCm - 1.5 + 1e-6);
+
+    // 2. 1-shape screen placed past screenDistance while screen is removed
+    let s2 = makeDefaultState();
+    s2 = modeAReducer(s2, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    s2 = modeAReducer(s2, { type: 'REMOVE_SCREEN' });
+    s2 = modeAReducer(s2, { type: 'SET_OCCLUDER_X', xCm: 36 });
+    const remountedOne = modeAReducer(s2, { type: 'SELECT_SCREEN_MATERIAL', material: 'frosted-glass' });
+    expect(remountedOne.screenRemoved).toBe(false);
+    expect(remountedOne.occluderXCm).toBeLessThanOrEqual(remountedOne.screenDistanceCm - 1.5 + 1e-6);
+  });
+
+  it('MA-34: APPLY_DIRECTOR_PATCH keeps activeOccPreset aligned on 1<->2 transitions and clears candle probe', () => {
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'SET_CANDLE_PROBE_ENABLED', enabled: true });
+    s = modeAReducer(s, { type: 'TOGGLE_CANDLE_PROBE_AUTO_SCAN' });
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A' });
+    expect(s.activeOccPreset).toBe('A');
+    expect(s.candleProbeEnabled).toBe(true);
+
+    const toOne = modeAReducer(s, { type: 'APPLY_DIRECTOR_PATCH', patch: { occluderMode: 2 } });
+    expect(toOne.occluderMode).toBe(2);
+    expect(toOne.activeOccPreset).not.toBe('A');
+    expect(toOne.candleProbeEnabled).toBe(false);
+    expect(toOne.candleProbeAutoScan).toBe(false);
+
+    const backToCard = modeAReducer(toOne, { type: 'APPLY_DIRECTOR_PATCH', patch: { occluderMode: 1 } });
+    expect(backToCard.occluderMode).toBe(1);
+    expect(backToCard.activeOccPreset).toBe('A');
+
+    const toParallel = modeAReducer(
+      modeAReducer(makeDefaultState(), { type: 'SET_CANDLE_PROBE_ENABLED', enabled: true }),
+      { type: 'APPLY_DIRECTOR_PATCH', patch: { collimatedParallel: true } },
+    );
+    expect(toParallel.candleProbeEnabled).toBe(false);
+    expect(toParallel.candleProbeAutoScan).toBe(false);
+  });
+
+  it('MA-35: 500-step seeded state-machine fuzz preserves all optical bench invariants and normalizer idempotence', () => {
+    // Deterministic mulberry32 PRNG (no Math.random)
+    let seed = 0x51a7f00d;
+    const rand = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rand() * arr.length)]!;
+
+    const sources = ['candle', 'f-led', 'point-bulb', 'uniform-disk', 'parallel'] as const;
+    const presets: readonly OcclusionPresetId[] = ['A', 'B1', 'B2', 'B3'];
+    const materials = ['black-matte', 'white-matte', 'frosted-glass'] as const;
+    const rayLevels = [0, 1, 2, 5] as const;
+
+    let s = makeDefaultState();
+    for (let step = 0; step < 500; step += 1) {
+      const r = rand();
+      let action: ModeAAction;
+      if (r < 0.12) {
+        action = { type: 'SWITCH_SOURCE', nextKey: pick(sources) };
+      } else if (r < 0.22) {
+        action = { type: 'TOGGLE_OCCLUSION_PRESET', presetId: pick(presets) };
+      } else if (r < 0.30) {
+        action = { type: 'SET_OCCLUDER_X', xCm: Number((-35 + rand() * 75).toFixed(1)) };
+      } else if (r < 0.38) {
+        action = { type: 'SET_OBJECT_DISTANCE', objectDistanceCm: Number((4 + rand() * 44).toFixed(1)) };
+      } else if (r < 0.46) {
+        action = { type: 'SET_FOCAL_LENGTH', focalLengthCm: Number((5 + rand() * 15).toFixed(1)) };
+      } else if (r < 0.54) {
+        action = { type: 'SET_SCREEN_DISTANCE', screenDistanceCm: Number((6 + rand() * 44).toFixed(1)) };
+      } else if (r < 0.60) {
+        action = rand() < 0.5
+          ? { type: 'REMOVE_SCREEN' }
+          : { type: 'SELECT_SCREEN_MATERIAL', material: pick(materials) };
+      } else if (r < 0.68) {
+        action = pick<ModeAAction>([
+          { type: 'TOGGLE_AUTO_FOCUS' },
+          { type: 'TOGGLE_AUTO_FOCUS_SHADOW' },
+          { type: 'SNAP_SCREEN_TO_REAL_IMAGE' },
+          { type: 'SNAP_SCREEN_TO_SHADOW' },
+        ]);
+      } else if (r < 0.75) {
+        action = rand() < 0.5
+          ? { type: 'ENTER_REVERSIBILITY_SPLIT' }
+          : { type: 'EXIT_REVERSIBILITY_SPLIT' };
+      } else if (r < 0.82) {
+        action = { type: 'SET_CANDLE_PROBE_ENABLED', enabled: rand() < 0.5 };
+      } else if (r < 0.89) {
+        action = { type: 'SET_RAY_LEVEL', level: pick(rayLevels) };
+      } else if (r < 0.96) {
+        action = {
+          type: 'APPLY_DIRECTOR_PATCH',
+          patch: {
+            occluderMode: pick([0, 1, 2] as const),
+            collimatedParallel: rand() < 0.25,
+            occluderXCm: Number((-20 + rand() * 45).toFixed(1)),
+          },
+        };
+      } else {
+        action = { type: 'RESET_ALL' };
+      }
+
+      s = modeAReducer(s, action);
+      const derived = selectModeADerived(s);
+
+      // 1. Finite core numeric state
+      expect(Number.isFinite(s.focalLengthCm), `step ${step}`).toBe(true);
+      expect(Number.isFinite(s.objectDistanceCm), `step ${step}`).toBe(true);
+      expect(Number.isFinite(s.screenDistanceCm), `step ${step}`).toBe(true);
+      expect(Number.isFinite(s.lensXCm), `step ${step}`).toBe(true);
+      expect(Number.isFinite(s.occluderXCm), `step ${step}`).toBe(true);
+
+      // 2. Occluder preset strictly matches occluderMode
+      if (s.occluderMode === 0) {
+        expect(s.activeOccPreset, `step ${step}`).toBeNull();
+      } else if (s.occluderMode === 1) {
+        expect(s.activeOccPreset === null || s.activeOccPreset === 'A', `step ${step}`).toBe(true);
+      } else {
+        expect(s.activeOccPreset, `step ${step}`).not.toBe('A');
+      }
+
+      // 3. Candle probe only active for non-parallel candle without 1-shape screen
+      if (s.collimatedParallel || s.sourceKind !== 'candle' || s.occluderMode === 2) {
+        expect(s.candleProbeEnabled, `step ${step}`).toBe(false);
+        expect(s.candleProbeAutoScan, `step ${step}`).toBe(false);
+      }
+
+      // 4. Auto-focus mutual exclusion & capability gates
+      expect(s.autoFocusScreen && s.autoFocusShadow, `step ${step}`).toBe(false);
+      if (s.autoFocusScreen) expect(derived.canAutoFocusScreen, `step ${step}`).toBe(true);
+      if (s.autoFocusShadow) expect(derived.canAutoFocusShadow, `step ${step}`).toBe(true);
+
+      // 5. Mounted screen always stays strictly behind non-split occluders
+      if (!s.reversibilitySplitView && !s.screenRemoved && s.occluderMode !== 0) {
+        expect(s.occluderXCm, `step ${step}`).toBeLessThanOrEqual(s.screenDistanceCm - 1.5 + 1e-6);
+      }
+
+      // 6. Post-reducer normalizer is strictly idempotent
+      expect(normalizeModeAState(s, selectModeADerived), `step ${step}`).toEqual(s);
+    }
+  });
+
+  it('MA-36: URL initialization normalizes conflicting combos and mode-1 SET_OCCLUDER_X enforces left bound', () => {
+    const urlParams = new URLSearchParams('source=PARALLEL&candleProbe=TRUE&mode=MODE-A');
+    const cfg = parseInitialModeConfig(urlParams);
+    expect(cfg.mode).toBe('mode-a');
+    const init = buildInitialModeAStateFromUrl(urlParams, cfg, parseConvexLensUrlParams(urlParams), 10);
+    expect(init.collimatedParallel).toBe(true);
+    expect(init.candleProbeEnabled).toBe(false);
+    expect(init.candleProbeAutoScan).toBe(false);
+
+    // Mode 1 left bound: occluder must stay >= -objectDistanceCm + 1.5
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'SET_OBJECT_DISTANCE', objectDistanceCm: 15 });
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A' });
+    s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -40 });
+    expect(s.occluderXCm).toBeGreaterThanOrEqual(-13.5 - 1e-6);
   });
 });

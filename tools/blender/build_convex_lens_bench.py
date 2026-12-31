@@ -301,28 +301,17 @@ def make_custom_materials() -> dict[str, bpy.types.Material]:
         "steel": create_principled_material(bpy, "steel-rod", blender_name="Bench_BrushedAluminum"),
         "brass": create_principled_material(bpy, "brass", blender_name="Bench_MachinedBrass"),
         "cast_iron": create_principled_material(bpy, "cast-iron", blender_name="Bench_GunmetalCastIron"),
-        "bakelite": create_principled_material(bpy, "bakelite", blender_name="Bench_AnodizedBlack"),
+        "bakelite": create_principled_material(bpy, "anodized-black", blender_name="Bench_AnodizedBlack"),
         "wax": create_principled_material(bpy, "paraffin-wax", blender_name="Bench_ParaffinWax"),
     }
 
-    # Fine-tune anodized black barrel for crisp laboratory satin sheen
-    anodized = mats["bakelite"]
-    bsdf = next((n for n in anodized.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-    if bsdf:
-        bsdf.inputs["Base Color"].default_value = (0.022, 0.028, 0.038, 1.0)
-        bsdf.inputs["Metallic"].default_value = 0.62
-        bsdf.inputs["Roughness"].default_value = 0.28
-        if "Coat Weight" in bsdf.inputs:
-            bsdf.inputs["Coat Weight"].default_value = 0.25
-            bsdf.inputs["Coat Roughness"].default_value = 0.16
-
-    # Satin CNC titanium-aluminum saddle finish
+    # Satin CNC titanium-aluminum saddle finish (keep slight satin lift for dark-studio legibility)
     alum = mats["steel"]
     bsdf_a = next((n for n in alum.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
     if bsdf_a:
         bsdf_a.inputs["Base Color"].default_value = (0.68, 0.74, 0.81, 1.0)
-        bsdf_a.inputs["Metallic"].default_value = 0.86
-        bsdf_a.inputs["Roughness"].default_value = 0.24
+        bsdf_a.inputs["Metallic"].default_value = 0.88
+        bsdf_a.inputs["Roughness"].default_value = 0.22
 
     # Rubber anti-slip pedestal foot pad
     rubber = bpy.data.materials.new(name="Bench_RubberFoot")
@@ -499,33 +488,85 @@ def build_carriage_template(mats: dict[str, bpy.types.Material]) -> bpy.types.Ob
     return root
 
 
+def clone_end_pedestal(src_root: bpy.types.Object, new_name: str) -> bpy.types.Object:
+    """Create a symmetric pedestal instance sharing mesh datablocks & Cycles AO UVs with `src_root`."""
+    dst_root = create_empty(new_name)
+    src_prefix = src_root.name
+    for child in list(bpy.context.scene.objects):
+        if child.parent != src_root or child.type != "MESH":
+            continue
+        suffix = child.name[len(src_prefix):] if child.name.startswith(src_prefix) else f"_{child.name}"
+        dup = bpy.data.objects.new(f"{new_name}{suffix}", child.data)
+        dup.location = child.location.copy()
+        dup.rotation_euler = child.rotation_euler.copy()
+        dup.scale = child.scale.copy()
+        bpy.context.scene.collection.objects.link(dup)
+        dup.parent = dst_root
+    return dst_root
+
+
 def build_lens_mount_template(mats: dict[str, bpy.types.Material]) -> bpy.types.Object:
-    """Sleek uniform anodized optical lens barrel revolving around X axis (optical center = 0,0,0)."""
+    """Precision CNC anodized optical lens barrel with stepped retaining ring & spanner slots (optical center = 0,0,0)."""
     root = create_empty("Bench_LensMount_Template")
 
-    # Clean, 360-degree uniform precision optical barrel cross-section (r, x) for lens radius 4.0 cm:
-    # smooth satin chamfers around the full circumference with zero discordant protruding metal studs
-    # and clean inner seating step (r = 3.97 cm) clearing the glass surface without Z-fighting.
+    # 360-degree stepped laboratory optical barrel cross-section (r, x) for lens radius 4.0 cm:
+    # crisp satin chamfers + recessed front/rear retaining ring lip + fine outer grip groove.
     barrel_profile = [
-        (3.97, -0.44),
-        (4.14, -0.44),
-        (4.24, -0.35),
-        (4.42, -0.35),
-        (4.48, -0.26),
-        (4.48, 0.26),
-        (4.42, 0.35),
-        (4.24, 0.35),
-        (4.14, 0.44),
-        (3.97, 0.44),
+        (3.97, -0.46),
+        (4.10, -0.46),
+        (4.16, -0.40),
+        (4.26, -0.40),
+        (4.32, -0.35),
+        (4.45, -0.35),
+        (4.50, -0.27),
+        (4.50, -0.07),
+        (4.44, -0.04),
+        (4.44, 0.04),
+        (4.50, 0.07),
+        (4.50, 0.27),
+        (4.45, 0.35),
+        (4.32, 0.35),
+        (4.26, 0.40),
+        (4.16, 0.40),
+        (4.10, 0.46),
+        (3.97, 0.46),
         (3.97, 0.22),
         (3.97, -0.22),
     ]
     bm_barrel = make_lathe_bmesh(barrel_profile, segments=72, axis="X", close_loop=True)
     finalize_bmesh_object("LensMount_Barrel", bm_barrel, mats["bakelite"], parent=root, smooth=True, split_angle_deg=34.0, uv_mode="cyl_x")
 
-    # Compact uniform anodized lower stem mounting boss seamlessly joining barrel to vertical chrome rod
-    bm_boss = make_box_bmesh(0.84, 0.84, 0.62, center=(0.0, 0.0, -4.60))
-    finalize_bmesh_object("LensMount_StemBoss", bm_boss, mats["bakelite"], parent=root, bevel_width=0.09, bevel_segments=2)
+    # Precision brass micro-accent retaining ring spanner-notch tabs (flush, non-protruding, authentic Thorlabs detail)
+    for side_x in (-0.42, 0.42):
+        for ang_deg in (90.0, 270.0):
+            rad = math.radians(ang_deg)
+            cy = 4.18 * math.cos(rad)
+            cz = 4.18 * math.sin(rad)
+            bm_tab = make_box_bmesh(0.06, 0.16, 0.12, center=(side_x, cy, cz))
+            finalize_bmesh_object(
+                f"LensMount_RetainerNotch_{'L' if side_x < 0 else 'R'}_{int(ang_deg)}",
+                bm_tab,
+                mats["brass"],
+                parent=root,
+                bevel_width=0.015,
+                bevel_segments=1,
+            )
+
+    # Tapered CNC lower stem collar + anodized mounting boss joining barrel to vertical chrome rod
+    stem_collar_profile = [
+        (0.28, -5.02),
+        (0.56, -5.02),
+        (0.62, -4.94),
+        (0.62, -4.46),
+        (0.50, -4.34),
+        (0.28, -4.34),
+    ]
+    bm_boss = make_lathe_bmesh(stem_collar_profile, segments=32, axis="Z", close_loop=True)
+    finalize_bmesh_object("LensMount_StemBoss", bm_boss, mats["bakelite"], parent=root, smooth=True, split_angle_deg=36.0, uv_mode="cyl_z")
+
+    # Thin brass lock-ring accent at the base of the lens stem boss
+    bm_stem_ring = make_cylinder_bmesh(0.58, 0.58, 0.10, segments=28, center=(0.0, 0.0, -4.98))
+    finalize_bmesh_object("LensMount_StemBrassRing", bm_stem_ring, mats["brass"], parent=root, bevel_width=0.015, bevel_segments=1, uv_mode="cyl_z")
 
     return root
 
@@ -726,18 +767,21 @@ def main() -> None:
     mats = make_custom_materials()
 
     ped_l = build_end_pedestal("Bench_EndPedestal_L", mats)
-    ped_r = build_end_pedestal("Bench_EndPedestal_R", mats)
     carriage = build_carriage_template(mats)
     lens_mount = build_lens_mount_template(mats)
-    saucer, _wax_cap = build_candle_templates(mats)
+    saucer, wax_cap = build_candle_templates(mats)
     screen_clamp = build_screen_clamp_template(mats)
 
+    # Bake Cycles AO once across unique templates (including sculpted wax_cap; ped_r shares ped_l meshes + AO UVs)
     bake_bench_hardware_ao_atlas(
-        assemblies=[ped_l, ped_r, carriage, lens_mount, saucer, screen_clamp],
-        materials_to_wire=[mats["cast_iron"], mats["steel"], mats["brass"], mats["bakelite"], mats["rubber"]],
-        size=1024,
+        assemblies=[ped_l, carriage, lens_mount, saucer, wax_cap, screen_clamp],
+        materials_to_wire=[mats["cast_iron"], mats["steel"], mats["brass"], mats["bakelite"], mats["rubber"], mats["wax"]],
+        size=768,
         samples=32,
     )
+
+    # Instantiate symmetric right pedestal sharing baked mesh datablocks & AO UVs
+    clone_end_pedestal(ped_l, "Bench_EndPedestal_R")
 
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT_BLEND))
 
@@ -749,6 +793,7 @@ def main() -> None:
         export_apply=True,
         export_texcoords=True,
         export_normals=True,
+        export_tangents=True,
         export_materials="EXPORT",
         export_image_format="AUTO",
         export_copyright=copyright_str,

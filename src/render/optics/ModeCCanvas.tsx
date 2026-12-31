@@ -25,7 +25,11 @@ import { createHumanEye3DRig } from './humanEyeRig';
 import { LAYER_VIRTUAL_IMAGE } from './offscreenPasses';
 import type { Vec3Tuple } from './opticsMotionController';
 import { createOpticsSceneHost, type OpticsSceneHost } from './opticsSceneHost';
-import { loadOpticalBenchPrecisionGlb, type PrecisionBenchGlbParts } from './opticsVisualPolish';
+import {
+  computeCandleFlameSwayCm,
+  loadOpticalBenchPrecisionGlb,
+  type PrecisionBenchGlbParts,
+} from './opticsVisualPolish';
 
 export type ModeCCameraPreset = 'eye-lab' | 'eye-view-lens';
 
@@ -113,6 +117,9 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
     let precisionGlbRequested = false;
     let disposed = false;
     let dragCtrlReset: (() => void) | null = null;
+    let prevCandleWorldX: number | null = null;
+    let flameTiltPos = 0;
+    let flameTiltVel = 0;
 
     const host = createOpticsSceneHost({
       container,
@@ -137,9 +144,47 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
       onContextRestored: () => {
         syncRef.current?.();
       },
-      onFrame: (_now, _dt, h) => {
+      onFrame: (now, dtSec, h) => {
         const p = propsRef.current;
         const isViewLens = p.eyeSubMode === 'view-lens' && eyeViewingRig !== null;
+        const isLiveCandle = isViewLens && p.eyeViewSourceKind === 'candle';
+        const isStaticCandle = prefersReducedMotion() || h.getTier() === 'safe';
+        let candleSwayZ = 0;
+        let tiltSettling = false;
+        if (isLiveCandle && eyeViewingRig) {
+          const timeSec = isStaticCandle ? 0 : now * 0.001;
+          candleSwayZ = isStaticCandle ? 0 : computeCandleFlameSwayCm(timeSec);
+          eyeViewingRig.setCandlePhase(timeSec, isStaticCandle ? 0 : 1.0);
+          const liveCandleWorldX = p.eyeViewLensX - p.eyeViewObjU;
+          if (isStaticCandle || prevCandleWorldX === null) {
+            prevCandleWorldX = liveCandleWorldX;
+            flameTiltPos = 0;
+            flameTiltVel = 0;
+            eyeViewingRig.setCandleDragTilt(0);
+          } else {
+            const safeDt = Math.max(1 / 240, Math.min(0.05, dtSec));
+            const velX = Math.max(-75, Math.min(75, (liveCandleWorldX - prevCandleWorldX) / safeDt));
+            prevCandleWorldX = liveCandleWorldX;
+            const targetTilt = Math.max(-0.72, Math.min(0.72, -velX * 0.0135));
+            const omega = 13.5;
+            const zeta = 0.44;
+            const acc = omega * omega * (targetTilt - flameTiltPos) - 2 * zeta * omega * flameTiltVel;
+            flameTiltVel += acc * safeDt;
+            flameTiltPos += flameTiltVel * safeDt;
+            if (Math.abs(flameTiltPos) < 0.002 && Math.abs(flameTiltVel) < 0.01 && Math.abs(targetTilt) < 0.002) {
+              flameTiltPos = 0;
+              flameTiltVel = 0;
+            } else {
+              tiltSettling = true;
+            }
+            eyeViewingRig.setCandleDragTilt(flameTiltPos);
+          }
+        } else {
+          prevCandleWorldX = null;
+          flameTiltPos = 0;
+          flameTiltVel = 0;
+          eyeViewingRig?.setCandleDragTilt(0);
+        }
         if (eyeViewingRig) {
           eyeViewingRig.focalUnderlayGroup.visible = isViewLens;
           if (isViewLens) {
@@ -167,6 +212,8 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
             candleBottomYCm: -0.9,
             candleFlameHeightCm: 1.8,
             candleMaxRadiusCm: 0.44,
+            candleSwayZ,
+            candleTiltX: flameTiltPos,
             glassesEnabled: eyePortal.effectiveGlassesEnabled,
             glassesXCm: eyePortal.effectiveGlassesXCm,
             glassesFocalCm: p.eyeViewGlassesFocalCm,
@@ -206,8 +253,6 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
           }
           h.renderer.autoClear = false;
           h.renderer.clearDepth();
-          h.camera.layers.enable(0);
-          h.camera.layers.enable(LAYER_VIRTUAL_IMAGE);
           h.renderer.render(h.scene, h.camera);
         } finally {
           if (eyeViewingRig) {
@@ -215,12 +260,14 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
           }
           h.renderer.autoClear = prevAutoClear;
         }
-        return false;
+        return (isLiveCandle && !isStaticCandle) || tiltSettling;
       },
     });
 
     if (!host) return;
     hostRef.current = host;
+    host.camera.layers.enable(0);
+    host.camera.layers.enable(LAYER_VIRTUAL_IMAGE);
     lensRefractionPass = createAnalyticLensAperturePass(host.getTier(), host.backdropTexture);
     host.scene.add(lensRefractionPass.apertureMesh);
 
@@ -352,7 +399,8 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
         const rawWorldX = dragStartValX + (dragHitPoint.x - dragStartHitX);
         const p = propsRef.current;
         if (activeDrag === 'eye-view-lens') {
-          p.onDragEyeViewLensX?.(Number(rawWorldX.toFixed(1)));
+          const clampedLensX = Math.max(-38, Math.min(40, rawWorldX));
+          p.onDragEyeViewLensX?.(Number(clampedLensX.toFixed(1)));
         } else if (activeDrag === 'eye-view-eye') {
           const relX = rawWorldX - p.eyeViewLensX;
           const minEyeX = computeEyeViewingMinEyeXCm(
@@ -394,6 +442,7 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
       if (!valid) dragController.reset(true);
     };
 
+    let lastShadowSig = '';
     const sync = () => {
       const p = propsRef.current;
       const isViewLens = p.eyeSubMode === 'view-lens';
@@ -424,7 +473,13 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
         glassesXCm: p.eyeViewGlassesX,
         showLabels: p.eyeShowLabels,
       });
-      host.markShadowsDirty();
+      const shadowSig = isViewLens
+        ? `vl|${p.eyeViewSourceKind}|${p.eyeViewLensF}|${p.eyeViewLensX}|${p.eyeViewObjU}|${p.eyeViewEyeX}|${p.eyeViewGlassesEnabled}|${p.eyeViewGlassesFocalCm}|${p.eyeViewGlassesX}`
+        : `se|${p.eyeFocalLengthCm}|${p.eyeAxialElongationCm}|${p.eyeGlassesEnabled}|${p.eyeGlassesFocalCm}|${p.eyeObjectAtInfinity}|${p.eyeObjectDistCm}`;
+      if (shadowSig !== lastShadowSig) {
+        lastShadowSig = shadowSig;
+        host.markShadowsDirty();
+      }
       host.requestFrame();
     };
     syncRef.current = sync;

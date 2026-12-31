@@ -12,7 +12,7 @@
   "inputs": [
     {
       "id": "focalLengthCm",
-      "label": "焦距 f（常规 5–20 cm，立体物/约化眼支持 1.4–25 cm）",
+      "label": "焦距 f（常规滑块 5–20 cm、步进 0.5 cm；立体物/约化眼支持 1.4–25 cm、精度 0.1 cm）",
       "unit": "cm",
       "min": 1.4,
       "max": 25,
@@ -87,8 +87,8 @@
       "id": "convex-lens-bench",
       "uri": "assets/models/convex-lens/convex-lens-bench.glb",
       "type": "model/gltf-binary",
-      "sizeBytes": 435004,
-      "sha256": "5103e4f5b7e87638608089bf433adc6f2c5bb4af297174c8a445413ba0157062"
+      "sizeBytes": 505096,
+      "sha256": "ea277adbd4d25ae766bdb9f9bb4afcbbd934f3b96065e6dd560ba74163f2c3f2"
     }
   ],
   "modelSpec": "assets/models/convex-lens/convex-lens-bench.source.json",

@@ -16,7 +16,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 export const PVL_GZIP_ASSET_PREFIX = 'pvl-gz-asset:';
 
 // Intentionally omits `envMap` so disposing a mesh never destroys a shared scene PMREM environment texture.
-const TEXTURE_SLOTS = [
+export const TEXTURE_SLOTS = [
   'map',
   'alphaMap',
   'aoMap',
@@ -34,6 +34,10 @@ const TEXTURE_SLOTS = [
   'thicknessMap',
   'sheenColorMap',
   'sheenRoughnessMap',
+  'iridescenceMap',
+  'iridescenceThicknessMap',
+  'anisotropyMap',
+  'specularMap',
   'specularIntensityMap',
   'specularColorMap',
 ] as const;

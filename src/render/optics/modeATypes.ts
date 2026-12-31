@@ -36,6 +36,7 @@ export interface ConvexLensCanvasProps {
   screenRemoved?: boolean;
   showSpatialImage?: boolean;
   showSpatialSilhouette?: boolean;
+  oneShapeRayTarget?: 'silhouette' | 'source';
   occluderMode: GpuOccluderMode;
   occluderXCm: number;
   occluderOffsetYCm: number;

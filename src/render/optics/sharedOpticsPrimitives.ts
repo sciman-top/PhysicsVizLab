@@ -51,6 +51,10 @@ import {
   createLuminousRayMaterial,
   enhanceOpticalLensGlassMaterial,
 } from './opticsVisualPolish';
+import {
+  createCompactCandleBase,
+  createFLedFrontBezelDetails,
+} from './opticsPbrSurfaceMaps';
 
 /** Unified 3D magnification scale for the reduced-eye anatomical shell across Mode B & Mode C. */
 export const EYE_VIS_SCALE = 5.2;
@@ -141,10 +145,10 @@ export function createFLedLampAssembly(options?: {
   lampBox.position.set(-1.22, 1.75 + yOffset, 0);
   fLedGroup.add(lampBox);
 
-  // Matte-black recessed optical front plate so the crimson red "F" LEDs pop with razor clarity
+  // Matte-black recessed optical front plate with chamfered satin aluminum bezel & 4 corner micro-screws
   const frontBaffle = new Mesh(new BoxGeometry(0.08, 5.6, 3.6), baffleMat);
   frontBaffle.position.set(-0.04, 1.75 + yOffset, 0);
-  fLedGroup.add(frontBaffle);
+  fLedGroup.add(frontBaffle, createFLedFrontBezelDetails(createRoundedRectShape, yOffset));
 
   // 23 Protruding vivid crimson-red LED cuboids merged into a single InstancedMesh (1 draw call vs 23!)
   const smdDieGeo = new BoxGeometry(0.46, 0.34, 0.34);
@@ -165,23 +169,6 @@ export function createFLedLampAssembly(options?: {
   }
   smdInst.instanceMatrix.needsUpdate = true;
   fLedGroup.add(smdInst);
-
-  // Subtle machined brushed-silver front aperture bezel framing the matte baffle
-  const bezelMat = new MeshStandardMaterial({
-    color: 0x94a3b8,
-    roughness: 0.28,
-    metalness: 0.82,
-  });
-  const bezelT = 0.08;
-  const bezelTop = new Mesh(new BoxGeometry(0.12, bezelT, 3.76), bezelMat);
-  bezelTop.position.set(0.01, 1.75 + yOffset + 2.84, 0);
-  const bezelBot = new Mesh(new BoxGeometry(0.12, bezelT, 3.76), bezelMat);
-  bezelBot.position.set(0.01, 1.75 + yOffset - 2.84, 0);
-  const bezelL = new Mesh(new BoxGeometry(0.12, 5.76, bezelT), bezelMat);
-  bezelL.position.set(0.01, 1.75 + yOffset, -1.84);
-  const bezelR = new Mesh(new BoxGeometry(0.12, 5.76, bezelT), bezelMat);
-  bezelR.position.set(0.01, 1.75 + yOffset, 1.84);
-  fLedGroup.add(bezelTop, bezelBot, bezelL, bezelR);
 
   if (facePlusZ) {
     fLedGroup.rotation.y = -Math.PI / 2;
@@ -656,6 +643,24 @@ export function createSharedFocalMarker(options: SharedFocalMarkerOptions): Shar
 // ---------------------------------------------------------------------------
 
 /**
+ * Computes the axial thickness scale ratio for a cached reference biconvex `LatheGeometry`
+ * built at `refFocalLengthCm` so focal-length sliding deforms thickness smoothly via `mesh.scale.x`
+ * with zero per-frame geometry allocation/disposal (Three.js `normalMatrix` keeps normals exact).
+ */
+export function computeBiconvexThicknessScale(
+  focalLengthCm: number,
+  radiusCm: number,
+  refFocalLengthCm = 10,
+): number {
+  const safeF = Number.isFinite(focalLengthCm) && focalLengthCm > 0 ? Math.max(0.5, focalLengthCm) : 10;
+  const safeRefF = Number.isFinite(refFocalLengthCm) && refFocalLengthCm > 0 ? refFocalLengthCm : 10;
+  const safeR = Number.isFinite(radiusCm) && radiusCm > 0 ? Math.max(0.1, radiusCm) : 4.0;
+  const sag = Math.min(safeR * 0.42, Math.max(0.32, (safeR * safeR) / (1.85 * safeF)));
+  const refSag = Math.min(safeR * 0.42, Math.max(0.32, (safeR * safeR) / (1.85 * safeRefF)));
+  return (0.16 + sag) / Math.max(0.01, 0.16 + refSag);
+}
+
+/**
  * Shared biconvex crown-glass lens geometry (revolution axis rotated to +X).
  * Profile runs monotonically from -x to +x (left face r = 0 -> R, right face r = R -> 0)
  * so LatheGeometry's analytic outward normals face strictly outward under FrontSide materials.
@@ -963,8 +968,8 @@ export function createOpticsColorLegendSprite(
   borderHex = 'rgba(148, 163, 184, 0.72)',
 ): Sprite {
   const dpr = 1.5;
-  const baseH = 128;
-  const fontSizePx = 46;
+  const baseH = 136;
+  const fontSizePx = 54;
   const fontSpec = canvasFont(fontSizePx, 700);
   const swatchW = 36;
   const swatchGap = 14;
@@ -1423,36 +1428,19 @@ export function createCompactCandleAssembly(options: {
   flameHeight: number;
   waxHeight: number;
   flameMaxRadius?: number;
+  omitFlame?: boolean;
 }): Group {
-  const { flameBaseY, flameHeight, waxHeight, flameMaxRadius = 0.46 } = options;
-  const g = new Group();
-
-  const saucer = new Mesh(
-    new CylinderGeometry(1.05, 0.85, 0.24, 24),
-    new MeshStandardMaterial({ color: 0xd4a44a, metalness: 0.78, roughness: 0.28 }),
-  );
-  saucer.position.set(0, flameBaseY - waxHeight - 0.12, 0);
-
-  const wax = new Mesh(
-    new CylinderGeometry(0.46, 0.52, waxHeight, 24),
-    new MeshStandardMaterial({ color: 0xf7efe4, roughness: 0.44, metalness: 0.0 }),
-  );
-  wax.position.set(0, flameBaseY - waxHeight * 0.5, 0);
-
-  const wick = new Mesh(
-    new CylinderGeometry(0.036, 0.036, 0.22, 10),
-    new MeshStandardMaterial({ color: 0x111827, roughness: 0.95 }),
-  );
-  wick.position.set(0, flameBaseY + 0.06, 0);
-
-  const flame = createCandleFlameMeshGroup({
-    height: flameHeight,
-    maxRadius: flameMaxRadius,
-    renderOrderBase: 2,
-  });
-  flame.group.position.set(0, flameBaseY, 0);
-
-  g.add(saucer, wax, wick, flame.group);
+  const { flameBaseY, flameHeight, waxHeight, flameMaxRadius = 0.46, omitFlame = false } = options;
+  const g = createCompactCandleBase({ flameBaseY, waxHeight });
+  if (!omitFlame) {
+    const flame = createCandleFlameMeshGroup({
+      height: flameHeight,
+      maxRadius: flameMaxRadius,
+      renderOrderBase: 2,
+    });
+    flame.group.position.set(0, flameBaseY, 0);
+    g.add(flame.group);
+  }
   return g;
 }
 

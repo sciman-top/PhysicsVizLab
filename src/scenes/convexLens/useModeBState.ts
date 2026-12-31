@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react';
 import { analyticCoCDiameterCm } from '../../domain/optics/apertureIntegration';
-import { EYE_DEFAULT_PUPIL_RADIUS_CM, EYE_F_MAX_CM, EYE_N_VITREOUS } from '../../domain/optics/humanEyeEngine';
+import {
+  EYE_DEFAULT_PUPIL_RADIUS_CM,
+  EYE_EMMETROPIA_RETINA_CM,
+  EYE_F_MAX_CM,
+  EYE_F_MIN_CM,
+  EYE_N_VITREOUS,
+} from '../../domain/optics/humanEyeEngine';
 import type { LocusShape2D } from '../../domain/optics/locus2d';
 import {
   BENCH_MAX_X_CM,
@@ -27,8 +33,24 @@ export interface ModeBInitialOptions {
   initialRetinaEnabled: boolean;
 }
 
+function computeAutoAccommodatedEyeFocalCm(objectDistCm: number): {
+  focalCm: number;
+  atNearLimit: boolean;
+  atFarLimit: boolean;
+} {
+  const safeU = Math.max(0.01, objectDistCm);
+  const fIdeal = 1 / (1 / safeU + EYE_N_VITREOUS / EYE_EMMETROPIA_RETINA_CM);
+  if (fIdeal <= EYE_F_MIN_CM) {
+    return { focalCm: EYE_F_MIN_CM, atNearLimit: true, atFarLimit: false };
+  }
+  if (fIdeal >= EYE_F_MAX_CM) {
+    return { focalCm: EYE_F_MAX_CM, atNearLimit: false, atFarLimit: true };
+  }
+  return { focalCm: fIdeal, atNearLimit: false, atFarLimit: false };
+}
+
 export function useModeBState(init: ModeBInitialOptions) {
-  const [focalLengthCm, setFocalLengthCm] = useState(init.initialFocalLengthCm);
+  const [manualFocalLengthCm, setManualFocalLengthCm] = useState(init.initialFocalLengthCm);
   const [lensXCm, setLensXCm] = useState(0);
   const [lensOffsetYCm, setLensOffsetYCm] = useState(0);
   const [modeBObject, setModeBObject] = useState<ModeBObjectKind>(init.initialObject);
@@ -38,21 +60,20 @@ export function useModeBState(init: ModeBInitialOptions) {
   });
   const [modeBViewMode, setModeBViewMode] = useState<ModeBViewMode>(init.initialView);
   const [modeBRetinaEnabled, setModeBRetinaEnabled] = useState(init.initialRetinaEnabled);
-  const [modeBRetinaDistCm, setModeBRetinaDistCm] = useState(() => {
-    if (init.initialFocalLengthCm <= 2.2) {
-      const minU = getModeBMinObjectDistanceCm(init.initialObject, init.initialFocalLengthCm);
-      const safeU = Math.max(minU, init.initialObjectDistanceCm);
-      const vEye =
-        (EYE_N_VITREOUS * safeU * init.initialFocalLengthCm) /
-        Math.max(0.1, safeU - init.initialFocalLengthCm);
-      return Number(Math.max(1.8, Math.min(4.2, vEye)).toFixed(2));
-    }
-    return 2.44;
-  });
   const [modeB2DPlaying, setModeB2DPlaying] = useState(true);
   const [modeB2DPointT, setModeB2DPointT] = useState(0.12);
   const [modeB2DShowFullLocus, setModeB2DShowFullLocus] = useState(true);
   const [modeB2DResetNonce, setModeB2DResetNonce] = useState(0);
+
+  const eyeAccommodation = useMemo(
+    () => computeAutoAccommodatedEyeFocalCm(objectDistanceCm),
+    [objectDistanceCm],
+  );
+  const isEyeAutoFocusActive = modeBViewMode === '3d' && modeBRetinaEnabled;
+  const focalLengthCm = isEyeAutoFocusActive ? eyeAccommodation.focalCm : manualFocalLengthCm;
+  const modeBRetinaDistCm = isEyeAutoFocusActive
+    ? EYE_EMMETROPIA_RETINA_CM
+    : Number((focalLengthCm * EYE_N_VITREOUS).toFixed(4));
 
   const modeB2DShape: LocusShape2D =
     modeBObject === 'sphere' ? 'circle' : modeBObject === 'cone' ? 'triangle' : 'square';
@@ -62,7 +83,7 @@ export function useModeBState(init: ModeBInitialOptions) {
     [focalLengthCm, objectDistanceCm, lensOffsetYCm, lensXCm],
   );
 
-  const modeBNPrime = modeBViewMode === '3d' && focalLengthCm <= 2.2 ? EYE_N_VITREOUS : 1;
+  const modeBNPrime = isEyeAutoFocusActive || (modeBViewMode === '3d' && focalLengthCm <= 2.2) ? EYE_N_VITREOUS : 1;
   const modeBMinU = getModeBMinObjectDistanceCm(modeBObject, focalLengthCm);
 
   const modeBImaging = useMemo(
@@ -81,17 +102,20 @@ export function useModeBState(init: ModeBInitialOptions) {
   );
 
   const modeBRetinaMetrics = useMemo(() => {
-    const isEyeScale = focalLengthCm <= 2.2;
+    const isEyeScale = isEyeAutoFocusActive || focalLengthCm <= 2.2;
     const nPrime = isEyeScale ? EYE_N_VITREOUS : 1;
     if (paraxial.imageType !== 'real' || paraxial.imageDistanceCm === null) {
       return {
         cocCm: null,
         imageDistCm: null,
         sharpnessPct: 0,
-        blurFactor: 0.14,
+        blurFactor: 0.12,
         imageHeightCm: null,
         focusLabel: '虚像 · 视网膜无实像',
         focusColor: '#fda4af',
+        accommodationFocalCm: focalLengthCm,
+        atNearLimit: isEyeAutoFocusActive && eyeAccommodation.atNearLimit,
+        atFarLimit: isEyeAutoFocusActive && eyeAccommodation.atFarLimit,
       };
     }
     const vTargetCm = paraxial.imageDistanceCm * nPrime;
@@ -100,7 +124,8 @@ export function useModeBState(init: ModeBInitialOptions) {
     const refBlur = isEyeScale ? 0.04 : 0.45;
     const normDefocus = coc / refBlur;
     const sharp = Math.round((1 / (1 + normDefocus ** 2)) * 100);
-    const blurFactor = Math.min(0.16, 0.16 * (1 - 1 / (1 + normDefocus * 0.42)));
+    // Bounded smooth defocus radius (in UV units) calibrated for cascaded separable Gaussian passes
+    const blurFactor = Math.min(0.12, 0.12 * (1 - 1 / (1 + normDefocus * 0.42)));
     const imageHeightCm = modeBImaging.maxRealImageHeightCm;
     const diff = vTargetCm - modeBRetinaDistCm;
     const tol = isEyeScale ? 0.08 : 0.45;
@@ -108,9 +133,13 @@ export function useModeBState(init: ModeBInitialOptions) {
       modeBImaging.regime === 'straddling-focus'
         ? '物体横跨焦面 · 像已分裂'
         : Math.abs(diff) <= tol
-          ? '成像于视网膜上（清晰）'
+          ? isEyeAutoFocusActive
+            ? '自动对焦 · 成像清晰'
+            : '成像于视网膜上（清晰）'
           : diff > 0
-            ? '像落视网膜后（散焦）'
+            ? isEyeAutoFocusActive && eyeAccommodation.atNearLimit
+              ? '近点内超极限（散焦）'
+              : '理论像在膜后（散焦）'
             : '像落视网膜前（散焦）';
     const focusColor =
       modeBImaging.regime === 'straddling-focus'
@@ -126,8 +155,11 @@ export function useModeBState(init: ModeBInitialOptions) {
       imageHeightCm,
       focusLabel,
       focusColor,
+      accommodationFocalCm: focalLengthCm,
+      atNearLimit: isEyeAutoFocusActive && eyeAccommodation.atNearLimit,
+      atFarLimit: isEyeAutoFocusActive && eyeAccommodation.atFarLimit,
     };
-  }, [focalLengthCm, modeBImaging, modeBRetinaDistCm, paraxial]);
+  }, [eyeAccommodation, focalLengthCm, isEyeAutoFocusActive, modeBImaging, modeBRetinaDistCm, paraxial]);
 
   const handleDragLensPosition = (nextLensX: number, nextLensY: number) => {
     const sourceAbsX = lensXCm - objectDistanceCm;
@@ -145,7 +177,7 @@ export function useModeBState(init: ModeBInitialOptions) {
   };
 
   const changeFocalLength = (nextF: number) => {
-    setFocalLengthCm(nextF);
+    setManualFocalLengthCm(nextF);
     if (nextF > 2.2 && modeBRetinaEnabled) {
       setModeBRetinaEnabled(false);
     }
@@ -176,22 +208,19 @@ export function useModeBState(init: ModeBInitialOptions) {
     const next = !modeBRetinaEnabled;
     setModeBRetinaEnabled(next);
     if (next) {
-      const fEye = EYE_F_MAX_CM;
-      const eyeMinU = getModeBMinObjectDistanceCm(modeBObject, fEye);
-      const uEye = Math.max(12, eyeMinU, objectDistanceCm);
-      setFocalLengthCm(fEye);
+      const fEyeMin = EYE_F_MIN_CM;
+      const eyeMinU = getModeBMinObjectDistanceCm(modeBObject, fEyeMin);
+      const uEye = Math.max(eyeMinU, objectDistanceCm);
       setObjectDistanceCm(uEye);
-      const rawV = (EYE_N_VITREOUS * uEye * fEye) / Math.max(0.2, uEye - fEye);
-      setModeBRetinaDistCm(Number(Math.max(1.8, Math.min(4.2, rawV)).toFixed(2)));
       onCameraSide2D();
-    } else if (focalLengthCm <= 2.2) {
-      setFocalLengthCm(10);
+    } else if (manualFocalLengthCm <= 2.2) {
+      setManualFocalLengthCm(10);
       onCameraSide2D();
     }
   };
 
   const resetModeB = () => {
-    setFocalLengthCm(10);
+    setManualFocalLengthCm(10);
     setLensXCm(0);
     setObjectDistanceCm(25);
     setLensOffsetYCm(0);
@@ -217,7 +246,6 @@ export function useModeBState(init: ModeBInitialOptions) {
     modeBRetinaEnabled,
     setModeBRetinaEnabled,
     modeBRetinaDistCm,
-    setModeBRetinaDistCm,
     modeB2DPlaying,
     setModeB2DPlaying,
     modeB2DPointT,

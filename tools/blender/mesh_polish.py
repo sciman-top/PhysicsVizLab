@@ -172,3 +172,100 @@ def bake_static_ao_atlas(
                 obj.data.uv_layers.active = first_uv
 
     return ao_img
+
+
+def attach_normal_texture_to_material(
+    bpy,
+    mat,
+    normal_img,
+    uv_layer_name: str = "UVMap",
+    strength: float = 0.85,
+) -> None:
+    """Wire a tangent-space (+Y OpenGL) normal map into Principled BSDF Normal input."""
+    if not mat.use_nodes or not mat.node_tree:
+        return
+    nt = mat.node_tree
+    if nt.nodes.get("Baked_Normal_Tex") is not None:
+        return
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None or "Normal" not in bsdf.inputs:
+        return
+
+    uv_node = nt.nodes.new("ShaderNodeUVMap")
+    uv_node.uv_map = uv_layer_name
+    uv_node.location = (-640, -480)
+
+    tex_node = nt.nodes.new("ShaderNodeTexImage")
+    tex_node.name = "Baked_Normal_Tex"
+    tex_node.image = normal_img
+    tex_node.location = (-360, -480)
+
+    nmap_node = nt.nodes.new("ShaderNodeNormalMap")
+    nmap_node.space = "TANGENT"
+    nmap_node.inputs["Strength"].default_value = strength
+    nmap_node.location = (-120, -480)
+
+    nt.links.new(uv_node.outputs["UV"], tex_node.inputs["Vector"])
+    nt.links.new(tex_node.outputs["Color"], nmap_node.inputs["Color"])
+    nt.links.new(nmap_node.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+def bake_static_normal_atlas(
+    bpy,
+    target_meshes: list,
+    materials_to_wire: Iterable,
+    image_name: str = "PVL_Baked_Normal",
+    size: int = 1024,
+    uv_layer_name: str = "AO_UV",
+    strength: float = 0.78,
+) -> object:
+    """Bake Cycles tangent-space (+Y) micro-normal atlas across `target_meshes`."""
+    meshes = [obj for obj in target_meshes if obj is not None and obj.type == "MESH"]
+    if not meshes:
+        return None
+    mats = list(dict.fromkeys(m for m in materials_to_wire if m is not None))
+
+    normal_img = bpy.data.images.new(name=image_name, width=size, height=size, alpha=False)
+    normal_img.colorspace_settings.name = "Non-Color"
+    normal_img.generated_color = (0.5, 0.5, 1.0, 1.0)
+
+    for mat in mats:
+        attach_normal_texture_to_material(
+            bpy, mat, normal_img, uv_layer_name=uv_layer_name, strength=strength
+        )
+        nt = mat.node_tree
+        tex_node = nt.nodes.get("Baked_Normal_Tex")
+        if tex_node is not None:
+            for n in nt.nodes:
+                n.select = False
+            tex_node.select = True
+            nt.nodes.active = tex_node
+
+    scene = bpy.context.scene
+    prev_engine = scene.render.engine
+    try:
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
+        scene.cycles.samples = 16
+        scene.render.bake.normal_space = "TANGENT"
+        scene.render.bake.normal_r = "POS_X"
+        scene.render.bake.normal_g = "POS_Y"
+        scene.render.bake.normal_b = "POS_Z"
+        scene.render.bake.margin = 6
+        scene.render.bake.use_clear = True
+
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in meshes:
+            if uv_layer_name in obj.data.uv_layers:
+                obj.data.uv_layers.active = obj.data.uv_layers[uv_layer_name]
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = meshes[0]
+        bpy.ops.object.bake(type="NORMAL")
+        normal_img.pack()
+        return normal_img
+    finally:
+        scene.render.engine = prev_engine
+        for obj in meshes:
+            if obj.data.uv_layers:
+                first_uv = obj.data.uv_layers.get("UVMap") or obj.data.uv_layers[0]
+                obj.data.uv_layers.active = first_uv

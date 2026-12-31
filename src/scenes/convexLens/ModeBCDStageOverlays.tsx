@@ -14,6 +14,9 @@ export interface ModeBRetinaMetrics {
   imageHeightCm: number | null;
   focusLabel: string;
   focusColor: string;
+  accommodationFocalCm: number;
+  atNearLimit: boolean;
+  atFarLimit: boolean;
 }
 
 export interface ModeBStageOverlaysProps {
@@ -22,7 +25,6 @@ export interface ModeBStageOverlaysProps {
   modeB2DShape: LocusShape2D;
   modeB2DPointT: number;
   modeBRetinaEnabled: boolean;
-  modeBRetinaDistCm: number;
   modeBRetinaMetrics: ModeBRetinaMetrics;
   modeBNPrime: number;
   modeBImaging: ModeBObjectImagingSummary;
@@ -31,7 +33,6 @@ export interface ModeBStageOverlaysProps {
   objectDistanceCm: number;
   paraxial: ParaxialImageSolution;
   overlayRightOffsetPx: number;
-  onChangeRetinaDistCm: (nextDist: number) => void;
 }
 
 export function ModeBStageOverlays({
@@ -40,7 +41,6 @@ export function ModeBStageOverlays({
   modeB2DShape,
   modeB2DPointT,
   modeBRetinaEnabled,
-  modeBRetinaDistCm,
   modeBRetinaMetrics,
   modeBNPrime,
   modeBImaging,
@@ -49,7 +49,6 @@ export function ModeBStageOverlays({
   objectDistanceCm,
   paraxial,
   overlayRightOffsetPx,
-  onChangeRetinaDistCm,
 }: ModeBStageOverlaysProps) {
   return (
     <>
@@ -59,7 +58,7 @@ export function ModeBStageOverlays({
             position: 'absolute',
             right: overlayRightOffsetPx,
             top: 18,
-            width: 586,
+            width: 632,
             color: '#f8fafc',
             zIndex: 11,
             pointerEvents: 'none',
@@ -70,7 +69,11 @@ export function ModeBStageOverlays({
         >
           <div style={{ width: 168, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <div style={{ height: 26, fontSize: 17, fontWeight: 700, color: '#fed7aa', lineHeight: '26px', whiteSpace: 'nowrap' }}>
-              视网膜（倒立实像）
+              {paraxial.imageType !== 'real'
+                ? '视网膜（无实像）'
+                : modeBImaging.regime === 'straddling-focus'
+                  ? '视网膜（散焦/分裂）'
+                  : '视网膜（倒立实像）'}
             </div>
             <div
               style={{
@@ -101,7 +104,11 @@ export function ModeBStageOverlays({
           </div>
           <div style={{ width: 168, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <div style={{ height: 26, fontSize: 17, fontWeight: 700, color: '#bae6fd', lineHeight: '26px', whiteSpace: 'nowrap' }}>
-              大脑视觉（正立还原）
+              {paraxial.imageType !== 'real'
+                ? '大脑视觉（无清晰像）'
+                : modeBImaging.regime === 'straddling-focus'
+                  ? '大脑视觉（散焦）'
+                  : '大脑视觉（正立还原）'}
             </div>
             <div
               style={{
@@ -116,16 +123,20 @@ export function ModeBStageOverlays({
           </div>
           <div
             style={{
-              width: 220,
+              width: 266,
+              flexShrink: 0,
+              minHeight: 168,
+              height: 168,
               marginLeft: 12,
-              marginTop: 12,
-              padding: '10px 12px',
+              marginTop: 26,
+              padding: '12px 14px',
               background: 'rgba(15, 23, 42, 0.92)',
               border: '1px solid rgba(251, 146, 60, 0.55)',
               borderRadius: 12,
               boxSizing: 'border-box',
               display: 'flex',
               flexDirection: 'column',
+              justifyContent: 'space-between',
               gap: 6,
               fontSize: 16,
               color: '#cbd5e1',
@@ -133,12 +144,13 @@ export function ModeBStageOverlays({
               backdropFilter: 'blur(8px)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, height: 24 }}>
               <strong style={{ fontSize: 17, color: '#fed7aa', whiteSpace: 'nowrap' }}>视觉成像</strong>
               <span
                 style={{
                   fontSize: 17,
                   fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
                   color: modeBRetinaMetrics.sharpnessPct >= 85 ? '#4ade80' : '#fbbf24',
                   whiteSpace: 'nowrap',
                 }}
@@ -146,63 +158,26 @@ export function ModeBStageOverlays({
                 清晰度 {modeBRetinaMetrics.sharpnessPct}%
               </span>
             </div>
-            <div style={{ fontSize: 17, fontWeight: 600, color: modeBRetinaMetrics.focusColor, lineHeight: 1.25 }}>
+            <div style={{ height: 24, lineHeight: '24px', fontSize: 16, fontWeight: 600, color: modeBRetinaMetrics.focusColor, whiteSpace: 'nowrap' }}>
               {modeBRetinaMetrics.focusLabel}
             </div>
-            <div style={{ fontVariantNumeric: 'tabular-nums', fontSize: 17 }}>
+            <div style={{ height: 22, lineHeight: '22px', fontVariantNumeric: 'tabular-nums', fontSize: 15, color: '#e2e8f0', whiteSpace: 'nowrap' }}>
+              晶状体 <Formula><Var>f</Var><Op>=</Op>{modeBRetinaMetrics.accommodationFocalCm.toFixed(2)}</Formula> cm
+              {modeBRetinaMetrics.atNearLimit
+                ? '（近点极限）'
+                : modeBRetinaMetrics.atFarLimit
+                  ? '（放松极限）'
+                  : ''}
+            </div>
+            <div style={{ height: 22, lineHeight: '22px', fontVariantNumeric: 'tabular-nums', fontSize: 15, color: '#cbd5e1', whiteSpace: 'nowrap' }}>
               像高：
               {modeBRetinaMetrics.imageHeightCm !== null
                 ? `${modeBRetinaMetrics.imageHeightCm.toFixed(2)} cm`
                 : '—'}
             </div>
-            <input
-              type="range"
-              aria-label="视网膜位置距离"
-              min={focalLengthCm <= 2.2 ? 1.8 : 1.4}
-              max={focalLengthCm <= 2.2 ? 4.2 : 40}
-              step={focalLengthCm <= 2.2 ? 0.02 : 0.2}
-              value={modeBRetinaDistCm}
-              onChange={(e) => onChangeRetinaDistCm(Number(e.target.value))}
-              style={{ width: '100%', minHeight: 40, height: 40, touchAction: 'pan-x' }}
-            />
-            <button
-              type="button"
-              disabled={paraxial.imageType !== 'real' || modeBRetinaMetrics.imageDistCm === null}
-              onClick={() => {
-                if (modeBRetinaMetrics.imageDistCm !== null && Number.isFinite(modeBRetinaMetrics.imageDistCm)) {
-                  const minRet = focalLengthCm <= 2.2 ? 1.8 : 1.4;
-                  const maxRet = focalLengthCm <= 2.2 ? 4.2 : 40;
-                  const clamped = Math.max(minRet, Math.min(maxRet, modeBRetinaMetrics.imageDistCm));
-                  onChangeRetinaDistCm(Number(clamped.toFixed(2)));
-                }
-              }}
-              style={{
-                minHeight: 38,
-                borderRadius: 8,
-                border:
-                  paraxial.imageType === 'real' && modeBRetinaMetrics.imageDistCm !== null
-                    ? '1px solid rgba(74, 222, 128, 0.55)'
-                    : '1px dashed rgba(148,163,184,0.42)',
-                background:
-                  paraxial.imageType === 'real' && modeBRetinaMetrics.imageDistCm !== null
-                    ? 'rgba(74, 222, 128, 0.16)'
-                    : 'rgba(15,23,42,0.55)',
-                color:
-                  paraxial.imageType === 'real' && modeBRetinaMetrics.imageDistCm !== null
-                    ? '#dcfce7'
-                    : '#cbd5e1',
-                opacity: paraxial.imageType === 'real' && modeBRetinaMetrics.imageDistCm !== null ? 1 : 0.72,
-                cursor:
-                  paraxial.imageType === 'real' && modeBRetinaMetrics.imageDistCm !== null
-                    ? 'pointer'
-                    : 'not-allowed',
-                fontSize: 15,
-                fontWeight: 600,
-                touchAction: 'manipulation',
-              }}
-            >
-              视网膜对焦
-            </button>
+            <div style={{ height: 22, lineHeight: '22px', fontVariantNumeric: 'tabular-nums', fontSize: 15, color: '#94a3b8', whiteSpace: 'nowrap' }}>
+              视窗 Ø1.80 cm · 眼轴固定 2.27 cm
+            </div>
           </div>
         </div>
       )}
@@ -316,7 +291,7 @@ export function ModeBStageOverlays({
                 </Formula>
                 {' · 轴向 '}
                 <Formula>
-                  <Var sub="∥">m</Var><Op>=</Op>{(modeBNPrime * paraxial.signedMagnification ** 2).toFixed(2)}
+                  |<Var sub="∥">m</Var>|<Op>=</Op>{(modeBNPrime * paraxial.signedMagnification ** 2).toFixed(2)}
                 </Formula>
               </>
             ) : (
@@ -378,7 +353,9 @@ export function SingleEyeStatusBadge({
             : `${eyeRefraction.kind === 'myopia' ? '近视约 ' : '远视约 '}${Math.abs(eyeRefraction.correctionDiopters * 100).toFixed(0)} 度（看远）`}
       {' · '}
       {eyePresetMode === 'presbyopia'
-        ? '晶状体硬化调节不足'
+        ? eyeObjectAtInfinity && Math.abs(eyeFocalLengthCm - EYE_F_MAX_CM) <= 0.01
+          ? '睫状体放松 · 看远清晰'
+          : '晶状体硬化调节不足'
         : eyeFocalLengthCm < EYE_F_MAX_CM - 0.01
           ? '睫状体收缩 · 晶状体变厚'
           : '睫状体放松 · 晶状体变薄'}

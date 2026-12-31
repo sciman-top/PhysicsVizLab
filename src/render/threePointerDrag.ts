@@ -95,10 +95,10 @@ export function createThreePointerDragController(
   };
 
   const onPointerDown = (ev: PointerEvent) => {
+    if (ev.button !== 0 || !ev.isPrimary || activePointerId !== null) return;
     if (typeof window !== 'undefined') {
       window.getSelection?.()?.removeAllRanges();
     }
-    if (ev.button !== 0 || !ev.isPrimary || activePointerId !== null) return;
     updateRaycaster(ev);
     if (!callbacks.onPick(raycaster, ev)) {
       callbacks.onMiss?.(ev);

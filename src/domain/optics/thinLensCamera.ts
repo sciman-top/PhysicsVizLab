@@ -98,8 +98,8 @@ export interface ThinLensViewCameraSolution {
    */
   readonly farFrustum: FrustumPlaneBounds | null;
   /**
-   * Normalized bokeh blur radius in UV units [0, 0.085] derived from Wang Yaoqiang's secondary-imaging
-   * retinal defocus model (`humanEyeEngine`). 0 = sharp, 0.085 = completely defocused blind spot.
+   * Normalized bokeh blur radius in UV units [0, 0.075] derived from Wang Yaoqiang's secondary-imaging
+   * retinal defocus model (`humanEyeEngine`). 0 = sharp, 0.075 = completely defocused blind spot.
    */
   readonly defocusBlurUv: number;
   /** Secondary-imaging zone classification matching 王耀强 paper when objectDistanceCm is known on image side. */
@@ -149,7 +149,9 @@ export function solveThinLensViewCamera(input: ThinLensViewCameraInput): ThinLen
     !Number.isFinite(lensXCm) ||
     !Number.isFinite(lensOffsetYCm) ||
     !Number.isFinite(focalLengthCm) ||
-    !Number.isFinite(lensRadiusCm)
+    !Number.isFinite(lensRadiusCm) ||
+    focalLengthCm <= 0 ||
+    lensRadiusCm <= 0
   ) {
     return {
       active: false,
@@ -206,31 +208,84 @@ export function solveThinLensViewCamera(input: ThinLensViewCameraInput): ThinLen
   let viewingZone: EyeViewingZone | null = null;
   let perceivedOrientation: ImageOrientation | null = null;
   if (isObserverOnImageSide && !collimatedParallel && objectDistanceCm !== null && objectDistanceCm > 0.1) {
-    let effectiveEyeX = D;
-    const denom = objectDistanceCm - f;
-    if (denom > FOCAL_EPS_CM) {
-      const vReal = (objectDistanceCm * f) / denom;
-      const offAxisDist = Math.hypot(dy, dz);
-      if (offAxisDist > 0.5) {
-        const dist3DToReal = Math.hypot(D - vReal, dy, dz);
-        // Continuous 3D eye-to-real-image distance across D = vReal for oblique off-axis views
-        // (avoids jumping from vReal + dist3D to 0.5 cm when crossing the x = vReal plane sideways).
-        effectiveEyeX = vReal + dist3DToReal;
-      }
-    }
-    const eyeEval = evaluateEyeViewingConvexLens({
+    const axialEval = evaluateEyeViewingConvexLens({
       lensFocalLengthCm: f,
       objectDistanceCm,
-      eyeXCm: effectiveEyeX,
+      eyeXCm: D,
       glassesFocalLengthCm: null,
       mainLensRadiusCm: R,
     });
-    viewingZone = eyeEval.zone;
-    perceivedOrientation = eyeEval.perceivedOrientation;
-    defocusBlurUv = mapRetinalBlurToLensUv(
-      eyeEval.eyeResult.retinalBlurRadiusCm,
-      eyeEval.isImageUnresolvable,
+    const axialBlurUv = mapRetinalBlurToLensUv(
+      axialEval.eyeResult.retinalBlurRadiusCm,
+      axialEval.isImageUnresolvable,
     );
+    const denom = objectDistanceCm - f;
+    const offAxisDist = Math.hypot(dy, dz);
+    if (denom > FOCAL_EPS_CM && offAxisDist > 1e-6) {
+      const vReal = (objectDistanceCm * f) / denom;
+      const dist3DToReal = Math.hypot(D - vReal, dy, dz);
+      // True 3D eye-to-real-image distance evaluation (monotone & spike-free on the real side D >= vReal).
+      const eval3D = evaluateEyeViewingConvexLens({
+        lensFocalLengthCm: f,
+        objectDistanceCm,
+        eyeXCm: vReal + dist3DToReal,
+        glassesFocalLengthCm: null,
+        mainLensRadiusCm: R,
+      });
+      const blur3DUv = mapRetinalBlurToLensUv(
+        eval3D.eyeResult.retinalBlurRadiusCm,
+        eval3D.isImageUnresolvable,
+      );
+      let obliqueBlurUv: number;
+      if (D >= vReal) {
+        obliqueBlurUv = blur3DUv;
+      } else {
+        // In front of the real image (D < vReal), converging rays act as a virtual object.
+        // Smoothly ramp from the 3D-distance clarity at D = vReal into virtual-object defocus
+        // as axial depth (vReal - D) grows relative to the off-axis distance, eliminating any
+        // non-physical blur spike at the axial blind-spot boundary |D - vReal| = 0.65 cm.
+        const virtualRefEval =
+          axialEval.zone === 'at-real-image-blind'
+            ? evaluateEyeViewingConvexLens({
+                lensFocalLengthCm: f,
+                objectDistanceCm,
+                eyeXCm: Math.max(0.35, vReal - 0.66),
+                glassesFocalLengthCm: null,
+                mainLensRadiusCm: R,
+              })
+            : axialEval;
+        const virtualBlurUv = mapRetinalBlurToLensUv(
+          virtualRefEval.eyeResult.retinalBlurRadiusCm,
+          virtualRefEval.isImageUnresolvable,
+        );
+        const depthInFront = vReal - D;
+        const transitionSpan = Math.max(0.65, offAxisDist * 0.35);
+        const frac = Math.max(0, Math.min(1, depthInFront / transitionSpan));
+        const blend = frac * frac * (3 - 2 * frac);
+        obliqueBlurUv = blur3DUv + (virtualBlurUv - blur3DUv) * blend;
+      }
+      // Smoothly blend from on-axis defocus to oblique 3D/virtual defocus across offAxisDist in [0, 0.5] cm
+      // so moving radially across 0.5 cm inside the blind-spot band has zero discontinuity.
+      const offFrac = Math.min(1, offAxisDist / 0.5);
+      const offBlend = offFrac * offFrac * (3 - 2 * offFrac);
+      defocusBlurUv = axialBlurUv + (obliqueBlurUv - axialBlurUv) * offBlend;
+      if (offAxisDist > 0.5) {
+        if (D >= vReal) {
+          viewingZone = eval3D.zone;
+          perceivedOrientation = eval3D.perceivedOrientation;
+        } else {
+          viewingZone = 'virtual-object-in-front-of-retina';
+          perceivedOrientation = 'upright';
+        }
+      } else {
+        viewingZone = axialEval.zone;
+        perceivedOrientation = axialEval.perceivedOrientation;
+      }
+    } else {
+      viewingZone = axialEval.zone;
+      perceivedOrientation = axialEval.perceivedOrientation;
+      defocusBlurUv = axialBlurUv;
+    }
   }
 
   // 1. Camera inside focal plane: 0 < D < f - eps
@@ -384,6 +439,20 @@ export function tracePointThroughThinLensToCamera(params: {
     lensOffsetYCm,
     focalLengthCm: f,
   } = params;
+  if (
+    !Number.isFinite(ax) ||
+    !Number.isFinite(ay) ||
+    !Number.isFinite(az) ||
+    !Number.isFinite(cx) ||
+    !Number.isFinite(cy) ||
+    !Number.isFinite(cz) ||
+    !Number.isFinite(lensXCm) ||
+    !Number.isFinite(lensOffsetYCm) ||
+    !Number.isFinite(f) ||
+    f <= 0
+  ) {
+    return null;
+  }
   const dxC = cx - lensXCm;
   const dxA = ax - lensXCm;
   if (dxC * dxA >= 0 || Math.abs(dxC) < 1e-6 || Math.abs(dxA) < 1e-6) return null;

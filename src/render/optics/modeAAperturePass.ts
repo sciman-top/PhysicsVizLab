@@ -1,4 +1,5 @@
 import {
+  HalfFloatType,
   LinearFilter,
   Mesh,
   OrthographicCamera,
@@ -9,6 +10,8 @@ import {
   WebGLRenderTarget,
   type DataTexture,
   type ShaderMaterial,
+  type Texture,
+  type TextureDataType,
   type WebGLRenderer,
 } from 'three';
 import { DEFAULT_LENS_RADIUS_CM } from '../../domain/optics/presets';
@@ -27,7 +30,7 @@ export const TIER_SAMPLE_COUNT: Record<QualityTier, number> = {
 };
 
 export const TIER_RT_SIZE: Record<QualityTier, number> = {
-  high: 1024,
+  high: 896,
   balanced: 768,
   safe: 512,
 };
@@ -36,37 +39,62 @@ export interface ModeAAperturePass {
   readonly screenRt: WebGLRenderTarget;
   readonly screenMat: ShaderMaterial;
   readonly fLedTex: DataTexture;
+  /** Upgrade offscreen screen RTs to HalfFloatType when WebGL2 float/half-float render targets are supported. */
+  configurePrecision(renderer: WebGLRenderer, tier: QualityTier): Texture;
   ensureUpperScreenRt(tier: QualityTier): WebGLRenderTarget;
   syncTier(tier: QualityTier, p: ConvexLensCanvasProps): void;
   updateCandleBottomY(candleBottomY: number): void;
   setCandleSwayZ(swayZ: number): void;
+  setCandleTilt(tiltXCm: number): void;
   renderToTarget(renderer: WebGLRenderer, target: WebGLRenderTarget, candleSwayOnly?: boolean): void;
-  handleContextRestored(tier: QualityTier): void;
+  /**
+   * Rebuilds offscreen render targets after WebGL context restoration and returns the new
+   * `screenRt.texture`; callers MUST rebind it to any mesh material consuming the screen map.
+   */
+  handleContextRestored(tier: QualityTier): Texture;
   dispose(): void;
 }
 
-export function createModeAAperturePass(initialTier: QualityTier): ModeAAperturePass {
-  const screenRt = new WebGLRenderTarget(TIER_RT_SIZE[initialTier], TIER_RT_SIZE[initialTier], {
+function createApertureRenderTarget(size: number, type: TextureDataType): WebGLRenderTarget {
+  return new WebGLRenderTarget(size, size, {
     minFilter: LinearFilter,
     magFilter: LinearFilter,
     format: RGBAFormat,
-    type: UnsignedByteType,
+    type,
     depthBuffer: false,
     stencilBuffer: false,
   });
+}
+
+export function createModeAAperturePass(initialTier: QualityTier): ModeAAperturePass {
+  let targetType: TextureDataType = UnsignedByteType;
+  let screenRt = createApertureRenderTarget(TIER_RT_SIZE[initialTier], targetType);
   let upperScreenRt: WebGLRenderTarget | null = null;
+
+  const configurePrecision = (renderer: WebGLRenderer, tier: QualityTier): Texture => {
+    const supportsHalfFloat =
+      renderer.capabilities.isWebGL2 &&
+      Boolean(
+        renderer.extensions.get('EXT_color_buffer_float') ||
+          renderer.extensions.get('EXT_color_buffer_half_float'),
+      );
+    const nextType: TextureDataType = supportsHalfFloat ? HalfFloatType : UnsignedByteType;
+    if (nextType !== targetType) {
+      targetType = nextType;
+      const rtSize = TIER_RT_SIZE[tier];
+      screenRt.dispose();
+      screenRt = createApertureRenderTarget(rtSize, targetType);
+      if (upperScreenRt) {
+        upperScreenRt.dispose();
+        upperScreenRt = createApertureRenderTarget(rtSize, targetType);
+      }
+    }
+    return screenRt.texture;
+  };
 
   const ensureUpperScreenRt = (tier: QualityTier) => {
     if (!upperScreenRt) {
-      const rtSize = TIER_RT_SIZE[tier];
-      upperScreenRt = new WebGLRenderTarget(rtSize, rtSize, {
-        minFilter: LinearFilter,
-        magFilter: LinearFilter,
-        format: RGBAFormat,
-        type: UnsignedByteType,
-        depthBuffer: false,
-        stencilBuffer: false,
-      });
+      upperScreenRt = createApertureRenderTarget(TIER_RT_SIZE[tier], targetType);
     }
     return upperScreenRt;
   };
@@ -108,6 +136,10 @@ export function createModeAAperturePass(initialTier: QualityTier): ModeAAperture
     screenMat.uniforms.uCandleSwayZ!.value = swayZ;
   };
 
+  const setCandleTilt = (tiltXCm: number) => {
+    screenMat.uniforms.uCandleTilt!.value = tiltXCm;
+  };
+
   const renderToTarget = (
     renderer: WebGLRenderer,
     target: WebGLRenderTarget,
@@ -135,15 +167,16 @@ export function createModeAAperturePass(initialTier: QualityTier): ModeAAperture
     }
   };
 
-  const handleContextRestored = (tier: QualityTier) => {
+  const handleContextRestored = (tier: QualityTier): Texture => {
     const rtSize = TIER_RT_SIZE[tier];
     screenRt.dispose();
-    screenRt.setSize(rtSize, rtSize);
+    screenRt = createApertureRenderTarget(rtSize, targetType);
     if (upperScreenRt) {
       upperScreenRt.dispose();
-      upperScreenRt.setSize(rtSize, rtSize);
+      upperScreenRt = createApertureRenderTarget(rtSize, targetType);
     }
     fLedTex.needsUpdate = true;
+    return screenRt.texture;
   };
 
   const dispose = () => {
@@ -155,13 +188,17 @@ export function createModeAAperturePass(initialTier: QualityTier): ModeAAperture
   };
 
   return {
-    screenRt,
+    get screenRt() {
+      return screenRt;
+    },
     screenMat,
     fLedTex,
+    configurePrecision,
     ensureUpperScreenRt,
     syncTier,
     updateCandleBottomY,
     setCandleSwayZ,
+    setCandleTilt,
     renderToTarget,
     handleContextRestored,
     dispose,

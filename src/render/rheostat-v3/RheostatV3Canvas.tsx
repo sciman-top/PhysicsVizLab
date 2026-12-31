@@ -5,6 +5,7 @@ import {
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   Plane,
@@ -348,12 +349,14 @@ export function RheostatV3Canvas(props: Props) {
       scene.environmentIntensity = BASE_ENV_INTENSITY * profile.envIntensityScale;
       const p = propsRef.current;
       const showShadowInStep = p.mode !== 'assembly' || p.assemblyStep >= 2;
+      const enableShadows = profile.onDemandShadows;
       studioTabletop.mesh.visible = showShadowInStep;
+      studioTabletop.setHighTierPolish(tier === 'high');
       contactShadow.mesh.visible = profile.contactShadow && showShadowInStep;
-      renderer.shadowMap.enabled = profile.shadows;
-      key.castShadow = profile.shadows;
-      shadowFloor.mesh.visible = profile.shadows && showShadowInStep;
-      renderer.shadowMap.needsUpdate = profile.shadows;
+      renderer.shadowMap.enabled = enableShadows;
+      key.castShadow = enableShadows;
+      shadowFloor.mesh.visible = enableShadows && showShadowInStep;
+      renderer.shadowMap.needsUpdate = enableShadows;
       canvas.dataset.qualityTier = tier;
       const { w, h } = applySize();
       camera.aspect = w / h;
@@ -384,6 +387,8 @@ export function RheostatV3Canvas(props: Props) {
     let draggingOrbit = false;
     let dragController: ThreePointerDragController | null = null;
     let sliderDragOffsetX = 0;
+    let leadSwayAngle = 0;
+    let leadSwayVel = 0;
     let dampingFrames = 0;
     const lastCamPos = camera.position.clone();
     const lastTarget = controls.target.clone();
@@ -612,6 +617,23 @@ export function RheostatV3Canvas(props: Props) {
         if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
       }
 
+      let leadSwayActive = false;
+      if (Math.abs(leadSwayAngle) > 1e-4 || Math.abs(leadSwayVel) > 1e-4) {
+        const dtSway = Math.min(frameDt, 0.04);
+        const omega = 9.5;
+        const zeta = 0.52;
+        const acc = -omega * omega * leadSwayAngle - 2 * zeta * omega * leadSwayVel;
+        leadSwayVel += acc * dtSway;
+        leadSwayAngle += leadSwayVel * dtSway;
+        if (Math.abs(leadSwayAngle) < 1e-4 && Math.abs(leadSwayVel) < 1e-4) {
+          leadSwayAngle = 0;
+          leadSwayVel = 0;
+        } else {
+          leadSwayActive = true;
+        }
+        externalLeads.setSway(leadSwayAngle);
+      }
+
       controls.update();
       renderer.render(scene, camera);
 
@@ -628,7 +650,15 @@ export function RheostatV3Canvas(props: Props) {
         lastActiveFrameTs = 0;
         return false;
       }
-      if (draggingOrbit || dragController?.isDragging() || camAnimating || pathActive || pulseActive || assemblyAnimating) {
+      if (
+        draggingOrbit
+        || dragController?.isDragging()
+        || camAnimating
+        || pathActive
+        || pulseActive
+        || assemblyAnimating
+        || leadSwayActive
+      ) {
         dampingFrames = 0;
         return true;
       }
@@ -701,8 +731,8 @@ export function RheostatV3Canvas(props: Props) {
       const profile = qualityGov.getProfile();
       studioTabletop.mesh.visible = showShadowInStep;
       contactShadow.mesh.visible = profile.contactShadow && showShadowInStep;
-      shadowFloor.mesh.visible = profile.shadows && showShadowInStep;
-      if (profile.shadows) renderer.shadowMap.needsUpdate = true;
+      shadowFloor.mesh.visible = profile.onDemandShadows && showShadowInStep;
+      if (profile.onDemandShadows) renderer.shadowMap.needsUpdate = true;
 
       const { inTerm, outTerm } = getConnTerminals(p.conn);
       const showLeads = p.mode === 'path' || p.mode === 'analysis';
@@ -833,6 +863,10 @@ export function RheostatV3Canvas(props: Props) {
         }
         const rawX = dragHit.x + sliderDragOffsetX;
         const nextP = Math.max(0, Math.min(1, rawX / v3Spec.length + 0.5));
+        const deltaP = nextP - runtime.liveSliderP;
+        if (Math.abs(deltaP) > 1e-5) {
+          leadSwayVel = Math.max(-0.55, Math.min(0.55, leadSwayVel - deltaP * 1.45));
+        }
         runtime.liveSliderP = nextP;
         const contactU = v3ContinuousContactU(nextP);
         runtime.slider.position.x = (contactU - 0.5) * v3Spec.length;
@@ -926,38 +960,64 @@ export function RheostatV3Canvas(props: Props) {
           disposeObject(gltf.scene);
           return;
         }
-        const enhancedMats = new Set<MeshStandardMaterial>();
+        const enhancedMats = new Map<MeshStandardMaterial, MeshStandardMaterial>();
         gltf.scene.traverse((obj) => {
           if (obj.name) runtime.originalPos.set(obj.name, obj.position.clone());
           if (!(obj instanceof Mesh)) return;
           obj.castShadow = true;
           obj.receiveShadow = true;
-          const mat = obj.material;
-          if (!(mat instanceof MeshStandardMaterial) || enhancedMats.has(mat)) return;
-          enhancedMats.add(mat);
-          if (mat.name === 'Ceramic_Glaze_PBR' || mat.name === 'Nameplate_Aluminum') return;
+          const oldMat = obj.material;
+          if (!(oldMat instanceof MeshStandardMaterial)) return;
+          const cached = enhancedMats.get(oldMat);
+          if (cached) {
+            obj.material = cached;
+            return;
+          }
+          if (oldMat.name === 'Ceramic_Glaze_PBR' || oldMat.name === 'Nameplate_Aluminum') {
+            enhancedMats.set(oldMat, oldMat);
+            return;
+          }
 
-          if (mat.aoMap) {
-            mat.aoMapIntensity = 0.88;
+          if (oldMat.aoMap) {
+            oldMat.aoMapIntensity = 0.88;
           }
-          const nm = `${obj.name} ${mat.name}`.toLowerCase();
+          const nm = `${obj.name} ${oldMat.name}`.toLowerCase();
+          const isBrass = nm.includes('brass') || nm.includes('terminal');
+          const isSteelRod = nm.includes('rod') || nm.includes('chrome') || nm.includes('collar') || nm.includes('ring');
+
+          if (isBrass || isSteelRod) {
+            const hasTangent = obj.geometry.hasAttribute('tangent');
+            const physMat = new MeshPhysicalMaterial({
+              name: oldMat.name,
+              color: oldMat.color.clone(),
+              metalness: oldMat.metalness,
+              roughness: oldMat.roughness,
+              ...(oldMat.map ? { map: oldMat.map } : {}),
+              ...(oldMat.aoMap ? { aoMap: oldMat.aoMap, aoMapIntensity: 0.88 } : {}),
+              ...(oldMat.normalMap ? { normalMap: oldMat.normalMap, normalScale: oldMat.normalScale.clone() } : {}),
+              bumpMap: isBrass ? microMaps.turnedMetalBump : microMaps.brushedBump,
+              bumpScale: 0.005,
+              roughnessMap: oldMat.roughnessMap ?? (isBrass ? microMaps.turnedMetalRoughness : microMaps.brushedRoughness),
+              // Guard against NaN speckles on non-tangent quantized GLB meshes (opticsVisualPolish.ts)
+              ...(hasTangent ? { anisotropy: isBrass ? 0.48 : 0.65, anisotropyRotation: isBrass ? 0 : Math.PI * 0.5 } : {}),
+              ...(isBrass ? { clearcoat: 0.14, clearcoatRoughness: 0.22 } : {}),
+            });
+            enhancedMats.set(oldMat, physMat);
+            obj.material = physMat;
+            oldMat.dispose();
+            return;
+          }
+
           if (nm.includes('bracket') || nm.includes('cast')) {
-            mat.bumpMap = microMaps.castIronBump;
-            mat.bumpScale = 0.012;
-          } else if (nm.includes('brass') || nm.includes('terminal')) {
-            mat.bumpMap = microMaps.turnedMetalBump;
-            mat.bumpScale = 0.005;
-            if (!mat.roughnessMap) mat.roughnessMap = microMaps.turnedMetalRoughness;
-          } else if (nm.includes('rod') || nm.includes('chrome') || nm.includes('collar') || nm.includes('ring')) {
-            mat.bumpMap = microMaps.brushedBump;
-            mat.bumpScale = 0.005;
-            if (!mat.roughnessMap) mat.roughnessMap = microMaps.brushedRoughness;
+            oldMat.bumpMap = microMaps.castIronBump;
+            oldMat.bumpScale = 0.012;
           } else if (nm.includes('wire') || nm.includes('resistance')) {
-            mat.bumpMap = microMaps.brushedBump;
-            mat.bumpScale = 0.004;
-            mat.roughness = Math.min(mat.roughness, 0.30);
+            oldMat.bumpMap = microMaps.brushedBump;
+            oldMat.bumpScale = 0.004;
+            oldMat.roughness = Math.min(oldMat.roughness, 0.30);
           }
-          mat.needsUpdate = true;
+          oldMat.needsUpdate = true;
+          enhancedMats.set(oldMat, oldMat);
         });
         tunePhysicalLabMaterials(gltf.scene);
         runtime.model = gltf.scene;

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Group, Mesh, Scene, type MeshBasicMaterial, type Texture } from 'three';
+import { Group, Mesh, Scene, Vector2, type MeshBasicMaterial, type Texture } from 'three';
 import {
   BENCH_SAFE_MAX_X_CM,
   BENCH_SAFE_MIN_X_CM,
@@ -54,7 +54,7 @@ const CAMERA_PRESETS: Record<
   ConvexLensCameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  studio: { pos: [-9.5, 11.2, 102], target: [0, -2.5, 0] },
+  studio: { pos: [-13.5, 12.2, 106], target: [0, -2.5, 0] },
   'side-2d': { pos: [0, -3.2, 102], target: [0, -3.2, 0] },
   'screen-rear': { pos: [52, 6, 18], target: [20, 0, 0] },
 };
@@ -102,12 +102,16 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     const aperturePass = createModeAAperturePass(initTier);
     const splitUpperBackdropHandle = createStudioBackdropTexture({ cornerImprint: false });
     const overlayScene = new Scene();
+    const splitViewportSize = new Vector2();
+    let lastSourceKey = p0.collimatedParallel ? 'collimated' : p0.sourceKind;
 
     let isDisposed = false;
     let screenDirty = true;
+    let probeOverlayDirty = false;
     let upperScreenDirty = true;
     let skipScreenDirtyInRayAnim = false;
     let lastCandleUpdateMs = 0;
+    let lastIdleCandleSubmitMs = 0;
     let prevCandleWorldX: number | null = null;
     let flameTiltPos = 0;
     let flameTiltVel = 0;
@@ -171,7 +175,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
         panBounds: { xMin: -45, xMax: 45, yMin: -18, yMax: 18 },
       },
       getAspect: (w, h) => (propsRef.current.splitConjugate ? w / Math.max(1, h * 0.5) : w / h),
-      shouldEnableShadows: (tier) => tier === 'high' && !propsRef.current.isSplitPane,
+      shouldEnableShadows: (tier) => tier !== 'safe' && !propsRef.current.isSplitPane,
       onTierChange: (tier) => {
         rig?.setQualityTier(tier);
         aperturePass.syncTier(tier, propsRef.current);
@@ -186,7 +190,8 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
         dragCtrl?.reset(true);
       },
       onContextRestored: (h) => {
-        aperturePass.handleContextRestored(h.getTier());
+        const restoredScreenTex = aperturePass.handleContextRestored(h.getTier());
+        rig?.setScreenTexture(restoredScreenTex);
         splitUpperBackdropHandle.texture.needsUpdate = true;
         screenDirty = true;
         upperScreenDirty = true;
@@ -208,6 +213,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
         if (railMotion.isAnimating()) {
           const curRail = railMotion.step(dtSec);
           syncSceneWithParams({ ...p, ...curRail }, false);
+          h.markShadowsDirty();
           if (railMotion.isAnimating()) keepAnimating = true;
         }
 
@@ -276,6 +282,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
         }
 
         let candleSwayOnlyRedraw = false;
+        const activeNonCandleMotion = keepAnimating;
         const liveRailNow = railMotion.getCurrent();
         const xSignLive = p.mirrorOpticalX ? -1 : 1;
         rig.setCarriageKnobSpin({
@@ -294,10 +301,16 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
           // Inertial underdamped air-drag flame lean coupled to live candle carriage velocity
           const liveCandleWorldX = liveRailNow.lensXCm - xSignLive * liveRailNow.objectDistanceCm;
           if (isStaticCandle || prevCandleWorldX === null) {
+            const hadTilt = Math.abs(flameTiltPos) > 0.002;
             prevCandleWorldX = liveCandleWorldX;
             flameTiltPos = 0;
             flameTiltVel = 0;
             rig.setCandleDragTilt(0);
+            aperturePass.setCandleTilt(0);
+            if (hadTilt && !p.screenRemoved) {
+              screenDirty = true;
+              if (p.splitConjugate) upperScreenDirty = true;
+            }
           } else {
             const safeDt = Math.max(1 / 240, Math.min(0.05, dtSec));
             const velX = Math.max(-75, Math.min(75, (liveCandleWorldX - prevCandleWorldX) / safeDt));
@@ -306,15 +319,23 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
             const omega = 13.5;
             const zeta = 0.44;
             const acc = omega * omega * (targetTilt - flameTiltPos) - 2 * zeta * omega * flameTiltVel;
+            const prevTiltPos = flameTiltPos;
             flameTiltVel += acc * safeDt;
             flameTiltPos += flameTiltVel * safeDt;
+            let settledToZero = false;
             if (Math.abs(flameTiltPos) < 0.002 && Math.abs(flameTiltVel) < 0.01 && Math.abs(targetTilt) < 0.002) {
+              settledToZero = Math.abs(prevTiltPos) >= 0.002;
               flameTiltPos = 0;
               flameTiltVel = 0;
             } else {
               keepAnimating = true;
             }
             rig.setCandleDragTilt(flameTiltPos * xSignLive);
+            aperturePass.setCandleTilt(flameTiltPos * xSignLive);
+            if (!p.screenRemoved && (Math.abs(flameTiltPos) > 0.012 || settledToZero)) {
+              screenDirty = true;
+              if (p.splitConjugate) upperScreenDirty = true;
+            }
           }
 
           if (!p.screenRemoved) {
@@ -322,16 +343,41 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
             if (!isStaticCandle && now - lastCandleUpdateMs >= swayIntervalMs) {
               lastCandleUpdateMs = now;
               aperturePass.setCandleSwayZ(latestCandleSwayZ);
+              aperturePass.setCandleTilt(flameTiltPos * xSignLive);
               if (!screenDirty) candleSwayOnlyRedraw = true;
               screenDirty = true;
               if (p.splitConjugate) upperScreenDirty = true;
             }
           }
+          // Throttle idle candle-sway-only frames (no drag/rail/probe/rayAnim/tilt) to 30fps (high) or 24fps (balanced)
+          // so integrated GPUs do not run full 3-pass + 24–36 tap aperture shader at 60fps when the bench is stationary.
+          const isIdleCandleOnly =
+            !isStaticCandle &&
+            !activeNonCandleMotion &&
+            flameTiltPos === 0 &&
+            flameTiltVel === 0 &&
+            !screenDirty &&
+            !upperScreenDirty &&
+            !probeOverlayDirty &&
+            !h.isViewDirty() &&
+            !h.cameraMotion.isActive();
+          if (isIdleCandleOnly) {
+            const minIdleIntervalMs = p.splitConjugate ? 66 : h.getTier() === 'balanced' ? 42 : 33;
+            if (now - lastIdleCandleSubmitMs < minIdleIntervalMs) {
+              return true;
+            }
+          }
+          probeOverlayDirty = false;
         } else {
+          if (Math.abs(flameTiltPos) > 0.002 || prevCandleWorldX !== null) {
+            rig.setCandleDragTilt(0);
+            aperturePass.setCandleTilt(0);
+          }
           prevCandleWorldX = null;
           flameTiltPos = 0;
           flameTiltVel = 0;
         }
+        lastIdleCandleSubmitMs = now;
 
         const renderSingleViewport = (
           viewParams: ConvexLensCanvasProps,
@@ -406,6 +452,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
             sourceRadiusCm: viewParams.sourceDiameterCm * 0.5,
             candleBottomYCm: liveCandleBaseY + Math.max(0.8, liveWaxHeight),
             candleSwayZ: viewParams.sourceKind === 'candle' ? latestCandleSwayZ : 0,
+            candleTiltX: viewParams.sourceKind === 'candle' ? flameTiltPos * xSign : 0,
             collimatedParallel: Boolean(viewParams.collimatedParallel),
             occluderMode: viewParams.occluderMode,
             occluderXCm: effectiveOpticalOccX,
@@ -542,28 +589,30 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
 
         const liveRail = railMotion.getCurrent();
         if (p.splitConjugate) {
-          const w = container.clientWidth;
-          const height = container.clientHeight;
+          h.renderer.getSize(splitViewportSize);
+          const w = splitViewportSize.x;
+          const height = splitViewportSize.y;
           const halfH = Math.floor(height * 0.5);
           const upperParams = buildUpperSplitParams(p);
+          const lowerParams: ConvexLensCanvasProps = { ...p, ...liveRail };
           const upperRt = aperturePass.ensureUpperScreenRt(h.getTier());
-
-          if (!p.screenRemoved && screenDirty) {
-            aperturePass.renderToTarget(h.renderer, aperturePass.screenRt, candleSwayOnlyRedraw);
-            screenDirty = false;
-          }
 
           const upperTarget = ensureUpperRaysTarget();
           const prevLowerRaysVis = rig.raysGroup.visible;
           const prevLowerConeVis = rig.coneGroup.visible;
           const prevLowerBlindVis = rig.blindZoneGroup.visible;
           const prevSkip = skipScreenDirtyInRayAnim;
+          let lowerPaneSynced = false;
           skipScreenDirtyInRayAnim = true;
           try {
+            // 1. Upper pane: explicitly sync upper uniforms before rendering upperScreenRt & viewport
             rig.raysGroup.visible = false;
             rig.coneGroup.visible = false;
             rig.blindZoneGroup.visible = false;
             syncSceneWithParams(upperParams, false, upperTarget);
+            const upperSign: 1 | -1 = upperParams.mirrorOpticalX ? -1 : 1;
+            rig.setCandleDragTilt(flameTiltPos * upperSign);
+            aperturePass.setCandleTilt(flameTiltPos * upperSign);
             if (!p.screenRemoved && upperScreenDirty) {
               aperturePass.renderToTarget(h.renderer, upperRt, candleSwayOnlyRedraw);
               upperScreenDirty = false;
@@ -588,6 +637,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
               splitUpperBackdropHandle.texture,
             );
 
+            // 2. Lower pane: explicitly sync lower uniforms BEFORE rendering screenRt & viewport
             upperTarget.raysGroup.visible = false;
             upperTarget.coneGroup.visible = false;
             upperTarget.blindZoneGroup.visible = false;
@@ -595,8 +645,15 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
             rig.coneGroup.visible = prevLowerConeVis;
             rig.blindZoneGroup.visible = prevLowerBlindVis;
 
+            syncSceneWithParams(lowerParams, false);
+            lowerPaneSynced = true;
+            rig.setCandleDragTilt(flameTiltPos * xSignLive);
+            aperturePass.setCandleTilt(flameTiltPos * xSignLive);
+            if (!p.screenRemoved && screenDirty) {
+              aperturePass.renderToTarget(h.renderer, aperturePass.screenRt, candleSwayOnlyRedraw);
+              screenDirty = false;
+            }
             h.underlayScene.background = h.backdropTexture;
-            syncSceneWithParams({ ...p, ...liveRail }, false);
             rig.setScreenTexture(aperturePass.screenRt.texture);
             h.renderer.setViewport(0, 0, w, halfH);
             h.renderer.setScissor(0, 0, w, halfH);
@@ -613,6 +670,9 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
               liveRail.waxHeightCm ?? p.waxHeightCm,
             );
           } finally {
+            if (!lowerPaneSynced) {
+              syncSceneWithParams(lowerParams, false);
+            }
             skipScreenDirtyInRayAnim = prevSkip;
             upperTarget.raysGroup.visible = false;
             upperTarget.coneGroup.visible = false;
@@ -623,6 +683,8 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
             h.underlayScene.background = h.backdropTexture;
             h.renderer.setScissorTest(false);
             h.renderer.setViewport(0, 0, w, height);
+            rig.setCandleDragTilt(flameTiltPos * xSignLive);
+            aperturePass.setCandleTilt(flameTiltPos * xSignLive);
             rig.setScreenTexture(aperturePass.screenRt.texture);
           }
         } else {
@@ -654,7 +716,8 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
       return;
     }
 
-    rig = buildOpticalBenchRig(aperturePass.screenRt.texture, 4096, () => {
+    const screenTexture = aperturePass.configurePrecision(host.renderer, host.getTier());
+    rig = buildOpticalBenchRig(screenTexture, 4096, () => {
       rig?.setQualityTier(host.getTier());
       host.markShadowsDirty();
       host.requestFrame();
@@ -691,7 +754,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
         refineScreenTimer = setTimeout(() => {
           refineScreenTimer = null;
           cb();
-        }, 160);
+        }, 95);
       },
       onCancelRefine: () => {
         if (refineScreenTimer !== null) {
@@ -737,7 +800,10 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
           r.occluderAssembly.group.position.x = upper.lensXCm + upperSign * upper.occluderXCm;
           r.occluderAssembly.group.scale.x = upperSign;
           r.occluderAssembly.oneShapeGroup.scale.z = upperSign;
-          r.root.updateMatrixWorld(true);
+          r.lensAssembly.group.updateMatrixWorld(true);
+          r.sourceAssembly.group.updateMatrixWorld(true);
+          r.screenAssembly.group.updateMatrixWorld(true);
+          r.occluderAssembly.group.updateMatrixWorld(true);
           return fn();
         } finally {
           r.lensAssembly.group.position.x = prevLensX;
@@ -750,7 +816,10 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
           r.occluderAssembly.group.position.x = prevOccX;
           r.occluderAssembly.group.scale.x = prevOccScaleX;
           r.occluderAssembly.oneShapeGroup.scale.z = prevOccOneScaleZ;
-          r.root.updateMatrixWorld(true);
+          r.lensAssembly.group.updateMatrixWorld(true);
+          r.sourceAssembly.group.updateMatrixWorld(true);
+          r.screenAssembly.group.updateMatrixWorld(true);
+          r.occluderAssembly.group.updateMatrixWorld(true);
         }
       },
       onRequestFrame: () => host.requestFrame(),
@@ -763,10 +832,18 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
 
     const syncSceneFromProps = (probeOnly = false) => {
       const p = propsRef.current;
-      const immediate = (dragCtrl?.isDragging() ?? false) || Boolean(p.isSplitPane) || prefersReducedMotion();
+      const currentSourceKey = p.collimatedParallel ? 'collimated' : p.sourceKind;
+      const sourcePresetChanged = currentSourceKey !== lastSourceKey;
+      lastSourceKey = currentSourceKey;
+      const immediate =
+        sourcePresetChanged ||
+        (dragCtrl?.isDragging() ?? false) ||
+        Boolean(p.isSplitPane) ||
+        prefersReducedMotion();
       railMotion.setTargets(readRailTargets(p), immediate);
       const effectiveProbeFrac = probeScanState.active ? probeScanState.frac : p.candleProbeFrac;
       if (probeOnly) {
+        probeOverlayDirty = true;
         const prevSkip = skipScreenDirtyInRayAnim;
         skipScreenDirtyInRayAnim = true;
         try {
@@ -793,6 +870,13 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     };
 
     applyCameraPresetRef.current = (preset) => {
+      const pCur = propsRef.current;
+      if (Boolean(pCur.splitConjugate) || Boolean(pCur.isSplitPane)) {
+        if (preset === 'side-2d') {
+          host.flyTo([0, 3.0, 88], [0, -5.5, 0], 34, prefersReducedMotion());
+        }
+        return;
+      }
       const cfg = CAMERA_PRESETS[preset];
       host.flyTo(cfg.pos, cfg.target, 35, prefersReducedMotion());
     };
@@ -802,10 +886,11 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     syncSceneRef.current = syncSceneFromProps;
     splitModeToggleRef.current = (isSplit) => {
       host.updateSize();
+      const instant = prefersReducedMotion();
       if (isSplit) {
-        host.flyTo([0, 3.0, 88], [0, -5.5, 0], 34, true);
+        host.flyTo([0, 3.0, 88], [0, -5.5, 0], 34, instant);
       } else {
-        host.flyTo(CAMERA_PRESETS['side-2d'].pos, CAMERA_PRESETS['side-2d'].target, 35, true);
+        host.flyTo(CAMERA_PRESETS['side-2d'].pos, CAMERA_PRESETS['side-2d'].target, 35, instant);
       }
       screenDirty = true;
       upperScreenDirty = true;
@@ -892,6 +977,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
     props.showLightCone,
     props.showSpatialImage,
     props.showSpatialSilhouette,
+    props.oneShapeRayTarget,
     props.showBlindZone,
     props.showUmbraZone,
     props.showAxisAndFocal,

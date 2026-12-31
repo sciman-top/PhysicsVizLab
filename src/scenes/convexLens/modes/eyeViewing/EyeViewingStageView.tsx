@@ -3,9 +3,10 @@ import type { useModeCState } from '../../useModeCState';
 
 export interface EyeViewingStageViewProps {
   readonly modeC: ReturnType<typeof useModeCState>;
+  readonly overlayRightOffsetPx: number;
 }
 
-export function EyeViewingStageView({ modeC }: EyeViewingStageViewProps) {
+export function EyeViewingStageView({ modeC, overlayRightOffsetPx }: EyeViewingStageViewProps) {
   return (
     <EyeViewingPerceptionCard
       result={modeC.eyeViewingResult}
@@ -16,6 +17,7 @@ export function EyeViewingStageView({ modeC }: EyeViewingStageViewProps) {
       glassesEnabled={modeC.eyeViewGlassesEnabled}
       glassesFocalCm={modeC.eyeViewGlassesFocalCm}
       glassesXCm={modeC.eyeViewGlassesX}
+      rightOffsetPx={overlayRightOffsetPx}
     />
   );
 }

@@ -100,7 +100,7 @@ function computeSceneBuildKey(sceneMeta, useSystemFonts, allSceneEntryFiles) {
   };
   for (const r of roots) walk(r);
   const hash = createHash('sha256');
-  hash.update(`scene=${sceneMeta.slug}|sysFonts=${useSystemFonts ? '1' : '0'}|gzGlb=1\n`);
+  hash.update(`scene=${sceneMeta.slug}|sysFonts=${useSystemFonts ? '1' : '0'}|gzGlb=1|gzJs=1\n`);
   for (const f of [...new Set(files)].sort()) {
     hash.update(f);
     hash.update('\0');
@@ -138,7 +138,55 @@ const escapeHtmlAttr = (value) => value
   .replaceAll('>', '&gt;');
 
 const VERSIONS_DIR = join('_external', 'versions');
+const SINGLE_FILE_TARGET_BYTES = 1.5 * 1024 * 1024;
 const SINGLE_FILE_WARN_BYTES = 8 * 1024 * 1024;
+/**
+ * Threshold above which an inlined ES module script is stored as a gzip-base64
+ * `<script type="application/octet-stream">` payload and decoded on demand via
+ * browser-native `DecompressionStream('gzip')` (zero WASM, `file://`-safe).
+ * Keeps heavy 3D multi-mode lessons well under the 1.5 MB target while leaving
+ * lightweight lessons as direct inline modules.
+ */
+const GZIP_MODULE_THRESHOLD_BYTES = 950 * 1024;
+
+function buildGzipModuleBootstrap({ id, scriptBanner }) {
+  return `<script type="module">
+${scriptBanner}
+let errShown = false;
+const showBootErr = (msg) => {
+  if (errShown) return;
+  errShown = true;
+  const root = document.getElementById('root');
+  if (root) {
+    root.innerHTML = '<div style="padding:24px;color:#f8fafc;font-family:sans-serif;line-height:1.6">' + msg + '</div>';
+  }
+};
+(async () => {
+  const el = document.getElementById(${JSON.stringify(id)});
+  if (!el) throw new Error('[OFFLINE] Missing compressed module payload: ${id}');
+  if (typeof DecompressionStream !== 'function') {
+    showBootErr('当前浏览器内核不支持 DecompressionStream，请升级至 Chrome 80+ / Edge 80+。');
+    throw new Error('[OFFLINE] DecompressionStream unavailable');
+  }
+  const b64 = (el.textContent || '').replace(/\\s+/g, '');
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  const decompressed = await new Response(
+    new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
+  ).arrayBuffer();
+  const url = URL.createObjectURL(new Blob([decompressed], { type: 'text/javascript' }));
+  try {
+    await import(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+})().catch((err) => {
+  console.error('[OFFLINE] Module bootstrap failed:', err);
+  showBootErr('离线课件脚本解压或初始化失败，请使用 Chrome / Edge 浏览器重新打开此文件。');
+});
+</script>`;
+}
 
 function formatArchiveStamp(date = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -295,6 +343,7 @@ async function buildLesson({
   ].join('\n');
 
   const extractedGlbPayloads = [];
+  const extractedJsPayloads = [];
   html = html.replace(
     /<script type="module"[^>]*src="\.\/assets\/([^"]+\.js)"[^>]*><\/script>/g,
     (_match, file) => {
@@ -303,6 +352,18 @@ async function buildLesson({
         const extracted = extractGzipGlbPayloads(jsContent);
         jsContent = extracted.js;
         extractedGlbPayloads.push(...extracted.payloads);
+      }
+      const rawJsBytes = Buffer.byteLength(jsContent, 'utf-8');
+      if (rawJsBytes > GZIP_MODULE_THRESHOLD_BYTES) {
+        const gz = gzipSync(Buffer.from(jsContent, 'utf-8'), { level: 9 });
+        const id = `pvl-gz-module-${extractedJsPayloads.length}`;
+        extractedJsPayloads.push({
+          id,
+          rawBytes: rawJsBytes,
+          gzBytes: gz.byteLength,
+          gzB64: gz.toString('base64'),
+        });
+        return buildGzipModuleBootstrap({ id, scriptBanner });
       }
       const safeJs = jsContent.replace(/(\\*)(<\/script)/gi, (_m, slashes, tag) =>
         slashes.length % 2 === 0 ? `${slashes}<\\${tag.slice(1)}` : `${slashes}${tag}`,
@@ -361,11 +422,16 @@ ${jsonLd}
     '=== THIRD-PARTY NOTICES ===',
     readFileSync('THIRD_PARTY_NOTICES.md', 'utf-8').trim(),
   ].join('\n').replace(/<\/script/gi, '<\\/script');
-  const gzAssetTags = extractedGlbPayloads
-    .map(
-      (p) => `<script type="application/octet-stream" id="${p.id}" data-encoding="gzip-base64" data-raw-bytes="${p.rawBytes}">\n${p.gzB64}\n</script>`,
-    )
-    .join('\n');
+  const gzAssetTags = [
+    ...extractedGlbPayloads.map(
+      (p) =>
+        `<script type="application/octet-stream" id="${p.id}" data-asset-ref="pvl-gz-asset:${p.id}" data-encoding="gzip-base64" data-raw-bytes="${p.rawBytes}">\n${p.gzB64}\n</script>`,
+    ),
+    ...extractedJsPayloads.map(
+      (p) =>
+        `<script type="application/octet-stream" id="${p.id}" data-encoding="gzip-base64" data-raw-bytes="${p.rawBytes}">\n${p.gzB64}\n</script>`,
+    ),
+  ].join('\n');
   const bodyCloseIdx = html.toLowerCase().lastIndexOf('</body>');
   if (bodyCloseIdx === -1) {
     console.error('[OFFLINE] self-check failed: missing closing </body> tag.');
@@ -448,9 +514,18 @@ ${jsonLd}
   const bytes = Buffer.byteLength(html, 'utf-8');
   const sha256 = createHash('sha256').update(html, 'utf-8').digest('hex');
   console.log(`[OFFLINE] ${ARTIFACT}`);
-  const gzSummary = extractedGlbPayloads.length > 0
-    ? ` · gz-glb=${extractedGlbPayloads.map((p) => `${(p.rawBytes / 1024).toFixed(0)}→${(p.gzBytes / 1024).toFixed(0)} KiB`).join(',')}`
-    : '';
+  const gzSummaryParts = [];
+  if (extractedGlbPayloads.length > 0) {
+    gzSummaryParts.push(
+      `gz-glb=${extractedGlbPayloads.map((p) => `${(p.rawBytes / 1024).toFixed(0)}→${(p.gzBytes / 1024).toFixed(0)} KiB`).join(',')}`,
+    );
+  }
+  if (extractedJsPayloads.length > 0) {
+    gzSummaryParts.push(
+      `gz-js=${extractedJsPayloads.map((p) => `${(p.rawBytes / 1024).toFixed(0)}→${(p.gzBytes / 1024).toFixed(0)} KiB`).join(',')}`,
+    );
+  }
+  const gzSummary = gzSummaryParts.length > 0 ? ` · ${gzSummaryParts.join(' · ')}` : '';
   console.log(
     `[OFFLINE] scene=${onlyScene} · ${(bytes / 1024 / 1024).toFixed(2)} MB (${Math.round(bytes / 1024)} KiB)${gzSummary} · `
     + `sha256 ${sha256.slice(0, 16)}… · built in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`,
@@ -458,6 +533,11 @@ ${jsonLd}
   if (bytes > SINGLE_FILE_WARN_BYTES) {
     console.warn(
       `[OFFLINE] WARNING: ${ARTIFACT} exceeds ${(SINGLE_FILE_WARN_BYTES / 1024 / 1024).toFixed(0)} MB `
+      + `(${(bytes / 1024 / 1024).toFixed(2)} MB).`,
+    );
+  } else if (bytes > SINGLE_FILE_TARGET_BYTES) {
+    console.warn(
+      `[OFFLINE] NOTE: ${ARTIFACT} exceeds ${(SINGLE_FILE_TARGET_BYTES / 1024 / 1024).toFixed(1)} MB target `
       + `(${(bytes / 1024 / 1024).toFixed(2)} MB).`,
     );
   }

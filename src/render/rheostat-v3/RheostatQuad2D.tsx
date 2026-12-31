@@ -10,6 +10,7 @@ import {
   drawRealisticSwitch,
 } from '../circuit2d/components';
 import { drawCornerAttributionImprint } from '../primitives2d';
+import { createSafeFrameLoop, type SafeFrameLoop } from '../frameScheduler';
 import { bindPageVisibilityPause, computeCappedPixelRatio } from '../qualityGovernor';
 import { clientToLogicalPoint, getEffectiveCanvasScale } from '../../runtime/viewportScale';
 import {
@@ -595,7 +596,7 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
     hitRectsRef.current = rects;
   }, [computeTargets]);
 
-  const rafIdRef = useRef(0);
+  const frameLoopRef = useRef<SafeFrameLoop | null>(null);
   const lastTsRef = useRef(0);
   const hiddenRef = useRef(typeof document !== 'undefined' && document.hidden);
   const drawAllRef = useRef(drawAll);
@@ -604,22 +605,24 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
   }, [drawAll]);
 
   const ensureThermalLoop = useCallback(() => {
-    if (hiddenRef.current || rafIdRef.current !== 0) return;
+    if (hiddenRef.current) return;
     const cur = displayedBrightnessRef.current;
     const curTargets = targetBrightnessRef.current;
     if (!cur || !cur.some((val, idx) => Math.abs(val - curTargets[idx]!) >= 0.0012)) return;
+    frameLoopRef.current?.requestFrame();
+  }, []);
 
-    const stepThermal = (now: number) => {
-      rafIdRef.current = 0;
+  useEffect(() => {
+    const loop = createSafeFrameLoop((now) => {
       if (hiddenRef.current) {
         lastTsRef.current = 0;
-        return;
+        return false;
       }
       const dt = lastTsRef.current > 0 ? Math.min(0.05, Math.max(0, (now - lastTsRef.current) / 1000)) : 1 / 60;
       lastTsRef.current = now;
       const displayed = displayedBrightnessRef.current;
       const targets = targetBrightnessRef.current;
-      if (!displayed) return;
+      if (!displayed) return false;
       let stillMoving = false;
       for (let i = 0; i < 4; i += 1) {
         const nextVal = stepThermalRelaxation(
@@ -637,24 +640,14 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
         }
       }
       drawAllRef.current();
-      if (stillMoving) {
-        rafIdRef.current = window.requestAnimationFrame(stepThermal);
-      } else {
-        lastTsRef.current = 0;
-      }
-    };
+      if (!stillMoving) lastTsRef.current = 0;
+      return stillMoving;
+    });
+    frameLoopRef.current = loop;
 
-    rafIdRef.current = window.requestAnimationFrame(stepThermal);
-  }, []);
-
-  useEffect(() => {
     const unbindVisibility = bindPageVisibilityPause(
       () => {
         hiddenRef.current = true;
-        if (rafIdRef.current) {
-          window.cancelAnimationFrame(rafIdRef.current);
-          rafIdRef.current = 0;
-        }
         lastTsRef.current = 0;
       },
       () => {
@@ -664,10 +657,8 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
     );
     return () => {
       unbindVisibility();
-      if (rafIdRef.current) {
-        window.cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = 0;
-      }
+      loop.dispose();
+      frameLoopRef.current = null;
     };
   }, [ensureThermalLoop]);
 

@@ -60,12 +60,15 @@ export const SPHERE_RADIUS_CM = 3.0;
 export const SPHERE_CLEARANCE_CM = 0.5;
 export const SPHERE_MIN_U_CM = SPHERE_RADIUS_CM + SPHERE_CLEARANCE_CM;
 
+/** Mode C 3D main convex lens radius (cm), shared by presets, humanEyeEngine, eyeViewingLensRig & EyeViewingPanels. */
+export const EYE_VIEWING_MAIN_LENS_RADIUS_CM = 4.4;
+
 /** Mode C eye-viewing geometric clearance constants (shared by state, 3D drag & presets). */
 export const EYE_VIEWING_MIN_GLASSES_TO_EYE_CM = 1.4;
 
 export function computeEyeViewingMinGlassesGapCm(
   lensFocalLengthCm: number,
-  mainLensRadiusCm = 4.4,
+  mainLensRadiusCm = EYE_VIEWING_MAIN_LENS_RADIUS_CM,
 ): number {
   const safeF = Math.max(3, Number.isFinite(lensFocalLengthCm) ? lensFocalLengthCm : 10);
   const mainHalfThick = Math.min(2.1, 0.14 + (mainLensRadiusCm * mainLensRadiusCm) / Math.max(4.5, 2 * safeF));
@@ -75,7 +78,7 @@ export function computeEyeViewingMinGlassesGapCm(
 export function computeEyeViewingMinEyeXCm(
   lensFocalLengthCm: number,
   glassesEnabled: boolean,
-  mainLensRadiusCm = 4.4,
+  mainLensRadiusCm = EYE_VIEWING_MAIN_LENS_RADIUS_CM,
 ): number {
   if (!glassesEnabled) return 3;
   const minGap = computeEyeViewingMinGlassesGapCm(lensFocalLengthCm, mainLensRadiusCm);
@@ -98,9 +101,9 @@ export interface LedChipCoord {
  * 23 coplanar SMD LED chips arranged in a crisp asymmetric "F" pattern.
  * Viewed from the +Z/+X front-right classroom camera looking at the emitting +X face:
  *   - Left side of the board is +Z, right side is -Z.
- *   - Vertical stem sits at z = +0.90 cm, top & middle bars extend toward -Z (to -1.05 cm),
+ *   - Vertical stem sits at z = +0.90 cm, top & middle bars extend toward -Z (to -1.08 cm),
  *     so the letter reads as a properly oriented "F" (not mirrored).
- *   - Height spans [0.2, 3.4] cm (safely inside the 5.0 cm lens radius so the parallel ray hits glass).
+ *   - Height spans [0.20, 3.35] cm (safely inside the 5.0 cm lens radius so the parallel ray hits glass).
  */
 export const F_LED_CHIP_RADIUS_CM = 0.14;
 /** Half side length of each square SMD F-LED chip (cm), matching GPU shader & 3D mesh. */
@@ -374,7 +377,7 @@ export function parseConvexLensUrlParams(params: URLSearchParams): ConvexLensUrl
   const hasValidF = rawF !== null && rawF > 0;
   const focalLengthCm = hasValidF ? snapBenchFocalLengthCm(rawF) : DEFAULT_FOCAL_LENGTH_CM;
 
-  const rawSource = params.get('source');
+  const rawSource = params.get('source')?.trim() ?? null;
   const sourceKind: SourceKind =
     rawSource === 'candle' ||
     rawSource === 'point-bulb' ||
@@ -423,7 +426,7 @@ export function parseConvexLensUrlParams(params: URLSearchParams): ConvexLensUrl
     }
   }
 
-  const rawScreenMat = params.get('screen');
+  const rawScreenMat = params.get('screen')?.trim() ?? null;
   const screenMaterial: ScreenMaterialKind =
     rawScreenMat === 'frosted-glass' || rawScreenMat === 'white-matte' || rawScreenMat === 'black-matte'
       ? rawScreenMat

@@ -281,10 +281,94 @@ describe('solveThinLensViewCamera — exact optical equivalence & Wang Yaoqiang 
     expect(solAfter.active).toBe(true);
     expect(solBefore.active).toBe(true);
     expect(solAfter.viewingZone).not.toBe('at-real-image-blind');
-    expect(solBefore.viewingZone).not.toBe('at-real-image-blind');
+    expect(solBefore.viewingZone).toBe('virtual-object-in-front-of-retina');
+    expect(solBefore.perceivedOrientation).toBe('upright');
     expect(solAfter.defocusBlurUv).toBeLessThan(0.01);
     expect(solBefore.defocusBlurUv).toBeLessThan(0.01);
     expect(Math.abs(solAfter.defocusBlurUv - solBefore.defocusBlurUv)).toBeLessThan(0.002);
+
+    // Smoothly transitions across the blind-band boundary (|D - vReal| = 0.65) without a cliff jump
+    const solInsideEdge = solveThinLensViewCamera({
+      cameraPos: [19.36, 0, 40],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 20,
+    });
+    const solOutsideEdge = solveThinLensViewCamera({
+      cameraPos: [19.34, 0, 40],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 20,
+    });
+    expect(Math.abs(solInsideEdge.defocusBlurUv - solOutsideEdge.defocusBlurUv)).toBeLessThan(0.02);
+  });
+
+  it('classifies oblique observer in front of real image (D < vReal) as virtual-object upright, not inverted', () => {
+    // f=10, u=20 -> vReal=20; observer at D=12 < vReal, off-axis z=10
+    const sol = solveThinLensViewCamera({
+      cameraPos: [12, 0, 10],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 20,
+    });
+    expect(sol.active).toBe(true);
+    expect(sol.viewingZone).toBe('virtual-object-in-front-of-retina');
+    expect(sol.perceivedOrientation).toBe('upright');
+    expect(sol.defocusBlurUv).toBeGreaterThan(0.01);
+  });
+
+  it('rejects non-positive focalLengthCm / lensRadiusCm and invalid ray-trace inputs', () => {
+    expect(
+      solveThinLensViewCamera({
+        cameraPos: [25, 0, 0],
+        lensXCm: 0,
+        lensOffsetYCm: 0,
+        focalLengthCm: 0,
+        lensRadiusCm: R,
+      }).active,
+    ).toBe(false);
+    expect(
+      solveThinLensViewCamera({
+        cameraPos: [25, 0, 0],
+        lensXCm: 0,
+        lensOffsetYCm: 0,
+        focalLengthCm: -10,
+        lensRadiusCm: R,
+      }).active,
+    ).toBe(false);
+    expect(
+      solveThinLensViewCamera({
+        cameraPos: [25, 0, 0],
+        lensXCm: 0,
+        lensOffsetYCm: 0,
+        focalLengthCm: 10,
+        lensRadiusCm: 0,
+      }).active,
+    ).toBe(false);
+    expect(
+      tracePointThroughThinLensToCamera({
+        pointWorld: [Number.NaN, 0, 0],
+        cameraPos: [25, 0, 0],
+        lensXCm: 0,
+        lensOffsetYCm: 0,
+        focalLengthCm: 10,
+      }),
+    ).toBeNull();
+    expect(
+      tracePointThroughThinLensToCamera({
+        pointWorld: [-20, 1, 0],
+        cameraPos: [25, 0, 0],
+        lensXCm: 0,
+        lensOffsetYCm: 0,
+        focalLengthCm: 0,
+      }),
+    ).toBeNull();
   });
 
   it('guards against non-finite inputs without propagating NaN', () => {
@@ -297,5 +381,120 @@ describe('solveThinLensViewCamera — exact optical equivalence & Wang Yaoqiang 
     });
     expect(sol.active).toBe(false);
     expect(Number.isFinite(sol.defocusBlurUv)).toBe(true);
+  });
+
+  it('transitions defocus monotonically across oblique blind-band boundary without spiking to 0.075', () => {
+    // f=10, u=20 -> vReal=20; off-axis z=40, move outward from 20 across 19.65..19.34
+    const samples = [20.0, 19.6, 19.45, 19.36, 19.34].map((x) =>
+      solveThinLensViewCamera({
+        cameraPos: [x, 0, 40],
+        lensXCm: 0,
+        lensOffsetYCm: 0,
+        focalLengthCm: 10,
+        lensRadiusCm: R,
+        objectDistanceCm: 20,
+      }).defocusBlurUv,
+    );
+    // Must stay smooth and never spike above the outside-edge blur value
+    const outsideEdgeBlur = samples[samples.length - 1]!;
+    for (let i = 0; i < samples.length - 1; i += 1) {
+      expect(samples[i]!).toBeLessThanOrEqual(outsideEdgeBlur + 1e-4);
+    }
+    expect(Math.abs(samples[3]! - samples[4]!)).toBeLessThan(0.005);
+
+    // Regression guard: oblique observer at z=10 crossing x=vReal (20) from D=22 -> 18 must not show
+    // a non-physical sharp blur spike at D = vReal + 0.66 (20.66 cm)
+    const blurAt22 = solveThinLensViewCamera({
+      cameraPos: [22.0, 0, 10],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 20,
+    }).defocusBlurUv;
+    const blurAt2066 = solveThinLensViewCamera({
+      cameraPos: [20.66, 0, 10],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 20,
+    }).defocusBlurUv;
+    const blurAt20 = solveThinLensViewCamera({
+      cameraPos: [20.0, 0, 10],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 20,
+    }).defocusBlurUv;
+    expect(blurAt2066).toBeLessThan(0.015);
+    expect(Math.abs(blurAt2066 - blurAt20)).toBeLessThan(0.005);
+    expect(Math.abs(blurAt2066 - blurAt22)).toBeLessThan(0.005);
+
+    // Regression guard: crossing offAxisDist = 0.5 cm inside |D - vReal| <= 0.65 cm stays C1-continuous
+    const blurOff049 = solveThinLensViewCamera({
+      cameraPos: [19.4, 0, 0.49],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 20,
+    }).defocusBlurUv;
+    const blurOff051 = solveThinLensViewCamera({
+      cameraPos: [19.4, 0, 0.51],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 20,
+    }).defocusBlurUv;
+    expect(Math.abs(blurOff051 - blurOff049)).toBeLessThan(0.001);
+  });
+
+  it('handles at-focal mode, collimatedParallel suppression, and mirrored xSign = -1', () => {
+    const atFocal = solveThinLensViewCamera({
+      cameraPos: [10.05, 2, 0],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 25,
+    });
+    expect(atFocal.active).toBe(true);
+    expect(atFocal.mode).toBe('at-focal');
+    expect(atFocal.parallelDirWorld).not.toBeNull();
+    const len = Math.hypot(
+      atFocal.parallelDirWorld![0],
+      atFocal.parallelDirWorld![1],
+      atFocal.parallelDirWorld![2],
+    );
+    expect(len).toBeCloseTo(1, 5);
+
+    const parallelSol = solveThinLensViewCamera({
+      cameraPos: [20, 0, 0],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 20,
+      collimatedParallel: true,
+    });
+    expect(parallelSol.active).toBe(true);
+    expect(parallelSol.defocusBlurUv).toBe(0);
+    expect(parallelSol.viewingZone).toBeNull();
+
+    const mirrored = solveThinLensViewCamera({
+      cameraPos: [-25, 0, 0],
+      lensXCm: 0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      lensRadiusCm: R,
+      objectDistanceCm: 25,
+      xSign: -1,
+    });
+    expect(mirrored.active).toBe(true);
+    expect(mirrored.isObserverOnImageSide).toBe(true);
+    expect(mirrored.mode).toBe('beyond-focal');
   });
 });

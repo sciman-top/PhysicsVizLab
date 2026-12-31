@@ -12,8 +12,11 @@ import {
 import { MAX_OBJECT_DISTANCE_CM } from '../../domain/optics/presets';
 import { createStickySnapper } from '../../domain/optics/stickySnap';
 import { getSphereSnapTargets } from '../../domain/optics/thinLens3d';
+import { prefersReducedMotion } from '../../runtime/reducedMotion';
 import { clientToLogicalPoint, getEffectiveCanvasScale } from '../../runtime/viewportScale';
+import { createSafeFrameLoop } from '../frameScheduler';
 import { drawArrowHeadOnSegment, drawCornerAttributionImprint } from '../primitives2d';
+import { bindPageVisibilityPause } from '../qualityGovernor';
 import { getConvexBenchPlaqueImage } from './sharedOpticsPrimitives';
 
 export interface ModeB2DRayLocusCanvasProps {
@@ -43,12 +46,12 @@ interface ViewportTransform {
   yMaxCm: number;
 }
 
-const EDGE_COLORS = ['#4ade80', '#fb923c', '#f472b6', '#a78bfa'] as const;
+const EDGE_COLORS = ['#38bdf8', '#fb923c', '#f472b6', '#facc15'] as const;
 const EDGE_FAINT_COLORS = [
-  'rgba(74, 222, 128, 0.52)',
-  'rgba(251, 146, 60, 0.52)',
-  'rgba(244, 114, 182, 0.52)',
-  'rgba(167, 139, 250, 0.52)',
+  'rgba(56, 189, 248, 0.58)',
+  'rgba(251, 146, 60, 0.58)',
+  'rgba(244, 114, 182, 0.58)',
+  'rgba(250, 204, 21, 0.58)',
 ] as const;
 
 function buildTransform(
@@ -221,31 +224,53 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
     drawRef.current();
   }, [resetViewNonce]);
 
-  // Smooth rAF animation loop for the moving luminous point (throttled ~10 Hz HUD readout sync)
+  // Smooth safe rAF animation loop for the moving luminous point (throttled ~5 Hz HUD readout sync, pauses on hidden tab or reduced motion)
   useEffect(() => {
-    if (!playing) return;
-    let rafId = 0;
-    let lastTime = performance.now();
-    let lastHudSyncTime = lastTime;
+    if (!playing || prefersReducedMotion()) return;
+    let lastTime = 0;
+    let lastHudSyncTime = 0;
+    let hiddenPaused = typeof document !== 'undefined' && document.hidden;
     const speedPerSec = 0.14; // ~7.1s per full perimeter loop for clear classroom observation
 
-    const tick = (now: number) => {
+    const loop = createSafeFrameLoop((now) => {
+      if (hiddenPaused) return false;
+      if (lastTime === 0) {
+        lastTime = now;
+        lastHudSyncTime = now;
+        return true;
+      }
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
       const next = (liveProgressRef.current + dt * speedPerSec) % 1;
       liveProgressRef.current = next;
       stateRef.current.pointProgress = next;
       drawRef.current();
-      if (now - lastHudSyncTime >= 100) {
+      if (now - lastHudSyncTime >= 200) {
         lastHudSyncTime = now;
         prevPropProgressRef.current = next;
         callbacksRef.current.onPointProgressChange(next);
       }
-      rafId = window.requestAnimationFrame(tick);
-    };
-    rafId = window.requestAnimationFrame(tick);
+      return true;
+    });
+
+    const unbindVisibility = bindPageVisibilityPause(
+      () => {
+        hiddenPaused = true;
+        lastTime = 0;
+      },
+      () => {
+        hiddenPaused = false;
+        lastTime = 0;
+        loop.requestFrame();
+      },
+    );
+
+    if (!hiddenPaused) {
+      loop.requestFrame();
+    }
     return () => {
-      window.cancelAnimationFrame(rafId);
+      unbindVisibility();
+      loop.dispose();
       // Persist latest progress back to parent only when stopping/unmounting
       prevPropProgressRef.current = liveProgressRef.current;
       callbacksRef.current.onPointProgressChange(liveProgressRef.current);
@@ -311,7 +336,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       for (let gx = startX; gx <= endX; gx += minorStep) {
         const px = vt.originX + gx * vt.pxPerCm;
         const isMajor = Math.abs(gx % majorStep) < 1e-6;
-        ctx.strokeStyle = isMajor ? 'rgba(148, 163, 184, 0.28)' : 'rgba(148, 163, 184, 0.11)';
+        ctx.strokeStyle = isMajor ? 'rgba(148, 163, 184, 0.34)' : 'rgba(148, 163, 184, 0.19)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(px, 0);
@@ -320,7 +345,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
 
         if (isMajor && gx !== 0) {
           ctx.fillStyle = '#cbd5e1';
-          ctx.font = canvasFont(15, 600);
+          ctx.font = canvasFont(17, 600);
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
           ctx.fillText(String(gx), px, vt.originY + 8);
@@ -336,7 +361,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       for (let gy = startY; gy <= endY; gy += minorStep) {
         const py = vt.originY - gy * vt.pxPerCm;
         const isMajor = Math.abs(gy % majorStep) < 1e-6;
-        ctx.strokeStyle = isMajor ? 'rgba(148, 163, 184, 0.28)' : 'rgba(148, 163, 184, 0.11)';
+        ctx.strokeStyle = isMajor ? 'rgba(148, 163, 184, 0.34)' : 'rgba(148, 163, 184, 0.19)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(0, py);
@@ -347,7 +372,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
         const collidesWithLensLabel = py >= lensLabelY - 26 && py <= lensLabelY + 8;
         if (isMajor && gy !== 0 && !collidesWithLensLabel) {
           ctx.fillStyle = '#cbd5e1';
-          ctx.font = canvasFont(15, 600);
+          ctx.font = canvasFont(17, 600);
           ctx.textAlign = 'right';
           ctx.textBaseline = 'middle';
           ctx.fillText(String(gy), vt.originX - 10, py);
@@ -385,13 +410,13 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       ctx.fillText('凸透镜', vt.originX + 10, lensLabelY);
       ctx.restore();
 
-      // 6. Optical landmarks: O, F1, F2, 2F1, 2F2 (always above axis so they never overlap tick numbers below axis)
+      // 6. Optical landmarks: O, F, F, 2F, 2F (aligned with 3D F=cyan / 2F=orange convention)
       const landmarks = [
         { x: 0, label: 'O', color: '#e2e8f0' },
-        { x: -s.focalLengthCm, label: 'F1', color: '#fbbf24' },
-        { x: s.focalLengthCm, label: 'F2', color: '#fbbf24' },
-        { x: -2 * s.focalLengthCm, label: '2F1', color: '#38bdf8' },
-        { x: 2 * s.focalLengthCm, label: '2F2', color: '#38bdf8' },
+        { x: -s.focalLengthCm, label: 'F', color: '#22d3ee' },
+        { x: s.focalLengthCm, label: 'F', color: '#22d3ee' },
+        { x: -2 * s.focalLengthCm, label: '2F', color: '#f97316' },
+        { x: 2 * s.focalLengthCm, label: '2F', color: '#f97316' },
       ];
       const fPixelGap = Math.abs(toPx(vt, { x: s.focalLengthCm, y: 0 }).x - vt.originX);
       const placedLandmarks: { x: number; y: number }[] = [];
@@ -634,18 +659,22 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       ctx.fill();
       ctx.stroke();
 
+      const drawPointTag = (tag: string, px: number, py: number, flipRight: boolean, flipBelow: boolean) => {
+        ctx.font = canvasFont(19, 700);
+        ctx.textAlign = flipRight ? 'left' : 'right';
+        ctx.textBaseline = flipBelow ? 'top' : 'bottom';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(10, 15, 28, 0.85)';
+        const lx = flipRight ? px + 12 : px - 12;
+        const ly = flipBelow ? py + 12 : py - 10;
+        ctx.strokeText(tag, lx, ly);
+        ctx.fillStyle = '#f5d0fe';
+        ctx.fillText(tag, lx, ly);
+      };
+
       const pFlipRight = pObjPx.x < 56;
       const pFlipBelow = pObjPx.y < 42 || placedLandmarks.some((l) => Math.hypot(l.x - (pObjPx.x - 10), l.y - (pObjPx.y - 10)) < 30);
-      ctx.font = canvasFont(19, 700);
-      ctx.textAlign = pFlipRight ? 'left' : 'right';
-      ctx.textBaseline = pFlipBelow ? 'top' : 'bottom';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(10, 15, 28, 0.85)';
-      const pLabelX = pFlipRight ? pObjPx.x + 12 : pObjPx.x - 12;
-      const pLabelY = pFlipBelow ? pObjPx.y + 12 : pObjPx.y - 10;
-      ctx.strokeText('P', pLabelX, pLabelY);
-      ctx.fillStyle = '#f5d0fe';
-      ctx.fillText('P', pLabelX, pLabelY);
+      drawPointTag('P', pObjPx.x, pObjPx.y, pFlipRight, pFlipBelow);
       ctx.restore();
 
       // Image point P'
@@ -653,12 +682,6 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
         const pImgPx = toPx(vt, rays.imagePoint);
         if (pImgPx.x >= -40 && pImgPx.x <= w + 40 && pImgPx.y >= -40 && pImgPx.y <= h + 40) {
           ctx.save();
-          const isReal = rays.imageType === 'real';
-          ctx.fillStyle = 'rgba(232, 121, 249, 0.28)';
-          ctx.beginPath();
-          ctx.arc(pImgPx.x, pImgPx.y, 14, 0, Math.PI * 2);
-          ctx.fill();
-
           ctx.fillStyle = '#e879f9';
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 2;
@@ -666,28 +689,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
           ctx.arc(pImgPx.x, pImgPx.y, 6.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
-
-          const imgLabel = isReal ? "P' (实像点)" : "P' (虚像点)";
-          ctx.font = canvasFont(19, 700);
-          const labelW = ctx.measureText(imgLabel).width;
-          const flipLeft = pImgPx.x + 14 + labelW > w - 16;
-          const nearAxisOrLandmark =
-            Math.abs(pImgPx.y - vt.originY) < 34 ||
-            placedLandmarks.some((l) => Math.hypot(l.x - pImgPx.x, l.y - (pImgPx.y - 14)) < 56);
-          const flipBelow = pImgPx.y < 46 || (nearAxisOrLandmark && pImgPx.y < h - 68);
-          const lx = flipLeft ? pImgPx.x - 14 : pImgPx.x + 14;
-          const rawLy = flipBelow ? pImgPx.y + 16 : pImgPx.y - 14;
-          const ly =
-            flipBelow && rawLy > vt.originY - 4 && rawLy < vt.originY + 32
-              ? vt.originY + 32
-              : rawLy;
-          ctx.textAlign = flipLeft ? 'right' : 'left';
-          ctx.textBaseline = flipBelow ? 'top' : 'bottom';
-          ctx.lineWidth = 4;
-          ctx.strokeStyle = 'rgba(10, 15, 28, 0.88)';
-          ctx.strokeText(imgLabel, lx, ly);
-          ctx.fillStyle = '#f5d0fe';
-          ctx.fillText(imgLabel, lx, ly);
+          drawPointTag('P′', pImgPx.x, pImgPx.y, pImgPx.x <= w - 56, pImgPx.y < 42);
           ctx.restore();
         }
       }
@@ -716,20 +718,33 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
     if (plaqueImgOnMount && !plaqueImgOnMount.complete) {
       plaqueImgOnMount.addEventListener('load', onPlaqueLoad);
     }
-    const ro = new ResizeObserver(draw);
+    let resizeRafId: number | null = null;
+    const scheduleDraw = () => {
+      if (resizeRafId !== null) return;
+      resizeRafId = requestAnimationFrame(() => { resizeRafId = null; drawRef.current(); });
+    };
+    const ro = new ResizeObserver(scheduleDraw);
     ro.observe(canvas);
-    window.addEventListener('resize', draw);
+    window.addEventListener('resize', scheduleDraw);
+    window.visualViewport?.addEventListener('resize', scheduleDraw);
     return () => {
-      if (plaqueImgOnMount) {
-        plaqueImgOnMount.removeEventListener('load', onPlaqueLoad);
-      }
+      if (resizeRafId !== null) cancelAnimationFrame(resizeRafId);
+      plaqueImgOnMount?.removeEventListener('load', onPlaqueLoad);
       ro.disconnect();
-      window.removeEventListener('resize', draw);
+      window.removeEventListener('resize', scheduleDraw);
+      window.visualViewport?.removeEventListener('resize', scheduleDraw);
     };
   }, []);
 
-  // Redraw when declarative props change
+  // Redraw when declarative props change (skip redundant repaint when only pointProgress echoed from rAF)
+  const prevStaticDrawKeyRef = useRef('');
   useEffect(() => {
+    const staticKey = `${shape}|${focalLengthCm}|${objectDistanceCm}|${showFullLocus}`;
+    const staticChanged = staticKey !== prevStaticDrawKeyRef.current;
+    prevStaticDrawKeyRef.current = staticKey;
+    if (!staticChanged && Math.abs(pointProgress - liveProgressRef.current) < 1e-6) {
+      return;
+    }
     stateRef.current.pointProgress = liveProgressRef.current;
     drawRef.current();
   }, [shape, focalLengthCm, objectDistanceCm, pointProgress, showFullLocus]);
@@ -819,14 +834,14 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
     const s = stateRef.current;
     const hit = hitTestDraggable(vt, local, s);
 
+    const capturePointer = (id: number) => { try { canvas.setPointerCapture?.(id); } catch { /* ignore */ } };
     if (hit === 'point') {
       dragRef.current = { kind: 'point', pointerId: e.pointerId };
       canvas.style.cursor = 'grabbing';
       callbacksRef.current.onPlayingChange(false);
-      canvas.setPointerCapture(e.pointerId);
+      capturePointer(e.pointerId);
       return;
     }
-
     if (hit === 'object') {
       const cursorCm = toCm(vt, local.x, local.y);
       const targets =
@@ -847,10 +862,9 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
         startU: s.objectDistanceCm,
       };
       canvas.style.cursor = 'grabbing';
-      canvas.setPointerCapture(e.pointerId);
+      capturePointer(e.pointerId);
       return;
     }
-
     // Pan empty background
     dragRef.current = {
       kind: 'pan',
@@ -861,7 +875,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       startPanY: viewPanCmRef.current.y,
     };
     canvas.style.cursor = 'grabbing';
-    canvas.setPointerCapture(e.pointerId);
+    capturePointer(e.pointerId);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {

@@ -305,10 +305,10 @@ export function createAnatomicalEyeballParts(scaleRatio = 1.0): AnatomicalEyebal
     roughness: 0.04,
     ior: 1.41,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.03,
-    iridescence: 0.14,
-    iridescenceIOR: 1.36,
-    envMapIntensity: 1.55,
+    clearcoatRoughness: 0.025,
+    iridescence: 0.26,
+    iridescenceIOR: 1.376,
+    envMapIntensity: 1.75,
     depthWrite: false,
   });
   const choroidMat = new MeshStandardMaterial({
@@ -399,24 +399,43 @@ export function createAnatomicalEyeballParts(scaleRatio = 1.0): AnatomicalEyebal
 
   const ciliaryMat = new MeshPhysicalMaterial({
     color: 0xa63a18,
-    roughness: 0.44,
-    clearcoat: 0.34,
-    clearcoatRoughness: 0.24,
-    sheen: 0.42,
+    roughness: 0.42,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.20,
+    sheen: 0.48,
     sheenColor: new Color(0xffb4a2),
-    sheenRoughness: 0.48,
+    sheenRoughness: 0.46,
   });
-  const zonuleMat = new MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.48 });
+  const zonuleMat = new MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.46 });
+  // Sculpted pleated ciliary muscular crown (anatomically triangular wedge rather than bare squashed sphere)
+  const buildCiliaryCrownGeo = () => {
+    const pts: Vector2[] = [
+      new Vector2(0.01, -0.52),
+      new Vector2(0.32, -0.44),
+      new Vector2(0.56, -0.22),
+      new Vector2(0.62, 0.04),
+      new Vector2(0.46, 0.28),
+      new Vector2(0.24, 0.44),
+      new Vector2(0.01, 0.48),
+    ];
+    const geo = new LatheGeometry(pts, 20);
+    return geo;
+  };
+  const ciliaryGeo = buildCiliaryCrownGeo();
   const ciliaryNodes: Array<{ body: Mesh; signY: number; fibers: Mesh[] }> = [];
   for (const signY of [-1, 1]) {
-    const ciliary = new Mesh(new SphereGeometry(0.54, 18, 14), ciliaryMat);
-    ciliary.scale.set(1.35, 0.85, 0.72);
-    ciliary.position.set(1.15, signY * 3.05, -0.25);
+    const ciliary = new Mesh(ciliaryGeo, ciliaryMat);
+    ciliary.position.set(1.15, signY * 3.12, -0.25);
+    ciliary.scale.set(1.35, signY * 0.82, 0.72);
+    ciliary.rotation.z = signY * 0.26;
     root.add(ciliary);
     const fibers: Mesh[] = [];
-    for (const dx of [-0.22, -0.07, 0.07, 0.22]) {
-      const zFiber = new Mesh(new CylinderGeometry(0.022, 0.022, 0.85, 6), zonuleMat);
-      zFiber.position.set(1.22 + dx, signY * 2.55, -0.15);
+    const fiberOffsets = [-0.26, -0.15, -0.05, 0.05, 0.15, 0.26];
+    for (const dx of fiberOffsets) {
+      const zFiber = new Mesh(new CylinderGeometry(0.016, 0.019, 0.90, 6), zonuleMat);
+      zFiber.position.set(1.22 + dx, signY * 2.60, -0.15);
+      // Fan zonule suspensory ligaments radially toward the crystalline lens equator
+      zFiber.rotation.z = -signY * dx * 0.65;
       root.add(zFiber);
       fibers.push(zFiber);
     }
@@ -712,23 +731,28 @@ export function createHumanEye3DRig(): HumanEye3DRig {
       convexCallout.group.visible = glassesEnabled && safeGlassesF > 0;
     }
 
-    // Thicken crystalline lens & contract ciliary muscle / relax zonule fibers as eye accommodates
+    // Thicken crystalline lens via zero-GC axial scale (algebraically identical to rebuilding
+    // LatheGeometry since profile X is linear in thicknessFactor, with inverse-transpose normals)
     const thicknessFactor = Math.max(0.45, Math.min(2.2, 1.0 + (EYE_F_MAX_CM - safeEyeF) * 1.85));
-    if (Math.abs(thicknessFactor - lastCrystalFactor) > 0.02) {
-      crystalMesh.geometry.dispose();
-      crystalMesh.geometry = buildCrystallineLensGeo(2.25, thicknessFactor);
+    if (Math.abs(thicknessFactor - lastCrystalFactor) > 0.008) {
+      crystalMesh.scale.x = thicknessFactor;
       const ciliaryNodes = crystalMesh.userData.__ciliaryNodes as
         | Array<{ body: Mesh; signY: number; fibers: Mesh[] }>
         | undefined;
       if (ciliaryNodes) {
         const accomT = Math.max(0, Math.min(1, (thicknessFactor - 0.8) / 1.1));
+        const lensEquatorY = 2.25;
         for (const node of ciliaryNodes) {
-          // Ciliary body contracts inward (toward optical axis) during near accommodation
-          node.body.position.y = node.signY * (3.12 - accomT * 0.26);
-          node.body.scale.set(1.35 + accomT * 0.14, 0.82 + accomT * 0.14, 0.72);
+          // Ciliary body contracts symmetrically inward (toward optical axis) during near accommodation
+          const bodyCenterY = 3.12 - accomT * 0.26;
+          node.body.position.y = node.signY * bodyCenterY;
+          node.body.scale.set(1.35 + accomT * 0.14, node.signY * (0.82 + accomT * 0.14), 0.72);
+          const ciliaryInnerY = bodyCenterY - 0.22;
+          const zonuleSpanY = Math.max(0.28, ciliaryInnerY - lensEquatorY);
+          const zonuleMidY = lensEquatorY + zonuleSpanY * 0.5;
           for (const fMesh of node.fibers) {
-            fMesh.scale.y = 1.08 - accomT * 0.26;
-            fMesh.position.y = node.signY * (2.58 - accomT * 0.14);
+            fMesh.scale.y = zonuleSpanY / 0.90;
+            fMesh.position.y = node.signY * zonuleMidY;
           }
         }
       }
@@ -737,8 +761,8 @@ export function createHumanEye3DRig(): HumanEye3DRig {
 
     glassesGroup.visible = glassesEnabled;
     if (glassesEnabled) {
-      const isConvex = glassesFocalCm > 0;
-      const powerStrength = Math.min(1.25, Math.max(0.35, 32 / Math.max(6, Math.abs(glassesFocalCm))));
+      const isConvex = safeGlassesF > 0;
+      const powerStrength = Math.min(1.25, Math.max(0.35, 32 / Math.max(6, Math.abs(safeGlassesF))));
       const sig = `${isConvex ? 'cx' : 'cc'}_${powerStrength.toFixed(2)}`;
       if (lastGlassesSignature !== sig) {
         glassesMesh.geometry.dispose();
@@ -757,13 +781,14 @@ export function createHumanEye3DRig(): HumanEye3DRig {
       }
     }
 
-    // Evaluate exact ABCD physics
+    // Evaluate exact ABCD physics (keep near-object floor consistent with glasses-plane ray trace d1Cm >= 2.0 cm)
+    const effectiveObjectDistCm = Math.max(EYE_GLASSES_TO_H_CM + 2.0, objectDistCm);
     const evalRes = evaluateHumanEyeABCD({
-      objectCoordXCm: objectAtInfinity ? Number.NEGATIVE_INFINITY : 20 - objectDistCm,
+      objectCoordXCm: objectAtInfinity ? Number.NEGATIVE_INFINITY : 20 - effectiveObjectDistCm,
       eyePrincipalPlaneXCm: 20,
-      eyeFocalLengthCm,
-      axialElongationCm,
-      glassesFocalLengthCm: glassesEnabled ? glassesFocalCm : null,
+      eyeFocalLengthCm: safeEyeF,
+      axialElongationCm: safeElong,
+      glassesFocalLengthCm: glassesEnabled ? safeGlassesF : null,
     });
 
     // Soft radial Gaussian retinal blur spot conformed cleanly just inside the posterior retina wall
@@ -771,7 +796,8 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     focusSpot.position.set(retinaVisX - 0.14, 0, 0);
     focusSpot.scale.set(1, blurVisR, blurVisR);
     const focusSpotMat = focusSpot.material as MeshBasicMaterial;
-    focusSpotMat.color.setHex(evalRes.isSharpFocus ? 0x4ade80 : 0xfbbf24);
+    // CVD-safe pair: crisp sky-blue when sharply focused vs amber when defocused (paired with spot size & opacity)
+    focusSpotMat.color.setHex(evalRes.isSharpFocus ? 0x38bdf8 : 0xfbbf24);
     focusSpotMat.opacity = evalRes.isSharpFocus ? 0.96 : Math.max(0.42, 0.76 - blurVisR * 0.12);
     const coreMat = focusCausticCore.material as MeshBasicMaterial;
     coreMat.opacity = evalRes.isSharpFocus ? 0.92 : Math.max(0.12, 0.52 - blurVisR * 0.16);
@@ -861,8 +887,8 @@ export function createHumanEye3DRig(): HumanEye3DRig {
     const rayYs = [-0.9, -0.45, 0, 0.45, 0.9];
     // Physically consistent uniform ray color from object -> glasses -> eye -> retina
     const rayHex = 0xfde047;
-    const d1Cm = Math.max(2.0, objectDistCm - EYE_GLASSES_TO_H_CM);
-    const P_g = glassesEnabled && Math.abs(glassesFocalCm) > 1e-3 ? 1 / glassesFocalCm : 0;
+    const d1Cm = effectiveObjectDistCm - EYE_GLASSES_TO_H_CM;
+    const P_g = glassesEnabled && Math.abs(safeGlassesF) > 1e-3 ? 1 / safeGlassesF : 0;
     const invD1 = objectAtInfinity ? 0 : 1 / d1Cm;
 
     // Forward ray tracing with FIXED incident rays at the glasses plane (yAtGlasses = y0):

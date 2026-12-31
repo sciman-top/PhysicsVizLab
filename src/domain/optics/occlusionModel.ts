@@ -79,7 +79,15 @@ export function clampOccluderXCm(params: ClampOccluderXParams): number {
     const minX = collimatedParallel ? minRailLocalX : Math.max(minRailLocalX, -objectDistanceCm + 1.5);
     const maxX = screenRemoved ? maxRailLocalX : Math.min(maxRailLocalX, screenDistanceCm - 1.5);
     if (minX > maxX) return occluderXCm;
-    return Math.max(minX, Math.min(maxX, occluderXCm));
+    const clamped = Math.max(minX, Math.min(maxX, occluderXCm));
+    // Exclude the convex lens glass clearance zone (-1.5, +1.5) cm so the 1-shape screen never clips glass
+    if (Math.abs(clamped) < 1.5) {
+      const preferPos = clamped >= 0 ? 1.5 : -1.5;
+      const fallbackPos = -preferPos;
+      if (preferPos >= minX && preferPos <= maxX) return preferPos;
+      if (fallbackPos >= minX && fallbackPos <= maxX) return fallbackPos;
+    }
+    return clamped;
   }
   if (occluderMode === 1) {
     const minX = collimatedParallel ? minRailLocalX : Math.max(minRailLocalX, -objectDistanceCm + 1.5);
@@ -113,11 +121,12 @@ export function resolveIncidentOccluderVisualXCm(
  * Resolves the unified optical plane X coordinate (cm, lens-local) shared by GPU screen shader,
  * 3D volumetric beam shader, umbra blind zone, spatial-image clipping, and principal-ray tests:
  *   - Attached half-card (`occluderMode === 1 && |occluderXCm| <= 0.05`): optical plane is strictly `0`
- *     (the thin-lens plane, so the image stays complete with zero blind zone while the 3D card sits
- *     visually in front of the curved glass without penetrating it).
- *   - Detached half-card (`occluderMode === 1 && occluderXCm < -0.05`): optical plane equals the
- *     exact 3D card front-face `resolveIncidentOccluderVisualXCm` so card, umbra, shader, and rays
- *     are 100% coplanar with zero floating blind-zone gap.
+ *     (the thin-lens plane, matching `buildExtendedDiskBeamPlan`, `principalRayOcclusion`, and
+ *     `opticalCapabilities` so the image stays complete with zero spurious blind-zone clipping while
+ *     the 3D card mesh sits visually at `resolveIncidentOccluderVisualXCm` to clear curved glass).
+ *   - Detached incident-side half-card (`occluderMode === 1 && occluderXCm < -0.05`): optical plane
+ *     equals the exact 3D card front-face `resolveIncidentOccluderVisualXCm` so card, umbra, shader,
+ *     and rays are 100% coplanar with zero floating blind-zone gap.
  *   - All other modes: returns `occluderXCm` unchanged.
  */
 export function resolveEffectiveOpticalOccluderXCm(

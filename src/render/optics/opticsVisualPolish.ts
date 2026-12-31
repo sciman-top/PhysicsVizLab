@@ -42,6 +42,11 @@ import { DEFAULT_LENS_RADIUS_CM, DEFAULT_OCCLUDER_CARD_SIZE_CM } from '../../dom
 import { disposeObject, loadStudioGltf, createStudioGltfLoader } from '../ThreeSceneHost';
 import type { LabMicroSurfaceMaps } from '../studioLookDev';
 import {
+  applyBenchMicroSurfaceMaps,
+  createOpticalTabletopMicroMaps,
+  createParaffinWaxMaterial,
+} from './opticsPbrSurfaceMaps';
+import {
   FLAME_FRAGMENT_SHADER,
   FLAME_VERTEX_SHADER,
   RAY_BEAM_FRAGMENT,
@@ -49,6 +54,8 @@ import {
   VOLUMETRIC_BEAM_FRAGMENT,
   VOLUMETRIC_BEAM_VERTEX,
 } from './shaders/opticsEffectsShaders';
+
+export { applyBenchMicroSurfaceMaps, createParaffinWaxMaterial };
 
 // ---------------------------------------------------------------------------
 // 1. Matte Obsidian Optical Lab Tabletop + Carriage Contact Shadow Pool
@@ -59,6 +66,7 @@ export interface OpticalTabletopHandle {
   readonly tableMesh: Mesh;
   readonly setCarriageShadowPositions: (positions: ReadonlyArray<{ x: number; visible: boolean }>) => void;
   readonly setContactShadowsVisible: (visible: boolean) => void;
+  readonly setHighTierPolish: (enabled: boolean) => void;
   dispose: () => void;
 }
 
@@ -201,23 +209,32 @@ export function createOpticalLabTabletop(
   const surfaceY = railTopY - 4.4;
 
   const tabletopTex = createOpticalTabletopTexture();
+  const tabletopMicro = createOpticalTabletopMicroMaps();
   const alphaMask = createTabletopAlphaMask();
   const tableMat = new MeshPhysicalMaterial({
     color: tabletopTex ? 0xffffff : 0x0a0f18,
     ...(tabletopTex ? { map: tabletopTex } : {}),
+    ...(tabletopMicro
+      ? {
+          normalMap: tabletopMicro.normalMap,
+          normalScale: new Vector2(0.55, 0.55),
+          roughnessMap: tabletopMicro.roughnessMap,
+        }
+      : microMaps
+        ? {
+            bumpMap: microMaps.enamelBump,
+            bumpScale: 0.016,
+          }
+        : {}),
     ...(alphaMask ? { alphaMap: alphaMask, transparent: true, depthWrite: false } : {}),
     // Deep anodized obsidian optical breadboard: restrained specularIntensity eliminates the grazing-angle
     // warm-grey rim-light washout under side-2d elevation while preserving crisp M6 hole rims & candlelight sheen.
-    roughness: 0.54,
-    metalness: 0.14,
-    specularIntensity: 0.22,
-    envMapIntensity: 0.26,
-    ...(microMaps
-      ? {
-          bumpMap: microMaps.enamelBump,
-          bumpScale: 0.016,
-        }
-      : {}),
+    roughness: tabletopMicro ? 0.92 : 0.54,
+    metalness: 0.16,
+    specularIntensity: 0.25,
+    clearcoat: 0.10,
+    clearcoatRoughness: 0.38,
+    envMapIntensity: 0.34,
   });
 
   const tableGeo = new PlaneGeometry(220, 108);
@@ -231,12 +248,12 @@ export function createOpticalLabTabletop(
   tableMesh.renderOrder = -10;
   group.add(tableMesh);
 
-  // Subtle baked linear shadow strip directly under the optical bench rail & pedestals
+  // Subtle baked linear shadow strip directly under the optical bench rail & twin end-pedestal contact pools
   const blobTex = createSoftShadowBlobTexture();
   const railShadowMat = new MeshBasicMaterial({
     ...(blobTex ? { map: blobTex } : { color: 0x020408 }),
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.90,
     depthWrite: false,
   });
   const railShadow = new Mesh(new PlaneGeometry(128, 12.5), railShadowMat);
@@ -244,6 +261,23 @@ export function createOpticalLabTabletop(
   railShadow.position.set(benchCenterX, surfaceY + 0.025, 0.15);
   railShadow.renderOrder = -9;
   group.add(railShadow);
+
+  const pedFootShadowGeo = new PlaneGeometry(9.5, 11.5);
+  const pedFootShadowMat = new MeshBasicMaterial({
+    ...(blobTex ? { map: blobTex } : { color: 0x010206 }),
+    transparent: true,
+    opacity: 0.82,
+    depthWrite: false,
+  });
+  const pedShadows: Mesh[] = [];
+  for (const pedOffset of [-53.4, 53.4]) {
+    const ps = new Mesh(pedFootShadowGeo, pedFootShadowMat);
+    ps.rotation.x = -Math.PI / 2;
+    ps.position.set(benchCenterX + pedOffset, surfaceY + 0.032, 0.1);
+    ps.renderOrder = -9;
+    group.add(ps);
+    pedShadows.push(ps);
+  }
 
   // Dynamic contact shadow pools following each moving carriage (zero shadow-map cost on balanced/safe tiers)
   const carriageBlobs: Mesh[] = [];
@@ -269,6 +303,7 @@ export function createOpticalLabTabletop(
 
   const applyCarriageShadowPositions = () => {
     railShadow.visible = contactShadowsEnabled;
+    for (const ps of pedShadows) ps.visible = contactShadowsEnabled;
     for (let i = 0; i < carriageBlobs.length; i++) {
       const blob = carriageBlobs[i]!;
       const item = lastCarriagePositions[i];
@@ -292,11 +327,19 @@ export function createOpticalLabTabletop(
     applyCarriageShadowPositions();
   };
 
+  const setHighTierPolish = (enabled: boolean) => {
+    tableMat.clearcoat = enabled ? 0.22 : 0.10;
+    tableMat.clearcoatRoughness = enabled ? 0.30 : 0.38;
+    tableMat.envMapIntensity = enabled ? 0.44 : 0.32;
+    tableMat.needsUpdate = true;
+  };
+
   return {
     group,
     tableMesh,
     setCarriageShadowPositions,
     setContactShadowsVisible,
+    setHighTierPolish,
     dispose: () => {
       disposeObject(group);
     },
@@ -465,74 +508,6 @@ export function computeCandleFlameSwayCm(timeSec: number): number {
   const p2 = timeSec * 7.3 - 2.4;
   const p3 = timeSec * 12.7 - 3.4;
   return (Math.sin(p1) * 0.58 + Math.sin(p2) * 0.28 + Math.sin(p3) * 0.14) * 0.075;
-}
-
-/**
- * Calibrates paraffin wax cylinder material with warm single-pass subsurface top-translucency
- * (inspired by `physicalMaterials.json` `paraffin-wax`: subsurfaceWeight 0.65, IOR 1.44)
- * without triggering a costly extra transmission render pass.
- */
-export function createParaffinWaxMaterial(): MeshPhysicalMaterial {
-  const waxSpec = getPhysicalMaterial('paraffin-wax');
-
-  let waxAlbedoTex: CanvasTexture | null = null;
-  let waxEmissiveTex: CanvasTexture | null = null;
-  if (typeof document !== 'undefined') {
-    const makeGradTex = (stops: Array<[number, string]>): CanvasTexture => {
-      const c = document.createElement('canvas');
-      c.width = 16;
-      c.height = 128;
-      const ctx = c.getContext('2d');
-      if (ctx) {
-        const g = ctx.createLinearGradient(0, 0, 0, 128);
-        for (const [pos, col] of stops) g.addColorStop(pos, col);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 16, 128);
-      }
-      const tex = new CanvasTexture(c);
-      tex.colorSpace = SRGBColorSpace;
-      tex.needsUpdate = true;
-      return tex;
-    };
-
-    waxAlbedoTex = makeGradTex([
-      [0.0, '#fff9eb'],
-      [0.14, '#ffecd0'],
-      [0.36, '#f9f1e2'],
-      [0.72, '#f2e8d7'],
-      [1.0, '#ebe0cc'],
-    ]);
-    // Warm subsurface scattered candlelight penetrating the upper ~36% of translucent paraffin wax
-    waxEmissiveTex = makeGradTex([
-      [0.0, '#ffc15c'],
-      [0.09, '#fb8c2c'],
-      [0.24, '#bf4e16'],
-      [0.40, '#441807'],
-      [0.56, '#120703'],
-      [1.0, '#050201'],
-    ]);
-  }
-
-  return new MeshPhysicalMaterial({
-    color: waxAlbedoTex ? 0xffffff : new Color(waxSpec.baseColor),
-    ...(waxAlbedoTex ? { map: waxAlbedoTex } : {}),
-    ...(waxEmissiveTex
-      ? {
-          emissive: new Color(0xffb454),
-          emissiveMap: waxEmissiveTex,
-          emissiveIntensity: 0.92,
-        }
-      : {}),
-    roughness: 0.38,
-    metalness: 0.0,
-    ior: waxSpec.ior,
-    clearcoat: 0.28,
-    clearcoatRoughness: 0.24,
-    sheen: 0.48,
-    sheenColor: new Color(0xffe8c4),
-    sheenRoughness: 0.42,
-    envMapIntensity: PHYSICAL_MATERIAL_GUARDRAILS.dielectricEnvMapIntensity,
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -949,46 +924,8 @@ export function createAnatomicalEyeTextures(): AnatomicalEyeTextures {
 }
 
 // ---------------------------------------------------------------------------
-// 6. Micro-Surface PBR Calibration & Blender Precision Bench GLB Loader
+// 6. Blender Precision Bench GLB Loader (PBR micro-surface calibration re-exported from opticsPbrSurfaceMaps)
 // ---------------------------------------------------------------------------
-
-/**
- * Applies subtle deterministic satin-metal and baked-enamel micro-surface bump calibration
- * to optical-bench materials without mutating transparent, emissive, or GLB-ORM-baked materials.
- *
- * Intentionally avoids `anisotropy` (which requires vertex tangents and produces NaN speckles +
- * transmissive mipmap black blocks on non-tangent GLB meshes) and avoids high-contrast striped
- * roughness maps on curved lathed cylinders.
- */
-export function applyBenchMicroSurfaceMaps(root: Object3D, microMaps: LabMicroSurfaceMaps): void {
-  const seen = new Set<MeshStandardMaterial>();
-  root.traverse((obj) => {
-    if (!(obj instanceof Mesh)) return;
-    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-    for (const mat of mats) {
-      if (!(mat instanceof MeshStandardMaterial) || seen.has(mat)) continue;
-      seen.add(mat);
-      if (mat.transparent || mat.map) continue;
-      if ('transmission' in mat && typeof (mat as MeshPhysicalMaterial).transmission === 'number' && (mat as MeshPhysicalMaterial).transmission > 0) {
-        continue;
-      }
-      if (mat.metalness >= 0.55) {
-        if (!mat.normalMap) {
-          mat.bumpMap = microMaps.brushedBump;
-          mat.bumpScale = 0.0045;
-        }
-        mat.envMapIntensity = Math.max(mat.envMapIntensity, PHYSICAL_MATERIAL_GUARDRAILS.metallicEnvMapIntensity);
-      } else if (mat.roughness < 0.75) {
-        if (!mat.normalMap) {
-          mat.bumpMap = microMaps.enamelBump;
-          mat.bumpScale = 0.006;
-        }
-        mat.envMapIntensity = Math.max(mat.envMapIntensity, PHYSICAL_MATERIAL_GUARDRAILS.dielectricEnvMapIntensity);
-      }
-      mat.needsUpdate = true;
-    }
-  });
-}
 
 export interface PrecisionBenchGlbParts {
   readonly endPedestalLeft: Object3D | null;

@@ -81,7 +81,6 @@ export function ModeBStageView({
         modeB2DShape={modeB.modeB2DShape}
         modeB2DPointT={modeB.modeB2DPointT}
         modeBRetinaEnabled={modeB.modeBRetinaEnabled}
-        modeBRetinaDistCm={modeB.modeBRetinaDistCm}
         modeBRetinaMetrics={modeB.modeBRetinaMetrics}
         modeBNPrime={modeB.modeBNPrime}
         modeBImaging={modeB.modeBImaging}
@@ -90,7 +89,6 @@ export function ModeBStageView({
         objectDistanceCm={modeB.objectDistanceCm}
         paraxial={modeB.paraxial}
         overlayRightOffsetPx={overlayRightOffsetPx}
-        onChangeRetinaDistCm={modeB.setModeBRetinaDistCm}
       />
     </>
   );

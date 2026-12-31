@@ -994,6 +994,8 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       color: new Color('#d4733e'),
       metalness: 0.84,
       roughness: 0.24,
+      anisotropy: 0.44,
+      anisotropyRotation: 0,
       clearcoat: 0.68,
       clearcoatRoughness: 0.11,
       roughnessMap: microMaps.brushedRoughness,
@@ -1007,6 +1009,8 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       color: new Color('#d4af37'),
       metalness: 0.92,
       roughness: 0.24,
+      anisotropy: 0.50,
+      anisotropyRotation: 0,
       roughnessMap: microMaps.turnedMetalRoughness,
       bumpMap: microMaps.turnedMetalBump,
       bumpScale: 0.0024,
@@ -1099,13 +1103,15 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         renderer.setPixelRatio(dpr);
         if (rigs) {
           const envScale = tier === 'safe' ? 0.82 : 1.08;
-          const enableShadowFloor = tier === 'high';
+          const enableShadows = tier !== 'safe';
+          renderer.shadowMap.enabled = enableShadows;
           rigs[0].scene.environmentIntensity = envScale;
           rigs[1].scene.environmentIntensity = envScale;
-          rigs[0].shadowFloor.mesh.visible = enableShadowFloor;
-          rigs[1].shadowFloor.mesh.visible = enableShadowFloor;
-          rigs[0].keyLight.castShadow = tier !== 'safe';
-          rigs[1].keyLight.castShadow = tier !== 'safe';
+          rigs[0].shadowFloor.mesh.visible = enableShadows;
+          rigs[1].shadowFloor.mesh.visible = enableShadows;
+          rigs[0].keyLight.castShadow = enableShadows;
+          rigs[1].keyLight.castShadow = enableShadows;
+          if (enableShadows) renderer.shadowMap.needsUpdate = true;
         }
         propsRef.current.onQualityTierChange?.(tier);
       },

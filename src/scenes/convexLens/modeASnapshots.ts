@@ -47,6 +47,7 @@ export interface ModeASourceSnapshot {
   showLightCone: boolean;
   showBlindZone: boolean;
   showUmbraZone: boolean;
+  showAxisAndFocal: boolean;
   candleBaseYCm: number;
   waxHeightCm: number;
   lensOffsetYCm: number;
@@ -76,6 +77,7 @@ export function getDefaultSnapshotForSource(key: ModeASourceKey): ModeASourceSna
     showLightCone: false,
     showBlindZone: true,
     showUmbraZone: true,
+    showAxisAndFocal: true,
     candleBaseYCm: CANDLE_CENTER_AXIS_BASE_Y_CM,
     waxHeightCm: CANDLE_DEFAULT_WAX_HEIGHT_CM,
     lensOffsetYCm: 0,
@@ -102,6 +104,7 @@ export function getDefaultSnapshotForSource(key: ModeASourceKey): ModeASourceSna
       screenMaterial: 'black-matte',
       screenRemoved: false,
       showSpatialImage: false,
+      showAxisAndFocal: false,
       rayDisplayLevel: 0,
       showLightCone: false,
     };
@@ -148,8 +151,8 @@ export interface InitialModeConfig {
 }
 
 export function parseInitialModeConfig(rawUrlParams: URLSearchParams): InitialModeConfig {
-  const rawMode = rawUrlParams.get('mode');
-  const rawView = rawUrlParams.get('modeBView') ?? rawUrlParams.get('view');
+  const rawMode = rawUrlParams.get('mode')?.trim().toLowerCase() ?? null;
+  const rawView = (rawUrlParams.get('modeBView') ?? rawUrlParams.get('view'))?.trim().toLowerCase() ?? null;
   const hasModeBView = rawView === '2d' || rawView === '3d';
   let mode: 'mode-a' | 'mode-b' | 'mode-c' = 'mode-a';
   let eyeSub: 'single-eye' | 'view-lens' = 'single-eye';
@@ -169,16 +172,18 @@ export function parseInitialModeConfig(rawUrlParams: URLSearchParams): InitialMo
   const obj: ModeBObjectKind = rawObj === 'cube' || rawObj === 'cone' ? rawObj : 'sphere';
   const rawV = rawUrlParams.get('v')?.trim() ?? '';
   const parsedV = rawV !== '' ? Number(rawV) : Number.NaN;
-  const rawScreen = rawUrlParams.get('screen')?.trim() ?? '';
+  const rawScreen = rawUrlParams.get('screen')?.trim().toLowerCase() ?? '';
+  const explicitScreenNone = rawScreen === 'none';
   const hasExplicitScreen =
-    (Number.isFinite(parsedV) && parsedV > 0) ||
-    (SCREEN_MATERIALS as readonly string[]).includes(rawScreen);
+    !explicitScreenNone &&
+    ((Number.isFinite(parsedV) && parsedV > 0) ||
+      (SCREEN_MATERIALS as readonly string[]).includes(rawScreen));
   return {
     mode,
     eyeSub,
     obj,
     view,
-    screenRemoved: !hasExplicitScreen,
+    screenRemoved: explicitScreenNone || !hasExplicitScreen,
   };
 }
 

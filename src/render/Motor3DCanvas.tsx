@@ -16,12 +16,8 @@ import dcMotorSpec from '../../assets/models/dc-motor/dc-motor.source.json';
 import {
   consumeFixedTimestep,
   createFixedTimestepAccumulator,
-  createSecondOrderVec3,
   lerpAngle,
-  resetSecondOrderVec3,
   scaleFrameDelta,
-  stepSecondOrderVec3,
-  type SecondOrderVec3State,
 } from '../domain/dynamics';
 import {
   createMotorSimState,
@@ -34,6 +30,7 @@ import {
 } from '../domain/dc-motor';
 import { COLORS } from '../design/tokens';
 import { prefersReducedMotion } from '../runtime/reducedMotion';
+import { createCameraMotionRig } from './cameraMotionRig';
 import { createSafeFrameLoop } from './frameScheduler';
 import {
   bindWebGLContextRecovery,
@@ -392,20 +389,11 @@ export function Motor3DCanvas({
     let powerPlateRightNode: Object3D | null = null;
     let translucentNodes: Array<Object3D | null> = [];
 
-    // Second-order damped spring camera reset (t3ssel8r dynamics)
-    let camResetActive = false;
-    const camSpringCfg = { f: 2.6, zeta: 0.92, r: 0.0 };
-    const camPosSpring: SecondOrderVec3State = createSecondOrderVec3(
-      camSpringCfg,
-      DEFAULT_CAM_POS.x,
-      DEFAULT_CAM_POS.y,
-      DEFAULT_CAM_POS.z,
-    );
-    const camTargetSpring: SecondOrderVec3State = createSecondOrderVec3(
-      camSpringCfg,
-      DEFAULT_CAM_TARGET.x,
-      DEFAULT_CAM_TARGET.y,
-      DEFAULT_CAM_TARGET.z,
+    // Shared critically-damped camera glide controller (visual-ladder-and-motion.md)
+    const cameraMotion = createCameraMotionRig(
+      [DEFAULT_CAM_POS.x, DEFAULT_CAM_POS.y, DEFAULT_CAM_POS.z],
+      [DEFAULT_CAM_TARGET.x, DEFAULT_CAM_TARGET.y, DEFAULT_CAM_TARGET.z],
+      camera.fov,
     );
 
     // Scratch vectors (zero GC in render loop)
@@ -432,6 +420,7 @@ export function Motor3DCanvas({
     const applyQualityProfile = (tier: QualityTier) => {
       const profile = qualityGovernor.getProfile();
       scene.environmentIntensity = activeEnvBaseScale * profile.envIntensityScale;
+      studioTabletop.setHighTierPolish(tier === 'high');
       contactShadow.mesh.visible = profile.contactShadow;
       renderer.shadowMap.enabled = profile.shadows;
       keyLight.castShadow = profile.shadows;
@@ -721,32 +710,12 @@ export function Motor3DCanvas({
         state = snapshotMotorSimState(simRef.current, liveOpts);
       }
 
-      // Smooth second-order spring camera reset
-      if (camResetActive) {
+      // Smooth critically-damped camera reset via shared cameraMotionRig
+      if (cameraMotion.isActive()) {
         const dtCam = dtReal > 0 ? dtReal : 1 / 60;
-        const pos = stepSecondOrderVec3(
-          camPosSpring,
-          dtCam,
-          DEFAULT_CAM_POS.x,
-          DEFAULT_CAM_POS.y,
-          DEFAULT_CAM_POS.z,
-        );
-        const tgt = stepSecondOrderVec3(
-          camTargetSpring,
-          dtCam,
-          DEFAULT_CAM_TARGET.x,
-          DEFAULT_CAM_TARGET.y,
-          DEFAULT_CAM_TARGET.z,
-        );
-        camera.position.set(pos[0], pos[1], pos[2]);
-        controls.target.set(tgt[0], tgt[1], tgt[2]);
-        const posErr = camera.position.distanceTo(DEFAULT_CAM_POS);
-        const tgtErr = controls.target.distanceTo(DEFAULT_CAM_TARGET);
-        if (posErr < 0.008 && tgtErr < 0.008) {
-          camera.position.copy(DEFAULT_CAM_POS);
-          controls.target.copy(DEFAULT_CAM_TARGET);
-          camResetActive = false;
-        }
+        const glide = cameraMotion.step(dtCam);
+        camera.position.set(glide.pos[0], glide.pos[1], glide.pos[2]);
+        controls.target.set(glide.target[0], glide.target[1], glide.target[2]);
       }
 
       const dampingMoved = controls.update();
@@ -760,14 +729,14 @@ export function Motor3DCanvas({
       }
       const frameWorkMs = performance.now() - frameStartMs;
       const frameIntervalMs = rawRealDt > 0 ? rawRealDt * 1000 : 0;
-      if (p.playing || camResetActive) {
+      if (p.playing || cameraMotion.isActive()) {
         // Track actual wall-clock frame cadence (captures GPU/compositor slowdowns) alongside JS+submit work
         const observedMs = frameIntervalMs > 0 ? Math.max(frameWorkMs, frameIntervalMs) : frameWorkMs;
         qualityGovernor.recordFrameDuration(observedMs);
       }
       syncMetrics(state);
 
-      const keepRunning = p.playing || camResetActive || dampingMoved;
+      const keepRunning = p.playing || cameraMotion.isActive() || dampingMoved;
       if (!keepRunning) lastNow = null;
       return keepRunning;
     });
@@ -778,23 +747,26 @@ export function Motor3DCanvas({
     requestRenderRef.current = requestRender;
 
     const triggerCameraReset = () => {
-      if (prefersReducedMotion()) {
-        // OS "reduce motion": land on the default view with no spring flight.
+      const immediate = prefersReducedMotion();
+      cameraMotion.setGoal(
+        [camera.position.x, camera.position.y, camera.position.z],
+        [controls.target.x, controls.target.y, controls.target.z],
+        camera.fov,
+        [DEFAULT_CAM_POS.x, DEFAULT_CAM_POS.y, DEFAULT_CAM_POS.z],
+        [DEFAULT_CAM_TARGET.x, DEFAULT_CAM_TARGET.y, DEFAULT_CAM_TARGET.z],
+        camera.fov,
+        immediate,
+      );
+      if (immediate) {
         camera.position.copy(DEFAULT_CAM_POS);
         controls.target.copy(DEFAULT_CAM_TARGET);
-        camResetActive = false;
-        requestRender();
-        return;
       }
-      resetSecondOrderVec3(camPosSpring, camera.position.x, camera.position.y, camera.position.z);
-      resetSecondOrderVec3(camTargetSpring, controls.target.x, controls.target.y, controls.target.z);
-      camResetActive = true;
       requestRender();
     };
     triggerCameraResetRef.current = triggerCameraReset;
 
     const onControlStart = () => {
-      camResetActive = false;
+      cameraMotion.cancel();
       requestRender();
     };
     const onControlChange = () => {
@@ -909,6 +881,7 @@ export function Motor3DCanvas({
                       bumpScale: 0.005,
                       roughnessMap: microMaps.turnedMetalRoughness,
                       roughness: 0.88,
+                      ...(obj.geometry.hasAttribute('tangent') ? { anisotropy: 0.52, anisotropyRotation: 0 } : {}),
                       clearcoat: 0.18,
                       clearcoatRoughness: 0.22,
                     }
@@ -918,6 +891,7 @@ export function Motor3DCanvas({
                         bumpScale: 0.006,
                         roughnessMap: microMaps.brushedRoughness,
                         roughness: 0.86,
+                        ...(obj.geometry.hasAttribute('tangent') ? { anisotropy: 0.64, anisotropyRotation: Math.PI * 0.5 } : {}),
                       }
                     : {}),
           });

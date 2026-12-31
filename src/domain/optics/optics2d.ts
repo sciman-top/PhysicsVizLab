@@ -85,7 +85,8 @@ export type ConvexLensState = {
 
 // Interaction snapping belongs to snapOpticalDistance; classification must agree
 // with the ray equation and thinLens3d.ts SINGULARITY_EPS_CM even for continuous inputs near f / 2f.
-const CRITICAL_EPS_CM = 1e-7;
+export const SINGULARITY_EPS_CM = 1e-7;
+const CRITICAL_EPS_CM = SINGULARITY_EPS_CM;
 
 /**
  * Magnetic snap helper for junior-high critical landmarks (`u = f`, `u = 2f`, `v = 2f`).

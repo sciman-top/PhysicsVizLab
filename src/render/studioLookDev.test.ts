@@ -87,6 +87,7 @@ describe('studioLookDev material calibration (ADR-050 & ADR-053)', () => {
     const flint = createThreePhysicalMaterial('flint-glass');
     expect(brass.metalness).toBeCloseTo(0.92, 4);
     expect(brass.roughness).toBeCloseTo(0.24, 4);
+    expect(brass.anisotropy).toBeCloseTo(0.48, 4);
     expect(brass.dispersion).toBe(0);
     expect(glass.transmission).toBeCloseTo(0.94, 4);
     expect(glass.ior).toBeCloseTo(1.517, 4);
@@ -136,6 +137,8 @@ describe('studioLookDev material calibration (ADR-050 & ADR-053)', () => {
   it('constructs grounded studio tabletop and PBR-blended pedagogical vector materials', () => {
     const tabletop = createLabStudioTabletop({ width: 12, depth: 8, y: -1.5, style: 'phenolic-bench' });
     expect(tabletop.mesh.receiveShadow).toBe(true);
+    expect(tabletop.mesh.material).toBeInstanceOf(MeshPhysicalMaterial);
+    expect((tabletop.mesh.material as MeshPhysicalMaterial).specularIntensity).toBeCloseTo(0.22, 4);
     expect(tabletop.mesh.position.y).toBeCloseTo(-1.5, 5);
     expect(tabletop.mesh.renderOrder).toBe(-10);
     tabletop.dispose();

@@ -65,6 +65,7 @@ uniform int uSourceKind;        // 0 = f-led, 1 = candle, 2 = uniform-disk, 3 = 
 uniform float uSourceRadius;
 uniform float uSourceOffsetY;
 uniform float uCandleSwayZ;
+uniform float uCandleTilt;
 uniform float uCandleBottomY;
 uniform int uCollimated;        // 1 = Preset B3 external parallel beam
 uniform int uOccluderMode;      // 0 = none, 1 = half-lens-top, 2 = one-shape
@@ -121,6 +122,7 @@ vec3 sampleSource(float yObj, float zObj, float tapSpacing) {
       flameH,
       maxR,
       uCandleSwayZ,
+      uCandleTilt,
       tapSpacing,
       padY,
       softW,
@@ -155,11 +157,18 @@ void main() {
   float safeF = max(0.1, uFocalLength);
   float safeScreenX = max(0.1, uScreenX);
 
-  // Preset B3: External collimated parallel backlight analytic fast path
+  // Preset B3: External collimated parallel backlight analytic path with smooth focal handoff & soft HDR tone-mapping
   if (uCollimated == 1) {
     float M = 1.0 - safeScreenX / safeF;
-    if (abs(safeScreenX - safeF) <= 0.08 || abs(M) < 1e-3) {
-      // Pure-geometric focal point flux weighted by open aperture fraction (honoring occluder X position)
+    float dfFocus = abs(safeScreenX - safeF);
+    vec3 darkBg = (uIsFrosted == 1)
+      ? vec3(0.14, 0.17, 0.21)
+      : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : vec3(0.62, 0.65, 0.69));
+
+    // Continuous smoothstep handoff near focal plane (eliminates ±0.08 cm hard pop when sliding screen across F)
+    float focusBlend = 1.0 - smoothstep(0.06, 0.36, dfFocus);
+    float spotIrrad = 0.0;
+    if (focusBlend > 0.001 || abs(M) < 1e-3) {
       int openCount = 0;
       int nF = clamp(uSamples, 64, 144);
       float diskScaleF = uLensRadius * inversesqrt(float(nF));
@@ -176,39 +185,40 @@ void main() {
       }
       float openFrac = float(openCount) / float(nF);
       float dFocus = length(vec2(y_s - uLensOffsetY, z_s));
-      float spot = exp(-dFocus * dFocus / 0.045) * openFrac * 4.5;
-      vec3 bg = (uIsFrosted == 1)
-        ? vec3(0.14, 0.17, 0.21)
-        : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : vec3(0.62, 0.65, 0.69));
-      vec3 col = clamp(bg + vec3(0.96, 0.99, 1.0) * spot, 0.0, 1.0);
-      float alpha = (uIsFrosted == 1) ? clamp(0.40 + spot * 0.58, 0.40, 0.98) : 1.0;
-      fragColor = vec4(col, alpha);
-      return;
+      float sigma2 = 0.042 + dfFocus * dfFocus * 0.65;
+      spotIrrad = (exp(-dFocus * dFocus / sigma2) * 3.8 + exp(-dFocus * dFocus / (sigma2 * 6.5)) * 0.32) * openFrac;
     }
 
-    float etaLocal = (y_s - uLensOffsetY) / M;
-    float zeta = z_s / M;
-    if (etaLocal * etaLocal + zeta * zeta > uLensRadius * uLensRadius) {
-      vec3 darkBg = (uIsFrosted == 1) ? vec3(0.14, 0.17, 0.21) : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : vec3(0.62, 0.65, 0.69));
-      fragColor = vec4(darkBg, (uIsFrosted == 1) ? 0.40 : 1.0);
-      return;
-    }
-    float eta = uLensOffsetY + etaLocal;
-    float trans = 1.0;
-    if (uOccluderMode != 0) {
-      float aa = 0.045;
-      if (uOccluderX <= 0.001) {
-        trans = occluderTransmittance(eta, zeta, aa);
-      } else if (uOccluderX < safeScreenX + 0.001) {
-        float mOcc = 1.0 - uOccluderX / safeF;
-        trans = occluderTransmittance(uLensOffsetY + mOcc * etaLocal, mOcc * zeta, aa);
+    float diskIrrad = 0.0;
+    if (focusBlend < 0.999 && abs(M) >= 1e-3) {
+      float etaLocal = (y_s - uLensOffsetY) / M;
+      float zeta = z_s / M;
+      float rDisk2 = etaLocal * etaLocal + zeta * zeta;
+      float aaDisk = max(0.04, 0.08 / max(0.05, abs(M)));
+      float rInner = max(0.0, uLensRadius - aaDisk);
+      float insideDisk = 1.0 - smoothstep(rInner * rInner, (uLensRadius + aaDisk) * (uLensRadius + aaDisk), rDisk2);
+      if (insideDisk > 0.001) {
+        float eta = uLensOffsetY + etaLocal;
+        float trans = 1.0;
+        if (uOccluderMode != 0) {
+          float aa = 0.045;
+          if (uOccluderX <= 0.001) {
+            trans = occluderTransmittance(eta, zeta, aa);
+          } else if (uOccluderX < safeScreenX + 0.001) {
+            float mOcc = 1.0 - uOccluderX / safeF;
+            trans = occluderTransmittance(uLensOffsetY + mOcc * etaLocal, mOcc * zeta, aa);
+          }
+        }
+        diskIrrad = insideDisk * trans * clamp(0.85 / max(0.14, M * M), 0.0, 2.8);
       }
     }
-    float inten = trans * clamp(0.85 / max(0.18, M * M), 0.0, 2.2);
-    vec3 darkBg = (uIsFrosted == 1) ? vec3(0.14, 0.17, 0.21) : (uIsBlackScreen == 1 ? vec3(0.010, 0.013, 0.020) : vec3(0.62, 0.65, 0.69));
-    vec3 outCol = clamp(darkBg + vec3(0.88, 0.94, 1.0) * inten, 0.0, 1.0);
-    float alpha = (uIsFrosted == 1) ? clamp(0.40 + inten * 0.58, 0.40, 0.98) : 1.0;
-    fragColor = vec4(outCol, alpha);
+
+    float totalIrrad = mix(diskIrrad, spotIrrad, abs(M) < 1e-3 ? 1.0 : focusBlend);
+    float visBeam = clamp(apertureExposureResponse(totalIrrad * 1.15), 0.0, 1.0);
+    vec3 beamTint = mix(vec3(0.86, 0.93, 1.0), vec3(1.0, 0.995, 0.98), smoothstep(0.55, 1.8, totalIrrad));
+    vec3 outCol = mix(darkBg, beamTint, visBeam) + vec3(0.10, 0.11, 0.12) * smoothstep(1.2, 3.4, totalIrrad);
+    float alpha = (uIsFrosted == 1) ? clamp(0.40 + visBeam * 0.58, 0.40, 0.98) : 1.0;
+    fragColor = vec4(clamp(outCol, 0.0, 1.0), alpha);
     return;
   }
 
@@ -239,13 +249,14 @@ void main() {
   float rc = cos(rotAng);
   float rs = sin(rotAng);
   mat2 diskRot = mat2(rc, -rs, rs, rc);
-  float projK = abs(1.0 + uObjectDistance / safeScreenX - uObjectDistance / safeF);
+  float safeU = max(0.1, uObjectDistance);
+  float projK = abs(1.0 + safeU / safeScreenX - safeU / safeF);
   float tapSpacing = projK * uLensRadius * sqrt(PI * invN);
 
   for (int i = 0; i < 144; i++) {
     if (i >= clampedSamples) break;
     float fi = float(i);
-    float rJitter = sqrt((fi + ignR) / (fi + 0.5));
+    float rJitter = min(1.35, sqrt((fi + ignR) / (fi + 0.5)));
     vec2 samplePt = (diskRot * uDiskSamples[i]) * diskScale;
     samplePt *= rJitter;
     float eta = uLensOffsetY + samplePt.x;
@@ -319,7 +330,8 @@ void main() {
     if (uIsBlackScreen == 0 || uIsFrosted == 1) {
       // On white matte and translucent frosted screens, attenuate green/blue faster than red so the projected
       // F-LED stays vivid crimson instead of washing out to desaturated pink while keeping exposure monotone.
-      float gbAtten = pow(max(0.0, 1.0 - visMix), 2.2);
+      float rem = max(0.0, 1.0 - visMix);
+      float gbAtten = rem <= 1e-6 ? 0.0 : pow(rem, 2.2);
       composed = vec3(
         mix(screenBase.r, pureLedColor.r, visMix),
         screenBase.g * gbAtten + pureLedColor.g * visMix,
@@ -334,7 +346,10 @@ void main() {
     float flameVis = apertureExposureResponse(max(0.0, rawLum));
     float flameMix = clamp(flameVis, 0.0, 1.0);
     vec3 flameNorm = finalColor / max(0.0005, rawLum);
-    vec3 flameColor = flameNorm * vec3(1.12, 0.96, 0.76);
+    // Preserve cobalt-blue wick combustion core while gently warming the incandescent yellow-orange mantle
+    float blueCoreKeep = smoothstep(0.05, 0.35, flameNorm.b - flameNorm.r * 0.65);
+    vec3 flameTint = mix(vec3(1.12, 0.96, 0.76), vec3(1.0, 1.0, 1.0), blueCoreKeep);
+    vec3 flameColor = flameNorm * flameTint;
     vec3 hotCore = vec3(0.16, 0.12, 0.07) * smoothstep(0.80, 2.4, rawLum);
     composed = (uIsBlackScreen == 0 && uIsFrosted == 0)
       ? screenBase * (1.0 - 0.30 * flameMix) + flameColor * flameMix + hotCore
@@ -355,8 +370,19 @@ void main() {
     composed = screenBase + lit * vec3(0.86, 0.90, 0.95);
     frostedLum = max(lit.r, max(lit.g, lit.b));
   }
-  composed = clamp(composed, 0.0, 1.0);
-  float outAlpha = (uIsFrosted == 1) ? clamp(0.40 + frostedLum * 0.58, 0.40, 0.98) : 1.0;
+  // Resolution-adaptive physical paper / frosted-glass micro-grain (uses gl_FragCoord.xy so every RT tier stays razor-fine)
+  // plus gentle forward-scatter glow on frosted glass; unlit black screen stays pure noise-free dark.
+  vec2 centeredUv = vUv - vec2(0.5);
+  float edgeVignette = (uSourceKind == 2) ? 1.0 : (1.0 - dot(centeredUv, centeredUv) * 0.05);
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+  float litMask = (uIsBlackScreen == 1 && uIsFrosted == 0) ? smoothstep(0.02, 0.12, max(composed.r, max(composed.g, composed.b))) : 1.0;
+  float grainAmp = ((uIsFrosted == 1) ? 0.016 : 0.009) * litMask;
+  if (uIsFrosted == 1) {
+    // Subtle translucent frosted-glass subsurface bloom sheen
+    composed += composed * (0.08 * smoothstep(0.15, 0.85, frostedLum));
+  }
+  composed = clamp(composed * edgeVignette + grain * grainAmp, 0.0, 1.0);
+  float outAlpha = (uIsFrosted == 1) ? clamp(0.38 + frostedLum * 0.60, 0.38, 0.98) : 1.0;
   fragColor = vec4(composed, outAlpha);
 }
 `;
@@ -578,6 +604,7 @@ export function createScreenApertureMaterial(sourceTex: DataTexture): ShaderMate
       uSourceRadius: { value: 6 },
       uSourceOffsetY: { value: 0 },
       uCandleSwayZ: { value: 0 },
+      uCandleTilt: { value: 0 },
       uCandleBottomY: { value: 0 },
       uCollimated: { value: 0 },
       uOccluderMode: { value: 0 },

@@ -13,9 +13,11 @@ import {
 } from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { getEffectiveCanvasScale } from '../../runtime/viewportScale';
+import { prefersReducedMotion } from '../../runtime/reducedMotion';
 import { createSafeFrameLoop, type SafeFrameLoop } from '../frameScheduler';
 import {
   QUALITY_PROFILES,
+  bindPageVisibilityPause,
   computeCappedPixelRatio,
   createQualityGovernor,
   type QualityMode,
@@ -29,6 +31,7 @@ import {
   type StudioEnvHandle,
 } from '../studioLookDev';
 import {
+  TEXTURE_SLOTS,
   bindWebGLContextRecovery,
   createStudioOrbitControls,
   createStudioRenderer,
@@ -81,31 +84,34 @@ export interface OpticsSceneHost {
   requestFrame(): void;
   flyTo(pos: Vec3Tuple, target: Vec3Tuple, fov?: number, immediate?: boolean): void;
   markShadowsDirty(): void;
+  isViewDirty(): boolean;
   updateSize(): void;
   dispose(): void;
 }
 
 function refreshProceduralTextures(roots: Scene[]): void {
   const refreshed = new Set<Texture>();
+  const touchTex = (tex: unknown) => {
+    if ((tex instanceof CanvasTexture || tex instanceof DataTexture) && !refreshed.has(tex)) {
+      tex.needsUpdate = true;
+      refreshed.add(tex);
+    }
+  };
   const touchMat = (mat: Material | null | undefined) => {
     if (!mat) return;
     const rec = mat as unknown as Record<string, unknown>;
-    for (const slot of ['map', 'alphaMap', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'normalMap']) {
-      const tex = rec[slot];
-      if ((tex instanceof CanvasTexture || tex instanceof DataTexture) && !refreshed.has(tex)) {
-        tex.needsUpdate = true;
-        refreshed.add(tex);
+    for (const slot of TEXTURE_SLOTS) {
+      touchTex(rec[slot]);
+    }
+    const uniforms = (mat as { uniforms?: Record<string, { value?: unknown }> }).uniforms;
+    if (uniforms) {
+      for (const u of Object.values(uniforms)) {
+        touchTex(u?.value);
       }
     }
   };
   for (const root of roots) {
-    if (
-      (root.background instanceof CanvasTexture || root.background instanceof DataTexture) &&
-      !refreshed.has(root.background)
-    ) {
-      root.background.needsUpdate = true;
-      refreshed.add(root.background);
-    }
+    touchTex(root.background);
     root.traverse((obj: Object3D) => {
       const mat = (obj as { material?: Material | Material[] }).material;
       if (Array.isArray(mat)) mat.forEach(touchMat);
@@ -146,11 +152,22 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
 
+  const STUDIO_CYCLORAMA_CSS =
+    'radial-gradient(ellipse 104% 96% at 50% 48%, rgba(210, 218, 232, 0.09) 0%, rgba(148, 160, 178, 0.035) 45%, rgba(6, 8, 12, 0) 100%), linear-gradient(180deg, #080a0e 0%, #0f1218 54%, #12161e 70%, #090b10 100%)';
+  const prevContainerBg = container.style.background;
+  if (!prevContainerBg) {
+    container.style.background = STUDIO_CYCLORAMA_CSS;
+  }
+
   const canvas = renderer.domElement;
   canvas.style.width = '100%';
   canvas.style.height = '100%';
   canvas.style.display = 'block';
   canvas.style.touchAction = 'none';
+  // Keep canvas transparent until its first real WebGL frame finishes so tab
+  // switches between modes never flash an unpainted #000000 framebuffer.
+  canvas.style.opacity = '0';
+  canvas.style.transition = prefersReducedMotion() ? 'none' : 'opacity 140ms ease-out';
   container.appendChild(canvas);
 
   const scene = new Scene();
@@ -195,22 +212,22 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
   };
   applyEnv();
 
-  const ambient = new AmbientLight(0xdce6f5, 0.16);
-  const keyLight = new DirectionalLight(0xfff5e8, 1.72);
-  keyLight.position.set(20, 48, 34);
+  const ambient = new AmbientLight(0xdce6f5, 0.07);
+  const keyLight = new DirectionalLight(0xfff5e8, 1.88);
+  keyLight.position.set(22, 48, 34);
   configureStudioKeyShadow(keyLight, {
     halfExtent: 58,
     near: 4,
     far: 145,
     bias: -0.0005,
     normalBias: 0.04,
-    radius: 3.0,
+    radius: 2.4,
     mapSize: 2048,
   });
-  const fillLight = new DirectionalLight(0xc8dffb, 0.42);
+  const fillLight = new DirectionalLight(0xc8dffb, 0.36);
   fillLight.position.set(-36, 22, 26);
-  const rimLight = new DirectionalLight(0xffe6cc, 0.94);
-  rimLight.position.set(6, 26, -38);
+  const rimLight = new DirectionalLight(0xffe6cc, 1.14);
+  rimLight.position.set(8, 31, -34);
   scene.add(ambient, keyLight, fillLight, rimLight);
 
   const cameraMotion = createCameraMotionRig(camInit.pos, camInit.target, camInit.fov ?? 35);
@@ -218,7 +235,14 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
 
   let disposed = false;
   let contextLost = false;
+  let firstFramePainted = false;
   let lastFrameTs = 0;
+  let viewDirty = true;
+
+  let lastSizeW = -1;
+  let lastSizeH = -1;
+  let lastSizeDpr = -1;
+  let lastSizeAspect = -1;
 
   const updateSize = () => {
     const w = container.clientWidth;
@@ -229,14 +253,30 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
       (window.devicePixelRatio || 1) * getEffectiveCanvasScale(container),
       currentTier,
     );
+    const aspect = options.getAspect ? options.getAspect(w, h) : w / h;
+    if (
+      w === lastSizeW &&
+      h === lastSizeH &&
+      Math.abs(dpr - lastSizeDpr) < 1e-4 &&
+      Math.abs(aspect - lastSizeAspect) < 1e-4
+    ) {
+      return;
+    }
+    lastSizeW = w;
+    lastSizeH = h;
+    lastSizeDpr = dpr;
+    lastSizeAspect = aspect;
+    viewDirty = true;
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
-    camera.aspect = options.getAspect ? options.getAspect(w, h) : w / h;
+    camera.aspect = aspect;
     camera.updateProjectionMatrix();
   };
 
   const applyTierVisuals = (tier: QualityTier) => {
-    const enableShadows = options.shouldEnableShadows ? options.shouldEnableShadows(tier) : tier === 'high';
+    const enableShadows = options.shouldEnableShadows
+      ? options.shouldEnableShadows(tier)
+      : QUALITY_PROFILES[tier].onDemandShadows;
     renderer.shadowMap.enabled = enableShadows;
     keyLight.castShadow = enableShadows;
     if (enableShadows) renderer.shadowMap.needsUpdate = true;
@@ -281,7 +321,17 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
       camera.position.y += dy;
     }
 
+    if (camMoving || controlsMoving) {
+      viewDirty = true;
+    }
+
+    const frameBefore = renderer.info.render.frame;
     const wantMore = hostRefObj ? options.onFrame(nowMs, dtSec, hostRefObj) : false;
+    if (!firstFramePainted && renderer.info.render.frame > frameBefore) {
+      firstFramePainted = true;
+      canvas.style.opacity = '1';
+    }
+    viewDirty = false;
     const keepGoing = camMoving || controlsMoving || wantMore;
     if (!keepGoing) {
       lastFrameTs = 0;
@@ -328,6 +378,7 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
         immediate,
       );
       if (immediate) {
+        viewDirty = true;
         camera.position.set(...pos);
         controls.target.set(...target);
         if (Math.abs(camera.fov - fov) > 1e-3) {
@@ -341,6 +392,7 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
     markShadowsDirty: () => {
       renderer.shadowMap.needsUpdate = true;
     },
+    isViewDirty: () => viewDirty,
     updateSize,
     dispose: () => {
       if (disposed) return;
@@ -348,7 +400,14 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
       loop.dispose();
       ro.disconnect();
       window.removeEventListener('resize', onWinResize);
+      window.visualViewport?.removeEventListener('resize', onWinResize);
+      if (resizeRafId !== null) {
+        cancelAnimationFrame(resizeRafId);
+        resizeRafId = null;
+      }
+      unbindPageVisibility();
       unbindContextRecovery();
+      controls.removeEventListener('change', onControlsChange);
       controls.dispose();
       envHandle.dispose();
       backdropHandle.dispose();
@@ -356,6 +415,9 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
       renderer.dispose();
       if (canvas.parentElement === container) {
         container.removeChild(canvas);
+      }
+      if (!prevContainerBg) {
+        container.style.background = '';
       }
     },
   };
@@ -369,21 +431,41 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
   options.onActiveTierChange?.(currentTier);
 
   const onControlsChange = () => {
+    viewDirty = true;
     loop.requestFrame();
     options.onControlsChange?.(host);
   };
   controls.addEventListener('change', onControlsChange);
 
+  let resizeRafId: number | null = null;
+  const scheduleResizeUpdate = () => {
+    if (disposed || resizeRafId !== null) return;
+    resizeRafId = requestAnimationFrame(() => {
+      resizeRafId = null;
+      if (disposed) return;
+      updateSize();
+      loop.requestFrame();
+    });
+  };
   const ro = new ResizeObserver(() => {
-    updateSize();
-    loop.requestFrame();
+    scheduleResizeUpdate();
   });
   ro.observe(container);
   const onWinResize = () => {
-    updateSize();
-    loop.requestFrame();
+    scheduleResizeUpdate();
   };
   window.addEventListener('resize', onWinResize);
+  window.visualViewport?.addEventListener('resize', onWinResize);
+  const unbindPageVisibility = bindPageVisibilityPause(
+    () => {
+      lastFrameTs = 0;
+    },
+    () => {
+      if (disposed || contextLost) return;
+      lastFrameTs = 0;
+      loop.requestFrame();
+    },
+  );
 
   let envEpoch = 0;
   const upgradeEnvAsync = () => {
@@ -417,6 +499,8 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
   const unbindContextRecovery = bindWebGLContextRecovery(canvas, {
     onLost: () => {
       contextLost = true;
+      firstFramePainted = false;
+      canvas.style.opacity = '0';
       lastFrameTs = 0;
       options.onContextLost?.();
       options.onRenderStatusChange?.({
@@ -434,6 +518,8 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
       upgradeEnvAsync();
       refreshProceduralTextures([underlayScene, ...allEnvScenes]);
       renderer.shadowMap.needsUpdate = true;
+      lastSizeW = -1;
+      viewDirty = true;
       updateSize();
       options.onContextRestored?.(host);
       options.onRenderStatusChange?.({ ready: true });

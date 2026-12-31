@@ -22,6 +22,7 @@ import {
   Group,
   LessEqualDepth,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -50,7 +51,16 @@ export type ModeBObjectKind = 'cube' | 'sphere' | 'cone';
  * Generates a crisp classic black-and-white soccer ball equirectangular texture
  * using the exact 12 icosahedron vertices (pentagon centers) on the unit sphere.
  */
+let cachedSoccerCanvas: HTMLCanvasElement | null = null;
+
 function createSoccerBallTexture(): CanvasTexture {
+  if (cachedSoccerCanvas) {
+    const tex = new CanvasTexture(cachedSoccerCanvas);
+    tex.colorSpace = SRGBColorSpace;
+    tex.anisotropy = 16;
+    tex.needsUpdate = true;
+    return tex;
+  }
   const w = 1024;
   const h = 512;
   const canvas = document.createElement('canvas');
@@ -93,12 +103,14 @@ function createSoccerBallTexture(): CanvasTexture {
 
       let maxDot = -2;
       let secondDot = -2;
+      let maxIdx = 0;
       for (let k = 0; k < verts.length; k++) {
         const v = verts[k]!;
         const d = nx * v[0] + ny * v[1] + nz * v[2];
         if (d > maxDot) {
           secondDot = maxDot;
           maxDot = d;
+          maxIdx = k;
         } else if (d > secondDot) {
           secondDot = d;
         }
@@ -109,9 +121,22 @@ function createSoccerBallTexture(): CanvasTexture {
       const isHexSeam = Math.abs(maxDot - secondDot) < seamBand || Math.abs(maxDot - pentThreshold) < 0.005;
 
       if (isBlackPent) {
-        data[idx] = 24;
-        data[idx + 1] = 30;
-        data[idx + 2] = 40;
+        // Color top (+Y) pentagons warm crimson and bottom (-Y) pentagons sky blue
+        // so retinal 180-degree inversion vs brain upright restoration is immediately unmistakable.
+        const vy = verts[maxIdx]![1];
+        if (vy > 0.7) {
+          data[idx] = 220;
+          data[idx + 1] = 56;
+          data[idx + 2] = 38;
+        } else if (vy < -0.7) {
+          data[idx] = 14;
+          data[idx + 1] = 132;
+          data[idx + 2] = 199;
+        } else {
+          data[idx] = 24;
+          data[idx + 1] = 30;
+          data[idx + 2] = 40;
+        }
       } else if (isHexSeam) {
         data[idx] = 148;
         data[idx + 1] = 163;
@@ -126,6 +151,7 @@ function createSoccerBallTexture(): CanvasTexture {
   }
 
   ctx.putImageData(img, 0, 0);
+  cachedSoccerCanvas = canvas;
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 16;
@@ -138,8 +164,8 @@ function createSoccerBallTexture(): CanvasTexture {
  * so students immediately see front-back / up-down / left-right inversion in the real image!
  */
 function createSixFaceCubeAtlas(): CanvasTexture {
-  const w = 384;
-  const h = 256;
+  const w = 768;
+  const h = 512;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -152,32 +178,48 @@ function createSixFaceCubeAtlas(): CanvasTexture {
 
   // BoxGeometry face order: +X (right/toward lens), -X (left), +Y (top), -Y (bottom), +Z (front), -Z (back)
   const faces = [
-    { bg: '#dc2626', border: '#fecaca', text: '#ffffff', stroke: 'rgba(15,23,42,0.85)', label: '近' }, // +X toward lens (Red)
-    { bg: '#2563eb', border: '#bfdbfe', text: '#ffffff', stroke: 'rgba(15,23,42,0.85)', label: '远' }, // -X away from lens (Blue)
-    { bg: '#eab308', border: '#fef08a', text: '#0f172a', stroke: 'rgba(255,255,255,0.45)', label: '上' }, // +Y top (Yellow)
-    { bg: '#10b981', border: '#a7f3d0', text: '#0f172a', stroke: 'rgba(255,255,255,0.4)', label: '下' }, // -Y bottom (Emerald)
-    { bg: '#f97316', border: '#fed7aa', text: '#0f172a', stroke: 'rgba(255,255,255,0.4)', label: '前' }, // +Z front (Orange)
-    { bg: '#7c3aed', border: '#ddd6fe', text: '#ffffff', stroke: 'rgba(15,23,42,0.85)', label: '后' }, // -Z back (Violet)
+    { bg: '#dc2626', deep: '#991b1b', border: '#fecaca', text: '#ffffff', stroke: 'rgba(15,23,42,0.85)', label: '近' },
+    { bg: '#2563eb', deep: '#1e3a8a', border: '#bfdbfe', text: '#ffffff', stroke: 'rgba(15,23,42,0.85)', label: '远' },
+    { bg: '#eab308', deep: '#a16207', border: '#fef08a', text: '#0f172a', stroke: 'rgba(255,255,255,0.45)', label: '上' },
+    { bg: '#10b981', deep: '#065f46', border: '#a7f3d0', text: '#0f172a', stroke: 'rgba(255,255,255,0.4)', label: '下' },
+    { bg: '#f97316', deep: '#9a3412', border: '#fed7aa', text: '#0f172a', stroke: 'rgba(255,255,255,0.4)', label: '前' },
+    { bg: '#7c3aed', deep: '#4c1d95', border: '#ddd6fe', text: '#ffffff', stroke: 'rgba(15,23,42,0.85)', label: '后' },
   ];
 
-  const cellW = 128;
-  const cellH = 128;
+  const cellW = 256;
+  const cellH = 256;
   faces.forEach((f, i) => {
     const col = i % 3;
     const row = Math.floor(i / 3);
     const x0 = col * cellW;
     const y0 = row * cellH;
-    ctx.fillStyle = f.bg;
+    const grad = ctx.createRadialGradient(
+      x0 + cellW * 0.42,
+      y0 + cellH * 0.38,
+      14,
+      x0 + cellW * 0.5,
+      y0 + cellH * 0.5,
+      cellW * 0.72,
+    );
+    grad.addColorStop(0, f.bg);
+    grad.addColorStop(1, f.deep);
+    ctx.fillStyle = grad;
     ctx.fillRect(x0, y0, cellW, cellH);
+
+    // Subtle machined chamfer frame highlight + inner dark recess line
     ctx.strokeStyle = f.border;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(x0 + 5, y0 + 5, cellW - 10, cellH - 10);
-    ctx.font = canvasFont(56, 800);
+    ctx.lineWidth = 10;
+    ctx.strokeRect(x0 + 10, y0 + 10, cellW - 20, cellH - 20);
+    ctx.strokeStyle = 'rgba(2, 6, 23, 0.28)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x0 + 20, y0 + 20, cellW - 40, cellH - 40);
+
+    ctx.font = canvasFont(112, 800);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = f.stroke;
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 10;
     ctx.strokeText(f.label, x0 + cellW * 0.5, y0 + cellH * 0.52);
     ctx.fillStyle = f.text;
     ctx.fillText(f.label, x0 + cellW * 0.5, y0 + cellH * 0.52);
@@ -188,7 +230,7 @@ function createSixFaceCubeAtlas(): CanvasTexture {
   tex.minFilter = LinearFilter;
   tex.magFilter = LinearFilter;
   tex.generateMipmaps = false;
-  tex.anisotropy = 16;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }
@@ -221,7 +263,7 @@ function remapBoxUvsToSixFaceAtlas(box: BoxGeometry): void {
 }
 
 function createConeTexture(): CanvasTexture {
-  const size = 256;
+  const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -232,13 +274,22 @@ function createConeTexture(): CanvasTexture {
     return tex;
   }
   const grad = ctx.createLinearGradient(0, 0, 0, size);
-  grad.addColorStop(0, '#38bdf8');
-  grad.addColorStop(1, '#1d4ed8');
+  grad.addColorStop(0, '#7dd3fc');
+  grad.addColorStop(0.28, '#38bdf8');
+  grad.addColorStop(0.72, '#1d4ed8');
+  grad.addColorStop(1, '#1e3a8a');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+
+  // Subtle lathe-turned satin aluminum horizontal brush sheen
+  for (let y = 0; y < size; y += 3) {
+    const alpha = 0.03 + 0.03 * Math.sin(y * 0.45);
+    ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+    ctx.fillRect(0, y, size, 1);
+  }
+  ctx.strokeStyle = 'rgba(224, 242, 254, 0.42)';
   ctx.lineWidth = 3;
-  for (let i = 0; i <= size; i += 32) {
+  for (let i = 0; i <= size; i += 64) {
     ctx.beginPath();
     ctx.moveTo(i, 0);
     ctx.lineTo(i, size);
@@ -250,10 +301,10 @@ function createConeTexture(): CanvasTexture {
   }
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
-  tex.minFilter = LinearFilter;
+  tex.minFilter = LinearMipmapLinearFilter;
   tex.magFilter = LinearFilter;
-  tex.generateMipmaps = false;
-  tex.anisotropy = 16;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }
@@ -386,6 +437,7 @@ export function createModeB3DRig(): ModeB3DRig {
         roughness: matte ? 0.92 : 0.36,
         metalness: matte ? 0.0 : 0.1,
         envMapIntensity: matte ? 0.12 : 1.0,
+        depthFunc: LessEqualDepth,
         side: DoubleSide,
       }),
       virt: new MeshStandardMaterial({
@@ -407,10 +459,12 @@ export function createModeB3DRig(): ModeB3DRig {
   const coneMats = makePair(coneTex);
 
   // High-subdivision geometries for smooth projective curvature
-  const cubeGeo = new BoxGeometry(5.6, 5.6, 5.6, 16, 16, 16);
+  const CUBE_HALF_SPAN_CM = 2.8;
+  const CONE_HALF_LENGTH_CM = 3.0;
+  const cubeGeo = new BoxGeometry(CUBE_HALF_SPAN_CM * 2, CUBE_HALF_SPAN_CM * 2, CUBE_HALF_SPAN_CM * 2, 16, 16, 16);
   remapBoxUvsToSixFaceAtlas(cubeGeo);
   const sphereGeo = new SphereGeometry(SPHERE_RADIUS_CM, 44, 32);
-  const coneGeo = new ConeGeometry(3.0, 6.0, 36, 16);
+  const coneGeo = new ConeGeometry(3.0, CONE_HALF_LENGTH_CM * 2, 36, 16);
   coneGeo.rotateZ(-Math.PI / 2); // cone tip points toward +X (toward lens)
 
   const objectMeshes: Record<'cube' | 'sphere' | 'cone', Mesh> = {
@@ -431,7 +485,7 @@ export function createModeB3DRig(): ModeB3DRig {
   let isRealGhost = false;
   let retinaOpaqueOverride = false;
 
-  const GHOST_REAL_OPACITY = 0.42;
+  const GHOST_REAL_OPACITY = 0.32;
 
   const applyStandardRealMatVisualState = (mat: MeshStandardMaterial, needsRecompile: boolean) => {
     if (isRealGhost) {
@@ -443,6 +497,7 @@ export function createModeB3DRig(): ModeB3DRig {
       mat.opacity = 1.0;
       mat.depthWrite = true;
     }
+    realPrepassMesh.visible = realMesh.visible && isRealGhost && !retinaOpaqueOverride;
     if (needsRecompile) {
       mat.needsUpdate = true;
     }
@@ -481,16 +536,21 @@ export function createModeB3DRig(): ModeB3DRig {
   virtGeo.setAttribute('uv', virtUvAttr);
   virtGeo.setDrawRange(0, 0);
 
+  const realPrepassMesh: Mesh<BufferGeometry, Material> = new Mesh(realGeo, virtDepthPrepassMat);
   const realMesh: Mesh<BufferGeometry, Material> = new Mesh(realGeo, sphereMats.real);
   const virtPrepassMesh: Mesh<BufferGeometry, Material> = new Mesh(virtGeo, virtDepthPrepassMat);
   const virtMesh: Mesh<BufferGeometry, Material> = new Mesh(virtGeo, sphereMats.virt);
   // Mandatory per v2.3.1: transformed projective meshes disable stale frustum culling
+  realPrepassMesh.frustumCulled = false;
+  realPrepassMesh.renderOrder = 1;
+  realPrepassMesh.visible = false;
   realMesh.frustumCulled = false;
+  realMesh.renderOrder = 2;
   virtPrepassMesh.frustumCulled = false;
   virtPrepassMesh.renderOrder = 3;
   virtMesh.frustumCulled = false;
   virtMesh.renderOrder = 4;
-  imageGroup.add(realMesh, virtPrepassMesh, virtMesh);
+  imageGroup.add(realPrepassMesh, realMesh, virtPrepassMesh, virtMesh);
 
   // High-contrast geometric center markers for sphere & cube (always visible via depthTest=false + dark outline)
   // so students can directly compare the true ball/cube center vs the vivid orange 2F focal marker!
@@ -509,9 +569,9 @@ export function createModeB3DRig(): ModeB3DRig {
     g.add(outline, dot);
     return g;
   };
-  const objCenterMarker = makeCenterMarker(0x22c55e, 0x052e16); // vivid emerald green = object geometric center
+  const objCenterMarker = makeCenterMarker(0x38bdf8, 0x082f49); // sky blue (CVD-safe) = object geometric center
   objectGroup.add(objCenterMarker);
-  const imgCenterMarker = makeCenterMarker(0xec4899, 0x500724); // vivid magenta-pink = image geometric center
+  const imgCenterMarker = makeCenterMarker(0xf97316, 0x431407); // vivid orange (CVD-safe pair) = image geometric center
   imageGroup.add(imgCenterMarker);
 
   const transformClippedBuffer = (
@@ -607,6 +667,7 @@ export function createModeB3DRig(): ModeB3DRig {
     objectMeshes.cone.visible = kind === 'cone';
 
     realMesh.visible = true;
+    realPrepassMesh.visible = isRealGhost && !retinaOpaqueOverride;
     virtPrepassMesh.visible = true;
     virtMesh.visible = true;
 
@@ -694,7 +755,7 @@ export function createModeB3DRig(): ModeB3DRig {
     // - For cube / cone: exact conjugate image of the geometric center (-u, 0, 0).
     hasClosedRealImage = false;
     const halfSpan =
-      activeKind === 'sphere' ? SPHERE_RADIUS_CM : activeKind === 'cube' ? 2.8 : 2.6;
+      activeKind === 'sphere' ? SPHERE_RADIUS_CM : activeKind === 'cube' ? CUBE_HALF_SPAN_CM : CONE_HALF_LENGTH_CM;
     const isClosedReal = objectDistanceCm > focalLengthCm + halfSpan + 0.05;
     const isClosedVirt = objectDistanceCm < focalLengthCm - halfSpan - 0.05;
     if (isClosedReal || isClosedVirt) {
@@ -732,13 +793,15 @@ export function createModeB3DRig(): ModeB3DRig {
     }
   };
 
+  const allRealMats: readonly MeshStandardMaterial[] = [sphereMats.real, cubeMats.real, coneMats.real];
+
   const setRealImageAuxiliaryGhost = (ghost: boolean) => {
     if (ghost === isRealGhost) return;
     isRealGhost = ghost;
     if (!ghost) {
       retinaOpaqueOverride = false;
     }
-    for (const mat of [sphereMats.real, cubeMats.real, coneMats.real]) {
+    for (const mat of allRealMats) {
       applyStandardRealMatVisualState(mat, true);
     }
   };
@@ -747,7 +810,7 @@ export function createModeB3DRig(): ModeB3DRig {
     if (!isRealGhost) return;
     if (override === retinaOpaqueOverride) return;
     retinaOpaqueOverride = override;
-    for (const mat of [sphereMats.real, cubeMats.real, coneMats.real]) {
+    for (const mat of allRealMats) {
       applyStandardRealMatVisualState(mat, false);
     }
   };

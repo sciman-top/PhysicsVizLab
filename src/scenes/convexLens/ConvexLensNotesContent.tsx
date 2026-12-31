@@ -97,7 +97,7 @@ function ModeANotes() {
         <h3>结合动画这样理解</h3>
         <ul>
           <li>
-            <strong>看光路成因</strong>：在底栏直选「蜡烛 / F灯 / 点光源」与「无线 / 二线 / 三线 / 五线 / 光锥」或点击「光线动画」，直接在舞台拖动物体连续跨过{' '}
+            <strong>看光路成因</strong>：在底栏直选「蜡烛 / F灯 / 点光源」与「二线 / 三线 / 五线 / 光锥」（再次点击当前线型可关闭光线）或点击「光线动画」，直接在舞台拖动物体连续跨过{' '}
             <Formula>2<Var>F</Var></Formula> 与 <Formula><Var>F</Var></Formula>，实时观察左上角成像规律与放大率变化。
           </li>
           <li>
@@ -114,8 +114,8 @@ function ModeANotes() {
         <h3>模型与科学边界</h3>
         <ul>
           <li>
-            外部凸透镜处于空气中（<Formula><Var>n</Var><Op>=</Op><Var>n′</Var><Op>=</Op>1</Formula>），折射严格发生在{' '}
-            <Formula><Var>x</Var><Op>=</Op>0</Formula> 理想薄透镜平面，3D 玻璃壳仅作外观呈现；光屏采用反向孔径 Fibonacci 采样与几何立体角加权模拟，不含波动衍射艾里斑，亮度经有界单调色调映射以兼顾大屏对比度。
+            外部凸透镜处于空气中（<Formula><Var>n</Var><Op>=</Op><Var>n′</Var><Op>=</Op>1</Formula>），折射严格发生在理想薄透镜平面（默认{' '}
+            <Formula><Var>x</Var><Op>=</Op>0</Formula>），3D 玻璃壳仅作外观呈现；光屏采用反向孔径 Fibonacci 采样与几何立体角加权模拟，不含波动衍射艾里斑，亮度经有界单调色调映射以兼顾大屏对比度。
           </li>
           <li>
             开启「空中示意像」时的悬浮实像仅为空间位置示意，实际教室空气中侧视不可见，须由光屏漫反射或从像后正对光束观察；真实玻璃透镜前后表面还存在微弱反射副像（前凸面镜成正立缩小虚像、后凹面镜成倒立实像），本模式聚焦主折射规律。
@@ -166,10 +166,10 @@ function EyeSingleNotes() {
             <strong>体验正常眼变焦</strong>：先点「正常眼」，在「看远 ∞」与「看近 25」之间切换，再拖动「晶状体 f」滑条，观察晶状体变厚/变薄如何把聚焦点拉回视网膜。
           </li>
           <li>
-            <strong>观察像点前移与后移</strong>：依次点击「近视眼」「远视眼」或直接拖动「眼轴 ΔL」，对比焦点落在视网膜前/后时视网膜上的散焦光斑。
+            <strong>观察像点前移与后移</strong>：依次点击「近视眼」「远视眼」「老花眼」或直接拖动「眼轴 ΔL」，对比焦点落在视网膜前/后时视网膜上的散焦光斑。
           </li>
           <li>
-            <strong>验证凹/凸透镜矫正</strong>：点击「凹透镜」「凸透镜」或一键「精准配镜」，微调「镜 f」，直接看清凹透镜发散推后焦点、凸透镜会聚拉前焦点的光路变化。
+            <strong>验证凹/凸透镜矫正</strong>：点击「凹透镜」「凸透镜」或一键「精准配镜」，微调眼镜片度数滑条，直接看清凹透镜发散推后焦点、凸透镜会聚拉前焦点的光路变化。
           </li>
         </ul>
       </div>
@@ -253,10 +253,10 @@ function EyeViewNotes() {
         <h3>结合动画这样理解</h3>
         <ul>
           <li>
-            <strong>连续拖眼看翻转</strong>：保持「物距 20 cm」，将「眼位」从 <Formula>50<Unit>cm</Unit></Formula> 缓慢拖向 <Formula>3<Unit>cm</Unit></Formula>，盯住右上角「裸眼基准（25 cm）/ 视网膜 / 大脑视觉」三连窗，亲眼见证“清晰倒立 → 模糊倒立 → 看不见 → 模糊正立”的全过程。
+            <strong>连续拖眼看翻转</strong>：保持「物距 20 cm」，在 3D 舞台上将人眼从 <Formula>50<Unit>cm</Unit></Formula> 缓慢拖向 <Formula>3<Unit>cm</Unit></Formula>，盯住右上角「裸眼基准（25 cm）/ 视网膜 / 大脑视觉」三连窗，亲眼见证“清晰倒立 → 模糊倒立 → 看不见 → 模糊正立”的全过程。
           </li>
           <li>
-            <strong>一键复现经典情景</strong>：打开顶栏「典型情景」，依次点击「像前看实像（模糊正立）」「像前戴凹镜（清晰正立）」「物在焦点（平行光正立）」与「眼在焦内看实像（恒正立）」。
+            <strong>一键复现经典情景</strong>：打开底栏右端「典型情景」，依次点击「像前看实像（模糊正立）」「像前戴凹镜（清晰正立）」「物在焦点（平行光正立）」与「眼在焦内看实像（恒正立）」。
           </li>
           <li>
             <strong>给虚物“配近视镜”</strong>：在「像前看实像」下点击「凹透镜」或「精准配镜」，观察光路略微发散后，视网膜上的倒立像如何瞬间变清晰。
@@ -296,9 +296,9 @@ function ModeBNotes() {
               <Var sub="2">y</Var><Op>=</Op><Frac num={<><Var>f</Var><Var sub="1">y</Var></>} den={<><Var sub="1">x</Var><Op>+</Op><Var>f</Var></>} />
             </Formula>
             （物在 <Formula><Var sub="1">x</Var><Op>&lt;</Op>0</Formula>）。横向放大率为{' '}
-            <Formula><Var>m</Var><Op>=</Op><Op>−</Op><Frac num={<Var>v</Var>} den={<Var>u</Var>} /></Formula>，而沿主光轴的<strong>轴向（纵深）放大率</strong>为{' '}
-            <Formula><Var sub="∥">m</Var><Op>=</Op><Var sup="2">m</Var></Formula>（在折射率为 <Formula><Var>n′</Var></Formula> 的介质中为{' '}
-            <Formula><Var sub="∥">m</Var><Op>=</Op><Var>n′</Var><Var sup="2">m</Var></Formula>）。
+            <Formula><Var>m</Var><Op>=</Op><Op>−</Op><Frac num={<Var>v</Var>} den={<Var>u</Var>} /></Formula>，而沿主光轴的<strong>轴向（纵深）放大率</strong>大小为{' '}
+            <Formula>|<Var sub="∥">m</Var>|<Op>=</Op><Var sup="2">m</Var></Formula>（在折射率为 <Formula><Var>n′</Var></Formula> 的介质中为{' '}
+            <Formula>|<Var sub="∥">m</Var>|<Op>=</Op><Var>n′</Var><Var sup="2">m</Var></Formula>）。
           </li>
           <li>
             <strong>远压扁、近拉长</strong>：当物体远离透镜（<Formula>|<Var>m</Var>|<Op>&lt;</Op>1</Formula>）时，纵深按 <Formula><Var sup="2">m</Var></Formula> 剧烈压缩，像被压扁；当物体逼近焦点（<Formula>|<Var>m</Var>|<Op>&gt;</Op>1</Formula>）时，纵深被急剧拉长，近焦端比远焦端放大得多。

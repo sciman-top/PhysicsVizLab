@@ -177,6 +177,12 @@ export type ApertureSource =
 
 export type ApertureOccluder =
   | { readonly kind: 'none' }
+  /**
+   * Half-lens top/bottom opaque card.
+   * `cutEdgeYCm` is ALWAYS expressed in **lens-local Y coordinates** (offset relative to `lensOffsetYCm`),
+   * matching the GPU shader (`uOccOffsetY`). Callers with world-space Y must query via
+   * `isPointOccludedWithLensFrame(occluder, worldYCm, worldZCm, lensOffsetYCm)`.
+   */
   | { readonly kind: 'half-lens-top'; readonly xCm: number; readonly cutEdgeYCm?: number; readonly cardSizeCm?: number }
   | { readonly kind: 'half-lens-bottom'; readonly xCm: number; readonly cutEdgeYCm?: number; readonly cardSizeCm?: number }
   | { readonly kind: 'disk'; readonly xCm: number; readonly centerYCm: number; readonly centerZCm: number; readonly radiusCm: number }
@@ -320,7 +326,7 @@ export interface ApertureIntegrationResult {
  * Singularity-free across all u > 0 (including u = f and u < f), handles left/lens/right
  * occlusion and special planes (x_o = v, x_s = v, x_o = x_s) via per-ray geometry.
  */
-function isPointOccludedWithLensFrame(
+export function isPointOccludedWithLensFrame(
   occluder: ApertureOccluder,
   yCm: number,
   zCm: number,

@@ -296,6 +296,7 @@ export function createModeADragController(options: ModeADragControllerOptions): 
       const rawX = dragAxis === 'x' || dragAxis === 'xy' ? dragHitPoint.x + dragOffsetX : dragStartValX;
       const rawY = dragAxis === 'y' || dragAxis === 'xy' ? dragHitPoint.y + dragOffsetY : dragStartValY;
       const xSign = p.mirrorOpticalX ? -1 : 1;
+      const clampedOccX = computeClampedOccX(p);
 
       if (activeDrag === 'candle-probe') {
         const candleBottomY = p.candleBaseYCm + p.waxHeightCm;
@@ -305,8 +306,8 @@ export function createModeADragController(options: ModeADragControllerOptions): 
         if (dragAxis === 'x' || dragAxis === 'xy') {
           const baseMinU = MIN_OBJECT_DISTANCE_CM;
           const occMinU =
-            p.occluderMode !== 0 && p.occluderXCm < -0.05 && !p.collimatedParallel
-              ? -p.occluderXCm + 1.5
+            p.occluderMode !== 0 && clampedOccX < -0.05 && !p.collimatedParallel
+              ? -clampedOccX + 1.5
               : baseMinU;
           const minU = Math.max(baseMinU, occMinU, p.minObjectDistanceCm ?? baseMinU);
           const railMaxU = xSign > 0 ? p.lensXCm - BENCH_SAFE_MIN_X_CM : BENCH_SAFE_MAX_X_CM - p.lensXCm;
@@ -341,21 +342,21 @@ export function createModeADragController(options: ModeADragControllerOptions): 
           }
         }
       } else if (activeDrag === 'lens') {
-        const occAbsX = p.lensXCm + xSign * p.occluderXCm;
+        const occAbsX = p.lensXCm + xSign * clampedOccX;
         const minFromOcc =
-          p.occluderMode !== 0 && p.occluderXCm < -0.05
+          p.occluderMode !== 0 && clampedOccX < -0.05
             ? xSign > 0
               ? occAbsX + 1.5
               : Number.NEGATIVE_INFINITY
-            : p.occluderMode !== 0 && p.occluderXCm > 0.05 && xSign < 0
+            : p.occluderMode !== 0 && clampedOccX > 0.05 && xSign < 0
               ? occAbsX + 1.5
               : Number.NEGATIVE_INFINITY;
         const maxFromOcc =
-          p.occluderMode !== 0 && p.occluderXCm > 0.05
+          p.occluderMode !== 0 && clampedOccX > 0.05
             ? xSign > 0
               ? occAbsX - 1.5
               : Number.POSITIVE_INFINITY
-            : p.occluderMode !== 0 && p.occluderXCm < -0.05 && xSign < 0
+            : p.occluderMode !== 0 && clampedOccX < -0.05 && xSign < 0
               ? occAbsX - 1.5
               : Number.POSITIVE_INFINITY;
         let railMinX: number;
@@ -365,8 +366,8 @@ export function createModeADragController(options: ModeADragControllerOptions): 
           const screenAbsX = p.lensXCm + xSign * p.screenDistanceCm;
           if (xSign > 0) {
             railMinX = Math.max(
-              BENCH_SAFE_MIN_X_CM + MIN_OBJECT_DISTANCE_CM,
-              sourceAbsX + MIN_OBJECT_DISTANCE_CM,
+              p.collimatedParallel ? BENCH_SAFE_MIN_X_CM : BENCH_SAFE_MIN_X_CM + MIN_OBJECT_DISTANCE_CM,
+              p.collimatedParallel ? BENCH_SAFE_MIN_X_CM : sourceAbsX + MIN_OBJECT_DISTANCE_CM,
               minFromOcc,
             );
             railMaxX = Math.min(
@@ -381,8 +382,8 @@ export function createModeADragController(options: ModeADragControllerOptions): 
               minFromOcc,
             );
             railMaxX = Math.min(
-              BENCH_SAFE_MAX_X_CM - MIN_OBJECT_DISTANCE_CM,
-              sourceAbsX - MIN_OBJECT_DISTANCE_CM,
+              p.collimatedParallel ? BENCH_SAFE_MAX_X_CM : BENCH_SAFE_MAX_X_CM - MIN_OBJECT_DISTANCE_CM,
+              p.collimatedParallel ? BENCH_SAFE_MAX_X_CM : sourceAbsX - MIN_OBJECT_DISTANCE_CM,
               maxFromOcc,
             );
           }
@@ -406,8 +407,8 @@ export function createModeADragController(options: ModeADragControllerOptions): 
       } else if (activeDrag === 'screen') {
         if (dragAxis === 'x') {
           const minScreenDist =
-            p.occluderMode !== 0 && p.occluderXCm > 0.05
-              ? Math.max(MIN_SCREEN_DISTANCE_CM, p.occluderXCm + 1.5)
+            p.occluderMode !== 0 && clampedOccX > 0.05
+              ? Math.max(MIN_SCREEN_DISTANCE_CM, clampedOccX + 1.5)
               : MIN_SCREEN_DISTANCE_CM;
           const railMaxScreen = xSign > 0 ? BENCH_SAFE_MAX_X_CM - p.lensXCm : p.lensXCm - BENCH_SAFE_MIN_X_CM;
           const maxScreenDist = Math.max(
@@ -489,6 +490,10 @@ export function createModeADragController(options: ModeADragControllerOptions): 
       return;
     }
     const p = getProps();
+    if (activeSplitPane === 'upper' && !p.splitConjugate) {
+      dragController.reset(true);
+      return;
+    }
     const stillValid =
       (activeDrag === 'candle-probe' &&
         Boolean(p.candleProbeEnabled) &&

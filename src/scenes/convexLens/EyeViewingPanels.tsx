@@ -11,7 +11,8 @@ import {
   F_LED_CHIPS,
   F_LED_HALF_SPAN_CM,
 } from '../../domain/optics/presets';
-import { BAR_DIVIDER_STYLE, DROPDOWN_PANEL_STYLE } from './constants';
+import { Var } from '../../ui/PhysMath';
+import { BAR_DIVIDER_STYLE, ctrlButtonStyle, DROPUP_PANEL_STYLE } from './constants';
 
 const F_LED_SVG_DOTS = F_LED_CHIPS.map((c) => ({
   cx: Number((50 - (c.z / F_LED_HALF_SPAN_CM) * 36).toFixed(2)),
@@ -55,7 +56,7 @@ export function EyeViewingPerceptionCard({
   const unresolvable = result.isImageUnresolvable || result.perceivedOrientation === 'none';
 
   // Paraxial angular magnification & main-lens field-stop aperture (single source of truth in humanEyeEngine.ts)
-  const { angularMagnification: angularMag, apertureAngularMag } =
+  const { angularMagnification: angularMag } =
     computeEyeViewingPerceptionMetrics({
       result,
       lensFocalLengthCm,
@@ -70,9 +71,9 @@ export function EyeViewingPerceptionCard({
   const BASE_REF_SCALE = 0.48;
   const imgScale = Math.min(8.0, angularMag) * BASE_REF_SCALE;
 
-  // Main-lens circular field-stop radius in 100×100 SVG space (exact cat's-eye / keyhole vignetting)
-  const refHalfHeightSvg = 36 * BASE_REF_SCALE; // 17.28 SVG units == theta25
-  const apertureRadiusSvg = Number(Math.min(47, Math.max(16, apertureAngularMag * refHalfHeightSvg)).toFixed(1));
+  // Fixed circular lens frame radius in 100×100 SVG space (represents the physical lens rim,
+  // always visible, always crisp, and constant size regardless of magnification or defocus).
+  const LENS_FRAME_RADIUS_SVG = 44;
   const floodFillColor =
     sourceKind === 'candle' ? 'rgba(251, 166, 60, 0.68)' : 'rgba(255, 34, 40, 0.64)';
 
@@ -90,7 +91,7 @@ export function EyeViewingPerceptionCard({
     forceVisible = false,
   ) => {
     const effectiveBlurPx = blurOverridePx ?? blurPx;
-    const svgFilter =
+    const contentFilter =
       !forceVisible && unresolvable
         ? undefined
         : effectiveBlurPx > 0.05
@@ -101,7 +102,7 @@ export function EyeViewingPerceptionCard({
         <circle
           cx="50"
           cy="50"
-          r={apertureRadiusSvg}
+          r={LENS_FRAME_RADIUS_SVG}
           fill={floodFillColor}
           style={{ filter: `blur(${unresolvableBlurPx.toFixed(1)}px)` }}
         />
@@ -120,22 +121,26 @@ export function EyeViewingPerceptionCard({
       );
 
     return (
-      <svg width="128" height="128" viewBox="0 0 100 100" style={{ display: 'block', filter: svgFilter }}>
+      <svg width="128" height="128" viewBox="0 0 100 100" style={{ display: 'block' }}>
         {clipId !== null ? (
           <>
             <defs>
               <clipPath id={clipId}>
-                <circle cx="50" cy="50" r={apertureRadiusSvg} />
+                <circle cx="50" cy="50" r={LENS_FRAME_RADIUS_SVG} />
               </clipPath>
             </defs>
-            <g clipPath={`url(#${clipId})`}>{drawContent()}</g>
+            <g clipPath={`url(#${clipId})`}>
+              <svg width="100" height="100" viewBox="0 0 100 100" style={{ filter: contentFilter }}>
+                {drawContent()}
+              </svg>
+            </g>
             <circle
               cx="50"
               cy="50"
-              r={apertureRadiusSvg}
+              r={LENS_FRAME_RADIUS_SVG}
               fill="none"
-              stroke="rgba(148, 163, 184, 0.36)"
-              strokeWidth="1.2"
+              stroke="rgba(148, 163, 184, 0.52)"
+              strokeWidth="1.5"
             />
           </>
         ) : (
@@ -180,8 +185,10 @@ export function EyeViewingPerceptionCard({
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
         {/* Reference: Original object at 25 cm near-point (1.00x) */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#cbd5e1', whiteSpace: 'nowrap' }}>裸眼基准（25 cm）</div>
+        <div style={{ width: 176, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+          <div style={{ height: 26, lineHeight: '26px', fontSize: 18, fontWeight: 700, color: '#cbd5e1', whiteSpace: 'nowrap', textAlign: 'center' }}>
+            裸眼基准（25 cm）
+          </div>
           <div
             style={{
               width: 134,
@@ -203,8 +210,8 @@ export function EyeViewingPerceptionCard({
         <div style={{ width: 1, height: 98, marginTop: 24, background: 'rgba(148, 163, 184, 0.28)', flexShrink: 0 }} />
 
         {/* Middle: Retina rounded-square window (orange rim, unified with Mode B) */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#fed7aa', whiteSpace: 'nowrap' }}>
+        <div style={{ width: 176, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+          <div style={{ height: 26, lineHeight: '26px', fontSize: 18, fontWeight: 700, color: '#fed7aa', whiteSpace: 'nowrap', textAlign: 'center' }}>
             视网膜（{unresolvable ? '散焦' : result.retinaOrientation === 'inverted' ? '倒立实像' : '正立实像'}）
           </div>
           <div
@@ -225,11 +232,11 @@ export function EyeViewingPerceptionCard({
           </div>
         </div>
 
-        <div style={{ color: '#7dd3fc', fontSize: 18, fontWeight: 800, paddingTop: 24 }}>→</div>
+        <div style={{ width: 18, flexShrink: 0, textAlign: 'center', color: '#7dd3fc', fontSize: 18, fontWeight: 800, paddingTop: 24 }}>→</div>
 
         {/* Right: Brain visual cortex rounded-square window (blue rim, unified with Mode B) */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <div style={{ fontSize: 18, fontWeight: 700, color: '#bae6fd', whiteSpace: 'nowrap' }}>
+        <div style={{ width: 176, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+          <div style={{ height: 26, lineHeight: '26px', fontSize: 18, fontWeight: 700, color: '#bae6fd', whiteSpace: 'nowrap', textAlign: 'center' }}>
             大脑视觉（{unresolvable ? '看不见' : result.perceivedOrientation === 'upright' ? '正立像' : '倒立像'}）
           </div>
           <div
@@ -256,6 +263,7 @@ export function EyeViewingPerceptionCard({
           fontSize: 18,
           color: '#e2e8f0',
           lineHeight: '26px',
+          minHeight: 26,
           textAlign: 'center',
         }}
       >
@@ -272,9 +280,7 @@ export function EyeViewingPerceptionCard({
         }}
       >
         <span>视角放大率 {angularMag.toFixed(2)}× · 清晰度 {result.perceivedSharpnessPct}% · 近点 10 cm</span>
-        {lensFocalLengthCm !== undefined && (
-          <span style={{ fontVariantNumeric: 'tabular-nums' }}>主镜 f = {lensFocalLengthCm.toFixed(1)} cm</span>
-        )}
+        <span style={{ fontVariantNumeric: 'tabular-nums' }}>主镜 <Var>f</Var> = {lensFocalLengthCm.toFixed(1)} cm</span>
       </div>
       {inSituObjDistCm !== null && (
         <div
@@ -299,164 +305,48 @@ export function EyeViewingPerceptionCard({
   );
 }
 
-/** Top-bar middle toolbar for 眼观实像: 典型情景 ▾ | 标注 */
-export function EyeViewingTopToolbar(props: {
+/** Bottom control bar slice for 眼观实像: F灯、蜡烛 | 凸透镜、凹透镜、透镜调节滑条、精准配镜 | 典型情景 ▴ */
+export function EyeViewingControlBarSlice(props: {
+  eyeViewSourceKind: 'f-led' | 'candle';
+  eyeViewLensF?: number;
   eyeViewObjU: number;
   eyeViewEyeX: number;
   eyeViewGlassesEnabled: boolean;
   eyeViewGlassesFocalCm: number;
-  eyeShowLabels: boolean;
+  eyeViewingResult: EyeViewingLensResult;
+  eyeShowLabels?: boolean;
+  onToggleLabels?: () => void;
   presetMenuOpen: boolean;
   onTogglePresetMenu: () => void;
   onClosePresetMenu: () => void;
   onChangeLensF: (f: number) => void;
   onChangeObjU: (u: number) => void;
   onChangeEyeX: (x: number) => void;
+  onChangeSourceKind: (kind: 'f-led' | 'candle') => void;
   onChangeGlassesEnabled: (enabled: boolean) => void;
   onChangeGlassesFocalCm: (f: number) => void;
   onApplyPreset?: (preset: EyeViewingLensPreset) => void;
-  onToggleLabels: () => void;
 }) {
   const {
+    eyeViewSourceKind,
+    eyeViewLensF,
     eyeViewObjU,
     eyeViewEyeX,
     eyeViewGlassesEnabled,
     eyeViewGlassesFocalCm,
-    eyeShowLabels,
+    eyeViewingResult,
+    eyeShowLabels = true,
+    onToggleLabels,
     presetMenuOpen,
     onTogglePresetMenu,
     onClosePresetMenu,
     onChangeLensF,
     onChangeObjU,
     onChangeEyeX,
-    onChangeGlassesEnabled,
-    onChangeGlassesFocalCm,
-    onApplyPreset,
-    onToggleLabels,
-  } = props;
-
-  return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap' }}>
-      <div data-menu-id="eye-preset" style={{ position: 'relative' }}>
-        <button
-          type="button"
-          aria-expanded={presetMenuOpen}
-          onClick={onTogglePresetMenu}
-          style={{
-            minHeight: 38,
-            padding: '0 12px',
-            borderRadius: 8,
-            border: presetMenuOpen ? '1px solid #2dd4bf' : '1px solid rgba(148,163,184,0.42)',
-            background: presetMenuOpen ? 'rgba(45,212,191,0.28)' : 'rgba(30,41,59,0.88)',
-            color: presetMenuOpen ? '#f8fafc' : '#f1f5f9',
-            cursor: 'pointer',
-            fontSize: 15,
-            fontWeight: 600,
-            whiteSpace: 'nowrap',
-            touchAction: 'manipulation',
-          }}
-        >
-          典型情景 ▾
-        </button>
-        {presetMenuOpen && (
-          <div
-            style={{
-              ...DROPDOWN_PANEL_STYLE,
-              left: 'auto',
-              right: 0,
-              minWidth: 248,
-              borderColor: 'rgba(45,212,191,0.5)',
-            }}
-          >
-            {EYE_VIEWING_LENS_PRESETS.map((preset) => {
-              const active =
-                Math.abs(preset.objectDistanceCm - eyeViewObjU) < 0.05 &&
-                Math.abs(preset.eyeXCm - eyeViewEyeX) < 0.05 &&
-                preset.glassesEnabled === eyeViewGlassesEnabled &&
-                (!preset.glassesEnabled || Math.abs(preset.glassesFocalCm - eyeViewGlassesFocalCm) < 0.2);
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  aria-pressed={active}
-                  title={preset.description}
-                  onClick={() => {
-                    if (onApplyPreset) {
-                      onApplyPreset(preset);
-                    } else {
-                      onChangeLensF(preset.lensFocalLengthCm);
-                      onChangeObjU(preset.objectDistanceCm);
-                      onChangeEyeX(preset.eyeXCm);
-                      onChangeGlassesFocalCm(preset.glassesFocalCm);
-                      onChangeGlassesEnabled(preset.glassesEnabled);
-                    }
-                    onClosePresetMenu();
-                  }}
-                  style={{
-                    minHeight: 38,
-                    padding: '4px 10px',
-                    borderRadius: 7,
-                    border: active ? '1px solid rgba(45,212,191,0.75)' : '1px solid transparent',
-                    background: active ? 'rgba(45,212,191,0.22)' : 'transparent',
-                    color: active ? '#ccfbf1' : '#f8fafc',
-                    fontWeight: active ? 700 : 500,
-                    cursor: 'pointer',
-                    fontSize: 15,
-                    textAlign: 'left',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {preset.shortLabel}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
-
-      <button
-        type="button"
-        aria-pressed={eyeShowLabels}
-        onClick={onToggleLabels}
-        style={{
-          minHeight: 38,
-          padding: '0 11px',
-          borderRadius: 8,
-          border: eyeShowLabels ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.28)',
-          background: eyeShowLabels ? 'rgba(56,189,248,0.22)' : 'rgba(30,41,59,0.75)',
-          color: '#f8fafc',
-          cursor: 'pointer',
-          fontSize: 15,
-          whiteSpace: 'nowrap',
-          touchAction: 'manipulation',
-        }}
-      >
-        标注
-      </button>
-    </div>
-  );
-}
-
-/** Bottom control bar slice for 眼观实像: F灯、蜡烛 | 凸透镜、凹透镜、透镜调节滑条、精准配镜 */
-export function EyeViewingControlBarSlice(props: {
-  eyeViewSourceKind: 'f-led' | 'candle';
-  eyeViewGlassesEnabled: boolean;
-  eyeViewGlassesFocalCm: number;
-  eyeViewingResult: EyeViewingLensResult;
-  onChangeSourceKind: (kind: 'f-led' | 'candle') => void;
-  onChangeGlassesEnabled: (enabled: boolean) => void;
-  onChangeGlassesFocalCm: (f: number) => void;
-}) {
-  const {
-    eyeViewSourceKind,
-    eyeViewGlassesEnabled,
-    eyeViewGlassesFocalCm,
-    eyeViewingResult,
     onChangeSourceKind,
     onChangeGlassesEnabled,
     onChangeGlassesFocalCm,
+    onApplyPreset,
   } = props;
 
   return (
@@ -480,9 +370,9 @@ export function EyeViewingControlBarSlice(props: {
                 minHeight: 40,
                 padding: '0 12px',
                 borderRadius: 8,
-                border: active ? '1px solid #fb923c' : '1px solid rgba(148,163,184,0.32)',
-                background: active ? 'rgba(251,146,60,0.24)' : 'rgba(30,41,59,0.75)',
-                color: active ? '#ffedd5' : '#f8fafc',
+                border: active ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
+                background: active ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
+                color: active ? '#e0f2fe' : '#f1f5f9',
                 cursor: 'pointer',
                 fontSize: 15,
                 fontWeight: active ? 700 : 500,
@@ -519,13 +409,13 @@ export function EyeViewingControlBarSlice(props: {
           borderRadius: 8,
           border:
             eyeViewGlassesEnabled && eyeViewGlassesFocalCm > 0
-              ? '1px solid #fbbf24'
-              : '1px solid rgba(148,163,184,0.38)',
+              ? '1px solid #38bdf8'
+              : '1px solid rgba(148,163,184,0.34)',
           background:
             eyeViewGlassesEnabled && eyeViewGlassesFocalCm > 0
-              ? 'rgba(251,191,36,0.24)'
-              : 'rgba(30,41,59,0.75)',
-          color: '#f8fafc',
+              ? 'rgba(56,189,248,0.24)'
+              : 'rgba(30,41,59,0.82)',
+          color: eyeViewGlassesEnabled && eyeViewGlassesFocalCm > 0 ? '#e0f2fe' : '#f1f5f9',
           cursor: 'pointer',
           fontSize: 15,
           whiteSpace: 'nowrap',
@@ -548,19 +438,8 @@ export function EyeViewingControlBarSlice(props: {
           }
         }}
         style={{
-          minHeight: 40,
+          ...ctrlButtonStyle({ active: eyeViewGlassesEnabled && eyeViewGlassesFocalCm < 0, minHeight: 40 }),
           padding: '0 11px',
-          borderRadius: 8,
-          border:
-            eyeViewGlassesEnabled && eyeViewGlassesFocalCm < 0
-              ? '1px solid #38bdf8'
-              : '1px solid rgba(148,163,184,0.38)',
-          background:
-            eyeViewGlassesEnabled && eyeViewGlassesFocalCm < 0
-              ? 'rgba(56,189,248,0.24)'
-              : 'rgba(30,41,59,0.75)',
-          color: '#f8fafc',
-          cursor: 'pointer',
           fontSize: 15,
           whiteSpace: 'nowrap',
         }}
@@ -601,7 +480,7 @@ export function EyeViewingControlBarSlice(props: {
             const sign = eyeViewGlassesFocalCm < 0 ? -1 : 1;
             onChangeGlassesFocalCm(Number((sign * (10000 / deg)).toFixed(2)));
           }}
-          style={{ width: 156, touchAction: 'pan-x', cursor: eyeViewGlassesEnabled ? 'pointer' : 'not-allowed' }}
+          style={{ width: 156, minHeight: 40, height: 40, touchAction: 'pan-x', cursor: eyeViewGlassesEnabled ? 'pointer' : 'not-allowed' }}
         />
       </label>
       <button
@@ -619,21 +498,113 @@ export function EyeViewingControlBarSlice(props: {
           }
         }}
         style={{
-          minHeight: 40,
+          ...ctrlButtonStyle({ disabled: eyeViewingResult.exactCorrectionGlassesFocalCm === null, minHeight: 40 }),
           padding: '0 12px',
-          borderRadius: 8,
-          border: eyeViewingResult.exactCorrectionGlassesFocalCm !== null ? '1px solid rgba(148,163,184,0.42)' : '1px dashed rgba(148,163,184,0.42)',
-          background: eyeViewingResult.exactCorrectionGlassesFocalCm !== null ? 'rgba(30,41,59,0.88)' : 'rgba(15,23,42,0.55)',
-          color: eyeViewingResult.exactCorrectionGlassesFocalCm !== null ? '#f1f5f9' : '#cbd5e1',
-          cursor: eyeViewingResult.exactCorrectionGlassesFocalCm !== null ? 'pointer' : 'not-allowed',
           fontSize: 15,
-          fontWeight: 600,
           whiteSpace: 'nowrap',
-          opacity: eyeViewingResult.exactCorrectionGlassesFocalCm === null ? 0.72 : 1,
         }}
       >
         精准配镜
       </button>
+
+      <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
+
+      <div data-menu-id="eye-preset" style={{ position: 'relative' }}>
+        <button
+          type="button"
+          aria-expanded={presetMenuOpen}
+          onClick={onTogglePresetMenu}
+          style={{
+            minHeight: 40,
+            padding: '0 12px',
+            borderRadius: 8,
+            border: presetMenuOpen ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
+            background: presetMenuOpen ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
+            color: presetMenuOpen ? '#e0f2fe' : '#f1f5f9',
+            cursor: 'pointer',
+            fontSize: 15,
+            fontWeight: 600,
+            whiteSpace: 'nowrap',
+            touchAction: 'manipulation',
+          }}
+        >
+          典型情景 ▴
+        </button>
+        {presetMenuOpen && (
+          <div
+            style={{
+              ...DROPUP_PANEL_STYLE,
+              left: 'auto',
+              right: 0,
+              minWidth: 248,
+              borderColor: 'rgba(56,189,248,0.48)',
+            }}
+          >
+            {EYE_VIEWING_LENS_PRESETS.map((preset) => {
+              const active =
+                (eyeViewLensF === undefined || Math.abs(preset.lensFocalLengthCm - eyeViewLensF) < 0.05) &&
+                Math.abs(preset.objectDistanceCm - eyeViewObjU) < 0.05 &&
+                Math.abs(preset.eyeXCm - eyeViewEyeX) < 0.05 &&
+                preset.glassesEnabled === eyeViewGlassesEnabled &&
+                (!preset.glassesEnabled || Math.abs(preset.glassesFocalCm - eyeViewGlassesFocalCm) < 0.2);
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={active}
+                  title={preset.description}
+                  onClick={() => {
+                    if (onApplyPreset) {
+                      onApplyPreset(preset);
+                    } else {
+                      onChangeLensF(preset.lensFocalLengthCm);
+                      onChangeObjU(preset.objectDistanceCm);
+                      onChangeEyeX(preset.eyeXCm);
+                      onChangeGlassesFocalCm(preset.glassesFocalCm);
+                      onChangeGlassesEnabled(preset.glassesEnabled);
+                    }
+                    onClosePresetMenu();
+                  }}
+                  style={{
+                    minHeight: 38,
+                    padding: '4px 10px',
+                    borderRadius: 7,
+                    border: active ? '1px solid #38bdf8' : '1px solid transparent',
+                    background: active ? 'rgba(56,189,248,0.24)' : 'transparent',
+                    color: active ? '#e0f2fe' : '#f8fafc',
+                    fontWeight: active ? 700 : 500,
+                    cursor: 'pointer',
+                    fontSize: 15,
+                    textAlign: 'left',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {preset.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      {onToggleLabels && (
+        <>
+          <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
+          <button
+            type="button"
+            aria-pressed={eyeShowLabels}
+            onClick={onToggleLabels}
+            style={{
+              ...ctrlButtonStyle({ active: eyeShowLabels, minHeight: 40 }),
+              padding: '0 10px',
+              fontSize: 15,
+              whiteSpace: 'nowrap',
+              touchAction: 'manipulation',
+            }}
+          >
+            标注
+          </button>
+        </>
+      )}
     </>
   );
 }

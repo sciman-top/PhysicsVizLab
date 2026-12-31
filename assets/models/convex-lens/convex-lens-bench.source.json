@@ -17,14 +17,6 @@
       "Bench_EndPedestal_R"
     ],
     "carriage": "Bench_Carriage_Template",
-    "carriageParts": [
-      "Carriage_PostBoss",
-      "Carriage_PostCollar",
-      "Carriage_BrassSpindle",
-      "Carriage_BrassNut",
-      "Carriage_KnurledKnob",
-      "Carriage_KnobCap"
-    ],
     "lensMount": "Bench_LensMount_Template",
     "candleSaucer": "Bench_CandleSaucer_Template",
     "candleTopCap": "Bench_CandleTopCap_Template",

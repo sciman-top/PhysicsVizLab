@@ -62,6 +62,7 @@ vec4 pvlEvalCandleFlame(
   float flameH,
   float maxR,
   float swayZ,
+  float tiltX,
   float tapSpacing,
   float padY,
   float softW,
@@ -70,20 +71,25 @@ vec4 pvlEvalCandleFlame(
 ) {
   centerProfile = 0.0;
   mask = 0.0;
-  if (localY < -padY || localY > flameH + padY) return vec4(0.0);
-  if (abs(zWorld) > maxR + softW + abs(swayZ)) return vec4(0.0);
+  // Inertial backward lean along X slightly foreshortens projected flame height and adds trailing aerodynamic flutter
+  float tiltSq = min(1.0, tiltX * tiltX);
+  float effFlameH = max(0.2, flameH * (1.0 - 0.14 * tiltSq));
+  float effMaxR = maxR * (1.0 + 0.08 * tiltSq);
+  float effSwayZ = swayZ + tiltX * 0.12;
+  if (localY < -padY || localY > effFlameH + padY) return vec4(0.0);
+  if (abs(zWorld) > effMaxR + softW + abs(effSwayZ)) return vec4(0.0);
 
-  float t = clamp(localY / flameH, 0.0, 1.0);
-  float zRel = zWorld - swayZ * t * t;
+  float t = clamp(localY / effFlameH, 0.0, 1.0);
+  float zRel = zWorld - effSwayZ * t * t;
   float oneMinusT = 1.0 - t;
-  float halfW = max(0.008, maxR * 2.72 * sqrt(t) * oneMinusT * (1.0 - 0.25 * t));
+  float halfW = max(0.008, effMaxR * 2.72 * sqrt(t) * oneMinusT * (1.0 - 0.25 * t));
   float effW = halfW + softW;
   float az = abs(zRel);
   if (az >= effW) return vec4(0.0);
 
   float edgeZ = 1.0 - smoothstep(max(0.0, halfW - softW * 0.55), effW, az);
   float edgeY = smoothstep(-padY, max(0.04, padY * 0.6), localY) *
-                (1.0 - smoothstep(flameH - max(0.06, padY * 0.8), flameH + padY, localY));
+                (1.0 - smoothstep(effFlameH - max(0.06, padY * 0.8), effFlameH + padY, localY));
   mask = edgeZ * edgeY;
   if (mask <= 0.0005) return vec4(0.0);
 
@@ -127,8 +133,7 @@ float pvlEvalFLedChipMask(float yObj, float zObj, float aa) {
     // 2. Top horizontal bar: 7 chips at y = 3.35, z = 0.58 - i * 0.28 (i = 0..5) and -1.08 (i = 6)
     float dyTop = abs(yObj - 3.35);
     if (dyTop < lim && zObj <= 0.58 + lim) {
-      float iz = clamp(floor((0.58 - zObj) / 0.28 + 0.5), 0.0, 6.0);
-      float chipZ = (iz > 5.5) ? -1.08 : (0.58 - iz * 0.28);
+      float chipZ = (zObj < -0.95) ? -1.08 : (0.58 - clamp(floor((0.58 - zObj) / 0.28 + 0.5), 0.0, 5.0) * 0.28);
       float dBox = max(dyTop, abs(zObj - chipZ));
       chipHit = max(chipHit, 1.0 - smoothstep(halfSide - aa * 0.38, lim, dBox));
     }

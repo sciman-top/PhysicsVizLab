@@ -155,7 +155,8 @@ describe('architecture fitness contracts (anti-regression guardrails)', () => {
 
     // Ensure all Mode A silhouette/capability consumers import opticalCapabilities.ts
     for (const relPath of [
-      'src/scenes/convexLens/modeAReducer.ts',
+      'src/scenes/convexLens/modeAContract.ts',
+      'src/scenes/convexLens/modeADerived.ts',
       'src/render/ConvexLensCanvas.tsx',
       'src/render/optics/spatialSilhouetteBuilder.ts',
       'src/render/optics/benchRaysBuilder.ts',

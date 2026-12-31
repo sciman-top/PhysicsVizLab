@@ -10,7 +10,6 @@ import {
   RGBAFormat,
   Scene,
   UnsignedByteType,
-  Vector2,
   Vector3,
   type Raycaster,
 } from 'three';
@@ -50,8 +49,8 @@ export type ModeBCameraPreset = 'studio' | 'side-2d' | 'mode-b-eye';
 const MODE_B_CAMERAS: Record<ModeBCameraPreset, { pos: Vec3Tuple; target: Vec3Tuple }> = {
   studio: { pos: [-11.5, 7.6, 86], target: [-1.0, -1.8, 0] },
   'side-2d': { pos: [0, -3.2, 102], target: [0, -3.2, 0] },
-  // Side-oblique retina close-up matched to reference angle, zoomed in tightly on the retina & flattened image
-  'mode-b-eye': { pos: [1.53, 0.1, 1.8], target: [1.96, 0, 0] },
+  // Side-oblique retina close-up framed comfortably so eyeball, retina, and large real image stay visible
+  'mode-b-eye': { pos: [1.85, 0.35, 5.4], target: [1.96, 0, 0] },
 };
 
 export interface ModeBCanvasProps {
@@ -134,12 +133,12 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
     const dummyScreenTex = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, RGBAFormat, UnsignedByteType);
     dummyScreenTex.needsUpdate = true;
 
-    const rendererLogicalSize = new Vector2();
     const realImgWorldCenter = new Vector3();
 
     let rig: ReturnType<typeof buildOpticalBenchRig> | null = null;
     let modeBRig: ReturnType<typeof createModeB3DRig> | null = null;
     let lensRefractionPass: ThinLensRefractionPass | null = null;
+    let refractionExcludeObjects: Object3D[] = [];
     let dragCtrlReset: (() => void) | null = null;
 
     const host = createOpticsSceneHost({
@@ -203,15 +202,7 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
               objectDistanceCm: p.objectDistanceCm,
               glassMesh: rig.lensAssembly.glassMesh,
               backdropTexture: h.backdropTexture,
-              excludeObjects: [
-                rig.principalAxisLine,
-                rig.lensAssembly.groundEdgeMesh,
-                rig.lensAssembly.dragHitbox,
-                rig.focalMarkers.f1,
-                rig.focalMarkers.f2,
-                rig.focalMarkers.twoF1,
-                rig.focalMarkers.twoF2,
-              ],
+              excludeObjects: refractionExcludeObjects,
             });
             hideSchematicImage =
               refractionSol.active &&
@@ -264,15 +255,12 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
 
         // Optional Retina Imaging Window
         if (p.modeBRetinaEnabled && modeBRig) {
-          h.renderer.getSize(rendererLogicalSize);
           modeBRig.setRealImageRetinaOpaqueOverride(true);
           try {
             retinaPass.render({
               renderer: h.renderer,
               imageScene,
               quadCam,
-              viewportW: rendererLogicalSize.x,
-              viewportH: rendererLogicalSize.y,
               focalLengthCm: p.focalLengthCm,
               objectDistanceCm: p.objectDistanceCm,
               modeBObject: p.modeBObject,
@@ -323,6 +311,15 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
 
     lensRefractionPass = createThinLensRefractionPass(host.getTier(), host.backdropTexture);
     host.scene.add(lensRefractionPass.apertureMesh);
+    refractionExcludeObjects = [
+      rig.principalAxisLine,
+      rig.lensAssembly.groundEdgeMesh,
+      rig.lensAssembly.dragHitbox,
+      rig.focalMarkers.f1,
+      rig.focalMarkers.f2,
+      rig.focalMarkers.twoF1,
+      rig.focalMarkers.twoF2,
+    ];
 
     // Drag controller (object + lens locked strictly to horizontal X-axis along the optical rail)
     const dragPlane = new Plane(new Vector3(0, 0, 1), 0);
@@ -437,7 +434,7 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
         } else if (activeDrag === 'lens') {
           const clampedX = Math.max(BENCH_MIN_X_CM + 12, Math.min(BENCH_MAX_X_CM - 12, rawX));
           const nextX = Number(lensXSnapper.step(clampedX, [0]).toFixed(1));
-          p.onDragLensPosition?.(nextX, 0);
+          p.onDragLensPosition?.(nextX, p.lensOffsetYCm);
         }
       },
       onEnd: () => {
@@ -501,7 +498,7 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
         { x: 0, visible: false },
       ]);
 
-      const modeBSig = `${p.modeBObject}|${p.focalLengthCm}|${p.objectDistanceCm}|${p.lensXCm}|${p.lensOffsetYCm}`;
+      const modeBSig = `${p.modeBObject}|${p.focalLengthCm}|${p.objectDistanceCm}|${p.lensXCm}|${p.lensOffsetYCm}|${p.modeBRetinaDistCm}`;
       if (modeBSig !== lastModeBSig) {
         lastModeBSig = modeBSig;
         modeBRig.update(
@@ -512,9 +509,9 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
           p.lensXCm,
           p.lensOffsetYCm,
         );
+        host.markShadowsDirty();
       }
 
-      host.markShadowsDirty();
       host.requestFrame();
     };
     syncRef.current = sync;
@@ -539,6 +536,12 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
       retinaPass.dispose();
       modeBRig?.dispose();
       rig?.dispose();
+      imageScene.clear();
+      imgAmbient.dispose();
+      imgKey.dispose();
+      imgFill.dispose();
+      imgRim.dispose();
+      overlayScene.clear();
       dummyScreenTex.dispose();
       host.dispose();
     };

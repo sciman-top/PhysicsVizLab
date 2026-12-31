@@ -163,6 +163,15 @@ describe('thinLens3d — Section 1: External air thin lens (TL-01~08)', () => {
     expect(lowerRay.slopeOut).toBeLessThan(0);
     expect(lowerRay.slopeOut).toBeGreaterThan(lowerRay.slopeIn);
     expect(lowerRay.unrefractedForwardGuide).not.toBeNull();
+
+    // 4. rayCount = 2 emits symmetric upper/lower extreme rays at +/-0.82 aperture
+    const twoRayFan = computePointSourceFanRays3D(10, 20, 0, 0, 4.0, 55, 2);
+    expect(twoRayFan).toHaveLength(2);
+    expect(twoRayFan[0]!.incident[1].y).toBeCloseTo(-0.82 * 4.0, 9);
+    expect(twoRayFan[1]!.incident[1].y).toBeCloseTo(0.82 * 4.0, 9);
+    for (const ray of twoRayFan) {
+      expect(ray.incident[1].y + ray.slopeOut * 20).toBeCloseTo(0, 9);
+    }
   });
 
   it('emits real lens-rim edge rays alongside virtual construction rays when object exceeds lens aperture', () => {
@@ -394,10 +403,10 @@ describe('thinLens3d — Section 2: 3D projective mapping, normal, clipping & 7 
   });
 
   it('M3D-07: solveThinLensParaxial accounts for lensXCm when reporting isOutOfBenchRange', () => {
-    // f = 10, u = 13 -> v = 43.33 cm: fits bench at lensX = 0, overflows at lensX = +15 (58.33 > 55)
+    // f = 10, u = 13 -> v = 43.33 cm: fits bench at lensX = 0, overflows at lensX = +15 (58.33 > 50)
     expect(solveThinLensParaxial(10, 13, 0, 0).isOutOfBenchRange).toBe(false);
     expect(solveThinLensParaxial(10, 13, 0, 15).isOutOfBenchRange).toBe(true);
-    // f = 10, u = 12 -> v = 60 cm: overflows at lensX = 0, fits when lens shifts left to -10 (50 <= 55)
+    // f = 10, u = 12 -> v = 60 cm: overflows at lensX = 0, fits when lens shifts left to -10 (50 <= 50)
     expect(solveThinLensParaxial(10, 12, 0, 0).isOutOfBenchRange).toBe(true);
     expect(solveThinLensParaxial(10, 12, 0, -10).isOutOfBenchRange).toBe(false);
   });
@@ -498,9 +507,14 @@ describe('thinLens3d — Section 2: 3D projective mapping, normal, clipping & 7 
     // Air-mode minimum distances preserve sphere 3.5 cm contract
     expect(getModeBMinObjectDistanceCm('sphere', 10)).toBe(3.5);
     expect(getModeBMinObjectDistanceCm('cube', 10)).toBeGreaterThanOrEqual(3.5);
-    // Reduced-eye mode (f = 1.7 cm) keeps all objects safely outside the front focal plane
-    expect(getModeBMinObjectDistanceCm('sphere', 1.7)).toBeGreaterThan(1.7 + 3.0);
-    expect(getModeBMinObjectDistanceCm('cone', 1.7)).toBeGreaterThan(1.7 + 3.0);
+    // Reduced-eye mode (f = 1.7 cm) keeps all objects safely outside the front focal plane and prevents oversized images behind the eyeball
+    const eyeSphereMinU = getModeBMinObjectDistanceCm('sphere', 1.7);
+    expect(eyeSphereMinU).toBeCloseTo(8.5, 2);
+    expect(getModeBMinObjectDistanceCm('cone', 1.7)).toBeGreaterThan(1.7 + 3.0 + 3.5);
+    const eyeSphereMinImg = evaluateModeBObjectImaging('sphere', 1.7, eyeSphereMinU, 1.336);
+    expect(eyeSphereMinImg.regime).toBe('real');
+    expect(eyeSphereMinImg.maxRealImageHeightCm!).toBeLessThan(1.8);
+    expect(eyeSphereMinImg.realImageFarXCm!).toBeLessThan(3.5);
 
     // Cube at f=10, u=15: near face at u-2.8 = 12.2 => true max frustum height = 5.6 * 10 / 2.2 = 25.4545 cm
     const cubeReal = evaluateModeBObjectImaging('cube', 10, 15);

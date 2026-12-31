@@ -56,14 +56,31 @@ test('ConvexLens Mode A & Mode B: real mouse drag moves 3D objects and updates u
 
   const canvas = page.locator('canvas').first();
   await expect(canvas).toBeVisible();
-  const uInput = page.getByLabel('精确物距 (cm)');
-  await expect(uInput).toBeVisible();
+  await page.waitForFunction(() => {
+    const director = (
+      window as unknown as {
+        __physicsvizlab_director?: { has?: (id: string) => boolean };
+      }
+    ).__physicsvizlab_director;
+    return Boolean(director?.has?.('convex-lens'));
+  });
+
+  const readObjectDistanceU = async () =>
+    page.evaluate(() => {
+      const director = (
+        window as unknown as {
+          __physicsvizlab_director?: { getState?: (id: string) => { objectDistanceCm?: number } | null };
+        }
+      ).__physicsvizlab_director;
+      return Number(director?.getState?.('convex-lens')?.objectDistanceCm ?? Number.NaN);
+    });
 
   // Wait for initial 3D frame render & scene readiness
   await page.waitForTimeout(400);
 
   // 1. Mode A: find the light source on the left half and drag it horizontally
-  const initialU_A = Number(await uInput.inputValue());
+  const initialU_A = await readObjectDistanceU();
+  expect(Number.isFinite(initialU_A)).toBe(true);
   const grabA = await findGrabPoint(
     page,
     canvas,
@@ -75,15 +92,10 @@ test('ConvexLens Mode A & Mode B: real mouse drag moves 3D objects and updates u
   await page.mouse.down();
   await page.mouse.move(grabA!.x - 70, grabA!.y, { steps: 8 });
   await page.mouse.up();
-  const afterU_A = Number(await uInput.inputValue());
+  const afterU_A = await readObjectDistanceU();
   expect(Math.abs(afterU_A - initialU_A)).toBeGreaterThan(0.5);
 
   // 2. Switch to Mode B (默认 2D 光路图) and drag the green 2D shape horizontally
-  const readObjectDistanceU = async () =>
-    page.evaluate(() => {
-      const director = (window as unknown as { __physicsvizlab_director?: { getState?: (id: string) => { objectDistanceCm?: number } | null } }).__physicsvizlab_director;
-      return Number(director?.getState?.('convex-lens')?.objectDistanceCm ?? Number.NaN);
-    });
   await page.getByRole('button', { name: '立体物的像' }).click();
   await page.waitForTimeout(300);
   const initialU_B2D = await readObjectDistanceU();

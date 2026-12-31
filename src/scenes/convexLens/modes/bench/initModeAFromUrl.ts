@@ -8,7 +8,8 @@ import {
   MIN_SCREEN_DISTANCE_CM,
   parseConvexLensUrlParams,
 } from '../../../../domain/optics/presets';
-import { createInitialModeAState, type ModeAState } from '../../modeAReducer';
+import { createInitialModeAState, selectModeADerived, type ModeAState } from '../../modeAReducer';
+import { normalizeModeAState } from '../../normalizeModeAState';
 import {
   getDefaultSnapshotForSource,
   type InitialModeConfig,
@@ -29,28 +30,42 @@ export function buildInitialModeAStateFromUrl(
   const hasExplicitU = rawU !== '' && Number.isFinite(Number(rawU)) && Number(rawU) > 0;
   const rawV = rawUrlParams.get('v')?.trim() ?? '';
   const hasExplicitV = rawV !== '' && Number.isFinite(Number(rawV)) && Number(rawV) > 0;
-  const rawScreen = rawUrlParams.get('screen')?.trim() ?? '';
+  const rawScreen = rawUrlParams.get('screen')?.trim().toLowerCase() ?? '';
+  const explicitScreenNone = rawScreen === 'none';
   const hasExplicitScreen =
-    rawScreen === 'none' ||
+    explicitScreenNone ||
     rawScreen === 'black-matte' ||
     rawScreen === 'white-matte' ||
     rawScreen === 'frosted-glass' ||
     hasExplicitV;
-  const hasExplicitRays =
-    rawUrlParams.has('rays') || rawUrlParams.has('rayLevel') || rawUrlParams.has('cone');
-  const rawSource = rawUrlParams.get('source')?.trim() ?? '';
+  const rawRayLevel = rawUrlParams.get('rayLevel')?.trim() ?? '';
+  const parsedRayLevel = rawRayLevel !== '' ? Number(rawRayLevel) : Number.NaN;
+  const hasValidRayLevel =
+    Number.isInteger(parsedRayLevel) && parsedRayLevel >= 0 && parsedRayLevel <= 5;
+  const isBoolParam = (key: string) => {
+    const v = rawUrlParams.get(key)?.trim().toLowerCase() ?? '';
+    return v === '1' || v === 'true' || v === 'on' || v === '0' || v === 'false' || v === 'off';
+  };
+  const hasExplicitRays = hasValidRayLevel || isBoolParam('rays') || isBoolParam('cone');
+  const rawSource = rawUrlParams.get('source')?.trim().toLowerCase() ?? '';
+  const isParallelSource = rawSource === 'parallel';
   const hasExplicitSource =
     rawSource === 'candle' ||
     rawSource === 'f-led' ||
     rawSource === 'point-bulb' ||
     rawSource === 'uniform-disk' ||
-    rawSource === 'parallel';
+    isParallelSource;
 
-  const sourceDefaultSnap = getDefaultSnapshotForSource(initialUrl.sourceKind);
+  const sourceDefaultSnap = getDefaultSnapshotForSource(
+    isParallelSource ? 'parallel' : initialUrl.sourceKind,
+  );
   const initF = Math.max(BENCH_FOCAL_MIN_CM, Math.min(BENCH_FOCAL_MAX_CM, initialFocalLengthCm));
 
   const useDefaultCandleU =
-    !hasExplicitU && initialModeConfig.mode === 'mode-a' && initialUrl.sourceKind === 'candle';
+    !hasExplicitU &&
+    !isParallelSource &&
+    initialModeConfig.mode === 'mode-a' &&
+    initialUrl.sourceKind === 'candle';
   // Keep dynamic u = f from parseConvexLensUrlParams when `?source=point-bulb&f=...` omits `u`.
   const initU = useDefaultCandleU
     ? 30
@@ -58,8 +73,9 @@ export function buildInitialModeAStateFromUrl(
       ? sourceDefaultSnap.objectDistanceCm
       : initialUrl.objectDistanceCm;
 
-  const initScreenRemoved =
-    !hasExplicitScreen && hasExplicitSource
+  const initScreenRemoved = explicitScreenNone
+    ? true
+    : !hasExplicitScreen && hasExplicitSource
       ? sourceDefaultSnap.screenRemoved
       : initialModeConfig.screenRemoved;
 
@@ -110,18 +126,22 @@ export function buildInitialModeAStateFromUrl(
       ? sourceDefaultSnap.showLightCone
       : initialUrl.rayDisplayLevel === 3 || initialUrl.rayDisplayLevel === 4;
 
-  return createInitialModeAState({
-    focalLengthCm: initF,
-    lensXCm: initLensX,
-    objectDistanceCm: safeInitU,
-    screenDistanceCm: safeInitScreenDist,
-    rayDisplayLevel,
-    showLightCone,
-    sourceKind: initialUrl.sourceKind,
-    screenMaterial: initialUrl.screenMaterial,
-    screenRemoved: initScreenRemoved,
-    candleProbeEnabled:
-      rawUrlParams.get('candleProbe') === '1' || rawUrlParams.get('candleProbe') === 'true',
-    candleProbeFrac: Number.isFinite(parsedProbe) ? Math.max(0, Math.min(1, parsedProbe)) : 1,
-  });
+  const rawCandleProbe = rawUrlParams.get('candleProbe')?.trim().toLowerCase() ?? '';
+  return normalizeModeAState(
+    createInitialModeAState({
+      focalLengthCm: initF,
+      lensXCm: initLensX,
+      objectDistanceCm: safeInitU,
+      screenDistanceCm: safeInitScreenDist,
+      rayDisplayLevel,
+      showLightCone,
+      sourceKind: initialUrl.sourceKind,
+      collimatedParallel: isParallelSource,
+      screenMaterial: initialUrl.screenMaterial,
+      screenRemoved: initScreenRemoved,
+      candleProbeEnabled: rawCandleProbe === '1' || rawCandleProbe === 'true',
+      candleProbeFrac: Number.isFinite(parsedProbe) ? Math.max(0, Math.min(1, parsedProbe)) : 1,
+    }),
+    selectModeADerived,
+  );
 }

@@ -136,9 +136,14 @@ describe('screenApertureShader — Section 6: Linear Mipmap texture & LOD contra
     expect(mat.fragmentShader).toContain('if (t <= 1e-6) return 0.0;');
     expect(mat.fragmentShader).toContain('clamp(vis, 0.0, 1.0)');
     expect(mat.fragmentShader).toContain('clamp(flameVis, 0.0, 1.0)');
-    // Guard collimated focal fast path: |M| < 1e-3, black-screen backdrop branch, and output clamping
-    expect(mat.fragmentShader).toContain('abs(safeScreenX - safeF) <= 0.08 || abs(M) < 1e-3');
-    expect(mat.fragmentShader).toContain('vec3 col = clamp(bg + vec3(0.96, 0.99, 1.0) * spot, 0.0, 1.0);');
+    // Guard collimated focal smooth handoff + bounded exposure compression (eliminates ±0.08 cm hard pop & flat-white clamp)
+    expect(mat.fragmentShader).toContain('float focusBlend = 1.0 - smoothstep(0.06, 0.36, dfFocus);');
+    expect(mat.fragmentShader).toContain('float visBeam = clamp(apertureExposureResponse(totalIrrad * 1.15), 0.0, 1.0);');
+    // Guard resolution-adaptive gl_FragCoord IGN paper grain (no hardcoded 512.0 grid blockiness)
+    expect(mat.fragmentShader).toContain('dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))');
+    expect(mat.fragmentShader).not.toContain('floor(vUv * 512.0)');
+    // Guard synchronized candle inertial tilt uniform
+    expect(mat.uniforms.uCandleTilt?.value).toBe(0);
     // Guard precomputed Fibonacci disk uniform table + per-pixel blue-noise rotation (zero per-tap trig inside GPU fragment loop)
     expect(mat.fragmentShader).toContain('uniform vec2 uDiskSamples[144];');
     expect(mat.fragmentShader).toContain('vec2 samplePt = (diskRot * uDiskSamples[i]) * diskScale;');

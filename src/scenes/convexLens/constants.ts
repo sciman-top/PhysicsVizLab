@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { UI_CLASSROOM } from '../../design/tokens';
 import type { RayDisplayLevel, SourceKind } from '../../domain/optics/presets';
 import type { OpticalMaterialId } from '../../domain/optics/snellThickLens';
 import type { SphereConjugateStateId } from '../../domain/optics/thinLens3d';
@@ -16,9 +17,117 @@ export const SPHERE_SHORT_LABELS: Record<SphereConjugateStateId, string> = {
 export const BAR_DIVIDER_STYLE: CSSProperties = {
   width: 1,
   height: 24,
-  background: 'rgba(148, 163, 184, 0.3)',
+  background: UI_CLASSROOM.borderSubtle,
   flexShrink: 0,
 };
+
+/**
+ * Tier-1 unified button visual tokens (sky-blue #38bdf8 primary accent).
+ * Used for topbar, bottombar, dropdown/dropup items, and secondary controls inside floating cards.
+ */
+export function ctrlButtonStyle(opts: {
+  active?: boolean;
+  disabled?: boolean;
+  suppressed?: boolean;
+  minHeight?: number;
+  menuItem?: boolean;
+} = {}): CSSProperties {
+  const { active = false, disabled = false, suppressed = false, minHeight = 38, menuItem = false } = opts;
+  if (disabled) {
+    return {
+      minHeight,
+      borderRadius: menuItem ? 7 : 8,
+      border: `1px dashed ${UI_CLASSROOM.disabledBorder}`,
+      background: menuItem ? 'transparent' : UI_CLASSROOM.disabledBg,
+      color: UI_CLASSROOM.disabledText,
+      opacity: 1,
+      cursor: 'not-allowed',
+      fontWeight: 600,
+    };
+  }
+  if (suppressed) {
+    return {
+      minHeight,
+      borderRadius: menuItem ? 7 : 8,
+      border: '1px dashed rgba(56, 189, 248, 0.68)',
+      background: 'rgba(56, 189, 248, 0.12)',
+      color: '#e0f2fe',
+      opacity: 0.78,
+      cursor: 'pointer',
+      fontWeight: 600,
+    };
+  }
+  if (active) {
+    return {
+      minHeight,
+      borderRadius: menuItem ? 7 : 8,
+      border: '1px solid #38bdf8',
+      background: 'rgba(56, 189, 248, 0.24)',
+      color: '#e0f2fe',
+      opacity: 1,
+      cursor: 'pointer',
+      fontWeight: 700,
+    };
+  }
+  return {
+    minHeight,
+    borderRadius: menuItem ? 7 : 8,
+    border: menuItem ? '1px solid transparent' : '1px solid rgba(148, 163, 184, 0.34)',
+    background: menuItem ? 'transparent' : 'rgba(30, 41, 59, 0.82)',
+    color: menuItem ? '#f8fafc' : '#f1f5f9',
+    opacity: 1,
+    cursor: 'pointer',
+    fontWeight: 600,
+  };
+}
+
+/**
+ * Tier-2 contextual stage CTA pill tokens (amber-gold #facc15).
+ * Reserved exclusively for special situational triggers floating on the 3D stage:
+ *   - 移动火焰的发光点 / 自动调节 / 眼球特写 / 逆向光路
+ * Falls back to muted dashed style when disabled so inactive controls never compete for attention.
+ */
+export function stageCtaPillStyle(opts: {
+  active?: boolean;
+  disabled?: boolean;
+} = {}): CSSProperties {
+  const { active = false, disabled = false } = opts;
+  if (disabled) {
+    return {
+      minHeight: 38,
+      padding: '0 14px',
+      borderRadius: 999,
+      border: `1.5px dashed ${UI_CLASSROOM.disabledBorder}`,
+      background: UI_CLASSROOM.disabledBg,
+      color: UI_CLASSROOM.disabledText,
+      cursor: 'not-allowed',
+      opacity: 1,
+      fontSize: 15,
+      fontWeight: 600,
+      backdropFilter: 'blur(6px)',
+      touchAction: 'manipulation',
+      whiteSpace: 'nowrap',
+    };
+  }
+  return {
+    minHeight: 38,
+    padding: '0 14px',
+    borderRadius: 999,
+    border: active ? '1.5px solid #facc15' : '1.5px solid rgba(250, 204, 21, 0.85)',
+    background: active ? 'rgba(250, 204, 21, 0.24)' : 'rgba(15, 23, 42, 0.86)',
+    color: active ? '#fef9c3' : '#fde047',
+    cursor: 'pointer',
+    opacity: 1,
+    fontSize: 15,
+    fontWeight: 700,
+    boxShadow: active
+      ? '0 0 0 1px rgba(250, 204, 21, 0.2), 0 4px 14px rgba(0, 0, 0, 0.3)'
+      : '0 3px 10px rgba(0, 0, 0, 0.26)',
+    backdropFilter: 'blur(6px)',
+    touchAction: 'manipulation',
+    whiteSpace: 'nowrap',
+  };
+}
 
 export const DROPUP_PANEL_STYLE: CSSProperties = {
   position: 'absolute',

@@ -192,7 +192,7 @@ describe('principalRayOcclusion — geometric invariants', () => {
       expect(clippedLeft.every((r) => r.incident[1].x === xNearSource)).toBe(true);
     }
 
-    // Board flush at right end x = BENCH_MAX_X_CM (55) or within 0.005 cm must still clip blocked rays
+    // Board flush at right end x = BENCH_MAX_X_CM (50) or within 0.005 cm must still clip blocked rays
     for (const xNearEnd of [BENCH_MAX_X_CM - 0.005, BENCH_MAX_X_CM]) {
       const clippedRight = clipPrincipalRaysAtOccluder(rays, oneAt(xNearEnd));
       const [, , clippedFocal] = three(clippedRight);

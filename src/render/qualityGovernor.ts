@@ -21,6 +21,8 @@ export type QualityProfile = {
   envIntensityScale: number;
   /** Whether soft ground contact shadow plane is rendered. */
   contactShadow: boolean;
+  /** Whether on-demand static shadow maps (`shadowAutoUpdate: false`) are enabled. */
+  onDemandShadows: boolean;
   /** Whether real-time directional soft shadow maps are enabled (high tier only). */
   shadows: boolean;
 };
@@ -33,6 +35,7 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
     maxDpr: 2,
     envIntensityScale: 1.0,
     contactShadow: true,
+    onDemandShadows: true,
     shadows: true,
   },
   balanced: {
@@ -42,6 +45,7 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
     maxDpr: 1.5,
     envIntensityScale: 1.0,
     contactShadow: true,
+    onDemandShadows: true,
     shadows: false,
   },
   safe: {
@@ -51,6 +55,7 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
     maxDpr: 1.0,
     envIntensityScale: 0.78,
     contactShadow: false,
+    onDemandShadows: false,
     shadows: false,
   },
 };

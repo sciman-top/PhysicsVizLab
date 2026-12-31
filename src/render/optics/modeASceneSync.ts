@@ -17,6 +17,7 @@ import {
   resolveEffectiveOpticalOccluderXCm,
   resolveIncidentOccluderVisualXCm,
 } from '../../domain/optics/occlusionModel';
+import { hasLeftOpticalOccluder } from '../../domain/optics/opticalCapabilities';
 import { clipPrincipalRaysAtOccluder } from '../../domain/optics/principalRayOcclusion';
 import {
   computePointSourceFanRays3D,
@@ -146,7 +147,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
       rig.root.visible = true;
 
       // 1. Update lens geometry & markers if focal length changed
-      if (Math.abs(p.focalLengthCm - lastLensF) > 0.04) {
+      if (Math.abs(p.focalLengthCm - lastLensF) > 0.12) {
         rig.updateLensGeometry(p.focalLengthCm, DEFAULT_LENS_RADIUS_CM);
         lastLensF = p.focalLengthCm;
       }
@@ -232,16 +233,16 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         rig.sourceAssembly.dragHitbox.scale.set(1, 1, 1);
       }
 
+      const effectiveWaxH = Math.max(0.8, p.waxHeightCm);
       if (p.sourceKind === 'candle') {
-        const waxH = Math.max(0.8, p.waxHeightCm);
         rig.sourceAssembly.candleSaucerMesh.position.set(0, p.candleBaseYCm - 0.15, 0);
         rig.sourceAssembly.candleSaucerGlbGroup.position.set(0, p.candleBaseYCm - 0.15, 0);
-        rig.sourceAssembly.candleWaxMesh.scale.set(1, waxH, 1);
-        rig.sourceAssembly.candleWaxMesh.position.set(0, p.candleBaseYCm + waxH * 0.5, 0);
-        rig.sourceAssembly.candleTopCapGroup.position.set(0, p.candleBaseYCm + waxH, 0);
-        rig.updateCandleWaxHeight(waxH);
-        rig.sourceAssembly.candleWickMesh.position.set(0, p.candleBaseYCm + waxH + 0.14, 0);
-        rig.sourceAssembly.candleFlameGroup.position.set(0, p.candleBaseYCm + waxH, 0);
+        rig.sourceAssembly.candleWaxMesh.scale.set(1, effectiveWaxH, 1);
+        rig.sourceAssembly.candleWaxMesh.position.set(0, p.candleBaseYCm + effectiveWaxH * 0.5, 0);
+        rig.sourceAssembly.candleTopCapGroup.position.set(0, p.candleBaseYCm + effectiveWaxH, 0);
+        rig.updateCandleWaxHeight(effectiveWaxH);
+        rig.sourceAssembly.candleWickMesh.position.set(0, p.candleBaseYCm + effectiveWaxH + 0.14, 0);
+        rig.sourceAssembly.candleFlameGroup.position.set(0, p.candleBaseYCm + effectiveWaxH, 0);
       } else if (p.sourceKind === 'uniform-disk') {
         const scale = (p.sourceDiameterCm * 0.5) / 6.0;
         rig.sourceAssembly.uniformDiskGroup.scale.set(1, scale, scale);
@@ -350,7 +351,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         focalLengthCm: p.focalLengthCm,
         objectDistanceCm: p.objectDistanceCm,
         candleBaseYCm: p.candleBaseYCm,
-        waxHeightCm: p.waxHeightCm,
+        waxHeightCm: effectiveWaxH,
         flameHeightCm: CANDLE_FLAME_HEIGHT_CM,
         lensOffsetYCm: p.lensOffsetYCm,
         screenOffsetYCm: p.screenOffsetYCm,
@@ -461,14 +462,13 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
           );
           const ptScale = Math.min(2.6, Math.max(0.45, Math.abs(m)));
           const ptScaleX = ptScale * (1 - flatBlend) + 0.14 * flatBlend;
-          rig.spatialImage.group.scale.set(xSign * ptScaleX, ptScale, ptScale);
+          rig.spatialImage.group.scale.set(xSign * ptScaleX, ptScale, xSign * ptScale);
         } else {
-          const waxH = Math.max(0.8, p.waxHeightCm);
           rig.spatialImage.candleSaucerMesh.position.set(0, p.candleBaseYCm - 0.15, 0);
-          rig.spatialImage.candleWaxMesh.scale.set(1, waxH, 1);
-          rig.spatialImage.candleWaxMesh.position.set(0, p.candleBaseYCm + waxH * 0.5, 0);
-          rig.spatialImage.candleWickMesh.position.set(0, p.candleBaseYCm + waxH + 0.14, 0);
-          rig.spatialImage.candleFlameGroup.position.set(0, p.candleBaseYCm + waxH, 0);
+          rig.spatialImage.candleWaxMesh.scale.set(1, effectiveWaxH, 1);
+          rig.spatialImage.candleWaxMesh.position.set(0, p.candleBaseYCm + effectiveWaxH * 0.5, 0);
+          rig.spatialImage.candleWickMesh.position.set(0, p.candleBaseYCm + effectiveWaxH + 0.14, 0);
+          rig.spatialImage.candleFlameGroup.position.set(0, p.candleBaseYCm + effectiveWaxH, 0);
           const naturalScale = Math.min(2.6, Math.max(0.25, Math.abs(m)));
           const thicknessScale = naturalScale * (1 - flatBlend) + 0.08 * flatBlend;
           rig.spatialImage.group.position.set(
@@ -545,9 +545,13 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
 
       const isLeftOneOccluder =
         p.occluderMode === 2 &&
-        !p.collimatedParallel &&
-        effectiveOpticalOccX < -0.5 &&
-        effectiveOpticalOccX > -p.objectDistanceCm + 0.5;
+        hasLeftOpticalOccluder({
+          sourceKind: p.sourceKind,
+          collimatedParallel: p.collimatedParallel,
+          objectDistanceCm: p.objectDistanceCm,
+          occluderMode: p.occluderMode,
+          occluderXCm: effectiveOpticalOccX,
+        });
       const isOneShapeNonBacklight =
         p.occluderMode === 2 &&
         (p.sourceKind === 'f-led' || p.sourceKind === 'candle') &&
@@ -557,7 +561,10 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         sol.imageType === 'real' &&
         sol.imageDistanceCm !== null &&
         Math.abs(p.screenDistanceCm - sol.imageDistanceCm) <= 0.15;
-      const useOccluderEdgeMode = isLeftOneOccluder && !(isOneShapeNonBacklight && isFocusedRealImage);
+      const useSourceRaysWithOneShape =
+        isOneShapeNonBacklight &&
+        (p.oneShapeRayTarget === 'source' || (p.oneShapeRayTarget === undefined && isFocusedRealImage));
+      const useOccluderEdgeMode = isLeftOneOccluder && !useSourceRaysWithOneShape;
       rig.occluderAssembly.oneShapeLabel.visible = useOccluderEdgeMode;
 
       const isCandleProbeActive =
@@ -618,8 +625,10 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         p.fLedAlign,
         p.sourceDiameterCm,
         p.candleBaseYCm,
-        p.waxHeightCm,
+        effectiveWaxH,
         p.collimatedParallel ? 1 : 0,
+        p.mirrorOpticalX ? 1 : 0,
+        p.screenRemoved ? 1 : 0,
         isFrosted ? 1 : 0,
         p.occluderMode,
         effectiveOpticalOccX,
@@ -635,6 +644,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         isCandleProbeActive ? 1 : 0,
         clampedProbeFrac,
         useOccluderEdgeMode ? 1 : 0,
+        useSourceRaysWithOneShape ? 1 : 0,
         isFocusedRealImage ? 1 : 0,
       ].join('|');
 
@@ -670,6 +680,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         });
 
         if (p.collimatedParallel) {
+          const effectiveCollimatedRayLevel = p.rayDisplayLevel;
           raysApi.updateCollimatedRays(
             p.objectDistanceCm,
             DEFAULT_LENS_RADIUS_CM,
@@ -679,7 +690,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
             p.occluderMode,
             effectiveOpticalOccX,
             p.occluderOffsetYCm,
-            p.rayDisplayLevel,
+            effectiveCollimatedRayLevel,
             occCardSize,
           );
           raysApi.updateCollimatedBeam(
@@ -698,13 +709,13 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
             p.sourceKind === 'uniform-disk'
               ? p.sourceOffsetYCm - p.sourceDiameterCm * 0.5
               : p.sourceKind === 'candle'
-                ? p.candleBaseYCm + p.waxHeightCm
+                ? p.candleBaseYCm + effectiveWaxH
                 : 0.2 + fLedOffsetY;
           const srcMaxY =
             p.sourceKind === 'uniform-disk'
               ? p.sourceOffsetYCm + p.sourceDiameterCm * 0.5
               : p.sourceKind === 'candle'
-                ? p.candleBaseYCm + p.waxHeightCm + CANDLE_FLAME_HEIGHT_CM
+                ? p.candleBaseYCm + effectiveWaxH + CANDLE_FLAME_HEIGHT_CM
                 : 3.35 + fLedOffsetY;
           raysApi.updateOccluderEdgeRays({
             objectDistanceCm: p.objectDistanceCm,
@@ -739,8 +750,8 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
           (p.rayDisplayLevel === 5 && p.sourceKind !== 'uniform-disk')
         ) {
           const fanOriginY = p.sourceKind === 'point-bulb' ? p.sourceOffsetYCm : activeRayOriginY;
-          const fanRayCount: 3 | 5 =
-            p.rayDisplayLevel === 5 ? 5 : isCandleProbeActive && p.rayDisplayLevel === 1 ? 3 : 5;
+          const fanRayCount: 2 | 3 | 5 =
+            p.rayDisplayLevel === 1 ? 2 : p.rayDisplayLevel === 2 ? 3 : 5;
           const fanRays = computePointSourceFanRays3D(
             p.focalLengthCm,
             p.objectDistanceCm,
@@ -782,6 +793,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
             occCardSize,
           );
         } else if (p.sourceKind === 'uniform-disk') {
+          const showDiskBoundaryRays = showRays;
           raysApi.updateExtendedDiskBoundaryRays({
             objectDistanceCm: p.objectDistanceCm,
             sourceYCm: p.sourceOffsetYCm,
@@ -794,7 +806,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
             occluderXCm: effectiveOpticalOccX,
             occluderOffsetYCm: p.occluderOffsetYCm,
             occluderCardSizeCm: occCardSize,
-            visible: showRays,
+            visible: showDiskBoundaryRays,
             reverseRays: Boolean(p.reverseRays),
           });
           raysApi.updateLightCone(
@@ -820,7 +832,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
             lensOffsetYCm: p.lensOffsetYCm,
             lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
             focalLengthCm: p.focalLengthCm,
-            ignoreOneStem: isLeftOneOccluder && isOneShapeNonBacklight && isFocusedRealImage,
+            ignoreOneStem: isLeftOneOccluder && useSourceRaysWithOneShape,
           } as const;
           const allRays = computeThreePrincipalRays3D(
             p.focalLengthCm,
@@ -878,13 +890,14 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
       const skipDirty = ctx.getSkipScreenDirty();
       const nowMs = performance.now();
       const isRapidParamBurst =
-        !skipDirty && !ctx.isDragging() && lastParamUpdateMs > 0 && nowMs - lastParamUpdateMs < 150;
+        !skipDirty && !ctx.isDragging() && lastParamUpdateMs > 0 && nowMs - lastParamUpdateMs < 110;
       if (!skipDirty) {
         lastParamUpdateMs = nowMs;
       }
       const baseSamples = TIER_SAMPLE_COUNT[ctx.getTier()];
       const useInteractiveDownsample = ctx.isDragging() || isRapidParamBurst;
-      const sampleCount = useInteractiveDownsample ? Math.min(baseSamples, 48) : baseSamples;
+      // Gentler interactive downsample (64 taps vs 48) eliminates the abrupt blurry->sharp two-step pop
+      const sampleCount = useInteractiveDownsample ? Math.min(baseSamples, 64) : baseSamples;
       if (isRapidParamBurst && sampleCount < baseSamples) {
         ctx.onScheduleRefine(() => {
           if (ctx.isDisposed() || ctx.isDragging()) return;
@@ -932,7 +945,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         sampleCount,
       );
       if (p.sourceKind === 'candle') {
-        aperturePass.updateCandleBottomY(p.candleBaseYCm + p.waxHeightCm);
+        aperturePass.updateCandleBottomY(p.candleBaseYCm + effectiveWaxH);
       } else {
         aperturePass.setCandleSwayZ(0);
       }

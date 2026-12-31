@@ -5,7 +5,6 @@ import {
   Group,
   Mesh,
   MeshPhysicalMaterial,
-  MeshStandardMaterial,
   TubeGeometry,
   Vector3,
 } from 'three';
@@ -22,6 +21,8 @@ export type ExternalLeadsSystem = {
   root: Group;
   leads: Record<TerminalId, ExternalLeadEntry>;
   update: (visible: boolean, inTerm: TerminalId, outTerm: TerminalId) => void;
+  /** Applies subtle physical pendular sway (radians) to active flexible leads during slider motion. */
+  setSway: (swayRad: number) => void;
 };
 
 /**
@@ -59,10 +60,12 @@ export function createExternalLeadsSystem(): ExternalLeadsSystem {
     clearcoat: 0.2,
     clearcoatRoughness: 0.35,
   });
-  const plugBrassMat = new MeshStandardMaterial({
+  const plugBrassMat = new MeshPhysicalMaterial({
     color: 0xe0b94a,
     roughness: 0.20,
     metalness: 0.94,
+    anisotropy: 0.48,
+    anisotropyRotation: 0,
     envMapIntensity: 1.35,
   });
 
@@ -147,6 +150,13 @@ export function createExternalLeadsSystem(): ExternalLeadsSystem {
         const dir = id === inTerm ? tangent.clone().negate() : tangent;
         entry.arrow.quaternion.setFromUnitVectors(yAxis, dir);
       }
+    },
+    setSway(swayRad: number) {
+      const clamped = Math.max(-0.045, Math.min(0.045, swayRad));
+      leads.A.group.rotation.z = clamped;
+      leads.B.group.rotation.z = clamped;
+      leads.C.group.rotation.z = clamped * 0.65;
+      leads.D.group.rotation.z = clamped * 0.65;
     },
   };
 }

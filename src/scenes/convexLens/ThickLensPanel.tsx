@@ -1,3 +1,4 @@
+import { UI_CLASSROOM } from '../../design/tokens';
 import type { OpticalMaterialId } from '../../domain/optics/snellThickLens';
 import type { AberrationPresetId } from '../../render/optics/thickLensRig';
 import { Formula, Op, Unit, Var } from '../../ui/PhysMath';
@@ -97,16 +98,16 @@ export function ThickLensControlBarGroups(props: ThickLensControlBarProps) {
               aberrationPreset === 'distortion' && thickLensStopSide === 'front'
                 ? '1px solid #38bdf8'
                 : aberrationPreset === 'distortion'
-                  ? '1px solid rgba(148,163,184,0.28)'
-                  : '1px dashed rgba(148,163,184,0.42)',
+                  ? `1px solid ${UI_CLASSROOM.borderSubtle}`
+                  : `1px dashed ${UI_CLASSROOM.disabledBorder}`,
             background:
               aberrationPreset === 'distortion' && thickLensStopSide === 'front'
                 ? 'rgba(56,189,248,0.24)'
                 : aberrationPreset === 'distortion'
                   ? 'rgba(30,41,59,0.75)'
-                  : 'rgba(15,23,42,0.55)',
-            color: aberrationPreset === 'distortion' ? '#f8fafc' : '#cbd5e1',
-            opacity: aberrationPreset === 'distortion' ? 1 : 0.72,
+                  : UI_CLASSROOM.disabledBg,
+            color: aberrationPreset === 'distortion' ? '#f8fafc' : UI_CLASSROOM.disabledText,
+            opacity: 1,
             cursor: aberrationPreset === 'distortion' ? 'pointer' : 'not-allowed',
             fontSize: 15,
             whiteSpace: 'nowrap',
@@ -127,16 +128,16 @@ export function ThickLensControlBarGroups(props: ThickLensControlBarProps) {
               aberrationPreset === 'distortion' && thickLensStopSide === 'rear'
                 ? '1px solid #f472b6'
                 : aberrationPreset === 'distortion'
-                  ? '1px solid rgba(148,163,184,0.28)'
-                  : '1px dashed rgba(148,163,184,0.42)',
+                  ? `1px solid ${UI_CLASSROOM.borderSubtle}`
+                  : `1px dashed ${UI_CLASSROOM.disabledBorder}`,
             background:
               aberrationPreset === 'distortion' && thickLensStopSide === 'rear'
                 ? 'rgba(244,114,182,0.24)'
                 : aberrationPreset === 'distortion'
                   ? 'rgba(30,41,59,0.75)'
-                  : 'rgba(15,23,42,0.55)',
-            color: aberrationPreset === 'distortion' ? '#f8fafc' : '#cbd5e1',
-            opacity: aberrationPreset === 'distortion' ? 1 : 0.72,
+                  : UI_CLASSROOM.disabledBg,
+            color: aberrationPreset === 'distortion' ? '#f8fafc' : UI_CLASSROOM.disabledText,
+            opacity: 1,
             cursor: aberrationPreset === 'distortion' ? 'pointer' : 'not-allowed',
             fontSize: 15,
             whiteSpace: 'nowrap',

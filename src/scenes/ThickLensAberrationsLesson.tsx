@@ -106,6 +106,7 @@ export function ThickLensAberrationsLesson() {
   };
 
   useLessonShortcuts({
+    disabled: showNotes,
     onReset: resetAll,
   });
 

@@ -22,6 +22,16 @@ function readHashParams(): URLSearchParams {
   return new URLSearchParams(raw);
 }
 
+type ClassroomTheme = 'dark' | 'classroom-light';
+
+function readInitialTheme(): ClassroomTheme {
+  if (typeof window === 'undefined') return 'dark';
+  const params = new URLSearchParams(window.location.search);
+  const hashParams = readHashParams();
+  const raw = (params.get('theme') ?? hashParams.get('theme') ?? '').trim().toLowerCase();
+  return raw === 'light' || raw === 'classroom-light' ? 'classroom-light' : 'dark';
+}
+
 function readInitialScene(): SceneId {
   const params = new URLSearchParams(window.location.search);
   const hashParams = readHashParams();
@@ -39,6 +49,7 @@ function readInitialScene(): SceneId {
  */
 export function App() {
   const [sceneId, setSceneId] = useState<SceneId>(readInitialScene);
+  const [theme, setTheme] = useState<ClassroomTheme>(readInitialTheme);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [snapshotText, setSnapshotText] = useState('');
   const [snapshotStatus, setSnapshotStatus] = useState<string | null>(null);
@@ -85,6 +96,15 @@ export function App() {
   useEffect(() => {
     document.title = isStandalone ? standaloneTitle : `${SCENE_LABELS[sceneId]} — PhysicsVizLab`;
   }, [isStandalone, sceneId, standaloneTitle]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (theme === 'classroom-light') {
+      document.documentElement.dataset.theme = 'classroom-light';
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+  }, [theme]);
 
   const selectScene = (id: SceneId) => {
     if (id !== sceneId && AVAILABLE_SCENE_IDS.length > 1) {
@@ -155,7 +175,7 @@ export function App() {
         setCatalogOpen(false);
         return;
       }
-      if (catalogOpen) {
+      if (catalogOpen || snapshotOpen) {
         // Prevent lesson shortcuts (Space / Arrow / R) from firing behind the catalog modal.
         const target = event.target as HTMLElement | null;
         if (!target || !['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(target.tagName)) {
@@ -172,7 +192,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [catalogOpen]);
+  }, [catalogOpen, snapshotOpen]);
 
   const topics = useMemo(() => {
     const map = new Map<string, string>();
@@ -327,6 +347,16 @@ export function App() {
                 </button>
                 {!isStandalone && (
                   <>
+                    <button
+                      type="button"
+                      className={theme === 'classroom-light' ? 'shell-btn active' : 'shell-btn'}
+                      aria-pressed={theme === 'classroom-light'}
+                      data-testid="theme-toggle"
+                      title="切换暗色实验棚 / 明亮教室高对比外观"
+                      onClick={() => setTheme((cur) => (cur === 'classroom-light' ? 'dark' : 'classroom-light'))}
+                    >
+                      {theme === 'classroom-light' ? '暗色主题' : '明亮教室'}
+                    </button>
                     <button
                       type="button"
                       className={snapshotOpen ? 'shell-btn active' : 'shell-btn'}

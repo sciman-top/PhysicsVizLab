@@ -197,7 +197,11 @@ export function createThinLensRefractionPass(
 
   const ensureTargets = (renderer: WebGLRenderer): { near: WebGLRenderTarget; far: WebGLRenderTarget } => {
     const useHalfFloat =
-      renderer.capabilities.isWebGL2 && Boolean(renderer.extensions.get('EXT_color_buffer_float'));
+      renderer.capabilities.isWebGL2 &&
+      Boolean(
+        renderer.extensions.get('EXT_color_buffer_float') ||
+          renderer.extensions.get('EXT_color_buffer_half_float'),
+      );
     const targetType = useHalfFloat ? HalfFloatType : UnsignedByteType;
     if (!nearRt || nearRt.width !== currentSize) {
       nearRt?.dispose();
@@ -583,7 +587,19 @@ export function createThinLensRefractionPass(
   };
 
   const setQualityTier: ThinLensRefractionPass['setQualityTier'] = (tier) => {
-    currentSize = TIER_RT_SIZE[tier];
+    const nextSize = TIER_RT_SIZE[tier];
+    if (nextSize === currentSize) return;
+    currentSize = nextSize;
+    if (nearRt && nearRt.width !== currentSize) {
+      nearRt.dispose();
+      nearRt = null;
+      lensMat.uniforms.uNearTex!.value = null;
+    }
+    if (farRt && farRt.width !== currentSize) {
+      farRt.dispose();
+      farRt = null;
+      lensMat.uniforms.uFarTex!.value = null;
+    }
   };
 
   const handleContextRestored: ThinLensRefractionPass['handleContextRestored'] = (tier) => {
@@ -592,6 +608,8 @@ export function createThinLensRefractionPass(
     farRt?.dispose();
     nearRt = null;
     farRt = null;
+    lensMat.uniforms.uNearTex!.value = null;
+    lensMat.uniforms.uFarTex!.value = null;
   };
 
   const dispose: ThinLensRefractionPass['dispose'] = () => {
@@ -599,6 +617,9 @@ export function createThinLensRefractionPass(
     farRt?.dispose();
     nearRt = null;
     farRt = null;
+    lensMat.uniforms.uNearTex!.value = null;
+    lensMat.uniforms.uFarTex!.value = null;
+    lensMat.uniforms.uBackdropTex!.value = null;
     apertureMesh.removeFromParent();
     apertureGeo.dispose();
     lensMat.dispose();

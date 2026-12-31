@@ -6,10 +6,13 @@
 3. **`QualityGovernor` 禁每帧调用 `setMode()`**：画质降档/升档由 `qualityGovernor.ts` 内部带滞回管理，外部仅在模式真正切换时调整 DPR、像素上限、阴影与 `scene.environmentIntensity`。
 4. **资源释放与上下文恢复**：
    - 卸载时经 `ThreeSceneHost.ts` 的 `disposeObject` 释放几何体/材质/贴图，**严禁误释放跨场景或场景级共享的 `envMap` / HDRI**；
-   - 必须接入 `bindWebGLContextRecovery`，在 `webglcontextlost` 时显式提示降级且停止上报 ready，在 `webglcontextrestored` 后完整重建资源。
+   - 必须接入 `bindWebGLContextRecovery`，在 `webglcontextlost` 时显式提示降级且停止上报 ready；在 `webglcontextrestored` 时对离屏 `WebGLRenderTarget` 必须 `dispose()` 后重建新实例（不可仅调同尺寸早退的 `setSize()`），且**必须立即把新 `rt.texture` 重新绑定到消费它的 Mesh 材质**（否则主画面仍采样已释放的旧纹理导致静默黑屏）。
+5. **空闲微动节流禁误伤视角交互**：静止画面仅保留低幅度微动效（如烛焰微摇）而将主循环节流至 24–30fps 时，**严禁只用 `cameraMotion.isActive()` 判定相机静止**（会漏掉手拖 `OrbitControls`、阻尼惯性衰减与 `ResizeObserver` 视口变更，导致旋转视角卡顿）；必须由场景宿主统一维护 `viewDirty`（覆盖 `controls` 变更/阻尼、`flyTo` 即时切镜与 `updateSize()`）并在每帧渲染后清零。
+6. **固定 16:9 画板下 `resize` DPR 延迟同步、后台休眠与贴图槽单源**：`pvl-fixed-canvas` 锁定 `1920×1080` 后，窗口缩放时 `container.clientWidth/Height` 不变且 `--pvl-stage-scale` 异步更新，同步调用 `getEffectiveCanvasScale()` 会读到旧值；场景宿主须同时监听 `window.resize` 与 `window.visualViewport?.resize`，经 `requestAnimationFrame` 延迟调用 `updateSize()`。同时接入 `bindPageVisibilityPause` 切后台复位帧时间戳，上下文恢复刷新程序化贴图须复用 `ThreeSceneHost.ts` 导出的 `TEXTURE_SLOTS` 并同步遍历 `ShaderMaterial.uniforms` 中的 `CanvasTexture`/`DataTexture`（勿手写子集或漏掉自定义着色器贴图）。
+7. **跨模式切换零显存开销防 WebGL 黑闪**：多模式卸载/重建单上下文 `WebGLRenderer`（`alpha: false`）时，画布挂载到首帧 rAF 完成间会露出未绘制的 `#000000` 黑屏。应将舞台/画布容器 CSS 背景对齐 `createStudioBackdropTexture()` 棚拍渐变，画布初始 `opacity: 0`（尊重 `prefersReducedMotion()`），仅在 `options.onFrame` 前后观测到 `renderer.info.render.frame` 真正递增（确认已执行真实绘制、非早退或异常）后再翻转 `opacity: 1`；上下文丢失时重置并在恢复首帧重显。
 
 ## 二、多视口、多 Pass 与 GLSL 着色硬坑
-1. **单 `WebGLRenderer` 多视口**：需要画中画/分屏观察（如人眼视角 + 主光具座）时，必须在同一 `WebGLRenderer` 内用 `setViewport` + `setScissor` 分区绘制，严禁创建第二个 WebGL 上下文。
+1. **单 `WebGLRenderer` 多视口、HTML 边框同源对齐与离屏 `HalfFloatType` 精度**：需要画中画/分屏观察（如人眼视角 + 主光具座）时，必须在同一 `WebGLRenderer` 内用 `setViewport` + `setScissor` 分区绘制，严禁创建第二个 WebGL 上下文；分区尺寸须经 `renderer.getSize(tmp)` 读取当前绘图缓冲逻辑像素（避免与延迟 `rAF` resize 产生单帧失步）；**WebGL 裁剪视口偏移与外层 HTML 叠加边框宽度必须保持单源数值一致**（只改 CSS 宽度会导致圆窗/画中画与外框错位，须以截图目视校验）。WebGL2 离屏 HDR 或低照度线性渲染目标（如暗屏投影防 8-bit 色阶断层）必须同时探测 `EXT_color_buffer_float || EXT_color_buffer_half_float` 再启用 `HalfFloatType`（回退 `UnsignedByteType`），勿只测 full float 导致部分核显静默降级。
 2. **多 Pass 状态隔离与恢复**：若使用独立 `overlayScene` / `imageScene` 或透射 Pass，必须用 `try { ... } finally { ... }` 恢复 `autoClear`、`scissorTest`、`renderTarget` 与相机层，并隔离透射 Pass 防止教学标注被折射重影。
 3. **GLSL 与 AgX 色调映射硬坑**：
    - GLSL 中严禁 `smoothstep(a, b, x)` 出现 `a >= b`（标准未定义行为，部分核显出 NaN 黑块）；

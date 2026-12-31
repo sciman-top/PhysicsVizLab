@@ -135,4 +135,17 @@ describe('opticalCapabilities — single source of truth for occlusion & lens-vi
     expect(collimatedCap.canSnapShadow).toBe(true);
     expect(collimatedCap.preferredLensViewFocusTarget).toBe('source');
   });
+
+  it('OC-05: disables both canSnapRealImage and canAutoFocusScreen for uniform-disk + 1-shape screen', () => {
+    const cap = resolveOpticalCapabilities({
+      ...baseInput,
+      sourceKind: 'uniform-disk',
+      occluderMode: 2,
+      occluderXCm: -20,
+    });
+    expect(cap.canSnapRealImage).toBe(false);
+    expect(cap.canAutoFocusScreen).toBe(false);
+    expect(cap.canSnapShadow).toBe(true);
+    expect(cap.canAutoFocusShadow).toBe(true);
+  });
 });

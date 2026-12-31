@@ -28,7 +28,7 @@
  * reaches them is a defect the keyframe gate should catch as inconsistent
  * typography, not a valid delivery.
  */
-export const FONT_STACK = `"Inter Variable", "Noto Sans SC Variable", "Microsoft YaHei", sans-serif`;
+export const FONT_STACK = `"Inter Variable", "Noto Sans SC Variable", "Microsoft YaHei", "PingFang SC", sans-serif`;
 
 /**
  * Mathematical serif stack for physics quantity symbols (GB/T 3100–3102 / ISO 80000):
@@ -360,4 +360,18 @@ export const CLASSROOM_BADGE = {
   borderWidth: 3,
   /** Pixel gap below a 3D bottom-face anchor when using `translate(-50%, ${anchorGapPx}px)`. */
   anchorGapPx: 6,
+} as const;
+
+/**
+ * Classroom back-row legible UI surface/border/disabled tokens (WCAG AA+ on dark stage).
+ * Avoid multiplying muted grey text by low `opacity` — use explicit single-layer colours.
+ */
+export const UI_CLASSROOM = {
+  tier1Accent: '#38bdf8',
+  tier2Accent: '#facc15',
+  borderSubtle: 'rgba(148, 163, 184, 0.36)',
+  borderStrong: 'rgba(148, 163, 184, 0.48)',
+  disabledText: '#9fb0c6',
+  disabledBg: 'rgba(15, 23, 42, 0.72)',
+  disabledBorder: 'rgba(148, 163, 184, 0.46)',
 } as const;

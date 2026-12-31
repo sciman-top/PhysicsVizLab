@@ -119,4 +119,28 @@ describe('optics2d analytical thin-lens solver (1/u + 1/v = 1/f)', () => {
     expect(clipped.principalRays.some((r) => r.kind === 'parallel')).toBe(false);
     expect(clipped.principalRays.some((r) => r.kind === 'center')).toBe(true);
   });
+
+  it('handles near-singularity u = f ± 1e-9 / 2f ± 1e-9 and satisfies optical reversibility', () => {
+    const eps = 1e-9;
+    const fPlus = evaluateConvexLens({ ...BASE, objectDistanceCm: 10 + eps });
+    const fMinus = evaluateConvexLens({ ...BASE, objectDistanceCm: 10 - eps });
+    expect(fPlus.imageType).toBe('none');
+    expect(fMinus.imageType).toBe('none');
+    expect(Number.isFinite(fPlus.screenBlurRadiusCm)).toBe(true);
+    expect(Number.isFinite(fMinus.screenBlurRadiusCm)).toBe(true);
+
+    const twoFPlus = evaluateConvexLens({ ...BASE, objectDistanceCm: 20 + eps });
+    const twoFMinus = evaluateConvexLens({ ...BASE, objectDistanceCm: 20 - eps });
+    expect(twoFPlus.regime).toBe('u_eq_2f');
+    expect(twoFMinus.regime).toBe('u_eq_2f');
+    expect(twoFPlus.imageDistanceCm).toBeCloseTo(20, 5);
+    expect(twoFMinus.imageDistanceCm).toBeCloseTo(20, 5);
+
+    // Optical reversibility: swapping u and v preserves conjugate focus and inverts magnification
+    const forward = evaluateConvexLens({ ...BASE, objectDistanceCm: 30, screenDistanceCm: 15 });
+    expect(forward.imageDistanceCm).toBeCloseTo(15, 6);
+    const reverse = evaluateConvexLens({ ...BASE, objectDistanceCm: 15, screenDistanceCm: 30 });
+    expect(reverse.imageDistanceCm).toBeCloseTo(30, 6);
+    expect(forward.magnification! * reverse.magnification!).toBeCloseTo(1, 6);
+  });
 });

@@ -29,12 +29,15 @@ describe('EyeViewingPerceptionCard sharpness-to-blur rendering', () => {
       // Never attach blur filter to inner scaled <g>
       expect(html, preset.id).not.toMatch(/<g[^>]*filter:blur/);
 
+      // Always draw a crisp, unblurred, fixed-radius (r=44) lens frame circle outside the clip/blur group
+      expect(html, preset.id).toContain('<circle cx="50" cy="50" r="44" fill="none" stroke="rgba(148, 163, 184, 0.52)" stroke-width="1.5"></circle>');
+
       if (res.isImageUnresolvable || res.perceivedOrientation === 'none') {
         expect(html, preset.id).toMatch(/<circle[^>]*filter:blur\([0-9.]+px\)/);
       } else if (res.eyeResult.isSharpFocus || res.perceivedSharpnessPct >= 100) {
         expect(html, preset.id).not.toMatch(/<(svg|g|circle)[^>]*filter:blur\(/);
       } else {
-        expect(html, preset.id).toMatch(/<svg[^>]*filter:blur\([0-9.]+px\)/);
+        expect(html, preset.id).toMatch(/<svg width="100" height="100" viewBox="0 0 100 100" style="filter:blur\([0-9.]+px\)"/);
       }
     }
   });
@@ -85,9 +88,17 @@ describe('EyeViewingPerceptionCard sharpness-to-blur rendering', () => {
     const html = renderToStaticMarkup(
       <EyeViewingControlBarSlice
         eyeViewSourceKind="f-led"
+        eyeViewObjU={20}
+        eyeViewEyeX={44}
         eyeViewGlassesEnabled
         eyeViewGlassesFocalCm={EYE_VIEW_DEFAULT_GLASSES_F_CM}
         eyeViewingResult={res}
+        presetMenuOpen={false}
+        onTogglePresetMenu={() => {}}
+        onClosePresetMenu={() => {}}
+        onChangeLensF={() => {}}
+        onChangeObjU={() => {}}
+        onChangeEyeX={() => {}}
         onChangeSourceKind={() => {}}
         onChangeGlassesEnabled={() => {}}
         onChangeGlassesFocalCm={() => {}}
@@ -96,5 +107,38 @@ describe('EyeViewingPerceptionCard sharpness-to-blur rendering', () => {
     expect(html).toContain('凹 600 度');
     expect(html).toContain('value="600"');
     expect(html).not.toContain('599 度');
+  });
+
+  it('requires eyeViewLensF to match before highlighting an eye-viewing preset', () => {
+    const preset = EYE_VIEWING_LENS_PRESETS[0]!;
+    const res = evaluateEyeViewingConvexLens({
+      lensFocalLengthCm: preset.lensFocalLengthCm + 2,
+      objectDistanceCm: preset.objectDistanceCm,
+      eyeXCm: preset.eyeXCm,
+      glassesFocalLengthCm: preset.glassesEnabled ? preset.glassesFocalCm : null,
+    });
+    const renderPresetMenu = (lensF: number) =>
+      renderToStaticMarkup(
+        <EyeViewingControlBarSlice
+          eyeViewSourceKind="f-led"
+          eyeViewLensF={lensF}
+          eyeViewObjU={preset.objectDistanceCm}
+          eyeViewEyeX={preset.eyeXCm}
+          eyeViewGlassesEnabled={preset.glassesEnabled}
+          eyeViewGlassesFocalCm={preset.glassesFocalCm}
+          eyeViewingResult={res}
+          presetMenuOpen
+          onTogglePresetMenu={() => {}}
+          onClosePresetMenu={() => {}}
+          onChangeLensF={() => {}}
+          onChangeObjU={() => {}}
+          onChangeEyeX={() => {}}
+          onChangeSourceKind={() => {}}
+          onChangeGlassesEnabled={() => {}}
+          onChangeGlassesFocalCm={() => {}}
+        />,
+      );
+    expect(renderPresetMenu(preset.lensFocalLengthCm)).toContain(`aria-pressed="true" title="${preset.description}"`);
+    expect(renderPresetMenu(preset.lensFocalLengthCm + 2)).not.toContain(`aria-pressed="true" title="${preset.description}"`);
   });
 });

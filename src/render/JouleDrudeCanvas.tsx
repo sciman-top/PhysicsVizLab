@@ -14,6 +14,7 @@ import {
 import { ensureFontsReady } from '../design/fonts';
 import { COLORS, canvasFont, canvasMathFont, drudeIonPalette, rgba } from '../design/tokens';
 import { drawCornerAttributionImprint } from './primitives2d';
+import { createSafeFrameLoop } from './frameScheduler';
 import { bindPageVisibilityPause, computeCappedPixelRatio } from './qualityGovernor';
 
 let cachedJouleStampImg: HTMLImageElement | null = null;
@@ -97,6 +98,20 @@ function buildStaticAssets(): CachedStaticAssets {
       bctx.lineTo(DRUDE_LOGICAL_WIDTH, y + 0.5);
     }
     bctx.stroke();
+
+    // Fine deterministic optical-bench micro-grain & subtle brushed horizontal sheen (zero per-frame cost)
+    let seed = 0x51a7c3d1;
+    const nextRand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    bctx.fillStyle = 'rgba(186, 214, 245, 0.022)';
+    for (let i = 0; i < 360; i += 1) {
+      const rx = nextRand() * DRUDE_LOGICAL_WIDTH;
+      const ry = nextRand() * DRUDE_LOGICAL_HEIGHT;
+      const rw = 14 + nextRand() * 64;
+      bctx.fillRect(rx, ry, rw, 1);
+    }
   }
 
   // 2. HDR free-electron sprite (soft cyan bloom + crisp white core)
@@ -737,7 +752,6 @@ export function JouleDrudeCanvas({
     }
 
     let disposed = false;
-    let rafId = 0;
     let lastNow: number | null = null;
     let lastWidth = 0;
     let lastHeight = 0;
@@ -776,11 +790,10 @@ export function JouleDrudeCanvas({
       if (!disposed && !paramsRef.current.playing) renderNow();
     });
 
-    const tick = (now: number) => {
-      rafId = 0;
+    const frameLoop = createSafeFrameLoop((now) => {
       if (disposed || pageHidden) {
         lastNow = null;
-        return;
+        return false;
       }
       const world = worldRef.current;
       const { currentA: c, resistanceOhm: r, speed: spd, playing: isPlaying, showTracer: tracer } = paramsRef.current;
@@ -796,24 +809,20 @@ export function JouleDrudeCanvas({
 
       if (isPlaying && !pageHidden) {
         lastNow = now;
-        rafId = requestAnimationFrame(tick);
-      } else {
-        lastNow = null;
+        return true;
       }
-    };
+      lastNow = null;
+      return false;
+    });
 
     const kick = () => {
       if (disposed) return;
       if (paramsRef.current.playing && !pageHidden) {
-        if (rafId === 0) {
+        if (!frameLoop.isScheduled()) {
           lastNow = null;
-          rafId = requestAnimationFrame(tick);
+          frameLoop.requestFrame();
         }
       } else {
-        if (rafId !== 0) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
         lastNow = null;
         if (!pageHidden) renderNow();
       }
@@ -824,10 +833,6 @@ export function JouleDrudeCanvas({
     const unbindVisibility = bindPageVisibilityPause(
       () => {
         pageHidden = true;
-        if (rafId !== 0) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
-        }
         lastNow = null;
       },
       () => {
@@ -848,7 +853,7 @@ export function JouleDrudeCanvas({
       disposed = true;
       unbindVisibility();
       kickRef.current = null;
-      if (rafId !== 0) cancelAnimationFrame(rafId);
+      frameLoop.dispose();
       observer.disconnect();
       window.removeEventListener('resize', onViewportResize);
     };

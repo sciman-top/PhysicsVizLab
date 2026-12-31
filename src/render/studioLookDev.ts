@@ -113,25 +113,27 @@ export function createTeachingStudioEnv(renderer: WebGLRenderer): StudioEnvHandl
 
   // Enclosing dark studio cyclorama so reflections never clip to harsh black void
   const shellGeo = new BoxGeometry(28, 18, 28);
-  const shellMat = new MeshBasicMaterial({ color: 0x0f1f38, side: BackSide });
+  const shellMat = new MeshBasicMaterial({ color: 0x0a1426, side: BackSide });
   studio.add(new Mesh(shellGeo, shellMat));
   geometries.push(shellGeo);
   materials.push(shellMat);
 
   // 1. Overhead primary warm-white softbox ribbon (gives crisp highlight along rod & porcelain)
-  addPanel(16, 4.8, 0xfff8ec, 3.35, [0, 7.6, 1.8], [Math.PI / 2, 0, 0]);
+  addPanel(16, 4.4, 0xfff8ec, 3.65, [0, 7.6, 1.8], [Math.PI / 2, 0, 0]);
+  // 1b. Crisp narrow high-intensity studio specular strip for CNC chamfers, brass spindles & optical glass rim
+  addPanel(14, 1.15, 0xffffff, 4.45, [0, 7.2, 4.6], [Math.PI * 0.42, 0, 0]);
   // 2. Front-upper fill strip (illuminates front coil turns & 20Ω 2A nameplate)
-  addPanel(12, 3.0, 0xeef6ff, 1.85, [0, 3.6, 10.5], [Math.PI * 0.14, Math.PI, 0]);
+  addPanel(12, 2.8, 0xeef6ff, 1.95, [0, 3.6, 10.5], [Math.PI * 0.14, Math.PI, 0]);
   // 2b. Subtle front-lower warm reflector card (brings out brass binding posts A/B & lower coil contour)
-  addPanel(10, 2.2, 0xffedd5, 1.25, [0, -2.6, 9.8], [-Math.PI * 0.14, Math.PI, 0]);
+  addPanel(10, 2.2, 0xffedd5, 1.35, [0, -2.6, 9.8], [-Math.PI * 0.14, Math.PI, 0]);
   // 3. Left cool rim softbox (sculpts cast-iron brackets & brass terminal chamfers)
-  addPanel(5.8, 8.2, 0xbae6fd, 2.05, [-11.5, 2.2, 2.5], [0, Math.PI / 2, 0]);
+  addPanel(5.8, 8.2, 0xbae6fd, 2.35, [-11.5, 2.2, 2.5], [0, Math.PI / 2, 0]);
   // 4. Right warm-neutral key-side bounce
-  addPanel(5.8, 8.2, 0xfef3c7, 1.75, [11.5, 2.6, 3.0], [0, -Math.PI / 2, 0]);
+  addPanel(5.8, 8.2, 0xfef3c7, 1.95, [11.5, 2.6, 3.0], [0, -Math.PI / 2, 0]);
   // 5. Rear rim accent for silhouette separation on dark classroom screens
-  addPanel(13, 3.4, 0x7dd3fc, 1.60, [0, 3.5, -11.2], [0, 0, 0]);
+  addPanel(13, 3.0, 0x7dd3fc, 2.05, [0, 3.8, -11.2], [0, 0, 0]);
   // 6. Dark matte lab bench reflection floor (prevents unnatural bright under-reflections)
-  addPanel(24, 24, 0x08101e, 1.0, [0, -7.8, 0], [-Math.PI / 2, 0, 0], false);
+  addPanel(24, 24, 0x060c18, 1.0, [0, -7.8, 0], [-Math.PI / 2, 0, 0], false);
 
   const envTarget = pmrem.fromScene(studio, 0.035);
 
@@ -169,7 +171,7 @@ export async function upgradeStudioEnvironment(
   scene: Scene,
   previous: StudioEnvHandle,
   shouldAbort?: () => boolean,
-  options?: { disposePrevious?: boolean },
+  options?: { disposePrevious?: boolean; calibratedIntensity?: number },
 ): Promise<{ source: 'hdri-studio-512' | 'procedural-softbox'; handle: StudioEnvHandle }> {
   try {
     if (shouldAbort?.() || !studioHdrUrl) {
@@ -224,6 +226,9 @@ export async function upgradeStudioEnvironment(
     }
     if (options?.disposePrevious !== false) {
       scene.environment = renderTarget.texture;
+      if (typeof options?.calibratedIntensity === 'number') {
+        scene.environmentIntensity = options.calibratedIntensity;
+      }
       previous.dispose();
     }
     return {
@@ -324,7 +329,7 @@ export function createStudioBackdropTexture(options: StudioBackdropOptions = {})
       const scaleY = h / 576;
       const rightX = w - Math.round(24 * scaleY);
       ctx.save();
-      ctx.font = `500 ${(8.5 * scaleY).toFixed(2)}px "Noto Sans SC", "Microsoft YaHei", sans-serif`;
+      ctx.font = `500 ${(8.5 * scaleY).toFixed(2)}px "Noto Sans SC Variable", "Microsoft YaHei", "PingFang SC", sans-serif`;
       ctx.fillStyle = 'rgba(196, 220, 248, 0.30)';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'bottom';
@@ -636,6 +641,8 @@ export function createThreePhysicalMaterial(id: PhysicalMaterialId): MeshPhysica
     metalness: spec.metallic,
     roughness: spec.roughness,
     ior: spec.ior,
+    anisotropy: spec.anisotropy ?? 0,
+    anisotropyRotation: spec.anisotropyRotation ?? 0,
     clearcoat: spec.coatWeight,
     clearcoatRoughness: spec.coatRoughness,
     transmission: spec.transmission,
@@ -860,6 +867,8 @@ export type LabStudioTabletopOptions = {
 
 export type LabStudioTabletopHandle = {
   mesh: Mesh;
+  /** Adjusts tabletop micro-gloss & specular reflection depth for `high` vs `balanced`/`safe` tiers. */
+  setHighTierPolish: (enabled: boolean) => void;
   dispose: () => void;
 };
 
@@ -948,13 +957,19 @@ export function createLabStudioTabletop(options: LabStudioTabletopOptions): LabS
   }
 
   const geometry = new PlaneGeometry(options.width, options.depth);
-  const material = new MeshStandardMaterial({
+  // Use MeshPhysicalMaterial with damped dielectric specularIntensity (0.22) so
+  // low-angle studio rim lighting never washes the dark phenolic bench into flat grey fog.
+  const material = new MeshPhysicalMaterial({
     color: colorTex ? 0x242e3e : 0x0a101a,
     ...(colorTex ? { map: colorTex } : {}),
     ...(alphaTex ? { alphaMap: alphaTex, transparent: true, depthWrite: false } : {}),
-    roughness: 0.86,
+    roughness: 0.72,
     metalness: 0.04,
-    envMapIntensity: 0.10,
+    ior: 1.48,
+    specularIntensity: 0.22,
+    clearcoat: 0.08,
+    clearcoatRoughness: 0.42,
+    envMapIntensity: 0.16,
     ...(options.microMaps
       ? {
           bumpMap: options.microMaps.enamelBump,
@@ -972,6 +987,12 @@ export function createLabStudioTabletop(options: LabStudioTabletopOptions): LabS
 
   return {
     mesh,
+    setHighTierPolish: (enabled: boolean) => {
+      material.clearcoat = enabled ? 0.18 : 0.08;
+      material.clearcoatRoughness = enabled ? 0.30 : 0.42;
+      material.envMapIntensity = enabled ? 0.28 : 0.16;
+      material.needsUpdate = true;
+    },
     dispose: () => {
       geometry.dispose();
       material.dispose();

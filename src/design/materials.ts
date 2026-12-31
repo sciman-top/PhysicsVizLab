@@ -37,6 +37,10 @@ export type PhysicalMaterialSpec = {
   readonly metallic: number;
   readonly roughness: number;
   readonly ior: number;
+  /** Optional PBR brushed/turned metal anisotropy strength in [0, 1] (KHR_materials_anisotropy). */
+  readonly anisotropy?: number;
+  /** Optional PBR anisotropy tangent rotation angle in radians. */
+  readonly anisotropyRotation?: number;
   readonly coatWeight: number;
   readonly coatRoughness: number;
   readonly transmission: number;
@@ -55,6 +59,8 @@ export type PhysicalMaterialSpec = {
   readonly baseColorLinear?: readonly number[];
   /** glTF doubleSided; apparatus texture carriers keep the legacy double-sided wiring. */
   readonly doubleSided?: boolean;
+  /** Opt-in flag allowing a GLB texture carrier to wire clearcoat scalars in Blender. */
+  readonly allowCarrierCoat?: boolean;
   /**
    * Texture node wiring (ADR-064 follow-up). When present, the Blender builder links
    * image nodes (albedo -> Base Color; ORM -> Separate Color G->Roughness, B->Metallic)

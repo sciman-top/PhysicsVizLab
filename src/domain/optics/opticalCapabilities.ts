@@ -45,7 +45,6 @@ export function hasLeftOpticalOccluder(input: LeftOpticalOccluderCheckInput): bo
   if (occluderMode === 0) return false;
   if (collimatedParallel) return false;
   if (sourceKind === 'point-bulb') return false;
-  if (occluderMode === 1 && Math.abs(occluderXCm) <= ATTACHED_BAFFLE_EPS_CM) return false;
   return occluderXCm < -LEFT_OCCLUDER_MIN_OFFSET_CM && occluderXCm > -objectDistanceCm;
 }
 
@@ -75,6 +74,7 @@ export interface SilhouetteConjugateSolution {
 export function solveSilhouetteConjugate(
   input: SilhouetteConjugateInput,
 ): SilhouetteConjugateSolution | null {
+  if (!Number.isFinite(input.focalLengthCm) || input.focalLengthCm <= 0) return null;
   if (!hasLeftOpticalOccluder(input)) return null;
   const uOccCm = -input.occluderXCm;
   const denom = uOccCm - input.focalLengthCm;
@@ -158,16 +158,17 @@ export function resolveOpticalCapabilities(input: OpticalCapabilitiesInput): Opt
   const leftOccluder = hasLeftOpticalOccluder(input);
   const silhouetteConjugate = solveSilhouetteConjugate(input);
 
+  // Allow auto-focusing / snapping the real source image even when a 1-shape screen is present with F-LED / candle,
+  // so teachers can directly contrast "对焦实像" vs "对焦剪影". Uniform-disk backlight has no localized
+  // real-image feature behind a 1-shape screen, so keep real-image focus disabled for uniform-disk + 1-shape.
+  const sourceHasFeatureWithOneScreen = !(occluderMode === 2 && sourceKind === 'uniform-disk');
   const canSnapRealImage =
     paraxial.imageType === 'real' &&
     paraxial.imageDistanceCm !== null &&
     !collimatedParallel &&
-    !reversibilitySplitView;
+    !reversibilitySplitView &&
+    sourceHasFeatureWithOneScreen;
 
-  // Allow auto-focusing the real source image even when a 1-shape screen is present with F-LED / candle,
-  // so teachers can directly contrast "对焦实像" vs "对焦剪影". Uniform-disk backlight has no localized
-  // real-image feature behind a 1-shape screen, so keep auto-focus source disabled for uniform-disk + 1-shape.
-  const sourceHasFeatureWithOneScreen = !(occluderMode === 2 && sourceKind === 'uniform-disk');
   const canAutoFocusScreen =
     !collimatedParallel &&
     !screenRemoved &&

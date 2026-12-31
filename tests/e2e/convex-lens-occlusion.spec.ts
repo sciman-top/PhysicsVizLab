@@ -632,7 +632,7 @@ test('convex-lens Mode A screen projection, Mode C eye-viewing (3D+2D), and Mode
   }
 
   const selectEyePreset = async (shortLabel: string) => {
-    await page.getByRole('button', { name: '典型情景 ▾' }).click();
+    await page.getByRole('button', { name: /^典型情景/ }).click();
     await page.locator('[data-menu-id="eye-preset"]').getByRole('button', { name: shortLabel }).click();
     await page.waitForTimeout(220);
   };

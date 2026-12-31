@@ -7,6 +7,7 @@ import {
 import { ConvexLensCanvas, type ConvexLensCameraPreset } from '../../../../render/ConvexLensCanvas';
 import type { BenchRulerMode } from '../../../../render/optics/opticalBenchBuilder';
 import type { QualityMode, QualityTier } from '../../../../render/qualityGovernor';
+import { stageCtaPillStyle } from '../../constants';
 import { ModeACandleProbePill, ModeAOccluderPill } from '../../ModeAPanel';
 import type { ModeAAction, ModeADerived, ModeAState } from '../../modeAReducer';
 import { RegimeStatusBadge } from '../../RegimeStatusBadge';
@@ -124,6 +125,7 @@ export function ModeAStageView({
           screenRemoved={modeA.screenRemoved}
           showSpatialImage={derivedA.effectiveShowSpatialImage}
           showSpatialSilhouette={modeA.showSpatialSilhouette}
+          oneShapeRayTarget={modeA.oneShapeRayTarget}
           occluderMode={modeA.occluderMode}
           occluderXCm={derivedA.effectiveOccXCm}
           occluderOffsetYCm={modeA.occluderOffsetYCm}
@@ -132,16 +134,23 @@ export function ModeAStageView({
           showUmbraZone={modeA.showUmbraZone}
           showAxisAndFocal={modeA.showAxisAndFocal}
           rayDisplayLevel={modeA.rayDisplayLevel}
-          showLightCone={modeA.showLightCone}
+          showLightCone={derivedA.contract.coneActive}
           rayAnimNonce={modeA.rayAnimNonce}
           rayAnimHidden={modeA.rayAnimState === 'hidden-after-drag'}
           onRayAnimComplete={() => dispatchModeA({ type: 'COMPLETE_RAY_ANIM' })}
           candleBaseYCm={modeA.candleBaseYCm}
           waxHeightCm={modeA.waxHeightCm}
-          candleProbeEnabled={!modeA.reversibilitySplitView && modeA.candleProbeEnabled}
+          candleProbeEnabled={
+            !modeA.reversibilitySplitView &&
+            !derivedA.contract.useOccluderEdgeMode &&
+            modeA.candleProbeEnabled
+          }
           candleProbeFrac={modeA.candleProbeFrac}
           candleProbeAutoScan={
-            !modeA.reversibilitySplitView && modeA.candleProbeEnabled && modeA.candleProbeAutoScan
+            !modeA.reversibilitySplitView &&
+            !derivedA.contract.useOccluderEdgeMode &&
+            modeA.candleProbeEnabled &&
+            modeA.candleProbeAutoScan
           }
           onDragCandleProbeFrac={(frac) =>
             dispatchModeA({ type: 'SET_CANDLE_PROBE_FRAC', frac, stopAutoScan: true })
@@ -158,7 +167,7 @@ export function ModeAStageView({
           splitConjugate={
             modeA.reversibilitySplitView
               ? {
-                  lensXCm: -modeA.lensXCm,
+                  lensXCm: modeA.lensXCm,
                   objectDistanceCm: derivedA.swappedObjectDistCm,
                   screenDistanceCm: derivedA.swappedScreenDistCm,
                   occluderXCm: clampOccluderXCm({
@@ -168,13 +177,13 @@ export function ModeAStageView({
                     screenDistanceCm: derivedA.swappedScreenDistCm,
                     screenRemoved: modeA.screenRemoved,
                     collimatedParallel: modeA.collimatedParallel,
-                    lensXCm: -modeA.lensXCm,
+                    lensXCm: modeA.lensXCm,
                     mirrorOpticalX: true,
                   }),
                   onDragObjectDistance: (u) =>
                     dispatchModeA({ type: 'SET_OBJECT_DISTANCE', objectDistanceCm: u, fromSplitUpper: true }),
                   onDragLensPosition: (upperX, nextY) =>
-                    dispatchModeA({ type: 'DRAG_LENS_POSITION', nextLensX: -upperX, nextLensY: nextY }),
+                    dispatchModeA({ type: 'DRAG_LENS_POSITION', nextLensX: upperX, nextLensY: nextY }),
                   onDragScreenDistance: (u) =>
                     dispatchModeA({ type: 'SET_OBJECT_DISTANCE', objectDistanceCm: u }),
                 }
@@ -229,24 +238,11 @@ export function ModeAStageView({
                 onClick={() => dispatchModeA({ type: 'TOGGLE_LOWER_REVERSE_RAYS' })}
                 title="切换逆向光路（像→物）"
                 style={{
-                  minHeight: 38,
-                  padding: '4px 12px',
-                  borderRadius: 8,
-                  border: modeA.lowerReverseRays
-                    ? '1px solid #fde047'
-                    : '1px solid rgba(148,163,184,0.38)',
-                  background: modeA.lowerReverseRays
-                    ? 'rgba(234, 179, 8, 0.34)'
-                    : 'rgba(30, 41, 59, 0.82)',
-                  color: modeA.lowerReverseRays ? '#fef9c3' : '#e2e8f0',
+                  ...stageCtaPillStyle({ active: modeA.lowerReverseRays }),
                   fontSize: 16,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  touchAction: 'manipulation',
                 }}
               >
-                逆向光路
+                {modeA.lowerReverseRays ? '逆向光路：开' : '逆向光路：关'}
               </button>
             </div>
           </>
@@ -257,7 +253,10 @@ export function ModeAStageView({
 
       {!modeA.reversibilitySplitView &&
         (modeA.occluderMode === 1 ||
-          (modeA.sourceKind === 'candle' && !modeA.collimatedParallel && modeA.candleProbeEnabled)) && (
+          (modeA.sourceKind === 'candle' &&
+            !modeA.collimatedParallel &&
+            !derivedA.contract.useOccluderEdgeMode &&
+            modeA.candleProbeEnabled)) && (
           <div
             style={{
               position: 'absolute',
@@ -285,6 +284,7 @@ export function ModeAStageView({
             )}
             {modeA.sourceKind === 'candle' &&
               !modeA.collimatedParallel &&
+              !derivedA.contract.useOccluderEdgeMode &&
               modeA.candleProbeEnabled &&
               (() => {
                 const probeYCm =

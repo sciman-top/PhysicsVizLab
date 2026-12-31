@@ -44,11 +44,17 @@ export default mergeConfig(baseConfig, {
               if (source.endsWith('studio-512.hdr?url')) {
                 return '\0pvl-no-hdr';
               }
+              if (source === 'three/examples/jsm/loaders/HDRLoader.js') {
+                return '\0pvl-no-hdr-loader';
+              }
               return null;
             },
             load(id: string) {
               if (id === '\0pvl-no-hdr') {
                 return 'export default "";';
+              }
+              if (id === '\0pvl-no-hdr-loader') {
+                return 'export class HDRLoader { parse() { throw new Error("HDR disabled in offline convex-lens"); } }';
               }
               return null;
             },

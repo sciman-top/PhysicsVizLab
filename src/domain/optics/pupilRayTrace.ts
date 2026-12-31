@@ -22,7 +22,7 @@
 import {
   evaluateSourceRadiance,
   generateFibonacciDiskSamples,
-  isPointOccluded,
+  isPointOccludedWithLensFrame,
   type ApertureOccluder,
   type ApertureSource,
   type DiskSample2D,
@@ -158,7 +158,7 @@ export function solveEyeAccommodationForLensView(
     glassesFocalCm = -16.7,
   } = input;
 
-  const f = Math.max(0.5, focalLengthCm);
+  const f = Math.max(0.5, Number.isFinite(focalLengthCm) ? focalLengthCm : 10);
   const lx = (wx - lensXCm) * xSign;
   const ly = wy;
   const lz = wz * xSign;
@@ -312,7 +312,6 @@ const CACHED_32_SAMPLES: readonly DiskSample2D[] = generateFibonacciDiskSamples(
 function buildDomainOccluder(
   mode: 0 | 1 | 2,
   occluderXCm: number,
-  lensOffsetYCm: number,
   occluderOffsetYCm: number,
   occluderCardSizeCm: number,
 ): ApertureOccluder {
@@ -320,7 +319,7 @@ function buildDomainOccluder(
     return {
       kind: 'half-lens-top',
       xCm: occluderXCm,
-      cutEdgeYCm: lensOffsetYCm + occluderOffsetYCm,
+      cutEdgeYCm: occluderOffsetYCm,
       cardSizeCm: occluderCardSizeCm,
     };
   }
@@ -362,7 +361,7 @@ function buildDomainSource(params: PupilRayTraceParams): ApertureSource {
   }
   return {
     kind: 'candle',
-    flameBottomYCm: params.candleBottomYCm ?? -2.2,
+    flameBottomYCm: params.candleBottomYCm ?? -CANDLE_FLAME_HEIGHT_CM * 0.5,
     flameHeightCm: params.candleFlameHeightCm ?? CANDLE_FLAME_HEIGHT_CM,
     halfWidthCm: params.candleMaxRadiusCm ?? CANDLE_FLAME_MAX_RADIUS_CM,
   };
@@ -386,11 +385,11 @@ export function evaluatePupilAperturePixel(params: PupilRayTraceParams): PupilRa
   }
 
   const [cx, cy, cz] = acc.localCameraPos;
-  const f = Math.max(0.5, params.focalLengthCm);
+  const f = Math.max(0.5, Number.isFinite(params.focalLengthCm) ? params.focalLengthCm : 10);
   const R = params.lensRadiusCm ?? DEFAULT_LENS_RADIUS_CM;
   const R2 = R * R;
   const yL = params.lensOffsetYCm;
-  const u = Math.max(0.1, params.objectDistanceCm);
+  const u = Math.max(0.1, Number.isFinite(params.objectDistanceCm) ? params.objectDistanceCm : 25);
   const rPupil = params.pupilRadiusCm ?? EYE_DEFAULT_PUPIL_RADIUS_CM;
   const occMode = params.occluderMode ?? 0;
   const occX = params.occluderXCm ?? 0;
@@ -405,7 +404,7 @@ export function evaluatePupilAperturePixel(params: PupilRayTraceParams): PupilRa
   const n = samples.length;
 
   const domainSource = buildDomainSource(params);
-  const domainOcc = buildDomainOccluder(occMode, occX, yL, occOffsetY, occCardSize);
+  const domainOcc = buildDomainOccluder(occMode, occX, occOffsetY, occCardSize);
 
   const mY0 = (cy - params.etaCm) / cx;
   const mZ0 = (cz - params.zetaCm) / cx;
@@ -467,7 +466,7 @@ export function evaluatePupilAperturePixel(params: PupilRayTraceParams): PupilRa
         ? cz + dzp - (cx - occX) * mzAfterGlasses
         : zetaK + occX * mzRight;
       occPlaneYs.push(yOcc);
-      if (isPointOccluded(domainOcc, yOcc, zOcc)) {
+      if (isPointOccludedWithLensFrame(domainOcc, yOcc, zOcc, yL)) {
         blocked = true;
       }
     }
@@ -475,7 +474,7 @@ export function evaluatePupilAperturePixel(params: PupilRayTraceParams): PupilRa
     // 3. Lens-plane occluder (|occX| <= 0.01)
     if (!blocked && occMode !== 0 && Math.abs(occX) <= 0.01) {
       occPlaneYs.push(etaK);
-      if (isPointOccluded(domainOcc, etaK, zetaK)) {
+      if (isPointOccludedWithLensFrame(domainOcc, etaK, zetaK, yL)) {
         blocked = true;
       }
     }
@@ -494,7 +493,7 @@ export function evaluatePupilAperturePixel(params: PupilRayTraceParams): PupilRa
       const yOcc = etaK + occX * myLeft;
       const zOcc = zetaK + occX * mzLeft;
       occPlaneYs.push(yOcc);
-      if (isPointOccluded(domainOcc, yOcc, zOcc)) {
+      if (isPointOccludedWithLensFrame(domainOcc, yOcc, zOcc, yL)) {
         blocked = true;
       }
     }

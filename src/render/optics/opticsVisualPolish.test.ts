@@ -140,12 +140,12 @@ describe('opticsVisualPolish — volumetric shaders & calibrated PBR optics', ()
       expect(hasPositiveZ).toBe(true);
     }
 
-    // Collimated beam + attached half-card: optical plane = 0 while visual front face stays in front of glass
+    // Collimated beam + attached half-card: optical truth plane stays at x = 0 while visual front face clears glass
     ctrl.updateCollimatedBeam(5.0, 0, 10, 25, true, 1, 0, 0, 6.0);
     expect(beamMat.uniforms.uBeamKind?.value).toBe(0);
     expect(beamMat.uniforms.uOccluderMode?.value).toBe(1);
-    expect(beamMat.uniforms.uOccluderX?.value).toBe(0);
     expect(Number(beamMat.uniforms.uOccluderVisualX?.value)).toBeLessThan(-0.7);
+    expect(beamMat.uniforms.uOccluderX?.value).toBe(0);
 
     // Small card (< 2*R): umbra must terminate cleanly at finite apex xApex = 2*R*xOcc / (2*R - cardSize)
     ctrl.updateOcclusionBlindZone({
@@ -300,7 +300,8 @@ describe('opticsVisualPolish — volumetric shaders & calibrated PBR optics', ()
     const lightMat = oneBacklightMesh.material as { toneMapped: boolean; opacity: number };
     expect(charMat.toneMapped).toBe(false);
     expect(lightMat.toneMapped).toBe(false);
-    expect(lightMat.opacity).toBeLessThanOrEqual(0.35);
+    // Raised slightly for classroom projector back-row legibility while staying clearly more translucent than real (0.88).
+    expect(lightMat.opacity).toBeLessThanOrEqual(0.45);
     expect(charMat.opacity).toBeLessThanOrEqual(0.5);
     const charPos = oneCharMesh.geometry.getAttribute('position');
     let maxCharR = 0;

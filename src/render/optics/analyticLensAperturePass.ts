@@ -113,6 +113,7 @@ uniform float uCandleBottomY;
 uniform float uCandleFlameH;
 uniform float uCandleMaxR;
 uniform float uCandleSwayZ;
+uniform float uCandleTilt;
 uniform int uCollimated;
 uniform int uOccluderMode;       // 0 = none, 1 = half-card, 2 = one-shape
 uniform float uOccluderX;
@@ -127,7 +128,8 @@ const float GLASSES_R2 = ${(PUPIL_GLASSES_RADIUS_CM * PUPIL_GLASSES_RADIUS_CM).t
 const float COLLIMATED_HALF_ANG = ${COLLIMATED_HALF_ANGLE_RAD.toFixed(5)};
 
 vec3 srgbToLinear(vec3 c) {
-  return pow(max(c, vec3(0.0)), vec3(2.2));
+  vec3 safeC = max(c, vec3(0.0));
+  return mix(vec3(0.0), pow(max(safeC, vec3(1e-5)), vec3(2.2)), step(vec3(1e-6), safeC));
 }
 
 ${buildOccluderGlslSnippet()}
@@ -170,6 +172,7 @@ vec4 sampleLuminousSource(float yWorld, float zWorld, float tapSpacing) {
       flameH,
       maxR,
       uCandleSwayZ,
+      uCandleTilt,
       tapSpacing,
       padY,
       softW,
@@ -249,7 +252,7 @@ void main() {
   for (int i = 0; i < 36; i++) {
     if (i >= nSamples) break;
     float fi = float(i);
-    float rJitter = sqrt((fi + ignR) / (fi + 0.5));
+    float rJitter = min(1.35, sqrt((fi + ignR) / (fi + 0.5)));
     vec2 pOff = (diskRot * uPupilSamples[i]) * (pupilScale * rJitter);
     float dyp = pOff.x;
     float dzp = pOff.y;
@@ -388,16 +391,35 @@ void main() {
 
   vec3 col = refractedRgb + bgCol * (1.0 - alpha);
 
-  // Subtle crown-glass Fresnel rim sheen near perimeter (linear space)
+  // Photorealistic crown-glass Fresnel rim, MgF2 anti-reflective coating iridescence
+  // (emerald -> cyan-violet thin-film shift), dual curved studio softbox reflections, and ground-edge dark ring.
   vec3 N = normalize(vNormalView);
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(vViewPos);
-  float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 1e-5), 3.2);
-  float rim = smoothstep(0.76, 1.0, rNorm);
-  float sheenBand = (1.0 - smoothstep(0.0, 0.34, abs((vDisk.x * 0.72 + vDisk.y * 0.69) - 0.38))) * 0.022;
-  vec3 glassTint = vec3(0.51, 0.75, 1.0);
+  float cosTheta = clamp(dot(N, V), 0.0, 1.0);
+  float fresnel = pow(max(1.0 - cosTheta, 1e-5), 3.0);
+  float rim = smoothstep(0.74, 1.0, rNorm);
+  float edgeDarkRing = smoothstep(0.91, 1.0, rNorm) * 0.24;
 
-  col += glassTint * ((rim * 0.10 + fresnel * 0.08 + sheenBand) * uGlassRimStrength * (1.0 - alpha * 0.65));
+  // Quarter-wave MgF2 thin-film interference tint (n ~ 1.38, d ~ 135 nm) + subtle N-BK7 perimeter chromatic bevel glint
+  float filmPhase = (1.0 - cosTheta) * 3.2 + rNorm * 1.15;
+  vec3 mgf2Tint = mix(vec3(0.32, 0.86, 0.68), vec3(0.56, 0.48, 0.98), 0.5 + 0.5 * sin(filmPhase * 2.1));
+  vec3 glassTint = mix(vec3(0.51, 0.75, 1.0), mgf2Tint, 0.58);
+  float bevelChroma = smoothstep(0.92, 0.995, rNorm) * (1.0 - smoothstep(0.995, 1.0, rNorm));
+  vec3 chromaRim = vec3(
+    0.55 + 0.45 * sin(vDisk.y * 2.4 + 0.4),
+    0.72 + 0.28 * cos(vDisk.x * 2.2),
+    0.85 + 0.15 * sin(vDisk.y * 2.4 + 2.5)
+  ) * (bevelChroma * 0.16 * uGlassRimStrength);
+
+  // Dual curved meniscus specular ribbons (primary overhead softbox + subtle secondary rear reflection)
+  float diag = vDisk.x * 0.72 + vDisk.y * 0.69;
+  float sheenPrimary = (1.0 - smoothstep(0.0, 0.30, abs(diag - 0.40))) * 0.036;
+  float sheenSecondary = (1.0 - smoothstep(0.0, 0.22, abs(diag + 0.46))) * 0.016;
+  float rimEnergy = (rim * 0.13 + fresnel * 0.11 + sheenPrimary + sheenSecondary) * uGlassRimStrength;
+
+  col *= (1.0 - edgeDarkRing * uGlassRimStrength);
+  col += glassTint * (rimEnergy * (1.0 - alpha * 0.62)) + chromaRim;
 
   // GLSL ES 3.00 output: call Three.js injected linearToOutputTexel directly
   fragColor = linearToOutputTexel(vec4(col, 1.0));
@@ -421,6 +443,7 @@ export interface AnalyticLensApertureUpdateParams {
   readonly candleFlameHeightCm?: number;
   readonly candleMaxRadiusCm?: number;
   readonly candleSwayZ?: number;
+  readonly candleTiltX?: number;
   readonly collimatedParallel?: boolean;
   readonly occluderMode?: 0 | 1 | 2;
   readonly occluderXCm?: number;
@@ -480,6 +503,7 @@ export function createAnalyticLensAperturePass(
       uCandleFlameH: { value: CANDLE_FLAME_HEIGHT_CM },
       uCandleMaxR: { value: CANDLE_FLAME_MAX_RADIUS_CM },
       uCandleSwayZ: { value: 0 },
+      uCandleTilt: { value: 0 },
       uCollimated: { value: 0 },
       uOccluderMode: { value: 0 },
       uOccluderX: { value: 0 },
@@ -564,6 +588,7 @@ export function createAnalyticLensAperturePass(
     lensMat.uniforms.uCandleFlameH!.value = params.candleFlameHeightCm ?? CANDLE_FLAME_HEIGHT_CM;
     lensMat.uniforms.uCandleMaxR!.value = params.candleMaxRadiusCm ?? CANDLE_FLAME_MAX_RADIUS_CM;
     lensMat.uniforms.uCandleSwayZ!.value = params.candleSwayZ ?? 0;
+    lensMat.uniforms.uCandleTilt!.value = params.candleTiltX ?? 0;
     lensMat.uniforms.uCollimated!.value = params.collimatedParallel ? 1 : 0;
     lensMat.uniforms.uOccluderMode!.value = params.occluderMode ?? 0;
     lensMat.uniforms.uOccluderX!.value = params.occluderXCm ?? 0;

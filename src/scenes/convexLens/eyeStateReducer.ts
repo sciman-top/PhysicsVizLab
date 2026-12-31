@@ -117,7 +117,7 @@ export function singleEyeReducer(state: SingleEyeState, action: SingleEyeAction)
         objectAtInfinity: action.objectAtInfinity,
         objectDistCm:
           action.objectDistCm !== undefined && Number.isFinite(action.objectDistCm)
-            ? action.objectDistCm
+            ? Math.max(10, Math.min(104, action.objectDistCm))
             : state.objectDistCm,
         // Presbyopia (aging ciliary muscle) can still relax to f_max = 1.70 cm when viewing far objects (∞),
         // so viewing infinity stays sharp on the emmetropic retina without needing concave glasses.
@@ -129,29 +129,42 @@ export function singleEyeReducer(state: SingleEyeState, action: SingleEyeAction)
       return maybeAutoAccommodate(next);
     }
 
-    case 'SET_AXIAL_ELONGATION':
+    case 'SET_AXIAL_ELONGATION': {
+      const clampedAxial = Number.isFinite(action.axialElongationCm)
+        ? Math.max(-0.4, Math.min(0.45, action.axialElongationCm))
+        : state.axialElongationCm;
       return {
         ...state,
-        axialElongationCm: action.axialElongationCm,
+        axialElongationCm: clampedAxial,
         autoAccommodate:
-          state.presetMode === 'emmetropia' && Math.abs(action.axialElongationCm) > 1e-4
+          state.presetMode === 'emmetropia' && Math.abs(clampedAxial) > 1e-4
             ? false
             : state.autoAccommodate,
       };
+    }
 
-    case 'SET_FOCAL_LENGTH':
+    case 'SET_FOCAL_LENGTH': {
+      const clampedF = Number.isFinite(action.focalLengthCm)
+        ? Math.max(EYE_F_MIN_CM, Math.min(EYE_F_MAX_CM, action.focalLengthCm))
+        : state.focalLengthCm;
       return {
         ...state,
         autoAccommodate: false,
-        focalLengthCm: action.focalLengthCm,
+        focalLengthCm: clampedF,
       };
+    }
 
-    case 'SET_GLASSES':
+    case 'SET_GLASSES': {
+      const nextFocal =
+        action.focalCm !== undefined && Number.isFinite(action.focalCm) && Math.abs(action.focalCm) >= 1
+          ? Math.max(-200, Math.min(200, action.focalCm))
+          : state.glassesFocalCm;
       return {
         ...state,
         glassesEnabled: action.enabled ?? state.glassesEnabled,
-        glassesFocalCm: action.focalCm ?? state.glassesFocalCm,
+        glassesFocalCm: nextFocal,
       };
+    }
 
     case 'TOGGLE_LABELS':
       return {

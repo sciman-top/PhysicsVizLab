@@ -485,10 +485,12 @@ test('standalone offline convex-lens runs from file:// with zero external reques
     await expect(probeBtn).toHaveText('移动火焰的发光点：关');
     await expect(page.getByRole('button', { name: '重置全部', exact: true })).toBeVisible();
 
-    // Verify F灯 preset (no rays, black screen, spatial image off, u=30) + probe button hidden + per-source reset
+    // Verify F灯 preset (no rays active, black screen, spatial image off, u=30) + probe button hidden + per-source reset
     await bar.getByRole('button', { name: 'F灯', exact: true }).click();
     await expect(probeBtn).toHaveCount(0);
-    await expect(bar.getByRole('button', { name: '无线', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(bar.getByRole('button', { name: '二线', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(bar.getByRole('button', { name: '三线', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(bar.getByRole('button', { name: '五线', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await expect(bar.getByRole('button', { name: '空中像', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await expect(bar.getByTestId('mode-a-screen-trigger')).toContainText('黑屏');
     await page.getByRole('button', { name: '重置全部', exact: true }).click();
@@ -518,7 +520,9 @@ test('standalone offline convex-lens runs from file:// with zero external reques
     }
     await expect(coneBtn).toHaveAttribute('aria-pressed', 'true');
     await expect(bar.getByRole('button', { name: '五线', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await bar.getByRole('button', { name: '无线', exact: true }).click();
+    // Clicking the active ray level button again turns rays off while keeping the independent cone on
+    await bar.getByRole('button', { name: '五线', exact: true }).click();
+    await expect(bar.getByRole('button', { name: '五线', exact: true })).toHaveAttribute('aria-pressed', 'false');
     await expect(coneBtn).toHaveAttribute('aria-pressed', 'true');
     await coneBtn.click();
     await expect(coneBtn).toHaveAttribute('aria-pressed', 'false');

@@ -425,7 +425,7 @@ export function createThickLens3DRig(): ThickLens3DRig {
   const stopRing = new Mesh(
     stopGeo,
     new MeshStandardMaterial({
-      color: 0x334155,
+      color: 0x475569,
       metalness: 0.55,
       roughness: 0.38,
       side: DoubleSide,
@@ -623,7 +623,7 @@ export function createThickLens3DRig(): ThickLens3DRig {
             b.wl,
             b.hex,
             endX,
-            0.036,
+            0.052,
             0xf8fafc,
             drawIncident,
           );
@@ -786,7 +786,7 @@ export function createThickLens3DRig(): ThickLens3DRig {
               WAVELENGTH_D_UM,
               0x34d399,
               xF + 2.5,
-              0.032,
+              0.048,
             );
           }
         }

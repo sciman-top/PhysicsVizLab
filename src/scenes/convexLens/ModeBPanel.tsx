@@ -1,22 +1,17 @@
+import { UI_CLASSROOM } from '../../design/tokens';
 import { EYE_N_VITREOUS } from '../../domain/optics/humanEyeEngine';
 import type { LocusShape2D } from '../../domain/optics/locus2d';
 import { MAX_OBJECT_DISTANCE_CM, SPHERE_MIN_U_CM, SPHERE_RADIUS_CM } from '../../domain/optics/presets';
 import type { classifySphereConjugateState, getSpherePresetAvailability } from '../../domain/optics/thinLens3d';
 import type { ModeBObjectKind } from '../../render/optics/modeB3dImage';
-import { BAR_DIVIDER_STYLE, DROPUP_PANEL_STYLE, SPHERE_SHORT_LABELS } from './constants';
+import { BAR_DIVIDER_STYLE, ctrlButtonStyle, DROPUP_PANEL_STYLE, SPHERE_SHORT_LABELS } from './constants';
 
 export type ModeBDropupId = 'sphere' | null;
 export type ModeBViewMode = '3d' | '2d';
 
-export interface ModeBTopToolbarProps {
-  modeBViewMode: ModeBViewMode;
-  modeBRetinaEnabled: boolean;
-  onChangeViewMode: (view: ModeBViewMode) => void;
-  onToggleRetina: () => void;
-}
-
 export interface ModeBControlBarProps {
   modeBViewMode: ModeBViewMode;
+  modeBRetinaEnabled: boolean;
   modeB2DShape: LocusShape2D;
   modeB2DPlaying: boolean;
   modeB2DShowFullLocus: boolean;
@@ -26,6 +21,8 @@ export interface ModeBControlBarProps {
   sphereState: ReturnType<typeof classifySphereConjugateState>;
   sphereAvail: ReturnType<typeof getSpherePresetAvailability>;
   openMenu: ModeBDropupId;
+  onChangeViewMode: (view: ModeBViewMode) => void;
+  onToggleRetina: () => void;
   onChange2DShape: (shape: LocusShape2D) => void;
   onChangeObject: (kind: ModeBObjectKind) => void;
   onToggle2DPlaying: () => void;
@@ -78,94 +75,13 @@ function renderObject3DIcon(kind: ModeBObjectKind) {
 }
 
 /**
- * Mode B top-bar middle toolbar:
- *   2D 光路图 ⇄ 3D 立体像 | 人眼视角
- */
-export function ModeBTopToolbar(props: ModeBTopToolbarProps) {
-  const { modeBViewMode, modeBRetinaEnabled, onChangeViewMode, onToggleRetina } = props;
-  const retinaDisabled = modeBViewMode === '2d';
-
-  return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap' }}>
-      <button
-        type="button"
-        aria-pressed={modeBViewMode === '3d'}
-        title={modeBViewMode === '2d' ? '点击切换至 3D 立体像' : '点击切换至 2D 光路图'}
-        onClick={() => onChangeViewMode(modeBViewMode === '2d' ? '3d' : '2d')}
-        style={{
-          minHeight: 38,
-          width: 128,
-          flexShrink: 0,
-          padding: '0 10px',
-          borderRadius: 8,
-          border: modeBViewMode === '2d' ? '1px solid #38bdf8' : '1px solid #a78bfa',
-          background: modeBViewMode === '2d' ? 'rgba(56,189,248,0.22)' : 'rgba(167,139,250,0.22)',
-          color: modeBViewMode === '2d' ? '#e0f2fe' : '#f3e8ff',
-          cursor: 'pointer',
-          fontSize: 15,
-          fontWeight: 700,
-          textAlign: 'center',
-          whiteSpace: 'nowrap',
-          touchAction: 'manipulation',
-        }}
-      >
-        {modeBViewMode === '2d' ? '2D 光路图 ⇄' : '3D 立体像 ⇄'}
-      </button>
-
-      <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
-
-      <button
-        type="button"
-        disabled={retinaDisabled}
-        aria-pressed={!retinaDisabled && modeBRetinaEnabled}
-        onClick={onToggleRetina}
-        title={
-          retinaDisabled
-            ? '切换至 3D 立体像后可开启人眼视角对比窗'
-            : '切换为约化眼焦距（f = 1.7 cm）并开启视网膜与大脑视觉对比窗'
-        }
-        style={{
-          minHeight: 38,
-          width: 96,
-          flexShrink: 0,
-          padding: '0 10px',
-          borderRadius: 8,
-          border:
-            !retinaDisabled && modeBRetinaEnabled
-              ? '1px solid #4ade80'
-              : retinaDisabled
-                ? '1px dashed rgba(148,163,184,0.42)'
-                : '1px solid rgba(148,163,184,0.42)',
-          background:
-            !retinaDisabled && modeBRetinaEnabled
-              ? 'rgba(74,222,128,0.24)'
-              : retinaDisabled
-                ? 'rgba(15,23,42,0.55)'
-                : 'rgba(30,41,59,0.88)',
-          color: !retinaDisabled && modeBRetinaEnabled ? '#dcfce7' : retinaDisabled ? '#cbd5e1' : '#f8fafc',
-          opacity: retinaDisabled ? 0.72 : 1,
-          cursor: retinaDisabled ? 'not-allowed' : 'pointer',
-          fontSize: 15,
-          fontWeight: 600,
-          textAlign: 'center',
-          whiteSpace: 'nowrap',
-          touchAction: 'manipulation',
-        }}
-      >
-        人眼视角
-      </button>
-    </div>
-  );
-}
-
-/**
- * Mode B bottom-bar demonstration controls (auto-sized & centered with zero trailing dead space):
- *   2D: 圆/正方形/等边三角形 | 播放 / 完整轨迹 / 重绘
- *   3D: 足球/正方体/圆锥 [| 球面7态]
+ * Mode B bottom-bar demonstration controls:
+ *   2D/3D 切换 | 人眼视角 | 图形/物体 | 播放/完整轨迹/重绘 或 球面7态
  */
 export function ModeBControlBarGroups(props: ModeBControlBarProps) {
   const {
     modeBViewMode,
+    modeBRetinaEnabled,
     modeB2DShape,
     modeB2DPlaying,
     modeB2DShowFullLocus,
@@ -175,6 +91,8 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
     sphereState,
     sphereAvail,
     openMenu,
+    onChangeViewMode,
+    onToggleRetina,
     onChange2DShape,
     onChangeObject,
     onToggle2DPlaying,
@@ -184,6 +102,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
     onCloseMenu,
     onChangeObjectDistanceCm,
   } = props;
+  const retinaDisabled = modeBViewMode === '2d';
 
   const shape2DWidths: Record<LocusShape2D, number> = {
     circle: 78,
@@ -223,7 +142,59 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
         flexWrap: 'nowrap',
       }}
     >
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 316, flexShrink: 0 }}>
+        <button
+          type="button"
+          aria-pressed={modeBViewMode === '3d'}
+          title={modeBViewMode === '2d' ? '点击切换至 3D 立体像' : '点击切换至 2D 光路图'}
+          onClick={() => onChangeViewMode(modeBViewMode === '2d' ? '3d' : '2d')}
+          style={{
+            minHeight: 40,
+            width: 128,
+            flexShrink: 0,
+            padding: '0 10px',
+            borderRadius: 8,
+            border: '1px solid #38bdf8',
+            background: 'rgba(56,189,248,0.24)',
+            color: '#e0f2fe',
+            cursor: 'pointer',
+            fontSize: 15,
+            fontWeight: 700,
+            textAlign: 'center',
+            whiteSpace: 'nowrap',
+            touchAction: 'manipulation',
+          }}
+        >
+          {modeBViewMode === '2d' ? '2D 光路图 ⇄' : '3D 立体像 ⇄'}
+        </button>
+        <button
+          type="button"
+          disabled={retinaDisabled}
+          aria-pressed={!retinaDisabled && modeBRetinaEnabled}
+          onClick={onToggleRetina}
+          title={
+            retinaDisabled
+              ? '切换至 3D 立体像后可开启人眼视角对比窗'
+              : '切换为约化眼焦距（f = 1.7 cm）并开启视网膜与大脑视觉对比窗'
+          }
+          style={{
+            ...ctrlButtonStyle({ active: !retinaDisabled && modeBRetinaEnabled, disabled: retinaDisabled, minHeight: 40 }),
+            width: 96,
+            flexShrink: 0,
+            padding: '0 10px',
+            fontSize: 15,
+            textAlign: 'center',
+            whiteSpace: 'nowrap',
+            touchAction: 'manipulation',
+          }}
+        >
+          人眼视角
+        </button>
+      </div>
+
+      <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
+
+      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: 316, flexShrink: 0 }}>
         {modeBViewMode === '2d'
           ? (
               [
@@ -245,9 +216,9 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
                     flexShrink: 0,
                     padding: '0 8px',
                     borderRadius: 8,
-                    border: active ? '1px solid #4ade80' : '1px solid rgba(148,163,184,0.28)',
-                    background: active ? 'rgba(74,222,128,0.22)' : 'rgba(30,41,59,0.75)',
-                    color: active ? '#dcfce7' : '#f8fafc',
+                    border: active ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
+                    background: active ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
+                    color: active ? '#e0f2fe' : '#f1f5f9',
                     cursor: 'pointer',
                     fontSize: 15,
                     fontWeight: active ? 700 : 500,
@@ -284,9 +255,9 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
                     flexShrink: 0,
                     padding: '0 6px',
                     borderRadius: 8,
-                    border: active ? '1px solid #a78bfa' : '1px solid rgba(148,163,184,0.28)',
-                    background: active ? 'rgba(167,139,250,0.24)' : 'rgba(30,41,59,0.75)',
-                    color: '#f8fafc',
+                    border: active ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
+                    background: active ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
+                    color: active ? '#e0f2fe' : '#f1f5f9',
                     cursor: 'pointer',
                     fontSize: 15,
                     fontWeight: active ? 700 : 500,
@@ -305,9 +276,11 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
             })}
       </div>
 
+      <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
+
+      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-start', gap: 8, width: 272, flexShrink: 0 }}>
       {modeBViewMode === '2d' ? (
         <>
-          <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
           <button
             type="button"
             aria-pressed={modeB2DPlaying}
@@ -318,9 +291,9 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
               flexShrink: 0,
               padding: '0 10px',
               borderRadius: 8,
-              border: modeB2DPlaying ? '1px solid #e879f9' : '1px solid rgba(148,163,184,0.35)',
-              background: modeB2DPlaying ? 'rgba(232,121,249,0.22)' : 'rgba(30,41,59,0.78)',
-              color: modeB2DPlaying ? '#fae8ff' : '#e2e8f0',
+              border: modeB2DPlaying ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
+              background: modeB2DPlaying ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
+              color: modeB2DPlaying ? '#e0f2fe' : '#f1f5f9',
               cursor: 'pointer',
               fontSize: 15,
               fontWeight: 600,
@@ -340,9 +313,9 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
               flexShrink: 0,
               padding: '0 10px',
               borderRadius: 8,
-              border: modeB2DShowFullLocus ? '1px solid #f87171' : '1px solid rgba(148,163,184,0.32)',
-              background: modeB2DShowFullLocus ? 'rgba(248,113,113,0.2)' : 'rgba(30,41,59,0.75)',
-              color: modeB2DShowFullLocus ? '#fee2e2' : '#cbd5e1',
+              border: modeB2DShowFullLocus ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
+              background: modeB2DShowFullLocus ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
+              color: modeB2DShowFullLocus ? '#e0f2fe' : '#f1f5f9',
               cursor: 'pointer',
               fontSize: 15,
               fontWeight: 600,
@@ -356,17 +329,11 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
             type="button"
             onClick={onReset2DLocus}
             style={{
-              minHeight: 40,
+              ...ctrlButtonStyle({ minHeight: 40 }),
               width: 68,
               flexShrink: 0,
               padding: '0 10px',
-              borderRadius: 8,
-              border: '1px solid rgba(148,163,184,0.32)',
-              background: 'rgba(30,41,59,0.75)',
-              color: '#f8fafc',
-              cursor: 'pointer',
               fontSize: 15,
-              fontWeight: 600,
               textAlign: 'center',
               whiteSpace: 'nowrap',
             }}
@@ -375,75 +342,73 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
           </button>
         </>
       ) : (
-        <>
-          {modeBObject === 'sphere' && (
-            <>
-              <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
-              <div data-menu-id="sphere" style={{ position: 'relative', flexShrink: 0 }}>
-              <button
-                type="button"
-                aria-expanded={openMenu === 'sphere'}
-                onClick={() => onToggleMenu('sphere')}
-                style={{
-                  minHeight: 40,
-                  width: 152,
-                  padding: '0 10px',
-                  borderRadius: 8,
-                  border: openMenu === 'sphere' ? '1px solid #f59e0b' : '1px solid rgba(148,163,184,0.42)',
-                  background: openMenu === 'sphere' ? 'rgba(245,158,11,0.28)' : 'rgba(30,41,59,0.88)',
-                  color: openMenu === 'sphere' ? '#fef3c7' : '#f1f5f9',
-                  cursor: 'pointer',
-                  fontSize: 15,
-                  fontWeight: 600,
-                  textAlign: 'center',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {SPHERE_SHORT_LABELS[sphereState.state]} ▴
-              </button>
-              {openMenu === 'sphere' && (
-                <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 162, borderColor: 'rgba(245,158,11,0.5)' }}>
-                  {spherePresets.map((item) => {
-                    const active = sphereState.state === item.s;
-                    return (
-                      <button
-                        key={item.s}
-                        type="button"
-                        disabled={!item.ok}
-                        onClick={() => {
-                          onChangeObjectDistanceCm(Math.max(minObjectDistanceCm, Math.min(MAX_OBJECT_DISTANCE_CM, item.u)));
-                          onCloseMenu();
-                        }}
-                        style={{
-                          minHeight: 38,
-                          padding: '4px 10px',
-                          borderRadius: 7,
-                          border: active
-                            ? '1px solid #f59e0b'
-                            : item.ok
-                              ? '1px solid transparent'
-                              : '1px dashed rgba(148,163,184,0.42)',
-                          background: active ? 'rgba(245,158,11,0.24)' : 'transparent',
-                          color: item.ok ? '#f8fafc' : '#cbd5e1',
-                          opacity: item.ok ? 1 : 0.72,
-                          cursor: item.ok ? 'pointer' : 'not-allowed',
-                          fontSize: 15,
-                          fontWeight: active ? 700 : 500,
-                          textAlign: 'left',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              </div>
-            </>
+        <div
+          data-menu-id="sphere"
+          style={{
+            position: 'relative',
+            flexShrink: 0,
+            visibility: modeBObject === 'sphere' ? 'visible' : 'hidden',
+            pointerEvents: modeBObject === 'sphere' ? 'auto' : 'none',
+          }}
+          aria-hidden={modeBObject !== 'sphere'}
+        >
+          <button
+            type="button"
+            disabled={modeBObject !== 'sphere'}
+            aria-expanded={modeBObject === 'sphere' && openMenu === 'sphere'}
+            onClick={() => onToggleMenu('sphere')}
+            style={{
+              ...ctrlButtonStyle({ active: openMenu === 'sphere', minHeight: 40 }),
+              width: 152,
+              padding: '0 10px',
+              fontSize: 15,
+              textAlign: 'center',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {SPHERE_SHORT_LABELS[sphereState.state]} ▴
+          </button>
+          {modeBObject === 'sphere' && openMenu === 'sphere' && (
+            <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 162, borderColor: 'rgba(56,189,248,0.48)' }}>
+              {spherePresets.map((item) => {
+                const active = sphereState.state === item.s;
+                return (
+                  <button
+                    key={item.s}
+                    type="button"
+                    disabled={!item.ok}
+                    onClick={() => {
+                      onChangeObjectDistanceCm(Math.max(minObjectDistanceCm, Math.min(MAX_OBJECT_DISTANCE_CM, item.u)));
+                      onCloseMenu();
+                    }}
+                    style={{
+                      minHeight: 38,
+                      padding: '4px 10px',
+                      borderRadius: 7,
+                      border: active
+                        ? '1px solid #38bdf8'
+                        : item.ok
+                          ? '1px solid transparent'
+                          : `1px dashed ${UI_CLASSROOM.disabledBorder}`,
+                      background: active ? 'rgba(56,189,248,0.24)' : 'transparent',
+                      color: item.ok ? '#f8fafc' : UI_CLASSROOM.disabledText,
+                      opacity: 1,
+                      cursor: item.ok ? 'pointer' : 'not-allowed',
+                      fontSize: 15,
+                      fontWeight: active ? 700 : item.ok ? 500 : 600,
+                      textAlign: 'left',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
           )}
-        </>
+        </div>
       )}
+      </div>
     </div>
   );
 }

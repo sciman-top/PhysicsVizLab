@@ -1,3 +1,5 @@
+import { clampOccluderXCm } from '../../domain/optics/occlusionModel';
+import { BENCH_SAFE_MIN_X_CM } from '../../domain/optics/presets';
 import type { ModeADerived, ModeAState } from './modeAReducer';
 
 /**
@@ -14,12 +16,38 @@ export function normalizeModeAState(
 ): ModeAState {
   let next = state;
 
-  // 1. When occlusion is off, no occlusion preset or shadow auto-focus may linger.
-  if (next.occluderMode === 0 && (next.activeOccPreset !== null || next.autoFocusShadow)) {
+  // 1. Keep activeOccPreset strictly aligned with occluderMode (no stale preset across 0/1/2 transitions).
+  if (
+    next.occluderMode === 0 &&
+    (next.activeOccPreset !== null || next.autoFocusShadow || next.preB3SourceKey !== null)
+  ) {
     next = {
       ...next,
       activeOccPreset: null,
       autoFocusShadow: false,
+      preB3SourceKey: null,
+    };
+  } else if (next.occluderMode === 1 && next.activeOccPreset !== null && next.activeOccPreset !== 'A') {
+    next = {
+      ...next,
+      activeOccPreset: 'A',
+    };
+  } else if (next.occluderMode === 2 && next.activeOccPreset === 'A') {
+    next = {
+      ...next,
+      activeOccPreset: 'B1',
+    };
+  }
+
+  // 1b. Candle probe is only valid for non-parallel candle without a 1-shape occluder.
+  if (
+    (next.candleProbeEnabled || next.candleProbeAutoScan) &&
+    (next.collimatedParallel || next.sourceKind !== 'candle' || next.occluderMode === 2)
+  ) {
+    next = {
+      ...next,
+      candleProbeEnabled: false,
+      candleProbeAutoScan: false,
     };
   }
 
@@ -28,6 +56,14 @@ export function normalizeModeAState(
     next = {
       ...next,
       autoFocusScreen: false,
+    };
+  }
+
+  // 2b. Non-parallel 1-shape silhouette rays only support up to 3 rays; downgrade stale 5-ray snapshots.
+  if (next.occluderMode === 2 && !next.collimatedParallel && next.rayDisplayLevel === 5) {
+    next = {
+      ...next,
+      rayDisplayLevel: 2,
     };
   }
 
@@ -55,11 +91,42 @@ export function normalizeModeAState(
     }
   }
 
+  let nextOccX = next.occluderXCm;
+  if (!next.reversibilitySplitView && next.occluderMode !== 0) {
+    if (next.occluderMode === 2) {
+      nextOccX = Number(
+        clampOccluderXCm({
+          occluderMode: next.occluderMode,
+          occluderXCm: next.occluderXCm,
+          objectDistanceCm: next.objectDistanceCm,
+          screenDistanceCm: nextScreenDist,
+          screenRemoved: next.screenRemoved,
+          collimatedParallel: next.collimatedParallel,
+          lensXCm: next.lensXCm,
+        }).toFixed(1),
+      );
+    } else {
+      const minRailLocalX = BENCH_SAFE_MIN_X_CM - next.lensXCm;
+      const minLeftOccX = next.collimatedParallel
+        ? minRailLocalX
+        : Math.max(minRailLocalX, -next.objectDistanceCm + 1.5);
+      let clampedCardX = next.occluderXCm;
+      if (minLeftOccX <= 0 && clampedCardX < minLeftOccX) {
+        clampedCardX = minLeftOccX;
+      }
+      if (!next.screenRemoved && clampedCardX > nextScreenDist - 1.5) {
+        clampedCardX = Math.max(0, nextScreenDist - 1.5);
+      }
+      nextOccX = Number(clampedCardX.toFixed(1));
+    }
+  }
+
   if (
     nextAutoFocusScreen !== next.autoFocusScreen ||
     nextAutoFocusShadow !== next.autoFocusShadow ||
     nextScreenDist !== next.screenDistanceCm ||
-    nextScreenOffsetY !== next.screenOffsetYCm
+    nextScreenOffsetY !== next.screenOffsetYCm ||
+    nextOccX !== next.occluderXCm
   ) {
     next = {
       ...next,
@@ -67,6 +134,7 @@ export function normalizeModeAState(
       autoFocusShadow: nextAutoFocusShadow,
       screenDistanceCm: nextScreenDist,
       screenOffsetYCm: nextScreenOffsetY,
+      occluderXCm: nextOccX,
     };
   }
 

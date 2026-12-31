@@ -40,17 +40,18 @@ def hex_to_linear_rgba(hex_color: str, alpha: float = 1.0) -> tuple[float, float
 
 
 def _assert_carrier_has_no_scalar_optics(spec: dict[str, Any], material_id: str) -> None:
-    """Texture carriers wire textures only.
+    """Texture carriers wire textures only unless `allowCarrierCoat` is opted in.
 
-    The carrier path never wires IOR / coat / volume / subsurface scalars (that is
-    what keeps the exported material block free of extra KHR_materials_*
-    extensions). A non-default value would therefore be dropped silently and the
-    registry would stop being the single source of truth — so it is an error
-    instead. glTF's default IOR is 1.5, i.e. "unset".
+    The carrier path never wires IOR / volume / subsurface scalars (keeping exported
+    carriers free of unexpected KHR_materials_* extensions). When `allowCarrierCoat`
+    is explicitly true, `coatWeight` and `coatRoughness` are wired onto Principled
+    BSDF so enameled/nameplate metallic housings can carry a physical clearcoat.
     """
-    ignored = {
-        key: spec.get(key, 0.0)
-        for key in (
+    allow_coat = bool(spec.get("allowCarrierCoat", False))
+    disallowed_keys = (
+        ("transmission", "thicknessMeters", "dispersion", "subsurfaceWeight")
+        if allow_coat
+        else (
             "coatWeight",
             "coatRoughness",
             "transmission",
@@ -58,13 +59,17 @@ def _assert_carrier_has_no_scalar_optics(spec: dict[str, Any], material_id: str)
             "dispersion",
             "subsurfaceWeight",
         )
+    )
+    ignored = {
+        key: spec.get(key, 0.0)
+        for key in disallowed_keys
         if float(spec.get(key, 0.0)) != 0.0
     }
     if float(spec["ior"]) != 1.5 or ignored:
         raise ValueError(
             f"Material {material_id!r}: texture carriers apply textures only and do not wire "
-            f"IOR/coat/volume/subsurface scalars (got ior={spec['ior']!r}, {ignored!r}). "
-            "Remove those fields from the carrier entry or extend the carrier wiring."
+            f"disallowed optical scalars (got ior={spec['ior']!r}, {ignored!r}). "
+            "Remove those fields or set `allowCarrierCoat: true` for clearcoat carriers."
         )
 
 
@@ -211,6 +216,11 @@ def create_principled_material(
         # the exporter emits no extra KHR_materials_* extensions, matching the
         # historical hand-built carrier materials.
         _assert_carrier_has_no_scalar_optics(spec, material_id)
+        if spec.get("allowCarrierCoat"):
+            if "Coat Weight" in bsdf.inputs:
+                bsdf.inputs["Coat Weight"].default_value = float(spec.get("coatWeight", 0.0))
+            if "Coat Roughness" in bsdf.inputs:
+                bsdf.inputs["Coat Roughness"].default_value = float(spec.get("coatRoughness", 0.0))
         mat.diffuse_color = linear_rgba
         base_tex = textures.get("baseColor")
         if base_tex:
@@ -237,6 +247,14 @@ def create_principled_material(
     else:
         if "IOR" in bsdf.inputs:
             bsdf.inputs["IOR"].default_value = float(spec["ior"])
+        anisotropy = float(spec.get("anisotropy", 0.0))
+        if anisotropy > 0.0 and "Anisotropic" in bsdf.inputs:
+            bsdf.inputs["Anisotropic"].default_value = anisotropy
+            if "Anisotropic Rotation" in bsdf.inputs:
+                # Blender uses normalized [0, 1] turns for Anisotropic Rotation
+                bsdf.inputs["Anisotropic Rotation"].default_value = (
+                    float(spec.get("anisotropyRotation", 0.0)) / (2.0 * math.pi)
+                ) % 1.0
         if "Coat Weight" in bsdf.inputs:
             bsdf.inputs["Coat Weight"].default_value = float(spec["coatWeight"])
         if "Coat Roughness" in bsdf.inputs:

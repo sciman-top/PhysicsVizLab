@@ -89,4 +89,32 @@ describe('singleEyeReducer — atomic transitions without stale closure overwrit
     expect(elongated.axialElongationCm).toBeCloseTo(0.25, 6);
     expect(elongated.autoAccommodate).toBe(false);
   });
+
+  it('clamps out-of-range focal length, axial elongation, object distance, and glasses focal length', () => {
+    const clampedF = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'SET_FOCAL_LENGTH',
+      focalLengthCm: 99,
+    });
+    expect(clampedF.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 6);
+
+    const clampedAxial = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'SET_AXIAL_ELONGATION',
+      axialElongationCm: 3.5,
+    });
+    expect(clampedAxial.axialElongationCm).toBeLessThanOrEqual(0.45);
+
+    const clampedObj = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'SET_OBJECT_TARGET',
+      objectAtInfinity: false,
+      objectDistCm: 2,
+    });
+    expect(clampedObj.objectDistCm).toBeGreaterThanOrEqual(10);
+
+    const badGlasses = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'SET_GLASSES',
+      enabled: true,
+      focalCm: 0,
+    });
+    expect(badGlasses.glassesFocalCm).toBe(INITIAL_SINGLE_EYE_STATE.glassesFocalCm);
+  });
 });

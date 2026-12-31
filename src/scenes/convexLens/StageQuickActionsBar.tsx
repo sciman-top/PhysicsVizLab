@@ -1,3 +1,6 @@
+import { UI_CLASSROOM } from '../../design/tokens';
+import { stageCtaPillStyle } from './constants';
+
 export interface StageQuickActionsBarProps {
   readonly labMode: 'mode-a' | 'mode-b' | 'mode-c';
   readonly modeBViewMode: '2d' | '3d';
@@ -6,9 +9,14 @@ export interface StageQuickActionsBarProps {
   readonly eyeViewGlassesEnabled: boolean;
   readonly showCandleProbeToggle: boolean;
   readonly candleProbeEnabled: boolean;
+  readonly showAutoAccommodateToggle?: boolean;
+  readonly autoAccommodateEnabled?: boolean;
+  readonly autoAccommodateDisabled?: boolean;
   readonly showFrostedRearBtn: boolean;
   readonly onToggleCandleProbe: () => void;
+  readonly onToggleAutoAccommodate?: () => void;
   readonly onFocusModeBEye: () => void;
+  readonly onFocusStudioView?: () => void;
   readonly onResetView: () => void;
   readonly onResetAll: () => void;
   readonly onFocusFrostedRear: () => void;
@@ -18,13 +26,14 @@ const PILL_BTN_STYLE = {
   minHeight: 38,
   padding: '0 14px',
   borderRadius: 999,
-  border: '1px solid rgba(148, 163, 184, 0.38)',
-  background: 'rgba(15, 23, 42, 0.84)',
+  border: '1px solid rgba(148, 163, 184, 0.36)',
+  background: 'linear-gradient(180deg, rgba(22, 34, 56, 0.88) 0%, rgba(12, 20, 36, 0.86) 100%)',
+  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 4px 14px rgba(2, 6, 18, 0.32)',
   color: '#e2e8f0',
   cursor: 'pointer',
   fontSize: 15,
   fontWeight: 600,
-  backdropFilter: 'blur(6px)',
+  backdropFilter: 'blur(8px)',
   touchAction: 'manipulation' as const,
 };
 
@@ -36,20 +45,25 @@ export function StageQuickActionsBar({
   eyeViewGlassesEnabled,
   showCandleProbeToggle,
   candleProbeEnabled,
+  showAutoAccommodateToggle = false,
+  autoAccommodateEnabled = false,
+  autoAccommodateDisabled = false,
   showFrostedRearBtn,
   onToggleCandleProbe,
+  onToggleAutoAccommodate,
   onFocusModeBEye,
+  onFocusStudioView,
   onResetView,
   onResetAll,
   onFocusFrostedRear,
 }: StageQuickActionsBarProps) {
   const hintText =
     labMode === 'mode-b' && modeBViewMode === '2d'
-      ? '拖拽 P 或图形 · 拖拽空白平移 · 滚轮缩放 · 双击复原'
+      ? '拖 P/图形 · 拖空白平移 · 滚轮缩放 · 双击复原'
       : labMode === 'mode-c' && eyeSubMode === 'view-lens'
         ? eyeViewGlassesEnabled
-          ? '左键拖动物体/透镜/镜片/人眼 / 旋转 · 右键平移 · 滚轮缩放'
-          : '左键拖动物体/透镜/人眼 / 旋转 · 右键平移 · 滚轮缩放'
+          ? '左键拖元件/镜片/人眼或旋转 · 右键平移 · 滚轮缩放'
+          : '左键拖元件/人眼或旋转 · 右键平移 · 滚轮缩放'
         : labMode === 'mode-c'
           ? '左键旋转 · 右键平移 · 滚轮缩放'
           : '左键拖元件/旋转 · 右键平移 · 滚轮缩放';
@@ -72,25 +86,31 @@ export function StageQuickActionsBar({
           type="button"
           aria-pressed={candleProbeEnabled}
           onClick={onToggleCandleProbe}
-          style={{
-            minHeight: 38,
-            padding: '0 14px',
-            borderRadius: 999,
-            border: candleProbeEnabled
-              ? '1.5px solid #facc15'
-              : '1.5px solid rgba(250, 204, 21, 0.85)',
-            background: candleProbeEnabled
-              ? 'rgba(250, 204, 21, 0.28)'
-              : 'rgba(15, 23, 42, 0.86)',
-            color: candleProbeEnabled ? '#fef9c3' : '#fde047',
-            cursor: 'pointer',
-            fontSize: 15,
-            fontWeight: 700,
-            backdropFilter: 'blur(6px)',
-            touchAction: 'manipulation',
-          }}
+          style={stageCtaPillStyle({ active: candleProbeEnabled })}
         >
           {candleProbeEnabled ? '移动火焰的发光点：开' : '移动火焰的发光点：关'}
+        </button>
+      )}
+      {showAutoAccommodateToggle && (
+        <button
+          type="button"
+          disabled={autoAccommodateDisabled}
+          aria-pressed={!autoAccommodateDisabled && autoAccommodateEnabled}
+          onClick={() => {
+            if (autoAccommodateDisabled) return;
+            onToggleAutoAccommodate?.();
+          }}
+          title={
+            autoAccommodateDisabled
+              ? '近视/远视模式下晶状体锁定为 1.70 cm；切换至「正常眼」或「老花眼」可演示看近看远自动调节'
+              : '开启后，改变物距（看远/看近）时睫状体与晶状体自动变焦，演示人眼如何保证看清不同距离物体'
+          }
+          style={stageCtaPillStyle({
+            active: !autoAccommodateDisabled && autoAccommodateEnabled,
+            disabled: autoAccommodateDisabled,
+          })}
+        >
+          {!autoAccommodateDisabled && autoAccommodateEnabled ? '自动调节：开' : '自动调节：关'}
         </button>
       )}
       {labMode === 'mode-b' && modeBViewMode === '3d' && modeBFocalLengthCm <= 2.2 && (
@@ -98,19 +118,7 @@ export function StageQuickActionsBar({
           type="button"
           title="切换至眼球特写"
           onClick={onFocusModeBEye}
-          style={{
-            minHeight: 38,
-            padding: '0 14px',
-            borderRadius: 999,
-            border: '1.5px solid rgba(250, 204, 21, 0.85)',
-            background: 'rgba(15, 23, 42, 0.86)',
-            color: '#fde047',
-            cursor: 'pointer',
-            fontSize: 15,
-            fontWeight: 700,
-            backdropFilter: 'blur(6px)',
-            touchAction: 'manipulation',
-          }}
+          style={stageCtaPillStyle()}
         >
           眼球特写
         </button>
@@ -128,6 +136,16 @@ export function StageQuickActionsBar({
         >
           重置视角
         </button>
+        {labMode === 'mode-a' && onFocusStudioView && (
+          <button
+            type="button"
+            title="平滑切换至 3/4 棚拍立体视角，清晰观察透镜曲率、烛焰与金属质感"
+            onClick={onFocusStudioView}
+            style={PILL_BTN_STYLE}
+          >
+            立体视角
+          </button>
+        )}
         <button
           type="button"
           onClick={onResetAll}
@@ -145,8 +163,8 @@ export function StageQuickActionsBar({
           style={{
             padding: '5px 12px',
             borderRadius: 999,
-            border: '1px solid rgba(148, 163, 184, 0.24)',
-            background: 'rgba(11, 18, 30, 0.82)',
+            border: `1px solid ${UI_CLASSROOM.borderSubtle}`,
+            background: 'rgba(11, 18, 30, 0.88)',
             color: '#cbd5e1',
             fontSize: 15,
             lineHeight: '20px',
