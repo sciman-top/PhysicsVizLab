@@ -29,6 +29,7 @@ import {
   createStudioRenderer,
   disposeObject,
   loadStudioGltf,
+  refreshProceduralTextures,
 } from '../ThreeSceneHost';
 import { createSafeFrameLoop } from '../frameScheduler';
 import {
@@ -252,7 +253,7 @@ export function RheostatV3Canvas(props: Props) {
       const w = host.clientWidth || 1280;
       const h = host.clientHeight || 720;
       const effectiveScale = getEffectiveCanvasScale(host);
-      const dpr = computeCappedPixelRatio(h * effectiveScale, (window.devicePixelRatio || 1) * effectiveScale, currentTier);
+      const dpr = computeCappedPixelRatio(h, (window.devicePixelRatio || 1) * effectiveScale, currentTier);
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
       return { w, h };
@@ -306,14 +307,34 @@ export function RheostatV3Canvas(props: Props) {
     // canvas[data-studio-env] records the final source for deterministic
     // screenshot verification. The backdrop/bench/contact shadows stay.
     const canvasEl = renderer.domElement;
-    void upgradeStudioEnvironment(renderer, scene, studioEnv).then((env) => {
-      if (cancelled) {
-        if (env.handle !== studioEnv) env.handle.dispose();
-        return;
-      }
-      studioEnv = env.handle;
-      canvasEl.dataset.studioEnv = env.source;
-    });
+    let contextLostFlag = false;
+    let envEpoch = 0;
+    let requestRenderHook: () => void = () => {};
+    const upgradeEnvAsync = () => {
+      const epoch = ++envEpoch;
+      const startEnv = studioEnv;
+      void upgradeStudioEnvironment(
+        renderer,
+        scene,
+        startEnv,
+        () => cancelled || contextLostFlag || epoch !== envEpoch,
+        { disposePrevious: false },
+      ).then((env) => {
+        if (cancelled || contextLostFlag || epoch !== envEpoch) {
+          if (env.handle !== startEnv && env.handle !== studioEnv) env.handle.dispose();
+          return;
+        }
+        if (env.handle !== studioEnv) {
+          const prev = studioEnv;
+          studioEnv = env.handle;
+          prev.dispose();
+        }
+        scene.environment = studioEnv.texture;
+        canvasEl.dataset.studioEnv = env.source;
+        requestRenderHook();
+      });
+    };
+    upgradeEnvAsync();
 
     const microMaps = createLabMicroSurfaceMaps({ size: 256, repeat: 2, seed: 20261231 });
     const studioTabletop = createLabStudioTabletop({
@@ -505,7 +526,7 @@ export function RheostatV3Canvas(props: Props) {
     };
 
     const frameLoop = createSafeFrameLoop((now: number) => {
-      if (cancelled || pageHidden) {
+      if (cancelled || pageHidden || contextLostFlag) {
         lastActiveFrameTs = 0;
         return false;
       }
@@ -916,12 +937,21 @@ export function RheostatV3Canvas(props: Props) {
     controls.addEventListener('end', onEnd);
     controls.addEventListener('change', requestRender);
 
+    requestRenderHook = requestRender;
     const unbindContextRecovery = bindWebGLContextRecovery(canvas, {
       onLost: () => {
+        contextLostFlag = true;
         if (!cancelled) setContextLost(true);
       },
       onRestored: () => {
         if (!cancelled) {
+          contextLostFlag = false;
+          studioEnv.dispose();
+          studioEnv = createTeachingStudioEnv(renderer);
+          scene.environment = studioEnv.texture;
+          upgradeEnvAsync();
+          refreshProceduralTextures([scene]);
+          if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
           setContextLost(false);
           requestRender();
         }
@@ -1038,6 +1068,7 @@ export function RheostatV3Canvas(props: Props) {
         propsRef.current.onWebGLStatus?.(true);
       },
       (err) => {
+        if (cancelled) return;
         setWebglError(err instanceof Error ? err.message : String(err));
         propsRef.current.onWebGLStatus?.(false);
       },
@@ -1059,6 +1090,7 @@ export function RheostatV3Canvas(props: Props) {
       disposeObject(externalLeads.root);
       if (runtime.model) disposeObject(runtime.model);
       disposeObject(runner.root);
+      key.shadow.dispose();
       contactShadow.dispose();
       shadowFloor.dispose();
       studioTabletop.dispose();
@@ -1287,10 +1319,10 @@ export function RheostatV3Canvas(props: Props) {
             transform: 'translateX(-50%)',
             padding: '10px 26px',
             borderRadius: 999,
-            background: 'rgba(11, 23, 42, 0.94)',
+            background: 'var(--pvl-pill-bg)',
             border: '2px solid #38bdf8',
-            color: '#f8fafc',
-            fontSize: 20,
+            color: 'var(--pvl-pill-text)',
+            fontSize: 22,
             fontWeight: 800,
             pointerEvents: 'none',
             whiteSpace: 'nowrap',
@@ -1310,7 +1342,7 @@ export function RheostatV3Canvas(props: Props) {
             transform: 'translateX(-50%)',
             padding: '12px 32px',
             borderRadius: 18,
-            background: 'rgba(11, 23, 42, 0.94)',
+            background: 'var(--pvl-pill-bg)',
             border: evalState.activeSegment === 'NONE' ? '2px solid #f59e0b' : '2px solid #fb7185',
             pointerEvents: 'none',
             boxShadow: '0 10px 32px rgba(0,0,0,0.55)',
@@ -1321,12 +1353,12 @@ export function RheostatV3Canvas(props: Props) {
             有效电阻：{evalState.effectiveResistanceOhm.toFixed(1)} Ω
           </div>
           {evalState.activeSegment === 'NONE' && (
-            <div style={{ marginTop: 4, fontSize: 16, fontWeight: 700, color: '#fde68a', whiteSpace: 'nowrap' }}>
+            <div style={{ marginTop: 4, fontSize: 18, fontWeight: 700, color: 'var(--pvl-pill-accent)', whiteSpace: 'nowrap' }}>
               ⚠️ 仅经金属杆 · 滑片不起作用（不可直接接电源，会短路）
             </div>
           )}
           {evalState.activeSegment === 'AB' && (
-            <div style={{ marginTop: 4, fontSize: 16, fontWeight: 700, color: '#cbd5e1', whiteSpace: 'nowrap' }}>
+            <div style={{ marginTop: 4, fontSize: 18, fontWeight: 700, color: 'var(--pvl-pill-sub)', whiteSpace: 'nowrap' }}>
               定值全段电阻丝 · 滑片不起作用
             </div>
           )}

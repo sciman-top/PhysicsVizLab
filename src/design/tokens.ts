@@ -87,7 +87,7 @@ export const COLORS = {
   coilBlue: '#3b82f6',
   /** Motor magnet poles. */
   poleNorth: '#dc2626',
-  poleSouth: '#1e3a8a',
+  poleSouth: '#2859d6',
   /** Commutator segments. */
   commutatorRed: '#f97316',
   commutatorBlue: '#2563eb',
@@ -369,9 +369,27 @@ export const CLASSROOM_BADGE = {
 export const UI_CLASSROOM = {
   tier1Accent: '#38bdf8',
   tier2Accent: '#facc15',
+  textPrimary: '#eef4fb',
+  textSecondary: '#cbd5e1',
   borderSubtle: 'rgba(148, 163, 184, 0.36)',
   borderStrong: 'rgba(148, 163, 184, 0.48)',
   disabledText: '#9fb0c6',
   disabledBg: 'rgba(15, 23, 42, 0.72)',
   disabledBorder: 'rgba(148, 163, 184, 0.46)',
+} as const;
+
+/**
+ * Three-tier logical typography & touch-target floors inside the 1920x1080 classroom canvas:
+ *   - Stage readouts / hints are read from the back row (7-9 m) even under 720p projection scaling.
+ *   - Control bar labels are operated close-up on interactive whiteboards (touch height >= 40-44px).
+ *   - 2D canvas labels must never drop below `canvasSymbolMin` so circuit/ruler symbols stay sharp.
+ */
+export const CLASSROOM_TYPE_SCALE = {
+  stageReadoutTitlePx: 19,
+  stageReadoutBodyPx: 18,
+  stageReadoutSubPx: 16,
+  stageHintPx: 17,
+  controlBarFontPx: 16,
+  controlTouchHeightPx: 40,
+  canvasSymbolMinPx: 14,
 } as const;

@@ -1,19 +1,41 @@
 import {
   AgXToneMapping,
+  CanvasTexture,
+  DataTexture,
   PCFShadowMap,
   Plane,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
   type Camera,
+  type Material,
   type Mesh,
   type Object3D,
+  type Scene,
+  type Texture,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 
 export const PVL_GZIP_ASSET_PREFIX = 'pvl-gz-asset:';
+export const PVL_BASE64_ASSET_PREFIX = 'pvl-b64-asset:';
+
+/**
+ * Resolve an offline out-of-script base64 image payload (`pvl-b64-asset:<id>`)
+ * back into a `data:<mime>;base64,...` URI while leaving normal URLs untouched.
+ * Prevents already-compressed WebP textures from undergoing double base64+gzip
+ * inflation inside the compressed offline JS bundle.
+ */
+export function resolveOfflineImageUrl(url: string): string {
+  if (!url.startsWith(PVL_BASE64_ASSET_PREFIX)) return url;
+  const elementId = url.slice(PVL_BASE64_ASSET_PREFIX.length);
+  const el = typeof document !== 'undefined' ? document.getElementById(elementId) : null;
+  const payload = el?.textContent?.replace(/\s+/g, '') ?? '';
+  if (!payload) return url;
+  const mime = el?.dataset.mime || 'image/webp';
+  return `data:${mime};base64,${payload}`;
+}
 
 // Intentionally omits `envMap` so disposing a mesh never destroys a shared scene PMREM environment texture.
 export const TEXTURE_SLOTS = [
@@ -42,27 +64,82 @@ export const TEXTURE_SLOTS = [
   'specularColorMap',
 ] as const;
 
-export function disposeMaterial(material: unknown): void {
+export function disposeMaterial(material: unknown, seenTextures?: Set<unknown>): void {
   const mat = material as { dispose?: () => void } & Record<string, unknown>;
   mat.dispose?.();
   for (const slot of TEXTURE_SLOTS) {
     const texture = mat[slot] as { dispose?: () => void } | undefined;
-    texture?.dispose?.();
+    if (!texture) continue;
+    if (seenTextures) {
+      if (seenTextures.has(texture)) continue;
+      seenTextures.add(texture);
+    }
+    texture.dispose?.();
   }
 }
 
 export function disposeObject(object: Object3D): void {
+  const seenGeometries = new Set<unknown>();
+  const seenMaterials = new Set<unknown>();
+  const seenTextures = new Set<unknown>();
   object.traverse((child) => {
     const inst = child as { isInstancedMesh?: boolean; dispose?: () => void };
     if (inst.isInstancedMesh && typeof inst.dispose === 'function') {
       inst.dispose();
     }
     const mesh = child as Mesh;
-    if (!(child as { isSprite?: boolean }).isSprite && mesh.geometry) mesh.geometry.dispose();
+    if (!(child as { isSprite?: boolean }).isSprite && mesh.geometry && !seenGeometries.has(mesh.geometry)) {
+      seenGeometries.add(mesh.geometry);
+      mesh.geometry.dispose();
+    }
     const material = mesh.material;
-    if (Array.isArray(material)) material.forEach((item) => disposeMaterial(item));
-    else if (material) disposeMaterial(material);
+    const disposeUniqueMat = (item: unknown) => {
+      if (!item || seenMaterials.has(item)) return;
+      seenMaterials.add(item);
+      disposeMaterial(item, seenTextures);
+    };
+    if (Array.isArray(material)) material.forEach(disposeUniqueMat);
+    else if (material) disposeUniqueMat(material);
   });
+}
+
+/**
+ * Marks procedural `CanvasTexture` / `DataTexture` instances across one or more scenes
+ * (including backgrounds and ShaderMaterial uniforms) for re-upload after a WebGL
+ * context restoration so baked backdrops, plaques, and LUTs never return black.
+ */
+export function refreshProceduralTextures(roots: Iterable<Scene>): void {
+  const refreshed = new Set<Texture>();
+  const touchTex = (tex: unknown) => {
+    if ((tex instanceof CanvasTexture || tex instanceof DataTexture) && !refreshed.has(tex)) {
+      tex.needsUpdate = true;
+      refreshed.add(tex);
+    }
+  };
+  const touchMat = (mat: Material | null | undefined) => {
+    if (!mat) return;
+    const rec = mat as unknown as Record<string, unknown>;
+    for (const slot of TEXTURE_SLOTS) {
+      touchTex(rec[slot]);
+    }
+    const uniforms = (mat as { uniforms?: Record<string, { value?: unknown }> }).uniforms;
+    if (uniforms) {
+      for (const u of Object.values(uniforms)) {
+        touchTex(u?.value);
+      }
+    }
+  };
+  for (const root of roots) {
+    touchTex(root.background);
+    root.traverse((obj: Object3D) => {
+      const mat = (obj as { material?: Material | Material[] }).material;
+      if (Array.isArray(mat)) {
+        for (const m of mat) touchMat(m);
+      } else {
+        touchMat(mat);
+      }
+    });
+  }
 }
 
 export type StudioRendererOptions = {

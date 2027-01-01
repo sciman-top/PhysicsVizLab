@@ -15,6 +15,17 @@ export interface SingleEyeState {
   readonly objectDistCm: number;
   readonly showLabels: boolean;
   readonly autoAccommodate: boolean;
+  readonly manualFocalDuringAxial?: boolean;
+}
+
+export const SINGLE_EYE_SHARPNESS_REF_BLUR_CM = 0.032;
+
+/**
+ * Single source of truth for standalone eye retinal sharpness percentage
+ * shared by both `SingleEyeStatusBadge` and `useStageMetrics`.
+ */
+export function computeSingleEyeSharpnessPct(retinalBlurRadiusCm: number): number {
+  return Math.round((1 / (1 + (retinalBlurRadiusCm / SINGLE_EYE_SHARPNESS_REF_BLUR_CM) ** 2)) * 100);
 }
 
 export const INITIAL_SINGLE_EYE_STATE: SingleEyeState = {
@@ -74,6 +85,7 @@ export function singleEyeReducer(state: SingleEyeState, action: SingleEyeAction)
           focalLengthCm: EYE_F_MAX_CM,
           objectAtInfinity: true,
           autoAccommodate: true,
+          manualFocalDuringAxial: false,
         };
       }
       if (mode === 'myopia') {
@@ -85,6 +97,7 @@ export function singleEyeReducer(state: SingleEyeState, action: SingleEyeAction)
           focalLengthCm: EYE_F_MAX_CM,
           objectAtInfinity: true,
           autoAccommodate: false,
+          manualFocalDuringAxial: false,
         };
       }
       if (mode === 'hyperopia') {
@@ -97,6 +110,7 @@ export function singleEyeReducer(state: SingleEyeState, action: SingleEyeAction)
           objectAtInfinity: false,
           objectDistCm: 25,
           autoAccommodate: false,
+          manualFocalDuringAxial: false,
         };
       }
       return {
@@ -108,6 +122,7 @@ export function singleEyeReducer(state: SingleEyeState, action: SingleEyeAction)
         objectAtInfinity: false,
         objectDistCm: 18,
         autoAccommodate: false,
+        manualFocalDuringAxial: false,
       };
     }
 
@@ -133,23 +148,37 @@ export function singleEyeReducer(state: SingleEyeState, action: SingleEyeAction)
       const clampedAxial = Number.isFinite(action.axialElongationCm)
         ? Math.max(-0.4, Math.min(0.45, action.axialElongationCm))
         : state.axialElongationCm;
-      return {
+      const wasNonZero = Math.abs(state.axialElongationCm) > 1e-4;
+      const isNowZero = Math.abs(clampedAxial) <= 1e-4;
+      const nextAutoAccommodate =
+        state.presetMode === 'emmetropia'
+          ? !isNowZero
+            ? false
+            : wasNonZero
+              ? !state.manualFocalDuringAxial
+              : state.autoAccommodate
+          : state.autoAccommodate;
+      const next: SingleEyeState = {
         ...state,
         axialElongationCm: clampedAxial,
-        autoAccommodate:
-          state.presetMode === 'emmetropia' && Math.abs(clampedAxial) > 1e-4
-            ? false
-            : state.autoAccommodate,
+        autoAccommodate: nextAutoAccommodate,
+        manualFocalDuringAxial: isNowZero ? false : state.manualFocalDuringAxial,
       };
+      return maybeAutoAccommodate(next);
     }
 
     case 'SET_FOCAL_LENGTH': {
+      const minF = state.presetMode === 'presbyopia' ? 1.64 : EYE_F_MIN_CM;
       const clampedF = Number.isFinite(action.focalLengthCm)
-        ? Math.max(EYE_F_MIN_CM, Math.min(EYE_F_MAX_CM, action.focalLengthCm))
+        ? Math.max(minF, Math.min(EYE_F_MAX_CM, action.focalLengthCm))
         : state.focalLengthCm;
       return {
         ...state,
         autoAccommodate: false,
+        manualFocalDuringAxial:
+          state.presetMode === 'emmetropia' && Math.abs(state.axialElongationCm) > 1e-4
+            ? true
+            : state.manualFocalDuringAxial,
         focalLengthCm: clampedF,
       };
     }
@@ -185,6 +214,7 @@ export function singleEyeReducer(state: SingleEyeState, action: SingleEyeAction)
       const next: SingleEyeState = {
         ...state,
         autoAccommodate: !state.autoAccommodate,
+        manualFocalDuringAxial: false,
       };
       return next.autoAccommodate ? maybeAutoAccommodate(next) : next;
     }

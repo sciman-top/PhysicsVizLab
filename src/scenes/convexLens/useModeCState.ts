@@ -1,6 +1,7 @@
 import { useMemo, useReducer, useState } from 'react';
 import {
   EYE_F_MAX_CM,
+  EYE_F_MIN_CM,
   EYE_GLASSES_TO_H_CM,
   EYE_VIEWING_MAIN_LENS_RADIUS_CM,
   evaluateAxialRefractionError,
@@ -22,11 +23,46 @@ import {
   EYE_VIEW_MAX_U_CM,
   EYE_VIEW_MIN_U_CM,
 } from './constants';
-import { INITIAL_SINGLE_EYE_STATE, singleEyeReducer } from './eyeStateReducer';
+import { INITIAL_SINGLE_EYE_STATE, singleEyeReducer, type SingleEyeState } from './eyeStateReducer';
 
-export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
+export interface ModeCInitialUrlParams {
+  readonly focalLengthCm?: number;
+  readonly objectDistanceCm?: number;
+  readonly objectAtInfinity?: boolean;
+}
+
+function buildInitialSingleEyeState(initialParams?: ModeCInitialUrlParams): SingleEyeState {
+  if (!initialParams) return INITIAL_SINGLE_EYE_STATE;
+  const hasF = typeof initialParams.focalLengthCm === 'number' && Number.isFinite(initialParams.focalLengthCm);
+  const hasU = typeof initialParams.objectDistanceCm === 'number' && Number.isFinite(initialParams.objectDistanceCm);
+  const hasInf = typeof initialParams.objectAtInfinity === 'boolean';
+  if (!hasF && !hasU && !hasInf) return INITIAL_SINGLE_EYE_STATE;
+  const nextInf = hasInf ? initialParams.objectAtInfinity! : hasU ? false : INITIAL_SINGLE_EYE_STATE.objectAtInfinity;
+  const nextU = hasU
+    ? Number(Math.max(10, Math.min(104, initialParams.objectDistanceCm!)).toFixed(1))
+    : INITIAL_SINGLE_EYE_STATE.objectDistCm;
+  const nextF = hasF
+    ? Number(Math.max(EYE_F_MIN_CM, Math.min(EYE_F_MAX_CM, initialParams.focalLengthCm!)).toFixed(2))
+    : INITIAL_SINGLE_EYE_STATE.focalLengthCm;
+  return {
+    ...INITIAL_SINGLE_EYE_STATE,
+    objectAtInfinity: nextInf,
+    objectDistCm: nextU,
+    focalLengthCm: nextF,
+    autoAccommodate: hasF ? false : INITIAL_SINGLE_EYE_STATE.autoAccommodate,
+  };
+}
+
+export function useModeCState(
+  initialEyeSubMode: 'single-eye' | 'view-lens',
+  initialParams?: ModeCInitialUrlParams,
+) {
   const [eyeSubMode, setEyeSubMode] = useState<'single-eye' | 'view-lens'>(initialEyeSubMode);
-  const [singleEyeState, dispatchSingleEye] = useReducer(singleEyeReducer, INITIAL_SINGLE_EYE_STATE);
+  const [singleEyeState, dispatchSingleEye] = useReducer(
+    singleEyeReducer,
+    initialEyeSubMode === 'single-eye' ? initialParams : undefined,
+    buildInitialSingleEyeState,
+  );
   const {
     presetMode: eyePresetMode,
     focalLengthCm: eyeFocalLengthCm,
@@ -40,15 +76,28 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
   } = singleEyeState;
 
   const [eyeViewSourceKind, setEyeViewSourceKind] = useState<'f-led' | 'candle'>('f-led');
-  const [eyeViewLensF, setEyeViewLensF] = useState(EYE_VIEW_DEFAULT_F_CM);
+  const [eyeViewLensF, setEyeViewLensF] = useState(() =>
+    initialEyeSubMode === 'view-lens' &&
+    typeof initialParams?.focalLengthCm === 'number' &&
+    Number.isFinite(initialParams.focalLengthCm)
+      ? Number(Math.max(5, Math.min(18, initialParams.focalLengthCm)).toFixed(1))
+      : EYE_VIEW_DEFAULT_F_CM,
+  );
   const [eyeViewLensX, setEyeViewLensX] = useState(0);
-  const [eyeViewObjU, setEyeViewObjU] = useState(EYE_VIEW_DEFAULT_U_CM);
+  const [eyeViewObjU, setEyeViewObjU] = useState(() =>
+    initialEyeSubMode === 'view-lens' &&
+    typeof initialParams?.objectDistanceCm === 'number' &&
+    Number.isFinite(initialParams.objectDistanceCm)
+      ? Number(Math.max(EYE_VIEW_MIN_U_CM, Math.min(EYE_VIEW_MAX_U_CM, initialParams.objectDistanceCm)).toFixed(1))
+      : EYE_VIEW_DEFAULT_U_CM,
+  );
   const [eyeViewEyeX, setEyeViewEyeX] = useState(EYE_VIEW_DEFAULT_EYE_X_CM);
   const [eyeViewGlassesEnabled, setEyeViewGlassesEnabled] = useState(false);
   const [eyeViewGlassesFocalCm, setEyeViewGlassesFocalCm] = useState(EYE_VIEW_DEFAULT_GLASSES_F_CM);
   const [eyeViewGlassesX, setEyeViewGlassesX] = useState(
     Number(Math.max(1.7, EYE_VIEW_DEFAULT_EYE_X_CM - EYE_GLASSES_TO_H_CM).toFixed(2)),
   );
+  const [eyeViewShowLabels, setEyeViewShowLabels] = useState(true);
 
   const eyeRefraction = useMemo(
     () =>
@@ -173,19 +222,53 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
     }
   };
 
-  const setEyeViewGlassesEnabledSafe = (enabled: boolean) => {
-    if (enabled && !eyeViewGlassesEnabled) {
-      const minEyeX = computeEyeViewingMinEyeXCm(eyeViewLensF, true, EYE_VIEWING_MAIN_LENS_RADIUS_CM);
-      const safeEyeX = Number(Math.max(minEyeX, Math.min(50, eyeViewEyeX)).toFixed(1));
-      if (safeEyeX !== eyeViewEyeX) setEyeViewEyeX(safeEyeX);
-      setEyeViewGlassesX(
-        Number(
+  const setEyeViewGlassesEnabledSafe = (
+    enabled: boolean,
+    recomputeMode?: 'convex' | 'concave' | 'auto',
+  ) => {
+    if (enabled) {
+      let safeEyeX = eyeViewEyeX;
+      let safeGlassesX = eyeViewGlassesX;
+      if (!eyeViewGlassesEnabled) {
+        const minEyeX = computeEyeViewingMinEyeXCm(eyeViewLensF, true, EYE_VIEWING_MAIN_LENS_RADIUS_CM);
+        safeEyeX = Number(Math.max(minEyeX, Math.min(50, eyeViewEyeX)).toFixed(1));
+        safeGlassesX = Number(
           Math.max(
             minGlassesGapCm,
             Math.min(safeEyeX - EYE_VIEWING_MIN_GLASSES_TO_EYE_CM, safeEyeX - EYE_GLASSES_TO_H_CM),
           ).toFixed(2),
-        ),
-      );
+        );
+        if (safeEyeX !== eyeViewEyeX) {
+          setEyeViewEyeX(safeEyeX);
+        }
+        setEyeViewGlassesX(safeGlassesX);
+      }
+      if (recomputeMode) {
+        const recomputed = evaluateEyeViewingConvexLens({
+          lensFocalLengthCm: eyeViewLensF,
+          objectDistanceCm: eyeViewObjU,
+          eyeXCm: safeEyeX,
+          glassesFocalLengthCm: eyeViewGlassesFocalCm,
+          glassesXCm: safeGlassesX,
+          mainLensRadiusCm: EYE_VIEWING_MAIN_LENS_RADIUS_CM,
+        });
+        const fOpt = recomputed.exactCorrectionGlassesFocalCm;
+        if (recomputeMode === 'convex') {
+          setEyeViewGlassesFocalCm(
+            fOpt !== null && fOpt > 0 ? Number(Math.max(2, Math.min(66.67, fOpt)).toFixed(2)) : 10.0,
+          );
+        } else if (recomputeMode === 'concave') {
+          setEyeViewGlassesFocalCm(
+            fOpt !== null && fOpt < 0 ? Number(Math.max(-66.67, Math.min(-2, fOpt)).toFixed(2)) : -16.67,
+          );
+        } else if (fOpt !== null) {
+          setEyeViewGlassesFocalCm(
+            fOpt < 0
+              ? Number(Math.max(-66.67, Math.min(-2, fOpt)).toFixed(2))
+              : Number(Math.max(2, Math.min(66.67, fOpt)).toFixed(2)),
+          );
+        }
+      }
     }
     setEyeViewGlassesEnabled(enabled);
   };
@@ -224,7 +307,7 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
     setEyeViewGlassesEnabled(false);
     setEyeViewGlassesFocalCm(EYE_VIEW_DEFAULT_GLASSES_F_CM);
     setEyeViewGlassesX(Number(Math.max(defaultMinGap, EYE_VIEW_DEFAULT_EYE_X_CM - EYE_GLASSES_TO_H_CM).toFixed(2)));
-    dispatchSingleEye({ type: 'SET_SHOW_LABELS', showLabels: true });
+    setEyeViewShowLabels(true);
   };
 
   return {
@@ -256,6 +339,8 @@ export function useModeCState(initialEyeSubMode: 'single-eye' | 'view-lens') {
     setEyeViewGlassesFocalCm,
     eyeViewGlassesX,
     setEyeViewGlassesX,
+    eyeViewShowLabels,
+    setEyeViewShowLabels,
     eyeRefraction,
     exactGlassesFocalCm,
     eyeResult,

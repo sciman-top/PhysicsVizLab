@@ -140,12 +140,14 @@ export function selectModeADerived(s: ModeAState): ModeADerived {
     s.rayAnimState !== 'hidden-after-drag';
 
   const splitMinRealU = computeSplitMinRealU(s.focalLengthCm);
-  const swappedObjectDistCm = Number(
-    Math.max(MIN_OBJECT_DISTANCE_CM, Math.min(MAX_OBJECT_DISTANCE_CM, s.screenDistanceCm)).toFixed(1),
-  );
-  const swappedScreenDistCm = Number(
-    Math.max(MIN_SCREEN_DISTANCE_CM, Math.min(MAX_SCREEN_DISTANCE_CM, s.objectDistanceCm)).toFixed(1),
-  );
+  const swappedObjectDistCm =
+    s.splitUpperObjectDistanceCm !== null
+      ? Number(s.splitUpperObjectDistanceCm.toFixed(1))
+      : Number(Math.max(MIN_OBJECT_DISTANCE_CM, Math.min(MAX_OBJECT_DISTANCE_CM, s.screenDistanceCm)).toFixed(1));
+  const swappedScreenDistCm =
+    s.splitUpperScreenDistanceCm !== null
+      ? Number(s.splitUpperScreenDistanceCm.toFixed(1))
+      : Number(Math.max(MIN_SCREEN_DISTANCE_CM, Math.min(MAX_SCREEN_DISTANCE_CM, s.objectDistanceCm)).toFixed(1));
 
   const contract = resolveModeAInteractionContract({
     sourceKind: s.sourceKind,

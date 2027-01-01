@@ -158,6 +158,7 @@ test('principle dialog contains keyboard focus and restores its trigger', async 
 });
 
 test('URL query and hash presets reach target physics states without retired data controls', async ({ page }) => {
+  test.setTimeout(120_000);
   const g = await guard(page);
 
   await page.goto('/?scene=joule&I=3&R=4');
@@ -345,5 +346,32 @@ test('solenoid ampere lesson anchors N/S poles to the physical ends across windi
   await expect(page.getByTestId('solenoid-tag-left-R')).toHaveText('N');
   await expect(page.getByTestId('solenoid-tag-right-L')).toHaveText('N');
   await expect(page.getByTestId('solenoid-tag-right-R')).toHaveText('S');
+  g.assertClean();
+});
+
+test('magnetic field lesson switches bar, horseshoe, and WMM2025 Earth scenes cleanly', async ({ page }) => {
+  test.setTimeout(150_000);
+  const g = await guard(page);
+  await page.goto('/?scene=magnetic-field');
+
+  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('magnetic-phase-hint')).toBeVisible();
+  await expect(page.getByTestId('wmm-readout')).toHaveCount(0);
+
+  // Switch to horseshoe magnet
+  await page.getByRole('button', { name: '蹄形磁体' }).click();
+  await expect(page.getByTestId('magnetic-phase-hint')).toContainText('蹄形');
+
+  // Switch to Earth geomagnetic scene and verify live WMM2025 readout appears
+  await page.getByRole('button', { name: '地球磁场' }).click();
+  await expect(page.getByTestId('wmm-readout')).toBeVisible();
+  await expect(page.getByTestId('wmm-readout')).toContainText('WMM2025');
+
+  // Verify keyboard reset shortcut (R) and principle notes dialog work without errors
+  await page.keyboard.press('r');
+  await page.getByRole('button', { name: '原理说明' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   g.assertClean();
 });

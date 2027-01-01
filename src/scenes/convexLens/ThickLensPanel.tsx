@@ -45,9 +45,9 @@ export function ThickLensTopToolbar(props: ThickLensTopToolbarProps) {
               minHeight: 38,
               padding: '0 13px',
               borderRadius: 8,
-              border: active ? '1px solid #fbbf24' : '1px solid rgba(148,163,184,0.28)',
-              background: active ? 'rgba(251,191,36,0.24)' : 'rgba(30,41,59,0.75)',
-              color: '#f8fafc',
+              border: active ? '1px solid var(--pvl-control-active-border)' : '1px solid var(--pvl-control-border)',
+              background: active ? 'var(--pvl-control-active-bg)' : 'var(--pvl-control-bg)',
+              color: active ? 'var(--pvl-control-active-text)' : 'var(--pvl-control-text)',
               cursor: 'pointer',
               fontSize: 15,
               fontWeight: active ? 700 : 500,
@@ -96,17 +96,22 @@ export function ThickLensControlBarGroups(props: ThickLensControlBarProps) {
             borderRadius: 8,
             border:
               aberrationPreset === 'distortion' && thickLensStopSide === 'front'
-                ? '1px solid #38bdf8'
+                ? '1px solid var(--pvl-control-active-border)'
                 : aberrationPreset === 'distortion'
-                  ? `1px solid ${UI_CLASSROOM.borderSubtle}`
+                  ? '1px solid var(--pvl-control-border)'
                   : `1px dashed ${UI_CLASSROOM.disabledBorder}`,
             background:
               aberrationPreset === 'distortion' && thickLensStopSide === 'front'
-                ? 'rgba(56,189,248,0.24)'
+                ? 'var(--pvl-control-active-bg)'
                 : aberrationPreset === 'distortion'
-                  ? 'rgba(30,41,59,0.75)'
+                  ? 'var(--pvl-control-bg)'
                   : UI_CLASSROOM.disabledBg,
-            color: aberrationPreset === 'distortion' ? '#f8fafc' : UI_CLASSROOM.disabledText,
+            color:
+              aberrationPreset === 'distortion' && thickLensStopSide === 'front'
+                ? 'var(--pvl-control-active-text)'
+                : aberrationPreset === 'distortion'
+                  ? 'var(--pvl-control-text)'
+                  : UI_CLASSROOM.disabledText,
             opacity: 1,
             cursor: aberrationPreset === 'distortion' ? 'pointer' : 'not-allowed',
             fontSize: 15,
@@ -126,17 +131,22 @@ export function ThickLensControlBarGroups(props: ThickLensControlBarProps) {
             borderRadius: 8,
             border:
               aberrationPreset === 'distortion' && thickLensStopSide === 'rear'
-                ? '1px solid #f472b6'
+                ? '1px solid var(--pvl-control-active-border)'
                 : aberrationPreset === 'distortion'
-                  ? `1px solid ${UI_CLASSROOM.borderSubtle}`
+                  ? '1px solid var(--pvl-control-border)'
                   : `1px dashed ${UI_CLASSROOM.disabledBorder}`,
             background:
               aberrationPreset === 'distortion' && thickLensStopSide === 'rear'
-                ? 'rgba(244,114,182,0.24)'
+                ? 'var(--pvl-control-active-bg)'
                 : aberrationPreset === 'distortion'
-                  ? 'rgba(30,41,59,0.75)'
+                  ? 'var(--pvl-control-bg)'
                   : UI_CLASSROOM.disabledBg,
-            color: aberrationPreset === 'distortion' ? '#f8fafc' : UI_CLASSROOM.disabledText,
+            color:
+              aberrationPreset === 'distortion' && thickLensStopSide === 'rear'
+                ? 'var(--pvl-control-active-text)'
+                : aberrationPreset === 'distortion'
+                  ? 'var(--pvl-control-text)'
+                  : UI_CLASSROOM.disabledText,
             opacity: 1,
             cursor: aberrationPreset === 'distortion' ? 'pointer' : 'not-allowed',
             fontSize: 15,
@@ -164,9 +174,9 @@ export function ThickLensControlBarGroups(props: ThickLensControlBarProps) {
                 minHeight: 40,
                 padding: '0 13px',
                 borderRadius: 8,
-                border: active ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.28)',
-                background: active ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.75)',
-                color: '#f8fafc',
+                border: active ? '1px solid var(--pvl-control-active-border)' : '1px solid var(--pvl-control-border)',
+                background: active ? 'var(--pvl-control-active-bg)' : 'var(--pvl-control-bg)',
+                color: active ? 'var(--pvl-control-active-text)' : 'var(--pvl-control-text)',
                 cursor: 'pointer',
                 fontSize: 15,
                 fontWeight: active ? 700 : 500,
@@ -189,7 +199,13 @@ export function ThickLensControlBarGroups(props: ThickLensControlBarProps) {
           gap: 8,
           fontSize: 15,
           whiteSpace: 'nowrap',
-          opacity: aberrationPreset === 'coma' ? 0.72 : 1,
+          minHeight: 40,
+          padding: '0 10px',
+          borderRadius: 8,
+          border: aberrationPreset === 'coma' ? `1px dashed ${UI_CLASSROOM.disabledBorder}` : '1px solid transparent',
+          background: aberrationPreset === 'coma' ? UI_CLASSROOM.disabledBg : 'transparent',
+          color: aberrationPreset === 'coma' ? UI_CLASSROOM.disabledText : 'inherit',
+          cursor: aberrationPreset === 'coma' ? 'not-allowed' : 'default',
         }}
         title={aberrationPreset === 'coma' ? '彗差固定使用平凸透镜（R₁=∞, R₂=-5.17 cm）' : '调节双凸透镜球面半径 |R|'}
       >
@@ -238,13 +254,13 @@ export function ThickLensStatusBadge({
         position: 'absolute',
         top: 18,
         left: 22,
-        background: 'rgba(15, 23, 42, 0.86)',
-        border: '1px solid rgba(251, 191, 36, 0.45)',
+        background: 'var(--pvl-pill-bg)',
+        border: '1px solid rgba(251, 191, 36, 0.5)',
         borderRadius: 10,
-        padding: '7px 14px',
-        color: '#e2e8f0',
-        fontSize: 19,
-        fontWeight: 600,
+        padding: '8px 16px',
+        color: 'var(--pvl-pill-text)',
+        fontSize: 20,
+        fontWeight: 700,
         fontVariantNumeric: 'tabular-nums',
         pointerEvents: 'none',
         zIndex: 10,

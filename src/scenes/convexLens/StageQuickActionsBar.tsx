@@ -1,4 +1,3 @@
-import { UI_CLASSROOM } from '../../design/tokens';
 import { stageCtaPillStyle } from './constants';
 
 export interface StageQuickActionsBarProps {
@@ -23,15 +22,15 @@ export interface StageQuickActionsBarProps {
 }
 
 const PILL_BTN_STYLE = {
-  minHeight: 38,
-  padding: '0 14px',
+  minHeight: 40,
+  padding: '0 15px',
   borderRadius: 999,
-  border: '1px solid rgba(148, 163, 184, 0.36)',
-  background: 'linear-gradient(180deg, rgba(22, 34, 56, 0.88) 0%, rgba(12, 20, 36, 0.86) 100%)',
-  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 4px 14px rgba(2, 6, 18, 0.32)',
-  color: '#e2e8f0',
+  border: '1px solid var(--pvl-pill-border)',
+  background: 'var(--pvl-pill-bg)',
+  boxShadow: 'var(--surface-specular), 0 4px 14px rgba(2, 6, 18, 0.22)',
+  color: 'var(--pvl-pill-text)',
   cursor: 'pointer',
-  fontSize: 15,
+  fontSize: 16,
   fontWeight: 600,
   backdropFilter: 'blur(8px)',
   touchAction: 'manipulation' as const,
@@ -161,13 +160,14 @@ export function StageQuickActionsBar({
         )}
         <span
           style={{
-            padding: '5px 12px',
+            padding: '6px 14px',
             borderRadius: 999,
-            border: `1px solid ${UI_CLASSROOM.borderSubtle}`,
-            background: 'rgba(11, 18, 30, 0.88)',
-            color: '#cbd5e1',
-            fontSize: 15,
-            lineHeight: '20px',
+            border: '1px solid var(--pvl-pill-border)',
+            background: 'var(--pvl-pill-bg)',
+            color: 'var(--pvl-pill-text)',
+            fontSize: 16,
+            fontWeight: 600,
+            lineHeight: '22px',
             whiteSpace: 'nowrap',
             pointerEvents: 'none',
             marginLeft: 4,

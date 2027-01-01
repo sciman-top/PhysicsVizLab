@@ -39,6 +39,8 @@ import {
   RingGeometry,
   Shape,
   Sprite,
+  SpriteMaterial,
+  LinearFilter,
   SRGBColorSpace,
   SphereGeometry,
   TorusGeometry,
@@ -295,6 +297,15 @@ export interface OpticalBenchRig {
   readonly imagePointMarker: Group;
   readonly candleProbeDragTarget: Group;
   readonly reversibilityGhostGroup: Group;
+  updateSplitDistLabels: (params: {
+    visible: boolean;
+    paneKey: 'upper' | 'lower';
+    uXCm: number;
+    vXCm: number;
+    uText: string;
+    vText: string;
+    vFocused: boolean;
+  }) => void;
   readonly raysGroup: Group;
   readonly coneGroup: Group;
   readonly blindZoneGroup: Group;
@@ -1080,8 +1091,8 @@ export function buildOpticalBenchRig(
   const oneShapeLabel = createOpticsLabelSprite('等效发光点', {
     borderHex: 'rgba(251, 191, 36, 0.88)',
     textHex: '#fef3c7',
-    scale: [6.8, 1.7],
-    fontSizePx: 54,
+    scale: [8.4, 2.1],
+    fontSizePx: 62,
   });
   oneShapeLabel.visible = false;
   root.add(oneShapeLabel);
@@ -1443,6 +1454,97 @@ export function buildOpticalBenchRig(
   reversibilityGhostGroup.add(revPointer);
   reversibilityGhostGroup.visible = false;
   root.add(reversibilityGhostGroup);
+
+  // 7b. Split-view object/image distance badges positioned above each span (zero GC via cached canvas key)
+  const makeDynamicBadge = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 150;
+    const ctx = canvas.getContext('2d')!;
+    const tex = new CanvasTexture(canvas);
+    tex.colorSpace = SRGBColorSpace;
+    tex.minFilter = LinearFilter;
+    tex.magFilter = LinearFilter;
+    const mat = new SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+    const sprite = new Sprite(mat);
+    sprite.scale.set(17.8, 4.18, 1);
+    sprite.renderOrder = 25;
+    sprite.visible = false;
+    root.add(sprite);
+    let lastKey = '';
+    return {
+      sprite,
+      update: (text: string, borderHex: string, textHex: string, xCm: number, yCm: number, visible: boolean) => {
+        sprite.visible = visible;
+        if (!visible) return;
+        sprite.position.set(xCm, yCm, 0);
+        const key = `${text}|${borderHex}|${textHex}`;
+        if (key === lastKey) return;
+        lastKey = key;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const padX = 14;
+        const padY = 14;
+        const w = canvas.width - padX * 2;
+        const h = canvas.height - padY * 2;
+        const r = 20;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.strokeStyle = borderHex;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(padX + r, padY);
+        ctx.lineTo(padX + w - r, padY);
+        ctx.quadraticCurveTo(padX + w, padY, padX + w, padY + r);
+        ctx.lineTo(padX + w, padY + h - r);
+        ctx.quadraticCurveTo(padX + w, padY + h, padX + w - r, padY + h);
+        ctx.lineTo(padX + r, padY + h);
+        ctx.quadraticCurveTo(padX, padY + h, padX, padY + h - r);
+        ctx.lineTo(padX, padY + r);
+        ctx.quadraticCurveTo(padX, padY, padX + r, padY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = textHex;
+        ctx.font = '700 66px "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, canvas.width * 0.5, canvas.height * 0.52);
+        tex.needsUpdate = true;
+      },
+    };
+  };
+  const splitBadges = {
+    upper: { u: makeDynamicBadge(), v: makeDynamicBadge() },
+    lower: { u: makeDynamicBadge(), v: makeDynamicBadge() },
+  };
+  const updateSplitDistLabels: OpticalBenchRig['updateSplitDistLabels'] = ({
+    visible,
+    paneKey,
+    uXCm,
+    vXCm,
+    uText,
+    vText,
+    vFocused,
+  }) => {
+    const active = splitBadges[paneKey];
+    const other = splitBadges[paneKey === 'upper' ? 'lower' : 'upper'];
+    other.u.sprite.visible = false;
+    other.v.sprite.visible = false;
+    if (!visible) {
+      active.u.sprite.visible = false;
+      active.v.sprite.visible = false;
+      return;
+    }
+    const yCm = 10.3;
+    active.u.update(uText, 'rgba(251, 191, 36, 0.9)', '#fef3c7', uXCm, yCm, true);
+    active.v.update(
+      vText,
+      vFocused ? 'rgba(74, 222, 128, 0.92)' : 'rgba(56, 189, 248, 0.88)',
+      vFocused ? '#dcfce7' : '#bae6fd',
+      vXCm,
+      yCm,
+      true,
+    );
+  };
 
   // 8. Dynamic Ray & Cone Groups
   const raysGroup = new Group();
@@ -2019,6 +2121,7 @@ export function buildOpticalBenchRig(
     imagePointMarker,
     candleProbeDragTarget,
     reversibilityGhostGroup,
+    updateSplitDistLabels,
     raysGroup,
     coneGroup,
     blindZoneGroup,

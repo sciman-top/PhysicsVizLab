@@ -16,15 +16,12 @@ export { selectModeADerived, type ModeADerived };
 import {
   BENCH_FOCAL_MAX_CM,
   BENCH_FOCAL_MIN_CM,
-  BENCH_MAX_X_CM,
-  BENCH_MIN_X_CM,
   BENCH_SAFE_MAX_X_CM,
   BENCH_SAFE_MIN_X_CM,
   CANDLE_CENTER_AXIS_BASE_Y_CM,
   CANDLE_DEFAULT_WAX_HEIGHT_CM,
   CANDLE_FLAME_HEIGHT_CM,
   DEFAULT_OCCLUDER_CARD_SIZE_CM,
-  MAX_OBJECT_DISTANCE_CM,
   MAX_OCCLUDER_CARD_SIZE_CM,
   MIN_OBJECT_DISTANCE_CM,
   MIN_OCCLUDER_CARD_SIZE_CM,
@@ -39,7 +36,6 @@ import { solveThinLensParaxial } from '../../domain/optics/thinLens3d';
 import type { FLedAlignmentMode } from '../../render/ConvexLensCanvas';
 import type { GpuOccluderMode } from '../../render/optics/screenApertureShader';
 import {
-  computeSplitMinRealU,
   getDefaultSnapshotForSource,
   type ModeASourceKey,
   type ModeASourceSnapshot,
@@ -101,6 +97,9 @@ export interface ModeASplitViewSnapshot {
   lensOffsetYCm: number;
   screenOffsetYCm: number;
   lowerReverseRays: boolean;
+  splitUpperLensXCm: number | null;
+  splitUpperObjectDistanceCm: number | null;
+  splitUpperScreenDistanceCm: number | null;
 }
 
 export interface ModeAState {
@@ -126,6 +125,8 @@ export interface ModeAState {
   showSpatialSilhouette: boolean;
   oneShapeRayTarget: 'silhouette' | 'source';
   autoFocusScreen: boolean;
+  /** True when autoFocusScreen was temporarily paused by dragging the lens; resumes on next object/screen drag. */
+  autoFocusPausedByLensDrag: boolean;
   autoFocusShadow: boolean;
   rayAnimState: RayAnimState;
   rayAnimNonce: number;
@@ -146,6 +147,10 @@ export interface ModeAState {
   preB3SourceKey: ModeASourceKey | null;
   reversibilityGhostXCm: number | null;
   reversibilitySplitView: boolean;
+  /** Upper split pane independent lens/object/screen overrides (null = follow conjugate mirror of lower pane). */
+  splitUpperLensXCm: number | null;
+  splitUpperObjectDistanceCm: number | null;
+  splitUpperScreenDistanceCm: number | null;
   lowerReverseRays: boolean;
   preSplitSnapshot: ModeAPreSplitSnapshot | null;
   lastSplitSnapshot: ModeASplitViewSnapshot | null;
@@ -190,6 +195,7 @@ export function createInitialModeAState(init: ModeAInitialInput): ModeAState {
     showSpatialSilhouette: false,
     oneShapeRayTarget: 'silhouette',
     autoFocusScreen: false,
+    autoFocusPausedByLensDrag: false,
     autoFocusShadow: false,
     rayAnimState: 'idle',
     rayAnimNonce: 0,
@@ -210,6 +216,9 @@ export function createInitialModeAState(init: ModeAInitialInput): ModeAState {
     preB3SourceKey: null,
     reversibilityGhostXCm: null,
     reversibilitySplitView: false,
+    splitUpperLensXCm: null,
+    splitUpperObjectDistanceCm: null,
+    splitUpperScreenDistanceCm: null,
     lowerReverseRays: false,
     preSplitSnapshot: null,
     lastSplitSnapshot: null,
@@ -228,7 +237,7 @@ export type ModeAAction =
   | { type: 'SET_CANDLE_BASE_Y'; baseYCm: number }
   | { type: 'SET_WAX_HEIGHT'; waxHeightCm: number }
   | { type: 'SET_SCREEN_OFFSET_Y'; offsetYCm: number }
-  | { type: 'DRAG_LENS_POSITION'; nextLensX: number; nextLensY: number }
+  | { type: 'DRAG_LENS_POSITION'; nextLensX: number; nextLensY: number; fromSplitUpper?: boolean }
   | { type: 'SWITCH_SOURCE'; nextKey: ModeASourceKey }
   | { type: 'TOGGLE_OCCLUSION_PRESET'; presetId: OcclusionPresetId }
   | { type: 'CLEAR_OCCLUSION' }
@@ -316,6 +325,7 @@ function applySourceSnapshotToState(
   return {
     ...s,
     rayAnimState: 'idle',
+    autoFocusPausedByLensDrag: false,
     collimatedParallel: key === 'parallel',
     sourceKind: key === 'parallel' ? 'uniform-disk' : key,
     focalLengthCm: snap.focalLengthCm,
@@ -363,6 +373,7 @@ function disableAutoFocusState(s: ModeAState): ModeAState {
         ? derived.effectiveScreenOffsetYCm
         : s.screenOffsetYCm,
     autoFocusScreen: false,
+    autoFocusPausedByLensDrag: false,
     autoFocusShadow: false,
   };
 }
@@ -424,8 +435,16 @@ export function modeAReducer(state: ModeAState, action: ModeAAction): ModeAState
 function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
   switch (action.type) {
     case 'SET_FOCAL_LENGTH': {
+      if (!Number.isFinite(action.focalLengthCm)) return state;
       const nextF = Number(Math.max(BENCH_FOCAL_MIN_CM, Math.min(BENCH_FOCAL_MAX_CM, action.focalLengthCm)).toFixed(1));
-      const moved: ModeAState = { ...state, focalLengthCm: nextF, rayAnimState: hideRayAnimOnMove(state) };
+      const moved: ModeAState = {
+        ...state,
+        focalLengthCm: nextF,
+        rayAnimState: hideRayAnimOnMove(state),
+        splitUpperLensXCm: null,
+        splitUpperObjectDistanceCm: null,
+        splitUpperScreenDistanceCm: null,
+      };
       if (state.reversibilitySplitView) {
         return applySplitFromLowerU(moved, state.objectDistanceCm, nextF);
       }
@@ -433,29 +452,54 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
     }
 
     case 'SET_OBJECT_DISTANCE': {
-      const moved: ModeAState = { ...state, rayAnimState: hideRayAnimOnMove(state) };
+      if (!Number.isFinite(action.objectDistanceCm)) return state;
+      const moved: ModeAState = {
+        ...state,
+        rayAnimState: hideRayAnimOnMove(state),
+        splitUpperLensXCm: null,
+        splitUpperObjectDistanceCm: null,
+        splitUpperScreenDistanceCm: null,
+      };
       if (state.reversibilitySplitView) {
         return action.fromSplitUpper
           ? applySplitFromUpperU(moved, action.objectDistanceCm)
           : applySplitFromLowerU(moved, action.objectDistanceCm);
       }
-      if (!Number.isFinite(action.objectDistanceCm)) return state;
-      const maxU = Math.max(MIN_OBJECT_DISTANCE_CM, state.lensXCm - BENCH_SAFE_MIN_X_CM);
+      const minU =
+        !state.collimatedParallel && state.occluderMode !== 0 && state.occluderXCm < -0.05
+          ? Math.max(MIN_OBJECT_DISTANCE_CM, Number((-state.occluderXCm + 1.5).toFixed(1)))
+          : MIN_OBJECT_DISTANCE_CM;
+      const maxU = Math.max(minU, state.lensXCm - BENCH_SAFE_MIN_X_CM);
       const nextU = Number(
-        Math.max(MIN_OBJECT_DISTANCE_CM, Math.min(maxU, action.objectDistanceCm)).toFixed(2),
+        Math.max(minU, Math.min(maxU, action.objectDistanceCm)).toFixed(2),
       );
       const nextOccX = moved.occluderMode !== 0 ? clampModeAOccluderX(moved, nextU) : moved.occluderXCm;
-      return syncAutoFocus({ ...moved, objectDistanceCm: nextU, occluderXCm: nextOccX }, nextU, state.focalLengthCm);
+      const resumed = state.autoFocusPausedByLensDrag
+        ? { ...moved, autoFocusScreen: true, autoFocusPausedByLensDrag: false }
+        : moved;
+      return syncAutoFocus({ ...resumed, objectDistanceCm: nextU, occluderXCm: nextOccX }, nextU, state.focalLengthCm);
     }
 
     case 'SET_SCREEN_DISTANCE': {
-      if (state.reversibilitySplitView) {
-        return applySplitFromUpperU(state, action.screenDistanceCm);
-      }
       if (!Number.isFinite(action.screenDistanceCm)) return state;
-      const maxScreenDist = Math.max(MIN_SCREEN_DISTANCE_CM, BENCH_SAFE_MAX_X_CM - state.lensXCm);
+      if (state.reversibilitySplitView) {
+        return applySplitFromUpperU(
+          {
+            ...state,
+            splitUpperLensXCm: null,
+            splitUpperObjectDistanceCm: null,
+            splitUpperScreenDistanceCm: null,
+          },
+          action.screenDistanceCm,
+        );
+      }
+      const minScreenDist =
+        state.occluderMode === 2 && state.occluderXCm > 0.05
+          ? Math.max(MIN_SCREEN_DISTANCE_CM, 3.1)
+          : MIN_SCREEN_DISTANCE_CM;
+      const maxScreenDist = Math.max(minScreenDist, BENCH_SAFE_MAX_X_CM - state.lensXCm);
       const nextScreenDist = Number(
-        Math.max(MIN_SCREEN_DISTANCE_CM, Math.min(maxScreenDist, action.screenDistanceCm)).toFixed(2),
+        Math.max(minScreenDist, Math.min(maxScreenDist, action.screenDistanceCm)).toFixed(2),
       );
       const base = disableAutoFocusState(state);
       const nextOccX =
@@ -466,6 +510,7 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
     }
 
     case 'SET_SOURCE_OFFSET_Y':
+      if (!Number.isFinite(action.offsetYCm)) return state;
       return {
         ...state,
         sourceOffsetYCm: action.offsetYCm,
@@ -473,6 +518,7 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
       };
 
     case 'SET_CANDLE_BASE_Y':
+      if (!Number.isFinite(action.baseYCm)) return state;
       return {
         ...state,
         candleBaseYCm: action.baseYCm,
@@ -480,9 +526,11 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
       };
 
     case 'SET_WAX_HEIGHT':
+      if (!Number.isFinite(action.waxHeightCm)) return state;
       return { ...state, waxHeightCm: action.waxHeightCm };
 
     case 'SET_SCREEN_OFFSET_Y':
+      if (!Number.isFinite(action.offsetYCm)) return state;
       return {
         ...disableAutoFocusState(state),
         screenOffsetYCm: action.offsetYCm,
@@ -490,43 +538,75 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
 
     case 'DRAG_LENS_POSITION': {
       const { nextLensX, nextLensY } = action;
+      if (!Number.isFinite(nextLensX) || !Number.isFinite(nextLensY)) return state;
       const sourceAbsX = state.lensXCm - state.objectDistanceCm;
       const screenAbsX = state.lensXCm + state.screenDistanceCm;
 
       if (state.reversibilitySplitView) {
-        const f = state.focalLengthCm;
-        const minU = computeSplitMinRealU(f);
-        const minLensX = Math.max(-20, sourceAbsX + minU);
-        const maxLensX = Math.min(20, sourceAbsX + MAX_OBJECT_DISTANCE_CM);
-        let clampedLensX = Number(Math.max(minLensX, Math.min(maxLensX, nextLensX)).toFixed(1));
-        let nextU = Number(Math.max(minU, Math.min(MAX_OBJECT_DISTANCE_CM, clampedLensX - sourceAbsX)).toFixed(1));
-        let nextV = Number(
-          Math.max(minU, Math.min(MAX_OBJECT_DISTANCE_CM, (nextU * f) / Math.max(0.1, nextU - f))).toFixed(1),
-        );
-        for (let iter = 0; iter < 3; iter += 1) {
-          const outOfRail =
-            clampedLensX - nextU < BENCH_MIN_X_CM ||
-            clampedLensX + nextV > BENCH_MAX_X_CM;
-          if (!outOfRail) break;
-          const maxSafeOffset = Math.max(
-            0,
-            Math.min(20, Math.abs(BENCH_MIN_X_CM) - nextU, BENCH_MAX_X_CM - nextV),
+        const curUpperLensX = state.splitUpperLensXCm ?? state.lensXCm;
+        const curUpperU = state.splitUpperObjectDistanceCm ?? state.screenDistanceCm;
+        const curUpperV = state.splitUpperScreenDistanceCm ?? state.objectDistanceCm;
+        // Upper pane is mirrored (xSign = -1): object sits at +u, screen sits at -v relative to upper lens.
+        const upperSourceAbsX = curUpperLensX + curUpperU;
+        const upperScreenAbsX = curUpperLensX - curUpperV;
+
+        if (action.fromSplitUpper) {
+          // Moving upper lens: lower pane stays completely still; upper object & screen stay fixed.
+          const minUpperLensX = Math.max(
+            BENCH_SAFE_MIN_X_CM + MIN_SCREEN_DISTANCE_CM,
+            upperScreenAbsX + MIN_SCREEN_DISTANCE_CM,
           );
-          const nextClamped = Number(Math.max(-maxSafeOffset, Math.min(maxSafeOffset, clampedLensX)).toFixed(1));
-          if (nextClamped === clampedLensX) break;
-          clampedLensX = nextClamped;
-          nextU = Number(Math.max(minU, Math.min(MAX_OBJECT_DISTANCE_CM, clampedLensX - sourceAbsX)).toFixed(1));
-          nextV = Number(
-            Math.max(minU, Math.min(MAX_OBJECT_DISTANCE_CM, (nextU * f) / Math.max(0.1, nextU - f))).toFixed(1),
+          const maxUpperLensX = Math.min(
+            BENCH_SAFE_MAX_X_CM - MIN_OBJECT_DISTANCE_CM,
+            upperSourceAbsX - MIN_OBJECT_DISTANCE_CM,
           );
+          const clampedUpperX = Number(
+            (minUpperLensX > maxUpperLensX
+              ? curUpperLensX
+              : Math.max(minUpperLensX, Math.min(maxUpperLensX, nextLensX))
+            ).toFixed(1),
+          );
+          return {
+            ...state,
+            splitUpperLensXCm: clampedUpperX,
+            splitUpperObjectDistanceCm: Number(Math.max(MIN_OBJECT_DISTANCE_CM, upperSourceAbsX - clampedUpperX).toFixed(1)),
+            splitUpperScreenDistanceCm: Number(Math.max(MIN_SCREEN_DISTANCE_CM, clampedUpperX - upperScreenAbsX).toFixed(1)),
+            rayAnimState: hideRayAnimOnMove(state),
+          };
         }
+
+        // Moving lower lens: all objects & screens stay fixed; upper lens moves to the same world X.
+        const minLowerLensX = Math.max(
+          BENCH_SAFE_MIN_X_CM + MIN_OBJECT_DISTANCE_CM,
+          sourceAbsX + MIN_OBJECT_DISTANCE_CM,
+          BENCH_SAFE_MIN_X_CM + MIN_SCREEN_DISTANCE_CM,
+          upperScreenAbsX + MIN_SCREEN_DISTANCE_CM,
+        );
+        const maxLowerLensX = Math.min(
+          BENCH_SAFE_MAX_X_CM - MIN_SCREEN_DISTANCE_CM,
+          screenAbsX - MIN_SCREEN_DISTANCE_CM,
+          BENCH_SAFE_MAX_X_CM - MIN_OBJECT_DISTANCE_CM,
+          upperSourceAbsX - MIN_OBJECT_DISTANCE_CM,
+        );
+        const clampedLensX = Number(
+          (minLowerLensX > maxLowerLensX
+            ? state.lensXCm
+            : Math.max(minLowerLensX, Math.min(maxLowerLensX, nextLensX))
+          ).toFixed(1),
+        );
+        const nextU = Number(Math.max(MIN_OBJECT_DISTANCE_CM, clampedLensX - sourceAbsX).toFixed(1));
+        const nextV = Number(Math.max(MIN_SCREEN_DISTANCE_CM, screenAbsX - clampedLensX).toFixed(1));
         return {
           ...state,
           lensXCm: clampedLensX,
           objectDistanceCm: nextU,
           screenDistanceCm: nextV,
           reversibilityGhostXCm: nextV,
+          splitUpperLensXCm: clampedLensX,
+          splitUpperObjectDistanceCm: Number(Math.max(MIN_OBJECT_DISTANCE_CM, upperSourceAbsX - clampedLensX).toFixed(1)),
+          splitUpperScreenDistanceCm: Number(Math.max(MIN_SCREEN_DISTANCE_CM, clampedLensX - upperScreenAbsX).toFixed(1)),
           lensOffsetYCm: nextLensY,
+          rayAnimState: hideRayAnimOnMove(state),
         };
       }
 
@@ -566,8 +646,12 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
           Math.max(MIN_SCREEN_DISTANCE_CM, Math.min(maxVForLens, screenAbsX - clampedLensX)).toFixed(1),
         );
         if (state.autoFocusScreen) {
-          const synced = syncAutoFocus(nextState, nextU, state.focalLengthCm, clampedLensX);
-          nextState = synced.autoFocusScreen ? synced : { ...synced, screenDistanceCm: nextV };
+          nextState = {
+            ...nextState,
+            screenDistanceCm: nextV,
+            autoFocusScreen: false,
+            autoFocusPausedByLensDrag: true,
+          };
         } else {
           nextState = { ...nextState, screenDistanceCm: nextV };
         }
@@ -737,8 +821,19 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
       }
 
       if (nextState.reversibilitySplitView) {
-        const restoreSnapshot = !((id === 'A' || id === 'A2' || id === 'B1' || id === 'B2') && nextState.preSplitSnapshot?.sourceKind === 'point-bulb');
-        nextState = exitSplitState(nextState, restoreSnapshot);
+        const keepCurrentSourceOverPointBulb =
+          (id === 'A' || id === 'A2' || id === 'B1' || id === 'B2') &&
+          nextState.preSplitSnapshot?.sourceKind === 'point-bulb';
+        const preservedSourceKind = nextState.sourceKind;
+        const preservedCollimated = nextState.collimatedParallel;
+        nextState = exitSplitState(nextState, true);
+        if (keepCurrentSourceOverPointBulb) {
+          nextState = {
+            ...nextState,
+            sourceKind: preservedSourceKind,
+            collimatedParallel: preservedCollimated,
+          };
+        }
       }
       const saved = nextState.occSnapshots[targetKey];
 
@@ -835,10 +930,10 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
       };
 
     case 'SET_OCCLUDER_X':
-      return syncAutoFocusShadow({ ...state, occluderXCm: action.xCm });
+      return syncAutoFocusShadow({ ...state, occluderXCm: action.xCm, rayAnimState: hideRayAnimOnMove(state) });
 
     case 'SET_OCCLUDER_OFFSET_Y':
-      return syncAutoFocusShadow({ ...state, occluderOffsetYCm: action.offsetYCm });
+      return syncAutoFocusShadow({ ...state, occluderOffsetYCm: action.offsetYCm, rayAnimState: hideRayAnimOnMove(state) });
 
     case 'SET_OCCLUDER_CARD_SIZE': {
       const nextSize = Number(
@@ -851,6 +946,7 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
           (state.occluderOffsetYCm + (state.occluderCardSizeCm - nextSize) * 0.5).toFixed(2),
         ),
         occluderCardSizeCm: nextSize,
+        rayAnimState: hideRayAnimOnMove(state),
       };
     }
 
@@ -985,6 +1081,8 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
         occluderXCm: nextOccX,
         autoFocusScreen: true,
         autoFocusShadow: false,
+        autoFocusPausedByLensDrag: false,
+        oneShapeRayTarget: derived.contract.canSwitchOneShapeRayTarget ? 'source' : state.oneShapeRayTarget,
       };
     }
 
@@ -998,6 +1096,8 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
         ...state,
         autoFocusScreen: false,
         autoFocusShadow: true,
+        autoFocusPausedByLensDrag: false,
+        oneShapeRayTarget: derived.contract.canSwitchOneShapeRayTarget ? 'silhouette' : state.oneShapeRayTarget,
       });
     }
 
@@ -1053,7 +1153,15 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
       };
     }
 
-    case 'SET_CANDLE_PROBE_ENABLED':
+    case 'SET_CANDLE_PROBE_ENABLED': {
+      if (
+        action.enabled &&
+        (state.collimatedParallel ||
+          state.sourceKind !== 'candle' ||
+          (state.occluderMode === 2 && state.occluderXCm < -0.05 && state.oneShapeRayTarget !== 'source'))
+      ) {
+        return state;
+      }
       return {
         ...state,
         candleProbeEnabled: action.enabled,
@@ -1061,6 +1169,7 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
         rayDisplayLevel: action.enabled && state.rayDisplayLevel === 0 ? 2 : state.rayDisplayLevel,
         rayAnimState: action.enabled ? 'idle' : state.rayAnimState,
       };
+    }
 
     case 'SET_CANDLE_PROBE_FRAC':
       return {
@@ -1102,6 +1211,10 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
         lowerReverseRays: false,
         preSplitSnapshot: null,
         lastSplitSnapshot: null,
+        splitUpperLensXCm: null,
+        splitUpperObjectDistanceCm: null,
+        splitUpperScreenDistanceCm: null,
+        autoFocusPausedByLensDrag: false,
         oneShapeRayTarget: 'silhouette',
         focusLimitNoticeState: null,
       };

@@ -140,12 +140,12 @@ describe('opticsVisualPolish — volumetric shaders & calibrated PBR optics', ()
       expect(hasPositiveZ).toBe(true);
     }
 
-    // Collimated beam + attached half-card: optical truth plane stays at x = 0 while visual front face clears glass
+    // Collimated beam + attached half-card: optical plane and visual front face stay unified at the glass-front position
     ctrl.updateCollimatedBeam(5.0, 0, 10, 25, true, 1, 0, 0, 6.0);
     expect(beamMat.uniforms.uBeamKind?.value).toBe(0);
     expect(beamMat.uniforms.uOccluderMode?.value).toBe(1);
     expect(Number(beamMat.uniforms.uOccluderVisualX?.value)).toBeLessThan(-0.7);
-    expect(beamMat.uniforms.uOccluderX?.value).toBe(0);
+    expect(beamMat.uniforms.uOccluderX?.value).toBeCloseTo(Number(beamMat.uniforms.uOccluderVisualX?.value), 6);
 
     // Small card (< 2*R): umbra must terminate cleanly at finite apex xApex = 2*R*xOcc / (2*R - cardSize)
     ctrl.updateOcclusionBlindZone({

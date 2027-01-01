@@ -22,6 +22,20 @@ import {
   buildEnvelopeSegmentsForRays,
   computeExtendedDiskPassingPolygons,
 } from './extendedBeamEnvelope.ts';
+import {
+  UMBRA_MAX_LATERAL_HALF_Z_CM,
+  clipConvexPolygonByHalfPlane,
+  clipQuadToYBounds,
+  clipSegmentToYBounds,
+  evaluateRefractedUmbraHalfZCm,
+  polygonArea2D,
+  polygonCentroid2D,
+  type RefractedUmbraParams,
+  type RefractedUmbraSourceKind,
+} from './occlusionUmbraMath.ts';
+
+export { evaluateRefractedUmbraHalfZCm };
+export type { RefractedUmbraParams, RefractedUmbraSourceKind };
 
 /** Top surface of the opaque chrome optical bench rail (y = -9.95 cm). */
 export const BENCH_TOP_CLIP_Y_CM = -9.95;
@@ -119,14 +133,11 @@ export function resolveIncidentOccluderVisualXCm(
 
 /**
  * Resolves the unified optical plane X coordinate (cm, lens-local) shared by GPU screen shader,
- * 3D volumetric beam shader, umbra blind zone, spatial-image clipping, and principal-ray tests:
- *   - Attached half-card (`occluderMode === 1 && |occluderXCm| <= 0.05`): optical plane is strictly `0`
- *     (the thin-lens plane, matching `buildExtendedDiskBeamPlan`, `principalRayOcclusion`, and
- *     `opticalCapabilities` so the image stays complete with zero spurious blind-zone clipping while
- *     the 3D card mesh sits visually at `resolveIncidentOccluderVisualXCm` to clear curved glass).
- *   - Detached incident-side half-card (`occluderMode === 1 && occluderXCm < -0.05`): optical plane
- *     equals the exact 3D card front-face `resolveIncidentOccluderVisualXCm` so card, umbra, shader,
- *     and rays are 100% coplanar with zero floating blind-zone gap.
+ * 3D volumetric beam shader, umbra/blind-zone volumes, spatial-image clipping, and rays:
+ *   - Incident-side half-card (`occluderMode === 1 && occluderXCm <= 0.05`, including attached
+ *     against the front glass surface): optical plane equals the exact 3D card front face
+ *     `resolveIncidentOccluderVisualXCm` so card, blind zone, umbra, shader, and rays stay
+ *     100% coplanar and continuous with zero sudden disappearance when snapped near the lens.
  *   - All other modes: returns `occluderXCm` unchanged.
  */
 export function resolveEffectiveOpticalOccluderXCm(
@@ -137,11 +148,8 @@ export function resolveEffectiveOpticalOccluderXCm(
   minXCm: number,
 ): number {
   if (!Number.isFinite(occluderXCm)) return 0;
-  if (occluderMode === 1) {
-    if (Math.abs(occluderXCm) <= 0.05) return 0;
-    if (occluderXCm < -0.05) {
-      return resolveIncidentOccluderVisualXCm(1, occluderXCm, lensRadiusCm, focalLengthCm, minXCm);
-    }
+  if (occluderMode === 1 && occluderXCm <= 0.05) {
+    return resolveIncidentOccluderVisualXCm(1, occluderXCm, lensRadiusCm, focalLengthCm, minXCm);
   }
   return occluderXCm;
 }
@@ -1386,25 +1394,6 @@ export function buildVolumetricBeamPlan(params: VolumetricBeamPlanParams): Volum
   }
 }
 
-export type RefractedUmbraSourceKind = 'collimated' | 'point' | 'extended-disk';
-
-export interface RefractedUmbraParams {
-  readonly occluderMode: number;
-  readonly sourceKind: RefractedUmbraSourceKind;
-  readonly objectDistanceCm: number;
-  readonly sourceYCm: number;
-  readonly sourceRadiusCm?: number;
-  readonly occluderXCm: number;
-  readonly occluderOffsetYCm: number;
-  readonly occluderCardSizeCm?: number;
-  readonly lensRadiusCm: number;
-  readonly lensOffsetYCm: number;
-  readonly focalLengthCm: number;
-  readonly screenXCm: number;
-  readonly yMinCm?: number;
-  readonly yMaxCm?: number;
-}
-
 export interface RefractedUmbraRay {
   readonly points: ReadonlyArray<readonly [number, number]>;
 }
@@ -1415,6 +1404,10 @@ export interface RefractedAntumbraSpan {
   readonly xScreenCm: number;
   readonly yBotAtScreenCm: number;
   readonly yTopAtScreenCm: number;
+  /** Exact 3D lateral half-width (cm) at the antumbra apex (`x = xApexCm`). */
+  readonly zHalfAtApexCm: number;
+  /** Exact 3D lateral half-width (cm) where the antumbra meets the screen (`x = xScreenCm`). */
+  readonly zHalfAtScreenCm: number;
 }
 
 export interface RefractedUmbraGeometry {
@@ -1425,98 +1418,15 @@ export interface RefractedUmbraGeometry {
   readonly boundaryRays: ReadonlyArray<RefractedUmbraRay>;
   /** Exact conjugate real-image X plane of the occluder (`v_occ = u_occ * f / (u_occ - f)`) for extended-disk backlight when `0 < v_occ <= screenXCm`. */
   readonly conjugateImageXCm: number | null;
+  /**
+   * Optional X coordinate where the post-lens 3D lateral half-width `zHalf(x)` bends (e.g. `v_occ` for
+   * extended-disk backlight). Splitting 3D extrusion polygons along this ridge guarantees planar, convex faces.
+   */
+  readonly zRidgeXCm: number | null;
   /** Present when an extended-disk umbra diamond closes strictly before the screen, forming an antumbra (伪本影) onto the screen. */
   readonly antumbraSpan: RefractedAntumbraSpan | null;
   /** Visual centroid inside the primary right-side umbra polygon (or incident umbra fallback) for 3D label placement. */
   readonly labelAnchor: { readonly x: number; readonly y: number } | null;
-}
-
-/** Clips a convex 2D polygon against the half-plane `a * x + b * y + c >= 0`. */
-function clipConvexPolygonByHalfPlane(
-  poly: ReadonlyArray<readonly [number, number]>,
-  a: number,
-  b: number,
-  c: number,
-): Array<[number, number]> {
-  if (poly.length === 0) return [];
-  const evalFn = (pt: readonly [number, number]) => a * pt[0] + b * pt[1] + c;
-  const out: Array<[number, number]> = [];
-  for (let i = 0; i < poly.length; i++) {
-    const p1 = poly[i]!;
-    const p2 = poly[(i + 1) % poly.length]!;
-    const d1 = evalFn(p1);
-    const d2 = evalFn(p2);
-    const in1 = d1 >= -1e-6;
-    const in2 = d2 >= -1e-6;
-    if (in1) out.push([p1[0], p1[1]]);
-    if (in1 !== in2) {
-      const denom = d1 - d2;
-      const t = Math.abs(denom) > 1e-12 ? Math.max(0, Math.min(1, d1 / denom)) : 0;
-      out.push([p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1])]);
-    }
-  }
-  const deduped: Array<[number, number]> = [];
-  for (const pt of out) {
-    const prev = deduped[deduped.length - 1];
-    if (!prev || Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) > 1e-4) {
-      deduped.push(pt);
-    }
-  }
-  if (deduped.length > 1) {
-    const first = deduped[0]!;
-    const last = deduped[deduped.length - 1]!;
-    if (Math.hypot(first[0] - last[0], first[1] - last[1]) <= 1e-4) {
-      deduped.pop();
-    }
-  }
-  return deduped;
-}
-
-function polygonArea2D(poly: ReadonlyArray<readonly [number, number]>): number {
-  if (poly.length < 3) return 0;
-  let sum = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const [x1, y1] = poly[i]!;
-    const [x2, y2] = poly[(i + 1) % poly.length]!;
-    sum += x1 * y2 - x2 * y1;
-  }
-  return 0.5 * Math.abs(sum);
-}
-
-function polygonCentroid2D(poly: ReadonlyArray<readonly [number, number]>): { x: number; y: number } {
-  let sx = 0;
-  let sy = 0;
-  for (const [x, y] of poly) {
-    sx += x;
-    sy += y;
-  }
-  const inv = 1 / Math.max(1, poly.length);
-  return { x: sx * inv, y: sy * inv };
-}
-
-function clipSegmentToYBounds(
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  yMin: number,
-  yMax: number,
-): [number, number] {
-  if (y1 >= yMin && y1 <= yMax) return [x1, y1];
-  const dy = y1 - y0;
-  if (Math.abs(dy) < 1e-9) return [x1, Math.max(yMin, Math.min(yMax, y1))];
-  const targetY = y1 < yMin ? yMin : yMax;
-  const t = Math.max(0, Math.min(1, (targetY - y0) / dy));
-  return [x0 + t * (x1 - x0), targetY];
-}
-
-function clipQuadToYBounds(
-  quad: ReadonlyArray<readonly [number, number]>,
-  yMin: number,
-  yMax: number,
-): Array<[number, number]> {
-  const step1 = clipConvexPolygonByHalfPlane(quad, 0, 1, -yMin);
-  return clipConvexPolygonByHalfPlane(step1, 0, -1, yMax);
 }
 
 /**
@@ -1535,6 +1445,7 @@ export function computeRefractedUmbraGeometry(params: RefractedUmbraParams): Ref
     polygons2D: [],
     boundaryRays: [],
     conjugateImageXCm: null,
+    zRidgeXCm: null,
     antumbraSpan: null,
     labelAnchor: null,
   };
@@ -1577,6 +1488,7 @@ export function computeRefractedUmbraGeometry(params: RefractedUmbraParams): Ref
   const polygons2D: Array<Array<[number, number]>> = [];
   const boundaryRays: RefractedUmbraRay[] = [];
   let conjugateImageXCm: number | null = null;
+  let zRidgeXCm: number | null = null;
   let antumbraSpan: RefractedAntumbraSpan | null = null;
 
   const pushIfValid = (poly: Array<[number, number]>) => {
@@ -1847,6 +1759,7 @@ export function computeRefractedUmbraGeometry(params: RefractedUmbraParams): Ref
         const vOcc = (uOcc * focalLengthCm) / (uOcc - focalLengthCm);
         if (vOcc > 0.2 && vOcc <= screenXCm + 0.2) {
           conjugateImageXCm = vOcc;
+          zRidgeXCm = vOcc;
         }
       }
 
@@ -1869,12 +1782,33 @@ export function computeRefractedUmbraGeometry(params: RefractedUmbraParams): Ref
             const dxToScreen = screenXCm - xApex;
             const y1 = Math.max(yMinCm, Math.min(yMaxCm, yApex + m1 * dxToScreen));
             const y2 = Math.max(yMinCm, Math.min(yMaxCm, yApex + m2 * dxToScreen));
+            const zHalfAtApexCm = evaluateRefractedUmbraHalfZCm(params, xApex);
+            const halfW = Math.max(0.05, occluderCardSizeCm * 0.5);
+            const zFromSrcTop = -halfW + ((-halfW - safeSrcR) / dxOcc) * -occluderXCm;
+            const zFromSrcBot = -halfW + ((-halfW + safeSrcR) / dxOcc) * -occluderXCm;
+            const zLo = Math.max(-lensRadiusCm, Math.min(zFromSrcTop, zFromSrcBot));
+            const zHi = Math.min(lensRadiusCm, Math.max(zFromSrcTop, zFromSrcBot));
+            const rBeam = lensRadiusCm * 0.9;
+            const mBT = (rBeam + safeSrcR) / safeU - rBeam / focalLengthCm;
+            const mBB = (-rBeam + safeSrcR) / safeU + rBeam / focalLengthCm;
+            const zBeamAtScreen = Math.max(0, Math.max(rBeam + mBT * screenXCm, -rBeam + mBB * screenXCm));
+            let zHalfAtScreenCm = Math.min(UMBRA_MAX_LATERAL_HALF_Z_CM, zBeamAtScreen);
+            if (zHi > zLo + 1e-3) {
+              const zAtLoScreen = zLo + ((kSlope * zLo + halfW) / -occluderXCm) * screenXCm;
+              const zAtHiScreen = zHi + ((kSlope * zHi + halfW) / -occluderXCm) * screenXCm;
+              const zMinAtScreen = Math.min(zAtLoScreen, zAtHiScreen);
+              const zRawScreen =
+                zMinAtScreen < 0 ? Math.abs(zMinAtScreen) : Math.max(zHalfAtApexCm, zMinAtScreen);
+              zHalfAtScreenCm = Math.max(0, Math.min(UMBRA_MAX_LATERAL_HALF_Z_CM, zBeamAtScreen, zRawScreen));
+            }
             antumbraSpan = {
               xApexCm: xApex,
               yApexCm: yApex,
               xScreenCm: screenXCm,
               yBotAtScreenCm: Math.min(y1, y2),
               yTopAtScreenCm: Math.max(y1, y2),
+              zHalfAtApexCm,
+              zHalfAtScreenCm,
             };
           }
         }
@@ -1936,6 +1870,7 @@ export function computeRefractedUmbraGeometry(params: RefractedUmbraParams): Ref
     polygons2D,
     boundaryRays,
     conjugateImageXCm,
+    zRidgeXCm,
     antumbraSpan,
     labelAnchor,
   };

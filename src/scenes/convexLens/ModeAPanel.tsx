@@ -1,4 +1,3 @@
-import { UI_CLASSROOM } from '../../design/tokens';
 import {
   MAX_OCCLUDER_CARD_SIZE_CM,
   MIN_OCCLUDER_CARD_SIZE_CM,
@@ -123,7 +122,7 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
       : '特殊光源';
 
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'nowrap' }}>
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'nowrap' }}>
       {/* 物屏互换（位于顶栏遮挡前） */}
       <button
         type="button"
@@ -148,9 +147,9 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
             disabled: !canReversibilitySplit,
             minHeight: 38,
           }),
-          minWidth: 84,
-          padding: '0 9px',
-          fontSize: 15,
+          minWidth: 78,
+          padding: '0 8px',
+          fontSize: 14.5,
           textAlign: 'center',
           whiteSpace: 'nowrap',
           touchAction: 'manipulation',
@@ -158,6 +157,8 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
       >
         {reversibilitySplitView ? '退出双联' : '物屏互换'}
       </button>
+
+      <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
 
       {/* 遮挡下拉（挡板 / 1字屏两项互斥开关为一组，再次点击即关闭） */}
       <div data-menu-id="occluder" style={{ position: 'relative' }}>
@@ -197,7 +198,7 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
             style={{ ...DROPDOWN_PANEL_STYLE, minWidth: 162, borderColor: 'rgba(56,189,248,0.48)' }}
           >
             {(['A', 'B1'] as const).map((pid) => {
-              const active = occActiveKey === pid;
+              const active = occActiveKey === pid || (occActiveKey === 'B3' && pid === 'B1');
               const disabled = contract.occluderPresetsDisabled;
               const disabledReason = contract.activeOccPresetDisabledReason(pid);
               return (
@@ -218,20 +219,14 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
                     onCloseMenu();
                   }}
                   style={{
-                    minHeight: 38,
+                    ...ctrlButtonStyle({ active, disabled, minHeight: 38, menuItem: true }),
                     padding: '4px 10px',
-                    borderRadius: 7,
-                    border: active ? '1px solid #38bdf8' : '1px solid transparent',
-                    background: active ? 'rgba(56,189,248,0.24)' : 'transparent',
-                    color: disabled ? UI_CLASSROOM.disabledText : '#f8fafc',
-                    cursor: disabled ? 'not-allowed' : 'pointer',
-                    opacity: 1,
                     fontSize: 15,
-                    fontWeight: active ? 700 : disabled ? 600 : 500,
                     textAlign: 'left',
                     whiteSpace: 'nowrap',
                   }}
                 >
+                  {active && <span aria-hidden="true">✓ </span>}
                   {OCC_LABELS[pid]}
                 </button>
               );
@@ -256,14 +251,14 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
           borderRadius: 8,
           border:
             occluderMode === 1
-              ? '1px solid rgba(56,189,248,0.48)'
-              : `1px dashed ${UI_CLASSROOM.disabledBorder}`,
+              ? '1px solid var(--pvl-control-active-border)'
+              : '1px dashed var(--pvl-disabled-border)',
           background:
-            occluderMode === 1 ? 'rgba(56,189,248,0.14)' : UI_CLASSROOM.disabledBg,
-          color: occluderMode === 1 ? '#e0f2fe' : UI_CLASSROOM.disabledText,
+            occluderMode === 1 ? 'var(--pvl-control-active-bg)' : 'var(--pvl-disabled-bg)',
+          color: occluderMode === 1 ? 'var(--pvl-control-active-text)' : 'var(--pvl-disabled-text)',
           opacity: 1,
           cursor: occluderMode === 1 ? 'default' : 'not-allowed',
-          fontSize: 15,
+          fontSize: 15.5,
           fontWeight: 600,
           whiteSpace: 'nowrap',
           fontVariantNumeric: 'tabular-nums',
@@ -280,7 +275,9 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
           value={occluderCardSizeCm}
           onChange={(e) => onChangeOccluderCardSize(Number(e.target.value))}
           style={{
-            width: 112,
+            width: 100,
+            minHeight: 38,
+            height: 38,
             accentColor: '#38bdf8',
             cursor: occluderMode === 1 ? 'pointer' : 'not-allowed',
             touchAction: 'pan-x',
@@ -306,7 +303,7 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
         }
         style={{
           ...ctrlButtonStyle({
-            active: canSwitchOneShapeRayTarget,
+            active: canSwitchOneShapeRayTarget && oneShapeRayTarget === 'source',
             disabled: !canSwitchOneShapeRayTarget,
             minHeight: 38,
           }),
@@ -322,6 +319,8 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
             : '剪影光路'
           : '光路切换'}
       </button>
+
+      <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
 
       {/* 空中剪影开关（紧邻对焦剪影左侧，独立控制挡板/1字屏的剪影实像与剪影虚像） */}
       <button
@@ -363,22 +362,19 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
         onClick={onSnapShadow}
         title={
           canSnapShadow
-            ? occluderMode === 1
-              ? '将光屏对焦至遮挡板清晰剪影实像面（可与底栏“对焦实像”对比）'
-              : '将光屏对焦至“1”字屏清晰剪影实像面（可与底栏“对焦实像”对比）'
-            : '启用左侧遮挡（x < -f）或平行光后可用'
+            ? collimatedParallel
+              ? '将光屏移动至 2f 参考面观察平行光遮挡剪影'
+              : occluderMode === 1
+                ? '将光屏对焦至遮挡板清晰剪影实像面（可与底栏“对焦实像”对比）'
+                : '将光屏对焦至“1”字屏清晰剪影实像面（可与底栏“对焦实像”对比）'
+            : collimatedParallel
+              ? '平行光下请启用左侧遮挡并将挡板拖离透镜后使用'
+              : '启用左侧遮挡（x < -f）或平行光后可用'
         }
         style={{
-          minHeight: 38,
-          padding: '0 7px',
-          borderRadius: 8,
-          border: canSnapShadow ? '1px solid rgba(148,163,184,0.38)' : `1px dashed ${UI_CLASSROOM.disabledBorder}`,
-          background: canSnapShadow ? 'rgba(30,41,59,0.82)' : UI_CLASSROOM.disabledBg,
-          color: canSnapShadow ? '#f1f5f9' : UI_CLASSROOM.disabledText,
-          cursor: canSnapShadow ? 'pointer' : 'not-allowed',
-          opacity: 1,
-          fontSize: 15,
-          fontWeight: 600,
+          ...ctrlButtonStyle({ disabled: !canSnapShadow, minHeight: 38 }),
+          padding: '0 8px',
+          fontSize: 15.5,
           whiteSpace: 'nowrap',
           touchAction: 'manipulation',
         }}
@@ -404,30 +400,21 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
             : '装上光屏且左侧挡板/1字屏成可触达剪影实像（x < -f 且像距在行程内）时可用'
         }
         style={{
-          minHeight: 38,
-          padding: '0 7px',
-          borderRadius: 8,
-          border: activeAutoFocusShadow
-            ? '1px solid #38bdf8'
-            : canAutoFocusShadow
-              ? '1px solid rgba(148,163,184,0.38)'
-              : `1px dashed ${UI_CLASSROOM.disabledBorder}`,
-          background: activeAutoFocusShadow
-            ? 'rgba(56,189,248,0.24)'
-            : canAutoFocusShadow
-              ? 'rgba(30,41,59,0.82)'
-              : UI_CLASSROOM.disabledBg,
-          color: activeAutoFocusShadow ? '#e0f2fe' : canAutoFocusShadow ? '#f1f5f9' : UI_CLASSROOM.disabledText,
-          cursor: canAutoFocusShadow ? 'pointer' : 'not-allowed',
-          opacity: 1,
-          fontSize: 15,
-          fontWeight: activeAutoFocusShadow ? 700 : 600,
+          ...ctrlButtonStyle({
+            active: activeAutoFocusShadow,
+            disabled: !canAutoFocusShadow,
+            minHeight: 38,
+          }),
+          padding: '0 8px',
+          fontSize: 15.5,
           whiteSpace: 'nowrap',
           touchAction: 'manipulation',
         }}
       >
         追踪剪影
       </button>
+
+      <div style={BAR_DIVIDER_STYLE} aria-hidden="true" />
 
       {/* 特殊光源独立下拉（移至遮挡后） */}
       <div data-menu-id="special-source" style={{ position: 'relative' }}>
@@ -470,25 +457,14 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
                 onCloseMenu();
               }}
               style={{
-                minHeight: 38,
+                ...ctrlButtonStyle({ active: sourceKind === 'uniform-disk' && !collimatedParallel, minHeight: 38, menuItem: true }),
                 padding: '4px 10px',
-                borderRadius: 7,
-                border:
-                  sourceKind === 'uniform-disk' && !collimatedParallel
-                    ? '1px solid #38bdf8'
-                    : '1px solid transparent',
-                background:
-                  sourceKind === 'uniform-disk' && !collimatedParallel
-                    ? 'rgba(56,189,248,0.24)'
-                    : 'transparent',
-                color: '#f8fafc',
-                cursor: 'pointer',
                 fontSize: 15,
-                fontWeight: sourceKind === 'uniform-disk' && !collimatedParallel ? 700 : 500,
                 textAlign: 'left',
                 whiteSpace: 'nowrap',
               }}
             >
+              {sourceKind === 'uniform-disk' && !collimatedParallel && <span aria-hidden="true">✓ </span>}
               {SOURCE_LABELS['uniform-disk']}
             </button>
             <button
@@ -499,19 +475,14 @@ export function ModeATopLowFreqGroup(props: ModeATopLowFreqGroupProps) {
                 onCloseMenu();
               }}
               style={{
-                minHeight: 38,
+                ...ctrlButtonStyle({ active: collimatedParallel, minHeight: 38, menuItem: true }),
                 padding: '4px 10px',
-                borderRadius: 7,
-                border: collimatedParallel ? '1px solid #38bdf8' : '1px solid transparent',
-                background: collimatedParallel ? 'rgba(56,189,248,0.24)' : 'transparent',
-                color: '#f8fafc',
-                cursor: 'pointer',
                 fontSize: 15,
-                fontWeight: collimatedParallel ? 700 : 500,
                 textAlign: 'left',
                 whiteSpace: 'nowrap',
               }}
             >
+              {collimatedParallel && <span aria-hidden="true">✓ </span>}
               平行光源
             </button>
           </div>
@@ -560,24 +531,9 @@ export function ModeADirectSourcesGroup(props: {
               onSelectSource(sk);
             }}
             style={{
-              minHeight: 40,
+              ...ctrlButtonStyle({ active, disabled, minHeight: 40 }),
               padding: '0 12px',
-              borderRadius: 8,
-              border: active
-                ? '1px solid #38bdf8'
-                : disabled
-                  ? `1px dashed ${UI_CLASSROOM.disabledBorder}`
-                  : `1px solid ${UI_CLASSROOM.borderSubtle}`,
-              background: active
-                ? 'rgba(56,189,248,0.24)'
-                : disabled
-                  ? UI_CLASSROOM.disabledBg
-                  : 'rgba(30,41,59,0.82)',
-              color: disabled ? UI_CLASSROOM.disabledText : active ? '#e0f2fe' : '#f1f5f9',
-              opacity: 1,
-              cursor: disabled ? 'not-allowed' : 'pointer',
-              fontSize: 15,
-              fontWeight: active ? 700 : 600,
+              fontSize: 15.5,
               whiteSpace: 'nowrap',
               touchAction: 'manipulation',
             }}

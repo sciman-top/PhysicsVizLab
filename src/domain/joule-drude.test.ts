@@ -3,6 +3,8 @@ import {
   DRUDE_ION_NATURAL_OMEGA,
   DRUDE_MAX_CHANNEL_HEIGHT,
   DRUDE_MAX_ELECTRON_COUNT,
+  DRUDE_RESISTANCE_MAX,
+  DRUDE_RESISTANCE_MIN,
   activeElectronsForChannelHeight,
   channelHeightForResistance,
   createDrudeWorld,
@@ -33,6 +35,19 @@ describe('joule-drude — cylindrical cross-section geometry & determinism', () 
     expect(channelHeightForResistance(9)).toBeCloseTo(DRUDE_MAX_CHANNEL_HEIGHT / 3);
     expect(channelHeightForResistance(10)).toBeLessThan(channelHeightForResistance(4));
     expect(channelHeightForResistance(10)).toBeGreaterThan(250);
+    // +Infinity clamps to max resistance (thinnest wire); -Infinity / NaN clamp to min resistance
+    expect(channelHeightForResistance(Number.POSITIVE_INFINITY)).toBeCloseTo(
+      channelHeightForResistance(DRUDE_RESISTANCE_MAX),
+      6,
+    );
+    expect(channelHeightForResistance(Number.NEGATIVE_INFINITY)).toBeCloseTo(
+      channelHeightForResistance(DRUDE_RESISTANCE_MIN),
+      6,
+    );
+    expect(channelHeightForResistance(Number.NaN)).toBeCloseTo(
+      channelHeightForResistance(DRUDE_RESISTANCE_MIN),
+      6,
+    );
   });
 
   it('initialises the tilted close-packed lattice and electrons deterministically for a seed', () => {

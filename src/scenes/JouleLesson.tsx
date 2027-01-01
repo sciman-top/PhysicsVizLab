@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   DRUDE_CURRENT_DEFAULT,
   DRUDE_CURRENT_MAX,
@@ -12,6 +12,7 @@ import { useWatermark } from '../render/Watermark';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import {
+  buildPresetQueryString,
   readMergedUrlParams,
   readUrlBoolean,
   readUrlNumber,
@@ -44,7 +45,7 @@ function readUrlStandaloneSpeed(params: URLSearchParams): number {
 }
 
 export function JouleLesson() {
-  const urlParams = readMergedUrlParams();
+  const urlParams = useMemo(() => readMergedUrlParams(), []);
   const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
   const watermark = useWatermark();
   const [playing, setPlaying] = useState(true);
@@ -81,6 +82,7 @@ export function JouleLesson() {
   useLessonShortcuts({
     disabled: showNotes,
     onTogglePlay: () => setPlaying((v) => !v),
+    onReset: handleReset,
   });
 
   useStageMetrics('joule', {
@@ -114,9 +116,11 @@ export function JouleLesson() {
     reset: handleReset,
     togglePlay: () => setPlaying((v) => !v),
     setNormalizedProgress: (progress) => {
-      setCurrentA(Number((DRUDE_CURRENT_MIN + progress * (DRUDE_CURRENT_MAX - DRUDE_CURRENT_MIN)).toFixed(1)));
+      const clamped = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+      setCurrentA(Number((DRUDE_CURRENT_MIN + clamped * (DRUDE_CURRENT_MAX - DRUDE_CURRENT_MIN)).toFixed(1)));
     },
     getReadyStatus: () => ({ ready: true, detail: 'joule-drude-canvas2d-ready' }),
+    getUrlQuery: () => buildPresetQueryString({ I: currentA, R: resistanceOhm, speed, tracer: showTracer }),
   });
 
   return (
@@ -141,7 +145,7 @@ export function JouleLesson() {
 
         <LessonControlBar>
           <div className="standalone-group">
-            <button type="button" className="primary-action" onClick={() => setPlaying((v) => !v)}>
+            <button type="button" className="primary-action" aria-pressed={playing} onClick={() => setPlaying((v) => !v)}>
               {playing ? '暂停' : '播放'}
             </button>
             <button type="button" className="secondary-action" onClick={handleReset}>
@@ -149,12 +153,22 @@ export function JouleLesson() {
             </button>
           </div>
 
-          <label className="standalone-select">
-            <span>速度</span>
-            <select aria-label="播放速度" value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
-              {STANDALONE_SPEEDS.map((value) => <option key={value} value={value}>{value}×</option>)}
-            </select>
-          </label>
+          <div className="standalone-group" role="group" aria-label="播放速度">
+            <span style={{ color: 'var(--pvl-control-muted)', fontSize: 16, fontWeight: 600 }}>速度</span>
+            <div className="standalone-segmented">
+              {STANDALONE_SPEEDS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={speed === value}
+                  className={speed === value ? 'primary-action' : 'secondary-action'}
+                  onClick={() => setSpeed(value)}
+                >
+                  {value}×
+                </button>
+              ))}
+            </div>
+          </div>
 
           <label className="standalone-range">
             <Var tone="current">I</Var>

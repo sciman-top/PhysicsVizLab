@@ -194,6 +194,7 @@ export interface BenchRaysController {
     reverseRays?: boolean;
     animProgress?: number;
     showVirtualExtensions?: boolean;
+    ignoreOneStem?: boolean;
   }) => void;
   updateExtendedDiskBoundaryRays: (params: {
     objectDistanceCm: number;
@@ -735,6 +736,7 @@ export function createBenchRaysController(
     reverseRays?: boolean;
     animProgress?: number;
     showVirtualExtensions?: boolean;
+    ignoreOneStem?: boolean;
   }) => {
     clearRaysKeepingWavefront();
     raysGroup.visible = params.visible;
@@ -755,6 +757,7 @@ export function createBenchRaysController(
       reverseRays = false,
       animProgress = 1,
       showVirtualExtensions = false,
+      ignoreOneStem = false,
     } = params;
 
     const p = Math.max(0, Math.min(1, animProgress));
@@ -770,7 +773,9 @@ export function createBenchRaysController(
       isAnim ? smoothstep(minLen, minLen + 2.4, len) : 1;
 
     const hitsOcc = (yAtOcc: number) =>
-      isRayBlockedAtOccluder(yAtOcc, occluderMode, occluderOffsetYCm, lensOffsetYCm, occluderCardSizeCm);
+      ignoreOneStem && occluderMode === 2
+        ? false
+        : isRayBlockedAtOccluder(yAtOcc, occluderMode, occluderOffsetYCm, lensOffsetYCm, occluderCardSizeCm);
 
     const isAttachedHalfCard = occluderMode === 1 && Math.abs(occluderXCm) <= 0.05;
     const occOnLeftOrLens =

@@ -23,8 +23,7 @@ export function ModeAOccluderPill(props: {
     onToggleCollapsed,
   } = props;
   const supportsBlindZone = !collimatedParallel;
-  const supportsUmbraZone =
-    collimatedParallel || sourceKind === 'uniform-disk' || sourceKind === 'point-bulb';
+  const supportsUmbraZone = collimatedParallel || sourceKind === 'uniform-disk';
 
   if (collapsed) {
     return (
@@ -33,14 +32,14 @@ export function ModeAOccluderPill(props: {
         onClick={onToggleCollapsed}
         title="展开挡板显示面板（成像盲区 / 本影区域）"
         style={{
-          minHeight: 38,
-          padding: '0 12px',
+          minHeight: 40,
+          padding: '0 14px',
           borderRadius: 10,
           border: '1px solid rgba(244, 63, 94, 0.55)',
-          background: 'rgba(15, 23, 42, 0.88)',
-          color: '#fda4af',
+          background: 'var(--pvl-pill-bg)',
+          color: 'var(--pvl-pill-text)',
           cursor: 'pointer',
-          fontSize: 15,
+          fontSize: 16,
           fontWeight: 700,
           backdropFilter: 'blur(8px)',
           pointerEvents: 'auto',
@@ -58,25 +57,25 @@ export function ModeAOccluderPill(props: {
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
-        width: 248,
+        width: 260,
         padding: '10px 12px',
         borderRadius: 12,
-        background: 'rgba(15, 23, 42, 0.88)',
+        background: 'var(--pvl-pill-bg)',
         border: '1px solid rgba(244, 63, 94, 0.45)',
         backdropFilter: 'blur(8px)',
         pointerEvents: 'auto',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <strong style={{ fontSize: 17, color: '#fda4af' }}>挡板显示</strong>
+        <strong style={{ fontSize: 18, color: 'var(--pvl-pill-text)' }}>挡板显示</strong>
         <button
           type="button"
           onClick={onToggleCollapsed}
           title="收起此面板（不撤除挡板，可随时重新展开）"
           style={{
             ...ctrlButtonStyle({ minHeight: 38 }),
-            padding: '0 10px',
-            fontSize: 15,
+            padding: '0 12px',
+            fontSize: 15.5,
           }}
         >
           收起
@@ -90,13 +89,14 @@ export function ModeAOccluderPill(props: {
             onClick={onToggleShowBlindZone}
             style={{
               flex: 1,
-              minHeight: 38,
+              minHeight: 40,
               borderRadius: 8,
-              border: showBlindZone ? '1px solid #c084fc' : '1px solid rgba(148,163,184,0.28)',
-              background: showBlindZone ? 'rgba(192,132,252,0.22)' : 'rgba(30,41,59,0.75)',
-              color: '#f3e8ff',
+              border: showBlindZone ? '1px solid #c084fc' : '1px solid var(--pvl-control-border)',
+              background: showBlindZone ? 'rgba(192,132,252,0.22)' : 'var(--pvl-control-bg)',
+              color: 'var(--pvl-control-text)',
               cursor: 'pointer',
-              fontSize: 15,
+              fontSize: 16,
+              fontWeight: showBlindZone ? 700 : 600,
               whiteSpace: 'nowrap',
               touchAction: 'manipulation',
             }}
@@ -111,13 +111,14 @@ export function ModeAOccluderPill(props: {
             onClick={onToggleShowUmbraZone}
             style={{
               flex: 1,
-              minHeight: 38,
+              minHeight: 40,
               borderRadius: 8,
-              border: showUmbraZone ? '1px solid #fb7185' : '1px solid rgba(148,163,184,0.28)',
-              background: showUmbraZone ? 'rgba(251,113,133,0.22)' : 'rgba(30,41,59,0.75)',
-              color: '#ffe4e6',
+              border: showUmbraZone ? '1px solid #fb7185' : '1px solid var(--pvl-control-border)',
+              background: showUmbraZone ? 'rgba(251,113,133,0.22)' : 'var(--pvl-control-bg)',
+              color: 'var(--pvl-control-text)',
               cursor: 'pointer',
-              fontSize: 15,
+              fontSize: 16,
+              fontWeight: showUmbraZone ? 700 : 600,
               whiteSpace: 'nowrap',
               touchAction: 'manipulation',
             }}

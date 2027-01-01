@@ -1,13 +1,9 @@
 import {
   AmbientLight,
-  CanvasTexture,
-  DataTexture,
   DirectionalLight,
-  Object3D,
   PCFShadowMap,
   PerspectiveCamera,
   Scene,
-  type Material,
   type Texture,
   type WebGLRenderer,
 } from 'three';
@@ -31,10 +27,10 @@ import {
   type StudioEnvHandle,
 } from '../studioLookDev';
 import {
-  TEXTURE_SLOTS,
   bindWebGLContextRecovery,
   createStudioOrbitControls,
   createStudioRenderer,
+  refreshProceduralTextures,
 } from '../ThreeSceneHost';
 import { createCameraMotionRig, type CameraMotionRig, type Vec3Tuple } from './opticsMotionController';
 
@@ -87,37 +83,6 @@ export interface OpticsSceneHost {
   isViewDirty(): boolean;
   updateSize(): void;
   dispose(): void;
-}
-
-function refreshProceduralTextures(roots: Scene[]): void {
-  const refreshed = new Set<Texture>();
-  const touchTex = (tex: unknown) => {
-    if ((tex instanceof CanvasTexture || tex instanceof DataTexture) && !refreshed.has(tex)) {
-      tex.needsUpdate = true;
-      refreshed.add(tex);
-    }
-  };
-  const touchMat = (mat: Material | null | undefined) => {
-    if (!mat) return;
-    const rec = mat as unknown as Record<string, unknown>;
-    for (const slot of TEXTURE_SLOTS) {
-      touchTex(rec[slot]);
-    }
-    const uniforms = (mat as { uniforms?: Record<string, { value?: unknown }> }).uniforms;
-    if (uniforms) {
-      for (const u of Object.values(uniforms)) {
-        touchTex(u?.value);
-      }
-    }
-  };
-  for (const root of roots) {
-    touchTex(root.background);
-    root.traverse((obj: Object3D) => {
-      const mat = (obj as { material?: Material | Material[] }).material;
-      if (Array.isArray(mat)) mat.forEach(touchMat);
-      else touchMat(mat);
-    });
-  }
 }
 
 export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSceneHost | null {

@@ -4,6 +4,7 @@ import {
   CANDLE_FLAME_HEIGHT_CM,
   MIN_SCREEN_DISTANCE_CM,
 } from '../../../../domain/optics/presets';
+import { solveThinLensParaxial } from '../../../../domain/optics/thinLens3d';
 import { ConvexLensCanvas, type ConvexLensCameraPreset } from '../../../../render/ConvexLensCanvas';
 import type { BenchRulerMode } from '../../../../render/optics/opticalBenchBuilder';
 import type { QualityMode, QualityTier } from '../../../../render/qualityGovernor';
@@ -53,7 +54,7 @@ export function ModeAStageView({
     if (!modeA.collimatedParallel && warningText === null && v !== null) {
       if (derivedA.paraxial.imageType === 'real') {
         if (derivedA.paraxial.isOutOfBenchRange) {
-          warningText = `实像超出光具座（v = ${v.toFixed(1)} cm）`;
+          warningText = `像在座外（v = ${v.toFixed(1)} cm）`;
         } else if (v > derivedA.maxScreenReachCm + 1e-4) {
           warningText = `实像超出光屏最远行程（v = ${v.toFixed(1)} cm）`;
         } else if (v < MIN_SCREEN_DISTANCE_CM - 1e-4) {
@@ -99,6 +100,18 @@ export function ModeAStageView({
           sourceKind={modeA.sourceKind}
           sourceOffsetYCm={modeA.sourceOffsetYCm}
           lensOffsetYCm={modeA.lensOffsetYCm}
+          silhouetteParaxial={
+            derivedA.contract.canSwitchOneShapeRayTarget &&
+            modeA.oneShapeRayTarget === 'silhouette' &&
+            derivedA.effectiveOccXCm < -0.05
+              ? solveThinLensParaxial(
+                  modeA.focalLengthCm,
+                  Math.abs(derivedA.effectiveOccXCm),
+                  modeA.lensOffsetYCm,
+                  modeA.lensXCm,
+                )
+              : null
+          }
           showConclusion
         />
       </div>
@@ -167,7 +180,7 @@ export function ModeAStageView({
           splitConjugate={
             modeA.reversibilitySplitView
               ? {
-                  lensXCm: modeA.lensXCm,
+                  lensXCm: modeA.splitUpperLensXCm ?? modeA.lensXCm,
                   objectDistanceCm: derivedA.swappedObjectDistCm,
                   screenDistanceCm: derivedA.swappedScreenDistCm,
                   occluderXCm: clampOccluderXCm({
@@ -177,13 +190,18 @@ export function ModeAStageView({
                     screenDistanceCm: derivedA.swappedScreenDistCm,
                     screenRemoved: modeA.screenRemoved,
                     collimatedParallel: modeA.collimatedParallel,
-                    lensXCm: modeA.lensXCm,
+                    lensXCm: modeA.splitUpperLensXCm ?? modeA.lensXCm,
                     mirrorOpticalX: true,
                   }),
                   onDragObjectDistance: (u) =>
                     dispatchModeA({ type: 'SET_OBJECT_DISTANCE', objectDistanceCm: u, fromSplitUpper: true }),
                   onDragLensPosition: (upperX, nextY) =>
-                    dispatchModeA({ type: 'DRAG_LENS_POSITION', nextLensX: upperX, nextLensY: nextY }),
+                    dispatchModeA({
+                      type: 'DRAG_LENS_POSITION',
+                      nextLensX: upperX,
+                      nextLensY: nextY,
+                      fromSplitUpper: true,
+                    }),
                   onDragScreenDistance: (u) =>
                     dispatchModeA({ type: 'SET_OBJECT_DISTANCE', objectDistanceCm: u }),
                 }

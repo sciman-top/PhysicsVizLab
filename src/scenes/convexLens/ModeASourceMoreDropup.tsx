@@ -127,7 +127,7 @@ export function ModeASourceMoreDropup(props: {
               style={{
                 ...ctrlButtonStyle({ active: showAxisAndFocal, minHeight: 38, menuItem: true }),
                 padding: '4px 10px',
-                fontSize: 15,
+                fontSize: 16,
                 textAlign: 'left',
                 whiteSpace: 'nowrap',
               }}
@@ -142,7 +142,7 @@ export function ModeASourceMoreDropup(props: {
                 gap: 6,
                 marginTop: 2,
                 paddingTop: 8,
-                borderTop: '1px solid rgba(148,163,184,0.34)',
+                borderTop: '1px solid var(--pvl-group-border)',
               }}
             >
               <label
@@ -150,8 +150,9 @@ export function ModeASourceMoreDropup(props: {
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 4,
-                  fontSize: 15,
-                  color: '#e2e8f0',
+                  fontSize: 16,
+                  fontWeight: 600,
+                  color: 'var(--pvl-control-text)',
                 }}
               >
                 <span style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -165,10 +166,10 @@ export function ModeASourceMoreDropup(props: {
                   step={BENCH_FOCAL_STEP_CM}
                   value={focalLengthCm}
                   onChange={(e) => onChangeFocalLengthCm(Number(e.target.value))}
-                  style={{ width: '100%', minHeight: 38, height: 38, touchAction: 'pan-x' }}
+                  style={{ width: '100%', minHeight: 40, height: 40, touchAction: 'pan-x' }}
                 />
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 4 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
                 {TYPICAL_FOCAL_LENGTHS_CM.map((fVal) => {
                   const isActive = Math.abs(focalLengthCm - fVal) < 0.08;
                   return (
@@ -178,20 +179,23 @@ export function ModeASourceMoreDropup(props: {
                       aria-pressed={isActive}
                       onClick={() => onChangeFocalLengthCm(fVal)}
                       style={{
-                        minHeight: 38,
-                        padding: '0 4px',
-                        borderRadius: 6,
-                        border: isActive ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.24)',
-                        background: isActive ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.6)',
-                        color: isActive ? '#e0f2fe' : '#e2e8f0',
+                        minHeight: 40,
+                        padding: '0 8px',
+                        borderRadius: 8,
+                        border: isActive
+                          ? '1px solid var(--pvl-control-active-border)'
+                          : '1px solid var(--pvl-control-border)',
+                        background: isActive ? 'var(--pvl-control-active-bg)' : 'var(--pvl-control-bg)',
+                        color: isActive ? 'var(--pvl-control-active-text)' : 'var(--pvl-control-text)',
                         cursor: 'pointer',
-                        fontSize: 15,
+                        fontSize: 16,
+                        fontWeight: isActive ? 700 : 600,
                         fontVariantNumeric: 'tabular-nums',
                         whiteSpace: 'nowrap',
                         touchAction: 'manipulation',
                       }}
                     >
-                      {fVal}
+                      {fVal} cm
                     </button>
                   );
                 })}
@@ -211,13 +215,15 @@ export function ModeASourceMoreDropup(props: {
                 gap: 8,
                 marginTop: 2,
                 paddingTop: 8,
-                borderTop: '1px solid rgba(148,163,184,0.34)',
-                fontSize: 15,
+                borderTop: '1px solid var(--pvl-group-border)',
+                fontSize: 16,
+                fontWeight: 600,
                 whiteSpace: 'nowrap',
-                opacity: isCollimatedInfiniteU ? 0.72 : 1,
               }}
             >
-              <span style={{ color: '#e2e8f0' }}>物距 <Var>u</Var></span>
+              <span style={{ color: isCollimatedInfiniteU ? 'var(--pvl-disabled-text)' : 'var(--pvl-control-text)' }}>
+                物距 <Var>u</Var>
+              </span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                 <input
                   type={isCollimatedInfiniteU ? 'text' : 'number'}
@@ -263,19 +269,22 @@ export function ModeASourceMoreDropup(props: {
                     }
                   }}
                   style={{
-                    width: 72,
+                    width: 82,
                     height: 40,
-                    padding: '0 6px',
-                    borderRadius: 6,
-                    border: '1px solid rgba(56, 189, 248, 0.45)',
-                    background: 'rgba(15, 23, 42, 0.85)',
-                    color: '#f8fafc',
-                    fontSize: 15,
+                    padding: '0 8px',
+                    borderRadius: 8,
+                    border: isCollimatedInfiniteU
+                      ? '1px dashed var(--pvl-disabled-border)'
+                      : '1px solid var(--pvl-control-active-border)',
+                    background: isCollimatedInfiniteU ? 'var(--pvl-disabled-bg)' : 'var(--pvl-control-bg)',
+                    color: isCollimatedInfiniteU ? 'var(--pvl-disabled-text)' : 'var(--pvl-control-text)',
+                    fontSize: 16,
+                    fontWeight: 600,
                     fontVariantNumeric: 'tabular-nums',
                     textAlign: 'right',
                   }}
                 />
-                <span style={{ color: '#cbd5e1', fontSize: 15 }}>cm</span>
+                <span style={{ color: 'var(--pvl-control-muted)', fontSize: 15.5 }}>cm</span>
               </span>
             </label>
 
@@ -286,7 +295,7 @@ export function ModeASourceMoreDropup(props: {
                 gap: 6,
                 marginTop: 2,
                 paddingTop: 8,
-                borderTop: '1px solid rgba(148,163,184,0.34)',
+                borderTop: '1px solid var(--pvl-group-border)',
               }}
             >
               {hasSourceExtras && sourceKind === 'candle' && (
@@ -295,10 +304,11 @@ export function ModeASourceMoreDropup(props: {
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 4,
-                    fontSize: 15,
-                    color: '#e2e8f0',
+                    fontSize: 16,
+                    fontWeight: 600,
+                    color: 'var(--pvl-control-text)',
                     paddingBottom: 6,
-                    borderBottom: '1px solid rgba(148,163,184,0.34)',
+                    borderBottom: '1px solid var(--pvl-group-border)',
                   }}
                 >
                   <span style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -312,7 +322,7 @@ export function ModeASourceMoreDropup(props: {
                     step={0.2}
                     value={waxHeightCm}
                     onChange={(e) => onChangeWaxHeightCm(Number(e.target.value))}
-                    style={{ width: '100%', minHeight: 38, height: 38, touchAction: 'pan-x' }}
+                    style={{ width: '100%', minHeight: 40, height: 40, touchAction: 'pan-x' }}
                   />
                 </label>
               )}

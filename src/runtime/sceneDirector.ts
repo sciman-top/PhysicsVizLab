@@ -31,6 +31,7 @@ export type SceneDirectorController = {
   reset: () => void;
   setNormalizedProgress: (progress: number) => void;
   getReadyStatus: () => SceneReadyStatus;
+  getUrlQuery?: () => string;
   togglePlay?: () => void;
   stepClock?: (deltaSeconds: number) => void;
   setCameraPose?: (
@@ -57,6 +58,7 @@ export type SceneDirectorHost = {
   reset: (sceneId: string) => void;
   setNormalizedProgress: (sceneId: string, progress: number) => void;
   getReadyStatus: (sceneId: string) => SceneReadyStatus;
+  getUrlQuery: (sceneId: string) => string | null;
   togglePlay: (sceneId: string) => boolean;
   stepClock: (sceneId: string, deltaSeconds: number) => boolean;
   setCameraPose: (
@@ -126,6 +128,10 @@ export function createSceneDirectorHost(): SceneDirectorHost {
       const controller = controllers.get(sceneId);
       if (!controller) return { ready: false, detail: 'unregistered' };
       return controller.getReadyStatus();
+    },
+    getUrlQuery(sceneId) {
+      const controller = controllers.get(sceneId);
+      return controller?.getUrlQuery ? controller.getUrlQuery() : null;
     },
     togglePlay(sceneId) {
       const controller = controllers.get(sceneId);

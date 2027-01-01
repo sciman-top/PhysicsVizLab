@@ -16,7 +16,7 @@ import { prefersReducedMotion } from '../../runtime/reducedMotion';
 import { clientToLogicalPoint, getEffectiveCanvasScale } from '../../runtime/viewportScale';
 import { createSafeFrameLoop } from '../frameScheduler';
 import { drawArrowHeadOnSegment, drawCornerAttributionImprint } from '../primitives2d';
-import { bindPageVisibilityPause } from '../qualityGovernor';
+import { bindPageVisibilityPause, computeCappedPixelRatio } from '../qualityGovernor';
 import { getConvexBenchPlaqueImage } from './sharedOpticsPrimitives';
 
 export interface ModeB2DRayLocusCanvasProps {
@@ -318,10 +318,8 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       if (w <= 0 || h <= 0) return;
 
       const cssScale = getEffectiveCanvasScale(canvas);
-      const rawDpr = Math.min(2.5, (window.devicePixelRatio || 1) * cssScale);
-      // Cap backing-store vertical height to 1440px (matching 3D high tier) so 4K classroom displays
-      // do not allocate 4800×2400 2D buffers during 60fps locus animation.
-      const dpr = h * rawDpr > 1440 ? Math.max(1, 1440 / h) : rawDpr;
+      // Cap backing-store vertical height to 1440px (matching 3D high tier) via shared helper.
+      const dpr = computeCappedPixelRatio(h, (window.devicePixelRatio || 1) * cssScale, 'high');
       const targetW = Math.max(1, Math.round(w * dpr));
       const targetH = Math.max(1, Math.round(h * dpr));
       if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -647,7 +645,7 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
         if (withArrow && Math.hypot(p1.x - p0.x, p1.y - p0.y) > 28) {
           drawArrowHeadOnSegment(ctx, p0.x, p0.y, p1.x, p1.y, {
             color,
-            size: 10,
+            size: 12,
             fraction: 0.56,
           });
         }
@@ -655,17 +653,17 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       };
 
       // Parallel ray (sky blue)
-      drawSeg(rays.parallelIncident, '#38bdf8', false, true, 2.3);
-      drawSeg(rays.parallelRefracted, '#38bdf8', false, true, 2.3);
+      drawSeg(rays.parallelIncident, '#38bdf8', false, true, 2.8);
+      drawSeg(rays.parallelRefracted, '#38bdf8', false, true, 2.8);
       if (rays.parallelExtension) {
-        drawSeg(rays.parallelExtension, 'rgba(56, 189, 248, 0.72)', true, false, 1.8);
+        drawSeg(rays.parallelExtension, 'rgba(56, 189, 248, 0.88)', true, false, 2.4);
       }
 
       // Optical center ray (amber)
-      drawSeg(rays.centerIncident, '#facc15', false, true, 2.3);
-      drawSeg(rays.centerRefracted, '#facc15', false, true, 2.3);
+      drawSeg(rays.centerIncident, '#facc15', false, true, 2.8);
+      drawSeg(rays.centerRefracted, '#facc15', false, true, 2.8);
       if (rays.centerExtension) {
-        drawSeg(rays.centerExtension, 'rgba(250, 204, 21, 0.72)', true, false, 1.8);
+        drawSeg(rays.centerExtension, 'rgba(250, 204, 21, 0.88)', true, false, 2.4);
       }
 
       // Luminous point P

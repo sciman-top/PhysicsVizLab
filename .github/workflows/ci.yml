@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -72,7 +75,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Verify Python tooling syntax (py_compile)
-        run: python -c "import glob, py_compile; files = sorted(glob.glob('tools/**/*.py', recursive=True)); [py_compile.compile(f, doraise=True) for f in files]; print(f'py_compile PASS ({len(files)} files)')"
+        run: python -c "import glob, os, py_compile; files = sorted(f for f in glob.glob('tools/**/*.py', recursive=True) if '.venv' not in f.replace(os.sep, '/').split('/')); [py_compile.compile(f, doraise=True) for f in files]; print(f'py_compile PASS ({len(files)} files)')"
 
       - name: Check self-hosted Canvas font subset coverage
         run: pnpm fonts:check
@@ -86,8 +89,8 @@ jobs:
       - name: Validate Blender laboratory asset library & PBR materials
         run: pnpm validate:lab-library
 
-  offline-attribution:
-    name: Offline Collection & 1080p Attribution Verification
+  build-artifacts:
+    name: Build Web & Unified Offline Collection (Shared Artifact)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -103,8 +106,43 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build multi-file web & PWA bundle
+        run: pnpm build
+
       - name: Build unified offline collection & catalog pack
         run: pnpm build:deliverables
+
+      - name: Upload dist & offline collection for downstream verification jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvl-build-outputs
+          path: |
+            dist/
+            deliverables/PhysicsVizLab合集/
+          retention-days: 1
+
+  offline-attribution:
+    name: Offline Collection & 1080p Attribution Verification
+    needs: build-artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download shared build & offline collection artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: pvl-build-outputs
 
       - name: Cache Playwright Chromium browser
         id: playwright-cache
@@ -126,6 +164,7 @@ jobs:
 
   build-offline-e2e:
     name: Browser & file:// E2E (${{ matrix.shard }})
+    needs: build-artifacts
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -145,11 +184,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build multi-file web & PWA bundle
-        run: pnpm build
-
-      - name: Build unified offline collection & catalog pack
-        run: pnpm build:deliverables
+      - name: Download shared build & offline collection artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: pvl-build-outputs
 
       - name: Cache Playwright Chromium browser
         id: playwright-cache

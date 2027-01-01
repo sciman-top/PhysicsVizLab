@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { COLLECTION_DIR as PACK_DIR, discoverScenes } from './discover-scenes.mjs';
 
 const ATTRIBUTION = JSON.parse(readFileSync('src/design/attribution.json', 'utf-8'));
@@ -33,6 +34,7 @@ function computeSourceInputsDigest() {
     'vite.config.ts',
     'vite.offline.config.ts',
     'index.html',
+    'public/icon.svg',
     'package.json',
     'pnpm-lock.yaml',
     'REUSE.toml',
@@ -68,10 +70,12 @@ function computeSourceInputsDigest() {
 
 function renderCatalogHtml(items) {
   const safeJson = JSON.stringify(items).replace(/<\/script/gi, '<\\/script');
+  const catalogDescription = `PhysicsVizLab 初中物理交互可视化离线动画合集（共 ${items.length} 课），零外网依赖、16:9 极简教室舞台，双击即开。`;
   const catalogJsonLd = JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'Collection',
     name: `${ATTRIBUTION.projectName} 初中物理动画合集`,
+    description: catalogDescription,
     inLanguage: 'zh-CN',
     author: {
       '@type': 'Person',
@@ -85,6 +89,13 @@ function renderCatalogHtml(items) {
     },
     license: ATTRIBUTION.licenses.content.url,
     url: ATTRIBUTION.repositoryUrl,
+    hasPart: items.map((item) => ({
+      '@type': 'LearningResource',
+      name: item.label,
+      educationalLevel: item.grade,
+      about: item.chapter,
+      description: item.summary,
+    })),
   }, null, 2).replace(/<\/script/gi, '<\\/script');
   return `<!doctype html>
 <html lang="zh-CN">
@@ -94,6 +105,7 @@ function renderCatalogHtml(items) {
   <meta name="force-rendering" content="webkit" />
   <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="${escapeHtmlAttr(catalogDescription)}" />
   <meta name="author" content="${escapeHtmlAttr(ATTRIBUTION.author.metaAuthor)}" />
   <meta name="copyright" content="${escapeHtmlAttr(ATTRIBUTION.licenses.metaCopyright)}" />
   <meta name="license" content="${escapeHtmlAttr(ATTRIBUTION.licenses.dualSummary)}" />
@@ -106,57 +118,101 @@ ${catalogJsonLd}
       color-scheme: dark;
       --bg: #07111f;
       --surface: rgba(11, 21, 36, 0.94);
-      --card: rgba(16, 33, 55, 0.9);
+      --card: rgba(16, 33, 55, 0.92);
+      --card-hover: rgba(22, 46, 76, 0.96);
       --line: #29425e;
       --text: #eef4fb;
-      --muted: #adc0d5;
+      --muted: #cbd5e1;
       --accent: #5ce0b2;
-      --topbar-height: 56px;
+      --focus: #ffd36b;
+      --btn-bg: #13243a;
+      --btn-hover: #1a3552;
+      --btn-border: #3c5874;
+      --input-bg: #0b192c;
+      --topbar-height: 58px;
+      --stage-topbar-height: 44px;
+    }
+    :root[data-theme="classroom-light"] {
+      color-scheme: light;
+      --bg: #edf2f7;
+      --surface: rgba(255, 255, 255, 0.96);
+      --card: #ffffff;
+      --card-hover: #f8fafc;
+      --line: #cbd5e1;
+      --text: #0f172a;
+      --muted: #334155;
+      --accent: #0f766e;
+      --focus: #2563eb;
+      --btn-bg: #ffffff;
+      --btn-hover: #f1f5f9;
+      --btn-border: #cbd5e1;
+      --input-bg: #ffffff;
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
     input[type="search"] { user-select: text; -webkit-user-select: text; }
     button, input { font: inherit; color: inherit; }
-    button { cursor: pointer; border: 1px solid #3c5874; border-radius: 10px; background: #13243a; touch-action: manipulation; }
-    button:hover { border-color: #74ba9e; background: #18324a; }
+    button { cursor: pointer; border: 1px solid var(--btn-border); border-radius: 10px; background: var(--btn-bg); touch-action: manipulation; transition: border-color 120ms ease, background 120ms ease, transform 100ms ease; }
+    button:hover { border-color: var(--accent); background: var(--btn-hover); }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
     .app { min-height: 100vh; display: flex; flex-direction: column; }
     .topbar {
       position: sticky; top: 0; z-index: 40; width: 100%; min-height: var(--topbar-height);
       padding: 8px 20px; display: flex; align-items: center; gap: 16px;
-      background: var(--surface); border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      background: var(--surface); border-bottom: 1px solid var(--line);
     }
-    .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 0.96rem; font-weight: 800; flex-shrink: 0; }
-    .brand-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: var(--accent); color: #08201a; font-size: 1.6rem; line-height: 1; }
-    .crumb { display: inline-flex; align-items: center; gap: 10px; min-width: 0; color: var(--muted); font-size: 0.9rem; }
+    body.stage-active .topbar { min-height: var(--stage-topbar-height); padding: 4px 16px; }
+    body.stage-active.immersive-stage .topbar { display: none; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 1.12rem; font-weight: 800; flex-shrink: 0; }
+    .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--accent); color: #06231b; font-size: 1.7rem; line-height: 1; }
+    :root[data-theme="classroom-light"] .brand-mark { color: #ffffff; }
+    .crumb { display: inline-flex; align-items: center; gap: 12px; min-width: 0; color: var(--muted); font-size: 1rem; }
     .crumb strong { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .btn { min-height: 40px; padding: 0 15px; font-size: 0.92rem; font-weight: 600; white-space: nowrap; }
-    .btn.primary { border-color: var(--accent); background: var(--accent); color: #06231b; }
-    .catalog-view { width: min(1320px, 100%); margin: 0 auto; padding: 28px clamp(16px, 4vw, 48px) 48px; display: grid; gap: 20px; }
-    .hero h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.2rem); letter-spacing: -0.02em; }
-    .hero p { margin: 8px 0 0; color: var(--muted); font-size: 0.94rem; }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .search { flex: 1 1 260px; min-height: 40px; padding: 0 14px; border: 1px solid #35506d; border-radius: 10px; background: #0b192c; font-size: 0.9rem; }
-    .pills { display: flex; flex-wrap: wrap; gap: 6px; }
-    .pill { min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 0.84rem; }
+    .actions { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .btn { min-height: 42px; padding: 0 16px; font-size: 1rem; font-weight: 600; white-space: nowrap; }
+    body.stage-active .btn { min-height: 36px; padding: 0 14px; font-size: 0.94rem; }
+    .btn.primary { border-color: var(--accent); background: var(--accent); color: #06231b; font-weight: 700; }
+    :root[data-theme="classroom-light"] .btn.primary { color: #ffffff; }
+    .btn.active { border-color: var(--accent); background: var(--accent); color: #06231b; font-weight: 700; }
+    :root[data-theme="classroom-light"] .btn.active { color: #ffffff; }
+    .catalog-view { width: min(1400px, 100%); margin: 0 auto; padding: 28px clamp(16px, 4vw, 48px) 48px; display: grid; gap: 22px; }
+    .hero h1 { margin: 0; font-size: clamp(1.75rem, 3.2vw, 2.45rem); letter-spacing: -0.02em; }
+    .hero p { margin: 10px 0 0; color: var(--muted); font-size: 1.04rem; line-height: 1.55; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .search { flex: 1 1 280px; min-height: 46px; padding: 0 16px; border: 1px solid var(--btn-border); border-radius: 10px; background: var(--input-bg); font-size: 1rem; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill { min-height: 42px; padding: 0 16px; border-radius: 999px; font-size: 0.96rem; font-weight: 600; }
     .pill.active { border-color: var(--accent); background: var(--accent); color: #06231b; font-weight: 700; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+    :root[data-theme="classroom-light"] .pill.active { color: #ffffff; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
     .card {
-      display: grid; gap: 10px; text-align: left; padding: 16px 18px; border-radius: 16px;
-      background: var(--card); border: 1px solid var(--line); align-content: start;
+      display: grid; gap: 12px; text-align: left; padding: 20px 22px; border-radius: 16px;
+      background: var(--card); border: 1.5px solid var(--line); align-content: start;
+      cursor: pointer; transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
     }
-    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: var(--muted); }
-    .badge { padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; color: var(--accent); background: rgba(92, 224, 178, 0.14); }
-    .card h2 { margin: 0; font-size: 1.08rem; }
-    .card p { margin: 0; font-size: 0.84rem; line-height: 1.5; color: var(--muted); }
-    .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 0.78rem; color: var(--muted); }
-    .fav-btn { min-height: 28px; padding: 0 9px; border-radius: 8px; font-size: 0.76rem; }
-    .fav-btn.starred { border-color: #ffd36b; color: #ffd36b; }
-    .stage-host { width: 100%; height: calc(100vh - var(--topbar-height)); background: #0e1726; overflow: hidden; }
+    .card:hover { border-color: var(--accent); background: var(--card-hover); transform: translateY(-1px); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.9rem; color: var(--muted); }
+    .badge { padding: 3px 9px; border-radius: 6px; font-size: 0.84rem; font-weight: 700; color: var(--accent); background: rgba(92, 224, 178, 0.16); }
+    :root[data-theme="classroom-light"] .badge { background: rgba(15, 118, 110, 0.12); }
+    .card h2 { margin: 0; font-size: 1.3rem; line-height: 1.3; }
+    .card p { margin: 0; font-size: 0.98rem; line-height: 1.55; color: var(--muted); }
+    .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: 0.9rem; color: var(--muted); flex-wrap: wrap; }
+    .fav-btn { min-height: 40px; padding: 0 14px; border-radius: 9px; font-size: 0.94rem; font-weight: 600; }
+    .fav-btn.starred { border-color: #f59e0b; color: #fbbf24; }
+    :root[data-theme="classroom-light"] .fav-btn.starred { color: #b45309; }
+    .stage-host { position: relative; width: 100%; height: calc(100vh - var(--stage-topbar-height)); background: #040a14; overflow: hidden; }
+    body.stage-active.immersive-stage .stage-host { height: 100vh; }
     .stage-frame { display: block; width: 100%; height: 100%; border: 0; }
+    .immersive-exit-pill {
+      position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 60;
+      min-height: 36px; padding: 0 16px; border-radius: 999px; font-size: 0.92rem; font-weight: 700;
+      background: rgba(11, 21, 36, 0.88); color: #f8fafc; border: 1px solid rgba(92, 224, 178, 0.55);
+      backdrop-filter: blur(8px); opacity: 0.45; transition: opacity 150ms ease;
+    }
+    .immersive-exit-pill:hover, .immersive-exit-pill:focus-visible { opacity: 1; }
     .hidden { display: none !important; }
-    .empty { grid-column: 1 / -1; text-align: center; padding: 36px 0; color: var(--muted); }
-    .catalog-footer { margin-top: 12px; padding-top: 14px; border-top: 1px solid rgba(148, 163, 184, 0.16); color: var(--muted); font-size: 0.8rem; line-height: 1.6; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; }
+    .empty { grid-column: 1 / -1; text-align: center; padding: 36px 0; font-size: 1.05rem; color: var(--muted); }
+    .catalog-footer { margin-top: 12px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; line-height: 1.65; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; }
   </style>
 </head>
 <body>
@@ -171,14 +227,18 @@ ${catalogJsonLd}
         <strong id="active-title"></strong>
       </div>
       <div class="actions">
+        <button id="immersive-btn" type="button" class="btn hidden" aria-pressed="false" title="隐藏合集顶栏，获得完整 100vh 无黑边舞台">满屏舞台</button>
+        <button id="theme-btn" type="button" class="btn" aria-pressed="false" title="切换暗色实验棚 / 明亮教室高对比外观">明亮教室</button>
         <button id="fullscreen-btn" type="button" class="btn">全屏</button>
       </div>
     </header>
 
+    <button id="exit-immersive-btn" type="button" class="immersive-exit-pill hidden" title="恢复合集顶栏并返回目录">显示目录栏</button>
+
     <main id="catalog-view" class="catalog-view">
       <section class="hero">
         <h1>PhysicsVizLab 初中物理动画合集</h1>
-        <p>按需从本地磁盘加载单个动画，返回目录或切换动画时自动卸载并释放内存与显存；子目录内各 HTML 亦可单独拷贝分享。</p>
+        <p>按需从本地磁盘加载单个动画，返回目录或切换动画时自动卸载并释放内存与显存；点击任意课程卡片即可打开，子目录内各 HTML 亦可单独拷贝分享。</p>
       </section>
       <div class="toolbar">
         <input id="search" class="search" type="search" placeholder="搜索动画名称、专题、章节或关键词…" aria-label="搜索动画" />
@@ -186,8 +246,8 @@ ${catalogJsonLd}
       </div>
       <div id="grid" class="grid" aria-live="polite"></div>
       <footer class="catalog-footer" aria-label="作者与许可信息">
-        <span>作者：${ATTRIBUTION.author.displayName} · 公众号：${ATTRIBUTION.author.wechatOfficialAccount} · ${ATTRIBUTION.author.qqGroup}</span>
-        <span>许可：代码 ${ATTRIBUTION.licenses.code.spdx} / 原创 3D 资产与教学动画内容 ${ATTRIBUTION.licenses.content.name}（非商业教学免费使用，推荐保留画面署名）</span>
+        <span>作者：${escapeHtmlAttr(ATTRIBUTION.author.displayName)} · 公众号：${escapeHtmlAttr(ATTRIBUTION.author.wechatOfficialAccount)} · ${escapeHtmlAttr(ATTRIBUTION.author.qqGroup)}</span>
+        <span>许可：代码 ${escapeHtmlAttr(ATTRIBUTION.licenses.code.spdx)} / 原创 3D 资产与教学动画内容 ${escapeHtmlAttr(ATTRIBUTION.licenses.content.name)}（非商业教学免费使用，推荐保留画面署名）</span>
       </footer>
     </main>
 
@@ -198,6 +258,7 @@ ${catalogJsonLd}
     (function () {
       const ITEMS = ${safeJson};
       const FAV_KEY = 'pvl_catalog_favs_v1';
+      const THEME_KEY = 'pvl_catalog_theme_v1';
       const catalogView = document.getElementById('catalog-view');
       const stageHost = document.getElementById('stage-host');
       const crumb = document.getElementById('crumb');
@@ -207,28 +268,75 @@ ${catalogJsonLd}
       const topicPills = document.getElementById('topic-pills');
       const grid = document.getElementById('grid');
       const fullscreenBtn = document.getElementById('fullscreen-btn');
+      const themeBtn = document.getElementById('theme-btn');
+      const immersiveBtn = document.getElementById('immersive-btn');
+      const exitImmersiveBtn = document.getElementById('exit-immersive-btn');
+
+      document.addEventListener('dragstart', (e) => {
+        if (!e.target || e.target.tagName !== 'INPUT') e.preventDefault();
+      });
 
       let activeTopic = 'all';
       let activeFrame = null;
+      let activeFrameLoaded = false;
+      let activeItem = null;
+      let currentTheme = 'dark';
       let favs = new Set();
       try {
         const saved = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
         if (Array.isArray(saved)) favs = new Set(saved);
+        const savedTheme = localStorage.getItem(THEME_KEY);
+        if (savedTheme === 'classroom-light') currentTheme = 'classroom-light';
       } catch {}
+
+      function applyTheme(nextTheme) {
+        currentTheme = nextTheme;
+        if (nextTheme === 'classroom-light') {
+          document.documentElement.dataset.theme = 'classroom-light';
+        } else {
+          delete document.documentElement.dataset.theme;
+        }
+        themeBtn.textContent = nextTheme === 'classroom-light' ? '暗色主题' : '明亮教室';
+        themeBtn.setAttribute('aria-pressed', nextTheme === 'classroom-light' ? 'true' : 'false');
+        themeBtn.classList.toggle('active', nextTheme === 'classroom-light');
+        try { localStorage.setItem(THEME_KEY, nextTheme); } catch {}
+        if (activeFrame && activeItem) {
+          if (activeFrameLoaded && activeFrame.contentWindow) {
+            try {
+              activeFrame.contentWindow.postMessage({ type: 'pvl-theme', theme: nextTheme }, '*');
+            } catch {}
+          } else {
+            const themeQuery = nextTheme === 'classroom-light' ? '&theme=classroom-light' : '';
+            activeFrame.src = activeItem.href + '#embed=1' + themeQuery;
+          }
+        }
+      }
+      applyTheme(currentTheme);
 
       function saveFavs() {
         try { localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); } catch {}
       }
 
+      function setImmersiveStage(enabled) {
+        document.body.classList.toggle('immersive-stage', enabled);
+        immersiveBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+        exitImmersiveBtn.classList.toggle('hidden', !enabled);
+      }
+
       function unmountStage() {
+        activeFrameLoaded = false;
         if (activeFrame) {
           try { activeFrame.src = 'about:blank'; } catch {}
           activeFrame.remove();
           activeFrame = null;
         }
+        activeItem = null;
         stageHost.innerHTML = '';
         stageHost.classList.add('hidden');
         crumb.classList.add('hidden');
+        immersiveBtn.classList.add('hidden');
+        setImmersiveStage(false);
+        document.body.classList.remove('stage-active');
         catalogView.classList.remove('hidden');
         if (window.location.hash) {
           try { history.replaceState(null, '', '#'); } catch {}
@@ -241,13 +349,25 @@ ${catalogJsonLd}
         iframe.className = 'stage-frame';
         iframe.title = item.label;
         iframe.dataset.sceneId = item.id;
-        iframe.src = item.href + '#embed=1';
+        const themeQuery = currentTheme === 'classroom-light' ? '&theme=classroom-light' : '';
+        activeFrameLoaded = false;
+        iframe.src = item.href + '#embed=1' + themeQuery;
+        iframe.addEventListener('load', () => {
+          if (activeFrame !== iframe) return;
+          activeFrameLoaded = true;
+          try {
+            iframe.contentWindow?.postMessage({ type: 'pvl-theme', theme: currentTheme }, '*');
+          } catch {}
+        });
         stageHost.appendChild(iframe);
         activeFrame = iframe;
+        activeItem = item;
         activeTitle.textContent = item.topicLabel + ' / ' + item.label;
         catalogView.classList.add('hidden');
         stageHost.classList.remove('hidden');
         crumb.classList.remove('hidden');
+        immersiveBtn.classList.remove('hidden');
+        document.body.classList.add('stage-active');
         try { history.replaceState(null, '', '#scene=' + encodeURIComponent(item.id)); } catch {}
       }
 
@@ -294,6 +414,14 @@ ${catalogJsonLd}
         for (const item of list) {
           const card = document.createElement('article');
           card.className = 'card';
+          card.tabIndex = 0;
+          card.addEventListener('click', () => openScene(item));
+          card.addEventListener('keydown', (e) => {
+            if (e.target === card && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+              openScene(item);
+            }
+          });
 
           const cardTop = document.createElement('div');
           cardTop.className = 'card-top';
@@ -324,7 +452,7 @@ ${catalogJsonLd}
 
           const btnRow = document.createElement('div');
           btnRow.style.display = 'flex';
-          btnRow.style.gap = '6px';
+          btnRow.style.gap = '8px';
 
           const favBtn = document.createElement('button');
           favBtn.type = 'button';
@@ -342,9 +470,11 @@ ${catalogJsonLd}
           const openBtn = document.createElement('button');
           openBtn.type = 'button';
           openBtn.className = 'fav-btn btn primary';
-          openBtn.style.minHeight = '28px';
           openBtn.textContent = '打开动画';
-          openBtn.addEventListener('click', () => openScene(item));
+          openBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openScene(item);
+          });
 
           btnRow.appendChild(favBtn);
           btnRow.appendChild(openBtn);
@@ -355,6 +485,11 @@ ${catalogJsonLd}
 
       backBtn.addEventListener('click', unmountStage);
       searchInput.addEventListener('input', renderGrid);
+      themeBtn.addEventListener('click', () => {
+        applyTheme(currentTheme === 'classroom-light' ? 'dark' : 'classroom-light');
+      });
+      immersiveBtn.addEventListener('click', () => setImmersiveStage(true));
+      exitImmersiveBtn.addEventListener('click', () => setImmersiveStage(false));
       const syncFullscreenBtn = () => {
         const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
         fullscreenBtn.textContent = active ? '退出全屏' : '全屏';
@@ -399,7 +534,8 @@ function main() {
     const lessonPath = join(PACK_DIR, entry.topicLabel, entry.fileName);
     if (!existsSync(lessonPath)) {
       console.log(`[CATALOG] Building missing standalone scene "${entry.id}"…`);
-      execFileSync('node', ['tools/media/build-offline-html.mjs', '--scene', entry.id], { stdio: 'inherit' });
+      const offlineBuilderScript = fileURLToPath(new URL('./build-offline-html.mjs', import.meta.url));
+      execFileSync(process.execPath, [offlineBuilderScript, '--scene', entry.id], { stdio: 'inherit' });
     }
     const bytes = statSync(lessonPath).size;
     catalogItems.push({
@@ -413,9 +549,17 @@ function main() {
   }
 
   const indexHtml = renderCatalogHtml(catalogItems);
-  if (/=\s*["']https?:\/\//i.test(indexHtml)) {
-    console.error('[CATALOG] self-check failed: catalog index.html contains external http(s) URL.');
-    process.exit(1);
+  const catalogExecutableHtml = indexHtml.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi, '');
+  const catalogExternalPatterns = [
+    [/\b(?:src|href|action|poster)\s*=\s*["'](?:https?:)?\/\//i, 'external http(s) or protocol-relative attribute'],
+    [/url\(\s*["']?(?:https?:)?\/\//i, 'external CSS url(...)'],
+    [/\bfetch\(\s*["'`](?:https?:)?\/\//i, 'external fetch(...) call'],
+  ];
+  for (const [pattern, label] of catalogExternalPatterns) {
+    if (pattern.test(catalogExecutableHtml)) {
+      console.error(`[CATALOG] self-check failed: catalog index.html contains ${label}.`);
+      process.exit(1);
+    }
   }
   for (const snippet of ['<meta name="author"', 'type="application/ld+json"', ATTRIBUTION.author.displayName, ATTRIBUTION.author.brandName, ATTRIBUTION.licenses.content.name]) {
     if (!indexHtml.includes(snippet)) {
@@ -450,23 +594,43 @@ function main() {
   const pptDir = join(PACK_DIR, PPT_SUBDIR);
   mkdirSync(pptDir, { recursive: true });
 
+  const fileBySlug = new Map(entries.map((e) => [e.slug, e.fileName]));
+  const sampleRheostat = fileBySlug.get('rheostat') ?? '滑动变阻器.html';
+  const sampleJoule = fileBySlug.get('joule') ?? '焦耳定律.html';
+  const sampleMotor = fileBySlug.get('dc-motor') ?? '直流电动机.html';
+  const sampleMag = fileBySlug.get('magnetic-field') ?? '磁场与磁感线.html';
+  const sampleSolenoid = fileBySlug.get('solenoid-ampere') ?? '通电螺线管与安培定则.html';
+  const sampleLens = fileBySlug.get('convex-lens') ?? '凸透镜成像.html';
+  const sampleThick = fileBySlug.get('thick-lens-aberrations') ?? '厚透镜像差.html';
+
   const launcherCmd = [
     '@echo off',
     'setlocal EnableExtensions',
     'chcp 65001 >nul',
     'REM PhysicsVizLab PPT/WPS zero-plugin fullscreen HTML launcher (ADR-058)',
     'REM Usage: drag any lesson .html onto this script, or invoke from PPT action button:',
-    'REM   PPT无边框全屏启动器.cmd "..\\电学\\滑动变阻器.html" "mode=path&conn=AD&p=0.7"',
+    `REM   PPT无边框全屏启动器.cmd "..\\电学\\${sampleRheostat}" "mode=path&conn=AD&p=0.7"`,
     'set "TARGET=%~1"',
     'set "QUERY=%~2"',
     'if "%TARGET%"=="" set "TARGET=%~dp0..\\index.html"',
     'for %%I in ("%TARGET%") do set "ABS_TARGET=%%~fI"',
-    'set "URL_PATH=%ABS_TARGET:\\=/%"',
-    'set "TARGET_URL=file:///%URL_PATH%"',
+    'set "TARGET_URL="',
+    'for /f "usebackq delims=" %%U in (`powershell -NoProfile -Command "[System.Uri]::new($env:ABS_TARGET).AbsoluteUri" 2^>nul`) do set "TARGET_URL=%%U"',
+    'if not defined TARGET_URL for /f "usebackq delims=" %%U in (`pwsh -NoProfile -Command "[System.Uri]::new($env:ABS_TARGET).AbsoluteUri" 2^>nul`) do set "TARGET_URL=%%U"',
+    'if defined TARGET_URL goto :url_ready',
+    'setlocal EnableDelayedExpansion',
+    'set "URL_PATH=!ABS_TARGET:\\=/!"',
+    'set "URL_PATH=!URL_PATH:#=%%23!"',
+    'set "URL_PATH=!URL_PATH: =%%20!"',
+    'for /f "delims=" %%U in ("file:///!URL_PATH!") do (',
+    '  endlocal',
+    '  set "TARGET_URL=%%U"',
+    ')',
+    ':url_ready',
     'if not "%QUERY%"=="" set "TARGET_URL=%TARGET_URL%?%QUERY%"',
     'set "BROWSER="',
     'for %%B in ("%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe" "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe" "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe") do (',
-    '  if not defined BROWSER if exist %%~B set "BROWSER=%%~B"',
+    '  if not defined BROWSER if exist "%%~B" set "BROWSER=%%~B"',
     ')',
     'if defined BROWSER (',
     '  start "" "%BROWSER%" --app="%TARGET_URL%" --start-fullscreen',
@@ -486,12 +650,17 @@ function main() {
     '## 方式一：零插件无边框全屏联动（跨教室 / 公开课最稳，强烈推荐）',
     '',
     '1. 将你的 `.pptx` 与整个 `PhysicsVizLab合集` 文件夹（或单课 `.html`）放在同一个父目录下。',
-    '2. 在 PowerPoint / WPS 幻灯片中放一张实验截图或按钮，选中后点击 **【插入 → 超链接】**，指向同目录的单课 `.html`（如 `PhysicsVizLab合集/电学/滑动变阻器.html`）。',
+    '2. 在 PowerPoint / WPS 幻灯片中放一张实验截图或按钮，选中后点击 **【插入 → 超链接】**，指向同目录的单课 `.html`（如 `PhysicsVizLab合集/电学/' + sampleRheostat + '`）。',
     '   - 若希望隐藏浏览器地址栏、像全屏 PPT 页一样弹出，可将本目录的 `PPT无边框全屏启动器.cmd` 设为动作程序，或直接把任意单课 `.html` 拖到该 `.cmd` 图标上即可无边框全屏打开；讲完按 `Alt+F4` 瞬间回到当前 PPT 页。',
     '3. **分页直达指定实验状态（URL 参数预设）**：',
-    '   - 滑动变阻器：`滑动变阻器.html?mode=path&conn=BC&p=0.25`（支持 `mode=structure|assembly|path|analysis|equiv|quad`、`conn`、`p`、`xray=1`）',
-    '   - 焦耳定律：`焦耳定律.html?I=3&R=4&speed=1&tracer=1`',
-    '   - 直流电动机：`直流电动机.html?mode=manual_swap&revB=1&B=1&I=1&F=1`',
+    '   - **推荐零手写方式**：在任意课件中调好目标状态后，点击【原理/说明】弹窗中的 **「复制当前状态链接」** 或 **「仅复制参数串」**，直接粘贴到 PPT 超链接或启动器第 2 参数即可。',
+    `   - 滑动变阻器：\`${sampleRheostat}?mode=path&conn=BC&p=0.25\`（支持 \`mode=structure|assembly|path|analysis|equiv|quad\`、\`conn\`、\`p\`、\`xray=1\`）`,
+    `   - 焦耳定律：\`${sampleJoule}?I=3&R=4&speed=1&tracer=1\``,
+    `   - 直流电动机：\`${sampleMotor}?mode=manual_swap&revB=1&B=1&I=1&F=1\``,
+    `   - 磁场与磁感线：\`${sampleMag}?magnet=earth&lines=1&labels=1&compass=1\`（支持 \`magnet=bar|horseshoe|earth\`、\`xray\`、\`section2d\`）`,
+    `   - 通电螺线管与安培定则：\`${sampleSolenoid}?stage=single&case=1&hand=1&lines=1&poles=1\`（支持 \`stage=winding|single|compare-winding|compare-current\`、\`core=hollow|iron|iron-xray\`）`,
+    `   - 凸透镜成像：\`${sampleLens}?mode=mode-a&f=10&u=25&source=candle&rayLevel=2\`（支持 \`mode=mode-a|mode-b|eye-single|eye-view\`、\`f\`、\`u\`、\`v\`、\`screen\`）`,
+    `   - 厚透镜像差：\`${sampleThick}?aberration=chromatic&material=N-SF11&radius=10&stop=front\``,
     '',
     '## 方式二：在 PPT / WPS 幻灯片画框内直接交互（仅限固定授课电脑）',
     '',

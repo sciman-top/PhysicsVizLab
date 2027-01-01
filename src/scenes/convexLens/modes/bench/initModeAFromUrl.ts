@@ -121,10 +121,17 @@ export function buildInitialModeAStateFromUrl(
           ? 1
           : initialUrl.rayDisplayLevel;
 
+  const rawCone = rawUrlParams.get('cone')?.trim().toLowerCase() ?? '';
+  const explicitConeOn = rawCone === '1' || rawCone === 'true' || rawCone === 'on';
+  const explicitConeOff = rawCone === '0' || rawCone === 'false' || rawCone === 'off';
   const showLightCone =
     !hasExplicitRays && hasExplicitSource
       ? sourceDefaultSnap.showLightCone
-      : initialUrl.rayDisplayLevel === 3 || initialUrl.rayDisplayLevel === 4;
+      : explicitConeOn
+        ? true
+        : explicitConeOff
+          ? false
+          : initialUrl.rayDisplayLevel === 3 || initialUrl.rayDisplayLevel === 4;
 
   const rawCandleProbe = rawUrlParams.get('candleProbe')?.trim().toLowerCase() ?? '';
   return normalizeModeAState(
@@ -135,7 +142,7 @@ export function buildInitialModeAStateFromUrl(
       screenDistanceCm: safeInitScreenDist,
       rayDisplayLevel,
       showLightCone,
-      sourceKind: initialUrl.sourceKind,
+      sourceKind: isParallelSource ? 'uniform-disk' : initialUrl.sourceKind,
       collimatedParallel: isParallelSource,
       screenMaterial: initialUrl.screenMaterial,
       screenRemoved: initScreenRemoved,

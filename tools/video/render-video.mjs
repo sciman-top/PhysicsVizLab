@@ -30,17 +30,25 @@ function parseArgs(argv) {
     jpegQuality: 96,
     loudnorm: true,
   };
+  const requireValue = (flag, idx) => {
+    const val = argv[idx];
+    if (val === undefined || val.startsWith("--")) {
+      console.error(`Missing value for ${flag}`);
+      process.exit(2);
+    }
+    return val;
+  };
   for (let i = 2; i < argv.length; i++) {
     const k = argv[i];
-    if (k === "--timeline") args.timeline = argv[++i];
-    else if (k === "--out") args.out = argv[++i];
-    else if (k === "--width") args.width = Number(argv[++i]);
-    else if (k === "--height") args.height = Number(argv[++i]);
-    else if (k === "--only-shots") args.onlyShots = new Set(argv[++i].split(",").map((s) => s.trim()).filter(Boolean));
-    else if (k === "--crf") args.crf = Number(argv[++i]);
-    else if (k === "--preset") args.preset = argv[++i];
-    else if (k === "--concurrency") args.concurrency = Math.max(1, Number(argv[++i]));
-    else if (k === "--frame-format") args.frameFormat = argv[++i];
+    if (k === "--timeline") args.timeline = requireValue(k, ++i);
+    else if (k === "--out") args.out = requireValue(k, ++i);
+    else if (k === "--width") args.width = Number(requireValue(k, ++i));
+    else if (k === "--height") args.height = Number(requireValue(k, ++i));
+    else if (k === "--only-shots") args.onlyShots = new Set(requireValue(k, ++i).split(",").map((s) => s.trim()).filter(Boolean));
+    else if (k === "--crf") args.crf = Number(requireValue(k, ++i));
+    else if (k === "--preset") args.preset = requireValue(k, ++i);
+    else if (k === "--concurrency") args.concurrency = Math.max(1, Number(requireValue(k, ++i)));
+    else if (k === "--frame-format") args.frameFormat = requireValue(k, ++i);
     else if (k === "--no-loudnorm") args.loudnorm = false;
     else if (k === "--force") args.force = true;
   }
@@ -116,23 +124,63 @@ function renderShotViaPipe(page, shotIndex, shot, fps, outMp4, keyframePng, opts
 
     const ff = spawn("ffmpeg", ffArgs, { stdio: ["pipe", "ignore", "pipe"] });
     let stderrBuf = "";
+    let ffClosed = false;
     ff.stderr.on("data", (d) => { stderrBuf += d.toString(); });
-    ff.on("error", reject);
+    ff.stdin.on("error", (err) => {
+      if (err && (err.code === "EPIPE" || err.code === "ERR_STREAM_DESTROYED")) return;
+      reject(err);
+    });
+    ff.on("error", (err) => {
+      ffClosed = true;
+      reject(err);
+    });
     ff.on("close", (code) => {
+      ffClosed = true;
       if (code === 0) {
-        fs.renameSync(tmpMp4, outMp4);
-        resolve();
+        try {
+          fs.renameSync(tmpMp4, outMp4);
+          resolve();
+        } catch (err) {
+          try { fs.rmSync(tmpMp4, { force: true }); } catch { /* cleanup is best-effort */ }
+          reject(err);
+        }
       } else {
         try { fs.rmSync(tmpMp4, { force: true }); } catch { /* cleanup is best-effort */ }
         reject(new Error(`ffmpeg exited ${code} on ${shot.id}:\n${stderrBuf.slice(-800)}`));
       }
     });
 
+    const waitForDrainOrExit = () =>
+      new Promise((res, rej) => {
+        if (ffClosed || ff.stdin.destroyed) {
+          rej(new Error(`ffmpeg closed stdin early on ${shot.id}:\n${stderrBuf.slice(-800)}`));
+          return;
+        }
+        const cleanup = () => {
+          ff.stdin.off("drain", onDrain);
+          ff.stdin.off("error", onErr);
+          ff.off("close", onClose);
+          ff.off("error", onErr);
+        };
+        const onDrain = () => { cleanup(); res(); };
+        const onErr = (err) => { cleanup(); rej(err); };
+        const onClose = (code) => {
+          cleanup();
+          rej(new Error(`ffmpeg exited (${code}) while draining ${shot.id}:\n${stderrBuf.slice(-800)}`));
+        };
+        ff.stdin.once("drain", onDrain);
+        ff.stdin.once("error", onErr);
+        ff.once("close", onClose);
+        ff.once("error", onErr);
+      });
+
     (async () => {
       const keyFrameIdx = Math.min(shot.durationFrames - 1, Math.max(0, Math.floor(shot.durationFrames * 0.62)));
       try {
         for (let f = 0; f < shot.durationFrames; f++) {
+          if (ffClosed || ff.stdin.destroyed) break;
           await page.evaluate(({ idx, frame }) => window.setShotFrame(idx, frame), { idx: shotIndex, frame: f });
+          if (ffClosed || ff.stdin.destroyed) break;
           if (f === keyFrameIdx) {
             const kfBuf = await page.screenshot({ type: "png" });
             fs.writeFileSync(keyframePng, kfBuf);
@@ -140,11 +188,14 @@ function renderShotViaPipe(page, shotIndex, shot, fps, outMp4, keyframePng, opts
           const buf = isJpeg
             ? await page.screenshot({ type: "jpeg", quality: opts.jpegQuality })
             : await page.screenshot({ type: "png" });
+          if (ffClosed || ff.stdin.destroyed) break;
           if (!ff.stdin.write(buf)) {
-            await new Promise((r) => ff.stdin.once("drain", r));
+            await waitForDrainOrExit();
           }
         }
-        ff.stdin.end();
+        if (!ffClosed && !ff.stdin.destroyed) {
+          ff.stdin.end();
+        }
       } catch (err) {
         ff.kill("SIGKILL");
         reject(err);
@@ -243,18 +294,26 @@ async function main() {
   }
 
   const outMp4 = path.resolve(args.out);
+  const tmpOutMp4 = `${outMp4}.tmp.mp4`;
   fs.mkdirSync(path.dirname(outMp4), { recursive: true });
   const listFile = path.join(cacheDir, `concat_${args.width}x${args.height}_crf${args.crf}.txt`);
-  const listBody = concatList.map((p) => `file '${p.replace(/\\/g, "/")}'`).join("\n") + "\n";
+  const escapeConcatPath = (p) => p.replace(/\\/g, "/").replace(/'/g, "'\\''");
+  const listBody = concatList.map((p) => `file '${escapeConcatPath(p)}'`).join("\n") + "\n";
   fs.writeFileSync(listFile, listBody, "utf-8");
 
   const concatArgs = ["-y", "-f", "concat", "-safe", "0", "-i", listFile, "-c:v", "copy"];
   if (args.loudnorm) {
     concatArgs.push("-af", "loudnorm=I=-16:TP=-1.5:LRA=11");
   }
-  concatArgs.push("-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", outMp4);
+  concatArgs.push("-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", tmpOutMp4);
 
-  execFileSync("ffmpeg", concatArgs, { stdio: "inherit" });
+  try {
+    execFileSync("ffmpeg", concatArgs, { stdio: "inherit" });
+    fs.renameSync(tmpOutMp4, outMp4);
+  } catch (err) {
+    try { fs.rmSync(tmpOutMp4, { force: true }); } catch { /* cleanup is best-effort */ }
+    throw err;
+  }
 
   const probe = execFileSync(
     "ffprobe",

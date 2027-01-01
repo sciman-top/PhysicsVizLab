@@ -220,10 +220,10 @@ function buildIonSprites(heatBucket: number, radiusKey: number): CachedIonSprite
     sctx.arc(cx - radius * 0.36, cy - radius * 0.38, radius * 0.34, 0, Math.PI * 2);
     sctx.fill();
 
-    // Subtle '+' positive-ion glyph centered on sphere
-    const arm = Math.max(4, radius * 0.28);
-    sctx.strokeStyle = `rgba(255, 255, 255, ${(0.22 + heat * 0.14).toFixed(3)})`;
-    sctx.lineWidth = Math.max(1.6, radius * 0.08);
+    // Classroom-legible '+' positive-ion glyph centered on sphere
+    const arm = Math.max(4.5, radius * 0.31);
+    sctx.strokeStyle = `rgba(255, 255, 255, ${(0.56 + heat * 0.24).toFixed(3)})`;
+    sctx.lineWidth = Math.max(2.2, radius * 0.11);
     sctx.lineCap = 'round';
     sctx.beginPath();
     sctx.moveTo(cx - arm, cy);
@@ -634,16 +634,16 @@ function drawWorld(
       }
     };
 
-    drawMixedCenter(width * 0.5 - 122, 160, 'rgba(250, 204, 21, 0.42)', 'rgba(251, 191, 36, 0.96)', [
-      { text: '← 电流 ', font: canvasFont(21, 700) },
-      { text: 'I', font: canvasMathFont(27, 700, 'italic'), dy: 1 },
+    drawMixedCenter(width * 0.5 - 122, 168, 'rgba(250, 204, 21, 0.48)', 'rgba(253, 224, 71, 0.98)', [
+      { text: '← 电流 ', font: canvasFont(23, 700) },
+      { text: 'I', font: canvasMathFont(28, 700, 'italic'), dy: 1 },
     ]);
 
-    drawMixedCenter(width * 0.5 + 122, 204, 'rgba(56, 189, 248, 0.42)', 'rgba(147, 197, 253, 0.96)', [
-      { text: '自由电子 ', font: canvasFont(21, 700) },
-      { text: 'e', font: canvasMathFont(25, 700, 'normal') },
-      { text: '−', font: canvasMathFont(17, 700, 'normal'), dy: -8 },
-      { text: ' →', font: canvasFont(21, 700) },
+    drawMixedCenter(width * 0.5 + 126, 220, 'rgba(56, 189, 248, 0.48)', 'rgba(147, 197, 253, 0.98)', [
+      { text: '自由电子 ', font: canvasFont(23, 700) },
+      { text: 'e', font: canvasMathFont(27, 700, 'normal') },
+      { text: '−', font: canvasMathFont(20, 700, 'normal'), dy: -9 },
+      { text: ' →', font: canvasFont(23, 700) },
     ]);
     context.restore();
   }
@@ -652,8 +652,8 @@ function drawWorld(
   // Positioned cleanly between the central direction pills and the right (+) electrode across R = 1..10 Ω.
   {
     const cueY = Math.max(30, topWallY - 26);
-    const meterW = 416;
-    const meterH = 38;
+    const meterW = 440;
+    const meterH = 40;
     const meterCx = width * 0.758;
     const meterX = meterCx - meterW * 0.5;
     const powerW = world.powerW;
@@ -662,23 +662,26 @@ function drawWorld(
     const meterPal = drudeIonPalette(fillFrac);
 
     context.save();
-    drawCapsuleBadge(context, meterCx, cueY, meterW, meterH, rgbTupleRgba(meterPal.glow, 0.52));
+    drawCapsuleBadge(context, meterCx, cueY, meterW, meterH, rgbTupleRgba(meterPal.glow, 0.56));
 
     context.textBaseline = 'middle';
     context.textAlign = 'left';
-    context.font = canvasFont(19, 700);
-    context.fillStyle = '#cbd5e1';
-    context.fillText('电热功率', meterX + 18, cueY);
+    context.font = canvasFont(22, 700);
+    context.fillStyle = '#e2e8f0';
+    context.fillText('电热功率', meterX + 16, cueY);
 
     // Track bar
-    const barX = meterX + 108;
+    const barX = meterX + 118;
     const barW = 192;
-    const barH = 12;
+    const barH = 14;
     const barY = cueY - barH * 0.5;
-    context.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    context.fillStyle = 'rgba(30, 41, 59, 0.95)';
+    context.strokeStyle = 'rgba(148, 163, 184, 0.36)';
+    context.lineWidth = 1.2;
     context.beginPath();
     context.roundRect(barX, barY, barW, barH, barH * 0.5);
     context.fill();
+    context.stroke();
 
     if (fillFrac > 0.004) {
       const fillW = Math.max(barH, barW * fillFrac);
@@ -694,9 +697,9 @@ function drawWorld(
     }
 
     context.textAlign = 'right';
-    context.font = canvasFont(20, 800);
-    context.fillStyle = powerW > 0.05 ? rgbTupleRgba(meterPal.highlight, 1) : '#94a3b8';
-    context.fillText(`${powerW.toFixed(1)} W`, meterX + meterW - 18, cueY);
+    context.font = canvasFont(23, 800);
+    context.fillStyle = powerW > 0.05 ? rgbTupleRgba(meterPal.highlight, 1) : '#cbd5e1';
+    context.fillText(`${powerW.toFixed(1)} W`, meterX + meterW - 16, cueY);
     context.restore();
   }
 

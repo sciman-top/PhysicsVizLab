@@ -6,6 +6,7 @@ import {
   computeHalfCardUmbraGeometry,
   computeRefractedUmbraGeometry,
   computeSpatialPointOpenFraction,
+  evaluateRefractedUmbraHalfZCm,
   evaluateSpatialImageUmbraClip,
   getOccluderBlockedYIntervals,
   resolveEffectiveOpticalOccluderXCm,
@@ -494,37 +495,46 @@ describe('occlusionModel single source of truth', () => {
     expect(closedApex.interiorUmbraHalfZCm).toBe(0);
   });
 
-  it('keeps attached half-card optical truth at x = 0 while unifying detached optical & visual planes', () => {
+  it('unifies attached and detached half-card optical planes strictly on the 3D card front face', () => {
     const attachedVis = computeAttachedOccluderVisualXCm(5.0, 10.0);
-    // Attached half-card (|x| <= 0.05) keeps thin-lens optical truth strictly at x = 0
-    // so short-f/near-u spatial images stay complete with zero spurious blind-zone clipping
-    expect(resolveEffectiveOpticalOccluderXCm(1, 0, 5.0, 10.0, -30)).toBe(0);
-    expect(resolveEffectiveOpticalOccluderXCm(1, -0.04, 5.0, 10.0, -30)).toBe(0);
-    // Detached half-card (-1.0) snaps optical plane directly onto the 3D card front face so blind-zone & shader are coplanar
+    // Attached half-card (|x| <= 0.05) stays strictly coplanar with its 3D front face against the lens glass
+    // so blind zone, incident umbra, volumetric beam, and shader never abruptly disappear when snapped to x = 0.
+    expect(resolveEffectiveOpticalOccluderXCm(1, 0, 5.0, 10.0, -30)).toBeCloseTo(attachedVis, 6);
+    expect(resolveEffectiveOpticalOccluderXCm(1, -0.04, 5.0, 10.0, -30)).toBeCloseTo(attachedVis, 6);
     expect(resolveEffectiveOpticalOccluderXCm(1, -1.0, 5.0, 10.0, -30)).toBeCloseTo(attachedVis, 6);
     expect(resolveEffectiveOpticalOccluderXCm(1, -8.0, 5.0, 10.0, -30)).toBeCloseTo(-8.0, 6);
     // Mode 2 passes through unchanged
     expect(resolveEffectiveOpticalOccluderXCm(2, 12.0, 5.0, 10.0, -30)).toBe(12.0);
 
-    // Regression guard: attached half-card at short f=5, u=8 with downward offset never clips the spatial image
-    const attachedOptX = resolveEffectiveOpticalOccluderXCm(1, 0, 5.0, 5.0, -7.9);
-    const clip = evaluateSpatialImageUmbraClip({
+    // Attached 3 cm card at x = 0 still produces continuous blind-zone and incident umbra at its 3D glass-front plane
+    const blindAtGlass = computeHalfCardUmbraGeometry({
       occluderMode: 1,
-      collimatedParallel: false,
-      occluderXCm: attachedOptX,
-      occluderOffsetYCm: -2.5,
-      occluderCardSizeCm: 10.2,
-      objectDistanceCm: 8.0,
+      occluderXCm: attachedVis,
+      occluderOffsetYCm: -1.5,
+      occluderCardSizeCm: 3.0,
       lensRadiusCm: 5.0,
       lensOffsetYCm: 0,
-      signedMagnification: -5 / 3,
-      srcMinYCm: 0,
-      srcMaxYCm: 4.4,
-      srcMaxAbsZCm: 0.7,
+      xLeftCm: -30,
     });
-    expect(clip.isFullyOccluded).toBe(false);
-    expect(clip.clipActive).toBe(false);
-    expect(clip.hasInteriorUmbra).toBe(false);
+    expect(blindAtGlass.active).toBe(true);
+    expect(blindAtGlass.polygon2D.length).toBeGreaterThanOrEqual(3);
+
+    const umbraAtGlass = computeRefractedUmbraGeometry({
+      occluderMode: 1,
+      sourceKind: 'extended-disk',
+      objectDistanceCm: 25,
+      sourceYCm: 0,
+      sourceRadiusCm: 6,
+      occluderXCm: attachedVis,
+      occluderOffsetYCm: -1.5,
+      occluderCardSizeCm: 3.0,
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 30,
+    });
+    expect(umbraAtGlass.active).toBe(true);
+    expect(umbraAtGlass.polygons2D.length).toBeGreaterThanOrEqual(1);
   });
 
   it('computes continuous umbra (0), smooth penumbra (0..1), and unoccluded (1) open fraction for 3D spatial images', () => {
@@ -808,5 +818,80 @@ describe('occlusionModel single source of truth', () => {
     expect(pt.active).toBe(true);
     expect(pt.polygons2D.length).toBe(3);
     expect(pt.boundaryRays.length).toBe(2);
+  });
+
+  it('computes exact 3D lateral half-width zHalf(x) for umbra and antumbra across all three light sources', () => {
+    // 1. Collimated: constant halfW on incident side, closes to 0 at focal plane F = 10, re-expands symmetrically
+    const colParams = {
+      occluderMode: 1,
+      sourceKind: 'collimated' as const,
+      objectDistanceCm: 25,
+      sourceYCm: 0,
+      occluderXCm: -10,
+      occluderOffsetYCm: -2.0,
+      occluderCardSizeCm: 4.0,
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 25,
+    };
+    expect(evaluateRefractedUmbraHalfZCm(colParams, -10)).toBeCloseTo(2.0, 5);
+    expect(evaluateRefractedUmbraHalfZCm(colParams, 0)).toBeCloseTo(2.0, 5);
+    expect(evaluateRefractedUmbraHalfZCm(colParams, 10)).toBeCloseTo(0, 5);
+    expect(evaluateRefractedUmbraHalfZCm(colParams, 20)).toBeCloseTo(2.0, 5);
+    expect(evaluateRefractedUmbraHalfZCm(colParams, 25)).toBeCloseTo(3.0, 5);
+
+    // 2. Point source: u = 20, f = 10 -> real image at v = 20; xOcc = -10, halfW = 1.5 -> zL = 3.0
+    const ptParams = {
+      occluderMode: 1,
+      sourceKind: 'point' as const,
+      objectDistanceCm: 20,
+      sourceYCm: 0,
+      occluderXCm: -10,
+      occluderOffsetYCm: -1.5,
+      occluderCardSizeCm: 3.0,
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 30,
+    };
+    expect(evaluateRefractedUmbraHalfZCm(ptParams, -10)).toBeCloseTo(1.5, 5);
+    expect(evaluateRefractedUmbraHalfZCm(ptParams, 0)).toBeCloseTo(3.0, 5);
+    expect(evaluateRefractedUmbraHalfZCm(ptParams, 20)).toBeCloseTo(0, 5);
+    expect(evaluateRefractedUmbraHalfZCm(ptParams, 30)).toBeCloseTo(1.5, 5);
+
+    // 3. Extended-disk: f = 10, xOcc = -15 -> v_occ = 30 (zRidgeXCm = 30), cardSize = 3 -> halfW = 1.5, R = 5
+    const extParams = {
+      occluderMode: 1,
+      sourceKind: 'extended-disk' as const,
+      objectDistanceCm: 25,
+      sourceYCm: 0,
+      sourceRadiusCm: 6,
+      occluderXCm: -15,
+      occluderOffsetYCm: -1.5,
+      occluderCardSizeCm: 3.0,
+      lensRadiusCm: 5.0,
+      lensOffsetYCm: 0,
+      focalLengthCm: 10,
+      screenXCm: 30,
+    };
+    const extGeom = computeRefractedUmbraGeometry(extParams);
+    expect(extGeom.zRidgeXCm).toBeCloseTo(30, 4);
+    expect(evaluateRefractedUmbraHalfZCm(extParams, -15)).toBeCloseTo(1.5, 5);
+    expect(evaluateRefractedUmbraHalfZCm(extParams, 18.75)).toBeCloseTo(0, 4);
+    expect(evaluateRefractedUmbraHalfZCm(extParams, 30)).toBeCloseTo(3.0, 4);
+
+    // 4. Extended-disk antumbra: centered square card closes at same apex in y and z, forming a symmetric 3D pyramid
+    const extAntParams = {
+      ...extParams,
+      occluderXCm: -20,
+      screenXCm: 44,
+    };
+    const extAntGeom = computeRefractedUmbraGeometry(extAntParams);
+    expect(extAntGeom.antumbraSpan).not.toBeNull();
+    const ant = extAntGeom.antumbraSpan!;
+    expect(ant.zHalfAtApexCm).toBeCloseTo(0, 3);
+    const halfYAtScreen = 0.5 * (ant.yTopAtScreenCm - ant.yBotAtScreenCm);
+    expect(ant.zHalfAtScreenCm).toBeCloseTo(halfYAtScreen, 2);
   });
 });

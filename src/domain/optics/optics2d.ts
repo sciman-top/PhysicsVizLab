@@ -1,5 +1,11 @@
 /**
- * Pure analytical 2D geometric optics solver (SI / centimeter optical-bench coordinates).
+ * Pure analytical 2D geometric optics reference & shared regime contract
+ * (SI / centimeter optical-bench coordinates).
+ *
+ * Role boundary: `thinLens3d.ts` owns the 3D optical-bench runtime solver and
+ * imports `SINGULARITY_EPS_CM` / `LensRegime` from here; `evaluateConvexLens`
+ * remains an independent analytical 2D reference & Fuzz anchor (`physicsFuzz.test.ts`)
+ * and foundation for future lightweight 2D optics lessons.
  *
  * Zero DOM / Canvas / React / Three.js dependencies (`eslint.config.js` domain rule).
  * Inspired by PhyDemo / ricktu288/ray-optics analytical ray intersection principles

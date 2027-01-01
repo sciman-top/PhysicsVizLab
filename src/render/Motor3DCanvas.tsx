@@ -10,6 +10,7 @@ import {
   Scene,
   Vector3,
   type Object3D,
+  type WebGLRenderer,
 } from 'three';
 import dcMotorGlbUrl from '../../assets/models/dc-motor/dc-motor.glb?url';
 import dcMotorSpec from '../../assets/models/dc-motor/dc-motor.source.json';
@@ -39,6 +40,7 @@ import {
   createStudioRenderer,
   disposeObject,
   loadStudioGltf,
+  refreshProceduralTextures,
 } from './ThreeSceneHost';
 import {
   computeSafeFlexWirePath,
@@ -251,7 +253,13 @@ export function Motor3DCanvas({
       renderStatusCallbackRef.current?.({ ready: false, error: message });
     };
 
-    const renderer = createStudioRenderer({ canvas, alpha: false, toneMappingExposure: 1.06, shadowMapEnabled: false });
+    let renderer: WebGLRenderer;
+    try {
+      renderer = createStudioRenderer({ canvas, alpha: false, toneMappingExposure: 1.06, shadowMapEnabled: false });
+    } catch (err) {
+      reportFailure(err);
+      return;
+    }
 
     const scene = new Scene();
     let studioEnv = createTeachingStudioEnv(renderer);
@@ -268,19 +276,37 @@ export function Motor3DCanvas({
     // original calibration). Eyeballed against 1080p shots, 2026-12-14.
     const HDRI_ENV_INTENSITY_SCALE = 0.32;
     let activeEnvBaseScale = 1.0;
-    void upgradeStudioEnvironment(renderer, scene, studioEnv).then((env) => {
-      if (disposed) {
-        if (env.handle !== studioEnv) env.handle.dispose();
-        return;
-      }
-      studioEnv = env.handle;
-      canvas.dataset.studioEnv = env.source;
-      if (env.source === 'hdri-studio-512') {
-        activeEnvBaseScale = HDRI_ENV_INTENSITY_SCALE;
-        scene.environmentIntensity = activeEnvBaseScale * qualityGovernor.getProfile().envIntensityScale;
-      }
-      requestRender();
-    });
+    let envEpoch = 0;
+    let contextLostFlag = false;
+    const upgradeEnvAsync = () => {
+      const epoch = ++envEpoch;
+      const startEnv = studioEnv;
+      void upgradeStudioEnvironment(
+        renderer,
+        scene,
+        startEnv,
+        () => disposed || contextLostFlag || epoch !== envEpoch,
+        { disposePrevious: false },
+      ).then((env) => {
+        if (disposed || contextLostFlag || epoch !== envEpoch) {
+          if (env.handle !== startEnv && env.handle !== studioEnv) env.handle.dispose();
+          return;
+        }
+        if (env.handle !== studioEnv) {
+          const prev = studioEnv;
+          studioEnv = env.handle;
+          prev.dispose();
+        }
+        scene.environment = studioEnv.texture;
+        canvas.dataset.studioEnv = env.source;
+        if (env.source === 'hdri-studio-512') {
+          activeEnvBaseScale = HDRI_ENV_INTENSITY_SCALE;
+          scene.environmentIntensity = activeEnvBaseScale * qualityGovernor.getProfile().envIntensityScale;
+        }
+        requestRender();
+      });
+    };
+    upgradeEnvAsync();
 
     const camera = new PerspectiveCamera(34, 16 / 9, 0.1, 60);
     camera.position.copy(DEFAULT_CAM_POS);
@@ -356,9 +382,9 @@ export function Motor3DCanvas({
     const badgeRightPole = createFaceBadge(0.60, 0.60, 'N', '#ffffff', 172);
     badgeRightPole.mesh.position.set(1.66, 0.44, dcMotorSpec.magnetHalfDepth + 0.012);
 
-    const badgePowerLeft = createFaceBadge(0.28, 0.28, '+', '#ffffff', 178);
+    const badgePowerLeft = createFaceBadge(0.42, 0.42, '+', '#ffffff', 178);
     badgePowerLeft.mesh.position.set(dcMotorSpec.powerTerminalThree.left[0]!, -1.24, dcMotorSpec.powerZ + 0.308);
-    const badgePowerRight = createFaceBadge(0.28, 0.28, '−', '#ffffff', 178);
+    const badgePowerRight = createFaceBadge(0.42, 0.42, '−', '#ffffff', 178);
     badgePowerRight.mesh.position.set(dcMotorSpec.powerTerminalThree.right[0]!, -1.24, dcMotorSpec.powerZ + 0.308);
 
     scene.add(
@@ -502,7 +528,7 @@ export function Motor3DCanvas({
         for (const node of translucentNodes) {
           setMeshTranslucent(node, p.translucent, 0.22);
         }
-        const badgeOpacity = p.translucent ? 0.36 : 1;
+        const badgeOpacity = p.translucent ? 0.78 : 1;
         if (!Array.isArray(badgeLeftPole.mesh.material)) badgeLeftPole.mesh.material.opacity = badgeOpacity;
         if (!Array.isArray(badgeRightPole.mesh.material)) badgeRightPole.mesh.material.opacity = badgeOpacity;
       }
@@ -668,7 +694,7 @@ export function Motor3DCanvas({
 
     const frameLoop = createSafeFrameLoop((now) => {
       const frameStartMs = performance.now();
-      if (disposed || pageHidden) {
+      if (disposed || pageHidden || contextLostFlag) {
         lastNow = null;
         return false;
       }
@@ -790,6 +816,7 @@ export function Motor3DCanvas({
     canvas.addEventListener('dblclick', onDblClick);
     const unbindContextRecovery = bindWebGLContextRecovery(canvas, {
       onLost: () => {
+        contextLostFlag = true;
         canvas.dataset.renderError = 'webgl-context-lost';
         canvas.dataset.renderEvidence = 'context-lost';
         if (!disposed) setContextLost(true);
@@ -800,6 +827,15 @@ export function Motor3DCanvas({
         delete canvas.dataset.renderError;
         lastDpr = 0;
         if (!disposed) {
+          contextLostFlag = false;
+          studioEnv.dispose();
+          activeEnvBaseScale = 1.0;
+          studioEnv = createTeachingStudioEnv(renderer);
+          scene.environment = studioEnv.texture;
+          scene.environmentIntensity = activeEnvBaseScale * qualityGovernor.getProfile().envIntensityScale;
+          upgradeEnvAsync();
+          refreshProceduralTextures([scene]);
+          if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
           setContextLost(false);
           requestRender();
         }
@@ -978,6 +1014,7 @@ export function Motor3DCanvas({
       badgeRightPole.dispose();
       badgePowerLeft.dispose();
       badgePowerRight.dispose();
+      keyLight.shadow.dispose();
       contactShadow.dispose();
       shadowFloor.dispose();
       studioTabletop.dispose();

@@ -86,4 +86,16 @@ describe('RegimeStatusBadge — concise rule sentence and magnification', () => 
       'u = 2f · 点光源成实像',
     );
   });
+
+  it('RSB-07: silhouette ray mode describes 1-shape screen imaging instead of the primary light source', () => {
+    const t = render({
+      paraxial: at(10, 25),
+      sourceKind: 'f-led',
+      silhouetteParaxial: at(10, 15),
+    });
+    expect(t).toContain('1字屏剪影 · f < u < 2f · 倒立 放大 实像');
+    expect(t).toContain('放大率 |m|=2.00');
+    expect(t).not.toContain('照相机');
+    expect(t).not.toContain('0.67');
+  });
 });

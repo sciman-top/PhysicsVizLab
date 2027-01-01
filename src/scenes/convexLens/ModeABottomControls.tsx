@@ -81,7 +81,7 @@ export function ModeABottomControls(props: ModeABottomControlsProps) {
             ...ctrlButtonStyle({ minHeight: 40 }),
             width: 84,
             padding: '0 8px',
-            fontSize: 15,
+            fontSize: 15.5,
             textAlign: 'center',
             whiteSpace: 'nowrap',
           }}
@@ -120,6 +120,11 @@ export function ModeABottomControls(props: ModeABottomControlsProps) {
         {([1, 2, 5] as const).map((lvl) => {
           const disabled = lvl === 5 && state.occluderMode === 2 && !state.collimatedParallel;
           const active = !disabled && derived.contract.isRayLevelButtonActive(lvl);
+          const suppressed =
+            !disabled &&
+            !active &&
+            state.rayDisplayLevel === lvl &&
+            (state.rayAnimState === 'hidden-after-drag' || state.rayAnimState === 'playing');
           return (
             <button
               key={lvl}
@@ -131,17 +136,21 @@ export function ModeABottomControls(props: ModeABottomControlsProps) {
                   ? '1字屏剪影光路仅支持二线与三线'
                   : active
                     ? `${RAY_LEVEL_LABELS[lvl]}（再次点击关闭光线）`
-                    : RAY_LEVEL_LABELS[lvl]
+                    : suppressed
+                      ? state.rayAnimState === 'playing'
+                        ? `${RAY_LEVEL_LABELS[lvl]}（动画播放中）`
+                        : `${RAY_LEVEL_LABELS[lvl]}（拖动后已暂隐，点击恢复显示）`
+                      : RAY_LEVEL_LABELS[lvl]
               }
               onClick={() => {
                 if (disabled) return;
                 dispatch({ type: 'SET_RAY_LEVEL', level: active ? 0 : lvl });
               }}
               style={{
-                ...ctrlButtonStyle({ active, disabled, minHeight: 40 }),
+                ...ctrlButtonStyle({ active, suppressed, disabled, minHeight: 40 }),
                 minWidth: 52,
                 padding: '0 9px',
-                fontSize: 15,
+                fontSize: 15.5,
                 whiteSpace: 'nowrap',
               }}
             >
@@ -166,7 +175,7 @@ export function ModeABottomControls(props: ModeABottomControlsProps) {
             ...ctrlButtonStyle({ active: coneActive, disabled: coneDisabled, minHeight: 40 }),
             minWidth: 54,
             padding: '0 9px',
-            fontSize: 15,
+            fontSize: 15.5,
             whiteSpace: 'nowrap',
           }}
         >
@@ -189,7 +198,7 @@ export function ModeABottomControls(props: ModeABottomControlsProps) {
           ...ctrlButtonStyle({ disabled: !derived.canPlayRayAnim, minHeight: 40 }),
           width: 84,
           padding: '0 8px',
-          fontSize: 15,
+          fontSize: 15.5,
           textAlign: 'center',
           whiteSpace: 'nowrap',
         }}
@@ -215,7 +224,7 @@ export function ModeABottomControls(props: ModeABottomControlsProps) {
             minHeight: 40,
           }),
           padding: '0 10px',
-          fontSize: 15,
+          fontSize: 15.5,
           whiteSpace: 'nowrap',
           touchAction: 'manipulation',
         }}
@@ -246,13 +255,15 @@ export function ModeABottomControls(props: ModeABottomControlsProps) {
                 ? '物屏互换双联模式下请直接拖动屏距对比'
                 : state.collimatedParallel
                   ? '平行光模式下请使用顶栏“对焦剪影”或手动移动光屏'
-                  : '仅在成实像时可用'
+                  : state.occluderMode === 2 && state.sourceKind === 'uniform-disk'
+                    ? '背光屏下 1字屏请使用顶栏“对焦剪影”'
+                    : '仅在成实像时可用'
           }
           style={{
             ...ctrlButtonStyle({ disabled: !derived.canSnapRealImage, minHeight: 40 }),
             width: 84,
             padding: '0 8px',
-            fontSize: 15,
+            fontSize: 15.5,
             textAlign: 'center',
             whiteSpace: 'nowrap',
           }}
@@ -267,7 +278,9 @@ export function ModeABottomControls(props: ModeABottomControlsProps) {
           onClick={() => dispatch({ type: 'TOGGLE_AUTO_FOCUS' })}
           title={
             derived.canAutoFocusScreen
-              ? '开启后光屏随物体同步移动，始终显示清晰实像'
+              ? state.autoFocusPausedByLensDrag && !derived.activeAutoFocus
+                ? '已随透镜拖动暂时暂停，拖动物体时将自动恢复追踪实像（点击立即恢复）'
+                : '开启后光屏随物体同步移动，始终显示清晰实像'
               : state.occluderMode === 2 && state.sourceKind === 'uniform-disk'
                 ? '均匀背光配 1 字屏无光源局部像特征，请使用顶栏“对焦剪影 / 追踪剪影”观察 1 字剪影'
                 : '仅在已装光屏且实像位于光具座内时可开启'
@@ -275,12 +288,16 @@ export function ModeABottomControls(props: ModeABottomControlsProps) {
           style={{
             ...ctrlButtonStyle({
               active: derived.activeAutoFocus,
+              suppressed:
+                derived.canAutoFocusScreen &&
+                !derived.activeAutoFocus &&
+                state.autoFocusPausedByLensDrag,
               disabled: !derived.canAutoFocusScreen,
               minHeight: 40,
             }),
             width: 84,
             padding: '0 8px',
-            fontSize: 15,
+            fontSize: 15.5,
             textAlign: 'center',
             whiteSpace: 'nowrap',
           }}

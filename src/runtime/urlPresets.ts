@@ -26,6 +26,14 @@ export function readMergedUrlParams(
   return merged;
 }
 
+function decimalPlacesOfStep(step: number): number {
+  const s = String(step).toLowerCase();
+  const [mantissa, expPart] = s.split('e');
+  const fracLen = (mantissa?.split('.')[1] ?? '').length;
+  const exp = expPart ? Number(expPart) : 0;
+  return Math.max(0, Math.min(20, fracLen - exp));
+}
+
 export function readUrlNumber(
   params: URLSearchParams,
   key: string,
@@ -39,7 +47,7 @@ export function readUrlNumber(
   const clamped = Math.max(bounds.min, Math.min(bounds.max, parsed));
   if (bounds.step && bounds.step > 0) {
     const snapped = Math.round((clamped - bounds.min) / bounds.step) * bounds.step + bounds.min;
-    const decimals = (String(bounds.step).split('.')[1] ?? '').length;
+    const decimals = decimalPlacesOfStep(bounds.step);
     return Number(Math.max(bounds.min, Math.min(bounds.max, snapped)).toFixed(decimals));
   }
   return clamped;

@@ -44,6 +44,7 @@ import {
   computeBiconcaveEdgeHalfThicknessCm,
   createDashedStroke,
   createOpticalGlassMaterial,
+  createOpticalPlaqueMesh,
   createOpticsLabelSprite,
   createRayBatchBuilder,
   EYE_VIS_SCALE,
@@ -478,9 +479,14 @@ export function createAnatomicalEyeballParts(scaleRatio = 1.0): AnatomicalEyebal
   };
 }
 
-export function createHumanEye3DRig(): HumanEye3DRig {
+export function createHumanEye3DRig(onReady?: () => void): HumanEye3DRig {
   const group = new Group();
   group.position.set(0, 0, 0);
+
+  // Integral anodized maker plaque mounted below the anatomical cutaway (raster PNG, immune to text stripping)
+  const makerPlaque = createOpticalPlaqueMesh(11.0, 1.375, onReady);
+  makerPlaque.position.set(5.5, -9.8, 0);
+  group.add(makerPlaque);
 
   // Reuse the single canonical anatomical sagittal-cutaway eyeball factory (zero duplication!)
   const eyeball = createAnatomicalEyeballParts(1.0);

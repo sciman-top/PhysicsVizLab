@@ -32,7 +32,12 @@ export function useLessonShortcuts({
     if (disabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      const isTextControl = Boolean(target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName));
+      const isTextControl = Boolean(
+        target
+        && (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)
+          || target.isContentEditable
+          || target.getAttribute('role') === 'textbox'),
+      );
       if (isTextControl) return;
       const isButton = Boolean(target && target.tagName === 'BUTTON');
       const h = handlersRef.current;

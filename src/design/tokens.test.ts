@@ -13,6 +13,7 @@ import {
   OKABE_ITO_VECTORS,
   rgb,
   rgba,
+  UI_CLASSROOM,
 } from './tokens';
 
 /**
@@ -26,11 +27,37 @@ function readStylesCss(): string {
 }
 
 describe('design tokens', () => {
-  it('mirrors the stage background in styles.css as --bg', () => {
+  it('mirrors the stage background in styles.css and catalog shell as --bg', () => {
     const css = readStylesCss();
     const match = css.match(/--bg:\s*(#[0-9a-fA-F]{6})\s*;/);
     expect(match, 'styles.css must declare --bg as a 6-digit hex').not.toBeNull();
     expect(match?.[1]?.toLowerCase()).toBe(COLORS.stageBg);
+
+    const catalogPack = readFileSync(
+      fileURLToPath(new URL('../../tools/media/build-catalog-pack.mjs', import.meta.url)),
+      'utf-8',
+    );
+    const catalogMatch = catalogPack.match(/--bg:\s*(#[0-9a-fA-F]{6})\s*;/);
+    expect(catalogMatch, 'build-catalog-pack.mjs must declare --bg as a 6-digit hex').not.toBeNull();
+    expect(catalogMatch?.[1]?.toLowerCase()).toBe(COLORS.stageBg);
+    expect(catalogPack).toContain('data-theme="classroom-light"');
+  });
+
+  it('meets WCAG AA+ contrast for classroom back-row UI text and south pole on dark stage', () => {
+    const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const lum = (hex: string) => {
+      const { r, g, b } = rgb(hex);
+      return 0.2126 * linear(r / 255) + 0.7152 * linear(g / 255) + 0.0722 * linear(b / 255);
+    };
+    const contrast = (a: string, b: string) => {
+      const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x);
+      return (l1! + 0.05) / (l2! + 0.05);
+    };
+
+    expect(contrast(UI_CLASSROOM.textPrimary, COLORS.stageBg)).toBeGreaterThanOrEqual(12);
+    expect(contrast(UI_CLASSROOM.textSecondary, COLORS.stageBg)).toBeGreaterThanOrEqual(10);
+    expect(contrast(UI_CLASSROOM.disabledText, COLORS.stageBg)).toBeGreaterThanOrEqual(7);
+    expect(contrast(COLORS.poleSouth, COLORS.stageBg)).toBeGreaterThanOrEqual(3.0);
   });
 
   it('keeps every colour a distinct 6-digit hex literal', () => {

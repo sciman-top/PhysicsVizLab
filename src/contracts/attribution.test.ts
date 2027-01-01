@@ -110,11 +110,13 @@ describe('attribution & dual-licensing single source of truth', () => {
     }
   });
 
-  it('keeps author, copyright, license and software metadata inside every nameplate PNG', () => {
+  it('keeps author, copyright, license and software metadata inside every nameplate PNG and tracks all PNGs in render-nameplates.py', () => {
     const dir = join(ROOT, 'assets/nameplates');
     const plates = readdirSync(dir).filter((name) => name.endsWith('.png'));
+    const nameplateScript = readText('tools/models/render-nameplates.py');
     expect(plates).not.toHaveLength(0);
     for (const name of plates) {
+      expect(nameplateScript, `tools/models/render-nameplates.py must generate ${name}`).toContain(name);
       const text = readPngTextChunks(readFileSync(join(dir, name)));
       expect(text.Title, `${name} Title`).toBeTruthy();
       expect(text.Author, `${name} Author`).toBe(ATTRIBUTION.author.metaAuthor);
@@ -136,14 +138,39 @@ describe('attribution & dual-licensing single source of truth', () => {
     const ccFull = readText('LICENSES/CC-BY-NC-SA-4.0.txt');
     expect(ccFull).toContain('Attribution-NonCommercial-ShareAlike 4.0 International');
     expect(readText('LICENSES/LicenseRef-PhysicsVizLab-ReadOnly-Reference.txt')).toContain('references/');
+
+    // Every SPDX license ID declared in REUSE.toml must have its verbatim text in LICENSES/<ID>.txt.
+    const declaredIds = new Set<string>();
+    for (const match of reuseToml.matchAll(/SPDX-License-Identifier\s*=\s*"([^"]+)"/g)) {
+      const expr = match[1];
+      if (!expr) continue;
+      for (const token of expr.split(/\s+(?:AND|OR|WITH)\s+/)) {
+        const id = token.trim().replace(/^[()]+|[()]+$/g, '');
+        if (id) declaredIds.add(id);
+      }
+    }
+    expect(declaredIds.size).toBeGreaterThanOrEqual(5);
+    for (const id of declaredIds) {
+      const licenseText = readText(`LICENSES/${id}.txt`).trim();
+      expect(licenseText.length, `LICENSES/${id}.txt should be non-empty`).toBeGreaterThan(100);
+    }
+    expect(readText('LICENSES/CC0-1.0.txt')).toContain('CC0 1.0 Universal');
+    expect(readText('LICENSES/OFL-1.1.txt')).toContain('SIL OPEN FONT LICENSE Version 1.1');
   });
 
-  it('runs unified model, lab-library, offline build, and browser E2E gates in GitHub CI', () => {
+  it('runs unified model, lab-library, offline build, and browser E2E gates in GitHub CI and signs release provenance on tags', () => {
     const ci = readText('.github/workflows/ci.yml');
     expect(ci).toContain('pnpm validate:models');
     expect(ci).toContain('pnpm validate:lab-library');
     expect(ci).toContain('pnpm build:deliverables');
     expect(ci).toContain('pnpm test:e2e');
+
+    const releaseProvenance = readText('.github/workflows/release-provenance.yml');
+    expect(releaseProvenance).toContain("tags:");
+    expect(releaseProvenance).toContain("'v*'");
+    expect(releaseProvenance).toContain('pnpm build:deliverables');
+    expect(releaseProvenance).toContain('actions/attest-build-provenance@v2');
+    expect(releaseProvenance).toContain('BUILD_SHA256.json');
   });
 
   it('embeds in-canvas / GPU-baked attribution protection in every 3D and 2D scene renderer', () => {
@@ -157,7 +184,22 @@ describe('attribution & dual-licensing single source of truth', () => {
       { path: 'src/render/ConvexLensCanvas.tsx', markers: ['createStudioBackdropTexture'] },
       { path: 'src/render/optics/opticalBenchBuilder.ts', markers: ['createOpticalPlaqueMesh', 'ATTRIBUTION_AUTHOR'] },
       { path: 'src/render/optics/eyeViewingLensRig.ts', markers: ['createOpticalPlaqueMesh'] },
+      { path: 'src/render/optics/humanEyeRig.ts', markers: ['createOpticalPlaqueMesh'] },
+      { path: 'src/render/optics/thickLensRig.ts', markers: ['createOpticalPlaqueMesh'] },
       { path: 'src/render/optics/ModeB2DRayLocusCanvas.tsx', markers: ['getConvexBenchPlaqueImage', 'drawCornerAttributionImprint'] },
+      {
+        path: 'src/render/Watermark.tsx',
+        markers: [
+          "mode: 'closed'",
+          'all: initial !important;',
+          'z-index: 2147483647 !important;',
+          'scale: 1 !important;',
+          'filter: none !important;',
+          'content-visibility: visible !important;',
+        ],
+      },
+      { path: 'vite.offline.config.ts', markers: ['pvl-offline-attribution-codec'] },
+      { path: 'tools/media/build-offline-html.mjs', markers: ['GZIP_MODULE_THRESHOLD_BYTES = 0'] },
     ];
     for (const entry of guardedRenderers) {
       const src = readText(entry.path);

@@ -934,8 +934,12 @@ describe('modeAReducer — pure optical bench state machine invariants', () => {
         expect(s.activeOccPreset, `step ${step}`).not.toBe('A');
       }
 
-      // 3. Candle probe only active for non-parallel candle without 1-shape screen
-      if (s.collimatedParallel || s.sourceKind !== 'candle' || s.occluderMode === 2) {
+      // 3. Candle probe only active for non-parallel candle without a left-side 1-shape silhouette screen
+      if (
+        s.collimatedParallel ||
+        s.sourceKind !== 'candle' ||
+        (s.occluderMode === 2 && s.occluderXCm < -0.05 && s.oneShapeRayTarget !== 'source')
+      ) {
         expect(s.candleProbeEnabled, `step ${step}`).toBe(false);
         expect(s.candleProbeAutoScan, `step ${step}`).toBe(false);
       }
@@ -961,6 +965,7 @@ describe('modeAReducer — pure optical bench state machine invariants', () => {
     expect(cfg.mode).toBe('mode-a');
     const init = buildInitialModeAStateFromUrl(urlParams, cfg, parseConvexLensUrlParams(urlParams), 10);
     expect(init.collimatedParallel).toBe(true);
+    expect(init.sourceKind).toBe('uniform-disk');
     expect(init.candleProbeEnabled).toBe(false);
     expect(init.candleProbeAutoScan).toBe(false);
 
@@ -970,5 +975,221 @@ describe('modeAReducer — pure optical bench state machine invariants', () => {
     s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'A' });
     s = modeAReducer(s, { type: 'SET_OCCLUDER_X', xCm: -40 });
     expect(s.occluderXCm).toBeGreaterThanOrEqual(-13.5 - 1e-6);
+  });
+
+  it('MA-37: 1-shape + source ray target allows candle probe; RESET_ALL clears autoFocusPausedByLensDrag & splitUpper*; director rayDisplayLevel resets rayAnimState', () => {
+    // 1. 1-shape + source ray target allows candle probe on candle
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    s = modeAReducer(s, { type: 'TOGGLE_ONE_SHAPE_RAY_TARGET' });
+    expect(s.oneShapeRayTarget).toBe('source');
+    s = modeAReducer(s, { type: 'SET_CANDLE_PROBE_ENABLED', enabled: true });
+    expect(s.candleProbeEnabled).toBe(true);
+
+    // Switching back to silhouette ray target auto-disables candle probe
+    s = modeAReducer(s, { type: 'TOGGLE_ONE_SHAPE_RAY_TARGET' });
+    expect(s.oneShapeRayTarget).toBe('silhouette');
+    expect(s.candleProbeEnabled).toBe(false);
+
+    // 2. RESET_ALL and SWITCH_SOURCE clear autoFocusPausedByLensDrag
+    let sAuto = makeDefaultState();
+    sAuto = modeAReducer(sAuto, { type: 'TOGGLE_AUTO_FOCUS' });
+    expect(sAuto.autoFocusScreen).toBe(true);
+    sAuto = modeAReducer(sAuto, { type: 'DRAG_LENS_POSITION', nextLensX: 2, nextLensY: 0 });
+    expect(sAuto.autoFocusPausedByLensDrag).toBe(true);
+
+    const afterReset = modeAReducer(sAuto, { type: 'RESET_ALL' });
+    expect(afterReset.autoFocusPausedByLensDrag).toBe(false);
+    const afterDrag = modeAReducer(afterReset, { type: 'SET_OBJECT_DISTANCE', objectDistanceCm: 28 });
+    expect(afterDrag.autoFocusScreen).toBe(false);
+
+    const afterSwitch = modeAReducer(sAuto, { type: 'SWITCH_SOURCE', nextKey: 'f-led' });
+    expect(afterSwitch.autoFocusPausedByLensDrag).toBe(false);
+
+    // 3. RESET_ALL clears splitUpper* coordinates
+    let sSplit = makeDefaultState();
+    sSplit = modeAReducer(sSplit, { type: 'ENTER_REVERSIBILITY_SPLIT' });
+    sSplit = modeAReducer(sSplit, { type: 'DRAG_LENS_POSITION', nextLensX: 3, nextLensY: 0, fromSplitUpper: true });
+    expect(sSplit.splitUpperLensXCm).not.toBeNull();
+    const resetSplit = modeAReducer(sSplit, { type: 'RESET_ALL' });
+    expect(resetSplit.splitUpperLensXCm).toBeNull();
+    expect(resetSplit.splitUpperObjectDistanceCm).toBeNull();
+    expect(resetSplit.splitUpperScreenDistanceCm).toBeNull();
+
+    // 4. APPLY_DIRECTOR_PATCH setting rayDisplayLevel resets rayAnimState to idle
+    const hiddenRay: ModeAState = { ...makeDefaultState(), rayDisplayLevel: 1, rayAnimState: 'hidden-after-drag' };
+    const patchedRay = modeAReducer(hiddenRay, { type: 'APPLY_DIRECTOR_PATCH', patch: { rayDisplayLevel: 2 } });
+    expect(patchedRay.rayDisplayLevel).toBe(2);
+    expect(patchedRay.rayAnimState).toBe('idle');
+
+    // 5. Manual screen drag after lens drag disables autoFocus cleanly instead of hijacking back to real image
+    let sManualScreen = makeDefaultState();
+    sManualScreen = modeAReducer(sManualScreen, { type: 'TOGGLE_AUTO_FOCUS' });
+    sManualScreen = modeAReducer(sManualScreen, { type: 'DRAG_LENS_POSITION', nextLensX: 2, nextLensY: 0 });
+    expect(sManualScreen.autoFocusPausedByLensDrag).toBe(true);
+    const draggedScreen = modeAReducer(sManualScreen, { type: 'SET_SCREEN_DISTANCE', screenDistanceCm: 28 });
+    expect(draggedScreen.autoFocusScreen).toBe(false);
+    expect(draggedScreen.autoFocusPausedByLensDrag).toBe(false);
+    expect(draggedScreen.screenDistanceCm).toBeCloseTo(28, 1);
+
+    // 6. SET_FOCAL_LENGTH and SET_SCREEN_DISTANCE in split view clear splitUpper* overrides
+    let sSplit2 = makeDefaultState();
+    sSplit2 = modeAReducer(sSplit2, { type: 'ENTER_REVERSIBILITY_SPLIT' });
+    sSplit2 = modeAReducer(sSplit2, { type: 'DRAG_LENS_POSITION', nextLensX: 3, nextLensY: 0, fromSplitUpper: true });
+    expect(sSplit2.splitUpperLensXCm).not.toBeNull();
+    const afterF = modeAReducer(sSplit2, { type: 'SET_FOCAL_LENGTH', focalLengthCm: 12 });
+    expect(afterF.splitUpperLensXCm).toBeNull();
+    const afterV = modeAReducer(sSplit2, { type: 'SET_SCREEN_DISTANCE', screenDistanceCm: 22 });
+    expect(afterV.splitUpperLensXCm).toBeNull();
+
+    // 7. Non-finite SET_FOCAL_LENGTH and split-view SET_OBJECT_DISTANCE are safely ignored
+    const base = makeDefaultState();
+    expect(modeAReducer(base, { type: 'SET_FOCAL_LENGTH', focalLengthCm: Number.NaN })).toEqual(base);
+    expect(modeAReducer(base, { type: 'SET_FOCAL_LENGTH', focalLengthCm: Number.POSITIVE_INFINITY })).toEqual(base);
+    const inSplit = modeAReducer(base, { type: 'ENTER_REVERSIBILITY_SPLIT' });
+    expect(modeAReducer(inSplit, { type: 'SET_OBJECT_DISTANCE', objectDistanceCm: Number.NaN })).toEqual(inSplit);
+  });
+
+  it('MA-38: auto-focus toggles sync oneShapeRayTarget, u respects left occluder clamp, virtual zone clears lens-drag pause, probe guard avoids side effects, candle reset matches 15 cm', () => {
+    // 1. TOGGLE_AUTO_FOCUS and TOGGLE_AUTO_FOCUS_SHADOW sync oneShapeRayTarget
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    expect(s.oneShapeRayTarget).toBe('silhouette');
+    s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS' });
+    expect(s.autoFocusScreen).toBe(true);
+    expect(s.oneShapeRayTarget).toBe('source');
+    s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS_SHADOW' });
+    expect(s.autoFocusShadow).toBe(true);
+    expect(s.oneShapeRayTarget).toBe('silhouette');
+
+    // 2. SET_OBJECT_DISTANCE respects left occluder safe clearance (-occluderXCm + 1.5)
+    const beforeU = s.occluderXCm;
+    const clampedU = modeAReducer(s, { type: 'SET_OBJECT_DISTANCE', objectDistanceCm: 5 });
+    expect(clampedU.objectDistanceCm).toBeGreaterThanOrEqual(-beforeU + 1.5 - 1e-6);
+
+    // 3. autoFocusPausedByLensDrag is cleared when dragged into virtual/no-real-image zone
+    let sVirt = makeDefaultState();
+    sVirt = modeAReducer(sVirt, { type: 'TOGGLE_AUTO_FOCUS' });
+    sVirt = modeAReducer(sVirt, { type: 'DRAG_LENS_POSITION', nextLensX: -22, nextLensY: 0 });
+    expect(sVirt.autoFocusScreen).toBe(false);
+    expect(sVirt.autoFocusPausedByLensDrag).toBe(false);
+
+    // 4. Illegal SET_CANDLE_PROBE_ENABLED does not mutate rayDisplayLevel or rayAnimState
+    const fLedHidden: ModeAState = {
+      ...makeDefaultState(),
+      sourceKind: 'f-led',
+      rayDisplayLevel: 0,
+      rayAnimState: 'hidden-after-drag',
+    };
+    const afterIllegalProbe = modeAReducer(fLedHidden, { type: 'SET_CANDLE_PROBE_ENABLED', enabled: true });
+    expect(afterIllegalProbe.candleProbeEnabled).toBe(false);
+    expect(afterIllegalProbe.rayDisplayLevel).toBe(0);
+    expect(afterIllegalProbe.rayAnimState).toBe('hidden-after-drag');
+
+    // 5. Candle RESET_ALL aligns screenDistanceCm with cold-start conjugate (15 cm)
+    const resetCandle = modeAReducer(makeDefaultState(), { type: 'RESET_ALL' });
+    expect(resetCandle.screenDistanceCm).toBe(15);
+  });
+
+  it('MA-39: round-2 invariants — auto-focus toggles clear lens-drag pause, right-side 1-shape preserves target, director u clamps left occluder, split drag resets rayAnimState', () => {
+    // 1. TOGGLE_AUTO_FOCUS_SHADOW and TOGGLE_AUTO_FOCUS clear autoFocusPausedByLensDrag
+    let s = makeDefaultState();
+    s = modeAReducer(s, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    s = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS' });
+    s = modeAReducer(s, { type: 'DRAG_LENS_POSITION', nextLensX: 1, nextLensY: 0 });
+    expect(s.autoFocusPausedByLensDrag).toBe(true);
+    const sShadow = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS_SHADOW' });
+    expect(sShadow.autoFocusShadow).toBe(true);
+    expect(sShadow.autoFocusPausedByLensDrag).toBe(false);
+    const sResume = modeAReducer(s, { type: 'TOGGLE_AUTO_FOCUS' });
+    expect(sResume.autoFocusScreen).toBe(true);
+    expect(sResume.autoFocusPausedByLensDrag).toBe(false);
+
+    // 2. Right-side 1-shape does not mutate oneShapeRayTarget on auto-focus or snap-to-real-image
+    let sRight = makeDefaultState();
+    sRight = modeAReducer(sRight, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    sRight = modeAReducer(sRight, { type: 'SET_OCCLUDER_X', xCm: 8 });
+    expect(sRight.oneShapeRayTarget).toBe('silhouette');
+    sRight = modeAReducer(sRight, { type: 'SNAP_SCREEN_TO_REAL_IMAGE' });
+    expect(sRight.oneShapeRayTarget).toBe('silhouette');
+    sRight = modeAReducer(sRight, { type: 'TOGGLE_AUTO_FOCUS' });
+    expect(sRight.oneShapeRayTarget).toBe('silhouette');
+
+    // 3. APPLY_DIRECTOR_PATCH clamps objectDistanceCm against left occluder clearance
+    let sDir = makeDefaultState();
+    sDir = modeAReducer(sDir, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    const occBefore = sDir.occluderXCm;
+    sDir = modeAReducer(sDir, { type: 'APPLY_DIRECTOR_PATCH', patch: { objectDistanceCm: 5 } });
+    expect(sDir.objectDistanceCm).toBeGreaterThanOrEqual(-occBefore + 1.5 - 1e-6);
+
+    // 4. Split view lens drag clears playing rayAnimState
+    let sSplit = makeDefaultState();
+    sSplit = modeAReducer(sSplit, { type: 'ENTER_REVERSIBILITY_SPLIT' });
+    sSplit = { ...sSplit, rayAnimState: 'playing' };
+    const afterSplitDrag = modeAReducer(sSplit, { type: 'DRAG_LENS_POSITION', nextLensX: 2, nextLensY: 0 });
+    expect(afterSplitDrag.rayAnimState).toBe('idle');
+
+    // 5. SET_SCREEN_DISTANCE with right-side 1-shape never flips occluder to left side
+    let sRightFlip = makeDefaultState();
+    sRightFlip = modeAReducer(sRightFlip, { type: 'TOGGLE_OCCLUSION_PRESET', presetId: 'B1' });
+    sRightFlip = modeAReducer(sRightFlip, { type: 'SET_OCCLUDER_X', xCm: 8 });
+    sRightFlip = modeAReducer(sRightFlip, { type: 'SET_SCREEN_DISTANCE', screenDistanceCm: 2.0 });
+    expect(sRightFlip.occluderXCm).toBeGreaterThan(0);
+  });
+
+  it('MA-40: audit regressions — split NaN screen guard, upper lens Y isolation & snapshot round-trip, shadow notice key, and director extreme occluderX', () => {
+    // 1. SET_SCREEN_DISTANCE in reversibility split view rejects NaN / Infinity
+    let sSplit = makeDefaultState();
+    sSplit = modeAReducer(sSplit, { type: 'ENTER_REVERSIBILITY_SPLIT' });
+    const afterNaN = modeAReducer(sSplit, { type: 'SET_SCREEN_DISTANCE', screenDistanceCm: Number.NaN });
+    const afterInf = modeAReducer(sSplit, { type: 'SET_SCREEN_DISTANCE', screenDistanceCm: Number.POSITIVE_INFINITY });
+    expect(afterNaN).toBe(sSplit);
+    expect(afterInf).toBe(sSplit);
+
+    // 2. Dragging upper lens keeps lower lensOffsetYCm untouched and preserves splitUpper* across exit/re-enter
+    sSplit = { ...sSplit, lensOffsetYCm: 0.4 };
+    const draggedUpper = modeAReducer(sSplit, {
+      type: 'DRAG_LENS_POSITION',
+      nextLensX: 4,
+      nextLensY: 2.2,
+      fromSplitUpper: true,
+    });
+    expect(draggedUpper.lensOffsetYCm).toBeCloseTo(0.4, 6);
+    expect(draggedUpper.splitUpperLensXCm).toBeCloseTo(4, 1);
+    const exited = modeAReducer(draggedUpper, { type: 'EXIT_REVERSIBILITY_SPLIT' });
+    const reentered = modeAReducer(exited, { type: 'ENTER_REVERSIBILITY_SPLIT' });
+    expect(reentered.splitUpperLensXCm).toBeCloseTo(draggedUpper.splitUpperLensXCm!, 1);
+    expect(reentered.splitUpperObjectDistanceCm).toBeCloseTo(draggedUpper.splitUpperObjectDistanceCm!, 1);
+    expect(reentered.splitUpperScreenDistanceCm).toBeCloseTo(draggedUpper.splitUpperScreenDistanceCm!, 1);
+
+    // 3. APPLY_DIRECTOR_PATCH with extreme negative occluderXCm still respects optical-rail max u
+    let sExtreme = makeDefaultState();
+    sExtreme = modeAReducer(sExtreme, {
+      type: 'APPLY_DIRECTOR_PATCH',
+      patch: { objectDistanceCm: 30, occluderMode: 1, occluderXCm: -999 },
+    });
+    expect(sExtreme.objectDistanceCm).toBeLessThanOrEqual(48 + 1e-6);
+    expect(sExtreme.objectDistanceCm).toBeGreaterThanOrEqual(1);
+    expect(Number.isFinite(sExtreme.occluderXCm)).toBe(true);
+  });
+
+  it('MA-41: R2 invariants — NaN Y/lens drag guards and collimated shadow snap clears stale notice', () => {
+    // 1. DRAG_LENS_POSITION and Y/wax setters reject NaN / Infinity without poisoning state
+    const base = makeDefaultState();
+    expect(modeAReducer(base, { type: 'DRAG_LENS_POSITION', nextLensX: Number.NaN, nextLensY: 0 })).toBe(base);
+    expect(modeAReducer(base, { type: 'DRAG_LENS_POSITION', nextLensX: 0, nextLensY: Number.POSITIVE_INFINITY })).toBe(base);
+    expect(modeAReducer(base, { type: 'SET_SOURCE_OFFSET_Y', offsetYCm: Number.NaN })).toBe(base);
+    expect(modeAReducer(base, { type: 'SET_CANDLE_BASE_Y', baseYCm: Number.NaN })).toBe(base);
+    expect(modeAReducer(base, { type: 'SET_WAX_HEIGHT', waxHeightCm: Number.POSITIVE_INFINITY })).toBe(base);
+    expect(modeAReducer(base, { type: 'SET_SCREEN_OFFSET_Y', offsetYCm: Number.NaN })).toBe(base);
+
+    // 2. SNAP_SCREEN_TO_SHADOW under collimatedParallel clears any stale focusLimitNoticeState
+    const withNotice: ModeAState = {
+      ...makeDefaultState(),
+      collimatedParallel: true,
+      focusLimitNoticeState: { key: 'stale', text: 'stale notice' },
+    };
+    const snapped = modeAReducer(withNotice, { type: 'SNAP_SCREEN_TO_SHADOW' });
+    expect(snapped.focusLimitNoticeState).toBeNull();
   });
 });

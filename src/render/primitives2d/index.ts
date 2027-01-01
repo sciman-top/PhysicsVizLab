@@ -87,7 +87,7 @@ export function drawRulerScale(
 
     if (isMajor) {
       ctx.fillStyle = labelColor;
-      ctx.font = canvasFont(Math.round(12 * s), 600);
+      ctx.font = canvasFont(Math.max(14, Math.round(14 * s)), 600);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillText(formatLabel(rounded), tx, options.y + 13 * s);
@@ -141,8 +141,20 @@ export function drawCornerAttributionImprint(
   const rightX = width - Math.max(28, Math.round(width * 0.024));
   const baseY = height - Math.max(22, Math.round(height * 0.032));
   ctx.save();
+  // Subtle ambient diagonal micro-imprint (survives corner cropping, zero visual clutter)
+  if (width >= 600 && height >= 320) {
+    ctx.save();
+    ctx.translate(width * 0.22, height * 0.22);
+    ctx.rotate(-0.24);
+    ctx.font = canvasFont(Math.max(12, Math.round(fontSize * 1.25)), 600);
+    ctx.fillStyle = 'rgba(196, 218, 244, 0.032)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${AUTHOR_WATERMARK_LINES[0] ?? ''} · ${AUTHOR_WATERMARK_LINES[1] ?? ''}`, 0, 0);
+    ctx.restore();
+  }
   ctx.font = canvasFont(fontSize, 600);
-  ctx.fillStyle = 'rgba(186, 212, 242, 0.24)';
+  ctx.fillStyle = 'rgba(186, 212, 242, 0.28)';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'bottom';
   ctx.fillText(AUTHOR_WATERMARK_LINES[0] ?? '', rightX, baseY - lineStep * 2);

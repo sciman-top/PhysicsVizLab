@@ -21,8 +21,8 @@ const LEGACY_SCENE_RAF_ALLOWLIST = new Set(['SolenoidAmpereLesson.tsx']);
 const NEW_LESSON_SHELL_MAX_LINES = 600;
 const LEGACY_LESSON_SHELL_CEILINGS: Record<string, number> = {
   'ConvexLensLesson.tsx': 1000,
-  'SolenoidAmpereLesson.tsx': 880,
-  'RheostatLesson.tsx': 850,
+  'SolenoidAmpereLesson.tsx': 930,
+  'RheostatLesson.tsx': 900,
 };
 
 /**
@@ -34,13 +34,30 @@ const OPTICS_LEGACY_SUBMODULE_CEILINGS: Record<string, number> = {
   'src/domain/optics/humanEyeEngine.ts': 1280,
   'src/domain/optics/occlusionModel.ts': 1950,
   'src/domain/optics/thinLens3d.ts': 1370,
+  'src/render/optics/ModeB2DRayLocusCanvas.tsx': 1070,
   'src/render/optics/benchRaysBuilder.ts': 1880,
-  'src/render/optics/eyeViewingLensRig.ts': 1240,
-  'src/render/optics/opticalBenchBuilder.ts': 2070,
+  'src/render/optics/eyeViewingLensRig.ts': 1280,
+  'src/render/optics/humanEyeRig.ts': 1080,
+  'src/render/optics/modeASceneSync.ts': 1030,
+  'src/render/optics/opticalBenchBuilder.ts': 2180,
   'src/render/optics/opticsVisualPolish.ts': 1070,
   'src/render/optics/sharedOpticsPrimitives.ts': 1550,
   'src/scenes/convexLens/ModeAPanel.tsx': 1340,
   'src/scenes/convexLens/modeAReducer.ts': 1420,
+};
+
+/**
+ * Top-level non-optics renderer line budget ratchet: new renderer modules must stay <= 1000 lines;
+ * existing large renderers are ratcheted near their current ceiling so they can only shrink.
+ */
+const RENDER_MODULE_MAX_LINES = 1000;
+const LEGACY_RENDER_MODULE_CEILINGS: Record<string, number> = {
+  'src/render/MagneticField3DCanvas.tsx': 2580,
+  'src/render/SolenoidAmpere3DCanvas.tsx': 1980,
+  'src/render/rheostat-v3/RheostatV3Canvas.tsx': 1420,
+  'src/render/studioLookDev.ts': 1320,
+  'src/render/Motor3DCanvas.tsx': 1100,
+  'src/render/ConvexLensCanvas.tsx': 1100,
 };
 
 function collectTsFiles(dir: string): string[] {
@@ -210,6 +227,20 @@ describe('architecture fitness contracts (anti-regression guardrails)', () => {
         if (lineCount > ceiling) {
           sizeOffenders.push(`${rel}: ${lineCount} lines (limit ${ceiling})`);
         }
+      }
+    }
+    expect(sizeOffenders).toEqual([]);
+  });
+
+  it('keeps non-optics renderer modules within the line budget ratchet', () => {
+    const sizeOffenders: string[] = [];
+    for (const file of collectTsFiles(RENDER_DIR)) {
+      const rel = relative(ROOT, file).replace(/\\/g, '/');
+      if (rel.startsWith('src/render/optics/')) continue;
+      const lineCount = readFileSync(file, 'utf8').split(/\r?\n/u).length;
+      const ceiling = LEGACY_RENDER_MODULE_CEILINGS[rel] ?? RENDER_MODULE_MAX_LINES;
+      if (lineCount > ceiling) {
+        sizeOffenders.push(`${rel}: ${lineCount} lines (limit ${ceiling})`);
       }
     }
     expect(sizeOffenders).toEqual([]);

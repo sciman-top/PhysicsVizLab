@@ -118,6 +118,7 @@
     ],
     "renderEngine": "3d",
     "immersive": true,
+    "offlineHdr": false,
     "entry": "./ConvexLensLesson",
     "exportName": "ConvexLensLesson"
   }

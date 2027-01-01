@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const ADR_LOG = 'docs/09_决策记录.md';
-const ROOT_SURFACES = ['AGENTS.md', 'README.md', 'README_先读我.md'];
+const ROOT_SURFACES = ['AGENTS.md', 'README.md', 'README_先读我.md', 'deliverables/README.md'];
 const AGENTS_MAX_LINES = 130;
 const AGENTS_MAX_BYTES = 16 * 1024;
 
@@ -62,6 +62,22 @@ describe('core repo entry contracts', () => {
     const text = readText('AGENTS.md');
     expect(text.split(/\r?\n/).length).toBeLessThanOrEqual(AGENTS_MAX_LINES);
     expect(statSync(join(ROOT, 'AGENTS.md')).size).toBeLessThanOrEqual(AGENTS_MAX_BYTES);
+  });
+
+  it('keeps every `docs/XX_*.md` reference in active docs, READMEs, skills and schemas resolvable', () => {
+    const schemaFiles = readdirSync(join(ROOT, 'schemas'))
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => `schemas/${name}`);
+    const missingDocs: string[] = [];
+    for (const file of [...surfaces, ...schemaFiles]) {
+      for (const match of readText(file).matchAll(/(?<![/\w.-])docs\/\d{2}_[^\s`"'()（）,，。;；:：]+?\.md\b/g)) {
+        const target = match[0];
+        if (!existsSync(join(ROOT, target))) {
+          missingDocs.push(`${file} -> ${target}`);
+        }
+      }
+    }
+    expect(missingDocs).toEqual([]);
   });
 });
 

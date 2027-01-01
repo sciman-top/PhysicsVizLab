@@ -374,4 +374,13 @@ describe('live continuous motor simulation (standalone classroom track)', () => 
       expect(Math.abs(Math.sin(sim.theta))).toBeLessThan(1e-6);
     }
   });
+
+  it('guards snapStepMotorAngle against non-finite theta and non-positive stepDeg without hanging', () => {
+    expect(snapStepMotorAngle(Number.NaN, 1, 15)).toBe(0);
+    expect(snapStepMotorAngle(Number.POSITIVE_INFINITY, 1, 15)).toBe(0);
+    expect(snapStepMotorAngle(Number.NEGATIVE_INFINITY, -1, 15)).toBe(0);
+    expect(snapStepMotorAngle(0, 1, 0)).toBeCloseTo((15 * Math.PI) / 180, 9);
+    expect(snapStepMotorAngle(0, -1, -10)).toBeCloseTo((-15 * Math.PI) / 180, 9);
+    expect(snapStepMotorAngle(0, 1, Number.NaN)).toBeCloseTo((15 * Math.PI) / 180, 9);
+  });
 });

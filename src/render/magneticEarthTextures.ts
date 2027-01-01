@@ -15,6 +15,7 @@ import earthAlbedoUrl from '../assets/earth/earth-albedo.webp?url';
 import earthNormalUrl from '../assets/earth/earth-normal.webp?url';
 import earthSpecularUrl from '../assets/earth/earth-specular.webp?url';
 import earthCloudsUrl from '../assets/earth/earth-clouds.webp?url';
+import { resolveOfflineImageUrl } from './ThreeSceneHost';
 
 export interface EarthTexturePack {
   albedo: Texture;
@@ -61,14 +62,14 @@ function buildRoughnessFromSpecularImage(img: HTMLImageElement): CanvasTexture {
 export function createEarthTexturePack(onRoughnessReady?: (tex: Texture) => void): EarthTexturePack {
   const loader = new TextureLoader();
 
-  const albedo = loader.load(earthAlbedoUrl);
+  const albedo = loader.load(resolveOfflineImageUrl(earthAlbedoUrl));
   albedo.colorSpace = SRGBColorSpace;
   albedo.wrapS = RepeatWrapping;
 
-  const normal = loader.load(earthNormalUrl);
+  const normal = loader.load(resolveOfflineImageUrl(earthNormalUrl));
   normal.wrapS = RepeatWrapping;
 
-  const clouds = loader.load(earthCloudsUrl);
+  const clouds = loader.load(resolveOfflineImageUrl(earthCloudsUrl));
   clouds.colorSpace = SRGBColorSpace;
   clouds.wrapS = RepeatWrapping;
 
@@ -83,15 +84,17 @@ export function createEarthTexturePack(onRoughnessReady?: (tex: Texture) => void
   }
   let roughness: Texture = new CanvasTexture(fallbackCanvas);
   roughness.wrapS = RepeatWrapping;
+  let disposed = false;
 
   const specImg = new Image();
   specImg.onload = () => {
+    if (disposed) return;
     const converted = buildRoughnessFromSpecularImage(specImg);
     roughness.dispose();
     roughness = converted;
     onRoughnessReady?.(converted);
   };
-  specImg.src = earthSpecularUrl;
+  specImg.src = resolveOfflineImageUrl(earthSpecularUrl);
 
   return {
     albedo,
@@ -99,6 +102,10 @@ export function createEarthTexturePack(onRoughnessReady?: (tex: Texture) => void
     roughness,
     clouds,
     dispose: () => {
+      if (disposed) return;
+      disposed = true;
+      specImg.onload = null;
+      specImg.onerror = null;
       albedo.dispose();
       normal.dispose();
       roughness.dispose();

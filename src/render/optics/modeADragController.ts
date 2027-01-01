@@ -132,7 +132,11 @@ export function createModeADragController(options: ModeADragControllerOptions): 
 
   const getDraggableEntries = (): Array<{ root: Object3D; kind: ModeADragTargetKind }> => {
     const p = getActiveDragProps();
-    const probeActive = Boolean(p.candleProbeEnabled) && p.sourceKind === 'candle' && !p.collimatedParallel;
+    const probeActive =
+      Boolean(p.candleProbeEnabled) &&
+      p.sourceKind === 'candle' &&
+      !p.collimatedParallel &&
+      !(p.occluderMode === 2 && p.occluderXCm < -0.05 && p.oneShapeRayTarget !== 'source');
     const canDragOccluder =
       rig.occluderAssembly.group.visible && Boolean(p.onDragOccluderX || p.onDragOccluderOffsetY);
     return [
@@ -385,45 +389,59 @@ export function createModeADragController(options: ModeADragControllerOptions): 
             : p.occluderMode !== 0 && clampedOccX < -0.05 && xSign < 0
               ? occAbsX - 1.5
               : Number.POSITIVE_INFINITY;
+        const sourceAbsX = p.lensXCm - xSign * p.objectDistanceCm;
+        const screenAbsX = p.lensXCm + xSign * p.screenDistanceCm;
         let railMinX: number;
         let railMaxX: number;
-        if (!p.isSplitPane) {
-          const sourceAbsX = p.lensXCm - xSign * p.objectDistanceCm;
-          const screenAbsX = p.lensXCm + xSign * p.screenDistanceCm;
-          if (xSign > 0) {
-            railMinX = Math.max(
-              p.collimatedParallel ? BENCH_SAFE_MIN_X_CM : BENCH_SAFE_MIN_X_CM + MIN_OBJECT_DISTANCE_CM,
-              p.collimatedParallel ? BENCH_SAFE_MIN_X_CM : sourceAbsX + MIN_OBJECT_DISTANCE_CM,
-              minFromOcc,
-            );
-            railMaxX = Math.min(
-              p.screenRemoved ? BENCH_SAFE_MAX_X_CM : BENCH_SAFE_MAX_X_CM - MIN_SCREEN_DISTANCE_CM,
-              p.screenRemoved ? BENCH_SAFE_MAX_X_CM : screenAbsX - MIN_SCREEN_DISTANCE_CM,
-              maxFromOcc,
-            );
-          } else {
-            railMinX = Math.max(
-              p.screenRemoved ? BENCH_SAFE_MIN_X_CM : BENCH_SAFE_MIN_X_CM + MIN_SCREEN_DISTANCE_CM,
-              p.screenRemoved ? BENCH_SAFE_MIN_X_CM : screenAbsX + MIN_SCREEN_DISTANCE_CM,
-              minFromOcc,
-            );
-            railMaxX = Math.min(
-              p.collimatedParallel ? BENCH_SAFE_MAX_X_CM : BENCH_SAFE_MAX_X_CM - MIN_OBJECT_DISTANCE_CM,
-              p.collimatedParallel ? BENCH_SAFE_MAX_X_CM : sourceAbsX - MIN_OBJECT_DISTANCE_CM,
-              maxFromOcc,
-            );
-          }
+        if (xSign > 0) {
+          railMinX = Math.max(
+            p.collimatedParallel ? BENCH_SAFE_MIN_X_CM : BENCH_SAFE_MIN_X_CM + MIN_OBJECT_DISTANCE_CM,
+            p.collimatedParallel ? BENCH_SAFE_MIN_X_CM : sourceAbsX + MIN_OBJECT_DISTANCE_CM,
+            minFromOcc,
+          );
+          railMaxX = Math.min(
+            p.screenRemoved ? BENCH_SAFE_MAX_X_CM : BENCH_SAFE_MAX_X_CM - MIN_SCREEN_DISTANCE_CM,
+            p.screenRemoved ? BENCH_SAFE_MAX_X_CM : screenAbsX - MIN_SCREEN_DISTANCE_CM,
+            maxFromOcc,
+          );
         } else {
-          railMinX = Math.max(-20, minFromOcc);
-          railMaxX = Math.min(20, maxFromOcc);
+          railMinX = Math.max(
+            p.screenRemoved ? BENCH_SAFE_MIN_X_CM : BENCH_SAFE_MIN_X_CM + MIN_SCREEN_DISTANCE_CM,
+            p.screenRemoved ? BENCH_SAFE_MIN_X_CM : screenAbsX + MIN_SCREEN_DISTANCE_CM,
+            minFromOcc,
+          );
+          railMaxX = Math.min(
+            p.collimatedParallel ? BENCH_SAFE_MAX_X_CM : BENCH_SAFE_MAX_X_CM - MIN_OBJECT_DISTANCE_CM,
+            p.collimatedParallel ? BENCH_SAFE_MAX_X_CM : sourceAbsX - MIN_OBJECT_DISTANCE_CM,
+            maxFromOcc,
+          );
         }
         const clampedWorldX = railMinX > railMaxX ? p.lensXCm : Math.max(railMinX, Math.min(railMaxX, rawX));
         let nextLensX = Number(p.lensXCm.toFixed(1));
         if (dragAxis === 'x') {
-          const snappedWorldX = railMinX > railMaxX ? clampedWorldX : lensXSnapper.step(clampedWorldX, [0]);
+          const focusLensTargets: number[] = [];
+          if (!p.collimatedParallel && !p.screenRemoved) {
+            const totalSpanL = xSign * (screenAbsX - sourceAbsX);
+            const disc = totalSpanL * totalSpanL - 4 * p.focalLengthCm * totalSpanL;
+            if (disc >= 0) {
+              const root = Math.sqrt(disc);
+              const u1 = (totalSpanL - root) * 0.5;
+              const u2 = (totalSpanL + root) * 0.5;
+              if (u1 >= MIN_OBJECT_DISTANCE_CM) focusLensTargets.push(sourceAbsX + xSign * u1);
+              if (u2 >= MIN_OBJECT_DISTANCE_CM && Math.abs(u2 - u1) > 1e-3) focusLensTargets.push(sourceAbsX + xSign * u2);
+            }
+          }
+          const lensTargets = [0, ...focusLensTargets];
+          const snappedWorldX = railMinX > railMaxX ? clampedWorldX : lensXSnapper.step(clampedWorldX, lensTargets);
           const finalWorldX =
             railMinX > railMaxX ? p.lensXCm : Math.max(railMinX, Math.min(railMaxX, snappedWorldX));
           nextLensX = Number(finalWorldX.toFixed(1));
+          const hitSharpFocus = focusLensTargets.some((t) => Math.abs(finalWorldX - t) < 1e-3);
+          if (hitSharpFocus) {
+            emitSnapPulse(`lens_focus_${nextLensX.toFixed(2)}`, screenAbsX, p.lensOffsetYCm, 0x10b981);
+          } else {
+            lastSnapKey = '';
+          }
         }
         const nextLensY =
           dragAxis === 'y'
@@ -559,7 +577,8 @@ export function createModeADragController(options: ModeADragControllerOptions): 
       (activeDrag === 'candle-probe' &&
         Boolean(p.candleProbeEnabled) &&
         p.sourceKind === 'candle' &&
-        !p.collimatedParallel) ||
+        !p.collimatedParallel &&
+        !(p.occluderMode === 2 && p.occluderXCm < -0.05 && p.oneShapeRayTarget !== 'source')) ||
       (activeDrag === 'source' && rig.sourceAssembly.group.visible) ||
       activeDrag === 'lens' ||
       (activeDrag === 'screen' && rig.screenAssembly.group.visible) ||

@@ -31,8 +31,8 @@ description: >-
 ## 二、正式 3D 教具建模与资产复用（`tools/blender/build_<slug>.py`）
 
 1. **复用材质真源与母件库**：
-   - 经 `tools/blender/pbr_materials.py`（`create_principled_material(bpy, material_id)`）直接消费 `src/design/physicalMaterials.json`；带贴图载体条目不接线 IOR/涂层/体积/次表面，写非默认值直接 fail-closed；
-   - 新课优先通过 `bpy.data.libraries.load(lab_kit.blend, link=True)` 链接 `assets/library/lab_kit.blend` 公制母件与 Geometry Nodes Rig（`PVL_Rig_VectorArrow` / `PVL_Rig_HelicalSpring` / `PVL_Rig_CatenaryLead`）；
+   - 经 `tools/blender/pbr_materials.py`（`create_principled_material(bpy, material_id)`）与 `tools/blender/mesh_polish.py` 直接消费 `src/design/physicalMaterials.json` 与共享几何/AO 工具（带贴图载体条目不接线 IOR/涂层/体积/次表面，写非默认值直接 fail-closed）；
+   - 代码驱动工作流优先复用 Python 参数化零件/材质辅助模块；仅在真实新课确需外部链接时再使用 `assets/library/lab_kit.blend`（避免空建无生产消费者的二进制母件）；
    - 凡涉及 3D 人手/皮肤/握持器物，先读 [open-3d-assets-and-industrial-pipeline.md](./references/open-3d-assets-and-industrial-pipeline.md)，复用 `src/render/studioLookDev.ts` 预积分皮肤 SSS 与暖润三点光。
 2. **几何质量、光追 AO 烘焙与稳定节点合同**：
    - 输出至正式路径 `assets/models/<slug>/{<slug>.blend, <slug>.glb, <slug>.source.json}`；

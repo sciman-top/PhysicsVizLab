@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   SOLENOID_CASES,
   computeRightHandPose,
@@ -16,6 +16,7 @@ import { useWatermark } from '../render/Watermark';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import {
+  buildPresetQueryString,
   readMergedUrlParams,
   readUrlBoolean,
   readUrlEnum,
@@ -41,38 +42,39 @@ const STAGE_LABELS: Record<SolenoidStageMode, string> = {
 };
 
 const CORE_LABELS: Record<CoreMode, string> = {
-  hollow: '空心',
-  iron: '实心铁芯',
-  'iron-xray': '铁芯透视',
+  hollow: '铁芯：空心',
+  iron: '铁芯：实心',
+  'iron-xray': '铁芯：透视',
 };
 
-// Shared look of the bottom-left in-stage scientific boundary notes (classroom back-row floor: 15px)
+// Shared look of the bottom-left in-stage scientific boundary notes (classroom back-row floor: 17px)
 const STAGE_NOTE_STYLE: CSSProperties = {
-  padding: '6px 12px',
+  padding: '8px 14px',
   borderRadius: 10,
-  background: 'rgba(8, 17, 30, 0.78)',
-  color: '#e2e8f0',
-  fontSize: 15,
-  fontWeight: 500,
-  lineHeight: 1.35,
+  background: 'var(--pvl-pill-bg)',
+  color: 'var(--pvl-pill-text)',
+  fontSize: 17,
+  fontWeight: 600,
+  lineHeight: 1.4,
   letterSpacing: '0.01em',
   pointerEvents: 'none',
-  maxWidth: 760,
+  maxWidth: 820,
 };
 
 export function SolenoidAmpereLesson() {
-  const urlParams = readMergedUrlParams();
+  const urlParams = useMemo(() => readMergedUrlParams(), []);
+  const initialStage = useMemo(() => readUrlEnum(urlParams, 'stage', STAGE_MODES, 'single'), [urlParams]);
   const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
   const watermark = useWatermark();
 
-  const [stage, setStage] = useState<SolenoidStageMode>(() =>
-    readUrlEnum(urlParams, 'stage', STAGE_MODES, 'single'),
-  );
+  const [stage, setStage] = useState<SolenoidStageMode>(initialStage);
   const [caseId, setCaseId] = useState<SolenoidCaseId>(() => {
     const raw = readUrlEnum(urlParams, 'case', CASE_IDS_STR, '1');
     return Number(raw) as SolenoidCaseId;
   });
-  const [comparePairIndex, setComparePairIndex] = useState<0 | 1>(0);
+  const [comparePairIndex, setComparePairIndex] = useState<0 | 1>(() =>
+    readUrlEnum(urlParams, 'pair', ['0', '1'] as const, '0') === '1' ? 1 : 0,
+  );
 
   // Manual teacher-controlled winding progress (NEVER auto-plays on load)
   const [windingProgressA, setWindingProgressA] = useState(0);
@@ -83,12 +85,14 @@ export function SolenoidAmpereLesson() {
 
   // Independent layer toggles (clean initial state: only +/- terminals & lead in/out arrows, zero auto-play)
   const [showHand, setShowHand] = useState(() => readUrlBoolean(urlParams, 'hand', false));
-  const [handTranslucent, setHandTranslucent] = useState(false);
+  const [handTranslucent, setHandTranslucent] = useState(() => readUrlBoolean(urlParams, 'handXray', false));
   const [handGrip, setHandGrip] = useState<HandGripMode>(() =>
     readUrlEnum(urlParams, 'grip', GRIP_MODES, 'default'),
   );
   const [showCurrentArrows, setShowCurrentArrows] = useState(
-    () => readUrlBoolean(urlParams, 'current', false) || readUrlBoolean(urlParams, 'play', false),
+    () =>
+      readUrlBoolean(urlParams, 'current', false) ||
+      (initialStage !== 'winding' && readUrlBoolean(urlParams, 'play', false)),
   );
   const [wireTranslucent, setWireTranslucent] = useState(() => readUrlBoolean(urlParams, 'wireXray', false));
   const [currentSpeed, setCurrentSpeed] = useState<0.25 | 0.5 | 1 | 1.5 | 2 | 3>(0.5);
@@ -100,7 +104,9 @@ export function SolenoidAmpereLesson() {
   const [coreMode, setCoreMode] = useState<CoreMode>(() =>
     readUrlEnum(urlParams, 'core', CORE_MODES, 'hollow'),
   );
-  const [playingFlow, setPlayingFlow] = useState(() => readUrlBoolean(urlParams, 'play', false));
+  const [playingFlow, setPlayingFlow] = useState(
+    () => initialStage !== 'winding' && readUrlBoolean(urlParams, 'play', false),
+  );
   const [showNotes, setShowNotes] = useState(false);
 
   const { qualityMode, setActiveTier, cycleQualityMode, qualityLabel } = useQualityMode('auto');
@@ -200,6 +206,7 @@ export function SolenoidAmpereLesson() {
   };
 
   const togglePlayFlow = () => {
+    if (stage === 'winding') return;
     if (playingFlow) {
       setPlayingFlow(false);
       return;
@@ -212,6 +219,7 @@ export function SolenoidAmpereLesson() {
   };
 
   const replayFlow = () => {
+    if (stage === 'winding') return;
     setShowCurrentArrows(true);
     setCurrentReplaySeq((n) => n + 1);
     setPlayingFlow(true);
@@ -239,8 +247,11 @@ export function SolenoidAmpereLesson() {
   };
 
   useLessonShortcuts({
-    disabled: showNotes || stage === 'winding',
-    onTogglePlay: togglePlayFlow,
+    disabled: showNotes,
+    onTogglePlay: () => {
+      if (stage !== 'winding') togglePlayFlow();
+    },
+    onReset: resetView,
   });
 
   useStageMetrics('solenoid-ampere', {
@@ -258,9 +269,16 @@ export function SolenoidAmpereLesson() {
     getState: () => ({
       stage,
       caseId: String(caseId),
+      comparePairIndex,
+      showCurrentArrows,
+      wireTranslucent,
+      currentSpeed,
+      playingFlow,
       showHand,
+      handTranslucent,
       handGrip,
       coreMode,
+      showTerminals,
       showFieldLines,
       showCompasses,
       showPoles,
@@ -269,15 +287,43 @@ export function SolenoidAmpereLesson() {
       validatePreset(patch, {
         stage: presetEnum(STAGE_MODES),
         caseId: presetEnum(CASE_IDS_STR),
+        comparePairIndex: presetEnum([0, 1] as const),
+        showCurrentArrows: presetBoolean,
+        wireTranslucent: presetBoolean,
+        currentSpeed: presetEnum([0.25, 0.5, 1, 1.5, 2, 3] as const),
+        playingFlow: presetBoolean,
         showHand: presetBoolean,
+        handTranslucent: presetBoolean,
         handGrip: presetEnum(GRIP_MODES),
         coreMode: presetEnum(CORE_MODES),
+        showTerminals: presetBoolean,
         showFieldLines: presetBoolean,
         showCompasses: presetBoolean,
         showPoles: presetBoolean,
       });
-      if (typeof patch.stage === 'string') setStage(patch.stage as SolenoidStageMode);
+      const effectiveStage: SolenoidStageMode =
+        typeof patch.stage === 'string' ? (patch.stage as SolenoidStageMode) : stage;
+      if (typeof patch.stage === 'string' && patch.stage !== stage) {
+        switchStage(effectiveStage);
+      }
       if (typeof patch.caseId === 'string') setCaseId(Number(patch.caseId) as SolenoidCaseId);
+      if (patch.comparePairIndex === 0 || patch.comparePairIndex === 1) {
+        setComparePairIndex(patch.comparePairIndex);
+      }
+      const nextShowCurrent =
+        typeof patch.showCurrentArrows === 'boolean' ? patch.showCurrentArrows : showCurrentArrows;
+      if (typeof patch.showCurrentArrows === 'boolean') setShowCurrentArrows(patch.showCurrentArrows);
+      if (typeof patch.wireTranslucent === 'boolean') setWireTranslucent(patch.wireTranslucent);
+      if (typeof patch.currentSpeed === 'number') {
+        setCurrentSpeed(patch.currentSpeed as 0.25 | 0.5 | 1 | 1.5 | 2 | 3);
+      }
+      if (effectiveStage === 'winding' || !nextShowCurrent) {
+        setPlayingFlow(false);
+      } else if (typeof patch.playingFlow === 'boolean') {
+        setPlayingFlow(patch.playingFlow);
+      }
+      if (typeof patch.handTranslucent === 'boolean') setHandTranslucent(patch.handTranslucent);
+      if (typeof patch.showTerminals === 'boolean') setShowTerminals(patch.showTerminals);
       if (typeof patch.showHand === 'boolean') setShowHand(patch.showHand);
       if (typeof patch.handGrip === 'string') setHandGrip(patch.handGrip as HandGripMode);
       if (typeof patch.coreMode === 'string') setCoreMode(patch.coreMode as CoreMode);
@@ -287,9 +333,13 @@ export function SolenoidAmpereLesson() {
     },
     reset: resetView,
     togglePlay: togglePlayFlow,
-    stepClock: () => {},
     setNormalizedProgress: () => {},
     getReadyStatus: () => ({ ...renderStatus, detail: `solenoid-ampere-3d-${stage}-case${caseId}` }),
+    getUrlQuery: () => buildPresetQueryString({
+      stage, case: caseId, pair: comparePairIndex, hand: showHand, handXray: handTranslucent,
+      grip: handGrip, current: showCurrentArrows, wireXray: wireTranslucent, poles: showPoles,
+      terminals: showTerminals, lines: showFieldLines, compass: showCompasses, core: coreMode, play: playingFlow,
+    }),
   });
 
   const activeCase = SOLENOID_CASES[caseId];
@@ -299,11 +349,11 @@ export function SolenoidAmpereLesson() {
   const isCompareStage = stage === 'compare-winding' || stage === 'compare-current';
   const gripButtonLabel = isCompareStage
     ? handGrip === 'default'
-      ? '手掌朝前'
-      : '手背朝前'
+      ? '手掌朝前 ⇄'
+      : '手背朝前 ⇄'
     : activePose.armSide === 'below'
-      ? '下方握'
-      : '上方握';
+      ? '下方握 ⇄'
+      : '上方握 ⇄';
   const gripButtonTitle = isCompareStage
     ? '切换握法（手掌朝前/手背朝前），证明拇指所指 N 极不变'
     : '切换下方握/上方握，证明拇指所指 N 极不变';
@@ -318,17 +368,17 @@ export function SolenoidAmpereLesson() {
           flexWrap: 'nowrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 10,
-          padding: '6px 14px',
+          gap: 8,
+          padding: '6px 12px',
           borderRadius: 12,
-          border: '1px solid rgba(148, 163, 184, 0.2)',
-          background: 'rgba(11, 21, 36, 0.94)',
+          border: '1px solid var(--pvl-bar-border)',
+          background: 'var(--pvl-bar-bg)',
           flexShrink: 0,
         }}
       >
         <div className="standalone-group" role="group" aria-label="教学阶段">
           {mergedTopbar.merged && (
-            <h1 className="standalone-title" style={{ marginRight: 6 }}>
+            <h1 className="standalone-title" style={{ marginRight: 4 }}>
               {mergedTopbar.title}
             </h1>
           )}
@@ -336,8 +386,9 @@ export function SolenoidAmpereLesson() {
             <button
               key={m}
               type="button"
+              aria-pressed={stage === m}
               className={stage === m ? 'primary-action' : 'secondary-action'}
-              style={{ minWidth: 108, minHeight: 38, height: 38, fontSize: 15 }}
+              style={{ minWidth: 98, minHeight: 40, height: 40, padding: '0 12px', fontSize: 15.5 }}
               onClick={() => switchStage(m)}
             >
               {STAGE_LABELS[m]}
@@ -357,17 +408,16 @@ export function SolenoidAmpereLesson() {
             }}
             className="secondary-action"
             style={{
-              width: 262,
-              minHeight: 38,
-              height: 38,
+              width: 256,
+              minHeight: 40,
+              height: 40,
               padding: '0 10px',
-              fontSize: 14,
+              fontSize: 15,
               fontWeight: 600,
               cursor: stage === 'winding' ? 'not-allowed' : 'pointer',
-              opacity: stage === 'winding' ? 0.45 : 1,
-              background: '#132238',
-              color: '#f1f5f9',
-              border: '1px solid rgba(148, 197, 255, 0.32)',
+              background: stage === 'winding' ? 'var(--pvl-disabled-bg)' : 'var(--pvl-control-bg)',
+              color: stage === 'winding' ? 'var(--pvl-disabled-text)' : 'var(--pvl-control-text)',
+              border: stage === 'winding' ? '1px dashed var(--pvl-disabled-border)' : '1px solid var(--pvl-control-border)',
               borderRadius: 8,
             }}
           >
@@ -397,7 +447,7 @@ export function SolenoidAmpereLesson() {
           <button
             type="button"
             className="secondary-action"
-            style={{ minWidth: 64, minHeight: 38, height: 38, fontSize: 14.5 }}
+            style={{ minWidth: 60, minHeight: 40, height: 40, padding: '0 12px', fontSize: 15.5 }}
             onClick={resetView}
           >
             复位
@@ -405,7 +455,7 @@ export function SolenoidAmpereLesson() {
           <button
             type="button"
             className="secondary-action"
-            style={{ minWidth: 64, minHeight: 38, height: 38, fontSize: 14.5 }}
+            style={{ minWidth: 60, minHeight: 40, height: 40, padding: '0 12px', fontSize: 15.5 }}
             onClick={() => issueCameraCommand('back180')}
             title="转到螺线管背面观察：正面电流的上下方向看起来反转，但 N、S 极所在的端不变（再点一次转回正面）"
           >
@@ -414,16 +464,17 @@ export function SolenoidAmpereLesson() {
           <button
             type="button"
             className="secondary-action"
-            style={{ minWidth: 64, minHeight: 38, height: 38, fontSize: 14.5 }}
+            style={{ minWidth: 60, minHeight: 40, height: 40, padding: '0 12px', fontSize: 15.5 }}
             onClick={() => issueCameraCommand('top')}
             title="俯视：从正上方读出三枚小磁针的 N 极指向"
           >
             俯视
           </button>
+          <span className="standalone-divider" aria-hidden="true" />
           <button
             type="button"
-            className="secondary-action"
-            style={{ minWidth: 84, minHeight: 38, height: 38, fontSize: 14.5, borderColor: 'rgba(92, 224, 178, 0.52)', color: '#5ce0b2' }}
+            className="standalone-info-btn"
+            style={{ minWidth: 84, minHeight: 40, height: 40, padding: '0 12px', fontSize: 15.5 }}
             onClick={() => setShowNotes(true)}
           >
             原理说明
@@ -431,24 +482,46 @@ export function SolenoidAmpereLesson() {
           <button
             type="button"
             className="secondary-action"
-            style={{ minWidth: 122, minHeight: 38, height: 38, fontSize: 14.5 }}
+            style={{ minWidth: 118, minHeight: 40, height: 40, padding: '0 12px', fontSize: 15 }}
             onClick={cycleQualityMode}
             title="切换渲染画质档位"
           >
             {qualityLabel}
           </button>
+          {mergedTopbar.merged && mergedTopbar.toggleTheme && (
+            <button
+              type="button"
+              className="secondary-action"
+              aria-pressed={mergedTopbar.isLightTheme}
+              data-testid="theme-toggle"
+              title="切换暗色实验棚 / 明亮教室高对比外观"
+              style={{
+                minWidth: 82,
+                minHeight: 40,
+                height: 40,
+                fontSize: 15.5,
+                borderColor: mergedTopbar.isLightTheme ? 'var(--pvl-control-active-border)' : undefined,
+                background: mergedTopbar.isLightTheme ? 'var(--pvl-control-active-bg)' : undefined,
+                color: mergedTopbar.isLightTheme ? 'var(--pvl-control-active-text)' : undefined,
+              }}
+              onClick={mergedTopbar.toggleTheme}
+            >
+              {mergedTopbar.isLightTheme ? '暗色主题' : '明亮教室'}
+            </button>
+          )}
           {mergedTopbar.merged && mergedTopbar.toggleFullscreen && (
             <button
               type="button"
               className="secondary-action"
               aria-pressed={mergedTopbar.isFullscreen}
               style={{
-                minWidth: 64,
-                minHeight: 38,
-                height: 38,
-                fontSize: 14.5,
-                borderColor: mergedTopbar.isFullscreen ? '#38bdf8' : undefined,
-                color: mergedTopbar.isFullscreen ? '#f8fafc' : undefined,
+                minWidth: 68,
+                minHeight: 40,
+                height: 40,
+                fontSize: 15.5,
+                borderColor: mergedTopbar.isFullscreen ? 'var(--pvl-control-active-border)' : undefined,
+                background: mergedTopbar.isFullscreen ? 'var(--pvl-control-active-bg)' : undefined,
+                color: mergedTopbar.isFullscreen ? 'var(--pvl-control-active-text)' : undefined,
               }}
               onClick={mergedTopbar.toggleFullscreen}
             >
@@ -534,95 +607,74 @@ export function SolenoidAmpereLesson() {
               </div>
             )}
 
-            {/* Stage 1 floating manual teacher winding controls (never auto-plays) */}
-            {stage === 'winding' && (
-              <div
-                className="standalone-group"
-                style={{
-                  position: 'absolute',
-                  bottom: 24,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 'max-content',
-                  maxWidth: 'calc(100% - 24px)',
-                  whiteSpace: 'nowrap',
-                  gap: 10,
-                  padding: '7px 12px',
-                  borderRadius: 14,
-                  background: 'rgba(8, 17, 30, 0.86)',
-                  border: '1px solid rgba(148, 197, 255, 0.28)',
-                  backdropFilter: 'blur(8px)',
-                  color: '#f1f5f9',
-                  zIndex: 8,
-                }}
-              >
-                <button
-                  type="button"
-                  className={windingPlaying === 'A' ? 'primary-action' : 'secondary-action'}
-                  style={{ width: 84, height: 34, minHeight: 34, padding: 0, fontSize: 14, whiteSpace: 'nowrap', flexShrink: 0 }}
-                  onClick={() => togglePlayWinding('A')}
-                >
-                  {windingPlaying === 'A' ? '暂停 A' : windingProgressA >= 0.999 ? '重绕 A' : '绕 A'}
-                </button>
-                <button
-                  type="button"
-                  className={windingPlaying === 'B' ? 'primary-action' : 'secondary-action'}
-                  style={{ width: 84, height: 34, minHeight: 34, padding: 0, fontSize: 14, whiteSpace: 'nowrap', flexShrink: 0 }}
-                  onClick={() => togglePlayWinding('B')}
-                >
-                  {windingPlaying === 'B' ? '暂停 B' : windingProgressB >= 0.999 ? '重绕 B' : '绕 B'}
-                </button>
-                <div style={{ width: 1, height: 20, flexShrink: 0, background: 'rgba(148,163,184,0.35)' }} />
-                <button
-                  type="button"
-                  className={windingPlaying === 'both' ? 'primary-action' : 'secondary-action'}
-                  style={{ width: 84, height: 34, minHeight: 34, padding: 0, fontSize: 14, whiteSpace: 'nowrap', flexShrink: 0 }}
-                  onClick={() => togglePlayWinding('both')}
-                >
-                  {windingPlaying === 'both'
-                    ? '暂停'
-                    : windingProgressA >= 0.999 && windingProgressB >= 0.999
-                      ? '重绕'
-                      : '一起绕'}
-                </button>
-              </div>
-            )}
+            {/* Stage 1 winding controls live cleanly in the bottom LessonControlBar (no stage occlusion, no dim fieldset) */}
           </div>
         </StageFrame>
 
         <LessonControlBar className="standalone-bar motor-bar">
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'row',
-              flexWrap: 'nowrap',
-              gap: 8,
-              width: '100%',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {/* Single-row fixed-slot 4 functional groups */}
-            <fieldset
-              disabled={stage === 'winding'}
+          {stage === 'winding' ? (
+            <div
+              className="standalone-group standalone-group-boxed"
+              role="group"
+              aria-label="绕线演示控制"
+              style={{ justifyContent: 'center', gap: 10, padding: '4px 12px' }}
+            >
+              <button
+                type="button"
+                aria-pressed={windingPlaying === 'A'}
+                className={windingPlaying === 'A' ? 'primary-action' : 'secondary-action'}
+                style={{ minWidth: 104 }}
+                onClick={() => togglePlayWinding('A')}
+              >
+                {windingPlaying === 'A' ? '暂停 A' : windingProgressA >= 0.999 ? '重绕 A' : '绕 A'}
+              </button>
+              <button
+                type="button"
+                aria-pressed={windingPlaying === 'B'}
+                className={windingPlaying === 'B' ? 'primary-action' : 'secondary-action'}
+                style={{ minWidth: 104 }}
+                onClick={() => togglePlayWinding('B')}
+              >
+                {windingPlaying === 'B' ? '暂停 B' : windingProgressB >= 0.999 ? '重绕 B' : '绕 B'}
+              </button>
+              <span className="standalone-divider" aria-hidden="true" />
+              <button
+                type="button"
+                aria-pressed={windingPlaying === 'both'}
+                className={windingPlaying === 'both' ? 'primary-action' : 'secondary-action'}
+                style={{ minWidth: 112 }}
+                onClick={() => togglePlayWinding('both')}
+              >
+                {windingPlaying === 'both'
+                  ? '暂停'
+                  : windingProgressA >= 0.999 && windingProgressB >= 0.999
+                    ? '重绕'
+                    : '一起绕'}
+              </button>
+            </div>
+          ) : (
+            <div
               style={{
-                border: 0,
-                margin: 0,
-                padding: 0,
-                minWidth: 0,
                 display: 'flex',
+                flexDirection: 'row',
                 flexWrap: 'nowrap',
-                alignItems: 'center',
-                justifyContent: 'center',
                 gap: 8,
                 width: '100%',
-                opacity: stage === 'winding' ? 0.35 : 1,
-                pointerEvents: stage === 'winding' ? 'none' : 'auto',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
+              {/* Single-row fixed-slot 4 functional groups */}
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'nowrap',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  width: '100%',
+                }}
+              >
               {/* Group 1: Playback Controls */}
               <div
                 className="standalone-group"
@@ -631,12 +683,13 @@ export function SolenoidAmpereLesson() {
                 style={{
                   padding: '3px 6px',
                   borderRadius: 10,
-                  background: 'rgba(15, 29, 49, 0.72)',
-                  border: '1px solid rgba(148, 163, 184, 0.20)',
+                  background: 'var(--pvl-group-bg)',
+                  border: '1px solid var(--pvl-group-border)',
                 }}
               >
                 <button
                   type="button"
+                  aria-pressed={playingFlow}
                   className={playingFlow ? 'primary-action' : 'secondary-action'}
                   style={{ minWidth: 60 }}
                   onClick={togglePlayFlow}
@@ -653,32 +706,20 @@ export function SolenoidAmpereLesson() {
                 >
                   重播
                 </button>
-                <select
-                  aria-label="选择路径追踪演示倍速"
-                  value={String(currentSpeed)}
-                  onChange={(e) => setCurrentSpeed(Number(e.target.value) as 0.25 | 0.5 | 1 | 1.5 | 2 | 3)}
+                <button
+                  type="button"
+                  aria-label="切换路径追踪演示倍速"
                   className="secondary-action"
-                  style={{
-                    width: 92,
-                    minHeight: 32,
-                    padding: '0 8px',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    background: '#132238',
-                    color: '#f1f5f9',
-                    border: '1px solid rgba(148, 197, 255, 0.30)',
-                    borderRadius: 7,
+                  style={{ minWidth: 96, fontVariantNumeric: 'tabular-nums' }}
+                  onClick={() => {
+                    const order = [0.25, 0.5, 1, 1.5, 2, 3] as const;
+                    const idx = order.indexOf(currentSpeed);
+                    setCurrentSpeed(order[(idx + 1) % order.length]!);
                   }}
-                  title="路径追踪演示倍速（仅调节动画节奏，不改变电流大小）"
+                  title="点击循环切换路径追踪演示倍速（0.25× → 0.5× → 1× → 1.5× → 2× → 3×；仅调节动画节奏，不改变电流大小）"
                 >
-                  <option value="0.25">极慢 0.25×</option>
-                  <option value="0.5">慢 0.5×</option>
-                  <option value="1">中 1×</option>
-                  <option value="1.5">较快 1.5×</option>
-                  <option value="2">快 2×</option>
-                  <option value="3">极快 3×</option>
-                </select>
+                  倍速 {currentSpeed}×
+                </button>
               </div>
 
               <div
@@ -694,12 +735,13 @@ export function SolenoidAmpereLesson() {
                 style={{
                   padding: '3px 6px',
                   borderRadius: 10,
-                  background: 'rgba(15, 29, 49, 0.72)',
-                  border: '1px solid rgba(148, 163, 184, 0.20)',
+                  background: 'var(--pvl-group-bg)',
+                  border: '1px solid var(--pvl-group-border)',
                 }}
               >
                 <button
                   type="button"
+                  aria-pressed={showCurrentArrows}
                   className={showCurrentArrows ? 'primary-action' : 'secondary-action'}
                   style={{ minWidth: 56 }}
                   onClick={toggleCurrentArrows}
@@ -709,12 +751,13 @@ export function SolenoidAmpereLesson() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={wireTranslucent}
                   className={wireTranslucent ? 'primary-action' : 'secondary-action'}
-                  style={{ minWidth: 78 }}
+                  style={{ minWidth: 88 }}
                   onClick={() => setWireTranslucent((v) => !v)}
                   title="开启后铜导线变为半透明，金色电流直接在导线内部流动"
                 >
-                  {wireTranslucent ? '导线半透' : '导线实心'}
+                  {wireTranslucent ? '导线半透 ⇄' : '导线实心 ⇄'}
                 </button>
               </div>
 
@@ -731,12 +774,13 @@ export function SolenoidAmpereLesson() {
                 style={{
                   padding: '3px 6px',
                   borderRadius: 10,
-                  background: 'rgba(15, 29, 49, 0.72)',
-                  border: '1px solid rgba(148, 163, 184, 0.20)',
+                  background: 'var(--pvl-group-bg)',
+                  border: '1px solid var(--pvl-group-border)',
                 }}
               >
                 <button
                   type="button"
+                  aria-pressed={showHand}
                   className={showHand ? 'primary-action' : 'secondary-action'}
                   style={{ minWidth: 56 }}
                   onClick={() => setShowHand((v) => !v)}
@@ -745,18 +789,20 @@ export function SolenoidAmpereLesson() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={showHand && handTranslucent}
                   className={showHand && handTranslucent ? 'primary-action' : 'secondary-action'}
                   disabled={!showHand}
-                  style={{ opacity: showHand ? 1 : 0.4, minWidth: 68 }}
+                  style={{ minWidth: 78 }}
                   onClick={() => setHandTranslucent((v) => !v)}
                 >
-                  {handTranslucent ? '手半透' : '手实心'}
+                  {handTranslucent ? '手半透 ⇄' : '手实心 ⇄'}
                 </button>
                 <button
                   type="button"
-                  className="secondary-action"
+                  aria-pressed={showHand && handGrip === 'alternate'}
+                  className={showHand && handGrip === 'alternate' ? 'primary-action' : 'secondary-action'}
                   disabled={!showHand}
-                  style={{ opacity: showHand ? 1 : 0.4, minWidth: isCompareStage ? 78 : 68 }}
+                  style={{ minWidth: isCompareStage ? 92 : 80 }}
                   onClick={() => setHandGrip((g) => (g === 'default' ? 'alternate' : 'default'))}
                   title={gripButtonTitle}
                 >
@@ -777,12 +823,13 @@ export function SolenoidAmpereLesson() {
                 style={{
                   padding: '3px 6px',
                   borderRadius: 10,
-                  background: 'rgba(15, 29, 49, 0.72)',
-                  border: '1px solid rgba(148, 163, 184, 0.20)',
+                  background: 'var(--pvl-group-bg)',
+                  border: '1px solid var(--pvl-group-border)',
                 }}
               >
                 <button
                   type="button"
+                  aria-pressed={showTerminals}
                   className={showTerminals ? 'primary-action' : 'secondary-action'}
                   style={{ minWidth: 64 }}
                   onClick={() => setShowTerminals((v) => !v)}
@@ -791,6 +838,7 @@ export function SolenoidAmpereLesson() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={showPoles}
                   className={showPoles ? 'primary-action' : 'secondary-action'}
                   style={{ minWidth: 62 }}
                   onClick={() => setShowPoles((v) => !v)}
@@ -799,6 +847,7 @@ export function SolenoidAmpereLesson() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={showFieldLines}
                   className={showFieldLines ? 'primary-action' : 'secondary-action'}
                   style={{ minWidth: 64 }}
                   onClick={() => setShowFieldLines((v) => !v)}
@@ -807,6 +856,7 @@ export function SolenoidAmpereLesson() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={showCompasses}
                   className={showCompasses ? 'primary-action' : 'secondary-action'}
                   style={{ minWidth: 64 }}
                   onClick={() => setShowCompasses((v) => !v)}
@@ -815,16 +865,18 @@ export function SolenoidAmpereLesson() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={coreMode !== 'hollow'}
                   className={coreMode !== 'hollow' ? 'primary-action' : 'secondary-action'}
-                  style={{ minWidth: 78 }}
+                  style={{ minWidth: 96 }}
                   onClick={cycleCoreMode}
-                  title="点击循环切换：空心 → 实心铁芯 → 铁芯透视"
+                  title="点击循环切换：铁芯：空心 → 铁芯：实心 → 铁芯：透视"
                 >
                   {CORE_LABELS[coreMode]}
                 </button>
               </div>
-            </fieldset>
-          </div>
+              </div>
+            </div>
+          )}
         </LessonControlBar>
       </section>
 

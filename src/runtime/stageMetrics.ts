@@ -30,10 +30,10 @@ function registry(): MetricsRegistry {
 export function publishStageMetrics(scene: string, metrics: StageMetrics): void {
   if (typeof window === 'undefined') return;
   const all = registry();
-  // Fixed precision. Floats are published as rounded strings so (a) the value a
-  // gate reads equals the value the scene displays and (b) a disagreement with
-  // the canvas's own `data-*` rounding is a real conflict, not float noise.
-  // The capture tools coerce numeric-looking strings back to numbers.
+  // Fixed precision. Finite floats are published as numbers rounded to 6 decimal
+  // places (non-finite values fall back to strings) so (a) the value a gate reads
+  // matches display precision and (b) a disagreement with canvas rounding is a
+  // real conflict, not float noise.
   all[scene] = Object.fromEntries(
     Object.entries(metrics).map(([key, value]) => [key, typeof value === 'number' ? round(value) : value]),
   );

@@ -81,13 +81,30 @@ describe('singleEyeReducer — atomic transitions without stale closure overwrit
     expect(far.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 6);
   });
 
-  it('disables autoAccommodate when manually elongating emmetropic eye axis', () => {
-    const elongated = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+  it('disables autoAccommodate when manually elongating emmetropic eye axis and restores+refocuses on return to 0', () => {
+    const near = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'SET_OBJECT_TARGET',
+      objectAtInfinity: false,
+      objectDistCm: 25,
+    });
+    const manualDefocus = singleEyeReducer(near, {
+      type: 'SET_FOCAL_LENGTH',
+      focalLengthCm: EYE_F_MAX_CM,
+    });
+    const elongated = singleEyeReducer(manualDefocus, {
       type: 'SET_AXIAL_ELONGATION',
       axialElongationCm: 0.25,
     });
     expect(elongated.axialElongationCm).toBeCloseTo(0.25, 6);
     expect(elongated.autoAccommodate).toBe(false);
+
+    const restored = singleEyeReducer(elongated, {
+      type: 'SET_AXIAL_ELONGATION',
+      axialElongationCm: 0,
+    });
+    expect(restored.axialElongationCm).toBe(0);
+    expect(restored.autoAccommodate).toBe(true);
+    expect(restored.focalLengthCm).toBeLessThan(EYE_F_MAX_CM);
   });
 
   it('clamps out-of-range focal length, axial elongation, object distance, and glasses focal length', () => {
@@ -116,5 +133,39 @@ describe('singleEyeReducer — atomic transitions without stale closure overwrit
       focalCm: 0,
     });
     expect(badGlasses.glassesFocalCm).toBe(INITIAL_SINGLE_EYE_STATE.glassesFocalCm);
+  });
+
+  it('preserves manual focal override made during non-zero axial elongation and clamps presbyopia focal length >= 1.64 cm', () => {
+    const elongated = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'SET_AXIAL_ELONGATION',
+      axialElongationCm: 0.25,
+    });
+    const manualF = singleEyeReducer(elongated, {
+      type: 'SET_FOCAL_LENGTH',
+      focalLengthCm: 1.55,
+    });
+    const backToZero = singleEyeReducer(manualF, {
+      type: 'SET_AXIAL_ELONGATION',
+      axialElongationCm: 0,
+    });
+    expect(backToZero.autoAccommodate).toBe(false);
+    expect(backToZero.focalLengthCm).toBeCloseTo(1.55, 6);
+
+    const presbyopia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'APPLY_PRESET',
+      preset: 'presbyopia',
+    });
+    const clampedPresbyopiaF = singleEyeReducer(presbyopia, {
+      type: 'SET_FOCAL_LENGTH',
+      focalLengthCm: 1.45,
+    });
+    expect(clampedPresbyopiaF.focalLengthCm).toBeCloseTo(1.64, 6);
+
+    // APPLY_PRESET clears manualFocalDuringAxial so future ΔL -> 0 restores autoAccommodate
+    const viaMyopia = singleEyeReducer(manualF, { type: 'APPLY_PRESET', preset: 'myopia' });
+    const backEmmetropia = singleEyeReducer(viaMyopia, { type: 'APPLY_PRESET', preset: 'emmetropia' });
+    const reElongated = singleEyeReducer(backEmmetropia, { type: 'SET_AXIAL_ELONGATION', axialElongationCm: 0.25 });
+    const reZeroed = singleEyeReducer(reElongated, { type: 'SET_AXIAL_ELONGATION', axialElongationCm: 0 });
+    expect(reZeroed.autoAccommodate).toBe(true);
   });
 });

@@ -123,10 +123,9 @@ const LIVE_DYNAMICS: MotorDynamicsProfile = {
 const COMMUTATOR_DEAD_ZONE = 0.12;
 
 function normalizeAngle(angle: number): number {
-  let result = angle;
-  while (result < -Math.PI) result += PI2;
-  while (result >= Math.PI) result -= PI2;
-  return result;
+  if (!Number.isFinite(angle)) return 0;
+  const shifted = ((angle + Math.PI) % PI2 + PI2) % PI2;
+  return shifted - Math.PI;
 }
 
 function direction(value: number): -1 | 0 | 1 {
@@ -400,7 +399,9 @@ export function motorCurrentDirection(theta: number, options: Omit<MotorOptions,
  * and peak-torque horizontal planes (`±90°`) without ever skipping over them.
  */
 export function snapStepMotorAngle(theta: number, dir: -1 | 1, stepDeg = 15): number {
-  const stepRad = (stepDeg * Math.PI) / 180;
+  if (!Number.isFinite(theta)) return 0;
+  const safeStepDeg = Number.isFinite(stepDeg) && stepDeg > 0 ? stepDeg : 15;
+  const stepRad = (safeStepDeg * Math.PI) / 180;
   const eps = 1e-3; // ~0.057 deg tolerance for already sitting on a landmark
   const gridPos = theta / stepRad;
   const nextGrid = dir > 0

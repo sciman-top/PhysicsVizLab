@@ -79,12 +79,22 @@ for (const scene of scenes) {
     const buf = readFileSync(absPath);
     const sha256 = createHash('sha256').update(buf).digest('hex');
 
-    if (typeof asset.sizeBytes === 'number' && buf.byteLength !== asset.sizeBytes) {
+    if (typeof asset.sizeBytes !== 'number' || !Number.isInteger(asset.sizeBytes) || asset.sizeBytes <= 0) {
+      throw new Error(
+        `[validate:models] ${scene.slug}: ${asset.uri} must declare a positive integer sizeBytes in scene.json`,
+      );
+    }
+    if (buf.byteLength !== asset.sizeBytes) {
       throw new Error(
         `[validate:models] ${scene.slug}: ${asset.uri} sizeBytes=${buf.byteLength} !== declared ${asset.sizeBytes}`,
       );
     }
-    if (typeof asset.sha256 === 'string' && sha256 !== asset.sha256) {
+    if (typeof asset.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(asset.sha256)) {
+      throw new Error(
+        `[validate:models] ${scene.slug}: ${asset.uri} must declare a valid 64-hex sha256 in scene.json`,
+      );
+    }
+    if (sha256 !== asset.sha256) {
       throw new Error(
         `[validate:models] ${scene.slug}: ${asset.uri} sha256=${sha256} !== declared ${asset.sha256}`,
       );

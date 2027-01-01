@@ -73,7 +73,17 @@ export function applyModeADirectorPatch(
     nextState = { ...nextState, focalLengthCm: nextF };
   }
   if (hasFiniteU) {
-    const clampedU = Math.max(MIN_OBJECT_DISTANCE_CM, Math.min(maxRailU, patch.objectDistanceCm!));
+    const rawOccXForMinU =
+      typeof patch.occluderXCm === 'number' && Number.isFinite(patch.occluderXCm)
+        ? patch.occluderXCm
+        : nextState.occluderXCm;
+    const minRailOccX = BENCH_SAFE_MIN_X_CM - nextState.lensXCm + 1.5;
+    const occXForMinU = Math.max(minRailOccX, rawOccXForMinU);
+    const minSafeU =
+      !willStaySplit && !nextCollimated && nextOccMode !== 0 && occXForMinU < -0.05
+        ? Math.min(maxRailU, Math.max(MIN_OBJECT_DISTANCE_CM, Number((-occXForMinU + 1.5).toFixed(1))))
+        : MIN_OBJECT_DISTANCE_CM;
+    const clampedU = Math.max(minSafeU, Math.min(maxRailU, patch.objectDistanceCm!));
     if (willStaySplit) {
       nextState = applySplitFromLowerU(nextState, clampedU, nextF);
       nextU = nextState.objectDistanceCm;
@@ -146,11 +156,11 @@ export function applyModeADirectorPatch(
     const lvl = patch.rayDisplayLevel;
     if (Number.isFinite(lvl) && Number.isInteger(lvl) && lvl >= 0 && lvl <= 5) {
       if (lvl === 3) {
-        nextState = { ...nextState, rayDisplayLevel: 0, showLightCone: true };
+        nextState = { ...nextState, rayDisplayLevel: 0, showLightCone: true, rayAnimState: 'idle' };
       } else if (lvl === 4) {
-        nextState = { ...nextState, rayDisplayLevel: 1, showLightCone: true };
+        nextState = { ...nextState, rayDisplayLevel: 1, showLightCone: true, rayAnimState: 'idle' };
       } else {
-        nextState = { ...nextState, rayDisplayLevel: lvl as 0 | 1 | 2 | 5 };
+        nextState = { ...nextState, rayDisplayLevel: lvl as 0 | 1 | 2 | 5, rayAnimState: 'idle' };
       }
     }
   }

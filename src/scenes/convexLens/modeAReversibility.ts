@@ -79,12 +79,18 @@ export function exitSplitState(s: ModeAState, restoreSnapshot = true): ModeAStat
     lensOffsetYCm: s.lensOffsetYCm,
     screenOffsetYCm: s.screenOffsetYCm,
     lowerReverseRays: s.lowerReverseRays,
+    splitUpperLensXCm: s.splitUpperLensXCm,
+    splitUpperObjectDistanceCm: s.splitUpperObjectDistanceCm,
+    splitUpperScreenDistanceCm: s.splitUpperScreenDistanceCm,
   };
   const base: ModeAState = {
     ...s,
     reversibilitySplitView: false,
     lowerReverseRays: false,
     reversibilityGhostXCm: null,
+    splitUpperLensXCm: null,
+    splitUpperObjectDistanceCm: null,
+    splitUpperScreenDistanceCm: null,
     preSplitSnapshot: null,
     lastSplitSnapshot: s.reversibilitySplitView ? savedSplit : s.lastSplitSnapshot,
   };
@@ -166,6 +172,9 @@ export function enterReversibilitySplit(
     waxHeightCm: lastSplit ? lastSplit.waxHeightCm : CANDLE_DEFAULT_WAX_HEIGHT_CM,
     lensOffsetYCm: lastSplit ? lastSplit.lensOffsetYCm : 0,
     screenOffsetYCm: lastSplit ? lastSplit.screenOffsetYCm : 0,
+    splitUpperLensXCm: lastSplit ? lastSplit.splitUpperLensXCm : null,
+    splitUpperObjectDistanceCm: lastSplit ? lastSplit.splitUpperObjectDistanceCm : null,
+    splitUpperScreenDistanceCm: lastSplit ? lastSplit.splitUpperScreenDistanceCm : null,
     rayAnimState: 'idle',
   });
   return lastSplit

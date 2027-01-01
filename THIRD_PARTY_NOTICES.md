@@ -7,6 +7,7 @@ PhysicsVizLab bundles the following runtime libraries in its production build:
 - scheduler (React DOM runtime dependency) — MIT
 - three.js 0.187.0 — MIT
 - NASA Visible Earth / Three.js Blue Marble Earth textures (`src/assets/earth/*.webp`) — Public Domain / MIT
+- Studio IBL environment map (`src/assets/studio-512.hdr`, downsampled from Blender-bundled `studio.exr`, Poly Haven / Greg Zaal) — CC0 1.0 Universal
 - World Magnetic Model 2025 (WMM2025) Gauss coefficients, NOAA NCEI / British Geological Survey (embedded in `src/domain/wmm2025.ts`) — Public Domain (see the Geomagnetic model data section below)
 - MakeHuman / MPFB2 base mesh, default rig and weights (source of the hand mesh in the solenoid-ampere model) — CC0 1.0 Universal (see the CC0 asset sources section below)
 - Inter (variable, latin + greek subsets) — SIL Open Font License 1.1
@@ -62,6 +63,10 @@ reference.
 
 ## CC0 asset sources
 
+- Studio HDRI environment map (`src/assets/studio-512.hdr`) — CC0 1.0 Universal,
+  Greg Zaal / Poly Haven (distributed with Blender as `studio.exr` and
+  downsampled to `512×256` Radiance `.hdr` for offline IBL reflections).
+  Licence text: <https://creativecommons.org/publicdomain/zero/1.0/>.
 - MakeHuman / MPFB2 anatomical base mesh, default rig and weights
   (`base.obj`, `rig.default.json`, `weights.default.json`) — CC0 1.0 Universal,
   MakeHuman Team / MakeHuman Community. Source:

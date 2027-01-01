@@ -6,6 +6,8 @@ export interface StandaloneTopbarState {
   readonly title: string;
   readonly isFullscreen: boolean;
   readonly toggleFullscreen: () => void;
+  readonly isLightTheme: boolean;
+  readonly toggleTheme: () => void;
   readonly setHideOuterTopbar: (hide: boolean) => void;
 }
 
@@ -23,9 +25,10 @@ export function StandaloneTopbarProvider(props: {
 }
 
 /**
- * Allows lessons with their own top navigation bar (`ConvexLensLesson`, `RheostatLesson`, `SolenoidAmpereLesson`)
- * to merge the standalone shell header (title + fullscreen toggle) into their own topbar as a single row,
- * while keeping the multi-lesson Web topbar and `#embed=1` catalog iframe behavior untouched.
+ * Allows lessons with their own top navigation bar (`ConvexLensLesson`, `RheostatLesson`, `SolenoidAmpereLesson`,
+ * `ThickLensAberrationsLesson`) to merge the standalone shell header (title + theme + fullscreen toggle)
+ * into their own topbar as a single row, while keeping the multi-lesson Web topbar and `#embed=1` catalog
+ * iframe behavior untouched.
  */
 export function useMergedStandaloneTopbar() {
   const ctx = useContext(StandaloneTopbarContext);
@@ -44,5 +47,7 @@ export function useMergedStandaloneTopbar() {
     title: ctx?.title ?? '',
     isFullscreen: ctx?.isFullscreen ?? false,
     toggleFullscreen: ctx?.toggleFullscreen,
+    isLightTheme: ctx?.isLightTheme ?? false,
+    toggleTheme: ctx?.toggleTheme,
   };
 }

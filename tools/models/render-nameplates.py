@@ -43,6 +43,9 @@ and no blind watermark since ADR-057):
      Anodized titanium-navy optical-bench maker nameplate with laser-etched
      author attribution for `opticalBenchBuilder.ts`, `ModeB2DRayLocusCanvas.tsx`,
      and `build_convex_lens_bench.py`.
+  9. `assets/nameplates/magnetic-field-plaque.png` (512x128 RGB)
+     Brushed dark-slate riveted maker plaque shared by `build_magnetic_field.py`
+     and `build_solenoid_ampere.py`.
 """
 
 from __future__ import annotations
@@ -499,6 +502,38 @@ def build_convex_lens_bench_plaque(font_path: Path) -> tuple[Path, dict]:
     return out, stats
 
 
+def build_magnetic_field_plaque(font_path: Path) -> tuple[Path, dict]:
+    """512x128 RGB dark-slate riveted maker plaque shared by magnetic-field & solenoid-ampere GLBs."""
+    w, h = 512, 128
+    img = Image.new("RGB", (w, h), (42, 52, 64))
+    px = img.load()
+    assert px is not None
+    for y in range(h):
+        lift = int(12 * (1.0 - abs(y / (h - 1) - 0.5) * 2.0))
+        color = (42 + lift, 52 + lift, 64 + lift)
+        for x in range(w):
+            px[x, y] = color
+
+    draw = ImageDraw.Draw(img)
+    draw.rectangle((4, 4, w - 5, h - 5), outline=(185, 198, 214), width=2)
+    draw.rectangle((10, 10, w - 11, h - 11), outline=(140, 156, 176), width=1)
+    for rx, ry in ((22, 22), (w - 22, 22), (22, h - 22), (w - 22, h - 22)):
+        draw.ellipse((rx - 5, ry - 5, rx + 5, ry + 5), fill=(195, 206, 220), outline=(95, 110, 128), width=1)
+
+    f_top = ImageFont.truetype(str(font_path), 38)
+    f_bot = ImageFont.truetype(str(font_path), 34)
+    top_text = ATTRIBUTION["author"]["displayName"]
+    bot_text = ATTRIBUTION["author"]["brandName"]
+    bb_top = draw.textbbox((0, 0), top_text, font=f_top)
+    bb_bot = draw.textbbox((0, 0), bot_text, font=f_bot)
+    draw.text(((w - (bb_top[2] - bb_top[0])) // 2 - bb_top[0], 21), top_text, font=f_top, fill=(235, 240, 246))
+    draw.text(((w - (bb_bot[2] - bb_bot[0])) // 2 - bb_bot[0], 66), bot_text, font=f_bot, fill=(214, 224, 236))
+
+    out = OUT_DIR / "magnetic-field-plaque.png"
+    stats = save_with_metadata(img, out, "PhysicsVizLab Magnetic Field Apparatus Maker Plaque")
+    return out, stats
+
+
 def publish(rendered_dir: Path, allow_overwrite: bool) -> list[str]:
     """Move rendered PNGs into ``assets/nameplates/`` and return the names parked in staging."""
     COMMITTED_DIR.mkdir(parents=True, exist_ok=True)
@@ -534,26 +569,30 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     OUT_DIR = Path(tempfile.mkdtemp(prefix="pvl-nameplates-"))
-    font = resolve_font_path()
-    p1, p1_orm, s1 = build_rheostat_ceramic_textures(font)
-    p2, s2 = build_rheostat_v3_nameplate(font)
-    p3, p3_orm, s3 = build_dc_motor_power_front_textures(font)
-    p4, s4 = build_joule_wall_stamp(font)
-    p5, s5 = build_quad_center_plaque(font)
-    p6, s6 = build_convex_lens_bench_plaque(font)
-    print(
-        f"[NAMEPLATES] font={font.name} | "
-        f"{p1.name} ({s1['bytes']} B), "
-        f"{p1_orm.name} ({p1_orm.stat().st_size} B), "
-        f"{p2.name} ({s2['bytes']} B), "
-        f"{p3.name} ({s3['bytes']} B), "
-        f"{p3_orm.name} ({p3_orm.stat().st_size} B), "
-        f"{p4.name} ({s4['bytes']} B), "
-        f"{p5.name} ({s5['bytes']} B), "
-        f"{p6.name} ({s6['bytes']} B)"
-    )
-    parked = publish(OUT_DIR, args.write)
-    shutil.rmtree(OUT_DIR, ignore_errors=True)
+    try:
+        font = resolve_font_path()
+        p1, p1_orm, s1 = build_rheostat_ceramic_textures(font)
+        p2, s2 = build_rheostat_v3_nameplate(font)
+        p3, p3_orm, s3 = build_dc_motor_power_front_textures(font)
+        p4, s4 = build_joule_wall_stamp(font)
+        p5, s5 = build_quad_center_plaque(font)
+        p6, s6 = build_convex_lens_bench_plaque(font)
+        p7, s7 = build_magnetic_field_plaque(font)
+        print(
+            f"[NAMEPLATES] font={font.name} | "
+            f"{p1.name} ({s1['bytes']} B), "
+            f"{p1_orm.name} ({p1_orm.stat().st_size} B), "
+            f"{p2.name} ({s2['bytes']} B), "
+            f"{p3.name} ({s3['bytes']} B), "
+            f"{p3_orm.name} ({p3_orm.stat().st_size} B), "
+            f"{p4.name} ({s4['bytes']} B), "
+            f"{p5.name} ({s5['bytes']} B), "
+            f"{p6.name} ({s6['bytes']} B), "
+            f"{p7.name} ({s7['bytes']} B)"
+        )
+        parked = publish(OUT_DIR, args.write)
+    finally:
+        shutil.rmtree(OUT_DIR, ignore_errors=True)
     if args.write:
         # Every differing texture has just been adopted, so staged copies are stale.
         for stale in STAGING_DIR.glob("*.png"):

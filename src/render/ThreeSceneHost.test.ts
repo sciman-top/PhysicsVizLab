@@ -1,5 +1,5 @@
 import { gzipSync } from 'node:zlib';
-import { BoxGeometry, Group, InstancedMesh, MeshBasicMaterial, PerspectiveCamera, Plane, Vector3 } from 'three';
+import { BoxGeometry, DataTexture, Group, InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera, Plane, Scene, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import {
   bindWebGLContextRecovery,
@@ -7,6 +7,8 @@ import {
   createStudioOrbitControls,
   decodeGzipBase64ToArrayBuffer,
   disposeObject,
+  refreshProceduralTextures,
+  resolveOfflineImageUrl,
 } from './ThreeSceneHost';
 
 describe('ThreeSceneHost helpers', () => {
@@ -120,5 +122,60 @@ describe('ThreeSceneHost helpers', () => {
     expect(instDisposeSpy).toHaveBeenCalledTimes(1);
     expect(geoDisposeSpy).toHaveBeenCalledTimes(1);
     expect(matDisposeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('deduplicates shared geometry, material, and textures inside disposeObject', () => {
+    const group = new Group();
+    const sharedGeo = new BoxGeometry(1, 1, 1);
+    const sharedTex = new DataTexture(new Uint8Array(4), 1, 1);
+    const sharedMat = new MeshBasicMaterial({ map: sharedTex });
+    const meshA = new Mesh(sharedGeo, sharedMat);
+    const meshB = new Mesh(sharedGeo, sharedMat);
+
+    const geoSpy = vi.spyOn(sharedGeo, 'dispose');
+    const matSpy = vi.spyOn(sharedMat, 'dispose');
+    const texSpy = vi.spyOn(sharedTex, 'dispose');
+
+    group.add(meshA, meshB);
+    disposeObject(group);
+
+    expect(geoSpy).toHaveBeenCalledTimes(1);
+    expect(matSpy).toHaveBeenCalledTimes(1);
+    expect(texSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks procedural DataTextures in scene backgrounds and materials for re-upload via refreshProceduralTextures', () => {
+    const scene = new Scene();
+    const bgTex = new DataTexture(new Uint8Array(4), 1, 1);
+    const mapTex = new DataTexture(new Uint8Array(4), 1, 1);
+    const bgVersionBefore = bgTex.version;
+    const mapVersionBefore = mapTex.version;
+    scene.background = bgTex;
+    const mesh = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ map: mapTex }));
+    scene.add(mesh);
+
+    refreshProceduralTextures([scene]);
+
+    expect(bgTex.version).toBeGreaterThan(bgVersionBefore);
+    expect(mapTex.version).toBeGreaterThan(mapVersionBefore);
+    disposeObject(scene);
+    bgTex.dispose();
+  });
+
+  it('resolves out-of-script base64 WebP payloads while passing normal URLs through unchanged', () => {
+    expect(resolveOfflineImageUrl('./assets/earth-albedo.webp')).toBe('./assets/earth-albedo.webp');
+    const origDocument = globalThis.document;
+    try {
+      (globalThis as unknown as { document: unknown }).document = {
+        getElementById: (id: string) =>
+          id === 'pvl-b64-asset-0'
+            ? { textContent: '\n  UklGRg== \n', dataset: { mime: 'image/webp' } }
+            : null,
+      };
+      expect(resolveOfflineImageUrl('pvl-b64-asset:pvl-b64-asset-0')).toBe('data:image/webp;base64,UklGRg==');
+      expect(resolveOfflineImageUrl('pvl-b64-asset:missing')).toBe('pvl-b64-asset:missing');
+    } finally {
+      (globalThis as unknown as { document: unknown }).document = origDocument;
+    }
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createSceneDirectorHost } from './sceneDirector';
+import { createSceneDirectorHost, type SceneDirectorController } from './sceneDirector';
+import { buildSceneDirectorProxy } from './useSceneDirector';
 
 describe('SceneDirectorHost', () => {
   it('registers scenes, applies state patches, and round-trips JSON snapshots', () => {
@@ -76,5 +77,37 @@ describe('SceneDirectorHost', () => {
 
     host.unregister('dc-motor');
     expect(host.getReadyStatus('dc-motor')).toEqual({ ready: false, detail: 'unregistered' });
+  });
+
+  it('omits unsupported optional callbacks on proxy so capability probes return false honestly', () => {
+    const host = createSceneDirectorHost();
+    let stepped = 0;
+    const baseController: SceneDirectorController = {
+      getState: () => ({ ok: true }),
+      applyState: () => {},
+      reset: () => {},
+      setNormalizedProgress: () => {},
+      getReadyStatus: () => ({ ready: true }),
+    };
+
+    const minimalProxy = buildSceneDirectorProxy(
+      { current: baseController },
+      { hasTogglePlay: false, hasStepClock: false, hasSetCameraPose: false },
+    );
+    host.register('minimal', minimalProxy);
+    expect(host.getUrlQuery('minimal')).toBeNull();
+    expect(host.togglePlay('minimal')).toBe(false);
+    expect(host.stepClock('minimal', 0.5)).toBe(false);
+    expect(host.setCameraPose('minimal', [1, 2, 3], [0, 0, 0])).toBe(false);
+
+    const steppingProxy = buildSceneDirectorProxy(
+      { current: { ...baseController, getUrlQuery: () => 'mode=path&p=0.5', stepClock: (dt) => { stepped += dt; } } },
+      { hasGetUrlQuery: true, hasTogglePlay: false, hasStepClock: true, hasSetCameraPose: false },
+    );
+    host.register('stepper', steppingProxy);
+    expect(host.getUrlQuery('stepper')).toBe('mode=path&p=0.5');
+    expect(host.togglePlay('stepper')).toBe(false);
+    expect(host.stepClock('stepper', 0.25)).toBe(true);
+    expect(stepped).toBeCloseTo(0.25, 9);
   });
 });

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "PhysicsVizLab Scene Manifest v1.1",
-  "description": "场景元数据合同 v1.1。v1.0→v1.1 变更：新增 clockMapping（双时钟映射）、nonInferences（不能推断清单）、randomSeed（确定性回放种子）；inputs 支持离散枚举输入（anyOf: 数值区间 或 enum）；assets 增加 sha256/sizeBytes 完整性字段并强制相对路径（禁 CDN）；version 增加 semver 约束。迁移：将 schemaVersion 改为 1.1 并补齐新增必填字段 clockMapping、nonInferences。见 docs/10 与 ADR-008。",
+  "title": "PhysicsVizLab Scene Manifest v1.2",
+  "description": "场景元数据合同 v1.2。v1.1→v1.2 变更：新增 catalog（合集分组/排序/引擎/入口元数据）与 modelSpec（3D 教具结构节点合同路径），支持 virtual:pvl-scenes 全自动发现与多形态离线合集生成；沿用 v1.1 的 clockMapping、nonInferences、inputs 离散枚举及 assets sha256/sizeBytes 完整性约束。详见 docs/02_工程架构.md、docs/03_物理教学科学性规范.md 与 docs/05_验收发布标准.md。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -148,7 +148,7 @@
       }
     },
     "randomSeed": {
-      "description": "确定性回放默认随机种子；相同 seed + 相同教学时间必须重建相同状态（docs/01 F10、docs/10 可序列化状态）。",
+      "description": "确定性回放默认随机种子；相同 seed + 相同教学时间必须重建相同状态（见 docs/02_工程架构.md 与 docs/03_物理教学科学性规范.md）。",
       "type": "integer",
       "minimum": 0
     },
@@ -256,6 +256,10 @@
         },
         "immersive": {
           "type": "boolean"
+        },
+        "offlineHdr": {
+          "type": "boolean",
+          "description": "离线单文件构建是否内联 CC0 studio-512.hdr（默认 true；使用纯程序化棚拍环境的 3D 课可设为 false 以省去 ~417 KiB）"
         },
         "entry": {
           "type": "string",

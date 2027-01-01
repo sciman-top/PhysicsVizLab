@@ -37,9 +37,9 @@ export function ctrlButtonStyle(opts: {
     return {
       minHeight,
       borderRadius: menuItem ? 7 : 8,
-      border: `1px dashed ${UI_CLASSROOM.disabledBorder}`,
-      background: menuItem ? 'transparent' : UI_CLASSROOM.disabledBg,
-      color: UI_CLASSROOM.disabledText,
+      border: '1px dashed var(--pvl-disabled-border)',
+      background: menuItem ? 'transparent' : 'var(--pvl-disabled-bg)',
+      color: 'var(--pvl-disabled-text)',
       opacity: 1,
       cursor: 'not-allowed',
       fontWeight: 600,
@@ -49,9 +49,9 @@ export function ctrlButtonStyle(opts: {
     return {
       minHeight,
       borderRadius: menuItem ? 7 : 8,
-      border: '1px dashed rgba(56, 189, 248, 0.68)',
-      background: 'rgba(56, 189, 248, 0.12)',
-      color: '#e0f2fe',
+      border: '1px dashed var(--pvl-control-active-border)',
+      background: 'var(--pvl-control-active-bg)',
+      color: 'var(--pvl-control-active-text)',
       opacity: 0.78,
       cursor: 'pointer',
       fontWeight: 600,
@@ -61,9 +61,9 @@ export function ctrlButtonStyle(opts: {
     return {
       minHeight,
       borderRadius: menuItem ? 7 : 8,
-      border: '1px solid #38bdf8',
-      background: 'rgba(56, 189, 248, 0.24)',
-      color: '#e0f2fe',
+      border: '1px solid var(--pvl-control-active-border)',
+      background: 'var(--pvl-control-active-bg)',
+      color: 'var(--pvl-control-active-text)',
       opacity: 1,
       cursor: 'pointer',
       fontWeight: 700,
@@ -72,9 +72,9 @@ export function ctrlButtonStyle(opts: {
   return {
     minHeight,
     borderRadius: menuItem ? 7 : 8,
-    border: menuItem ? '1px solid transparent' : '1px solid rgba(148, 163, 184, 0.34)',
-    background: menuItem ? 'transparent' : 'rgba(30, 41, 59, 0.82)',
-    color: menuItem ? '#f8fafc' : '#f1f5f9',
+    border: menuItem ? '1px solid transparent' : '1px solid var(--pvl-control-border)',
+    background: menuItem ? 'transparent' : 'var(--pvl-control-bg)',
+    color: 'var(--pvl-control-text)',
     opacity: 1,
     cursor: 'pointer',
     fontWeight: 600,
@@ -94,15 +94,15 @@ export function stageCtaPillStyle(opts: {
   const { active = false, disabled = false } = opts;
   if (disabled) {
     return {
-      minHeight: 38,
-      padding: '0 14px',
+      minHeight: 40,
+      padding: '0 15px',
       borderRadius: 999,
       border: `1.5px dashed ${UI_CLASSROOM.disabledBorder}`,
       background: UI_CLASSROOM.disabledBg,
       color: UI_CLASSROOM.disabledText,
       cursor: 'not-allowed',
       opacity: 1,
-      fontSize: 15,
+      fontSize: 16,
       fontWeight: 600,
       backdropFilter: 'blur(6px)',
       touchAction: 'manipulation',
@@ -110,15 +110,15 @@ export function stageCtaPillStyle(opts: {
     };
   }
   return {
-    minHeight: 38,
-    padding: '0 14px',
+    minHeight: 40,
+    padding: '0 15px',
     borderRadius: 999,
     border: active ? '1.5px solid #facc15' : '1.5px solid rgba(250, 204, 21, 0.85)',
-    background: active ? 'rgba(250, 204, 21, 0.24)' : 'rgba(15, 23, 42, 0.86)',
-    color: active ? '#fef9c3' : '#fde047',
+    background: active ? 'rgba(250, 204, 21, 0.24)' : 'var(--pvl-pill-bg)',
+    color: active ? '#fef9c3' : 'var(--pvl-pill-accent)',
     cursor: 'pointer',
     opacity: 1,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: 700,
     boxShadow: active
       ? '0 0 0 1px rgba(250, 204, 21, 0.2), 0 4px 14px rgba(0, 0, 0, 0.3)'
@@ -134,16 +134,16 @@ export const DROPUP_PANEL_STYLE: CSSProperties = {
   bottom: 'calc(100% + 8px)',
   left: 0,
   minWidth: 164,
-  background: 'rgba(11, 17, 30, 0.94)',
+  background: 'var(--pvl-menu-bg)',
   backdropFilter: 'blur(12px)',
-  border: '1px solid rgba(56, 189, 248, 0.42)',
+  border: '1px solid var(--pvl-menu-border)',
   borderRadius: 10,
   padding: 6,
   display: 'flex',
   flexDirection: 'column',
   gap: 4,
   zIndex: 30,
-  boxShadow: '0 12px 32px rgba(0, 0, 0, 0.56)',
+  boxShadow: 'var(--pvl-menu-shadow)',
 };
 
 export const DROPDOWN_PANEL_STYLE: CSSProperties = {
@@ -151,16 +151,16 @@ export const DROPDOWN_PANEL_STYLE: CSSProperties = {
   top: 'calc(100% + 8px)',
   left: 0,
   minWidth: 164,
-  background: 'rgba(11, 17, 30, 0.96)',
+  background: 'var(--pvl-menu-bg)',
   backdropFilter: 'blur(12px)',
-  border: '1px solid rgba(56, 189, 248, 0.42)',
+  border: '1px solid var(--pvl-menu-border)',
   borderRadius: 10,
   padding: 6,
   display: 'flex',
   flexDirection: 'column',
   gap: 4,
   zIndex: 40,
-  boxShadow: '0 14px 36px rgba(0, 0, 0, 0.62)',
+  boxShadow: 'var(--pvl-menu-shadow)',
 };
 
 export const RAY_LEVEL_LABELS: Record<RayDisplayLevel, string> = {

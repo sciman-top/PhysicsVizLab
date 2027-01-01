@@ -7,8 +7,8 @@ Why a script and not `import '@fontsource-variable/noto-sans-sc'`:
     emits every URL referenced by imported CSS, so importing the package ships
     the whole family and still lets the browser decide *at paint time* which
     chunks to fetch — a first frame can therefore render with a partial face;
-  * the delivered film is a closed corpus. Nothing in `src/`, `scenes/` or
-    `storyboard/` changes at runtime, so the set of glyphs a frame can contain is
+  * the delivered lessons have a closed corpus. Nothing in `src/` or
+    `scenes/` changes at runtime, so the set of glyphs a frame can contain is
     knowable at build time.
 
 The subset is derived from the actual text of the repository, so a new Chinese
@@ -277,14 +277,54 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="verify without writing")
     args = parser.parse_args()
 
+    corpus = read_corpus()
+    points = rendered_codepoints(corpus)
+
+    expected_files = {
+        "inter-latin-var.woff2",
+        "inter-greek-var.woff2",
+        *(f"noto-sans-sc-{weight}.woff2" for weight in NOTO_WEIGHTS),
+    }
+
+    if args.check:
+        shipped = FONT_OUTPUTS()
+        shipped_names = {path.name for path in shipped}
+        stale: list[str] = []
+        missing_files = sorted(expected_files - shipped_names)
+        if missing_files:
+            stale.append(f"missing font file(s): {', '.join(missing_files)}")
+        empty_files = sorted(path.name for path in shipped if path.stat().st_size == 0)
+        if empty_files:
+            stale.append(f"empty font file(s): {', '.join(empty_files)}")
+        if not MANIFEST.exists():
+            stale.append("missing subset-manifest.json")
+        else:
+            try:
+                manifest_data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+                manifest_files = set((manifest_data.get("files") or {}).keys())
+                missing_in_manifest = sorted(expected_files - manifest_files)
+                if missing_in_manifest:
+                    stale.append(f"manifest omits: {', '.join(missing_in_manifest)}")
+            except (OSError, json.JSONDecodeError) as exc:
+                stale.append(f"invalid subset-manifest.json ({exc})")
+        if not missing_files and not empty_files:
+            covered = stack_coverage()
+            missing = points - covered
+            if missing:
+                rendered = "".join(chr(code) for code in sorted(missing)[:20])
+                stale.append(f"shipped stack lacks {rendered}")
+        if stale:
+            print("font subsets are stale: " + "; ".join(stale), file=sys.stderr)
+            print("run `corepack pnpm fonts:build` and commit the result", file=sys.stderr)
+            return 1
+        print(f"font subsets are current ({len(shipped)} files, {len(points)} codepoints)")
+        return 0
+
     for source in INTER_SOURCES:
         if not source.exists():
             raise SystemExit(f"missing source font: {source}\nrun `corepack pnpm install` first")
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    corpus = read_corpus()
-    points = rendered_codepoints(corpus)
-
     outputs: dict[str, bytes] = {}
 
     # Inter ships per-script variable files. Merging them makes fontTools choke on
@@ -325,20 +365,6 @@ def main() -> int:
         },
     }
     manifest_bytes = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-
-    if args.check:
-        stale: list[str] = []
-        covered = stack_coverage()
-        missing = points - covered
-        if missing:
-            rendered = "".join(chr(code) for code in sorted(missing)[:20])
-            stale.append(f"shipped stack lacks {rendered}")
-        if stale:
-            print("font subsets are stale: " + ", ".join(stale), file=sys.stderr)
-            print("run `corepack pnpm fonts:build` and commit the result", file=sys.stderr)
-            return 1
-        print(f"font subsets are current ({len(outputs)} files, {len(points)} codepoints)")
-        return 0
 
     for name, data in outputs.items():
         target = OUT_DIR / name

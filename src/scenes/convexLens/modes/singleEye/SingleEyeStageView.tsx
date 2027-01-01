@@ -11,6 +11,7 @@ export function SingleEyeStageView({ modeC }: SingleEyeStageViewProps) {
       eyePresetMode={modeC.eyePresetMode}
       exactGlassesFocalCm={modeC.exactGlassesFocalCm}
       eyeRefraction={modeC.eyeRefraction}
+      eyeAxialElongationCm={modeC.eyeAxialElongationCm}
       eyeFocalLengthCm={modeC.eyeFocalLengthCm}
       eyeObjectAtInfinity={modeC.eyeObjectAtInfinity}
       eyeObjectDistCm={modeC.eyeObjectDistCm}

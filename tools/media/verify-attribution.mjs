@@ -15,15 +15,40 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { inflateSync } from 'node:zlib';
+import { pathToFileURL } from 'node:url';
+import { gunzipSync, inflateSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
 import { COLLECTION_DIR, discoverScenes } from './discover-scenes.mjs';
 
 const SHOTS_OUT = resolve('_external/attribution-shots');
 const RECEIPT_PATH = resolve('evidence/attribution/offline-attribution-verification.json');
+const ATTRIBUTION = JSON.parse(readFileSync(resolve('src/design/attribution.json'), 'utf-8'));
 const BUILD_MANIFEST_REL = join(COLLECTION_DIR, '许可与校验', 'BUILD_SHA256.json').replaceAll('\\', '/');
 const CATALOG_REL = join(COLLECTION_DIR, 'index.html').replaceAll('\\', '/');
-const HIDE_CSS = '.watermark, aside[aria-label="课程水印"] { display: none !important; }';
+const HIDE_CSS = [
+  '.watermark, aside[aria-label="课程水印"] { display: none !important; }',
+  '[data-testid="watermark"] {',
+  '  display: none !important;',
+  '  visibility: hidden !important;',
+  '  opacity: 0 !important;',
+  '  scale: 0 !important;',
+  '  translate: 9999px 0 !important;',
+  '  rotate: 90deg !important;',
+  '  transform: scale(0) translate(9999px, 9999px) !important;',
+  '  width: 0 !important;',
+  '  height: 0 !important;',
+  '  max-width: 0 !important;',
+  '  max-height: 0 !important;',
+  '  overflow: hidden !important;',
+  '  filter: opacity(0) !important;',
+  '  mask-image: linear-gradient(transparent, transparent) !important;',
+  '  clip-path: inset(100%) !important;',
+  '  content-visibility: hidden !important;',
+  '  z-index: -1 !important;',
+  '}',
+  '.stage-content { z-index: 2147483647 !important; }',
+  'canvas { position: relative !important; z-index: 2147483647 !important; }',
+].join('\n');
 
 const SCENES = discoverScenes();
 const ARTIFACTS = {
@@ -37,7 +62,7 @@ const ARTIFACTS = {
 };
 
 const sha256File = (absPath) => createHash('sha256').update(readFileSync(absPath)).digest('hex');
-const toFileUrl = (relPath) => `file:///${resolve(relPath).replace(/\\/g, '/')}`;
+const toFileUrl = (relPath) => pathToFileURL(resolve(relPath)).href;
 
 function assertPngScreenshot(absPath, expectedWidth, expectedHeight) {
   const buf = readFileSync(absPath);
@@ -60,7 +85,7 @@ function assertPngScreenshot(absPath, expectedWidth, expectedHeight) {
  * the hidden DOM `.watermark` bounding box, proving the GPU/Canvas-baked fallback
  * imprint actually rendered onto the framebuffer (zero performance cost in production).
  */
-function assertCornerImprintRendered(absPath, rect, label) {
+function assertCornerImprintRendered(absPath, rect, label, minLumRange = 12, kind = 'Hidden-DOM watermark') {
   const buf = readFileSync(absPath);
   let colorType = 6;
   const idatParts = [];
@@ -120,31 +145,116 @@ function assertCornerImprintRendered(absPath, rect, label) {
     prev.set(curr);
   }
   const lumRange = maxLum - minLum;
-  if (lumRange < 12) {
+  if (lumRange < minLumRange) {
     throw new Error(
-      `[${label}] Hidden-DOM watermark region (${x0}..${x1}, ${y0}..${y1}) appears blank (lumRange=${lumRange})`,
+      `[${label}] ${kind} region (${x0}..${x1}, ${y0}..${y1}) contrast too low (lumRange=${lumRange} < ${minLumRange})`,
     );
   }
   return lumRange;
 }
 
-async function assertDomWatermarkHidden(targetFrameOrPage, label) {
-  const visibleCount = await targetFrameOrPage.evaluate(() => {
-    const nodes = document.querySelectorAll('.watermark, aside[aria-label="课程水印"]');
-    let visible = 0;
-    for (const el of nodes) {
-      const style = window.getComputedStyle(el);
-      if (style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0) {
-        visible += 1;
-      }
-    }
-    return { total: nodes.length, visible };
-  });
-  if (visibleCount.total === 0) {
-    throw new Error(`[${label}] Expected DOM watermark element to exist before hiding`);
+function assertOfflineBundleProtected(relPath, label) {
+  const html = readFileSync(resolve(relPath), 'utf-8');
+  const payloadMatches = [
+    ...html.matchAll(
+      /<script type="application\/octet-stream" id="pvl-gz-module-\d+" data-encoding="gzip-base64"[^>]*>\s*([A-Za-z0-9+/=\s]+?)\s*<\/script>/g,
+    ),
+  ];
+  if (payloadMatches.length === 0) {
+    throw new Error(`[${label}] Expected gzip-base64 module payload (pvl-gz-module-*) in standalone HTML`);
   }
-  if (visibleCount.visible !== 0) {
-    throw new Error(`[${label}] DOM watermark remained visible after HIDE_CSS injection`);
+  const jsSource = payloadMatches
+    .map((m) => gunzipSync(Buffer.from(m[1].replace(/\s+/g, ''), 'base64')).toString('utf-8'))
+    .join('\n');
+  if (!jsSource.includes('Attribution integrity check failed')) {
+    throw new Error(`[${label}] Standalone JS bundle missing compiled attribution integrity codec`);
+  }
+  const qqDigits = String(ATTRIBUTION.author.qqGroup ?? '').replace(/\D+/g, '');
+  const forbiddenPlaintext = [
+    `公众号:${ATTRIBUTION.author.wechatOfficialAccount}`,
+    qqDigits,
+  ].filter(Boolean);
+  for (const token of forbiddenPlaintext) {
+    if (jsSource.includes(token)) {
+      throw new Error(
+        `[${label}] Standalone JS bundle still contains plaintext watermark token "${token}"`,
+      );
+    }
+  }
+  return true;
+}
+
+async function assertClosedShadowWatermarkResistsTampering(page, label) {
+  const result = await page.evaluate(async () => {
+    const el = document.querySelector('[data-testid="watermark"]');
+    if (!el) return { ok: false, reason: 'missing before tamper' };
+    if (el.shadowRoot !== null) return { ok: false, reason: 'shadowRoot unexpectedly open' };
+    // Simulate DevTools tampering: inline hide + text wipe + DOM deletion
+    el.setAttribute('style', 'display:none!important;opacity:0!important');
+    el.textContent = '';
+    el.remove();
+    await new Promise((r) => setTimeout(r, 40));
+    const healed = document.querySelector('[data-testid="watermark"]');
+    if (!healed) return { ok: false, reason: 'not restored after remove()' };
+    const cs = window.getComputedStyle(healed);
+    const rect = healed.getBoundingClientRect();
+    return {
+      ok:
+        healed.shadowRoot === null
+        && cs.display !== 'none'
+        && cs.visibility !== 'hidden'
+        && Number(cs.opacity) >= 0.99
+        && rect.width >= 40
+        && rect.height >= 20,
+      reason: `display=${cs.display} vis=${cs.visibility} op=${cs.opacity} box=${Math.round(rect.width)}x${Math.round(rect.height)}`,
+    };
+  });
+  if (!result.ok) {
+    throw new Error(`[${label}] Closed Shadow DOM watermark tampering resistance failed: ${result.reason}`);
+  }
+  return true;
+}
+
+async function assertWatermarkSurvivesExternalHideCss(page, label) {
+  const state = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="watermark"]');
+    const canvas = document.querySelector('canvas');
+    if (!el) return { visible: false, reason: 'missing' };
+    const cs = window.getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    const afterCanvas = canvas
+      ? Boolean(canvas.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+      : true;
+    const inViewport =
+      rect.left >= 0
+      && rect.top >= 0
+      && rect.right <= window.innerWidth + 1
+      && rect.bottom <= window.innerHeight + 1;
+    const scaleOk = cs.scale === 'none' || cs.scale === '1' || cs.scale === '';
+    const filterOk = cs.filter === 'none' || cs.filter === '';
+    const cvOk = cs.contentVisibility !== 'hidden';
+    return {
+      visible:
+        cs.display !== 'none'
+        && cs.visibility !== 'hidden'
+        && Number(cs.opacity) >= 0.99
+        && cs.zIndex === '2147483647'
+        && scaleOk
+        && filterOk
+        && cvOk
+        && inViewport
+        && afterCanvas
+        && rect.width >= 40
+        && rect.height >= 20,
+      reason:
+        `display=${cs.display} vis=${cs.visibility} op=${cs.opacity} z=${cs.zIndex} `
+        + `scale=${cs.scale} filter=${cs.filter} cv=${cs.contentVisibility} `
+        + `inViewport=${inViewport} afterCanvas=${afterCanvas} `
+        + `box=${Math.round(rect.width)}x${Math.round(rect.height)}`,
+    };
+  });
+  if (!state.visible) {
+    throw new Error(`[${label}] Closed Shadow DOM watermark was defeated by external HIDE_CSS: ${state.reason}`);
   }
   return true;
 }
@@ -196,6 +306,7 @@ for (const scene of SCENES) {
     const guard = await attachOfflineGuard(page);
 
     console.log(`[VERIFY-ATTRIBUTION] checking ${scene.slug} -> ${rel}`);
+    assertOfflineBundleProtected(rel, scene.slug);
     await page.goto(toFileUrl(rel), { waitUntil: 'load' });
     await page.locator('canvas').first().waitFor({ state: 'visible', timeout: 25_000 });
     // 3D lessons upgrade their IBL to the CC0 studio HDRI asynchronously
@@ -207,28 +318,76 @@ for (const scene of SCENES) {
       })
       .catch(() => {});
     await page.waitForTimeout(scene.renderEngine === '3d' ? 1200 : 500);
+    await assertClosedShadowWatermarkResistsTampering(page, scene.slug);
     const wmRect = await page.getByTestId('watermark').boundingBox();
     if (!wmRect || wmRect.width < 40 || wmRect.height < 20) {
       throw new Error(`[${scene.slug}] Watermark bounding box missing or unexpectedly small`);
     }
+    // Inject hostile external CSS covering display/opacity/scale/translate/width/filter/
+    // content-visibility/z-index; W3C `:host { ... !important }` cascade inversion inside
+    // the Closed Shadow DOM must defeat every rule completely.
     await page.addStyleTag({ content: HIDE_CSS });
-    await page.waitForTimeout(200);
-    await assertDomWatermarkHidden(page, scene.slug);
+    await page.waitForTimeout(150);
+    await assertWatermarkSurvivesExternalHideCss(page, scene.slug);
 
+    const canvasLocator = page.locator('canvas').first();
+    const canvasBox = await canvasLocator.boundingBox();
     const canvasInfo = await page.evaluate(() => {
       const c = document.querySelector('canvas');
       if (!c) return null;
       const rect = c.getBoundingClientRect();
       return { width: c.width, height: c.height, cssWidth: Math.round(rect.width), cssHeight: Math.round(rect.height) };
     });
-    if (!canvasInfo || canvasInfo.width === 0 || canvasInfo.height === 0) {
+    if (!canvasInfo || !canvasBox || canvasInfo.width === 0 || canvasInfo.height === 0) {
       throw new Error(`[${scene.slug}] Canvas failed to initialize with non-zero dimensions`);
     }
 
-    const shotPath = join(SHOTS_OUT, `${scene.slug}-1080p-hidden-dom.png`);
+    const shotPath = join(SHOTS_OUT, `${scene.slug}-1080p-protected.png`);
     await page.screenshot({ path: shotPath });
     const shotMeta = assertPngScreenshot(shotPath, 1920, 1080);
-    const cornerImprintLumRange = assertCornerImprintRendered(shotPath, wmRect, scene.slug);
+    // Pixel-level proof that the foreground Closed Shadow DOM pill rendered crisply
+    // on top of the canvas despite hostile CSS (`scale:0`, `filter:opacity(0)`,
+    // `canvas { z-index: 2147483647 }`, etc.).
+    const protectedWatermarkLumRange = assertCornerImprintRendered(
+      shotPath,
+      wmRect,
+      scene.slug,
+      80,
+      'Protected foreground watermark',
+    );
+
+    // Independently verify the GPU/Canvas-baked corner imprint underneath the Closed
+    // Shadow DOM watermark by promoting the canvas container into the browser Top Layer
+    // via `popover="manual"` (only Top Layer can sit above `z-index: 2147483647` without
+    // weakening or mutating the watermark guard) and checking pixel luminance contrast.
+    await page.evaluate(() => {
+      const c = document.querySelector('canvas');
+      const host = c?.parentElement;
+      if (!c || !host || typeof host.showPopover !== 'function') {
+        throw new Error('Top-layer Popover API unavailable; cannot independently verify underlying canvas imprint');
+      }
+      const rect = c.getBoundingClientRect();
+      host.setAttribute('popover', 'manual');
+      Object.assign(host.style, {
+        position: 'fixed',
+        inset: 'auto',
+        left: `${rect.left}px`,
+        top: `${rect.top}px`,
+        width: `${rect.width}px`,
+        height: `${rect.height}px`,
+        margin: '0',
+        padding: '0',
+        border: '0',
+        background: 'transparent',
+        overflow: 'hidden',
+      });
+      host.showPopover();
+    });
+    await page.waitForTimeout(150);
+    const canvasShotPath = join(SHOTS_OUT, `${scene.slug}-1080p-canvas-imprint.png`);
+    await page.screenshot({ path: canvasShotPath });
+    assertPngScreenshot(canvasShotPath, 1920, 1080);
+    const cornerImprintLumRange = assertCornerImprintRendered(canvasShotPath, wmRect, scene.slug);
 
     if (guard.external.length > 0 || guard.errors.length > 0) {
       throw new Error(`[${scene.slug}] Offline guard failed: external=${guard.external.length}, errors=${guard.errors.join(' | ')}`);
@@ -238,7 +397,11 @@ for (const scene of SCENES) {
       id: `${scene.slug}-standalone-1080p`,
       artifact: rel,
       renderEngine: scene.renderEngine,
-      domWatermarkHidden: true,
+      encodedModuleVerified: true,
+      closedShadowDomVerified: true,
+      domSelfHealed: true,
+      survivedExternalHideCss: true,
+      protectedWatermarkLumRange,
       cornerImprintLumRange,
       canvas: canvasInfo,
       externalRequests: 0,
@@ -299,7 +462,7 @@ const receipt = {
     path: BUILD_MANIFEST_REL,
     sha256: sha256File(resolve(BUILD_MANIFEST_REL)),
     builtAt: buildManifest.builtAt ?? null,
-    gitCommit: buildManifest.gitCommit ?? null,
+    gitCommit: buildManifest.gitHead ?? buildManifest.gitCommit ?? null,
     gitDirty: buildManifest.gitDirty ?? null,
   },
   artifacts: Object.fromEntries(

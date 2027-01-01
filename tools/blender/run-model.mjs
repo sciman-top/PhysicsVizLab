@@ -2,6 +2,9 @@
 /**
  * Unified portable-Blender 3D model & lab-library build runner (ADR-059).
  *
+ * Auto-discovers 3D model build scripts from `scenes/<topic>/<slug>/scene.json`
+ * (`modelSpec` -> `generator` field, falling back to `tools/blender/build_<slug>*.py`).
+ *
  * Usage:
  *   node tools/blender/run-model.mjs --scene rheostat [--optimize]
  *   node tools/blender/run-model.mjs --all [--optimize]
@@ -9,17 +12,49 @@
  *   node tools/blender/run-model.mjs --lab-library-preview
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { discoverScenes } from '../media/discover-scenes.mjs';
 import { REPO_ROOT, resolveBlenderBinary } from './resolve-blender.mjs';
 
-const MODEL_BUILD_SCRIPTS = {
-  rheostat: 'tools/blender/build_rheostat_v3.py',
-  'dc-motor': 'tools/blender/build_dc_motor.py',
-  'magnetic-field': 'tools/blender/build_magnetic_field.py',
-  'solenoid-ampere': 'tools/blender/build_solenoid_ampere.py',
-  'convex-lens': 'tools/blender/build_convex_lens_bench.py',
-};
+function discoverModelBuildScripts() {
+  const map = {};
+  for (const scene of discoverScenes(REPO_ROOT)) {
+    if (!scene.modelSpec) continue;
+    const specPath = join(REPO_ROOT, scene.modelSpec);
+    let scriptRel = null;
+    if (existsSync(specPath)) {
+      try {
+        const spec = JSON.parse(readFileSync(specPath, 'utf-8'));
+        const declared = typeof spec.generator === 'string' && spec.generator.trim()
+          ? spec.generator.trim()
+          : typeof spec.source === 'string' && spec.source.trim().endsWith('.py')
+            ? spec.source.trim()
+            : null;
+        if (declared) {
+          scriptRel = declared.replaceAll('\\', '/');
+        }
+      } catch {
+        // Fall through to naming convention lookup
+      }
+    }
+    if (!scriptRel) {
+      const underscore = scene.slug.replaceAll('-', '_');
+      const candidates = [
+        `tools/blender/build_${underscore}_v3.py`,
+        `tools/blender/build_${underscore}.py`,
+        `tools/blender/build_${underscore}_bench.py`,
+      ];
+      scriptRel = candidates.find((c) => existsSync(join(REPO_ROOT, c))) ?? null;
+    }
+    if (scriptRel) {
+      map[scene.slug] = scriptRel;
+    }
+  }
+  return map;
+}
+
+const MODEL_BUILD_SCRIPTS = discoverModelBuildScripts();
 
 const argv = process.argv.slice(2);
 const blenderBin = resolveBlenderBinary();
@@ -58,6 +93,13 @@ const runAll = argv.includes('--all');
 const runOptimize = argv.includes('--optimize');
 const sceneIdx = argv.indexOf('--scene');
 const requestedScene = sceneIdx >= 0 ? argv[sceneIdx + 1] : '';
+
+if (sceneIdx >= 0 && (!requestedScene || requestedScene.startsWith('--'))) {
+  console.error(
+    `[build:models] Missing model slug after --scene. Supported: ${Object.keys(MODEL_BUILD_SCRIPTS).join(', ')}`,
+  );
+  process.exit(1);
+}
 
 const targets = runAll
   ? Object.keys(MODEL_BUILD_SCRIPTS)

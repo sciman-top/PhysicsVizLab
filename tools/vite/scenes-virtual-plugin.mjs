@@ -17,6 +17,20 @@ const RESOLVED_VIRTUAL_ID = `\0${VIRTUAL_ID}`;
 export function scenesVirtualPlugin() {
   return {
     name: 'pvl-scenes-virtual',
+    configureServer(server) {
+      const isSceneManifest = (filePath) =>
+        /\/scenes\/[^/]+\/[^/]+\/scene\.json$/u.test(filePath.replaceAll('\\', '/'));
+      const invalidateVirtualScenes = (filePath) => {
+        if (!isSceneManifest(filePath)) return;
+        const mod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_ID);
+        if (mod) {
+          server.moduleGraph.invalidateModule(mod);
+        }
+        server.ws.send({ type: 'full-reload' });
+      };
+      server.watcher.on('add', invalidateVirtualScenes);
+      server.watcher.on('unlink', invalidateVirtualScenes);
+    },
     resolveId(id) {
       if (id === VIRTUAL_ID) return RESOLVED_VIRTUAL_ID;
       return null;

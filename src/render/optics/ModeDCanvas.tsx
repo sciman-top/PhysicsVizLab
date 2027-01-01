@@ -51,7 +51,8 @@ export function ModeDCanvas(props: ModeDCanvasProps) {
 
     const p0 = propsRef.current;
     const initCam = MODE_D_CAMERAS[defaultPresetFor(p0.aberrationPreset, p0.thickLensStopSide)];
-    const rig = createThickLens3DRig();
+    let hostRefLocal: OpticsSceneHost | null = null;
+    const rig = createThickLens3DRig(() => hostRefLocal?.requestFrame());
 
     const host = createOpticsSceneHost({
       container,
@@ -85,6 +86,7 @@ export function ModeDCanvas(props: ModeDCanvasProps) {
       return;
     }
 
+    hostRefLocal = host;
     host.scene.add(rig.root);
     hostRef.current = host;
 

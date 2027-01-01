@@ -59,34 +59,34 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
     <>
       {/* Group 1: Eye presets (leftmost) */}
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }} role="group" aria-label="眼型预设">
-        <button
-          type="button"
-          aria-pressed={eyePresetMode === 'emmetropia'}
-          onClick={() => onApplyPreset('emmetropia')}
-          style={{
-            minHeight: 40,
-            padding: '0 9px',
-            borderRadius: 8,
-            border: eyePresetMode === 'emmetropia' ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
-            background: eyePresetMode === 'emmetropia' ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
-            color: eyePresetMode === 'emmetropia' ? '#e0f2fe' : '#f1f5f9',
-            cursor: 'pointer',
-            fontSize: 15,
-            fontWeight: 600,
-            whiteSpace: 'nowrap',
-            touchAction: 'manipulation',
-          }}
-        >
-          正常眼
-        </button>
+        {(() => {
+          const emmetropiaActive =
+            eyePresetMode === 'emmetropia' && Math.abs(eyeAxialElongationCm) <= 1e-3;
+          return (
+            <button
+              type="button"
+              aria-pressed={emmetropiaActive}
+              onClick={() => onApplyPreset('emmetropia')}
+              style={{
+                ...ctrlButtonStyle({ active: emmetropiaActive, minHeight: 40 }),
+                padding: '0 10px',
+                fontSize: 15.5,
+                whiteSpace: 'nowrap',
+                touchAction: 'manipulation',
+              }}
+            >
+              正常眼
+            </button>
+          );
+        })()}
         <button
           type="button"
           aria-pressed={eyePresetMode === 'myopia'}
           onClick={() => onApplyPreset('myopia')}
           style={{
             ...ctrlButtonStyle({ active: eyePresetMode === 'myopia', minHeight: 40 }),
-            padding: '0 9px',
-            fontSize: 15,
+            padding: '0 10px',
+            fontSize: 15.5,
             whiteSpace: 'nowrap',
             touchAction: 'manipulation',
           }}
@@ -98,15 +98,9 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           aria-pressed={eyePresetMode === 'hyperopia'}
           onClick={() => onApplyPreset('hyperopia')}
           style={{
-            minHeight: 40,
-            padding: '0 9px',
-            borderRadius: 8,
-            border: eyePresetMode === 'hyperopia' ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
-            background: eyePresetMode === 'hyperopia' ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
-            color: eyePresetMode === 'hyperopia' ? '#e0f2fe' : '#f1f5f9',
-            cursor: 'pointer',
-            fontSize: 15,
-            fontWeight: 600,
+            ...ctrlButtonStyle({ active: eyePresetMode === 'hyperopia', minHeight: 40 }),
+            padding: '0 10px',
+            fontSize: 15.5,
             whiteSpace: 'nowrap',
             touchAction: 'manipulation',
           }}
@@ -119,15 +113,9 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           title="晶状体硬化、调节力下降：眼轴正常（ΔL = 0），看 18 cm 近物时晶状体仅能变凸至 1.64~1.70 cm（默认 1.68 cm，像明显落在视网膜后，约需 +540 度老花镜；看远时无需佩戴老花镜）"
           onClick={() => onApplyPreset('presbyopia')}
           style={{
-            minHeight: 40,
-            padding: '0 9px',
-            borderRadius: 8,
-            border: eyePresetMode === 'presbyopia' ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
-            background: eyePresetMode === 'presbyopia' ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
-            color: eyePresetMode === 'presbyopia' ? '#e0f2fe' : '#f1f5f9',
-            cursor: 'pointer',
-            fontSize: 15,
-            fontWeight: 600,
+            ...ctrlButtonStyle({ active: eyePresetMode === 'presbyopia', minHeight: 40 }),
+            padding: '0 10px',
+            fontSize: 15.5,
             whiteSpace: 'nowrap',
             touchAction: 'manipulation',
           }}
@@ -144,9 +132,9 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           display: 'flex',
           alignItems: 'center',
           gap: 5,
-          fontSize: 15,
+          fontSize: 15.5,
           whiteSpace: 'nowrap',
-          opacity: axialLocked ? 0.55 : 1,
+          color: axialLocked ? 'var(--pvl-disabled-text)' : 'var(--pvl-control-text)',
           cursor: axialLocked ? 'not-allowed' : 'default',
         }}
         title={
@@ -159,7 +147,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
                 : '可自由调节眼轴（-0.36 ~ +0.42 cm），演示正常眼如何演变为近视或远视'
         }
       >
-        <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 112, display: 'inline-block' }}>
+        <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 116, display: 'inline-block' }}>
           眼轴 <Sym>Δ</Sym><Var>L</Var> {eyeAxialElongationCm > 0 ? '+' : ''}
           {eyeAxialElongationCm.toFixed(2)} cm
         </span>
@@ -171,7 +159,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           step={0.01}
           value={eyeAxialElongationCm}
           onChange={(e) => onChangeAxialElongationCm(Number(e.target.value))}
-          style={{ width: 86, minHeight: 38, height: 38, touchAction: 'pan-x', cursor: axialLocked ? 'not-allowed' : 'pointer' }}
+          style={{ width: 96, minHeight: 40, height: 40, touchAction: 'pan-x', cursor: axialLocked ? 'not-allowed' : 'pointer' }}
         />
       </label>
       <label
@@ -179,9 +167,9 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           display: 'flex',
           alignItems: 'center',
           gap: 5,
-          fontSize: 15,
+          fontSize: 15.5,
           whiteSpace: 'nowrap',
-          opacity: crystalLocked ? 0.55 : 1,
+          color: crystalLocked ? 'var(--pvl-disabled-text)' : 'var(--pvl-control-text)',
           cursor: crystalLocked ? 'not-allowed' : 'default',
         }}
         title={
@@ -192,7 +180,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
               : '晶状体焦距（主动调节看近时变小，范围 1.45 ~ 1.70 cm）'
         }
       >
-        <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 118, display: 'inline-block' }}>
+        <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 122, display: 'inline-block' }}>
           晶状体 <Var>f</Var> {eyeFocalLengthCm.toFixed(2)} cm
         </span>
         <input
@@ -203,12 +191,12 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           step={0.01}
           value={Math.max(crystalMin, eyeFocalLengthCm)}
           onChange={(e) => onChangeFocalLengthCm(Number(e.target.value))}
-          style={{ width: 86, minHeight: 38, height: 38, touchAction: 'pan-x', cursor: crystalLocked ? 'not-allowed' : 'pointer' }}
+          style={{ width: 96, minHeight: 40, height: 40, touchAction: 'pan-x', cursor: crystalLocked ? 'not-allowed' : 'pointer' }}
         />
       </label>
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15, whiteSpace: 'nowrap' }}>
-          <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 80 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15.5, color: 'var(--pvl-control-text)', whiteSpace: 'nowrap' }}>
+          <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 82 }}>
             物距 {eyeObjectAtInfinity ? '∞' : `${eyeObjectDistCm} cm`}
           </span>
           <input
@@ -225,7 +213,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
                 onChangeObjectTarget(false, val);
               }
             }}
-            style={{ width: 92, minHeight: 38, height: 38, touchAction: 'pan-x' }}
+            style={{ width: 100, minHeight: 40, height: 40, touchAction: 'pan-x' }}
           />
         </label>
         <button
@@ -239,16 +227,10 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           }}
           title={eyeObjectAtInfinity ? '切换至明视距离 25 cm（约化眼调节近点为 10 cm）' : '切换至远物无穷远 ∞'}
           style={{
-            minHeight: 38,
-            minWidth: 70,
-            padding: '0 8px',
-            borderRadius: 7,
-            border: '1px solid rgba(148,163,184,0.34)',
-            background: 'rgba(30,41,59,0.78)',
-            color: '#bae6fd',
-            cursor: 'pointer',
-            fontSize: 15,
-            fontWeight: 600,
+            ...ctrlButtonStyle({ minHeight: 40 }),
+            minWidth: 74,
+            padding: '0 10px',
+            fontSize: 15.5,
             textAlign: 'center',
             whiteSpace: 'nowrap',
           }}
@@ -274,7 +256,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           style={{
             ...ctrlButtonStyle({ active: eyeGlassesEnabled && eyeGlassesFocalCm < 0, minHeight: 40 }),
             padding: '0 10px',
-            fontSize: 15,
+            fontSize: 15.5,
             whiteSpace: 'nowrap',
           }}
         >
@@ -291,20 +273,9 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
             }
           }}
           style={{
-            minHeight: 40,
+            ...ctrlButtonStyle({ active: eyeGlassesEnabled && eyeGlassesFocalCm > 0, minHeight: 40 }),
             padding: '0 10px',
-            borderRadius: 8,
-            border:
-              eyeGlassesEnabled && eyeGlassesFocalCm > 0
-                ? '1px solid #38bdf8'
-                : '1px solid rgba(148,163,184,0.34)',
-            background:
-              eyeGlassesEnabled && eyeGlassesFocalCm > 0
-                ? 'rgba(56,189,248,0.24)'
-                : 'rgba(30,41,59,0.82)',
-            color: eyeGlassesEnabled && eyeGlassesFocalCm > 0 ? '#e0f2fe' : '#f1f5f9',
-            cursor: 'pointer',
-            fontSize: 15,
+            fontSize: 15.5,
             whiteSpace: 'nowrap',
           }}
         >
@@ -315,10 +286,10 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
             display: 'flex',
             alignItems: 'center',
             gap: 5,
-            fontSize: 15,
+            fontSize: 15.5,
+            fontWeight: 600,
             whiteSpace: 'nowrap',
-            color: eyeGlassesEnabled ? (eyeGlassesFocalCm > 0 ? '#fde68a' : '#bae6fd') : '#cbd5e1',
-            opacity: eyeGlassesEnabled ? 1 : 0.72,
+            color: eyeGlassesEnabled ? 'var(--pvl-control-text)' : 'var(--pvl-disabled-text)',
           }}
           title={
             eyeGlassesEnabled
@@ -326,7 +297,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
               : '戴上凹透镜或凸透镜后可调'
           }
         >
-          <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 94, display: 'inline-block' }}>
+          <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 96, display: 'inline-block' }}>
             {eyeGlassesEnabled
               ? `${eyeGlassesFocalCm > 0 ? '凸' : '凹'} ${Math.round(Math.abs(10000 / eyeGlassesFocalCm))} 度`
               : '未佩戴镜片'}
@@ -337,7 +308,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
             disabled={!eyeGlassesEnabled}
             min={100}
             max={1650}
-            step={1}
+            step={25}
             value={
               Math.abs(eyeGlassesFocalCm) > 1e-3
                 ? Math.max(100, Math.min(1650, Math.round(Math.abs(10000 / eyeGlassesFocalCm))))
@@ -348,7 +319,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
               const sign = eyeGlassesFocalCm < 0 ? -1 : 1;
               onChangeGlasses(undefined, Number((sign * (10000 / deg)).toFixed(2)));
             }}
-            style={{ width: 96, minHeight: 38, height: 38, touchAction: 'pan-x', cursor: eyeGlassesEnabled ? 'pointer' : 'not-allowed' }}
+            style={{ width: 112, minHeight: 40, height: 40, touchAction: 'pan-x', cursor: eyeGlassesEnabled ? 'pointer' : 'not-allowed' }}
           />
         </label>
         <button

@@ -299,7 +299,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
       );
       rig.occluderAssembly.oneShapeLabel.position.set(
         p.lensXCm + xSign * effectiveOpticalOccX,
-        p.occluderOffsetYCm + ONE_OCCLUDER_SPEC.plateHalfHeightCm + 0.85,
+        p.occluderOffsetYCm + ONE_OCCLUDER_SPEC.plateHalfHeightCm + 1.15,
         0,
       );
       rig.occluderAssembly.group.position.x = p.lensXCm + xSign * clampedOccX;
@@ -505,6 +505,34 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         rig.reversibilityGhostGroup.position.set(p.lensXCm + xSign * p.reversibilityGhostXCm, p.lensOffsetYCm, 0);
       } else {
         rig.reversibilityGhostGroup.visible = false;
+      }
+
+      if (p.isSplitPane) {
+        const isVFocused =
+          sol.imageType === 'real' &&
+          sol.imageDistanceCm !== null &&
+          Math.abs(sol.imageDistanceCm - p.screenDistanceCm) <= 0.15;
+        rig.updateSplitDistLabels({
+          visible: true,
+          paneKey: p.mirrorOpticalX ? 'upper' : 'lower',
+          uXCm: p.lensXCm - xSign * p.objectDistanceCm * 0.5,
+          vXCm: p.lensXCm + xSign * p.screenDistanceCm * 0.5,
+          uText: `物距 u = ${p.objectDistanceCm.toFixed(1)} cm`,
+          vText: isVFocused
+            ? `像距 v = ${p.screenDistanceCm.toFixed(1)} cm`
+            : `屏距 = ${p.screenDistanceCm.toFixed(1)} cm`,
+          vFocused: isVFocused,
+        });
+      } else {
+        rig.updateSplitDistLabels({
+          visible: false,
+          paneKey: 'lower',
+          uXCm: 0,
+          vXCm: 0,
+          uText: '',
+          vText: '',
+          vFocused: false,
+        });
       }
 
       // 7. Rays, light cone & blind zone (cached per target group to avoid per-frame rebuilds in splitConjugate / sway)
@@ -777,6 +805,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
             reverseRays: Boolean(p.reverseRays),
             animProgress: activeAnimProgress,
             showVirtualExtensions: p.rayDisplayLevel === 5,
+            ignoreOneStem: isLeftOneOccluder && useSourceRaysWithOneShape,
           });
           raysApi.updateLightCone(
             p.objectDistanceCm,
@@ -834,13 +863,19 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
             focalLengthCm: p.focalLengthCm,
             ignoreOneStem: isLeftOneOccluder && useSourceRaysWithOneShape,
           } as const;
+          const rayLeftBoundX = p.mirrorOpticalX
+            ? Math.min(p.lensXCm - BENCH_MAX_X_CM, -p.objectDistanceCm - 0.5)
+            : Math.min(BENCH_MIN_X_CM - p.lensXCm, -p.objectDistanceCm - 0.5);
+          const rayRightBoundX = p.mirrorOpticalX
+            ? Math.max(p.lensXCm - BENCH_MIN_X_CM, effectiveScreenX + 0.5)
+            : Math.max(BENCH_MAX_X_CM - p.lensXCm, effectiveScreenX + 0.5);
           const allRays = computeThreePrincipalRays3D(
             p.focalLengthCm,
             p.objectDistanceCm,
             activeRayOriginY,
             p.lensOffsetYCm,
-            BENCH_MIN_X_CM - p.lensXCm,
-            BENCH_MAX_X_CM - p.lensXCm,
+            rayLeftBoundX,
+            rayRightBoundX,
             DEFAULT_LENS_RADIUS_CM,
             true,
           );

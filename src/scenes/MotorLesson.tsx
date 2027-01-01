@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { type MotorMode } from '../domain/dc-motor';
 import { Motor3DCanvas, type MotorStepRequest } from '../render/Motor3DCanvas';
 import { useWatermark } from '../render/Watermark';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import {
+  buildPresetQueryString,
   readMergedUrlParams,
   readUrlBoolean,
   readUrlEnum,
@@ -31,8 +32,14 @@ const MODE_TITLES: Record<MotorMode, string> = {
 
 const MOTOR_MODES = ['basic', 'manual_swap', 'commutator'] as const;
 
+const DEFAULT_PHASE_HINTS: Record<MotorMode, string> = {
+  basic: '无换向器 · 过平衡位置后力矩反向，线圈往复摆动',
+  manual_swap: '换接演示 · 过平衡位置自动对调外接线',
+  commutator: '换向器通电 · 安培力矩驱动持续转动',
+};
+
 export function MotorLesson() {
-  const urlParams = readMergedUrlParams();
+  const urlParams = useMemo(() => readMergedUrlParams(), []);
   const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
   const watermark = useWatermark();
   const [playing, setPlaying] = useState(false);
@@ -45,7 +52,7 @@ export function MotorLesson() {
   const [showF, setShowF] = useState(() => readUrlBoolean(urlParams, 'F', true));
   const [translucent, setTranslucent] = useState(() => readUrlBoolean(urlParams, 'xray', false));
   const { qualityMode, setActiveTier, cycleQualityMode, qualityLabel } = useQualityMode('auto');
-  const [phaseHint, setPhaseHint] = useState('换向器通电 · 安培力矩驱动持续转动');
+  const [phaseHint, setPhaseHint] = useState(() => DEFAULT_PHASE_HINTS[mode]);
   const [showNotes, setShowNotes] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [stepRequest, setStepRequest] = useState<MotorStepRequest | null>(null);
@@ -58,14 +65,17 @@ export function MotorLesson() {
     setStepRequest({ id: stepSeqRef.current, dir });
   };
 
-  const reset = () => {
+  const reset = (targetMode: MotorMode = mode) => {
     setPlaying(false);
     setStepRequest(null);
+    setPhaseHint(DEFAULT_PHASE_HINTS[targetMode]);
     setResetSignal((n) => n + 1);
   };
 
   const switchMode = (nextMode: MotorMode) => {
+    setPlaying(false);
     setMode(nextMode);
+    setPhaseHint(DEFAULT_PHASE_HINTS[nextMode]);
     setStepRequest(null);
     setResetSignal((n) => n + 1);
   };
@@ -75,6 +85,7 @@ export function MotorLesson() {
     onTogglePlay: () => setPlaying((v) => !v),
     onStepForward: () => stepByDirection(1),
     onStepBackward: () => stepByDirection(-1),
+    onReset: reset,
   });
 
   useStageMetrics('dc-motor', {
@@ -106,7 +117,9 @@ export function MotorLesson() {
         reverseMagnetic: presetBoolean, reversePower: presetBoolean, showB: presetBoolean,
         showI: presetBoolean, showF: presetBoolean, translucent: presetBoolean,
       });
-      if (typeof patch.mode === 'string') setMode(patch.mode as MotorMode);
+      if (typeof patch.mode === 'string' && patch.mode !== mode) {
+        switchMode(patch.mode as MotorMode);
+      }
       if (typeof patch.playing === 'boolean') setPlaying(patch.playing);
       if (typeof patch.speed === 'number') setSpeed(patch.speed);
       if (typeof patch.reverseMagnetic === 'boolean') setReverseMagnetic(patch.reverseMagnetic);
@@ -116,11 +129,24 @@ export function MotorLesson() {
       if (typeof patch.showF === 'boolean') setShowF(patch.showF);
       if (typeof patch.translucent === 'boolean') setTranslucent(patch.translucent);
     },
-    reset,
+    reset: () => {
+      setMode('commutator');
+      setSpeed(0.35);
+      setReverseMagnetic(false);
+      setReversePower(false);
+      setShowB(false);
+      setShowI(true);
+      setShowF(true);
+      setTranslucent(false);
+      reset('commutator');
+    },
     togglePlay: () => setPlaying((v) => !v),
     stepClock: (delta) => { if (delta !== 0) stepByDirection(delta > 0 ? 1 : -1); },
     setNormalizedProgress: () => {},
     getReadyStatus: () => ({ ...renderStatus, detail: `dc-motor-3d-${mode}` }),
+    getUrlQuery: () => buildPresetQueryString({
+      mode, speed, revB: reverseMagnetic, revI: reversePower, B: showB, I: showI, F: showF, xray: translucent,
+    }),
   });
 
   return (
@@ -145,24 +171,7 @@ export function MotorLesson() {
               onQualityTierChange={setActiveTier}
               onPhaseHintChange={setPhaseHint}
             />
-            <div
-              data-testid="motor-phase-hint"
-              style={{
-                position: 'absolute',
-                top: 16,
-                left: 18,
-                padding: '7px 14px',
-                borderRadius: 999,
-                background: 'rgba(8, 17, 30, 0.78)',
-                border: '1px solid rgba(148, 163, 184, 0.28)',
-                color: '#f1f5f9',
-                fontSize: 15,
-                fontWeight: 600,
-                letterSpacing: '0.01em',
-                pointerEvents: 'none',
-                backdropFilter: 'blur(6px)',
-              }}
-            >
+            <div className="stage-phase-hint" data-testid="motor-phase-hint">
               {phaseHint}
             </div>
             {mode === 'manual_swap' ? (
@@ -179,10 +188,10 @@ export function MotorLesson() {
 
         <LessonControlBar className="standalone-bar motor-bar">
           <div className="standalone-group">
-            <button type="button" className="primary-action" onClick={() => setPlaying((v) => !v)}>
+            <button type="button" className="primary-action" aria-pressed={playing} onClick={() => setPlaying((v) => !v)}>
               {playing ? '暂停' : '运行'}
             </button>
-            <button type="button" className="secondary-action" onClick={reset}>
+            <button type="button" className="secondary-action" onClick={() => reset()}>
               复位
             </button>
             <button type="button" className="secondary-action" onClick={() => stepByDirection(-1)} title="向后角度定位至上一个 15° 关键位并暂停（←）">
@@ -222,7 +231,7 @@ export function MotorLesson() {
             ))}
           </div>
 
-          <div className="standalone-group standalone-toggles">
+          <div className="standalone-group standalone-toggles standalone-group-boxed">
             <label>
               <input
                 type="checkbox"
@@ -239,6 +248,7 @@ export function MotorLesson() {
               />
               反转磁极
             </label>
+            <span className="standalone-divider" aria-hidden="true" />
             <button
               type="button"
               className={translucent ? 'choice selected' : 'choice'}
@@ -248,9 +258,11 @@ export function MotorLesson() {
             >
               半透明
             </button>
+            <span className="standalone-divider" aria-hidden="true" />
             <label><input type="checkbox" checked={showI} onChange={(event) => setShowI(event.target.checked)} /><Var tone="current">I</Var></label>
             <label><input type="checkbox" checked={showF} onChange={(event) => setShowF(event.target.checked)} /><Vec tone="force">F</Vec></label>
             <label><input type="checkbox" checked={showB} onChange={(event) => setShowB(event.target.checked)} /><Vec tone="field">B</Vec></label>
+            <span className="standalone-divider" aria-hidden="true" />
             <button
               type="button"
               className="choice"

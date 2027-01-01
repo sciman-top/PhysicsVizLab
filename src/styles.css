@@ -19,6 +19,30 @@
   --surface-shadow: 0 8px 24px rgba(2, 8, 20, 0.34);
   --btn-bg: linear-gradient(180deg, #172d47 0%, #112136 100%);
   --btn-bg-hover: linear-gradient(180deg, #1e3b58 0%, #152b44 100%);
+  --pvl-bar-bg: rgba(11, 21, 36, 0.94);
+  --pvl-bar-border: rgba(148, 163, 184, 0.2);
+  --pvl-group-bg: rgba(15, 29, 49, 0.72);
+  --pvl-group-border: rgba(148, 163, 184, 0.2);
+  --pvl-control-bg: #13243a;
+  --pvl-control-border: #355070;
+  --pvl-control-text: #eef4fb;
+  --pvl-control-muted: #cbd5e1;
+  --pvl-control-active-bg: rgba(56, 189, 248, 0.24);
+  --pvl-control-active-border: #38bdf8;
+  --pvl-control-active-text: #f8fafc;
+  --pvl-menu-bg: rgba(11, 17, 30, 0.96);
+  --pvl-menu-border: rgba(56, 189, 248, 0.42);
+  --pvl-menu-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+  --pvl-disabled-bg: rgba(15, 23, 42, 0.72);
+  --pvl-disabled-border: rgba(148, 163, 184, 0.46);
+  --pvl-disabled-text: #9fb0c6;
+  --pvl-pill-bg: rgba(11, 18, 30, 0.9);
+  --pvl-pill-border: rgba(148, 163, 184, 0.38);
+  --pvl-pill-text: #f1f5f9;
+  --pvl-pill-accent: #fde047;
+  --pvl-pill-sub: #cbd5e1;
+  --pvl-range-track: rgba(148, 163, 184, 0.28);
+  --pvl-range-thumb-border: rgba(255, 255, 255, 0.85);
 }
 
 :root[data-theme="classroom-light"] {
@@ -39,6 +63,30 @@
   --surface-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
   --btn-bg: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
   --btn-bg-hover: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+  --pvl-bar-bg: rgba(255, 255, 255, 0.94);
+  --pvl-bar-border: rgba(15, 23, 42, 0.14);
+  --pvl-group-bg: rgba(241, 245, 249, 0.92);
+  --pvl-group-border: rgba(15, 23, 42, 0.12);
+  --pvl-control-bg: #ffffff;
+  --pvl-control-border: #cbd5e1;
+  --pvl-control-text: #0f172a;
+  --pvl-control-muted: #475569;
+  --pvl-control-active-bg: #0284c7;
+  --pvl-control-active-border: #0369a1;
+  --pvl-control-active-text: #ffffff;
+  --pvl-menu-bg: rgba(255, 255, 255, 0.98);
+  --pvl-menu-border: rgba(2, 132, 199, 0.36);
+  --pvl-menu-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+  --pvl-disabled-bg: rgba(226, 232, 240, 0.56);
+  --pvl-disabled-border: rgba(100, 116, 139, 0.42);
+  --pvl-disabled-text: #64748b;
+  --pvl-pill-bg: rgba(255, 255, 255, 0.95);
+  --pvl-pill-border: rgba(15, 23, 42, 0.22);
+  --pvl-pill-text: #0f172a;
+  --pvl-pill-accent: #b45309;
+  --pvl-pill-sub: #334155;
+  --pvl-range-track: rgba(100, 116, 139, 0.32);
+  --pvl-range-thumb-border: #ffffff;
 }
 
 :root[data-theme="classroom-light"] body {
@@ -73,6 +121,17 @@
 :root[data-theme="classroom-light"] .catalog-modal {
   background: var(--panel);
   border-color: var(--line);
+  color: var(--text);
+}
+
+:root[data-theme="classroom-light"] .standalone-bar .secondary-action,
+:root[data-theme="classroom-light"] .lesson-page .secondary-action,
+:root[data-theme="classroom-light"] .lesson-shell .secondary-action {
+  color: var(--text);
+  border-color: var(--line);
+}
+
+:root[data-theme="classroom-light"] .standalone-group {
   color: var(--text);
 }
 
@@ -264,7 +323,9 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
   white-space: nowrap;
 }
 
-.shell-btn[aria-pressed="true"] {
+.shell-btn[aria-pressed="true"],
+.shell-btn[aria-expanded="true"],
+.shell-btn.active {
   border-color: var(--accent);
   color: #06231b;
   background: var(--accent);
@@ -390,27 +451,27 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
 }
 
 .catalog-badge {
-  font-size: 0.75rem;
+  font-size: 0.86rem;
   color: var(--muted);
 }
 
 .catalog-engine {
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.72rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: var(--accent);
   background: rgba(92, 224, 178, 0.14);
 }
 
 .catalog-card strong {
-  font-size: 1rem;
+  font-size: 1.12rem;
   color: var(--text);
 }
 
 .catalog-card p {
-  font-size: 0.82rem;
-  line-height: 1.45;
+  font-size: 0.94rem;
+  line-height: 1.5;
   color: var(--muted);
 }
 
@@ -538,6 +599,7 @@ h2 { font-size: clamp(1.35rem, 2.4vw, 1.9rem); letter-spacing: -0.025em; }
    i.e. composition was being judged in a frame the audience never sees. */
 .stage-frame {
   position: relative;
+  isolation: isolate;
   width: 100%;
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -800,6 +862,19 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
   flex-shrink: 0;
 }
 
+:root[data-theme="classroom-light"] .standalone-title {
+  border-color: rgba(217, 119, 6, 0.45);
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.18) 0%, rgba(251, 191, 36, 0.08) 100%);
+  box-shadow: 0 1px 4px rgba(180, 83, 9, 0.08);
+  color: #92400e;
+  text-shadow: none;
+}
+
+:root[data-theme="classroom-light"] .standalone-title::before {
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+  box-shadow: none;
+}
+
 .standalone-shell .shell-content.standard-content,
 .standalone-shell .shell-content.immersive-content {
   flex: 1 1 auto;
@@ -936,8 +1011,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
 
 .standalone-range input[type="range"] {
   width: 148px;
-  height: 36px;
-  min-height: 36px;
+  height: 40px;
+  min-height: 40px;
   accent-color: var(--accent);
   cursor: pointer;
   touch-action: pan-x;
@@ -989,10 +1064,10 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .motor-layout .standalone-group button {
-  height: 38px;
-  min-height: 38px;
+  height: 40px;
+  min-height: 40px;
   padding: 0 13px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .motor-layout .standalone-group .primary-action,
@@ -1002,45 +1077,48 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .motor-layout .standalone-toggles label {
-  padding: 5px 9px;
-  font-size: 15px;
-  gap: 5px;
+  min-height: 40px;
+  padding: 5px 10px;
+  font-size: 16px;
+  gap: 6px;
 }
 
 .motor-speed-range {
   flex: 0 0 auto;
   gap: 8px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .motor-speed-range input[type="range"] {
   width: 148px;
-  height: 36px;
-  min-height: 36px;
+  height: 40px;
+  min-height: 40px;
 }
 
 .motor-speed-range output {
   min-width: 48px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .standalone-select select {
-  min-height: 38px;
-  padding: 0 10px;
+  min-height: 40px;
+  padding: 0 12px;
   border-radius: 8px;
   border: 1px solid #3c5874;
   background: #13243a;
   color: var(--text);
+  font-size: 16px;
 }
 
 .standalone-toggles label {
   display: inline-flex;
   align-items: center;
+  min-height: 40px;
   gap: 6px;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--text);
   cursor: pointer;
-  padding: 6px 10px;
+  padding: 6px 11px;
   border-radius: 8px;
   background: rgba(19, 36, 58, 0.72);
   border: 1px solid rgba(60, 88, 116, 0.55);
@@ -1058,29 +1136,31 @@ input[type="range"]::-moz-range-thumb {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 128px;
+  min-width: 136px;
   height: 40px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(60, 88, 116, 0.55);
-  background: rgba(19, 36, 58, 0.72);
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px dashed rgba(92, 224, 178, 0.42);
+  background: rgba(8, 19, 34, 0.88);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.35);
   color: var(--text);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  cursor: default;
 }
 
 .standalone-group .standalone-info-btn {
   height: 40px;
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 15px;
   margin: 0;
   border-radius: 8px;
-  border: 1px solid rgba(92, 224, 178, 0.45);
+  border: 1px solid rgba(92, 224, 178, 0.48);
   background: rgba(19, 36, 58, 0.85);
   color: var(--accent);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -1371,15 +1451,15 @@ input[type="range"]::-moz-range-thumb {
   left: 16px;
   bottom: 14px;
   z-index: 6;
-  max-width: min(68%, 740px);
-  padding: 7px 14px;
+  max-width: min(72%, 820px);
+  padding: 8px 16px;
   border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.34);
-  background: rgba(7, 17, 31, 0.82);
-  color: #dbeafe;
-  font-size: 15px;
+  border: 1px solid var(--pvl-pill-border);
+  background: var(--pvl-pill-bg);
+  color: var(--pvl-pill-text);
+  font-size: 17px;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.38;
   letter-spacing: 0.01em;
   pointer-events: none;
   user-select: none;
@@ -1546,4 +1626,381 @@ input[type="range"]::-moz-range-thumb {
 
 .lesson-shell nav button {
   touch-action: manipulation;
+}
+
+/* Shared stage overlays & control bar refinements (dark + classroom-light) */
+.stage-phase-hint {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--pvl-pill-bg);
+  border: 1px solid var(--pvl-pill-border);
+  color: var(--pvl-pill-text);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+}
+
+.stage-readout-card {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--pvl-pill-bg);
+  border: 1px solid rgba(56, 189, 248, 0.44);
+  color: var(--pvl-pill-text);
+  font-size: 18px;
+  line-height: 1.5;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  text-align: right;
+}
+
+.stage-readout-card .readout-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: #7dd3fc;
+}
+
+.stage-readout-card .readout-sub {
+  font-size: 16px;
+  color: var(--pvl-pill-sub);
+}
+
+.stage-toast {
+  position: absolute;
+  bottom: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 20px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  color: #f8fafc;
+  font-size: 18px;
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.standalone-group-boxed {
+  padding: 3px 6px;
+  border-radius: 10px;
+  background: var(--pvl-group-bg);
+  border: 1px solid var(--pvl-group-border);
+}
+
+.standalone-divider {
+  width: 1px;
+  height: 24px;
+  background: var(--pvl-group-border);
+  flex: 0 0 auto;
+  margin: 0 2px;
+}
+
+.standalone-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 10px;
+  background: rgba(8, 19, 34, 0.72);
+  border: 1px solid var(--pvl-control-border);
+}
+
+.standalone-segmented button {
+  height: 38px !important;
+  min-height: 38px !important;
+  min-width: auto !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  border-color: transparent !important;
+  font-size: 15.5px !important;
+}
+
+.standalone-segmented button[aria-pressed="false"] {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--pvl-control-muted);
+}
+
+.standalone-segmented button[aria-pressed="false"]:hover:not(:disabled) {
+  color: var(--pvl-control-text);
+  background: rgba(148, 163, 184, 0.14) !important;
+}
+
+:root[data-theme="classroom-light"] .stage-phase-hint,
+:root[data-theme="classroom-light"] .stage-boundary-hint {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.18);
+  color: #0f172a;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="classroom-light"] .stage-readout-card {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(2, 132, 199, 0.35);
+  color: #0f172a;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="classroom-light"] .stage-readout-card .readout-title {
+  color: #0369a1;
+}
+
+:root[data-theme="classroom-light"] .stage-readout-card .readout-sub {
+  color: #475569;
+}
+
+:root[data-theme="classroom-light"] .stage-toast {
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+}
+
+:root[data-theme="classroom-light"] .standalone-toggles label {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+:root[data-theme="classroom-light"] .standalone-power {
+  background: rgba(241, 245, 249, 0.95);
+  border-color: rgba(13, 148, 136, 0.45);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  color: #0f172a;
+}
+
+:root[data-theme="classroom-light"] .standalone-select select {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+:root[data-theme="classroom-light"] .standalone-group .standalone-info-btn {
+  background: rgba(13, 148, 136, 0.08);
+  border-color: rgba(13, 148, 136, 0.45);
+  color: #0f766e;
+}
+
+:root[data-theme="classroom-light"] .standalone-segmented {
+  background: rgba(226, 232, 240, 0.85);
+  border-color: #cbd5e1;
+}
+
+/* Unified disabled dashed look across all lesson control bars */
+.standalone-bar button:disabled,
+.lesson-page nav button:disabled,
+.lesson-page footer button:disabled {
+  border-style: dashed !important;
+  border-color: var(--pvl-disabled-border) !important;
+  background: var(--pvl-disabled-bg) !important;
+  color: var(--pvl-disabled-text) !important;
+  opacity: 1 !important;
+  box-shadow: none !important;
+}
+
+/* Restored hover & active tactile feedback even for inline-styled lesson buttons */
+.lesson-page button:hover:not(:disabled),
+.lesson-shell button:hover:not(:disabled) {
+  filter: brightness(1.09);
+  box-shadow: var(--surface-specular), 0 0 0 1px rgba(56, 189, 248, 0.28);
+}
+
+/* Enhanced checked-shell highlight for checkbox pills (MotorLesson / JouleLesson) */
+.standalone-toggles label:has(input[type="checkbox"]:checked) {
+  border-color: var(--pvl-control-active-border);
+  background: var(--pvl-control-active-bg);
+  color: var(--pvl-control-active-text);
+  font-weight: 700;
+}
+
+/* Instrument-grade range slider styling (dark + classroom-light) */
+.standalone-bar input[type="range"],
+.lesson-page input[type="range"],
+.lesson-shell input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+.standalone-bar input[type="range"]::-webkit-slider-runnable-track,
+.lesson-page input[type="range"]::-webkit-slider-runnable-track,
+.lesson-shell input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--pvl-range-track);
+}
+
+.standalone-bar input[type="range"]::-webkit-slider-thumb,
+.lesson-page input[type="range"]::-webkit-slider-thumb,
+.lesson-shell input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 999px;
+  background: var(--pvl-control-active-border);
+  border: 2px solid var(--pvl-range-thumb-border);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.standalone-bar input[type="range"]:not(:disabled):hover::-webkit-slider-thumb,
+.lesson-page input[type="range"]:not(:disabled):hover::-webkit-slider-thumb,
+.lesson-shell input[type="range"]:not(:disabled):hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+}
+
+.standalone-bar input[type="range"]:disabled::-webkit-slider-thumb,
+.lesson-page input[type="range"]:disabled::-webkit-slider-thumb,
+.lesson-shell input[type="range"]:disabled::-webkit-slider-thumb {
+  background: var(--pvl-disabled-text);
+  border-color: var(--pvl-disabled-border);
+  box-shadow: none;
+}
+
+.standalone-bar input[type="range"]::-moz-range-track,
+.lesson-page input[type="range"]::-moz-range-track,
+.lesson-shell input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--pvl-range-track);
+}
+
+.standalone-bar input[type="range"]::-moz-range-thumb,
+.lesson-page input[type="range"]::-moz-range-thumb,
+.lesson-shell input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--pvl-control-active-border);
+  border: 2px solid var(--pvl-range-thumb-border);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* Classroom-light full support for LessonNotesModal */
+:root[data-theme="classroom-light"] .standalone-modal-backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+:root[data-theme="classroom-light"] .standalone-modal {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22);
+}
+
+:root[data-theme="classroom-light"] .standalone-modal-header {
+  border-bottom-color: #e2e8f0;
+}
+
+:root[data-theme="classroom-light"] .standalone-modal-close {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+:root[data-theme="classroom-light"] .standalone-modal-close:hover {
+  background: #e2e8f0;
+  border-color: var(--accent);
+}
+
+:root[data-theme="classroom-light"] .standalone-modal-body > ul > li {
+  color: #1e293b;
+}
+
+:root[data-theme="classroom-light"] .standalone-note-block {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+:root[data-theme="classroom-light"] .standalone-note-block li {
+  color: #1e293b;
+}
+
+:root[data-theme="classroom-light"] .standalone-note-block strong {
+  color: #0f172a;
+}
+
+.bundled-license-summary {
+  cursor: pointer;
+  color: #93c5fd;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+
+:root[data-theme="classroom-light"] .bundled-license-summary {
+  color: #1d4ed8;
+}
+
+.preset-copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.preset-copy-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 0.94rem;
+}
+
+.preset-query-preview {
+  font-size: 0.88rem;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(100, 116, 139, 0.4);
+  color: #cbd5e1;
+  word-break: break-all;
+}
+
+.preset-copy-feedback {
+  margin: 8px 0 0;
+  font-size: 0.94rem;
+  color: var(--accent);
+}
+
+:root[data-theme="classroom-light"] .preset-query-preview {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+:root[data-theme="classroom-light"] .standalone-note-boundary {
+  background: #fffbeb;
+  border-color: rgba(217, 119, 6, 0.38);
+}
+
+:root[data-theme="classroom-light"] .standalone-note-boundary h3 {
+  color: #b45309;
+}
+
+.bundled-license-fulltext {
+  margin-top: 8px;
+  padding: 10px 12px;
+  max-height: 220px;
+  overflow: auto;
+  background: rgba(4, 10, 20, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  border-radius: 8px;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  color: #cbd5e1;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+:root[data-theme="classroom-light"] .bundled-license-fulltext {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #1e293b;
 }

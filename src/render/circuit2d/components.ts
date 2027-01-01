@@ -227,14 +227,14 @@ export function drawRealisticBattery(ctx: CanvasRenderingContext2D, bx: number, 
     ctx.fillRect(cellX + 48, -5, 4, 10);
 
     ctx.fillStyle = '#f8fafc';
-    ctx.font = canvasFont(10, 700);
+    ctx.font = canvasFont(13, 700);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('1.5V AA', cellX + 18, 0.5);
+    ctx.fillText('1.5V', cellX + 16, 0.5);
   }
 
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = canvasFont(15, 700);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = canvasFont(18, 700);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('−', -59, -12);

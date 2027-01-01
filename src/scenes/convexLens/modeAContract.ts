@@ -108,7 +108,7 @@ export function resolveModeAInteractionContract(input: ModeAContractInput): Mode
     return '点光源下不能选择1字屏';
   };
 
-  const canSwitchOneShapeRayTarget = isOneShapeWithLamp;
+  const canSwitchOneShapeRayTarget = isOneShapeWithLamp && isLeftOneOccluder;
   const effectiveOneShapeRayTarget: OneShapeRayTarget =
     isOneShapeWithLamp ? oneShapeRayTarget : 'silhouette';
   const useOccluderEdgeMode =

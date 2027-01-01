@@ -15,7 +15,7 @@ describe('scene manifests and cross-layer contracts', () => {
   it('auto-discovers all shipped manifests and validates every scene.json against scene.schema.json', () => {
     const ajv = new Ajv2020({ allErrors: true, strict: false });
     const validate = ajv.compile(schema);
-    expect(SCENE_IDS.length).toBeGreaterThanOrEqual(4);
+    expect(SCENE_IDS.length).toBeGreaterThanOrEqual(7);
     const rheostatRMax = SCENE_MANIFESTS.rheostat?.inputs.find((i) => i.id === 'nominalResistance')?.default;
     expect(rheostatRMax).toBe(DEFAULT_RHEOSTAT_MAX_OHM);
 
@@ -70,7 +70,7 @@ describe('scene manifests and cross-layer contracts', () => {
         checkedAssets += 1;
       }
     }
-    expect(checkedAssets).toBeGreaterThanOrEqual(2);
+    expect(checkedAssets).toBeGreaterThanOrEqual(5);
   });
 
   it('locks horseshoe magnet pole end faces to painted N-red / S-blue materials (never bare steel)', () => {

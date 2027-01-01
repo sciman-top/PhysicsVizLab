@@ -46,6 +46,20 @@ import {
   rheostatTopology,
 } from './rheostat';
 import { evaluateConvexLens } from './optics/optics2d';
+import {
+  EYE_F_MAX_CM,
+  EYE_F_MIN_CM,
+  evaluateHumanEyeABCD,
+} from './optics/humanEyeEngine';
+import {
+  BENCHMARK_BICONVEX_NBK7,
+  traceRayThroughThickLens,
+  WAVELENGTH_C_UM,
+  WAVELENGTH_D_UM,
+  WAVELENGTH_F_UM,
+} from './optics/snellThickLens';
+import { evaluateMagneticField, type MagneticSceneId } from './magneticField';
+import { evaluateSolenoidMagneticField } from './solenoidAmpere';
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -330,6 +344,73 @@ describe('Property-based & PhET-style fuzz invariants across all physics kernels
     // All four frame rates converge to the exact same settled position within 1e-3
     for (const x of settledX) {
       expect(Math.abs(x - settledX[0]!)).toBeLessThan(1e-3);
+    }
+  });
+
+  it('magneticField & solenoidAmpere: finite 3D field vectors and exact polarity-flip antisymmetry over fuzz trials', () => {
+    const rng = mulberry32(0x50564c06);
+    const scenes: readonly MagneticSceneId[] = ['bar', 'horseshoe', 'earth'];
+    for (let trial = 0; trial < 90; trial += 1) {
+      const scene = scenes[trial % scenes.length]!;
+      const pos = { x: range(rng, -4, 4), y: range(rng, -3, 3), z: range(rng, -3, 3) };
+      const b = evaluateMagneticField(scene, pos);
+      expect(Number.isFinite(b.x)).toBe(true);
+      expect(Number.isFinite(b.y)).toBe(true);
+      expect(Number.isFinite(b.z)).toBe(true);
+    }
+
+    for (let trial = 0; trial < 60; trial += 1) {
+      const pos = { x: range(rng, -3.5, 3.5), y: range(rng, -2.5, 2.5), z: range(rng, -2.5, 2.5) };
+      const withIron = trial % 2 === 1;
+      const bPos = evaluateSolenoidMagneticField(pos, 1, 1, undefined, withIron);
+      const bNeg = evaluateSolenoidMagneticField(pos, -1, 1, undefined, withIron);
+      expect(bPos.x).toBeCloseTo(-bNeg.x, 9);
+      expect(bPos.y).toBeCloseTo(-bNeg.y, 9);
+      expect(bPos.z).toBeCloseTo(-bNeg.z, 9);
+    }
+  });
+
+  it('humanEyeEngine & snellThickLens: pole-free ABCD blur bounds and finite 3D Snell tracing over fuzz trials', () => {
+    const rng = mulberry32(0x50564c07);
+    for (let trial = 0; trial < 120; trial += 1) {
+      const eyeX = range(rng, 10, 45);
+      // Periodically hit vergence poles (object at eye H, object at glasses plane, infinity)
+      const objX =
+        trial % 20 === 0
+          ? eyeX
+          : trial % 20 === 1
+            ? Number.NEGATIVE_INFINITY
+            : range(rng, -120, eyeX + 12);
+      const res = evaluateHumanEyeABCD({
+        objectCoordXCm: objX,
+        eyePrincipalPlaneXCm: eyeX,
+        eyeFocalLengthCm: range(rng, EYE_F_MIN_CM, EYE_F_MAX_CM),
+        axialElongationCm: range(rng, -0.15, 0.25),
+        glassesFocalLengthCm: trial % 3 === 0 ? null : range(rng, -40, 40) || -20,
+      });
+      expect(Number.isFinite(res.retinalBlurRadiusCm)).toBe(true);
+      expect(res.retinalBlurRadiusCm).toBeGreaterThanOrEqual(0);
+      expect(Number.isFinite(res.systemMatrix[0][0])).toBe(true);
+      expect(Number.isFinite(res.systemMatrix[1][1])).toBe(true);
+    }
+
+    const wavelengths = [WAVELENGTH_F_UM, WAVELENGTH_D_UM, WAVELENGTH_C_UM];
+    for (let trial = 0; trial < 90; trial += 1) {
+      const oy = range(rng, -3.5, 3.5);
+      const oz = range(rng, -2.0, 2.0);
+      const dy = range(rng, -0.25, 0.25);
+      const dz = range(rng, -0.15, 0.15);
+      const traced = traceRayThroughThickLens(
+        { ox: -15, oy, oz, dx: 1, dy, dz },
+        BENCHMARK_BICONVEX_NBK7,
+        wavelengths[trial % wavelengths.length]!,
+      );
+      if (traced.hit && traced.exitRay) {
+        expect(Number.isFinite(traced.exitRay.ox)).toBe(true);
+        expect(Number.isFinite(traced.exitRay.oy)).toBe(true);
+        expect(Number.isFinite(traced.exitRay.dx)).toBe(true);
+        expect(Number.isFinite(traced.exitRay.dy)).toBe(true);
+      }
     }
   });
 });

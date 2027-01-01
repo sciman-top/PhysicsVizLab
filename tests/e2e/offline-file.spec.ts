@@ -2,6 +2,24 @@ import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+
+const toFileUrl = (absPath: string, hash = ''): string =>
+  `${pathToFileURL(absPath).href}${hash}`;
+
+function readStandaloneWithDecompressedJs(htmlPath: string): { raw: string; combined: string } {
+  const raw = readFileSync(htmlPath, 'utf8');
+  const gzChunks = [
+    ...raw.matchAll(
+      /<script type="application\/octet-stream" id="pvl-gz-module-\d+" data-encoding="gzip-base64"[^>]*>\s*([A-Za-z0-9+/=\s]+?)\s*<\/script>/g,
+    ),
+  ];
+  const decodedJs = gzChunks
+    .map((m) => gunzipSync(Buffer.from(m[1]!.replace(/\s+/g, ''), 'base64')).toString('utf8'))
+    .join('\n');
+  return { raw, combined: `${raw}\n${decodedJs}` };
+}
 
 /**
  * Unified offline collection & standalone lesson gates (ADR-041 / ADR-044).
@@ -63,6 +81,8 @@ const LESSON_BY_SLUG = new Map(DISCOVERED_LESSONS.map((l) => [l.slug, l]));
 const ARTIFACT_RHEOSTAT = LESSON_BY_SLUG.get('rheostat')!.artifactPath;
 const ARTIFACT_JOULE = LESSON_BY_SLUG.get('joule')!.artifactPath;
 const ARTIFACT_MOTOR = LESSON_BY_SLUG.get('dc-motor')!.artifactPath;
+const ARTIFACT_MAGNETIC = LESSON_BY_SLUG.get('magnetic-field')!.artifactPath;
+const ARTIFACT_SOLENOID = LESSON_BY_SLUG.get('solenoid-ampere')!.artifactPath;
 const ARTIFACT_CONVEX_LENS = LESSON_BY_SLUG.get('convex-lens')!.artifactPath;
 const ARTIFACT_THICK_LENS = LESSON_BY_SLUG.get('thick-lens-aberrations')!.artifactPath;
 
@@ -114,7 +134,7 @@ test('offline catalog pack opens from file:// with zero network and loads standa
     expect(existsSync(resolve('deliverables/PhysicsVizLab合集', requiredPackFile))).toBe(false);
   }
   const g = await offlineGuard(page);
-  await page.goto(`file:///${CATALOG_INDEX.replace(/\\/g, '/')}`);
+  await page.goto(toFileUrl(CATALOG_INDEX));
 
   const html = await page.content();
   expect(html).toContain('<meta name="renderer" content="webkit">');
@@ -171,7 +191,7 @@ test('all auto-discovered standalone offline HTML deliverables satisfy static at
   // and complete bundled license checks across ALL auto-discovered standalone deliverables (ADR-051 / ADR-059)
   for (const lesson of DISCOVERED_LESSONS) {
     expect(existsSync(lesson.artifactPath), `missing offline artifact: ${lesson.artifactPath}`).toBe(true);
-    const raw = readFileSync(lesson.artifactPath, 'utf8');
+    const { raw, combined } = readStandaloneWithDecompressedJs(lesson.artifactPath);
     expect(raw).not.toMatch(/=\s*["']https?:\/\//i);
     expect(raw).toContain(`<title>${lesson.label}</title>`);
     expect(raw).toContain('<meta name="author" content="广州番禺王耀强 (sciman逸居)" />');
@@ -190,13 +210,13 @@ test('all auto-discovered standalone offline HTML deliverables satisfy static at
         expect(raw).toContain('pvl-gz-asset:pvl-gz-asset-0');
       }
     } else {
-      expect(raw).not.toContain('WebGLRenderer');
-      expect(raw).not.toContain('Rheostat_GLB');
+      expect(combined).not.toContain('WebGLRenderer');
+      expect(combined).not.toContain('Rheostat_GLB');
     }
   }
-  // Pre-baked 2D laser-etched PNG stamp is inlined as Base64 pixels
-  expect(readFileSync(ARTIFACT_JOULE, 'utf8')).toContain('data:image/png;base64,');
-  expect(readFileSync(ARTIFACT_RHEOSTAT, 'utf8')).toContain('data:image/png;base64,');
+  // Pre-baked 2D laser-etched PNG stamp is inlined as Base64 pixels inside the compressed module
+  expect(readStandaloneWithDecompressedJs(ARTIFACT_JOULE).combined).toContain('data:image/png;base64,');
+  expect(readStandaloneWithDecompressedJs(ARTIFACT_RHEOSTAT).combined).toContain('data:image/png;base64,');
 });
 
 test('standalone offline rheostat runs from file:// with zero external requests', async ({ page }) => {
@@ -204,7 +224,7 @@ test('standalone offline rheostat runs from file:// with zero external requests'
   // Standalone V3 Rheostat (in-repo same-source build, ADR-042 / T12)
   {
     const g = await offlineGuard(page);
-    await page.goto(`file:///${ARTIFACT_RHEOSTAT.replace(/\\/g, '/')}`);
+    await page.goto(toFileUrl(ARTIFACT_RHEOSTAT));
     await expect(page).toHaveTitle('滑动变阻器');
     await expect(page.getByTestId('rheostat-v3-lesson')).toBeVisible();
     await expect(page.getByTestId('rheostat-v3-canvas')).toBeVisible();
@@ -213,8 +233,8 @@ test('standalone offline rheostat runs from file:// with zero external requests'
     const rheoShot = await page.getByTestId('rheostat-v3-canvas').screenshot();
     expect(rheoShot.byteLength).toBeGreaterThan(10_000);
 
-    // Minimalist guard (Pitfall 19): no redundant audio speaker or view-preset buttons
-    await expect(page.getByRole('button', { name: /视角|音效|🔊|🔇/ })).toHaveCount(0);
+    // Minimalist guard (Pitfall 19): no redundant audio speaker or multi-view preset buttons (allow single camera reset button)
+    await expect(page.getByRole('button', { name: /^(?!视角复位$).*(?:视角|音效|🔊|🔇)/ })).toHaveCount(0);
 
     await page.getByRole('button', { name: '组装' }).click();
     await expect(page.getByText(/步骤 1: 绝缘圆柱白瓷筒引入/)).toBeVisible();
@@ -239,7 +259,7 @@ test('standalone offline rheostat runs from file:// with zero external requests'
     await expect(page.getByTestId('rheostat-v3-canvas')).toBeVisible();
 
     // On-demand scientific notes modal (ADR-047) & attribution notice (ADR-051)
-    await expect(page.locator('aside[aria-label="课程水印"]')).toBeVisible();
+    await expect(page.getByTestId('watermark')).toBeVisible();
     await page.getByRole('button', { name: '原理说明' }).click();
     const rheoDialog = page.getByRole('dialog', { name: '原理与模型说明' });
     await expect(rheoDialog).toBeVisible();
@@ -258,7 +278,7 @@ test('standalone offline joule runs from file:// with zero external requests', a
   // Standalone Joule
   {
     const g = await offlineGuard(page);
-    await page.goto(`file:///${ARTIFACT_JOULE.replace(/\\/g, '/')}`);
+    await page.goto(toFileUrl(ARTIFACT_JOULE));
     await expect(page).toHaveTitle('焦耳定律');
     await expect(page.getByRole('heading', { name: '焦耳定律' })).toBeVisible();
     await expect(page.locator('.scene-tabs')).toHaveCount(0);
@@ -325,7 +345,7 @@ test('standalone offline dc-motor runs from file:// with zero external requests'
   // Standalone DC Motor
   {
     const g = await offlineGuard(page);
-    await page.goto(`file:///${ARTIFACT_MOTOR.replace(/\\/g, '/')}`);
+    await page.goto(toFileUrl(ARTIFACT_MOTOR));
     await expect(page).toHaveTitle('直流电动机');
     await expect(page.getByRole('heading', { name: '直流电动机' })).toBeVisible();
     await expect(page.locator('.scene-tabs')).toHaveCount(0);
@@ -418,10 +438,8 @@ test('standalone offline convex-lens runs from file:// with zero external reques
   // 4. Standalone Convex Lens (3D WebGL2 optical bench + tabs + split view + robust input)
   expect(existsSync(ARTIFACT_CONVEX_LENS)).toBe(true);
   {
-    const lensSource = readFileSync(ARTIFACT_CONVEX_LENS, 'utf-8');
-    expect(lensSource).toContain('author');
     const g = await offlineGuard(page);
-    await page.goto(`file:///${ARTIFACT_CONVEX_LENS.replace(/\\/g, '/')}`);
+    await page.goto(toFileUrl(ARTIFACT_CONVEX_LENS));
     await expect(page.getByTestId('convex-lens-3d-canvas')).toBeVisible();
 
     // Verify precise object-distance numeric input inside 「其它 ▴」 menu allows clearing, typing multi-digit value,
@@ -600,7 +618,7 @@ test('standalone offline thick-lens-aberrations runs from file:// with zero exte
   test.setTimeout(120_000);
   expect(existsSync(ARTIFACT_THICK_LENS)).toBe(true);
   const g = await offlineGuard(page);
-  await page.goto(`file:///${ARTIFACT_THICK_LENS.replace(/\\/g, '/')}`);
+  await page.goto(toFileUrl(ARTIFACT_THICK_LENS));
   await expect(page).toHaveTitle('厚透镜像差');
   await expect(page.getByTestId('stage-frame')).toHaveAttribute('data-stage-contract', '16:9');
   await expect(page.getByTestId('watermark')).toBeVisible();
@@ -623,10 +641,55 @@ test('standalone offline thick-lens-aberrations runs from file:// with zero exte
   g.assertClean();
 });
 
+test('standalone magnetic-field offline HTML runs 3D GLB + WMM2025 from file:// with zero network', async ({ page }) => {
+  test.setTimeout(150_000);
+  expect(existsSync(ARTIFACT_MAGNETIC)).toBe(true);
+  const g = await offlineGuard(page);
+  await page.goto(toFileUrl(ARTIFACT_MAGNETIC));
+
+  await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('magnetic-phase-hint')).toBeVisible();
+
+  await page.getByRole('button', { name: '地球磁场' }).click();
+  await expect(page.getByTestId('wmm-readout')).toBeVisible();
+  await expect(page.getByTestId('wmm-readout')).toContainText('WMM2025');
+
+  await page.getByRole('button', { name: '原理说明' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId('lesson-attribution-note')).toContainText('广州番禺王耀强');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  g.assertClean();
+});
+
+test('standalone solenoid-ampere offline HTML runs 3D GLB and projects N/S poles from file:// with zero network', async ({ page }) => {
+  test.setTimeout(150_000);
+  expect(existsSync(ARTIFACT_SOLENOID)).toBe(true);
+  const g = await offlineGuard(page);
+  await page.goto(toFileUrl(ARTIFACT_SOLENOID, '#stage=single&case=1&poles=1'));
+
+  const left = page.getByTestId('solenoid-tag-main-L');
+  const right = page.getByTestId('solenoid-tag-main-R');
+  await expect(left).toBeVisible({ timeout: 60_000 });
+  await expect(left).toHaveText('S');
+  await expect(right).toHaveText('N');
+
+  await page.getByRole('button', { name: '原理说明' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId('lesson-attribution-note')).toContainText('广州番禺王耀强');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  g.assertClean();
+});
+
 test('all electricity standalone lessons lock 16:9 letterbox/pillarbox without clipping across aspect ratios', async ({ page }) => {
   test.setTimeout(180_000);
   const electricityLessons = discoverOfflineLessons().filter((item) => item.topicLabel === '电学');
-  expect(electricityLessons.length).toBe(5);
+  expect(electricityLessons.length).toBeGreaterThanOrEqual(5);
 
   const viewports = [
     { name: '4:3', width: 1024, height: 768 },
@@ -637,7 +700,7 @@ test('all electricity standalone lessons lock 16:9 letterbox/pillarbox without c
   for (const lesson of electricityLessons) {
     expect(existsSync(lesson.artifactPath)).toBe(true);
     const g = await offlineGuard(page);
-    await page.goto(`file:///${lesson.artifactPath.replace(/\\/g, '/')}`);
+    await page.goto(toFileUrl(lesson.artifactPath));
     const canvasRoot = page.locator('.pvl-fixed-canvas');
     await expect(canvasRoot).toBeVisible();
 

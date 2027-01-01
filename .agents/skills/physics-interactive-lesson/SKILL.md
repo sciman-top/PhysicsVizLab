@@ -48,9 +48,9 @@ description: >-
 ---
 
 ## Step 4｜极简 16:9 教室外壳与 URL 预设（`src/scenes/` + `src/ui/`）
-1. **统一外壳**：复用 `StageFrame`、`LessonControlBar`、`useQualityMode`、`useLessonShortcuts`、`LessonNotesModal`（`PhysMath` 遵循 GB/T 3100–3102）、`useSceneDirector`、`useStageMetrics` 与 `src/runtime/urlPresets.ts`（URL 参数直达任意合法课堂状态）。实验记录表已按 ADR-060 退役，不在新课恢复。
+1. **统一外壳与交互克制**：复用 `StageFrame`、`LessonControlBar`、`useQualityMode`、`useLessonShortcuts`、`LessonNotesModal`（`PhysMath` 遵循 GB/T 3100–3102）、`useSceneDirector`、`useStageMetrics` 与 `src/runtime/urlPresets.ts`（URL 参数直达任意合法课堂状态）。**硬红线**：实验记录表已按 ADR-060 退役，不在新课恢复；**不做课堂提问/遮罩揭示模式，不升级为多步骤探究实验台**（除非作者明确主动提出）。
 2. **整页 16:9 固定逻辑画板（ADR-076）**：`src/App.tsx` + `src/runtime/viewportScale.ts` 锁定 `1920×1080` 逻辑画板等比留边；内部禁 `vw`/`vh`/`100vh` 与底栏 `flex-wrap`；2D/3D 投影统一读 `clientWidth/clientHeight` + `clientToLogicalPoint()` + `getEffectiveCanvasScale()`。
-3. **大屏可读性与署名**：常规叠加标签 `19–22px`（3D 极标 `24–32px`），辅助微注 `>= 15px`；按钮 `min-height >= 38–42px` + `touch-action` + 全链路 `user-select: none`；署名真源为 `src/design/attribution.json`，四类协同署名与铭牌保护边界见 `docs/04_资产与视觉交互规范.md`。
+3. **大屏可读性与署名**：常规叠加标签 `19–22px`（3D 极标 `24–32px`），辅助微注 `>= 15px`；按钮 `min-height >= 38–42px` + `touch-action` + 全链路 `user-select: none`；署名真源为 `src/design/attribution.json`，五层零损耗署名与铭牌保护边界见 `docs/04_资产与视觉交互规范.md`。
 
 ---
 

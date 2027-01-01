@@ -1,5 +1,4 @@
 import type { ReactNode, RefObject } from 'react';
-import { UI_CLASSROOM } from '../../design/tokens';
 import { BAR_DIVIDER_STYLE } from './constants';
 
 export type ActiveLabTabId = 'mode-a' | 'eye-single' | 'eye-view' | 'mode-b';
@@ -13,6 +12,8 @@ export interface ConvexLensTopNavProps {
     readonly title?: string;
     readonly isFullscreen?: boolean;
     readonly toggleFullscreen?: () => void;
+    readonly isLightTheme?: boolean;
+    readonly toggleTheme?: () => void;
   };
   readonly middleSlot?: ReactNode;
   readonly onOpenNotes: () => void;
@@ -58,8 +59,8 @@ export function ConvexLensTopNav({
         gap: 6,
         padding: '6px 10px',
         borderRadius: 12,
-        border: `1px solid ${UI_CLASSROOM.borderSubtle}`,
-        background: 'rgba(11, 21, 36, 0.94)',
+        border: '1px solid var(--pvl-bar-border)',
+        background: 'var(--pvl-bar-bg)',
         flexShrink: 0,
       }}
     >
@@ -84,9 +85,9 @@ export function ConvexLensTopNav({
                 minHeight: 38,
                 padding: '0 9px',
                 borderRadius: 9,
-                border: active ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
-                background: active ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
-                color: active ? '#f8fafc' : '#e2e8f0',
+                border: active ? '1px solid var(--pvl-control-active-border)' : '1px solid var(--pvl-control-border)',
+                background: active ? 'var(--pvl-control-active-bg)' : 'var(--pvl-control-bg)',
+                color: active ? 'var(--pvl-control-active-text)' : 'var(--pvl-control-text)',
                 cursor: 'pointer',
                 fontSize: 15,
                 fontWeight: 700,
@@ -104,7 +105,7 @@ export function ConvexLensTopNav({
           title="超出初中课程标准的拓展探究内容"
           style={{
             padding: '0 2px',
-            color: '#cbd5e1',
+            color: 'var(--pvl-control-muted)',
             fontSize: 15,
             fontWeight: 600,
             whiteSpace: 'nowrap',
@@ -125,9 +126,9 @@ export function ConvexLensTopNav({
                 minHeight: 38,
                 padding: '0 9px',
                 borderRadius: 9,
-                border: active ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
-                background: active ? 'rgba(56,189,248,0.22)' : 'rgba(30,41,59,0.68)',
-                color: active ? '#f8fafc' : '#cbd5e1',
+                border: active ? '1px solid var(--pvl-control-active-border)' : '1px solid var(--pvl-control-border)',
+                background: active ? 'var(--pvl-control-active-bg)' : 'var(--pvl-control-bg)',
+                color: active ? 'var(--pvl-control-active-text)' : 'var(--pvl-control-text)',
                 cursor: 'pointer',
                 fontSize: 15,
                 fontWeight: active ? 700 : 600,
@@ -160,14 +161,14 @@ export function ConvexLensTopNav({
           type="button"
           onClick={onOpenNotes}
           style={{
-            minHeight: 38,
+            minHeight: 40,
             padding: '0 12px',
             borderRadius: 9,
-            border: '1px solid rgba(92, 224, 178, 0.52)',
-            background: 'rgba(19, 36, 58, 0.85)',
-            color: '#5ce0b2',
+            border: '1px solid var(--accent)',
+            background: 'var(--pvl-control-bg)',
+            color: 'var(--accent)',
             cursor: 'pointer',
-            fontSize: 15,
+            fontSize: 15.5,
             fontWeight: 600,
             whiteSpace: 'nowrap',
             touchAction: 'manipulation',
@@ -180,12 +181,12 @@ export function ConvexLensTopNav({
           onClick={onCycleQuality}
           title="切换渲染画质档位"
           style={{
-            minHeight: 38,
-            padding: '0 10px',
+            minHeight: 40,
+            padding: '0 11px',
             borderRadius: 9,
-            border: `1px solid ${UI_CLASSROOM.borderSubtle}`,
-            background: 'rgba(30,41,59,0.58)',
-            color: '#cbd5e1',
+            border: '1px solid var(--pvl-control-border)',
+            background: 'var(--pvl-control-bg)',
+            color: 'var(--pvl-control-text)',
             cursor: 'pointer',
             fontSize: 15,
             whiteSpace: 'nowrap',
@@ -194,22 +195,47 @@ export function ConvexLensTopNav({
         >
           {qualityLabel}
         </button>
+        {mergedTopbar.merged && mergedTopbar.toggleTheme && (
+          <button
+            type="button"
+            aria-pressed={mergedTopbar.isLightTheme}
+            data-testid="theme-toggle"
+            title="切换暗色实验棚 / 明亮教室高对比外观"
+            onClick={mergedTopbar.toggleTheme}
+            style={{
+              minHeight: 40,
+              padding: '0 11px',
+              borderRadius: 9,
+              border: mergedTopbar.isLightTheme
+                ? '1px solid var(--pvl-control-active-border)'
+                : '1px solid var(--pvl-control-border)',
+              background: mergedTopbar.isLightTheme ? 'var(--pvl-control-active-bg)' : 'var(--pvl-control-bg)',
+              color: mergedTopbar.isLightTheme ? 'var(--pvl-control-active-text)' : 'var(--pvl-control-text)',
+              cursor: 'pointer',
+              fontSize: 15.5,
+              whiteSpace: 'nowrap',
+              touchAction: 'manipulation',
+            }}
+          >
+            {mergedTopbar.isLightTheme ? '暗色主题' : '明亮教室'}
+          </button>
+        )}
         {mergedTopbar.merged && mergedTopbar.toggleFullscreen && (
           <button
             type="button"
             aria-pressed={mergedTopbar.isFullscreen}
             onClick={mergedTopbar.toggleFullscreen}
             style={{
-              minHeight: 38,
-              padding: '0 10px',
+              minHeight: 40,
+              padding: '0 11px',
               borderRadius: 9,
               border: mergedTopbar.isFullscreen
-                ? '1px solid #38bdf8'
-                : `1px solid ${UI_CLASSROOM.borderSubtle}`,
-              background: mergedTopbar.isFullscreen ? 'rgba(56,189,248,0.22)' : 'rgba(30,41,59,0.58)',
-              color: mergedTopbar.isFullscreen ? '#f8fafc' : '#cbd5e1',
+                ? '1px solid var(--pvl-control-active-border)'
+                : '1px solid var(--pvl-control-border)',
+              background: mergedTopbar.isFullscreen ? 'var(--pvl-control-active-bg)' : 'var(--pvl-control-bg)',
+              color: mergedTopbar.isFullscreen ? 'var(--pvl-control-active-text)' : 'var(--pvl-control-text)',
               cursor: 'pointer',
-              fontSize: 15,
+              fontSize: 15.5,
               whiteSpace: 'nowrap',
               touchAction: 'manipulation',
             }}

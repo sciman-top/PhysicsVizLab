@@ -28,9 +28,9 @@ export function ModeAScreenDropup(props: {
         onClick={onToggle}
         style={{
           ...ctrlButtonStyle({ active: open || !screenRemoved, minHeight: 40 }),
-          minWidth: 108,
-          padding: '0 9px',
-          fontSize: 15,
+          minWidth: 112,
+          padding: '0 10px',
+          fontSize: 15.5,
           whiteSpace: 'nowrap',
           touchAction: 'manipulation',
         }}
@@ -38,7 +38,7 @@ export function ModeAScreenDropup(props: {
         光屏：{screenRemoved ? '无' : SCREEN_SHORT_TRIGGER[screenMaterial]} ▴
       </button>
       {open && (
-        <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 204, borderColor: 'rgba(56,189,248,0.48)' }}>
+        <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 214 }}>
           <button
             type="button"
             aria-pressed={screenRemoved}
@@ -47,20 +47,15 @@ export function ModeAScreenDropup(props: {
               onClose();
             }}
             style={{
-              minHeight: 38,
-              padding: '4px 10px',
-              borderRadius: 7,
-              border: screenRemoved ? '1px solid #94a3b8' : '1px solid transparent',
-              background: screenRemoved ? 'rgba(148,163,184,0.22)' : 'transparent',
-              color: '#f8fafc',
-              cursor: 'pointer',
-              fontSize: 15,
-              fontWeight: screenRemoved ? 700 : 500,
+              ...ctrlButtonStyle({ active: screenRemoved, minHeight: 40, menuItem: true }),
+              padding: '4px 12px',
+              fontSize: 15.5,
               textAlign: 'left',
               whiteSpace: 'nowrap',
               touchAction: 'manipulation',
             }}
           >
+            {screenRemoved && <span aria-hidden="true">✓ </span>}
             取下光屏（无屏）
           </button>
           {(
@@ -81,20 +76,15 @@ export function ModeAScreenDropup(props: {
                   onClose();
                 }}
                 style={{
-                  minHeight: 38,
-                  padding: '4px 10px',
-                  borderRadius: 7,
-                  border: active ? '1px solid #38bdf8' : '1px solid transparent',
-                  background: active ? 'rgba(56,189,248,0.24)' : 'transparent',
-                  color: '#f8fafc',
-                  cursor: 'pointer',
-                  fontSize: 15,
-                  fontWeight: active ? 700 : 500,
+                  ...ctrlButtonStyle({ active, minHeight: 40, menuItem: true }),
+                  padding: '4px 12px',
+                  fontSize: 15.5,
                   textAlign: 'left',
                   whiteSpace: 'nowrap',
                   touchAction: 'manipulation',
                 }}
               >
+                {active && <span aria-hidden="true">✓ </span>}
                 {lbl}
               </button>
             );

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import './styles.css';
 import { SCENE_LABELS, type SceneId } from './scenes/manifest';
 import {
@@ -24,12 +24,31 @@ function readHashParams(): URLSearchParams {
 
 type ClassroomTheme = 'dark' | 'classroom-light';
 
+const WEB_THEME_STORAGE_KEY = 'pvl_web_theme_v1';
+
+function parseExplicitTheme(raw: string | null): ClassroomTheme | null {
+  if (raw === null) return null;
+  const normalized = raw.trim().toLowerCase();
+  return normalized === 'light' || normalized === 'classroom-light' ? 'classroom-light' : 'dark';
+}
+
 function readInitialTheme(): ClassroomTheme {
   if (typeof window === 'undefined') return 'dark';
   const params = new URLSearchParams(window.location.search);
   const hashParams = readHashParams();
-  const raw = (params.get('theme') ?? hashParams.get('theme') ?? '').trim().toLowerCase();
-  return raw === 'light' || raw === 'classroom-light' ? 'classroom-light' : 'dark';
+  const explicit = parseExplicitTheme(params.get('theme') ?? hashParams.get('theme'));
+  if (explicit !== null) return explicit;
+  const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
+  const isEmbedded = isStandalone && hashParams.get('embed') === '1';
+  if (!isEmbedded) {
+    try {
+      const saved = window.localStorage.getItem(WEB_THEME_STORAGE_KEY);
+      if (saved === 'classroom-light' || saved === 'dark') return saved;
+    } catch {
+      // Ignore storage access failures in sandboxed / private contexts.
+    }
+  }
+  return 'dark';
 }
 
 function readInitialScene(): SceneId {
@@ -54,6 +73,18 @@ export function App() {
   const [snapshotText, setSnapshotText] = useState('');
   const [snapshotStatus, setSnapshotStatus] = useState<string | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const catalogTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const shouldRestoreCatalogFocusRef = useRef(false);
+  const closeCatalog = useCallback((restoreFocus: boolean) => {
+    shouldRestoreCatalogFocusRef.current = restoreFocus;
+    setCatalogOpen(false);
+  }, []);
+  useEffect(() => {
+    if (!catalogOpen && shouldRestoreCatalogFocusRef.current) {
+      shouldRestoreCatalogFocusRef.current = false;
+      catalogTriggerRef.current?.focus();
+    }
+  }, [catalogOpen]);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogTopic, setCatalogTopic] = useState<string>('all');
   const [hideOuterTopbar, setHideOuterTopbar] = useState(false);
@@ -106,13 +137,39 @@ export function App() {
     }
   }, [theme]);
 
+  // Accept live theme updates from the offline catalog host iframe shell without reloading the lesson.
+  useEffect(() => {
+    if (!isEmbedded) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent) return;
+      const data = event.data as { type?: unknown; theme?: unknown } | null;
+      if (!data || typeof data !== 'object' || data.type !== 'pvl-theme') return;
+      if (data.theme === 'dark' || data.theme === 'classroom-light') {
+        setTheme(data.theme);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [isEmbedded]);
+
   const selectScene = (id: SceneId) => {
     if (id !== sceneId && AVAILABLE_SCENE_IDS.length > 1) {
-      // Clear stale scene-specific query/hash parameters when switching scenes manually.
-      const nextHash = `#scene=${encodeURIComponent(id)}`;
-      if (window.location.hash !== nextHash) {
+      // Clear stale scene-specific query/hash parameters when switching scenes manually,
+      // keeping any explicit URL theme parameter synchronized with the current theme state.
+      const searchParams = new URLSearchParams(window.location.search);
+      const hadSearchTheme = searchParams.has('theme');
+      const hadHashTheme = readHashParams().has('theme');
+      const nextSearch = hadSearchTheme ? `?theme=${encodeURIComponent(theme)}` : '';
+      const nextHashParams = new URLSearchParams();
+      nextHashParams.set('scene', id);
+      if (!hadSearchTheme && hadHashTheme) {
+        nextHashParams.set('theme', theme);
+      }
+      const nextHash = `#${nextHashParams.toString()}`;
+      const nextUrl = `${window.location.pathname}${nextSearch}${nextHash}`;
+      if (window.location.search !== nextSearch || window.location.hash !== nextHash) {
         try {
-          window.history.replaceState(null, '', nextHash);
+          window.history.replaceState(null, '', nextUrl);
         } catch {
           // Ignore restricted history mutations in sandboxed frames.
         }
@@ -143,8 +200,17 @@ export function App() {
   useEffect(() => {
     if (AVAILABLE_SCENE_IDS.length <= 1) return;
     const onHashChange = () => {
-      const nextScene = readHashParams().get('scene');
-      if (isAvailableSceneId(nextScene)) setSceneId(nextScene);
+      const hashParams = readHashParams();
+      const nextScene = hashParams.get('scene');
+      if (isAvailableSceneId(nextScene)) {
+        setSceneId(nextScene);
+        setSnapshotOpen(false);
+        setCatalogOpen(false);
+      }
+      const nextHashTheme = parseExplicitTheme(hashParams.get('theme'));
+      if (nextHashTheme !== null) {
+        setTheme(nextHashTheme);
+      }
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -167,24 +233,37 @@ export function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && AVAILABLE_SCENE_IDS.length > 1) {
         event.preventDefault();
-        setCatalogOpen((open) => !open);
+        if (catalogOpen) {
+          closeCatalog(true);
+        } else {
+          setCatalogOpen(true);
+        }
         return;
       }
       if (event.key === 'Escape' && catalogOpen) {
         event.preventDefault();
-        setCatalogOpen(false);
+        closeCatalog(true);
         return;
       }
       if (catalogOpen || snapshotOpen) {
-        // Prevent lesson shortcuts (Space / Arrow / R) from firing behind the catalog modal.
+        // Prevent lesson shortcuts (Space / Arrow / R) from firing behind the catalog or snapshot panel.
+        // Leave Space / Arrow untouched on focused <button> elements (useLessonShortcuts already ignores buttons)
+        // so native activation and React button keydown handlers keep working normally.
         const target = event.target as HTMLElement | null;
-        if (!target || !['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(target.tagName)) {
-          if (
+        const isTextInput = Boolean(
+          target
+          && (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)
+            || target.isContentEditable
+            || target.getAttribute('role') === 'textbox'),
+        );
+        const isButton = Boolean(target && target.tagName === 'BUTTON');
+        if (!isTextInput) {
+          const isResetKey = event.key.toLowerCase() === 'r';
+          const isTransportKey =
             event.code === 'Space'
             || event.code === 'ArrowLeft'
-            || event.code === 'ArrowRight'
-            || event.key.toLowerCase() === 'r'
-          ) {
+            || event.code === 'ArrowRight';
+          if (isResetKey || (!isButton && isTransportKey)) {
             event.stopImmediatePropagation();
           }
         }
@@ -192,7 +271,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [catalogOpen, snapshotOpen]);
+  }, [catalogOpen, snapshotOpen, closeCatalog]);
 
   const topics = useMemo(() => {
     const map = new Map<string, string>();
@@ -279,6 +358,41 @@ export function App() {
     '--pvl-stage-scale': stageScale.toFixed(6),
   } as CSSProperties;
 
+  const toggleTheme = useCallback(() => {
+    setTheme((cur) => {
+      const next: ClassroomTheme = cur === 'classroom-light' ? 'dark' : 'classroom-light';
+      if (!isEmbedded) {
+        try {
+          window.localStorage.setItem(WEB_THEME_STORAGE_KEY, next);
+        } catch {
+          // Ignore restricted storage in sandboxed contexts.
+        }
+        // Keep any explicit URL ?theme= / #theme= parameter in sync so reloads never revert.
+        try {
+          const searchParams = new URLSearchParams(window.location.search);
+          const hashParams = readHashParams();
+          let urlChanged = false;
+          if (searchParams.has('theme')) {
+            searchParams.set('theme', next);
+            urlChanged = true;
+          }
+          if (hashParams.has('theme')) {
+            hashParams.set('theme', next);
+            urlChanged = true;
+          }
+          if (urlChanged) {
+            const nextSearch = searchParams.toString() ? `?${searchParams.toString()}` : '';
+            const nextHash = hashParams.toString() ? `#${hashParams.toString()}` : '';
+            window.history.replaceState(null, '', `${window.location.pathname}${nextSearch}${nextHash}`);
+          }
+        } catch {
+          // Ignore restricted history mutations in sandboxed frames.
+        }
+      }
+      return next;
+    });
+  }, [isEmbedded]);
+
   const standaloneTopbarValue = useMemo(
     () => ({
       isStandalone,
@@ -286,9 +400,11 @@ export function App() {
       title: standaloneTitle,
       isFullscreen,
       toggleFullscreen,
+      isLightTheme: theme === 'classroom-light',
+      toggleTheme,
       setHideOuterTopbar,
     }),
-    [isStandalone, isEmbedded, standaloneTitle, isFullscreen, toggleFullscreen],
+    [isStandalone, isEmbedded, standaloneTitle, isFullscreen, toggleFullscreen, theme, toggleTheme],
   );
 
   return (
@@ -326,6 +442,7 @@ export function App() {
                     ))}
                   </nav>
                   <button
+                    ref={catalogTriggerRef}
                     type="button"
                     className="shell-btn catalog-trigger"
                     aria-expanded={catalogOpen}
@@ -339,6 +456,16 @@ export function App() {
               <div className="topbar-actions">
                 <button
                   type="button"
+                  className={theme === 'classroom-light' ? 'shell-btn active' : 'shell-btn'}
+                  aria-pressed={theme === 'classroom-light'}
+                  data-testid="theme-toggle"
+                  title="切换暗色实验棚 / 明亮教室高对比外观"
+                  onClick={toggleTheme}
+                >
+                  {theme === 'classroom-light' ? '暗色主题' : '明亮教室'}
+                </button>
+                <button
+                  type="button"
                   className={isFullscreen ? 'shell-btn active' : 'shell-btn'}
                   aria-pressed={isFullscreen}
                   onClick={toggleFullscreen}
@@ -347,16 +474,6 @@ export function App() {
                 </button>
                 {!isStandalone && (
                   <>
-                    <button
-                      type="button"
-                      className={theme === 'classroom-light' ? 'shell-btn active' : 'shell-btn'}
-                      aria-pressed={theme === 'classroom-light'}
-                      data-testid="theme-toggle"
-                      title="切换暗色实验棚 / 明亮教室高对比外观"
-                      onClick={() => setTheme((cur) => (cur === 'classroom-light' ? 'dark' : 'classroom-light'))}
-                    >
-                      {theme === 'classroom-light' ? '暗色主题' : '明亮教室'}
-                    </button>
                     <button
                       type="button"
                       className={snapshotOpen ? 'shell-btn active' : 'shell-btn'}
@@ -414,7 +531,7 @@ export function App() {
           aria-modal="true"
           aria-label="动画目录与快速检索"
           onClick={(event) => {
-            if (event.target === event.currentTarget) setCatalogOpen(false);
+            if (event.target === event.currentTarget) closeCatalog(true);
           }}
         >
           <section className="catalog-modal">
@@ -423,7 +540,7 @@ export function App() {
                 <h2>动画目录</h2>
                 <p>按专题筛选或输入关键词快速切换（快捷键 Ctrl+K）</p>
               </div>
-              <button type="button" className="shell-btn" onClick={() => setCatalogOpen(false)}>
+              <button type="button" className="shell-btn" onClick={() => closeCatalog(true)}>
                 关闭
               </button>
             </header>

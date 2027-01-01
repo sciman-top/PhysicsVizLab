@@ -41,7 +41,7 @@ export function ModeCSharedCanvas({
         eyeGlassesFocalCm={modeC.eyeGlassesFocalCm}
         eyeObjectAtInfinity={modeC.eyeObjectAtInfinity}
         eyeObjectDistCm={modeC.eyeObjectDistCm}
-        eyeShowLabels={modeC.eyeShowLabels}
+        eyeShowLabels={modeC.eyeSubMode === 'view-lens' ? modeC.eyeViewShowLabels : modeC.eyeShowLabels}
         eyeViewSourceKind={modeC.eyeViewSourceKind}
         eyeViewLensF={modeC.eyeViewLensF}
         eyeViewLensX={modeC.eyeViewLensX}

@@ -1,9 +1,10 @@
 import { EYE_F_MAX_CM } from '../../domain/optics/humanEyeEngine';
-import { computeLocus2DRays, sampleShape2DPoint, type LocusShape2D } from '../../domain/optics/locus2d';
+import { type LocusShape2D } from '../../domain/optics/locus2d';
 import type { ModeBObjectImagingSummary, ParaxialImageSolution, SphereConjugateClassification } from '../../domain/optics/thinLens3d';
 import type { ModeBObjectKind } from '../../render/optics/modeB3dImage';
 import { Formula, Op, Var } from '../../ui/PhysMath';
 import { SPHERE_SHORT_LABELS } from './constants';
+import { computeSingleEyeSharpnessPct } from './eyeStateReducer';
 import type { ModeBViewMode } from './ModeBPanel';
 
 export interface ModeBRetinaMetrics {
@@ -23,14 +24,11 @@ export interface ModeBStageOverlaysProps {
   modeBViewMode: ModeBViewMode;
   modeBObject: ModeBObjectKind;
   modeB2DShape: LocusShape2D;
-  modeB2DPointT: number;
   modeBRetinaEnabled: boolean;
   modeBRetinaMetrics: ModeBRetinaMetrics;
   modeBNPrime: number;
   modeBImaging: ModeBObjectImagingSummary;
   sphereState: SphereConjugateClassification;
-  focalLengthCm: number;
-  objectDistanceCm: number;
   paraxial: ParaxialImageSolution;
   overlayRightOffsetPx: number;
 }
@@ -39,14 +37,11 @@ export function ModeBStageOverlays({
   modeBViewMode,
   modeBObject,
   modeB2DShape,
-  modeB2DPointT,
   modeBRetinaEnabled,
   modeBRetinaMetrics,
   modeBNPrime,
   modeBImaging,
   sphereState,
-  focalLengthCm,
-  objectDistanceCm,
   paraxial,
   overlayRightOffsetPx,
 }: ModeBStageOverlaysProps) {
@@ -129,8 +124,8 @@ export function ModeBStageOverlays({
               height: 168,
               marginLeft: 12,
               marginTop: 26,
-              padding: '12px 14px',
-              background: 'rgba(15, 23, 42, 0.92)',
+              padding: '12px 15px',
+              background: 'var(--pvl-pill-bg)',
               border: '1px solid rgba(251, 146, 60, 0.55)',
               borderRadius: 12,
               boxSizing: 'border-box',
@@ -138,17 +133,17 @@ export function ModeBStageOverlays({
               flexDirection: 'column',
               justifyContent: 'space-between',
               gap: 6,
-              fontSize: 16,
-              color: '#cbd5e1',
+              fontSize: 17,
+              color: 'var(--pvl-pill-text)',
               pointerEvents: 'auto',
               backdropFilter: 'blur(8px)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, height: 24 }}>
-              <strong style={{ fontSize: 17, color: '#fed7aa', whiteSpace: 'nowrap' }}>视觉成像</strong>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, height: 26 }}>
+              <strong style={{ fontSize: 18, color: 'var(--pvl-pill-accent)', whiteSpace: 'nowrap' }}>视觉成像</strong>
               <span
                 style={{
-                  fontSize: 17,
+                  fontSize: 18,
                   fontWeight: 700,
                   fontVariantNumeric: 'tabular-nums',
                   color: modeBRetinaMetrics.sharpnessPct >= 85 ? '#4ade80' : '#fbbf24',
@@ -158,10 +153,10 @@ export function ModeBStageOverlays({
                 清晰度 {modeBRetinaMetrics.sharpnessPct}%
               </span>
             </div>
-            <div style={{ height: 24, lineHeight: '24px', fontSize: 16, fontWeight: 600, color: modeBRetinaMetrics.focusColor, whiteSpace: 'nowrap' }}>
+            <div style={{ height: 24, lineHeight: '24px', fontSize: 17, fontWeight: 600, color: modeBRetinaMetrics.focusColor, whiteSpace: 'nowrap' }}>
               {modeBRetinaMetrics.focusLabel}
             </div>
-            <div style={{ height: 22, lineHeight: '22px', fontVariantNumeric: 'tabular-nums', fontSize: 15, color: '#e2e8f0', whiteSpace: 'nowrap' }}>
+            <div style={{ height: 24, lineHeight: '24px', fontVariantNumeric: 'tabular-nums', fontSize: 16, color: 'var(--pvl-pill-text)', whiteSpace: 'nowrap' }}>
               晶状体 <Formula><Var>f</Var><Op>=</Op>{modeBRetinaMetrics.accommodationFocalCm.toFixed(2)}</Formula> cm
               {modeBRetinaMetrics.atNearLimit
                 ? '（近点极限）'
@@ -169,14 +164,14 @@ export function ModeBStageOverlays({
                   ? '（放松极限）'
                   : ''}
             </div>
-            <div style={{ height: 22, lineHeight: '22px', fontVariantNumeric: 'tabular-nums', fontSize: 15, color: '#cbd5e1', whiteSpace: 'nowrap' }}>
+            <div style={{ height: 24, lineHeight: '24px', fontVariantNumeric: 'tabular-nums', fontSize: 16, color: 'var(--pvl-pill-sub)', whiteSpace: 'nowrap' }}>
               像高：
               {modeBRetinaMetrics.imageHeightCm !== null
                 ? `${modeBRetinaMetrics.imageHeightCm.toFixed(2)} cm`
                 : '—'}
             </div>
-            <div style={{ height: 22, lineHeight: '22px', fontVariantNumeric: 'tabular-nums', fontSize: 15, color: '#94a3b8', whiteSpace: 'nowrap' }}>
-              视窗 Ø1.80 cm · 眼轴固定 2.27 cm
+            <div style={{ height: 24, lineHeight: '24px', fontVariantNumeric: 'tabular-nums', fontSize: 16, color: 'var(--pvl-pill-sub)', whiteSpace: 'nowrap' }}>
+              眼轴固定 2.27 cm
             </div>
           </div>
         </div>
@@ -184,8 +179,6 @@ export function ModeBStageOverlays({
 
       {modeBViewMode === '2d' ? (
         (() => {
-          const pObj2D = sampleShape2DPoint(modeB2DShape, objectDistanceCm, modeB2DPointT);
-          const rays2D = computeLocus2DRays(pObj2D, focalLengthCm, -45, 55);
           const circleLocusLabel: Record<typeof sphereState.state, string> = {
             1: '扁椭圆',
             2: '正圆',
@@ -224,15 +217,24 @@ export function ModeBStageOverlays({
             >
               <div style={{ fontSize: 19, fontWeight: 700, color: '#bae6fd' }}>{shapeTitle}</div>
               <div style={{ fontSize: 19, fontWeight: 600 }}>
-                {rays2D.imagePoint && rays2D.localMagnification !== null ? (
+                {paraxial.imageDistanceCm !== null && paraxial.signedMagnification !== null ? (
                   <>
-                    {rays2D.imageType === 'virtual' ? '虚像 · ' : ''}
+                    {modeBImaging.regime === 'virtual'
+                      ? '虚像 · '
+                      : modeBImaging.regime === 'straddling-focus'
+                        ? '中心点 · '
+                        : ''}
+                    横向放大率{' '}
                     <Formula>
-                      |<Var>m</Var>|<Op>=</Op>{Math.abs(rays2D.localMagnification).toFixed(2)}
+                      |<Var>m</Var>|<Op>=</Op>{Math.abs(paraxial.signedMagnification).toFixed(2)}
+                    </Formula>
+                    {' · 轴向放大率 '}
+                    <Formula>
+                      |<Var sub="∥">m</Var>|<Op>=</Op>{(modeBNPrime * paraxial.signedMagnification ** 2).toFixed(2)}
                     </Formula>
                   </>
                 ) : (
-                  '焦面不成像'
+                  '焦面附近 · 像趋无穷远'
                 )}
               </div>
             </div>
@@ -286,10 +288,11 @@ export function ModeBStageOverlays({
                   : modeBImaging.regime === 'straddling-focus'
                     ? '中心点 · '
                     : ''}
+                横向放大率{' '}
                 <Formula>
                   |<Var>m</Var>|<Op>=</Op>{Math.abs(paraxial.signedMagnification).toFixed(2)}
                 </Formula>
-                {' · 轴向 '}
+                {' · 轴向放大率 '}
                 <Formula>
                   |<Var sub="∥">m</Var>|<Op>=</Op>{(modeBNPrime * paraxial.signedMagnification ** 2).toFixed(2)}
                 </Formula>
@@ -308,6 +311,7 @@ export interface SingleEyeStatusBadgeProps {
   eyePresetMode: string;
   exactGlassesFocalCm: number | null;
   eyeRefraction: { kind: string; correctionDiopters: number };
+  eyeAxialElongationCm?: number;
   eyeFocalLengthCm: number;
   eyeObjectAtInfinity: boolean;
   eyeObjectDistCm: number;
@@ -318,11 +322,33 @@ export function SingleEyeStatusBadge({
   eyePresetMode,
   exactGlassesFocalCm,
   eyeRefraction,
+  eyeAxialElongationCm = 0,
   eyeFocalLengthCm,
   eyeObjectAtInfinity,
   eyeObjectDistCm,
   retinalBlurRadiusCm,
 }: SingleEyeStatusBadgeProps) {
+  const sharpnessPct = computeSingleEyeSharpnessPct(retinalBlurRadiusCm);
+  const eyeCauseLabel =
+    eyePresetMode === 'presbyopia'
+      ? eyeObjectAtInfinity && Math.abs(eyeFocalLengthCm - EYE_F_MAX_CM) <= 0.01
+        ? '眼轴正常 · 看远清晰'
+        : '眼轴正常 · 晶状体硬化调节不足'
+      : eyePresetMode === 'myopia'
+        ? `眼轴偏长 ΔL +${Math.abs(eyeAxialElongationCm).toFixed(2)} cm`
+        : eyePresetMode === 'hyperopia'
+          ? `眼轴偏短 ΔL -${Math.abs(eyeAxialElongationCm).toFixed(2)} cm`
+          : eyeRefraction.kind !== 'emmetropia' && Math.abs(eyeAxialElongationCm) > 1e-3
+            ? eyeAxialElongationCm > 0
+              ? `眼轴偏长 ΔL +${eyeAxialElongationCm.toFixed(2)} cm`
+              : `眼轴偏短 ΔL -${Math.abs(eyeAxialElongationCm).toFixed(2)} cm`
+            : Math.abs(eyeFocalLengthCm - EYE_F_MAX_CM) <= 0.01
+              ? '睫状体放松 · 晶状体最薄'
+              : eyeFocalLengthCm >= 1.66
+                ? '睫状体放松 · 晶状体较薄'
+                : eyeFocalLengthCm >= 1.58
+                  ? '睫状体微调 · 晶状体适中'
+                  : '睫状体收缩 · 晶状体变厚';
   return (
     <div
       style={{
@@ -352,15 +378,9 @@ export function SingleEyeStatusBadge({
             ? `${eyeRefraction.kind === 'myopia' ? '高度近视' : '高度远视'}（超常规镜片矫正范围）`
             : `${eyeRefraction.kind === 'myopia' ? '近视约 ' : '远视约 '}${Math.abs(eyeRefraction.correctionDiopters * 100).toFixed(0)} 度（看远）`}
       {' · '}
-      {eyePresetMode === 'presbyopia'
-        ? eyeObjectAtInfinity && Math.abs(eyeFocalLengthCm - EYE_F_MAX_CM) <= 0.01
-          ? '睫状体放松 · 看远清晰'
-          : '晶状体硬化调节不足'
-        : eyeFocalLengthCm < EYE_F_MAX_CM - 0.01
-          ? '睫状体收缩 · 晶状体变厚'
-          : '睫状体放松 · 晶状体变薄'}
+      {eyeCauseLabel}
       {' · '}物距 {eyeObjectAtInfinity ? '∞' : `${eyeObjectDistCm} cm`}
-      {' · '}光斑 {retinalBlurRadiusCm.toFixed(2)} cm
+      {' · '}清晰度 {sharpnessPct}%（光斑 {retinalBlurRadiusCm.toFixed(2)} cm）
     </div>
   );
 }

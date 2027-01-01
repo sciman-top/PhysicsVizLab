@@ -59,6 +59,7 @@ export function discoverScenes(rootDir = ROOT) {
         renderEngine: catalog.renderEngine ?? '2d',
         order: typeof catalog.order === 'number' ? catalog.order : 999,
         immersive: catalog.immersive === true,
+        offlineHdr: catalog.offlineHdr !== false,
         entry: catalog.entry ?? `./${pascal}Lesson`,
         exportName: catalog.exportName ?? `${pascal}Lesson`,
         version: manifest.version ?? '1.0.0',

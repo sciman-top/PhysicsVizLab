@@ -39,10 +39,23 @@ export function normalizeModeAState(
     };
   }
 
-  // 1b. Candle probe is only valid for non-parallel candle without a 1-shape occluder.
+  // 1a. Point-bulb is mutually exclusive with occluders (safety invariant gate).
+  if (!next.collimatedParallel && next.sourceKind === 'point-bulb' && next.occluderMode !== 0) {
+    next = {
+      ...next,
+      occluderMode: 0,
+      activeOccPreset: null,
+      autoFocusShadow: false,
+      preB3SourceKey: null,
+    };
+  }
+
+  // 1b. Candle probe is only valid for non-parallel candle without a left-side 1-shape silhouette occluder.
   if (
     (next.candleProbeEnabled || next.candleProbeAutoScan) &&
-    (next.collimatedParallel || next.sourceKind !== 'candle' || next.occluderMode === 2)
+    (next.collimatedParallel ||
+      next.sourceKind !== 'candle' ||
+      (next.occluderMode === 2 && next.occluderXCm < -0.05 && next.oneShapeRayTarget !== 'source'))
   ) {
     next = {
       ...next,
@@ -71,11 +84,15 @@ export function normalizeModeAState(
   const derived = selectDerived(next);
   let nextAutoFocusScreen = next.autoFocusScreen;
   let nextAutoFocusShadow = next.autoFocusShadow;
+  let nextAutoFocusPausedByLensDrag = next.autoFocusPausedByLensDrag;
   let nextScreenDist = next.screenDistanceCm;
   let nextScreenOffsetY = next.screenOffsetYCm;
 
   if (nextAutoFocusScreen && !derived.canAutoFocusScreen) {
     nextAutoFocusScreen = false;
+  }
+  if (nextAutoFocusPausedByLensDrag && !derived.canAutoFocusScreen) {
+    nextAutoFocusPausedByLensDrag = false;
   }
   if (nextAutoFocusShadow && !derived.canAutoFocusShadow) {
     nextAutoFocusShadow = false;
@@ -124,6 +141,7 @@ export function normalizeModeAState(
   if (
     nextAutoFocusScreen !== next.autoFocusScreen ||
     nextAutoFocusShadow !== next.autoFocusShadow ||
+    nextAutoFocusPausedByLensDrag !== next.autoFocusPausedByLensDrag ||
     nextScreenDist !== next.screenDistanceCm ||
     nextScreenOffsetY !== next.screenOffsetYCm ||
     nextOccX !== next.occluderXCm
@@ -132,6 +150,7 @@ export function normalizeModeAState(
       ...next,
       autoFocusScreen: nextAutoFocusScreen,
       autoFocusShadow: nextAutoFocusShadow,
+      autoFocusPausedByLensDrag: nextAutoFocusPausedByLensDrag,
       screenDistanceCm: nextScreenDist,
       screenOffsetYCm: nextScreenOffsetY,
       occluderXCm: nextOccX,

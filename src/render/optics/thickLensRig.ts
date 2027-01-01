@@ -52,6 +52,7 @@ import {
 import {
   createOpticalAxis,
   createOpticalGlassMaterial,
+  createOpticalPlaqueMesh,
   createOpticsColorLegendSprite,
   createOpticsLabelSprite,
   createRayBatchBuilder,
@@ -311,9 +312,14 @@ const FIELD_CURVE_RADIUS_CM = 0.075;
 /** Radius (cm) of the astigmatic-gap line and the ideal-image-height ticks. */
 const MARKER_STROKE_RADIUS_CM = 0.06;
 
-export function createThickLens3DRig(): ThickLens3DRig {
+export function createThickLens3DRig(onReady?: () => void): ThickLens3DRig {
   const root = new Group();
   root.visible = false;
+
+  // Integral anodized maker plaque below the optical axis (raster PNG, immune to text stripping)
+  const makerPlaque = createOpticalPlaqueMesh(10.4, 1.3, onReady);
+  makerPlaque.position.set(4.0, -8.6, 0);
+  root.add(makerPlaque);
 
   // Use transparentLite glass with enhanced Fresnel clearcoat & perimeter ground-glass chamfer ring
   // so internal Snell rays stay crisp while thick N-BK7 / N-SF11 / PMMA glass reads with real volume!
@@ -465,7 +471,7 @@ export function createThickLens3DRig(): ThickLens3DRig {
     rayBatch.clear();
     markersGroup.clear();
   };
-  const addTube = (a: Vector3, b: Vector3, hex: number, radius = 0.05) =>
+  const addTube = (a: Vector3, b: Vector3, hex: number, radius = 0.064) =>
     rayBatch.addTube(a, b, hex, radius);
 
   const traceAndDrawRay = (
@@ -474,7 +480,7 @@ export function createThickLens3DRig(): ThickLens3DRig {
     wavelengthUm: number,
     colorHex: number,
     endX: number,
-    radius = 0.052,
+    radius = 0.066,
     incidentColorHex?: number,
     drawIncident = true,
   ) => {
@@ -712,9 +718,9 @@ export function createThickLens3DRig(): ThickLens3DRig {
         const yL = rayYAtX(outerL, xF);
         if (Number.isFinite(yU) && Number.isFinite(yL)) {
           const yMid = 0.5 * (yU + yL);
-          addTube(new Vector3(xF, yChief, 0), new Vector3(xF, yMid, 0), 0xfef08a, 0.045);
-          addTube(new Vector3(xF - 0.35, yMid, 0), new Vector3(xF + 0.35, yMid, 0), 0xfb7185, 0.045);
-          addMarkerDot(xF, yMid, 0, 0.1, 0xfb7185);
+          addTube(new Vector3(xF, yChief, 0), new Vector3(xF, yMid, 0), 0xfef08a, 0.058);
+          addTube(new Vector3(xF - 0.38, yMid, 0), new Vector3(xF + 0.38, yMid, 0), 0xfb7185, 0.058);
+          addMarkerDot(xF, yMid, 0, 0.16, 0xfb7185);
         }
       }
     } else if (state.aberrationPreset === 'astigmatism') {
@@ -733,7 +739,7 @@ export function createThickLens3DRig(): ThickLens3DRig {
           WAVELENGTH_D_UM,
           0x38bdf8,
           endX,
-          0.042,
+          0.058,
         );
       }
       // Narrow sagittal fan around exact center chief ray (z != 0, magenta)
@@ -744,7 +750,7 @@ export function createThickLens3DRig(): ThickLens3DRig {
           WAVELENGTH_D_UM,
           0xe879f9,
           endX,
-          0.042,
+          0.058,
         );
       }
       // Exact Snell-traced orthogonal Tangential (F_T, cyan) and Sagittal (F_S, magenta) focal-line markers
@@ -786,7 +792,7 @@ export function createThickLens3DRig(): ThickLens3DRig {
               WAVELENGTH_D_UM,
               0x34d399,
               xF + 2.5,
-              0.048,
+              0.06,
             );
           }
         }
@@ -827,18 +833,18 @@ export function createThickLens3DRig(): ThickLens3DRig {
       for (const deg of fieldAngles) {
         const res = solveCollimatedChiefRayDistortion(spec, deg, xStop, WAVELENGTH_D_UM);
         if (!res) continue;
-        traceAndDrawRay(res.incidentRay, spec, WAVELENGTH_D_UM, rayColor, xF + 2.5, 0.048);
+        traceAndDrawRay(res.incidentRay, spec, WAVELENGTH_D_UM, rayColor, xF + 2.5, 0.062);
         maxAbsY = Math.max(maxAbsY, Math.abs(res.yActualCm) + 1.0, Math.abs(res.yIdealCm) + 1.0);
-        // Smaller focus dot (0.12 cm) ensures front-stop barrel contraction relative to the yellow ideal tick stays clearly visible
-        addMarkerDot(xF, res.yActualCm, 0, 0.12, rayColor);
+        // Back-row legible focus dot (0.16 cm) while preserving clear front-stop barrel contraction relative to yellow ideal tick
+        addMarkerDot(xF, res.yActualCm, 0, 0.16, rayColor);
 
         if (Math.abs(deg) > 1) {
           // Exact paraxial ideal image height tick y_ideal = f_eff * tan(theta)
           addTube(
-            new Vector3(xF - 0.55, res.yIdealCm, 0),
-            new Vector3(xF + 0.55, res.yIdealCm, 0),
+            new Vector3(xF - 0.58, res.yIdealCm, 0),
+            new Vector3(xF + 0.58, res.yIdealCm, 0),
             0xfef08a,
-            0.042,
+            0.056,
           );
           if (Math.abs(res.yActualCm - res.yIdealCm) > 0.02) {
             addTube(
@@ -881,6 +887,10 @@ export function createThickLens3DRig(): ThickLens3DRig {
     (focusBead.material as MeshBasicMaterial).dispose();
     stopRing.geometry.dispose();
     (stopRing.material as MeshStandardMaterial).dispose();
+    makerPlaque.geometry.dispose();
+    const plaqueMat = makerPlaque.material as MeshStandardMaterial;
+    plaqueMat.map?.dispose();
+    plaqueMat.dispose();
   };
 
   // Initialize with N-BK7 spherical preset (also keeps N-SF11 export referenced)

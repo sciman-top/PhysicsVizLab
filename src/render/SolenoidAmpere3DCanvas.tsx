@@ -65,6 +65,7 @@ import {
   createStudioRenderer,
   disposeObject,
   loadStudioGltf,
+  refreshProceduralTextures,
 } from './ThreeSceneHost';
 import {
   configureStudioKeyShadow,
@@ -897,7 +898,7 @@ function rebuildRigFieldLines(
   rig.fieldCurves = curves.filter((c) => isIron || !c.ironEnhancedOnly);
 
   const lineColor = new Color(isIron ? '#38bdf8' : '#60a5fa');
-  const lineOpacity = isIron ? 0.78 : 0.52;
+  const lineOpacity = isIron ? 0.88 : 0.72;
   const lineMatOuter = new MeshBasicMaterial({
     color: lineColor,
     transparent: true,
@@ -914,7 +915,7 @@ function rebuildRigFieldLines(
     const pts = c.points.map((p) => new Vector3(p.position.x, p.position.y, p.position.z));
     if (pts.length < 4) continue;
     const cat = new CatmullRomCurve3(pts, c.closed, 'centripetal', 0.25);
-    const tubeGeo = new TubeGeometry(cat, Math.min(400, pts.length * 2), isIron ? 0.016 : 0.012, 6, c.closed);
+    const tubeGeo = new TubeGeometry(cat, Math.min(400, pts.length * 2), isIron ? 0.020 : 0.016, 6, c.closed);
     const tube = new Mesh(tubeGeo, c.closed ? lineMatOuter : truncatedLineMat);
     rig.fieldGroup.add(tube);
   }
@@ -923,6 +924,7 @@ function rebuildRigFieldLines(
 export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const tagElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const requestRenderRef = useRef<() => void>(() => {});
   const propsRef = useRef(props);
   propsRef.current = props;
 
@@ -930,6 +932,33 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
 
   const cameraCommandRef = useRef(props.cameraCommand);
   cameraCommandRef.current = props.cameraCommand;
+
+  // Wake the on-demand frame loop only when render-affecting props change.
+  useEffect(() => {
+    requestRenderRef.current();
+  }, [
+    props.stage,
+    props.caseId,
+    props.comparePairIndex,
+    props.windingProgressA,
+    props.windingProgressB,
+    props.windingSolo,
+    props.showHand,
+    props.handTranslucent,
+    props.handGrip,
+    props.showCurrentArrows,
+    props.wireTranslucent,
+    props.currentSpeed,
+    props.currentReplaySeq,
+    props.showPoles,
+    props.showTerminals,
+    props.showFieldLines,
+    props.showCompasses,
+    props.coreMode,
+    props.playingFlow,
+    props.qualityMode,
+    props.cameraCommand,
+  ]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -951,7 +980,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
     }
 
     renderer.setClearColor(0x000000, 0);
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = false;
     renderer.shadowMap.type = PCFShadowMap;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -1032,6 +1061,36 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
     });
 
     let rigs: [RigVisuals, RigVisuals] | null = null;
+    let contextLostFlag = false;
+    let envEpoch = 0;
+    let requestSolenoidFrame: () => void = () => {};
+    const upgradeEnvAsync = () => {
+      if (!rigs) return;
+      const [rigA, rigB] = rigs;
+      const epoch = ++envEpoch;
+      const startEnv = studioEnv;
+      void upgradeStudioEnvironment(
+        renderer,
+        rigA.scene,
+        startEnv,
+        () => disposed || contextLostFlag || epoch !== envEpoch,
+        { disposePrevious: false },
+      ).then(({ source, handle }) => {
+        if (disposed || contextLostFlag || epoch !== envEpoch) {
+          if (handle !== startEnv && handle !== studioEnv) handle.dispose();
+          return;
+        }
+        if (handle !== studioEnv) {
+          const prev = studioEnv;
+          studioEnv = handle;
+          prev.dispose();
+        }
+        rigA.scene.environment = studioEnv.texture;
+        rigB.scene.environment = studioEnv.texture;
+        renderer.domElement.dataset.studioEnv = source;
+        requestSolenoidFrame();
+      });
+    };
     const skinLut = createPreIntegratedSkinLut(64);
     const extractedSssTextures = new Set<Texture>();
     const loader = createStudioGltfLoader();
@@ -1063,23 +1122,23 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         );
         rigA.scene.environment = studioEnv.texture;
         rigB.scene.environment = studioEnv.texture;
-        rigA.scene.environmentIntensity = 1.02;
-        rigB.scene.environmentIntensity = 1.02;
+        const enableShadows = activeTier !== 'safe';
+        const envScale = activeTier === 'safe' ? 0.82 : 1.08;
+        renderer.shadowMap.enabled = enableShadows;
+        rigA.scene.environmentIntensity = envScale;
+        rigB.scene.environmentIntensity = envScale;
+        rigA.shadowFloor.mesh.visible = enableShadows;
+        rigB.shadowFloor.mesh.visible = enableShadows;
+        rigA.keyLight.castShadow = enableShadows;
+        rigB.keyLight.castShadow = enableShadows;
+        if (enableShadows) renderer.shadowMap.needsUpdate = true;
         rigs = [rigA, rigB];
         disposeObject(gltf.scene);
         propsRef.current.onRenderStatusChange?.({ ready: true });
+        requestSolenoidFrame();
 
         // Upgrade asynchronously to offline CC0 Poly Haven Studio HDRI (ADR-063)
-        void upgradeStudioEnvironment(renderer, rigA.scene, studioEnv).then(({ source, handle }) => {
-          if (disposed) {
-            handle.dispose();
-            return;
-          }
-          studioEnv = handle;
-          rigA.scene.environment = handle.texture;
-          rigB.scene.environment = handle.texture;
-          renderer.domElement.dataset.studioEnv = source;
-        });
+        upgradeEnvAsync();
       },
       (err) => {
         if (disposed) return;
@@ -1096,7 +1155,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         activeTier = tier;
         const effectiveScale = getEffectiveCanvasScale(container);
         const dpr = computeCappedPixelRatio(
-          Math.max(1, container.clientHeight) * effectiveScale,
+          Math.max(1, container.clientHeight),
           (window.devicePixelRatio || 1) * effectiveScale,
           tier,
         );
@@ -1114,20 +1173,43 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
           if (enableShadows) renderer.shadowMap.needsUpdate = true;
         }
         propsRef.current.onQualityTierChange?.(tier);
+        requestSolenoidFrame();
       },
     });
 
     const unbindRecovery = bindWebGLContextRecovery(renderer.domElement, {
-      onLost: () => setContextLost(true),
-      onRestored: () => setContextLost(false),
+      onLost: () => {
+        contextLostFlag = true;
+        setContextLost(true);
+      },
+      onRestored: () => {
+        if (disposed) return;
+        contextLostFlag = false;
+        studioEnv.dispose();
+        studioEnv = createTeachingStudioEnv(renderer);
+        if (rigs) {
+          rigs[0].scene.environment = studioEnv.texture;
+          rigs[1].scene.environment = studioEnv.texture;
+          refreshProceduralTextures([rigs[0].scene, rigs[1].scene]);
+          upgradeEnvAsync();
+        }
+        singleBackdrop.texture.needsUpdate = true;
+        dualPlainBackdrop.texture.needsUpdate = true;
+        dualRightBackdrop.texture.needsUpdate = true;
+        skinLut.needsUpdate = true;
+        if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
+        setContextLost(false);
+        requestSolenoidFrame();
+      },
     });
 
     const resize = () => {
       const w = Math.max(1, container.clientWidth);
       const h = Math.max(1, container.clientHeight);
       const effectiveScale = getEffectiveCanvasScale(container);
-      renderer.setPixelRatio(computeCappedPixelRatio(h * effectiveScale, (window.devicePixelRatio || 1) * effectiveScale, activeTier));
+      renderer.setPixelRatio(computeCappedPixelRatio(h, (window.devicePixelRatio || 1) * effectiveScale, activeTier));
       renderer.setSize(w, h, false);
+      requestSolenoidFrame();
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -1144,23 +1226,36 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
     );
     const onControlStart = () => {
       cameraRig.cancel();
+      requestSolenoidFrame();
+    };
+    const onControlChange = () => {
+      requestSolenoidFrame();
     };
     controls.addEventListener('start', onControlStart);
+    controls.addEventListener('change', onControlChange);
 
     const tmpMatrix = new Matrix4();
     const tmpQuat = new Quaternion();
+    const tmpQRoll = new Quaternion();
+    const tmpQYaw = new Quaternion();
     const tmpScale = new Vector3(1, 1, 1);
+    const zeroScale = new Vector3(0, 0, 0);
     const tmpPos = new Vector3();
+    const tmpTan = new Vector3();
+    const tmpViewDir = new Vector3();
+    const xAxis = new Vector3(1, 0, 0);
     const upY = new Vector3(0, 1, 0);
     const projVec = new Vector3();
     const tagAnchor = new Vector3();
     const tagRayDir = new Vector3();
     const tagRaycaster = new Raycaster();
+    let lastTagCacheKey = '';
 
     let flowClock = 0;
     let fieldPulseClock = 0;
 
-    const updateSingleRig = (rig: RigVisuals, cfg: SolenoidViewportConfig, dt: number, curProps: SolenoidAmpereCanvasProps) => {
+    const updateSingleRig = (rig: RigVisuals, cfg: SolenoidViewportConfig, dt: number, curProps: SolenoidAmpereCanvasProps): boolean => {
+      let rigAnimating = false;
       const phys = computeSolenoidPhysicsState(cfg.winding, cfg.currentDir);
       rebuildRigWire(rig, cfg);
 
@@ -1191,9 +1286,15 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       } else {
         const isIron = curProps.coreMode !== 'hollow';
         rig.bobbinGroup.visible = false;
-        rig.ironCoreGroup.visible = isIron || rig.ironSlideCur < 0.98;
         const targetSlide = isIron ? 0 : 1;
-        rig.ironSlideCur += (targetSlide - rig.ironSlideCur) * Math.min(1, dt * 7.5);
+        if (Math.abs(targetSlide - rig.ironSlideCur) > 1e-3) {
+          rig.ironSlideCur += (targetSlide - rig.ironSlideCur) * Math.min(1, dt * 7.5);
+          if (Math.abs(targetSlide - rig.ironSlideCur) <= 1e-3) rig.ironSlideCur = targetSlide;
+          else rigAnimating = true;
+        } else {
+          rig.ironSlideCur = targetSlide;
+        }
+        rig.ironCoreGroup.visible = isIron || rig.ironSlideCur < 0.98;
         rig.ironCoreGroup.position.set(rig.ironSlideCur * 2.4, 0, 0);
 
         const isXray = curProps.coreMode === 'iron-xray';
@@ -1253,6 +1354,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
 
       if (showArrows) {
         const spd = Math.max(0.25, curProps.currentSpeed);
+        if (curProps.playingFlow) rigAnimating = true;
         // Slower, classroom-legible turn-by-turn inflow sweep (~7.5s at 1x, ~15s at 0.5x)
         if (curProps.playingFlow && rig.currentWaveProgress < 1) {
           rig.currentWaveProgress = Math.min(1, rig.currentWaveProgress + dt * 0.135 * spd);
@@ -1262,7 +1364,6 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         const nPts = rig.currentPathPts.length - 1;
         const count = rig.currentDashes.count;
         const phase = (flowClock * 0.048 * spd) % (1 / count);
-        const zeroScale = new Vector3(0, 0, 0);
         const dashRadialOffset = curProps.wireTranslucent ? 0 : SOLENOID_SPEC.wireRadius + 0.018;
 
         for (let i = 0; i < count; i++) {
@@ -1282,8 +1383,8 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
           const nrmRaw = rig.currentPathNrms[idx];
           if (!pA || !pB || !tanRaw || !nrmRaw) continue;
           tmpPos.lerpVectors(pA, pB, frac).addScaledVector(nrmRaw, dashRadialOffset);
-          const tan = tanRaw.clone().multiplyScalar(dirSign).normalize();
-          tmpQuat.setFromUnitVectors(upY, tan);
+          tmpTan.copy(tanRaw).multiplyScalar(dirSign).normalize();
+          tmpQuat.setFromUnitVectors(upY, tmpTan);
           tmpMatrix.compose(tmpPos, tmpQuat, tmpScale);
           rig.currentDashes.setMatrixAt(i, tmpMatrix);
         }
@@ -1299,8 +1400,8 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
           if (pA && tanRaw && nrmRaw) {
             const headOffset = curProps.wireTranslucent ? 0 : SOLENOID_SPEC.wireRadius + 0.022;
             rig.currentWaveHead.position.copy(pA).addScaledVector(nrmRaw, headOffset);
-            const tan = tanRaw.clone().multiplyScalar(dirSign).normalize();
-            rig.currentWaveHead.quaternion.setFromUnitVectors(upY, tan);
+            tmpTan.copy(tanRaw).multiplyScalar(dirSign).normalize();
+            rig.currentWaveHead.quaternion.setFromUnitVectors(upY, tmpTan);
           }
         }
       }
@@ -1332,16 +1433,18 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         const stepAngleSpring = (cur: number, vel: number, target: number): [number, number] => {
           let diff = ((target - cur + Math.PI) % (Math.PI * 2)) - Math.PI;
           if (diff < -Math.PI) diff += Math.PI * 2;
+          if (Math.abs(diff) <= 1e-3 && Math.abs(vel) <= 1e-3) return [target, 0];
           const next = stepCriticallyDampedSpring({ value: cur, velocity: vel }, cur + diff, 12.0, dt);
+          rigAnimating = true;
           return [next.value, next.velocity];
         };
         [rig.handYawCur, rig.handYawVel] = stepAngleSpring(rig.handYawCur, rig.handYawVel, pose.yawYRad);
         [rig.handRollCur, rig.handRollVel] = stepAngleSpring(rig.handRollCur, rig.handRollVel, pose.axialRollRad);
 
-        // Apply axial roll around local X, then yaw around world Y
-        const qRoll = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), rig.handRollCur);
-        const qYaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), rig.handYawCur);
-        rig.rightHandGroup.quaternion.copy(qYaw).multiply(qRoll);
+        // Apply axial roll around local X, then yaw around world Y (reuse preallocated Quaternions)
+        tmpQRoll.setFromAxisAngle(xAxis, rig.handRollCur);
+        tmpQYaw.setFromAxisAngle(upY, rig.handYawCur);
+        rig.rightHandGroup.quaternion.copy(tmpQYaw).multiply(tmpQRoll);
 
         // Translucent skin vs nails: render skin first (depthWrite=true) and nails after (depthWrite=false)
         // so semi-transparent fingernails never write depth ahead of skin or bleed dark background through.
@@ -1370,6 +1473,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       const showField = !cfg.isWindingDemo && curProps.showFieldLines;
       rig.fieldGroup.visible = showField;
       if (showField) {
+        rigAnimating = true;
         rebuildRigFieldLines(rig, phys.northSignX, curProps.coreMode);
         const nCurves = rig.fieldCurves.length;
         const maxP = rig.pulseSizes.length;
@@ -1423,7 +1527,13 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         const isIronCore = curProps.coreMode !== 'hollow';
         const handPoseNow = computeRightHandPose(phys.northSignX, curProps.handGrip);
         const targetTopY = showHand && handPoseNow.armSide === 'above' ? 1.34 : 1.14;
-        rig.compassTopYCur += (targetTopY - rig.compassTopYCur) * Math.min(1, dt * 8.0);
+        if (Math.abs(targetTopY - rig.compassTopYCur) > 1e-3) {
+          rig.compassTopYCur += (targetTopY - rig.compassTopYCur) * Math.min(1, dt * 8.0);
+          if (Math.abs(targetTopY - rig.compassTopYCur) <= 1e-3) rig.compassTopYCur = targetTopY;
+          else rigAnimating = true;
+        } else {
+          rig.compassTopYCur = targetTopY;
+        }
         rig.compassTop.position.set(0, rig.compassTopYCur, 0);
 
         const bL = evaluateSolenoidMagneticField(
@@ -1470,6 +1580,9 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
           };
           const zeta = 0.44;
           const stepOsc = (cur: number, vel: number, target: number, omega: number): [number, number] => {
+            let initDiff = ((target - cur + Math.PI) % (Math.PI * 2)) - Math.PI;
+            if (initDiff < -Math.PI) initDiff += Math.PI * 2;
+            if (Math.abs(initDiff) <= 1e-3 && Math.abs(vel) <= 1e-3) return [target, 0];
             let angle = cur;
             let v = vel;
             const subDt = dt * 0.5;
@@ -1480,6 +1593,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
               v += acc * subDt;
               angle += v * subDt;
             }
+            rigAnimating = true;
             return [angle, v];
           };
           [rig.compassLeftAngleCur, rig.compassLeftVelCur] = stepOsc(
@@ -1508,6 +1622,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
       } else {
         rig.compassInitialized = false;
       }
+      return rigAnimating;
     };
 
     let lastNow = performance.now();
@@ -1515,7 +1630,10 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
     let lastQualityMode: QualityMode = propsRef.current.qualityMode;
 
     const frameLoop = createSafeFrameLoop((now) => {
-      if (disposed || pageHidden) return false;
+      if (disposed || pageHidden || contextLostFlag) {
+        lastNow = now;
+        return false;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
       lastNow = now;
       const curProps = propsRef.current;
@@ -1543,7 +1661,7 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         if (cmd.type === 'reset') {
           camToPos.copy(DEFAULT_CAM_POS).multiplyScalar(distScale);
         } else if (cmd.type === 'back180') {
-          const rel = camera.position.clone().sub(controls.target);
+          const rel = tmpViewDir.copy(camera.position).sub(controls.target);
           rel.x = -rel.x;
           rel.z = -rel.z;
           camToPos.copy(controls.target).add(rel);
@@ -1565,14 +1683,16 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         }
       }
 
+      let needsMoreFrames = false;
       if (cameraRig.isActive()) {
         const nextCam = cameraRig.step(dt);
         camera.position.set(nextCam.pos[0], nextCam.pos[1], nextCam.pos[2]);
         controls.target.set(nextCam.target[0], nextCam.target[1], nextCam.target[2]);
+        if (cameraRig.isActive()) needsMoreFrames = true;
       }
-      controls.update();
+      if (controls.update()) needsMoreFrames = true;
 
-      if (!rigs) return true;
+      if (!rigs) return false;
 
       const viewports = buildViewports(curProps);
       const width = Math.max(1, container.clientWidth);
@@ -1581,12 +1701,29 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
 
       renderer.setScissorTest(true);
       const nextTags: ProjectedTag[] = [];
+      const tagKeyParts: string[] = [
+        `${width}x${height}`,
+        `${camera.position.x.toFixed(3)},${camera.position.y.toFixed(3)},${camera.position.z.toFixed(3)}`,
+        `${controls.target.x.toFixed(3)},${controls.target.y.toFixed(3)},${controls.target.z.toFixed(3)}`,
+        `${curProps.showHand ? 1 : 0}${curProps.handTranslucent ? 1 : 0}${curProps.wireTranslucent ? 1 : 0}${curProps.coreMode}${curProps.showCompasses ? 1 : 0}${curProps.showPoles ? 1 : 0}${curProps.showTerminals ? 1 : 0}`,
+      ];
+      for (let i = 0; i < viewports.length; i++) {
+        const vp = viewports[i];
+        const rig = rigs[i];
+        if (!vp || !rig) continue;
+        if (updateSingleRig(rig, vp, dt, curProps)) needsMoreFrames = true;
+        tagKeyParts.push(
+          `${vp.id}:${vp.winding}:${vp.currentDir}:${vp.isWindingDemo ? 1 : 0}:${rig.handYawCur.toFixed(2)}:${rig.handRollCur.toFixed(2)}:${rig.ironSlideCur.toFixed(2)}:${rig.compassTopYCur.toFixed(2)}`,
+        );
+      }
+      const tagCacheKey = tagKeyParts.join('|');
+      const shouldUpdateTags = tagCacheKey !== lastTagCacheKey;
+      if (shouldUpdateTags) lastTagCacheKey = tagCacheKey;
 
       for (let i = 0; i < viewports.length; i++) {
         const vp = viewports[i];
         const rig = rigs[i];
         if (!vp || !rig) continue;
-        updateSingleRig(rig, vp, dt, curProps);
         rig.scene.background = isDual
           ? vp.id === 'left'
             ? dualPlainBackdrop.texture
@@ -1606,54 +1743,25 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
         renderer.clearDepth();
         renderer.render(rig.scene, camera);
 
-        // Project 3D N/S pole labels (strictly on solenoid central axis y=0, z=0) & +/- badges
-        // with real 3D occlusion raycasting so badges NEVER bleed through the opaque hand or iron core!
-        if (!vp.isWindingDemo) {
+        // Collect solid occluders (opaque hand, solid copper coil, solid iron core, bobbin, compasses)
+        if (shouldUpdateTags && !vp.isWindingDemo) {
           const phys = computeSolenoidPhysicsState(vp.winding, vp.currentDir);
           const zSign = vp.winding === 'A' ? -1 : 1;
-
-          // Collect ALL solid occluders (opaque hand, solid copper coil, solid iron core, bobbin, compasses)
           const occluders: Object3D[] = [];
-          if (curProps.showHand && !curProps.handTranslucent) {
-            occluders.push(...rig.rightHandSkinMeshes);
-          }
-          if (!curProps.wireTranslucent) {
-            occluders.push(rig.wireMesh);
-          }
-          if (curProps.coreMode === 'iron') {
-            occluders.push(rig.ironCoreGroup);
-          }
-          if (rig.bobbinGroup.visible) {
-            occluders.push(rig.bobbinGroup);
-          }
-          if (curProps.showCompasses) {
-            occluders.push(rig.compassLeft, rig.compassRight, rig.compassTop);
-          }
+          if (curProps.showHand && !curProps.handTranslucent) occluders.push(...rig.rightHandSkinMeshes);
+          if (!curProps.wireTranslucent) occluders.push(rig.wireMesh);
+          if (curProps.coreMode === 'iron') occluders.push(rig.ironCoreGroup);
+          if (rig.bobbinGroup.visible) occluders.push(rig.bobbinGroup);
+          if (curProps.showCompasses) occluders.push(rig.compassLeft, rig.compassRight, rig.compassTop);
 
-          const viewDir = tagAnchor.clone().copy(camera.position).sub(controls.target).normalize();
+          const viewDir = tmpViewDir.copy(camera.position).sub(controls.target).normalize();
           const nearAxisEndOn = Math.abs(viewDir.x) > 0.86;
-
-          const pushTag = (
-            key: string,
-            text: string,
-            wx: number,
-            wy: number,
-            wz: number,
-            tone: ProjectedTag['tone'],
-            forceHide = false,
-          ) => {
+          const pushTag = (key: string, text: string, wx: number, wy: number, wz: number, tone: ProjectedTag['tone'], forceHide = false) => {
             tagAnchor.set(wx, wy, wz);
             projVec.copy(tagAnchor).project(camera);
             const sx = vpX + (projVec.x * 0.5 + 0.5) * vpW;
             const sy = (-projVec.y * 0.5 + 0.5) * vpH;
-            let visible =
-              !forceHide &&
-              projVec.z < 1 &&
-              sx > vpX + 16 &&
-              sx < vpX + vpW - 16 &&
-              sy > 20 &&
-              sy < vpH - 20;
-
+            let visible = !forceHide && projVec.z < 1 && sx > vpX + 16 && sx < vpX + vpW - 16 && sy > 20 && sy < vpH - 20;
             if (visible && occluders.length > 0) {
               tagRayDir.subVectors(tagAnchor, camera.position);
               const distToAnchor = tagRayDir.length();
@@ -1661,95 +1769,62 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
                 tagRaycaster.set(camera.position, tagRayDir.divideScalar(distToAnchor));
                 tagRaycaster.near = 0.05;
                 tagRaycaster.far = Math.max(0.05, distToAnchor - 0.05);
-                const hits = tagRaycaster.intersectObjects(occluders, true);
-                if (hits.length > 0) {
-                  visible = false;
-                }
+                if (tagRaycaster.intersectObjects(occluders, true).length > 0) visible = false;
               }
             }
             nextTags.push({ key, text, x: sx, y: sy, tone, visible });
           };
 
           if (curProps.showPoles) {
-            // Hug the two ends of the coil (or iron core when inserted), well inside the compasses!
-            const poleX =
-              curProps.coreMode === 'hollow'
-                ? SOLENOID_SPEC.coilHalfLength + 0.25
-                : SOLENOID_SPEC.ironCoreHalfLength + 0.14;
-            // In end-on views, hide the far-side pole badge so N & S never stack inside the compass ring
-            pushTag(
-              `${vp.id}-L`,
-              phys.leftPole,
-              -poleX,
-              0,
-              0,
-              phys.leftPole === 'N' ? 'pole-n' : 'pole-s',
-              nearAxisEndOn && viewDir.x > 0,
-            );
-            pushTag(
-              `${vp.id}-R`,
-              phys.rightPole,
-              +poleX,
-              0,
-              0,
-              phys.rightPole === 'N' ? 'pole-n' : 'pole-s',
-              nearAxisEndOn && viewDir.x < 0,
-            );
+            const poleX = curProps.coreMode === 'hollow' ? SOLENOID_SPEC.coilHalfLength + 0.25 : SOLENOID_SPEC.ironCoreHalfLength + 0.14;
+            pushTag(`${vp.id}-L`, phys.leftPole, -poleX, 0, 0, phys.leftPole === 'N' ? 'pole-n' : 'pole-s', nearAxisEndOn && viewDir.x > 0);
+            pushTag(`${vp.id}-R`, phys.rightPole, +poleX, 0, 0, phys.rightPole === 'N' ? 'pole-n' : 'pole-s', nearAxisEndOn && viewDir.x < 0);
           }
-
-          // Optional + / - terminal badges pinned cleanly to the exact bottom of the brass nut (leadBottomY - 0.229)
-          // Combined with CSS translate(-50%, 6px), the top edge always hugs the nut regardless of zoom/FOV.
           if (curProps.showTerminals) {
-            pushTag(
-              `${vp.id}-termL`,
-              phys.leftTerminal,
-              -SOLENOID_SPEC.coilHalfLength,
-              SOLENOID_SPEC.leadBottomY - 0.229,
-              zSign * SOLENOID_SPEC.coilRadius,
-              phys.leftTerminal === '+' ? 'term-pos' : 'term-neg',
-            );
-            pushTag(
-              `${vp.id}-termR`,
-              phys.rightTerminal,
-              +SOLENOID_SPEC.coilHalfLength,
-              SOLENOID_SPEC.leadBottomY - 0.229,
-              -zSign * SOLENOID_SPEC.coilRadius,
-              phys.rightTerminal === '+' ? 'term-pos' : 'term-neg',
-            );
+            const termY = SOLENOID_SPEC.leadBottomY - 0.229;
+            pushTag(`${vp.id}-termL`, phys.leftTerminal, -SOLENOID_SPEC.coilHalfLength, termY, zSign * SOLENOID_SPEC.coilRadius, phys.leftTerminal === '+' ? 'term-pos' : 'term-neg');
+            pushTag(`${vp.id}-termR`, phys.rightTerminal, +SOLENOID_SPEC.coilHalfLength, termY, -zSign * SOLENOID_SPEC.coilRadius, phys.rightTerminal === '+' ? 'term-pos' : 'term-neg');
           }
         }
       }
 
       renderer.setScissorTest(false);
 
-      // Sync 2D N/S/+/- badge DOM nodes directly in rAF (frame-locked with WebGL, zero React throttle jitter)
-      const tagMap = tagElsRef.current;
-      const activeKeys = new Set<string>();
-      for (const tag of nextTags) {
-        if (!tag.visible) continue;
-        const el = tagMap.get(tag.key);
-        if (!el) continue;
-        activeKeys.add(tag.key);
-        const bg =
-          tag.tone === 'pole-n' || tag.tone === 'term-pos'
-            ? 'rgba(220, 38, 38, 0.92)'
-            : 'rgba(37, 99, 235, 0.92)';
-        if (el.textContent !== tag.text) el.textContent = tag.text;
-        if (el.style.background !== bg) el.style.background = bg;
-        const isTerm = tag.tone === 'term-pos' || tag.tone === 'term-neg';
-        el.style.transform = isTerm
-          ? `translate3d(${tag.x.toFixed(2)}px, ${tag.y.toFixed(2)}px, 0) translate(-50%, ${CLASSROOM_BADGE.anchorGapPx}px)`
-          : `translate3d(${tag.x.toFixed(2)}px, ${tag.y.toFixed(2)}px, 0) translate(-50%, -50%)`;
-        if (el.style.display !== 'flex') el.style.display = 'flex';
-      }
-      for (const [key, el] of tagMap) {
-        if (!activeKeys.has(key) && el.style.display !== 'none') {
-          el.style.display = 'none';
+      // Sync 2D N/S/+/- badge DOM nodes directly in rAF (only when camera/state changed)
+      if (shouldUpdateTags) {
+        const tagMap = tagElsRef.current;
+        const activeKeys = new Set<string>();
+        for (const tag of nextTags) {
+          if (!tag.visible) continue;
+          const el = tagMap.get(tag.key);
+          if (!el) continue;
+          activeKeys.add(tag.key);
+          const bg =
+            tag.tone === 'pole-n' || tag.tone === 'term-pos'
+              ? 'rgba(220, 38, 38, 0.92)'
+              : 'rgba(37, 99, 235, 0.92)';
+          if (el.textContent !== tag.text) el.textContent = tag.text;
+          if (el.style.background !== bg) el.style.background = bg;
+          const isTerm = tag.tone === 'term-pos' || tag.tone === 'term-neg';
+          el.style.transform = isTerm
+            ? `translate3d(${tag.x.toFixed(2)}px, ${tag.y.toFixed(2)}px, 0) translate(-50%, ${CLASSROOM_BADGE.anchorGapPx}px)`
+            : `translate3d(${tag.x.toFixed(2)}px, ${tag.y.toFixed(2)}px, 0) translate(-50%, -50%)`;
+          if (el.style.display !== 'flex') el.style.display = 'flex';
+        }
+        for (const [key, el] of tagMap) {
+          if (!activeKeys.has(key) && el.style.display !== 'none') {
+            el.style.display = 'none';
+          }
         }
       }
-      return true;
+      return needsMoreFrames;
     });
 
+    requestSolenoidFrame = () => {
+      if (disposed || pageHidden || contextLostFlag) return;
+      frameLoop.requestFrame();
+    };
+    requestRenderRef.current = requestSolenoidFrame;
     const unbindVisibility = bindPageVisibilityPause(
       () => {
         pageHidden = true;
@@ -1764,17 +1839,21 @@ export function SolenoidAmpere3DCanvas(props: SolenoidAmpereCanvasProps) {
 
     return () => {
       disposed = true;
+      requestRenderRef.current = () => {};
       frameLoop.dispose();
       unbindVisibility();
       unbindRecovery();
       ro.disconnect();
       window.removeEventListener('resize', resize);
       controls.removeEventListener('start', onControlStart);
+      controls.removeEventListener('change', onControlChange);
       controls.dispose();
       if (rigs) {
+        rigs[0].keyLight.shadow.dispose();
         rigs[0].studioTabletop.dispose();
         rigs[0].contactShadow.dispose();
         rigs[0].shadowFloor.dispose();
+        rigs[1].keyLight.shadow.dispose();
         rigs[1].studioTabletop.dispose();
         rigs[1].contactShadow.dispose();
         rigs[1].shadowFloor.dispose();

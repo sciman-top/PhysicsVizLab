@@ -18,6 +18,7 @@ import { useWatermark } from '../render/Watermark';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
 import {
+  buildPresetQueryString,
   readMergedUrlParams,
   readUrlBoolean,
   readUrlEnum,
@@ -38,21 +39,23 @@ const SCENE_LABELS: Record<MagneticSceneId, string> = {
 };
 
 export function MagneticFieldLesson() {
-  const urlParams = readMergedUrlParams();
+  const urlParams = useMemo(() => readMergedUrlParams(), []);
   const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
   const watermark = useWatermark();
 
   const [sceneId, setSceneId] = useState<MagneticSceneId>(() =>
-    readUrlEnum(urlParams, 'scene', SCENE_IDS, 'bar'),
+    readUrlEnum(urlParams, 'magnet', SCENE_IDS, readUrlEnum(urlParams, 'scene', SCENE_IDS, 'bar')),
   );
   const [translucent, setTranslucent] = useState(() => readUrlBoolean(urlParams, 'xray', false));
   const [section2d, setSection2d] = useState(
     () =>
-      readUrlEnum(urlParams, 'scene', SCENE_IDS, 'bar') !== 'earth' &&
+      readUrlEnum(urlParams, 'magnet', SCENE_IDS, readUrlEnum(urlParams, 'scene', SCENE_IDS, 'bar')) !== 'earth' &&
       readUrlBoolean(urlParams, 'section2d', false),
   );
   const [showCompass, setShowCompass] = useState(() => readUrlBoolean(urlParams, 'compass', false));
-  const [compassMode, setCompassMode] = useState<'3d' | 'horizontal'>('horizontal');
+  const [compassMode, setCompassMode] = useState<'3d' | 'horizontal'>(() =>
+    readUrlEnum(urlParams, 'compassMode', ['3d', 'horizontal'] as const, 'horizontal'),
+  );
   const [showFieldLines, setShowFieldLines] = useState(() => readUrlBoolean(urlParams, 'lines', false));
   const [showDirectionPulses, setShowDirectionPulses] = useState(true);
   const [showEarthLabels, setShowEarthLabels] = useState(() => readUrlBoolean(urlParams, 'labels', false));
@@ -130,22 +133,36 @@ export function MagneticFieldLesson() {
     }
   };
 
+  const toggleSection2d = () => {
+    const next = !section2d;
+    setSection2d(next);
+    if (!next) {
+      issueCameraCommand('reset');
+    }
+  };
+
   const reset = () => {
     // Restore camera position, orientation, and zoom, and exit 2D section view if active.
     setSection2d(false);
     issueCameraCommand('reset');
   };
 
+  const hasActiveMotion = sceneId === 'earth' || (showFieldLines && showDirectionPulses);
+
   useLessonShortcuts({
-    disabled: showNotes,
-    onTogglePlay: () => setPlaying((v) => !v),
+    disabled: showNotes || recordingActive,
+    onTogglePlay: () => { if (hasActiveMotion) setPlaying((v) => !v); },
+    onReset: reset,
   });
 
   useStageMetrics('magnetic-field', {
     scene: sceneId,
     translucent,
     section2d,
+    show_field_lines: showFieldLines,
+    show_direction_pulses: showDirectionPulses,
     show_compass: showCompass,
+    compass_mode: compassMode,
     show_earth_labels: showEarthLabels,
     playing,
   });
@@ -155,7 +172,10 @@ export function MagneticFieldLesson() {
       scene: sceneId,
       translucent,
       section2d,
+      showFieldLines,
+      showDirectionPulses,
       showCompass,
+      compassMode,
       showEarthLabels,
       playing,
     }),
@@ -164,7 +184,10 @@ export function MagneticFieldLesson() {
         scene: presetEnum(SCENE_IDS),
         translucent: presetBoolean,
         section2d: presetBoolean,
+        showFieldLines: presetBoolean,
+        showDirectionPulses: presetBoolean,
         showCompass: presetBoolean,
+        compassMode: presetEnum(['3d', 'horizontal'] as const),
         showEarthLabels: presetBoolean,
         playing: presetBoolean,
       });
@@ -174,17 +197,31 @@ export function MagneticFieldLesson() {
       if (effectiveScene === 'earth') {
         setSection2d(false);
       } else if (typeof patch.section2d === 'boolean') {
+        if (section2d && !patch.section2d && effectiveScene === sceneId) {
+          issueCameraCommand('reset');
+        }
         setSection2d(patch.section2d);
       }
+      if (typeof patch.showFieldLines === 'boolean') setShowFieldLines(patch.showFieldLines);
+      if (typeof patch.showDirectionPulses === 'boolean') setShowDirectionPulses(patch.showDirectionPulses);
       if (typeof patch.showCompass === 'boolean') setShowCompass(patch.showCompass);
+      if (patch.compassMode === '3d' || patch.compassMode === 'horizontal') setCompassMode(patch.compassMode);
       if (typeof patch.showEarthLabels === 'boolean') setShowEarthLabels(patch.showEarthLabels);
       if (typeof patch.playing === 'boolean') setPlaying(patch.playing);
     },
     reset,
     togglePlay: () => setPlaying((v) => !v),
-    stepClock: () => {},
     setNormalizedProgress: () => {},
     getReadyStatus: () => ({ ...renderStatus, detail: `magnetic-field-3d-${sceneId}` }),
+    getUrlQuery: () => buildPresetQueryString({
+      magnet: sceneId,
+      xray: translucent,
+      section2d: sceneId !== 'earth' ? section2d : false,
+      lines: showFieldLines,
+      compass: showCompass,
+      compassMode,
+      labels: showEarthLabels,
+    }),
   });
 
   const phaseHint =
@@ -251,79 +288,22 @@ export function MagneticFieldLesson() {
             />
 
             {/* Top-left pedagogical phase pill */}
-            <div
-              data-testid="magnetic-phase-hint"
-              style={{
-                position: 'absolute',
-                top: 16,
-                left: 18,
-                padding: '7px 14px',
-                borderRadius: 999,
-                background: 'rgba(8, 17, 30, 0.78)',
-                border: '1px solid rgba(148, 163, 184, 0.28)',
-                color: '#f1f5f9',
-                fontSize: 15,
-                fontWeight: 600,
-                letterSpacing: '0.01em',
-                pointerEvents: 'none',
-                backdropFilter: 'blur(6px)',
-              }}
-            >
+            <div className="stage-phase-hint" data-testid="magnetic-phase-hint">
               {phaseHint}
             </div>
 
             {/* Top-right subtle WMM2025 real-time geomagnetic axis readout (Earth scene only) */}
             {sceneId === 'earth' && (
-              <div
-                data-testid="wmm-readout"
-                style={{
-                  position: 'absolute',
-                  top: 16,
-                  right: 18,
-                  padding: '8px 13px',
-                  borderRadius: 12,
-                  background: 'rgba(8, 17, 30, 0.76)',
-                  border: '1px solid rgba(56, 189, 248, 0.32)',
-                  color: '#e2e8f0',
-                  fontSize: 12,
-                  lineHeight: 1.55,
-                  pointerEvents: 'none',
-                  backdropFilter: 'blur(6px)',
-                  textAlign: 'right',
-                }}
-              >
-                <div style={{ fontWeight: 600, color: '#7dd3fc' }}>
-                  WMM2025 12 阶 · {todayLabel}
-                </div>
-                <div>
-                  北磁倾极 {earthDipPoles.northDipLatDeg.toFixed(1)}°N, {Math.abs(earthDipPoles.northDipLonDeg).toFixed(1)}°{earthDipPoles.northDipLonDeg >= 0 ? 'E' : 'W'}
-                </div>
-                <div style={{ fontSize: 11, opacity: 0.76 }}>
-                  内置 WMM2025（12 阶离线 · {WMM2025_EPOCH}–{WMM2025_VALID_END}）
-                </div>
+              <div className="stage-readout-card" data-testid="wmm-readout">
+                <div className="readout-title">WMM2025 12 阶 · {todayLabel}</div>
+                <div>北磁倾极 {earthDipPoles.northDipLatDeg.toFixed(1)}°N, {Math.abs(earthDipPoles.northDipLonDeg).toFixed(1)}°{earthDipPoles.northDipLonDeg >= 0 ? 'E' : 'W'}</div>
+                <div className="readout-sub">内置 WMM2025（12 阶离线 · {WMM2025_EPOCH}–{WMM2025_VALID_END}）</div>
               </div>
             )}
 
             {/* Recording toast */}
             {toastMessage && (
-              <div
-                role="status"
-                style={{
-                  position: 'absolute',
-                  bottom: 52,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  padding: '7px 16px',
-                  borderRadius: 999,
-                  background: 'rgba(15, 23, 42, 0.9)',
-                  border: '1px solid rgba(56, 189, 248, 0.45)',
-                  color: '#f8fafc',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  pointerEvents: 'none',
-                  zIndex: 12,
-                }}
-              >
+              <div role="status" className="stage-toast">
                 {toastMessage}
               </div>
             )}
@@ -334,28 +314,32 @@ export function MagneticFieldLesson() {
                 ? showCompass && compassMode === 'horizontal'
                   ? '水平指南针响应当地地表水平磁场 · 东亚偏西由高阶非偶极场决定（并非直指北磁倾极）· 拖动可测北京/广州偏角'
                   : 'WMM2025 12 阶球谐 · 东亚偏西由高阶非偶极场决定（并非直指磁倾极）· 光点仅示方向 · 双击回中国视角'
-                : '光点仅表征磁感线方向（不表示磁场流动）· 铁屑仅示线形不示方向 · 疏密与亮度为定性参考 · 双击回正'}
+                : showFieldLines && showDirectionPulses
+                  ? '光点仅表征磁感线方向（不表示磁场流动）· 铁屑仅示线形不示方向 · 疏密与亮度为定性参考 · 双击回正'
+                  : '铁屑与无光点磁感线仅示线形不示方向 · 疏密与亮度为定性参考 · 双击回正'}
             </div>
           </div>
         </StageFrame>
 
         <LessonControlBar className="standalone-bar motor-bar">
           {/* Scene Switcher */}
-          <div className="standalone-group" role="group" aria-label="磁场场景切换">
+          <div className="standalone-group standalone-group-boxed" role="group" aria-label="磁场场景切换">
             {SCENE_IDS.map((id) => (
               <button
                 key={id}
                 type="button"
                 disabled={recordingActive}
+                aria-pressed={sceneId === id}
                 className={sceneId === id ? 'primary-action' : 'secondary-action'}
-                style={recordingActive ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
                 onClick={() => switchScene(id)}
               >
                 {SCENE_LABELS[id]}
               </button>
             ))}
+            <span className="standalone-divider" aria-hidden="true" />
             <button
               type="button"
+              aria-pressed={showFieldLines}
               className={showFieldLines ? 'primary-action' : 'secondary-action'}
               onClick={() => setShowFieldLines((v) => !v)}
               title={
@@ -364,24 +348,29 @@ export function MagneticFieldLesson() {
                   : '显示或隐藏磁感线'
               }
             >
-              {showFieldLines ? '磁感线：开' : '磁感线：关'}
+              磁感线
             </button>
-            {showFieldLines && (
-              <button
-                type="button"
-                className={showDirectionPulses ? 'primary-action' : 'secondary-action'}
-                onClick={() => setShowDirectionPulses((v) => !v)}
-                title="开关方向光点：关闭后仅显示静态无方向线形（类比铁屑分布，便于课堂提问磁场方向）"
-              >
-                {showDirectionPulses ? '方向光点：开' : '方向光点：关'}
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={!showFieldLines}
+              aria-pressed={showFieldLines && showDirectionPulses}
+              className={showFieldLines && showDirectionPulses ? 'primary-action' : 'secondary-action'}
+              onClick={() => setShowDirectionPulses((v) => !v)}
+              title={
+                showFieldLines
+                  ? '开关方向光点：关闭后仅显示静态无方向线形（类比铁屑分布，便于课堂提问磁场方向）'
+                  : '请先开启「磁感线」后再切换方向光点'
+              }
+            >
+              方向光点
+            </button>
           </div>
 
           {/* Pedagogical Tools */}
-          <div className="standalone-group" role="group" aria-label="教学工具">
+          <div className="standalone-group standalone-group-boxed" role="group" aria-label="教学工具">
             <button
               type="button"
+              aria-pressed={translucent}
               className={translucent ? 'primary-action' : 'secondary-action'}
               onClick={() => setTranslucent((v) => !v)}
               title={
@@ -390,11 +379,26 @@ export function MagneticFieldLesson() {
                   : '半透明透视磁体内部，观察 S→N 闭合磁感线'
               }
             >
-              {translucent ? '透视：开' : '透视'}
+              透视
             </button>
             {sceneId !== 'earth' ? (
               <>
-                <button type="button" className="secondary-action" onClick={reset}>
+                <button
+                  type="button"
+                  disabled={recordingActive}
+                  aria-pressed={section2d}
+                  className={section2d ? 'primary-action' : 'secondary-action'}
+                  onClick={toggleSection2d}
+                  title="切换 XY 平面 2D 剖面视图与 3D 自由视角"
+                >
+                  2D 剖面
+                </button>
+                <button
+                  type="button"
+                  disabled={recordingActive}
+                  className="secondary-action"
+                  onClick={reset}
+                >
                   复位
                 </button>
               </>
@@ -402,6 +406,7 @@ export function MagneticFieldLesson() {
               <>
                 <button
                   type="button"
+                  disabled={recordingActive}
                   className="secondary-action"
                   onClick={() => issueCameraCommand('top')}
                   title="一键平滑俯视北极与地磁 S 极"
@@ -410,53 +415,93 @@ export function MagneticFieldLesson() {
                 </button>
                 <button
                   type="button"
+                  disabled={recordingActive}
                   className="secondary-action"
                   onClick={() => issueCameraCommand('bottom')}
                   title="一键平滑仰视南极与地磁 N 极"
                 >
                   南极
                 </button>
-                <button type="button" className="secondary-action" onClick={reset}>
+                <button
+                  type="button"
+                  disabled={recordingActive}
+                  className="secondary-action"
+                  onClick={reset}
+                >
                   复位
                 </button>
                 <button
                   type="button"
+                  aria-pressed={showEarthLabels}
                   className={showEarthLabels ? 'primary-action' : 'secondary-action'}
                   onClick={() => setShowEarthLabels((v) => !v)}
                   title="开关地理南北极与地磁南北极标注"
                 >
-                  {showEarthLabels ? '标注：开' : '标注'}
+                  标注
                 </button>
               </>
             )}
 
             <button
               type="button"
+              aria-pressed={showCompass}
               className={showCompass ? 'primary-action' : 'secondary-action'}
               onClick={() => setShowCompass((v) => !v)}
               title="开关可自由拖拽的小磁针探针"
             >
-              {showCompass ? '小磁针：开' : '小磁针'}
+              小磁针
             </button>
-            {sceneId === 'earth' && showCompass && (
-              <button
-                type="button"
-                className="secondary-action"
-                onClick={() => setCompassMode((m) => (m === '3d' ? 'horizontal' : '3d'))}
-                title="切换 3D 自由磁针（含磁倾角）与水平指南针（仅响应水平磁场分量）"
+            {sceneId === 'earth' && (
+              <div
+                className="standalone-segmented"
+                role="group"
+                aria-label="地磁小磁针模式"
               >
-                {compassMode === '3d' ? '3D 磁针' : '水平指南针'}
-              </button>
+                <button
+                  type="button"
+                  disabled={!showCompass}
+                  aria-pressed={compassMode === 'horizontal'}
+                  className={compassMode === 'horizontal' ? 'primary-action' : 'secondary-action'}
+                  onClick={() => setCompassMode('horizontal')}
+                  title="水平指南针（仅响应地表水平磁场分量）"
+                >
+                  水平指南针
+                </button>
+                <button
+                  type="button"
+                  disabled={!showCompass}
+                  aria-pressed={compassMode === '3d'}
+                  className={compassMode === '3d' ? 'primary-action' : 'secondary-action'}
+                  onClick={() => setCompassMode('3d')}
+                  title="3D 自由磁针（含磁倾角）"
+                >
+                  3D 磁针
+                </button>
+              </div>
             )}
           </div>
 
           {/* Playback, 360° Record, Quality, Notes */}
-          <div className="standalone-group">
-            <button type="button" className="secondary-action" onClick={() => setPlaying((v) => !v)}>
-              {playing ? '暂停' : '播放'}
+          <div className="standalone-group standalone-group-boxed" role="group" aria-label="播放与录屏控制">
+            <button
+              type="button"
+              disabled={!hasActiveMotion || recordingActive}
+              aria-pressed={hasActiveMotion && playing}
+              className="secondary-action"
+              onClick={() => setPlaying((v) => !v)}
+              title={
+                recordingActive
+                  ? '360° 录屏进行中，暂停/播放已锁定'
+                  : hasActiveMotion
+                    ? '播放或暂停动画（快捷键 Space）'
+                    : '请先开启「磁感线」与「方向光点」后再控制动画播放'
+              }
+            >
+              {hasActiveMotion && playing ? '暂停' : '播放'}
             </button>
             <button
               type="button"
+              aria-pressed={recordingActive}
               className={recordingActive ? 'primary-action' : 'secondary-action'}
               onClick={() => setRecordingActive((v) => !v)}
               title="自动平滑环绕 360° 并录制导出高清视频（方便插入 PPT）"
@@ -465,13 +510,18 @@ export function MagneticFieldLesson() {
             </button>
             <button
               type="button"
+              disabled={recordingActive}
               className="secondary-action"
               onClick={cycleQualityMode}
-              title="切换画质档位：自动 / 高清录屏极清档 / 教室核显流畅档"
+              title={
+                recordingActive
+                  ? '360° 录屏期间已锁定高清画质'
+                  : '切换画质档位：自动 / 高清录屏极清档 / 教室核显流畅档'
+              }
             >
               {qualityLabel}
             </button>
-            <button type="button" className="secondary-action" onClick={() => setShowNotes(true)}>
+            <button type="button" className="standalone-info-btn" onClick={() => setShowNotes(true)}>
               原理说明
             </button>
           </div>

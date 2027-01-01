@@ -1,4 +1,3 @@
-import { UI_CLASSROOM } from '../../design/tokens';
 import { EYE_N_VITREOUS } from '../../domain/optics/humanEyeEngine';
 import type { LocusShape2D } from '../../domain/optics/locus2d';
 import { MAX_OBJECT_DISTANCE_CM, SPHERE_MIN_U_CM, SPHERE_RADIUS_CM } from '../../domain/optics/presets';
@@ -17,6 +16,8 @@ export interface ModeBControlBarProps {
   modeB2DShowFullLocus: boolean;
   modeBObject: ModeBObjectKind;
   focalLengthCm: number;
+  modeBNPrime?: number;
+  isEyeAutoFocusActive?: boolean;
   minObjectDistanceCm: number;
   sphereState: ReturnType<typeof classifySphereConjugateState>;
   sphereAvail: ReturnType<typeof getSpherePresetAvailability>;
@@ -87,6 +88,8 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
     modeB2DShowFullLocus,
     modeBObject,
     focalLengthCm,
+    modeBNPrime,
+    isEyeAutoFocusActive = false,
     minObjectDistanceCm,
     sphereState,
     sphereAvail,
@@ -115,7 +118,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
     cone: 96,
   };
 
-  const nPrime = focalLengthCm <= 2.2 ? EYE_N_VITREOUS : 1;
+  const nPrime = modeBNPrime ?? (modeBViewMode === '3d' && focalLengthCm <= 2.2 ? EYE_N_VITREOUS : 1);
   const uSphereExact = focalLengthCm + Math.hypot(nPrime * focalLengthCm, SPHERE_RADIUS_CM);
   const uMidLong = 0.5 * (focalLengthCm + SPHERE_RADIUS_CM + uSphereExact);
   const uState1 = Math.min(MAX_OBJECT_DISTANCE_CM, Number((uSphereExact + 5).toFixed(1)));
@@ -175,7 +178,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
           title={
             retinaDisabled
               ? '切换至 3D 立体像后可开启人眼视角对比窗'
-              : '切换为约化眼焦距（f = 1.7 cm）并开启视网膜与大脑视觉对比窗'
+              : '切换为约化眼自动变焦（f ≈ 1.45~1.70 cm）并开启视网膜与大脑视觉对比窗'
           }
           style={{
             ...ctrlButtonStyle({ active: !retinaDisabled && modeBRetinaEnabled, disabled: retinaDisabled, minHeight: 40 }),
@@ -211,17 +214,11 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
                   aria-pressed={active}
                   onClick={() => onChange2DShape(shapeId)}
                   style={{
-                    minHeight: 40,
+                    ...ctrlButtonStyle({ active, minHeight: 40 }),
                     width: shape2DWidths[shapeId],
                     flexShrink: 0,
                     padding: '0 8px',
-                    borderRadius: 8,
-                    border: active ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
-                    background: active ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
-                    color: active ? '#e0f2fe' : '#f1f5f9',
-                    cursor: 'pointer',
-                    fontSize: 15,
-                    fontWeight: active ? 700 : 500,
+                    fontSize: 15.5,
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -250,17 +247,11 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
                   aria-pressed={active}
                   onClick={() => onChangeObject(k)}
                   style={{
-                    minHeight: 40,
+                    ...ctrlButtonStyle({ active, minHeight: 40 }),
                     width: object3DWidths[k],
                     flexShrink: 0,
                     padding: '0 6px',
-                    borderRadius: 8,
-                    border: active ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
-                    background: active ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
-                    color: active ? '#e0f2fe' : '#f1f5f9',
-                    cursor: 'pointer',
-                    fontSize: 15,
-                    fontWeight: active ? 700 : 500,
+                    fontSize: 15.5,
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -286,17 +277,11 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
             aria-pressed={modeB2DPlaying}
             onClick={onToggle2DPlaying}
             style={{
-              minHeight: 40,
+              ...ctrlButtonStyle({ active: modeB2DPlaying, minHeight: 40 }),
               width: 92,
               flexShrink: 0,
               padding: '0 10px',
-              borderRadius: 8,
-              border: modeB2DPlaying ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
-              background: modeB2DPlaying ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
-              color: modeB2DPlaying ? '#e0f2fe' : '#f1f5f9',
-              cursor: 'pointer',
-              fontSize: 15,
-              fontWeight: 600,
+              fontSize: 15.5,
               textAlign: 'center',
               whiteSpace: 'nowrap',
             }}
@@ -308,17 +293,11 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
             aria-pressed={modeB2DShowFullLocus}
             onClick={onToggle2DFullLocus}
             style={{
-              minHeight: 40,
+              ...ctrlButtonStyle({ active: modeB2DShowFullLocus, minHeight: 40 }),
               width: 96,
               flexShrink: 0,
               padding: '0 10px',
-              borderRadius: 8,
-              border: modeB2DShowFullLocus ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.34)',
-              background: modeB2DShowFullLocus ? 'rgba(56,189,248,0.24)' : 'rgba(30,41,59,0.82)',
-              color: modeB2DShowFullLocus ? '#e0f2fe' : '#f1f5f9',
-              cursor: 'pointer',
-              fontSize: 15,
-              fontWeight: 600,
+              fontSize: 15.5,
               textAlign: 'center',
               whiteSpace: 'nowrap',
             }}
@@ -354,11 +333,23 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
         >
           <button
             type="button"
-            disabled={modeBObject !== 'sphere'}
-            aria-expanded={modeBObject === 'sphere' && openMenu === 'sphere'}
-            onClick={() => onToggleMenu('sphere')}
+            disabled={modeBObject !== 'sphere' || isEyeAutoFocusActive}
+            aria-expanded={modeBObject === 'sphere' && !isEyeAutoFocusActive && openMenu === 'sphere'}
+            title={
+              isEyeAutoFocusActive
+                ? '人眼自动变焦开启时焦距随物距实时联动，请先关闭人眼视角以固定焦距切换球面 7 态'
+                : undefined
+            }
+            onClick={() => {
+              if (isEyeAutoFocusActive) return;
+              onToggleMenu('sphere');
+            }}
             style={{
-              ...ctrlButtonStyle({ active: openMenu === 'sphere', minHeight: 40 }),
+              ...ctrlButtonStyle({
+                active: !isEyeAutoFocusActive && openMenu === 'sphere',
+                disabled: modeBObject !== 'sphere' || isEyeAutoFocusActive,
+                minHeight: 40,
+              }),
               width: 152,
               padding: '0 10px',
               fontSize: 15,
@@ -368,7 +359,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
           >
             {SPHERE_SHORT_LABELS[sphereState.state]} ▴
           </button>
-          {modeBObject === 'sphere' && openMenu === 'sphere' && (
+          {modeBObject === 'sphere' && !isEyeAutoFocusActive && openMenu === 'sphere' && (
             <div style={{ ...DROPUP_PANEL_STYLE, minWidth: 162, borderColor: 'rgba(56,189,248,0.48)' }}>
               {spherePresets.map((item) => {
                 const active = sphereState.state === item.s;
@@ -377,29 +368,20 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
                     key={item.s}
                     type="button"
                     disabled={!item.ok}
+                    aria-pressed={active}
                     onClick={() => {
                       onChangeObjectDistanceCm(Math.max(minObjectDistanceCm, Math.min(MAX_OBJECT_DISTANCE_CM, item.u)));
                       onCloseMenu();
                     }}
                     style={{
-                      minHeight: 38,
+                      ...ctrlButtonStyle({ active, disabled: !item.ok, minHeight: 38, menuItem: true }),
                       padding: '4px 10px',
-                      borderRadius: 7,
-                      border: active
-                        ? '1px solid #38bdf8'
-                        : item.ok
-                          ? '1px solid transparent'
-                          : `1px dashed ${UI_CLASSROOM.disabledBorder}`,
-                      background: active ? 'rgba(56,189,248,0.24)' : 'transparent',
-                      color: item.ok ? '#f8fafc' : UI_CLASSROOM.disabledText,
-                      opacity: 1,
-                      cursor: item.ok ? 'pointer' : 'not-allowed',
                       fontSize: 15,
-                      fontWeight: active ? 700 : item.ok ? 500 : 600,
                       textAlign: 'left',
                       whiteSpace: 'nowrap',
                     }}
                   >
+                    {active && <span aria-hidden="true">✓ </span>}
                     {item.label}
                   </button>
                 );

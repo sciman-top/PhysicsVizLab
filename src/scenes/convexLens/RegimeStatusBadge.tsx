@@ -10,6 +10,8 @@ export interface RegimeStatusBadgeProps {
   readonly sourceKind?: SourceKind;
   readonly sourceOffsetYCm?: number;
   readonly lensOffsetYCm?: number;
+  /** When set, the badge describes the 1-shape screen silhouette imaging instead of the primary light source. */
+  readonly silhouetteParaxial?: ParaxialImageSolution | null;
   /** The rule sentence follows the "规律结论" switch: a predict-first lesson can hide it and keep magnification. */
   readonly showConclusion: boolean;
 }
@@ -60,16 +62,26 @@ export function RegimeStatusBadge(props: RegimeStatusBadgeProps) {
     sourceKind,
     sourceOffsetYCm = 0,
     lensOffsetYCm = 0,
+    silhouetteParaxial = null,
     showConclusion,
   } = props;
-  const summary = summarizeParaxialImage(paraxial);
-  const isPointSource = !collimatedParallel && sourceKind === 'point-bulb';
+  const isSilhouetteMode = silhouetteParaxial !== null;
+  const activeParaxial = silhouetteParaxial ?? paraxial;
+  const summary = summarizeParaxialImage(activeParaxial);
+  const isPointSource = !collimatedParallel && !isSilhouetteMode && sourceKind === 'point-bulb';
   const isPointSourceOnAxis = isPointSource && Math.abs(sourceOffsetYCm - lensOffsetYCm) <= 0.05;
-  const m = paraxial.signedMagnification;
-  const relNode = renderRelationFormula(paraxial.regime);
+  const m = activeParaxial.signedMagnification;
+  const relNode = renderRelationFormula(activeParaxial.regime);
 
   let conclusion: ReactNode = null;
-  if (collimatedParallel && showConclusion) {
+  if (isSilhouetteMode && showConclusion) {
+    const words = summary.orientation === null ? summary.kind : `${summary.orientation} ${summary.size} ${summary.kind}`;
+    conclusion = (
+      <>
+        1字屏剪影 · {relNode} · {words}
+      </>
+    );
+  } else if (collimatedParallel && showConclusion) {
     conclusion = (
       <>
         平行光（物在无穷远）· 会聚于焦点 <Formula><Var>F′</Var></Formula>
@@ -143,11 +155,11 @@ export function RegimeStatusBadge(props: RegimeStatusBadgeProps) {
         display: 'flex',
         flexDirection: 'column',
         gap: 3,
-        background: 'rgba(15, 23, 42, 0.86)',
+        background: 'var(--pvl-pill-bg)',
         border: '1px solid rgba(56, 189, 248, 0.5)',
         borderRadius: 10,
-        padding: '7px 14px',
-        color: '#e2e8f0',
+        padding: '8px 16px',
+        color: 'var(--pvl-pill-sub)',
         fontVariantNumeric: 'tabular-nums',
         whiteSpace: 'nowrap',
         pointerEvents: 'none',
@@ -155,7 +167,7 @@ export function RegimeStatusBadge(props: RegimeStatusBadgeProps) {
       }}
     >
       {conclusion !== null && (
-        <div style={{ fontSize: 20, fontWeight: 700, color: '#f8fafc' }}>{conclusion}</div>
+        <div style={{ fontSize: 21, fontWeight: 700, color: 'var(--pvl-pill-text)' }}>{conclusion}</div>
       )}
       {magnificationLine !== null && (
         <div style={{ fontSize: 19, fontWeight: 600 }}>{magnificationLine}</div>

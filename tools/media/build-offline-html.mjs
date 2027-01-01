@@ -12,11 +12,12 @@
  *     └── `<专题>/<中文名>.html` — standalone 16:9 single-file offline lessons
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { cpus } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
@@ -24,19 +25,27 @@ import { COLLECTION_DIR, discoverScenes } from './discover-scenes.mjs';
 
 const CACHE_DIR = join('.tools', 'offline-cache');
 
-function isUnrelatedSceneFile(relNorm, sceneMeta, allSceneEntryFiles) {
+function isUnrelatedSceneFile(relNorm, sceneMeta, allSceneEntryFiles, allSceneSlugs = new Set()) {
   // Skip other scenes' Lesson TSX files so editing one lesson does not bust all sibling caches.
   if (relNorm.startsWith('src/scenes/') && relNorm.endsWith('.tsx')) {
     const ownEntry = sceneMeta.entry ? `src/scenes/${sceneMeta.entry.replace(/^\.\//, '')}.tsx` : '';
     if (allSceneEntryFiles.has(relNorm) && relNorm !== ownEntry) return true;
   }
-  // Skip rheostat-v3 renderer folder for non-rheostat scenes.
-  if (sceneMeta.slug !== 'rheostat' && relNorm.startsWith('src/render/rheostat-v3/')) return true;
-  // Skip optics subtrees for unrelated scenes so editing optics does not bust non-optics sibling caches.
-  // Both convex-lens and thick-lens-aberrations share src/domain/optics/, src/render/optics/, and src/scenes/convexLens/.
+  // Skip scene-dedicated render subfolders (`src/render/<slug>/` or `src/render/<slug>-*/`) for other scenes.
+  const renderSubMatch = relNorm.match(/^src\/render\/([a-z0-9-]+?)(?:-v\d+)?\//u);
+  if (renderSubMatch) {
+    const folderKey = renderSubMatch[1];
+    if ((folderKey === 'rheostat' || allSceneSlugs.has(folderKey)) && sceneMeta.slug !== folderKey) {
+      return true;
+    }
+  }
+  // Skip optics subtrees for non-optics scenes so editing optics does not bust non-optics sibling caches.
+  const isOpticsScene =
+    sceneMeta.topic === 'optics' ||
+    sceneMeta.slug === 'convex-lens' ||
+    sceneMeta.slug === 'thick-lens-aberrations';
   if (
-    sceneMeta.slug !== 'convex-lens' &&
-    sceneMeta.slug !== 'thick-lens-aberrations' &&
+    !isOpticsScene &&
     (relNorm.startsWith('src/scenes/convexLens/') ||
       relNorm.startsWith('src/render/optics/') ||
       relNorm.startsWith('src/domain/optics/') ||
@@ -55,15 +64,15 @@ function isUnrelatedSceneFile(relNorm, sceneMeta, allSceneEntryFiles) {
   ) {
     return true;
   }
-  // Skip scene-dedicated renderers for unrelated scenes.
+  // Skip legacy scene-dedicated renderers for unrelated scenes.
   if (sceneMeta.slug !== 'dc-motor' && (relNorm === 'src/render/Motor3DCanvas.tsx' || relNorm === 'src/render/motor3dVisuals.ts')) return true;
   if (sceneMeta.slug !== 'joule' && relNorm === 'src/render/JouleDrudeCanvas.tsx') return true;
   if (sceneMeta.slug !== 'solenoid-ampere' && relNorm === 'src/render/SolenoidAmpere3DCanvas.tsx') return true;
-  if (sceneMeta.slug !== 'magnetic-field' && relNorm === 'src/render/MagneticField3DCanvas.tsx') return true;
+  if (sceneMeta.slug !== 'magnetic-field' && (relNorm === 'src/render/MagneticField3DCanvas.tsx' || relNorm === 'src/render/magneticEarthTextures.ts')) return true;
   return false;
 }
 
-function computeSceneBuildKey(sceneMeta, useSystemFonts, allSceneEntryFiles) {
+function computeSceneBuildKey(sceneMeta, useSystemFonts, allSceneEntryFiles, allSceneSlugs = new Set()) {
   const roots = [
     'src',
     'scenes', // the virtual registry imports metadata from every scene
@@ -71,6 +80,7 @@ function computeSceneBuildKey(sceneMeta, useSystemFonts, allSceneEntryFiles) {
     ...(sceneMeta.assets ?? []).map((a) => a.uri),
     ...(sceneMeta.modelSpec ? [sceneMeta.modelSpec] : []),
     'index.html',
+    'public/icon.svg',
     'vite.config.ts',
     'vite.offline.config.ts',
     'tools/vite/scenes-virtual-plugin.mjs',
@@ -94,13 +104,13 @@ function computeSceneBuildKey(sceneMeta, useSystemFonts, allSceneEntryFiles) {
       }
     } else if (st.isFile()) {
       const relNorm = relPath.replaceAll('\\', '/');
-      if (isUnrelatedSceneFile(relNorm, sceneMeta, allSceneEntryFiles)) return;
+      if (isUnrelatedSceneFile(relNorm, sceneMeta, allSceneEntryFiles, allSceneSlugs)) return;
       files.push(relNorm);
     }
   };
   for (const r of roots) walk(r);
   const hash = createHash('sha256');
-  hash.update(`scene=${sceneMeta.slug}|sysFonts=${useSystemFonts ? '1' : '0'}|gzGlb=1|gzJs=1\n`);
+  hash.update(`scene=${sceneMeta.slug}|sysFonts=${useSystemFonts ? '1' : '0'}|gzGlb=1|gzJs=1|b64Img=1\n`);
   for (const f of [...new Set(files)].sort()) {
     hash.update(f);
     hash.update('\0');
@@ -144,10 +154,10 @@ const SINGLE_FILE_WARN_BYTES = 8 * 1024 * 1024;
  * Threshold above which an inlined ES module script is stored as a gzip-base64
  * `<script type="application/octet-stream">` payload and decoded on demand via
  * browser-native `DecompressionStream('gzip')` (zero WASM, `file://`-safe).
- * Keeps heavy 3D multi-mode lessons well under the 1.5 MB target while leaving
- * lightweight lessons as direct inline modules.
+ * Set to 0 so every standalone offline lesson benefits from both smaller file
+ * size and resistance against casual plaintext search-and-replace tampering.
  */
-const GZIP_MODULE_THRESHOLD_BYTES = 950 * 1024;
+const GZIP_MODULE_THRESHOLD_BYTES = 0;
 
 function buildGzipModuleBootstrap({ id, scriptBanner }) {
   return `<script type="module">
@@ -210,15 +220,20 @@ const ALL_SCENE_ENTRY_FILES = new Set(
 );
 
 /**
- * Extract large inlined GLB base64 literals out of `<script type="module">` into
- * dedicated `<script type="application/octet-stream" data-encoding="gzip-base64">`
- * blocks (ADR-059). Eliminates synchronous JS lexing of megabyte base64 strings
- * and shrinks quantized GLB payloads further with zero WASM (`DecompressionStream`).
+ * Extract large inlined GLB / Radiance HDR / WebP base64 literals out of
+ * `<script type="module">` into dedicated `<script type="application/octet-stream">`
+ * blocks (ADR-059).
+ * - GLB & HDR payloads are gzip-compressed (`data-encoding="gzip-base64"`) and
+ *   decoded via `DecompressionStream` (`pvl-gz-asset:<id>`).
+ * - Already-compressed large WebP images (>= 16 KiB) are extracted as single-pass
+ *   `data-encoding="base64"` blocks (`pvl-b64-asset:<id>`) so they avoid double
+ *   base64+gzip inflation inside the compressed JS module payload.
  */
-function extractGzipGlbPayloads(jsSource) {
-  const payloads = [];
-  const pattern = /(["'`])data:(?:application\/octet-stream|model\/gltf-binary|image\/vnd\.radiance);base64,([A-Za-z0-9+/=]{16384,})\1/g;
-  const transformed = jsSource.replace(pattern, (fullMatch, quote, b64) => {
+function extractOfflineBinaryPayloads(jsSource) {
+  const gzPayloads = [];
+  const b64Payloads = [];
+  const gzPattern = /(["'`])data:(?:application\/octet-stream|model\/gltf-binary|image\/vnd\.radiance);base64,([A-Za-z0-9+/=]{16384,})\1/g;
+  let transformed = jsSource.replace(gzPattern, (fullMatch, quote, b64) => {
     const raw = Buffer.from(b64, 'base64');
     // Verify payload magic before transforming: GLB ("glTF") or Radiance HDR
     // ("#?RADIANCE", the CC0 studio environment inlined for offline 3D lessons).
@@ -230,8 +245,8 @@ function extractGzipGlbPayloads(jsSource) {
     }
     const gz = gzipSync(raw, { level: 9 });
     const gzB64 = gz.toString('base64');
-    const id = `pvl-gz-asset-${payloads.length}`;
-    payloads.push({
+    const id = `pvl-gz-asset-${gzPayloads.length}`;
+    gzPayloads.push({
       id,
       rawBytes: raw.byteLength,
       gzBytes: gz.byteLength,
@@ -241,7 +256,27 @@ function extractGzipGlbPayloads(jsSource) {
     });
     return `${quote}pvl-gz-asset:${id}${quote}`;
   });
-  return { js: transformed, payloads };
+  const webpPattern = /(["'`])data:(image\/webp);base64,([A-Za-z0-9+/=]{16384,})\1/g;
+  transformed = transformed.replace(webpPattern, (fullMatch, quote, mime, b64) => {
+    const raw = Buffer.from(b64, 'base64');
+    // Verify WebP RIFF....WEBP header before extracting.
+    const isWebp =
+      raw.byteLength >= 12
+      && raw[0] === 0x52 && raw[1] === 0x49 && raw[2] === 0x46 && raw[3] === 0x46
+      && raw[8] === 0x57 && raw[9] === 0x45 && raw[10] === 0x42 && raw[11] === 0x50;
+    if (!isWebp) {
+      return fullMatch;
+    }
+    const id = `pvl-b64-asset-${b64Payloads.length}`;
+    b64Payloads.push({
+      id,
+      mime,
+      rawBytes: raw.byteLength,
+      b64,
+    });
+    return `${quote}pvl-b64-asset:${id}${quote}`;
+  });
+  return { js: transformed, gzPayloads, b64Payloads };
 }
 
 async function cleanDeliverables() {
@@ -268,9 +303,10 @@ async function buildLesson({
 
   const sceneMeta = SCENE_BY_SLUG.get(onlyScene);
   const OUT_DIR = join('dist-offline', onlyScene);
-  const ARTIFACT = outOverride || join(COLLECTION_DIR, sceneMeta.topicLabel, sceneMeta.fileName);
+  const targetCollectionDir = process.env.PVL_COLLECTION_DIR_OVERRIDE || COLLECTION_DIR;
+  const ARTIFACT = outOverride || join(targetCollectionDir, sceneMeta.topicLabel, sceneMeta.fileName);
   const startedAt = Date.now();
-  const buildKey = computeSceneBuildKey(sceneMeta, useSystemFonts, ALL_SCENE_ENTRY_FILES);
+  const buildKey = computeSceneBuildKey(sceneMeta, useSystemFonts, ALL_SCENE_ENTRY_FILES, VALID_SCENES);
   const cacheMetaPath = join(CACHE_DIR, `${onlyScene}.json`);
   const cacheHtmlPath = join(CACHE_DIR, `${onlyScene}.html`);
 
@@ -343,15 +379,19 @@ async function buildLesson({
   ].join('\n');
 
   const extractedGlbPayloads = [];
+  const extractedB64Payloads = [];
   const extractedJsPayloads = [];
+  const rawJsBundles = [];
   html = html.replace(
     /<script type="module"[^>]*src="\.\/assets\/([^"]+\.js)"[^>]*><\/script>/g,
     (_match, file) => {
       let jsContent = inlineFor('assets')(file);
+      rawJsBundles.push(jsContent);
       if (sceneMeta.renderEngine === '3d') {
-        const extracted = extractGzipGlbPayloads(jsContent);
+        const extracted = extractOfflineBinaryPayloads(jsContent);
         jsContent = extracted.js;
-        extractedGlbPayloads.push(...extracted.payloads);
+        extractedGlbPayloads.push(...extracted.gzPayloads);
+        extractedB64Payloads.push(...extracted.b64Payloads);
       }
       const rawJsBytes = Buffer.byteLength(jsContent, 'utf-8');
       if (rawJsBytes > GZIP_MODULE_THRESHOLD_BYTES) {
@@ -373,6 +413,15 @@ async function buildLesson({
   );
 
   html = html.replace(/<link rel="(?:modulepreload|manifest)"[^>]*>\n?/g, '');
+  if (existsSync('public/icon.svg')) {
+    const iconB64 = readFileSync('public/icon.svg').toString('base64');
+    html = html.replace(
+      /<link rel="icon"[^>]*href="\.\/icon\.svg"[^>]*>/g,
+      `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${iconB64}" />`,
+    );
+  } else {
+    html = html.replace(/<link rel="icon"[^>]*>\n?/g, '');
+  }
   // Strip any root index.html attribution metas before re-injecting from the single source of truth
   html = html.replace(/^\s*<meta name="(?:author|copyright|license)"[^>]*\/>\r?\n/gm, '');
 
@@ -427,6 +476,10 @@ ${jsonLd}
       (p) =>
         `<script type="application/octet-stream" id="${p.id}" data-asset-ref="pvl-gz-asset:${p.id}" data-encoding="gzip-base64" data-raw-bytes="${p.rawBytes}">\n${p.gzB64}\n</script>`,
     ),
+    ...extractedB64Payloads.map(
+      (p) =>
+        `<script type="application/octet-stream" id="${p.id}" data-asset-ref="pvl-b64-asset:${p.id}" data-encoding="base64" data-mime="${p.mime}" data-raw-bytes="${p.rawBytes}">\n${p.b64}\n</script>`,
+    ),
     ...extractedJsPayloads.map(
       (p) =>
         `<script type="application/octet-stream" id="${p.id}" data-encoding="gzip-base64" data-raw-bytes="${p.rawBytes}">\n${p.gzB64}\n</script>`,
@@ -447,7 +500,7 @@ ${jsonLd}
   const attributeUrlPatterns = [
     [/\b(?:src|href|action|poster)\s*=\s*["'](?:https?:)?\/\//gi, 'external http(s) or protocol-relative attribute'],
     [/url\(\s*["']?(?:https?:)?\/\//gi, 'external CSS url(...)'],
-    [/=\s*["']\.\/assets\//gi, 'leftover asset reference'],
+    [/\b(?:src|href|action|poster)\s*=\s*["']\.\//gi, 'leftover relative file reference'],
   ];
   for (const [pattern, label] of attributeUrlPatterns) {
     const hits = executableHtml.match(pattern);
@@ -457,24 +510,44 @@ ${jsonLd}
     }
   }
 
-  if (/<script type="module" src=/.test(html) || /<link rel="stylesheet"/.test(html)) {
+  if (/<script\b[^>]*\bsrc\s*=/i.test(executableHtml) || /<link rel="stylesheet"/.test(html)) {
     console.error('[OFFLINE] self-check failed: a module script or stylesheet link was not inlined.');
     process.exit(1);
   }
+  if (rawJsBundles.length === 0) {
+    console.error('[OFFLINE] self-check failed: no JS module bundle was inlined for inspection.');
+    process.exit(1);
+  }
 
+  // Inspect both final HTML and uncompressed JS bundles so gzip-base64 module
+  // wrapping cannot hide accidental Three.js, GLB, WOFF2, or live external fetch leaks.
+  const rawJsCombined = rawJsBundles.join('\n');
+  if (
+    extractedB64Payloads.length > 0 &&
+    (!rawJsCombined.includes('pvl-b64-asset:') || !rawJsCombined.includes('dataset.mime'))
+  ) {
+    console.error('[OFFLINE] self-check failed: extracted base64 WebP payloads but bundle lacks active resolveOfflineImageUrl decoder.');
+    process.exit(1);
+  }
+  const combinedUncompressed = `${html}\n${rawJsCombined}`;
+  const liveExternalJsFetch = rawJsCombined.match(/\bfetch\(\s*["'`](?:https?:)?\/\//g);
+  if (liveExternalJsFetch) {
+    console.error(`[OFFLINE] self-check failed: ${liveExternalJsFetch.length} × live external fetch(...) in JS bundle.`);
+    process.exit(1);
+  }
   const expectsNo3D = sceneMeta.renderEngine !== '3d';
   if (expectsNo3D) {
     if (
-      html.includes('WebGLRenderer')
-      || html.includes('Rheostat_GLB')
-      || html.includes('data:model/gltf-binary')
-      || html.includes('data:application/octet-stream')
+      combinedUncompressed.includes('WebGLRenderer')
+      || combinedUncompressed.includes('Rheostat_GLB')
+      || combinedUncompressed.includes('data:model/gltf-binary')
+      || combinedUncompressed.includes('data:application/octet-stream')
     ) {
       console.error('[OFFLINE] self-check failed: 2D/2.5D artifact unexpectedly bundled Three.js or GLB bytes.');
       process.exit(1);
     }
   }
-  if (useSystemFonts && html.includes('data:font/woff2')) {
+  if (useSystemFonts && combinedUncompressed.includes('data:font/woff2')) {
     console.error('[OFFLINE] self-check failed: system-fonts artifact unexpectedly inlined WOFF2 fonts.');
     process.exit(1);
   }
@@ -580,6 +653,50 @@ async function runPool(items, concurrency, worker) {
   await Promise.all(runners);
 }
 
+async function renameDirWithRetry(src, dst) {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      renameSync(src, dst);
+      return;
+    } catch (err) {
+      if (attempt === 5) throw err;
+      await sleep(150 * (attempt + 1));
+    }
+  }
+}
+
+async function swapCollectionDirAtomically(stagingDir) {
+  const backupDir = join('dist-offline', '.collection-prev');
+  rmSync(backupDir, { recursive: true, force: true });
+  // Remove legacy root-level standalone HTML copies if present
+  if (existsSync('deliverables')) {
+    for (const name of readdirSync('deliverables')) {
+      if (name.endsWith('.html')) {
+        await rm(join('deliverables', name), { force: true });
+      }
+    }
+  }
+  const hadPrevious = existsSync(COLLECTION_DIR);
+  if (hadPrevious) {
+    await renameDirWithRetry(COLLECTION_DIR, backupDir);
+  }
+  try {
+    await renameDirWithRetry(stagingDir, COLLECTION_DIR);
+  } catch (err) {
+    if (hadPrevious && existsSync(backupDir) && !existsSync(COLLECTION_DIR)) {
+      try {
+        await renameDirWithRetry(backupDir, COLLECTION_DIR);
+      } catch {
+        // Keep backupDir intact for manual recovery if rollback also hits a lock.
+      }
+    }
+    throw err;
+  }
+  if (hadPrevious) {
+    rmSync(backupDir, { recursive: true, force: true });
+  }
+}
+
 const { hasFlag, flagValue } = parseArgv(process.argv.slice(2), {
   flagsWithValue: ['--scene', '--out'],
 });
@@ -593,7 +710,10 @@ if (onlyScene) {
 } else {
   const startedAll = Date.now();
   const prevSnapshotDir = join('dist-offline', '.prev-snapshots');
+  const stagingCollectionDir = join('dist-offline', '.collection-staging');
   rmSync(prevSnapshotDir, { recursive: true, force: true });
+  rmSync(stagingCollectionDir, { recursive: true, force: true });
+  mkdirSync(stagingCollectionDir, { recursive: true });
   let hasPrevSnapshots = false;
   for (const scene of DISCOVERED_SCENES) {
     const artifactPath = join(COLLECTION_DIR, scene.topicLabel, scene.fileName);
@@ -605,16 +725,19 @@ if (onlyScene) {
       writeFileSync(join(prevSnapshotDir, `${scene.slug}.html`), readFileSync(artifactPath, 'utf-8'), 'utf-8');
     }
   }
-  await cleanDeliverables();
   if (hasPrevSnapshots) {
     process.env.PVL_PREV_SNAPSHOT_DIR = prevSnapshotDir;
   }
+  process.env.PVL_COLLECTION_DIR_OVERRIDE = stagingCollectionDir;
   const concurrency = Math.max(1, Math.min(4, cpus().length));
   try {
     await runPool(DISCOVERED_SCENES, concurrency, (scene) => runSceneWorker(scene.slug, embedFonts, forceRebuild));
+    await swapCollectionDirAtomically(stagingCollectionDir);
   } finally {
     delete process.env.PVL_PREV_SNAPSHOT_DIR;
+    delete process.env.PVL_COLLECTION_DIR_OVERRIDE;
     rmSync(prevSnapshotDir, { recursive: true, force: true });
+    rmSync(stagingCollectionDir, { recursive: true, force: true });
   }
   console.log(
     `[OFFLINE] Built ${DISCOVERED_SCENES.length} scene(s) with concurrency=${concurrency} in `

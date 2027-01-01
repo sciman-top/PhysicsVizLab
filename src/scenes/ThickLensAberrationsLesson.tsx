@@ -5,7 +5,7 @@ import type { AberrationPresetId } from '../render/optics/thickLensRig';
 import { useWatermark } from '../render/Watermark';
 import { useSceneDirector } from '../runtime/useSceneDirector';
 import { useStageMetrics } from '../runtime/useStageMetrics';
-import { readMergedUrlParams, readUrlEnum, readUrlNumber } from '../runtime/urlPresets';
+import { buildPresetQueryString, readMergedUrlParams, readUrlEnum, readUrlNumber } from '../runtime/urlPresets';
 import { LessonControlBar, useQualityMode } from '../ui/LessonControlBar';
 import { LessonNotesModal } from '../ui/LessonNotesModal';
 import { StageFrame } from '../ui/StageFrame';
@@ -94,6 +94,7 @@ export function ThickLensAberrationsLesson() {
   const [showNotes, setShowNotes] = useState(false);
   const [cameraCommand, setCameraCommand] = useState<{ id: number; preset: ModeDCameraPreset } | null>(null);
   const camSeqRef = useRef(0);
+  const prevMaterialBeforeChromaticRef = useRef<OpticalMaterialId | null>(null);
 
   const issueCamera = (preset: ModeDCameraPreset) => {
     camSeqRef.current += 1;
@@ -101,6 +102,7 @@ export function ThickLensAberrationsLesson() {
   };
 
   const resetAll = () => {
+    prevMaterialBeforeChromaticRef.current = null;
     resetModeD();
     issueCamera('thick-lens');
   };
@@ -133,18 +135,31 @@ export function ThickLensAberrationsLesson() {
         thickLensRadiusCm: presetNumber(6.5, 20),
         thickLensStopSide: presetEnum(STOP_SIDES),
       });
+      const nextPreset =
+        typeof patch.aberrationPreset === 'string'
+          ? (patch.aberrationPreset as AberrationPresetId)
+          : aberrationPreset;
+      const nextStop =
+        patch.thickLensStopSide === 'front' || patch.thickLensStopSide === 'rear'
+          ? patch.thickLensStopSide
+          : thickLensStopSide;
       if (typeof patch.aberrationPreset === 'string') {
-        setAberrationPreset(patch.aberrationPreset as AberrationPresetId);
+        prevMaterialBeforeChromaticRef.current = null;
+        setAberrationPreset(nextPreset);
       }
       if (typeof patch.thickLensMaterial === 'string') {
+        prevMaterialBeforeChromaticRef.current = null;
         setThickLensMaterial(patch.thickLensMaterial as OpticalMaterialId);
       }
       if (typeof patch.thickLensRadiusCm === 'number') {
         setThickLensRadiusCm(patch.thickLensRadiusCm);
       }
       if (patch.thickLensStopSide === 'front' || patch.thickLensStopSide === 'rear') {
-        setThickLensStopSide(patch.thickLensStopSide);
+        setThickLensStopSide(nextStop);
       }
+      const nextCam = getThickLensCameraPreset(nextPreset, nextStop);
+      const prevCam = getThickLensCameraPreset(aberrationPreset, thickLensStopSide);
+      if (nextCam !== prevCam) issueCamera(nextCam);
     },
     reset: resetAll,
     setNormalizedProgress: (progress) => {
@@ -154,6 +169,12 @@ export function ThickLensAberrationsLesson() {
     getReadyStatus: () => ({
       ready: renderStatus.ready && !renderStatus.error,
       error: renderStatus.error,
+    }),
+    getUrlQuery: () => buildPresetQueryString({
+      aberration: aberrationPreset,
+      material: thickLensMaterial,
+      radius: thickLensRadiusCm,
+      stop: thickLensStopSide,
     }),
   });
 
@@ -172,8 +193,8 @@ export function ThickLensAberrationsLesson() {
           gap: 8,
           padding: '6px 12px',
           borderRadius: 12,
-          border: '1px solid rgba(148, 163, 184, 0.2)',
-          background: 'rgba(11, 21, 36, 0.94)',
+          border: '1px solid var(--pvl-bar-border)',
+          background: 'var(--pvl-bar-bg)',
           flexShrink: 0,
         }}
       >
@@ -190,7 +211,13 @@ export function ThickLensAberrationsLesson() {
             aberrationPreset={aberrationPreset}
             onSelectAberration={(id) => {
               setAberrationPreset(id);
-              if (id === 'chromatic') setThickLensMaterial('N-SF11');
+              if (id === 'chromatic' && aberrationPreset !== 'chromatic') {
+                prevMaterialBeforeChromaticRef.current = thickLensMaterial;
+                setThickLensMaterial('N-SF11');
+              } else if (id !== 'chromatic' && aberrationPreset === 'chromatic' && prevMaterialBeforeChromaticRef.current) {
+                setThickLensMaterial(prevMaterialBeforeChromaticRef.current);
+                prevMaterialBeforeChromaticRef.current = null;
+              }
               const nextCam = getThickLensCameraPreset(id, thickLensStopSide);
               const prevCam = getThickLensCameraPreset(aberrationPreset, thickLensStopSide);
               if (nextCam !== prevCam) issueCamera(nextCam);
@@ -206,9 +233,9 @@ export function ThickLensAberrationsLesson() {
               minHeight: 38,
               padding: '0 10px',
               borderRadius: 8,
-              border: '1px solid rgba(148,163,184,0.38)',
-              background: 'rgba(30,41,59,0.84)',
-              color: '#f1f5f9',
+              border: '1px solid var(--pvl-control-border)',
+              background: 'var(--pvl-control-bg)',
+              color: 'var(--pvl-control-text)',
               cursor: 'pointer',
               fontSize: 15,
               fontWeight: 600,
@@ -224,9 +251,9 @@ export function ThickLensAberrationsLesson() {
               minHeight: 38,
               padding: '0 10px',
               borderRadius: 8,
-              border: '1px solid rgba(148,163,184,0.38)',
-              background: 'rgba(30,41,59,0.84)',
-              color: '#f1f5f9',
+              border: '1px solid var(--pvl-control-border)',
+              background: 'var(--pvl-control-bg)',
+              color: 'var(--pvl-control-text)',
               cursor: 'pointer',
               fontSize: 15,
               fontWeight: 600,
@@ -242,9 +269,9 @@ export function ThickLensAberrationsLesson() {
               minHeight: 38,
               padding: '0 10px',
               borderRadius: 8,
-              border: '1px solid rgba(56,189,248,0.45)',
-              background: 'rgba(14,116,144,0.28)',
-              color: '#e0f2fe',
+              border: '1px solid var(--accent)',
+              background: 'var(--pvl-control-bg)',
+              color: 'var(--accent)',
               cursor: 'pointer',
               fontSize: 15,
               fontWeight: 600,
@@ -261,9 +288,9 @@ export function ThickLensAberrationsLesson() {
               minHeight: 38,
               padding: '0 10px',
               borderRadius: 8,
-              border: '1px solid rgba(148,163,184,0.38)',
-              background: 'rgba(15,23,42,0.9)',
-              color: '#f8fafc',
+              border: '1px solid var(--pvl-control-border)',
+              background: 'var(--pvl-control-bg)',
+              color: 'var(--pvl-control-text)',
               cursor: 'pointer',
               fontSize: 15,
               whiteSpace: 'nowrap',
@@ -271,22 +298,46 @@ export function ThickLensAberrationsLesson() {
           >
             {qualityLabel}
           </button>
+          {mergedTopbar.merged && mergedTopbar.toggleTheme && (
+            <button
+              type="button"
+              aria-pressed={mergedTopbar.isLightTheme}
+              data-testid="theme-toggle"
+              title="切换暗色实验棚 / 明亮教室高对比外观"
+              onClick={mergedTopbar.toggleTheme}
+              style={{
+                minHeight: 40,
+                padding: '0 12px',
+                borderRadius: 8,
+                border: mergedTopbar.isLightTheme
+                  ? '1px solid var(--pvl-control-active-border)'
+                  : '1px solid var(--pvl-control-border)',
+                background: mergedTopbar.isLightTheme ? 'var(--pvl-control-active-bg)' : 'var(--pvl-control-bg)',
+                color: mergedTopbar.isLightTheme ? 'var(--pvl-control-active-text)' : 'var(--pvl-control-text)',
+                cursor: 'pointer',
+                fontSize: 15.5,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {mergedTopbar.isLightTheme ? '暗色主题' : '明亮教室'}
+            </button>
+          )}
           {mergedTopbar.merged && mergedTopbar.toggleFullscreen && (
             <button
               type="button"
               aria-pressed={mergedTopbar.isFullscreen}
               onClick={mergedTopbar.toggleFullscreen}
               style={{
-                minHeight: 38,
-                padding: '0 10px',
+                minHeight: 40,
+                padding: '0 12px',
                 borderRadius: 8,
                 border: mergedTopbar.isFullscreen
-                  ? '1px solid #38bdf8'
-                  : '1px solid rgba(148,163,184,0.38)',
-                background: mergedTopbar.isFullscreen ? 'rgba(56,189,248,0.22)' : 'rgba(15,23,42,0.9)',
-                color: mergedTopbar.isFullscreen ? '#f8fafc' : '#cbd5e1',
+                  ? '1px solid var(--pvl-control-active-border)'
+                  : '1px solid var(--pvl-control-border)',
+                background: mergedTopbar.isFullscreen ? 'var(--pvl-control-active-bg)' : 'var(--pvl-control-bg)',
+                color: mergedTopbar.isFullscreen ? 'var(--pvl-control-active-text)' : 'var(--pvl-control-text)',
                 cursor: 'pointer',
-                fontSize: 15,
+                fontSize: 15.5,
                 whiteSpace: 'nowrap',
               }}
             >
@@ -327,21 +378,7 @@ export function ThickLensAberrationsLesson() {
           edgeThicknessCm={thickLensTelemetry.edgeThicknessCm}
         />
 
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 12,
-            left: 16,
-            padding: '5px 12px',
-            borderRadius: 8,
-            background: 'rgba(15, 23, 42, 0.78)',
-            border: '1px solid rgba(148, 163, 184, 0.25)',
-            color: '#cbd5e1',
-            fontSize: 15,
-            pointerEvents: 'none',
-            backdropFilter: 'blur(6px)',
-          }}
-        >
+        <div className="stage-boundary-hint">
           左键旋转 · 右键平移 · 滚轮缩放
         </div>
       </StageFrame>
@@ -355,7 +392,10 @@ export function ThickLensAberrationsLesson() {
             thickLensMaterial={thickLensMaterial}
             thickLensRadiusCm={thickLensRadiusCm}
             thickLensStopSide={thickLensStopSide}
-            onSelectMaterial={setThickLensMaterial}
+            onSelectMaterial={(mat) => {
+              prevMaterialBeforeChromaticRef.current = null;
+              setThickLensMaterial(mat);
+            }}
             onSelectStopSide={(side) => {
               setThickLensStopSide(side);
               if (aberrationPreset === 'distortion') {

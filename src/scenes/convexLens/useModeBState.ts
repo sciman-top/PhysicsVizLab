@@ -178,7 +178,7 @@ export function useModeBState(init: ModeBInitialOptions) {
 
   const changeFocalLength = (nextF: number) => {
     setManualFocalLengthCm(nextF);
-    if (nextF > 2.2 && modeBRetinaEnabled) {
+    if (modeBRetinaEnabled) {
       setModeBRetinaEnabled(false);
     }
     const nextMinU = getModeBMinObjectDistanceCm(modeBObject, nextF);
@@ -203,7 +203,7 @@ export function useModeBState(init: ModeBInitialOptions) {
     setModeB2DPlaying(true);
   };
 
-  const toggleRetina = (onCameraSide2D: () => void) => {
+  const toggleRetina = (onCameraEye: () => void, onCameraSide2D: () => void) => {
     if (modeBViewMode === '2d') return;
     const next = !modeBRetinaEnabled;
     setModeBRetinaEnabled(next);
@@ -212,9 +212,11 @@ export function useModeBState(init: ModeBInitialOptions) {
       const eyeMinU = getModeBMinObjectDistanceCm(modeBObject, fEyeMin);
       const uEye = Math.max(eyeMinU, objectDistanceCm);
       setObjectDistanceCm(uEye);
-      onCameraSide2D();
-    } else if (manualFocalLengthCm <= 2.2) {
-      setManualFocalLengthCm(10);
+      onCameraEye();
+    } else {
+      if (manualFocalLengthCm <= 2.2) {
+        setManualFocalLengthCm(10);
+      }
       onCameraSide2D();
     }
   };
@@ -234,6 +236,8 @@ export function useModeBState(init: ModeBInitialOptions) {
 
   return {
     focalLengthCm,
+    manualFocalLengthCm,
+    isEyeAutoFocusActive,
     setFocalLengthCm: changeFocalLength,
     lensXCm,
     lensOffsetYCm,

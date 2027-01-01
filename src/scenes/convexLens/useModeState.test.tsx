@@ -34,6 +34,14 @@ describe('convexLens mode state initialization & invariants', () => {
     expect(stateRay.rayDisplayLevel).toBe(2);
     expect(stateRay.showLightCone).toBe(false);
 
+    const rawRayCone = new URLSearchParams('source=candle&rayLevel=2&cone=1');
+    const urlRayCone = parseConvexLensUrlParams(rawRayCone);
+    const cfgRayCone = parseInitialModeConfig(rawRayCone);
+    const fRayCone = resolveInitialFocalLengthCm(rawRayCone, cfgRayCone, urlRayCone.focalLengthCm);
+    const stateRayCone = buildInitialModeAStateFromUrl(rawRayCone, cfgRayCone, urlRayCone, fRayCone);
+    expect(stateRayCone.rayDisplayLevel).toBe(2);
+    expect(stateRayCone.showLightCone).toBe(true);
+
     const rawBulb = new URLSearchParams('source=point-bulb&f=15');
     const urlBulb = parseConvexLensUrlParams(rawBulb);
     const cfgBulb = parseInitialModeConfig(rawBulb);
@@ -84,6 +92,24 @@ describe('convexLens mode state initialization & invariants', () => {
     expect(captured!.eyeViewObjU).toBeLessThanOrEqual(35);
     expect(captured!.eyeViewingResult.primaryImageType).toBe('real');
     expect(Number.isFinite(captured!.eyeViewingResult.eyeResult.retinalBlurRadiusCm)).toBe(true);
+
+    let capturedViewUrl: ReturnType<typeof useModeCState> | null = null;
+    let capturedSingleUrl: ReturnType<typeof useModeCState> | null = null;
+    function ProbeViewUrl() {
+      capturedViewUrl = useModeCState('view-lens', { focalLengthCm: 14, objectDistanceCm: 22 });
+      return null;
+    }
+    function ProbeSingleUrl() {
+      capturedSingleUrl = useModeCState('single-eye', { focalLengthCm: 1.55, objectDistanceCm: 32, objectAtInfinity: false });
+      return null;
+    }
+    renderToStaticMarkup(<ProbeViewUrl />);
+    renderToStaticMarkup(<ProbeSingleUrl />);
+    expect(capturedViewUrl!.eyeViewLensF).toBe(14);
+    expect(capturedViewUrl!.eyeViewObjU).toBe(22);
+    expect(capturedSingleUrl!.eyeFocalLengthCm).toBe(1.55);
+    expect(capturedSingleUrl!.eyeObjectDistCm).toBe(32);
+    expect(capturedSingleUrl!.eyeObjectAtInfinity).toBe(false);
   });
 
   it('computeEyeViewingMinGlassesGapCm increases monotonically as focal length shortens and prevents lens-glasses collision', () => {

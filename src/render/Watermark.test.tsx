@@ -29,4 +29,11 @@ describe('Watermark', () => {
     expect(html).not.toContain('<img');
     expect(html).not.toContain('data:image');
   });
+
+  it('renders a locked Shadow DOM host anchor in standalone offline mode', () => {
+    const html = renderToString(<Watermark visible locked />);
+    expect(html).toContain('data-testid="watermark"');
+    expect(html).toContain('aria-label="课程水印"');
+    expect(html).not.toContain('class="watermark"');
+  });
 });

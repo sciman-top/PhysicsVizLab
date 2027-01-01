@@ -62,6 +62,12 @@ describe('modeAContract — single source of truth for Mode A buttons & ray rout
     );
     expect(diskOne.canSwitchOneShapeRayTarget).toBe(false);
     expect(diskOne.coneDisabled).toBe(false);
+
+    const rightSideOne = resolveModeAInteractionContract(
+      makeInput({ sourceKind: 'candle', occluderMode: 2, occluderXCm: 10 }),
+    );
+    expect(rightSideOne.canSwitchOneShapeRayTarget).toBe(false);
+    expect(rightSideOne.useOccluderEdgeMode).toBe(false);
   });
 
   it('maps ray display buttons faithfully for point-bulb fan counts and ray-anim highlight dimming', () => {

@@ -79,14 +79,11 @@ export function ModeBStageView({
         modeBViewMode={modeB.modeBViewMode}
         modeBObject={modeB.modeBObject}
         modeB2DShape={modeB.modeB2DShape}
-        modeB2DPointT={modeB.modeB2DPointT}
         modeBRetinaEnabled={modeB.modeBRetinaEnabled}
         modeBRetinaMetrics={modeB.modeBRetinaMetrics}
         modeBNPrime={modeB.modeBNPrime}
         modeBImaging={modeB.modeBImaging}
         sphereState={modeB.sphereState}
-        focalLengthCm={modeB.focalLengthCm}
-        objectDistanceCm={modeB.objectDistanceCm}
         paraxial={modeB.paraxial}
         overlayRightOffsetPx={overlayRightOffsetPx}
       />

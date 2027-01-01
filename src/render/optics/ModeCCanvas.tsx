@@ -275,7 +275,7 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
 
     const ensureEyeRig = () => {
       if (eyeRig) return eyeRig;
-      eyeRig = createHumanEye3DRig();
+      eyeRig = createHumanEye3DRig(() => host.requestFrame());
       host.scene.add(eyeRig.group);
       return eyeRig;
     };

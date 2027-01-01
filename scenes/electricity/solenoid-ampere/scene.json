@@ -129,10 +129,7 @@
     "把螺线管旋转 180° 从背面观察时，正面看到的电流上下方向变了，为什么两端的 N、S 极没有改变？",
     "插入实心铁芯后，通电螺线管的磁性如何变化？它的 N、S 极方向会改变吗？"
   ],
-  "references": [
-    "references/legacy/20.2电生磁（王耀强）.pdf",
-    "references/legacy/安培定则.swf"
-  ],
+  "references": [],
   "license": "CC BY-NC-SA 4.0 (see CONTENT_LICENSE.md)",
   "version": "0.1.0",
   "catalog": {

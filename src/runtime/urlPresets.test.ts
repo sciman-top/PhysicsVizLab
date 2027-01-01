@@ -23,6 +23,8 @@ describe('urlPresets — classroom host query/hash parameterization', () => {
     expect(readUrlNumber(params, 'I', 1.5, { min: 0, max: 5, step: 0.1 })).toBe(2.3);
     expect(readUrlNumber(params, 'neg', 1, { min: 0, max: 1, step: 0.01 })).toBe(0);
     expect(readUrlNumber(params, 'missing', 12, { min: 0, max: 20 })).toBe(12);
+    const tinyParams = readMergedUrlParams('?eps=0.00000034', '');
+    expect(readUrlNumber(tinyParams, 'eps', 0, { min: 0, max: 1, step: 1e-7 })).toBeCloseTo(3e-7, 12);
   });
 
   it('validates enums and booleans strictly without throwing on unknown values', () => {

@@ -38,9 +38,17 @@ export function handleSnapScreenToRealImage(
       ? Number(maxLensWithScreen.toFixed(1))
       : baseState.lensXCm;
   let nextState: ModeAState = { ...baseState, lensXCm: safeLensX, screenRemoved: false };
+  const derivedBeforeSnap = h.selectDerived(state);
+  const minSafeU =
+    !state.reversibilitySplitView &&
+    state.occluderMode !== 0 &&
+    derivedBeforeSnap.effectiveOccXCm < -0.05 &&
+    !state.collimatedParallel
+      ? Math.max(MIN_OBJECT_DISTANCE_CM, -derivedBeforeSnap.effectiveOccXCm + 1.5)
+      : MIN_OBJECT_DISTANCE_CM;
   let effectiveU = Math.max(
-    MIN_OBJECT_DISTANCE_CM,
-    Math.min(safeLensX - BENCH_SAFE_MIN_X_CM, state.objectDistanceCm),
+    minSafeU,
+    Math.min(Math.max(minSafeU, safeLensX - BENCH_SAFE_MIN_X_CM), state.objectDistanceCm),
   );
   if (effectiveU !== state.objectDistanceCm) {
     nextState = { ...nextState, objectDistanceCm: Number(effectiveU.toFixed(2)) };
@@ -66,14 +74,15 @@ export function handleSnapScreenToRealImage(
     nextState.lensXCm,
   );
 
-  const isOneShapeLamp =
+  const isLeftOneShapeLamp =
     nextState.occluderMode === 2 &&
+    derivedBeforeSnap.effectiveOccXCm < -0.05 &&
     !nextState.collimatedParallel &&
     (nextState.sourceKind === 'f-led' || nextState.sourceKind === 'candle');
-  if (isOneShapeLamp) {
-    nextState = { ...nextState, oneShapeRayTarget: 'source' };
-  }
   if (activeParaxial.imageType === 'real' && activeParaxial.imageDistanceCm !== null) {
+    if (isLeftOneShapeLamp) {
+      nextState = { ...nextState, oneShapeRayTarget: 'source' };
+    }
     if (nextState.reversibilitySplitView) {
       nextState = { ...h.applySplitFromLowerU(nextState, effectiveU), focusLimitNoticeState: null };
     } else {
@@ -139,6 +148,7 @@ export function handleSnapScreenToShadow(
         Math.max(MIN_SCREEN_DISTANCE_CM, Math.min(maxAllowedDist, 2 * nextState.focalLengthCm)).toFixed(2),
       ),
       screenOffsetYCm: Number(Math.max(-0.7, Math.min(3.5, nextState.lensOffsetYCm)).toFixed(2)),
+      focusLimitNoticeState: null,
     });
   }
   const derived = h.selectDerived(nextState);
@@ -160,18 +170,18 @@ export function handleSnapScreenToShadow(
       nextState.occluderMode === 2 &&
       !nextState.collimatedParallel &&
       (nextState.sourceKind === 'f-led' || nextState.sourceKind === 'candle');
-    const shadowKey = `mode-a|${nextState.focalLengthCm}|${nextState.objectDistanceCm}|${nextState.lensXCm}|false|${nextState.collimatedParallel}|${nextState.occluderMode}|${derived.effectiveOccXCm}`;
+    const snappedScreenDist = Number(Math.max(MIN_SCREEN_DISTANCE_CM, Math.min(maxAllowedDist, vOcc)).toFixed(2));
+    const clampedOccX =
+      nextState.occluderMode !== 0
+        ? Number(h.clampModeAOccluderX(nextState, nextState.objectDistanceCm, false, snappedScreenDist).toFixed(1))
+        : nextState.occluderXCm;
+    const shadowKey = `mode-a|${nextState.focalLengthCm}|${nextState.objectDistanceCm}|${nextState.lensXCm}|false|${nextState.collimatedParallel}|${nextState.occluderMode}|${clampedOccX}`;
     let shadowNotice: { key: string; text: string } | null = null;
     if (vOcc < MIN_SCREEN_DISTANCE_CM - 1e-4) {
       shadowNotice = { key: shadowKey, text: `剪影实像面小于光屏最近行程（v = ${vOcc.toFixed(2)} cm）` };
     } else if (vOcc > maxAllowedDist + 1e-4) {
       shadowNotice = { key: shadowKey, text: `剪影实像面超出光屏最远行程（v = ${vOcc.toFixed(1)} cm）` };
     }
-    const snappedScreenDist = Number(Math.max(MIN_SCREEN_DISTANCE_CM, Math.min(maxAllowedDist, vOcc)).toFixed(2));
-    const clampedOccX =
-      nextState.occluderMode !== 0
-        ? Number(h.clampModeAOccluderX(nextState, nextState.objectDistanceCm, false, snappedScreenDist).toFixed(1))
-        : nextState.occluderXCm;
     return h.disableAutoFocusState({
       ...nextState,
       oneShapeRayTarget: isOneShapeLamp ? 'silhouette' : nextState.oneShapeRayTarget,

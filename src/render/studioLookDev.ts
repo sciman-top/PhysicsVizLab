@@ -327,10 +327,31 @@ export function createStudioBackdropTexture(options: StudioBackdropOptions = {})
 
     if (cornerImprint) {
       const scaleY = h / 576;
+      // 1. Subtle ambient studio micro-imprint baked into the backdrop texture
+      // (0 extra DrawCalls, invisible during normal classroom viewing, survives corner cropping)
+      const brandStamp = `${AUTHOR_WATERMARK_LINES[0] ?? ''} · ${AUTHOR_WATERMARK_LINES[1] ?? ''}`;
+      ctx.save();
+      ctx.font = `600 ${(13 * scaleY).toFixed(2)}px "Noto Sans SC Variable", "Microsoft YaHei", "PingFang SC", sans-serif`;
+      ctx.fillStyle = 'rgba(204, 222, 244, 0.036)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const [fx, fy] of [
+        [0.24, 0.24],
+        [0.74, 0.72],
+      ] as const) {
+        ctx.save();
+        ctx.translate(w * fx, h * fy);
+        ctx.rotate(-0.26);
+        ctx.fillText(brandStamp, 0, 0);
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // 2. Bottom-right corner imprint tucked behind the DOM `.watermark` pill
       const rightX = w - Math.round(24 * scaleY);
       ctx.save();
       ctx.font = `500 ${(8.5 * scaleY).toFixed(2)}px "Noto Sans SC Variable", "Microsoft YaHei", "PingFang SC", sans-serif`;
-      ctx.fillStyle = 'rgba(196, 220, 248, 0.30)';
+      ctx.fillStyle = 'rgba(196, 220, 248, 0.34)';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'bottom';
       ctx.fillText(AUTHOR_WATERMARK_LINES[0] ?? '', rightX, h - Math.round(46 * scaleY));

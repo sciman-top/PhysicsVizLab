@@ -182,7 +182,7 @@ export function computeChiefRaySlopeAfterGlasses(params: {
   const d1 = xG - v;
   if (Math.abs(d1) < 0.05) {
     // S' lies right on the glasses plane -> chief ray travels straight from (xG, yS) to (eyeX, 0)
-    return -yS / dGH;
+    return Math.abs(dGH) > 1e-6 ? -yS / dGH : 0;
   }
   const denom = 1 + dGH / d1 - dGH * P_g;
   if (nearZeroImageDist || Math.abs(denom) < 0.05) {

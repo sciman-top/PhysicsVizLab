@@ -130,10 +130,10 @@ function drawRealisticRheostat2D(
   redTurnGrad.addColorStop(1, '#991b1b');
 
   const darkTurnGrad = ctx.createLinearGradient(0, ry, 0, ry + rh);
-  darkTurnGrad.addColorStop(0, '#475569');
-  darkTurnGrad.addColorStop(0.3, '#1e293b');
-  darkTurnGrad.addColorStop(0.75, '#0f172a');
-  darkTurnGrad.addColorStop(1, '#020617');
+  darkTurnGrad.addColorStop(0, '#94a3b8');
+  darkTurnGrad.addColorStop(0.3, '#64748b');
+  darkTurnGrad.addColorStop(0.75, '#475569');
+  darkTurnGrad.addColorStop(1, '#334155');
 
   for (let i = 0; i < turns; i += 1) {
     const u = (i + 0.5) / turns;
@@ -270,7 +270,7 @@ function drawRealisticRheostat2D(
   ctx.stroke();
 
   // Classroom-legible large floating P badge (scaled cleanly with panel size)
-  const pR = Math.max(10.5, 13 * s);
+  const pR = Math.max(12, 14 * s);
   const pY = ry - Math.max(30, 36 * s);
   ctx.fillStyle = '#0284c7';
   ctx.strokeStyle = '#7dd3fc';
@@ -280,7 +280,7 @@ function drawRealisticRheostat2D(
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
-  ctx.font = canvasFont(Math.round(Math.max(13, 15.5 * s)), 700);
+  ctx.font = canvasFont(Math.round(Math.max(15, 16.5 * s)), 700);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('P', sliderX, pY + 0.5);
@@ -352,7 +352,7 @@ function drawCircuitPanel(
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#f8fafc';
-  ctx.font = canvasFont(Math.round(22 * s), 700);
+  ctx.font = canvasFont(Math.max(17, Math.round(22 * s)), 700);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(adapter.label, bx + 14 + pillW / 2, by + 12 + pillH / 2 + 0.5);
@@ -480,7 +480,7 @@ function drawCircuitPanel(
   ctx.stroke();
 
   ctx.fillStyle = state.activeSegment === 'NONE' ? '#fde68a' : '#7dd3fc';
-  ctx.font = canvasFont(Math.round((isLongLabel ? 19.5 : 26) * s), 700);
+  ctx.font = canvasFont(Math.max(16, Math.round((isLongLabel ? 20 : 26) * s)), 700);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(copy.cardValue, cardX + cardW / 2, cardY + cardH / 2 + 1);
@@ -527,7 +527,7 @@ export function RheostatQuad2D({ variant, positions, independentDrag, onDragPosi
     const cssW = Math.max(320, Math.round(canvas.clientWidth || canvas.getBoundingClientRect().width || 1280));
     const cssH = Math.max(240, Math.round(canvas.clientHeight || canvas.getBoundingClientRect().height || 720));
     const effectiveScale = getEffectiveCanvasScale(canvas);
-    const dpr = computeCappedPixelRatio(cssH * effectiveScale, (window.devicePixelRatio || 1) * effectiveScale, 'balanced');
+    const dpr = computeCappedPixelRatio(cssH, (window.devicePixelRatio || 1) * effectiveScale, 'balanced');
 
     if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
       canvas.width = Math.round(cssW * dpr);

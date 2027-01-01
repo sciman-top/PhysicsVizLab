@@ -65,6 +65,7 @@ import {
   createStudioRenderer,
   disposeObject,
   loadStudioGltf,
+  refreshProceduralTextures,
 } from './ThreeSceneHost';
 import {
   createThreePointerDragController,
@@ -654,7 +655,7 @@ function buildFieldVisuals(
           const spline = new CatmullRomCurve3(pts3);
           const radialSegs = isHighQuality ? 6 : 5;
           const tubeSegs = Math.min(72, pts3.length * 2);
-          const tubeRadius = sceneId === 'earth' ? 0.0050 : 0.0076;
+          const tubeRadius = sceneId === 'earth' ? 0.0080 : 0.0112;
           const tubeGeo = new TubeGeometry(spline, tubeSegs, tubeRadius, radialSegs, false);
           const posAttr = tubeGeo.getAttribute('position') as BufferAttribute;
           const colArr = new Float32Array(posAttr.count * 3);
@@ -664,7 +665,7 @@ function buildFieldVisuals(
             const u = ringIdx / Math.max(1, tubeSegs);
             const sIdx = Math.min(slice.length - 1, Math.round(u * (slice.length - 1)));
             const str = slice[sIdx]!.strength01;
-            let bright = 0.28 + 0.72 * Math.pow(str, 0.72);
+            let bright = 0.44 + 0.56 * Math.pow(str, 0.72);
             // Smoothly fade open bar-magnet axial lines near the viewport cutoff boundary
             // so finite-domain clipping never looks like a physical field-line endpoint.
             if (!curve.closed && sceneId !== 'earth') {
@@ -729,7 +730,7 @@ function buildFieldVisuals(
   const addTubeBatch = (geos: BufferGeometry[], inSection: boolean) => {
     const merged = mergeColoredTubeGeometries(geos);
     if (!merged) return;
-    const mat = createFieldTubeMaterial(sceneId === 'earth' ? 0.56 : 0.68);
+    const mat = createFieldTubeMaterial(sceneId === 'earth' ? 0.78 : 0.86);
     const mesh = new Mesh(merged, mat);
     group.add(mesh);
     lineMeshes.push({ obj: mesh, inSection, insideOnly: false });
@@ -1155,9 +1156,57 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     canvas.style.touchAction = 'none';
     container.appendChild(canvas);
 
+    let disposed = false;
+    let contextLostFlag = false;
+    let envEpoch = 0;
+    let studioEnv: StudioEnvHandle = createTeachingStudioEnv(renderer);
+    scene.environment = studioEnv.texture;
+    const backdrop = createStudioBackdropTexture({ theme: 'navy' });
+    scene.background = backdrop.texture;
+
+    const upgradeEnvAsync = () => {
+      const epoch = ++envEpoch;
+      const startEnv = studioEnv;
+      void upgradeStudioEnvironment(
+        renderer,
+        scene,
+        startEnv,
+        () => disposed || contextLostFlag || epoch !== envEpoch,
+        { disposePrevious: false },
+      ).then((res) => {
+        if (disposed || contextLostFlag || epoch !== envEpoch) {
+          if (res.handle !== startEnv && res.handle !== studioEnv) {
+            res.handle.dispose();
+          }
+          return;
+        }
+        if (res.handle !== studioEnv) {
+          const prev = studioEnv;
+          studioEnv = res.handle;
+          prev.dispose();
+        }
+        scene.environment = studioEnv.texture;
+        canvas.dataset.studioEnv = res.source;
+        requestRenderRef.current?.();
+      });
+    };
+    upgradeEnvAsync();
+
     const unbindContext = bindWebGLContextRecovery(canvas, {
-      onLost: () => setContextLost(true),
+      onLost: () => {
+        contextLostFlag = true;
+        startStopRecordingRef.current?.(false);
+        setContextLost(true);
+      },
       onRestored: () => {
+        if (disposed) return;
+        contextLostFlag = false;
+        studioEnv.dispose();
+        studioEnv = createTeachingStudioEnv(renderer);
+        scene.environment = studioEnv.texture;
+        upgradeEnvAsync();
+        refreshProceduralTextures([scene]);
+        if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
         setContextLost(false);
         requestRenderRef.current?.();
       },
@@ -1176,22 +1225,6 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       maxPolarAngle: Math.PI - 0.03,
     });
     controls.zoomSpeed = 1.1;
-
-    // Studio IBL + Backdrop with GPU-baked attribution imprint (survives DOM watermark hiding & video capture)
-    let studioEnv: StudioEnvHandle = createTeachingStudioEnv(renderer);
-    scene.environment = studioEnv.texture;
-    const backdrop = createStudioBackdropTexture({ theme: 'navy' });
-    scene.background = backdrop.texture;
-
-    let disposed = false;
-    upgradeStudioEnvironment(renderer, scene, studioEnv).then((res) => {
-      if (disposed) {
-        res.handle.dispose();
-        return;
-      }
-      studioEnv = res.handle;
-      canvas.dataset.studioEnv = res.source;
-    });
 
     const ambient = new AmbientLight(0xcbdfff, 0.15);
     scene.add(ambient);
@@ -1501,7 +1534,10 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       loader,
       magneticFieldGlbUrl,
       (gltf) => {
-        if (disposed) return;
+        if (disposed) {
+          disposeObject(gltf.scene);
+          return;
+        }
         glbRoot = gltf.scene;
         tunePhysicalLabMaterials(glbRoot);
 
@@ -1900,6 +1936,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     });
 
     const onDoubleClick = () => {
+      if (orbitRecordState?.active) return;
       cameraGoalRef.current = computeCameraPreset(stateRef.current.sceneId, 'reset');
       requestRenderRef.current?.();
     };
@@ -1909,9 +1946,15 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     // -----------------------------------------------------------------------
     // Built-in 360° Smooth Orbit Recording (High-Profile MP4 / VP9 preferred)
     // -----------------------------------------------------------------------
-    let recorder: MediaRecorder | null = null;
-    let recordedChunks: BlobPart[] = [];
-    let recordCancelled = false;
+    type RecordingSession = {
+      gen: number;
+      recorder: MediaRecorder;
+      stream: MediaStream;
+      chunks: BlobPart[];
+      cancelled: boolean;
+    };
+    let recordingGen = 0;
+    let activeSession: RecordingSession | null = null;
     let savedPixelRatio: number | null = null;
     let orbitRecordState: {
       active: boolean;
@@ -1934,22 +1977,32 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       }
     };
 
-    const stopRecording = (cancelled = false) => {
+    const stopRecording = (cancelled = false, keepQuality = false) => {
       if (orbitRecordState) orbitRecordState.active = false;
       orbitRecordState = null;
-      if (cancelled) {
-        recordCancelled = true;
+      const session = activeSession;
+      activeSession = null;
+      if (session) {
+        if (cancelled) {
+          session.cancelled = true;
+          session.chunks.length = 0;
+        }
+        if (session.recorder.state !== 'inactive') {
+          session.recorder.stop();
+        }
       }
-      if (recorder && recorder.state !== 'inactive') {
-        if (cancelled) recordedChunks = [];
-        recorder.stop();
+      if (!keepQuality) {
+        restoreRecordingQuality();
       }
-      recorder = null;
-      restoreRecordingQuality();
     };
 
     const startRecording = () => {
+      const gen = ++recordingGen;
+      if (activeSession && activeSession.recorder.state !== 'inactive') {
+        stopRecording(true, true);
+      }
       if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') {
+        restoreRecordingQuality();
         callbacksRef.current.onRecordingFinished?.({
           ok: false,
           message: '当前浏览器不支持 Canvas 录屏，请使用本仓命令行渲染脚本导出高清 MP4',
@@ -1972,37 +2025,49 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       // request a high ceiling so the encoder retains crispness on bright field arcs & fine text.
       const targetBitrate = isEfficientCodec ? 24_000_000 : 28_000_000;
 
-      // Temporarily boost internal render resolution toward 1080p during capture (restored automatically on stop)
-      const rect = container.getBoundingClientRect();
-      const width = Math.max(1, Math.round(rect.width));
-      const height = Math.max(1, Math.round(rect.height));
-      savedPixelRatio = renderer.getPixelRatio();
-      const boostRatio = Math.min(2.0, Math.max(savedPixelRatio, 1920 / width));
-      renderer.setPixelRatio(boostRatio);
-      renderer.setSize(width, height, false);
-      renderer.render(scene, camera);
-
+      let stream: MediaStream | null = null;
       try {
-        const stream = canvas.captureStream(30);
-        recordedChunks = [];
-        recordCancelled = false;
-        recorder = mimeType
+        // Temporarily boost internal render resolution toward 1080p during capture (restored automatically on stop)
+        const rect = container.getBoundingClientRect();
+        const width = Math.max(1, Math.round(rect.width));
+        const height = Math.max(1, Math.round(rect.height));
+        if (savedPixelRatio === null) savedPixelRatio = renderer.getPixelRatio();
+        const boostRatio = Math.min(2.0, Math.max(savedPixelRatio, 1920 / width));
+        renderer.setPixelRatio(boostRatio);
+        renderer.setSize(width, height, false);
+        renderer.render(scene, camera);
+
+        stream = canvas.captureStream(30);
+        const rec = mimeType
           ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: targetBitrate })
           : new MediaRecorder(stream, { videoBitsPerSecond: targetBitrate });
-
-        recorder.ondataavailable = (e) => {
-          if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+        const session: RecordingSession = {
+          gen,
+          recorder: rec,
+          stream,
+          chunks: [],
+          cancelled: false,
         };
-        recorder.onstop = () => {
-          stream.getTracks().forEach((t) => t.stop());
-          restoreRecordingQuality();
-          if (recordCancelled || recordedChunks.length === 0) {
+        activeSession = session;
+
+        rec.ondataavailable = (e) => {
+          if (!session.cancelled && e.data && e.data.size > 0) session.chunks.push(e.data);
+        };
+        rec.onstop = () => {
+          session.stream.getTracks().forEach((t) => t.stop());
+          // Stale session from an earlier start->cancel->start cycle must never touch the active session or UI.
+          if (disposed || session.gen !== recordingGen) return;
+          if (activeSession === session) {
+            activeSession = null;
+            restoreRecordingQuality();
+          }
+          if (session.cancelled || session.chunks.length === 0) {
             callbacksRef.current.onRecordingFinished?.({ ok: false, message: '已取消录制' });
             return;
           }
-          const finalMime = recorder?.mimeType || mimeType || 'video/webm';
+          const finalMime = rec.mimeType || mimeType || 'video/webm';
           const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
-          const blob = new Blob(recordedChunks, { type: finalMime });
+          const blob = new Blob(session.chunks, { type: finalMime });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
@@ -2028,8 +2093,13 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
           height: offset.y,
           target: controls.target.clone(),
         };
-        recorder.start(250);
+        rec.start(250);
+        // Wake the on-demand render loop even when paused so orbit capture advances immediately.
+        requestRenderRef.current?.();
       } catch (err) {
+        stream?.getTracks().forEach((t) => t.stop());
+        orbitRecordState = null;
+        activeSession = null;
         restoreRecordingQuality();
         callbacksRef.current.onRecordingFinished?.({
           ok: false,
@@ -2080,7 +2150,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
 
     let pageHidden = typeof document !== 'undefined' ? document.hidden : false;
     const frameLoop = createSafeFrameLoop((now) => {
-      if (disposed || pageHidden) {
+      if (disposed || pageHidden || contextLostFlag) {
         lastTime = null;
         return false;
       }
@@ -2283,18 +2353,20 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       if (cameraGoalRef.current) {
         const g = cameraGoalRef.current;
         cameraGoalRef.current = null;
-        cameraRig.setGoal(
-          [camera.position.x, camera.position.y, camera.position.z],
-          [controls.target.x, controls.target.y, controls.target.z],
-          camera.fov,
-          [g.pos.x, g.pos.y, g.pos.z],
-          [g.target.x, g.target.y, g.target.z],
-          camera.fov,
-          prefersReducedMotion(),
-        );
-        if (!cameraRig.isActive()) {
-          camera.position.copy(g.pos);
-          controls.target.copy(g.target);
+        if (!orbitRecordState?.active) {
+          cameraRig.setGoal(
+            [camera.position.x, camera.position.y, camera.position.z],
+            [controls.target.x, controls.target.y, controls.target.z],
+            camera.fov,
+            [g.pos.x, g.pos.y, g.pos.z],
+            [g.target.x, g.target.y, g.target.z],
+            camera.fov,
+            prefersReducedMotion(),
+          );
+          if (!cameraRig.isActive()) {
+            camera.position.copy(g.pos);
+            controls.target.copy(g.target);
+          }
         }
       }
       if (orbitRecordState?.active) {
@@ -2347,7 +2419,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
     });
 
     const requestRender = () => {
-      if (!disposed && !pageHidden) frameLoop.requestFrame();
+      if (!disposed && !pageHidden && !contextLostFlag) frameLoop.requestFrame();
     };
     requestRenderRef.current = requestRender;
 
@@ -2414,6 +2486,7 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
       disposeObject(trueNorthLine);
       disposeObject(starfield);
       sectionAssembly.dispose();
+      disposeObject(probeAnchor);
       if (glbRoot) disposeObject(glbRoot);
       backdrop.dispose();
       studioEnv.dispose();
@@ -2462,33 +2535,33 @@ export function MagneticField3DCanvas(props: MagneticFieldCanvasProps) {
             display: 'none',
             willChange: 'transform',
             pointerEvents: 'none',
-            padding: lbl.tone === 'city' ? '4px 12px' : '5px 14px',
+            padding: lbl.tone === 'city' ? '5px 13px' : '6px 15px',
             borderRadius: 999,
-            fontSize: lbl.tone === 'city' ? 19 : 21,
-            fontWeight: lbl.tone === 'mag-s' || lbl.tone === 'mag-n' ? 800 : lbl.tone === 'geo' ? 500 : 700,
+            fontSize: lbl.tone === 'city' ? 20 : 21,
+            fontWeight: lbl.tone === 'mag-s' || lbl.tone === 'mag-n' ? 800 : 700,
             whiteSpace: 'nowrap',
             border:
               lbl.tone === 'mag-s'
-                ? '1.5px solid rgba(96, 165, 250, 0.92)'
+                ? '2px solid rgba(147, 197, 253, 0.96)'
                 : lbl.tone === 'mag-n'
-                  ? '1.5px solid rgba(248, 113, 113, 0.92)'
+                  ? '2px solid rgba(252, 165, 165, 0.96)'
                   : lbl.tone === 'geo'
-                    ? '1px solid rgba(251, 191, 36, 0.55)'
+                    ? '1.5px solid rgba(251, 191, 36, 0.7)'
                     : lbl.tone === 'city'
-                      ? '1px solid rgba(253, 224, 71, 0.82)'
-                      : '1px solid rgba(251, 191, 36, 0.65)',
+                      ? '1.5px solid rgba(250, 204, 21, 0.85)'
+                      : '1.5px solid var(--pvl-pill-border)',
             background:
               lbl.tone === 'mag-s'
-                ? 'rgba(30, 58, 138, 0.94)'
+                ? 'rgba(37, 99, 235, 0.95)'
                 : lbl.tone === 'mag-n'
-                  ? 'rgba(127, 29, 29, 0.94)'
-                  : lbl.tone === 'geo'
-                    ? 'rgba(66, 32, 6, 0.82)'
-                    : lbl.tone === 'city'
-                      ? 'rgba(15, 23, 42, 0.92)'
-                      : 'rgba(15, 23, 42, 0.90)',
-            color: lbl.tone === 'geo' || lbl.tone === 'city' ? '#fde68a' : '#f8fafc',
-            textShadow: '0 1px 2px rgba(0,0,0,0.65)',
+                  ? 'rgba(185, 28, 28, 0.95)'
+                  : 'var(--pvl-pill-bg)',
+            color:
+              lbl.tone === 'mag-s' || lbl.tone === 'mag-n'
+                ? '#ffffff'
+                : lbl.tone === 'geo' || lbl.tone === 'city'
+                  ? 'var(--pvl-pill-accent)'
+                  : 'var(--pvl-pill-text)',
             zIndex: 6,
           }}
         >

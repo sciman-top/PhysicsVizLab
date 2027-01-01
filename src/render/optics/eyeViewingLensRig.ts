@@ -438,9 +438,6 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
   // 6. Labels group (shared optics label sprites, scaled for back-row 1080p classroom readability)
   const labelsGroup = new Group();
   const eyeViewLabelScale: [number, number] = [7.6, 1.9];
-  const lblObject = createOpticsLabelSprite('F-LED 光源', { borderHex: 'rgba(251, 146, 60, 0.85)', textHex: '#ffedd5', scale: eyeViewLabelScale, fontSizePx: 54 });
-  const lblCandleObj = createOpticsLabelSprite('蜡烛火焰', { borderHex: 'rgba(251, 146, 60, 0.85)', textHex: '#ffedd5', scale: eyeViewLabelScale, fontSizePx: 54 });
-  lblCandleObj.visible = false;
   const lblMainLens = createOpticsLabelSprite('主凸透镜', { borderHex: 'rgba(56, 189, 248, 0.85)', textHex: '#e0f2fe', scale: eyeViewLabelScale, fontSizePx: 54 });
   lblMainLens.position.set(0, 6.2, 0);
   const lblPrimaryImg = createOpticsLabelSprite('一次实像 S′', { borderHex: 'rgba(56, 189, 248, 0.85)', textHex: '#bae6fd', scale: eyeViewLabelScale, fontSizePx: 54 });
@@ -449,7 +446,7 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
   const lblEye = createOpticsLabelSprite('人眼（二次成像）', { borderHex: 'rgba(253, 224, 71, 0.88)', textHex: '#fef9c3', scale: eyeViewLabelScale, fontSizePx: 54 });
   const lblConcaveGlasses = createOpticsLabelSprite('凹透镜', { borderHex: 'rgba(203, 213, 225, 0.88)', textHex: '#f1f5f9', scale: eyeViewLabelScale, fontSizePx: 54 });
   const lblConvexGlasses = createOpticsLabelSprite('凸透镜', { borderHex: 'rgba(203, 213, 225, 0.88)', textHex: '#f1f5f9', scale: eyeViewLabelScale, fontSizePx: 54 });
-  labelsGroup.add(lblObject, lblCandleObj, lblMainLens, lblPrimaryImg, lblPrimaryVirtualImg, lblEye, lblConcaveGlasses, lblConvexGlasses);
+  labelsGroup.add(lblMainLens, lblPrimaryImg, lblPrimaryVirtualImg, lblEye, lblConcaveGlasses, lblConvexGlasses);
   group.add(labelsGroup);
 
   // 7. Dynamic rays group (shared ray batch builder)
@@ -649,10 +646,6 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
     // Update labels (stagger glasses label vertically when close to primary image S' to avoid overlap)
     labelsGroup.visible = showLabels;
     if (showLabels) {
-      lblObject.visible = !isCandle;
-      lblCandleObj.visible = isCandle;
-      lblObject.position.set(-u, OBJ_HALF_HEIGHT_CM + 3.0, 0);
-      lblCandleObj.position.set(-u, OBJ_HALF_HEIGHT_CM + 3.0, 0);
       const gX = xG;
       const nearPrimary =
         primaryImageGroup.visible && res.primaryImageXCm !== null && Math.abs(res.primaryImageXCm - gX) < 5.5;
@@ -959,11 +952,11 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
       enteredCount += 1;
       const pGlass = new Vector3(xG, yAtG, 0);
       const pEyeIn = new Vector3(eyeX, yAtEye, 0);
-      // Visual hierarchy: prominent cyan chief ray + finer magenta/gold pupil-boundary rays
-      const outerR = isCenterRay ? 0.056 : 0.038;
-      const outerOp = isCenterRay ? 0.99 : 0.86;
-      const innerR = isCenterRay ? 0.050 : 0.036;
-      const innerOp = isCenterRay ? 0.99 : 0.88;
+      // Visual hierarchy: prominent cyan chief ray + legible magenta/gold pupil-boundary rays (classroom back-row)
+      const outerR = isCenterRay ? 0.074 : 0.054;
+      const outerOp = isCenterRay ? 0.99 : 0.92;
+      const innerR = isCenterRay ? 0.068 : 0.050;
+      const innerOp = isCenterRay ? 0.99 : 0.94;
       addTube(pObj, pLens, rayHex, outerR, outerOp);
 
       if (hitsGlasses) {

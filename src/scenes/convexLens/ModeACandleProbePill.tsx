@@ -43,24 +43,24 @@ export function ModeACandleProbePill(props: {
         display: 'flex',
         flexDirection: 'column',
         gap: 7,
-        width: 316,
+        width: 326,
         padding: '10px 12px',
         borderRadius: 12,
-        background: 'rgba(15, 23, 42, 0.9)',
+        background: 'var(--pvl-pill-bg)',
         border: '1px solid rgba(250, 204, 21, 0.5)',
         backdropFilter: 'blur(8px)',
         pointerEvents: 'auto',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong style={{ fontSize: 17, color: '#fef08a' }}>移动火焰的发光点</strong>
+        <strong style={{ fontSize: 18, color: 'var(--pvl-pill-accent)' }}>移动火焰的发光点</strong>
         <button
           type="button"
           onClick={onClose}
           style={{
             ...ctrlButtonStyle({ minHeight: 38 }),
-            padding: '0 10px',
-            fontSize: 15,
+            padding: '0 12px',
+            fontSize: 15.5,
           }}
         >
           关闭
@@ -71,13 +71,13 @@ export function ModeACandleProbePill(props: {
           display: 'flex',
           flexDirection: 'column',
           gap: 3,
-          fontSize: 17,
+          fontSize: 18,
           fontVariantNumeric: 'tabular-nums',
-          lineHeight: 1.35,
+          lineHeight: 1.38,
         }}
       >
-        <span style={{ color: '#fde68a', whiteSpace: 'nowrap' }}>发光点 <Var>y</Var> = {fmtY(probeYCm)}</span>
-        <span style={{ color: imageType === 'virtual' ? '#7dd3fc' : '#86efac', whiteSpace: 'nowrap' }}>{imgNode}</span>
+        <span style={{ color: 'var(--pvl-pill-accent)', whiteSpace: 'nowrap' }}>发光点 <Var>y</Var> = {fmtY(probeYCm)}</span>
+        <span style={{ color: imageType === 'virtual' ? '#38bdf8' : '#22c55e', fontWeight: 600, whiteSpace: 'nowrap' }}>{imgNode}</span>
       </div>
       <label
         style={{
@@ -85,8 +85,8 @@ export function ModeACandleProbePill(props: {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 8,
-          fontSize: 15,
-          color: '#e2e8f0',
+          fontSize: 16,
+          color: 'var(--pvl-pill-text)',
         }}
       >
         <span style={{ whiteSpace: 'nowrap' }}>焰心→焰尖</span>
@@ -107,9 +107,9 @@ export function ModeACandleProbePill(props: {
           aria-pressed={autoScan}
           onClick={onToggleAutoScan}
           style={{
-            ...ctrlButtonStyle({ active: autoScan, minHeight: 38 }),
+            ...ctrlButtonStyle({ active: autoScan, minHeight: 40 }),
             flex: 1,
-            fontSize: 15,
+            fontSize: 15.5,
           }}
         >
           {autoScan ? '⏸ 暂停扫描' : '▶ 自动扫描'}
@@ -126,14 +126,15 @@ export function ModeACandleProbePill(props: {
             type="button"
             onClick={() => onChangeProbeFrac(frac)}
             style={{
-              minHeight: 38,
-              padding: '0 8px',
+              minHeight: 40,
+              padding: '0 10px',
               borderRadius: 8,
-              border: '1px solid rgba(148,163,184,0.3)',
-              background: 'rgba(30,41,59,0.78)',
-              color: '#e2e8f0',
+              border: '1px solid var(--pvl-control-border)',
+              background: 'var(--pvl-control-bg)',
+              color: 'var(--pvl-control-text)',
               cursor: 'pointer',
-              fontSize: 15,
+              fontSize: 15.5,
+              fontWeight: 600,
               whiteSpace: 'nowrap',
               touchAction: 'manipulation',
             }}
