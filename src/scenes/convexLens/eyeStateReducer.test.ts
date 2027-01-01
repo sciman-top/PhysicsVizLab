@@ -1,19 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { EYE_F_MAX_CM } from '../../domain/optics/humanEyeEngine';
-import { INITIAL_SINGLE_EYE_STATE, singleEyeReducer } from './eyeStateReducer';
+import {
+  EYE_F_MAX_CM,
+  EYE_GLASSES_TO_H_CM,
+  evaluateAxialRefractionError,
+  evaluateHumanEyeABCD,
+  solveExactGlassesFocalCm,
+  solveStandaloneEyeAccommodationCm,
+} from '../../domain/optics/humanEyeEngine';
+import {
+  INITIAL_SINGLE_EYE_STATE,
+  SINGLE_EYE_PRESET_SPECS,
+  computeSingleEyeSharpnessPct,
+  singleEyeReducer,
+} from './eyeStateReducer';
 
-describe('singleEyeReducer — atomic transitions without stale closure overwrites', () => {
-  it('switches from emmetropia (autoAccommodate=true) to presbyopia/hyperopia without overwriting focal length', () => {
-    const presbyopia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+describe('singleEyeReducer — always-on physiological auto-accommodation across all eye types', () => {
+  it('applies real clinical common-high presets with automatic accommodation and clear defocus at limit', () => {
+    const myopia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
       type: 'APPLY_PRESET',
-      preset: 'presbyopia',
+      preset: 'myopia',
     });
-    expect(presbyopia.presetMode).toBe('presbyopia');
-    expect(presbyopia.focalLengthCm).toBeCloseTo(1.68, 6);
-    expect(presbyopia.objectAtInfinity).toBe(false);
-    expect(presbyopia.objectDistCm).toBe(18);
-    expect(presbyopia.autoAccommodate).toBe(false);
-    expect(presbyopia.glassesEnabled).toBe(false);
+    expect(myopia.presetMode).toBe('myopia');
+    expect(myopia.axialElongationCm).toBeCloseTo(0.28, 6);
+    expect(myopia.objectAtInfinity).toBe(true);
+    expect(myopia.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 3);
+    expect(myopia.accommodationLimitHit).toBe('max');
 
     const hyperopia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
       type: 'APPLY_PRESET',
@@ -21,104 +32,128 @@ describe('singleEyeReducer — atomic transitions without stale closure overwrit
     });
     expect(hyperopia.presetMode).toBe('hyperopia');
     expect(hyperopia.axialElongationCm).toBeCloseTo(-0.26, 6);
-    expect(hyperopia.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 6);
     expect(hyperopia.objectAtInfinity).toBe(false);
     expect(hyperopia.objectDistCm).toBe(25);
-    expect(hyperopia.autoAccommodate).toBe(false);
-  });
+    expect(hyperopia.focalLengthCm).toBeCloseTo(SINGLE_EYE_PRESET_SPECS.hyperopia.minFocalLengthCm, 3);
+    expect(hyperopia.accommodationLimitHit).toBe('min');
 
-  it('atomically switches from infinity to finite distance and auto-accommodates once', () => {
-    const near = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
-      type: 'SET_OBJECT_TARGET',
-      objectAtInfinity: false,
-      objectDistCm: 25,
-    });
-    expect(near.objectAtInfinity).toBe(false);
-    expect(near.objectDistCm).toBe(25);
-    // For normal eye looking at 25 cm, crystalline lens accommodates below EYE_F_MAX_CM (1.70 cm)
-    expect(near.focalLengthCm).toBeLessThan(EYE_F_MAX_CM);
-
-    const far = singleEyeReducer(near, {
-      type: 'SET_OBJECT_TARGET',
-      objectAtInfinity: true,
-    });
-    expect(far.objectAtInfinity).toBe(true);
-    expect(far.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 2);
-  });
-
-  it('locks auto-accommodation during myopia and hyperopia presets', () => {
-    const myopia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
-      type: 'APPLY_PRESET',
-      preset: 'myopia',
-    });
-    const toggled = singleEyeReducer(myopia, { type: 'TOGGLE_AUTO_ACCOMMODATE' });
-    expect(toggled.autoAccommodate).toBe(false);
-    expect(toggled.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 6);
-  });
-
-  it('atomically sets glasses focal length and enabled state in one transition', () => {
-    const withGlasses = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
-      type: 'SET_GLASSES',
-      enabled: true,
-      focalCm: -20.0,
-    });
-    expect(withGlasses.glassesEnabled).toBe(true);
-    expect(withGlasses.glassesFocalCm).toBeCloseTo(-20.0, 6);
-  });
-
-  it('relaxes presbyopia crystalline lens back to EYE_F_MAX_CM when switching to infinity', () => {
     const presbyopia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
       type: 'APPLY_PRESET',
       preset: 'presbyopia',
     });
-    expect(presbyopia.focalLengthCm).toBeCloseTo(1.68, 6);
-
-    const far = singleEyeReducer(presbyopia, {
-      type: 'SET_OBJECT_TARGET',
-      objectAtInfinity: true,
-    });
-    expect(far.objectAtInfinity).toBe(true);
-    expect(far.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 6);
+    expect(presbyopia.presetMode).toBe('presbyopia');
+    expect(presbyopia.axialElongationCm).toBe(0);
+    expect(presbyopia.objectAtInfinity).toBe(false);
+    expect(presbyopia.objectDistCm).toBe(25);
+    expect(presbyopia.focalLengthCm).toBeCloseTo(SINGLE_EYE_PRESET_SPECS.presbyopia.minFocalLengthCm, 3);
+    expect(presbyopia.accommodationLimitHit).toBe('min');
+    expect(presbyopia.glassesEnabled).toBe(false);
   });
 
-  it('disables autoAccommodate when manually elongating emmetropic eye axis and restores+refocuses on return to 0', () => {
-    const near = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+  it('auto-accommodates normal eye smoothly when dragging axial elongation, hitting limits on extreme short/long axes', () => {
+    // Viewing ∞: moderate short axis (-0.15 cm) is compensated by thickening crystalline lens
+    const compensatedShort = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'SET_AXIAL_ELONGATION',
+      axialElongationCm: -0.15,
+    });
+    expect(compensatedShort.focalLengthCm).toBeLessThan(EYE_F_MAX_CM);
+    expect(compensatedShort.focalLengthCm).toBeGreaterThan(SINGLE_EYE_PRESET_SPECS.emmetropia.minFocalLengthCm);
+    expect(compensatedShort.accommodationLimitHit).toBe('none');
+
+    // Extreme short axis (-0.38 cm) exceeds f_min = 1.453 cm -> hits min limit (manifest hyperopia)
+    const extremeShort = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'SET_AXIAL_ELONGATION',
+      axialElongationCm: -0.38,
+    });
+    expect(extremeShort.focalLengthCm).toBeCloseTo(SINGLE_EYE_PRESET_SPECS.emmetropia.minFocalLengthCm, 3);
+    expect(extremeShort.accommodationLimitHit).toBe('min');
+
+    // Elongated axis (+0.20 cm) at ∞ exceeds f_max = 1.70 cm -> hits max limit (axial myopia)
+    const elongated = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'SET_AXIAL_ELONGATION',
+      axialElongationCm: 0.2,
+    });
+    expect(elongated.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 3);
+    expect(elongated.accommodationLimitHit).toBe('max');
+
+    // Viewing 25 cm: small axial elongation (+0.10 cm) relaxes crystalline lens within range
+    const nearEmmetropia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
       type: 'SET_OBJECT_TARGET',
       objectAtInfinity: false,
       objectDistCm: 25,
     });
-    const manualDefocus = singleEyeReducer(near, {
-      type: 'SET_FOCAL_LENGTH',
-      focalLengthCm: EYE_F_MAX_CM,
-    });
-    const elongated = singleEyeReducer(manualDefocus, {
+    const nearMildLong = singleEyeReducer(nearEmmetropia, {
       type: 'SET_AXIAL_ELONGATION',
-      axialElongationCm: 0.25,
+      axialElongationCm: 0.1,
     });
-    expect(elongated.axialElongationCm).toBeCloseTo(0.25, 6);
-    expect(elongated.autoAccommodate).toBe(false);
-
-    const restored = singleEyeReducer(elongated, {
-      type: 'SET_AXIAL_ELONGATION',
-      axialElongationCm: 0,
-    });
-    expect(restored.axialElongationCm).toBe(0);
-    expect(restored.autoAccommodate).toBe(true);
-    expect(restored.focalLengthCm).toBeLessThan(EYE_F_MAX_CM);
+    expect(nearMildLong.focalLengthCm).toBeGreaterThan(nearEmmetropia.focalLengthCm);
+    expect(nearMildLong.focalLengthCm).toBeLessThan(EYE_F_MAX_CM);
+    expect(nearMildLong.accommodationLimitHit).toBe('none');
   });
 
-  it('clamps out-of-range focal length, axial elongation, object distance, and glasses focal length', () => {
-    const clampedF = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
-      type: 'SET_FOCAL_LENGTH',
-      focalLengthCm: 99,
+  it('auto-accommodates myopia when viewing near objects inside far point and relaxes presbyopia at infinity', () => {
+    const myopia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'APPLY_PRESET',
+      preset: 'myopia',
     });
-    expect(clampedF.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 6);
+    const myopiaNear = singleEyeReducer(myopia, {
+      type: 'SET_OBJECT_TARGET',
+      objectAtInfinity: false,
+      objectDistCm: 12,
+    });
+    expect(myopiaNear.focalLengthCm).toBeLessThan(EYE_F_MAX_CM);
+    expect(myopiaNear.accommodationLimitHit).toBe('none');
 
+    const presbyopia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'APPLY_PRESET',
+      preset: 'presbyopia',
+    });
+    const presbyopiaFar = singleEyeReducer(presbyopia, {
+      type: 'SET_OBJECT_TARGET',
+      objectAtInfinity: true,
+    });
+    expect(presbyopiaFar.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 3);
+    expect(presbyopiaFar.accommodationLimitHit).toBe('none');
+  });
+
+  it('couples corrective glasses with auto-accommodation so clinical Rx brings hyperopia & presbyopia into sharp focus', () => {
+    const hyperopia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'APPLY_PRESET',
+      preset: 'hyperopia',
+    });
+    const rx = evaluateAxialRefractionError(hyperopia.axialElongationCm);
+    expect(rx.correctionGlassesFocalCm).not.toBeNull();
+
+    const correctedNear = singleEyeReducer(hyperopia, {
+      type: 'SET_GLASSES',
+      enabled: true,
+      focalCm: rx.correctionGlassesFocalCm!,
+    });
+    expect(correctedNear.accommodationLimitHit).toBe('none');
+    const nearEval = evaluateHumanEyeABCD({
+      objectCoordXCm: 20 - correctedNear.objectDistCm,
+      eyePrincipalPlaneXCm: 20,
+      eyeFocalLengthCm: correctedNear.focalLengthCm,
+      axialElongationCm: correctedNear.axialElongationCm,
+      glassesFocalLengthCm: correctedNear.glassesFocalCm,
+    });
+    expect(nearEval.isSharpFocus).toBe(true);
+    expect(nearEval.retinalBlurRadiusCm).toBeLessThan(1e-4);
+
+    const correctedFar = singleEyeReducer(correctedNear, {
+      type: 'SET_OBJECT_TARGET',
+      objectAtInfinity: true,
+    });
+    expect(correctedFar.focalLengthCm).toBeCloseTo(EYE_F_MAX_CM, 2);
+    expect(correctedFar.accommodationLimitHit).toBe('none');
+  });
+
+  it('clamps out-of-range axial elongation, object distance, and ignores invalid glasses focal length', () => {
     const clampedAxial = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
       type: 'SET_AXIAL_ELONGATION',
       axialElongationCm: 3.5,
     });
-    expect(clampedAxial.axialElongationCm).toBeLessThanOrEqual(0.45);
+    expect(clampedAxial.axialElongationCm).toBeLessThanOrEqual(0.42);
 
     const clampedObj = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
       type: 'SET_OBJECT_TARGET',
@@ -133,39 +168,86 @@ describe('singleEyeReducer — atomic transitions without stale closure overwrit
       focalCm: 0,
     });
     expect(badGlasses.glassesFocalCm).toBe(INITIAL_SINGLE_EYE_STATE.glassesFocalCm);
+
+    // Ultra-mild myopia (ΔL = +0.01 cm -> ~-26°, f_g ≈ -386 cm) fits cleanly within ±400 cm (25° floor)
+    const mildMyopia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
+      type: 'SET_AXIAL_ELONGATION',
+      axialElongationCm: 0.01,
+    });
+    const mildRx = evaluateAxialRefractionError(mildMyopia.axialElongationCm);
+    const mildCorrected = singleEyeReducer(mildMyopia, {
+      type: 'SET_GLASSES',
+      enabled: true,
+      focalCm: mildRx.correctionGlassesFocalCm!,
+    });
+    expect(mildCorrected.glassesFocalCm).toBeCloseTo(mildRx.correctionGlassesFocalCm!, 2);
   });
 
-  it('preserves manual focal override made during non-zero axial elongation and clamps presbyopia focal length >= 1.64 cm', () => {
-    const elongated = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
-      type: 'SET_AXIAL_ELONGATION',
-      axialElongationCm: 0.25,
-    });
-    const manualF = singleEyeReducer(elongated, {
-      type: 'SET_FOCAL_LENGTH',
-      focalLengthCm: 1.55,
-    });
-    const backToZero = singleEyeReducer(manualF, {
-      type: 'SET_AXIAL_ELONGATION',
-      axialElongationCm: 0,
-    });
-    expect(backToZero.autoAccommodate).toBe(false);
-    expect(backToZero.focalLengthCm).toBeCloseTo(1.55, 6);
+  it('guarantees 100% sharp focus with zero spurious limit warning after exact prescription across the full eye grid', () => {
+    const cases: Array<{ preset: 'emmetropia' | 'myopia' | 'hyperopia' | 'presbyopia'; dl: number; u: number }> = [
+      { preset: 'emmetropia', dl: -0.42, u: Number.POSITIVE_INFINITY },
+      { preset: 'emmetropia', dl: -0.42, u: 10 },
+      { preset: 'myopia', dl: 0.28, u: Number.POSITIVE_INFINITY },
+      { preset: 'myopia', dl: 0.42, u: Number.POSITIVE_INFINITY },
+      { preset: 'hyperopia', dl: -0.31, u: Number.POSITIVE_INFINITY },
+      { preset: 'hyperopia', dl: -0.32, u: 25 },
+      { preset: 'hyperopia', dl: -0.32, u: 10 },
+      { preset: 'presbyopia', dl: 0, u: 25 },
+      { preset: 'presbyopia', dl: 0, u: 10 },
+    ];
+    for (const c of cases) {
+      const spec = SINGLE_EYE_PRESET_SPECS[c.preset];
+      let st = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, { type: 'APPLY_PRESET', preset: c.preset });
+      if (c.preset !== 'presbyopia') {
+        st = singleEyeReducer(st, { type: 'SET_AXIAL_ELONGATION', axialElongationCm: c.dl });
+      }
+      st = singleEyeReducer(st, {
+        type: 'SET_OBJECT_TARGET',
+        objectAtInfinity: c.u === Number.POSITIVE_INFINITY,
+        objectDistCm: c.u === Number.POSITIVE_INFINITY ? 25 : c.u,
+      });
 
-    const presbyopia = singleEyeReducer(INITIAL_SINGLE_EYE_STATE, {
-      type: 'APPLY_PRESET',
-      preset: 'presbyopia',
-    });
-    const clampedPresbyopiaF = singleEyeReducer(presbyopia, {
-      type: 'SET_FOCAL_LENGTH',
-      focalLengthCm: 1.45,
-    });
-    expect(clampedPresbyopiaF.focalLengthCm).toBeCloseTo(1.64, 6);
-
-    // APPLY_PRESET clears manualFocalDuringAxial so future ΔL -> 0 restores autoAccommodate
-    const viaMyopia = singleEyeReducer(manualF, { type: 'APPLY_PRESET', preset: 'myopia' });
-    const backEmmetropia = singleEyeReducer(viaMyopia, { type: 'APPLY_PRESET', preset: 'emmetropia' });
-    const reElongated = singleEyeReducer(backEmmetropia, { type: 'SET_AXIAL_ELONGATION', axialElongationCm: 0.25 });
-    const reZeroed = singleEyeReducer(reElongated, { type: 'SET_AXIAL_ELONGATION', axialElongationCm: 0 });
-    expect(reZeroed.autoAccommodate).toBe(true);
+      const ref = evaluateAxialRefractionError(st.axialElongationCm, EYE_GLASSES_TO_H_CM, EYE_F_MAX_CM);
+      let exactFG: number | null = null;
+      if (c.preset === 'presbyopia') {
+        exactFG = solveExactGlassesFocalCm({
+          objectDistCm: c.u,
+          eyeFocalLengthCm: spec.minFocalLengthCm,
+          axialElongationCm: st.axialElongationCm,
+        });
+      } else if (ref.correctionGlassesFocalCm !== null) {
+        const underDist = solveStandaloneEyeAccommodationCm({
+          objectDistCm: c.u,
+          axialElongationCm: st.axialElongationCm,
+          glassesFocalLengthCm: ref.correctionGlassesFocalCm,
+          minFocalLengthCm: spec.minFocalLengthCm,
+          maxFocalLengthCm: spec.maxFocalLengthCm,
+        });
+        exactFG = underDist.isWithinAccommodationRange
+          ? ref.correctionGlassesFocalCm
+          : solveExactGlassesFocalCm({
+              objectDistCm: c.u,
+              eyeFocalLengthCm: underDist.focalLengthCm,
+              axialElongationCm: st.axialElongationCm,
+            });
+      }
+      expect(exactFG).not.toBeNull();
+      const clamped =
+        exactFG! < 0 ? Math.max(-400, Math.min(-6.06, exactFG!)) : Math.max(6.06, Math.min(400, exactFG!));
+      const corrected = singleEyeReducer(st, {
+        type: 'SET_GLASSES',
+        enabled: true,
+        focalCm: Number(clamped.toFixed(3)),
+      });
+      const evalRes = evaluateHumanEyeABCD({
+        objectCoordXCm: c.u === Number.POSITIVE_INFINITY ? Number.NEGATIVE_INFINITY : 20 - c.u,
+        eyePrincipalPlaneXCm: 20,
+        eyeFocalLengthCm: corrected.focalLengthCm,
+        axialElongationCm: corrected.axialElongationCm,
+        glassesFocalLengthCm: corrected.glassesFocalCm,
+      });
+      expect(corrected.accommodationLimitHit).toBe('none');
+      expect(computeSingleEyeSharpnessPct(evalRes.retinalBlurRadiusCm)).toBe(100);
+    }
   });
 });

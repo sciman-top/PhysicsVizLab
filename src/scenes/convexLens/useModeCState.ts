@@ -1,13 +1,15 @@
 import { useMemo, useReducer, useState } from 'react';
 import {
   EYE_F_MAX_CM,
-  EYE_F_MIN_CM,
+  EYE_GLASSES_MAX_ABS_FOCAL_CM,
+  EYE_GLASSES_MIN_ABS_FOCAL_CM,
   EYE_GLASSES_TO_H_CM,
   EYE_VIEWING_MAIN_LENS_RADIUS_CM,
   evaluateAxialRefractionError,
   evaluateEyeViewingConvexLens,
   evaluateHumanEyeABCD,
   solveExactGlassesFocalCm,
+  solveStandaloneEyeAccommodationCm,
   type EyeViewingLensPreset,
 } from '../../domain/optics/humanEyeEngine';
 import {
@@ -23,7 +25,13 @@ import {
   EYE_VIEW_MAX_U_CM,
   EYE_VIEW_MIN_U_CM,
 } from './constants';
-import { INITIAL_SINGLE_EYE_STATE, singleEyeReducer, type SingleEyeState } from './eyeStateReducer';
+import {
+  INITIAL_SINGLE_EYE_STATE,
+  SINGLE_EYE_PRESET_SPECS,
+  singleEyeReducer,
+  solveSingleEyeAutoState,
+  type SingleEyeState,
+} from './eyeStateReducer';
 
 export interface ModeCInitialUrlParams {
   readonly focalLengthCm?: number;
@@ -33,24 +41,18 @@ export interface ModeCInitialUrlParams {
 
 function buildInitialSingleEyeState(initialParams?: ModeCInitialUrlParams): SingleEyeState {
   if (!initialParams) return INITIAL_SINGLE_EYE_STATE;
-  const hasF = typeof initialParams.focalLengthCm === 'number' && Number.isFinite(initialParams.focalLengthCm);
   const hasU = typeof initialParams.objectDistanceCm === 'number' && Number.isFinite(initialParams.objectDistanceCm);
   const hasInf = typeof initialParams.objectAtInfinity === 'boolean';
-  if (!hasF && !hasU && !hasInf) return INITIAL_SINGLE_EYE_STATE;
+  if (!hasU && !hasInf) return INITIAL_SINGLE_EYE_STATE;
   const nextInf = hasInf ? initialParams.objectAtInfinity! : hasU ? false : INITIAL_SINGLE_EYE_STATE.objectAtInfinity;
   const nextU = hasU
     ? Number(Math.max(10, Math.min(104, initialParams.objectDistanceCm!)).toFixed(1))
     : INITIAL_SINGLE_EYE_STATE.objectDistCm;
-  const nextF = hasF
-    ? Number(Math.max(EYE_F_MIN_CM, Math.min(EYE_F_MAX_CM, initialParams.focalLengthCm!)).toFixed(2))
-    : INITIAL_SINGLE_EYE_STATE.focalLengthCm;
-  return {
+  return solveSingleEyeAutoState({
     ...INITIAL_SINGLE_EYE_STATE,
     objectAtInfinity: nextInf,
     objectDistCm: nextU,
-    focalLengthCm: nextF,
-    autoAccommodate: hasF ? false : INITIAL_SINGLE_EYE_STATE.autoAccommodate,
-  };
+  });
 }
 
 export function useModeCState(
@@ -72,7 +74,7 @@ export function useModeCState(
     objectAtInfinity: eyeObjectAtInfinity,
     objectDistCm: eyeObjectDistCm,
     showLabels: eyeShowLabels,
-    autoAccommodate: eyeAutoAccommodate,
+    accommodationLimitHit: eyeAccommodationLimitHit,
   } = singleEyeState;
 
   const [eyeViewSourceKind, setEyeViewSourceKind] = useState<'f-led' | 'candle'>('f-led');
@@ -99,29 +101,66 @@ export function useModeCState(
   );
   const [eyeViewShowLabels, setEyeViewShowLabels] = useState(true);
 
+  // True relaxed-eye far-point refraction error (never polluted by near accommodation or hyperopic compensation).
   const eyeRefraction = useMemo(
-    () =>
-      evaluateAxialRefractionError(
-        eyeAxialElongationCm,
-        EYE_GLASSES_TO_H_CM,
-        eyePresetMode === 'presbyopia'
-          ? EYE_F_MAX_CM
-          : eyeObjectAtInfinity || !eyeAutoAccommodate
-            ? eyeFocalLengthCm
-            : EYE_F_MAX_CM,
-      ),
-    [eyePresetMode, eyeAxialElongationCm, eyeObjectAtInfinity, eyeAutoAccommodate, eyeFocalLengthCm],
+    () => evaluateAxialRefractionError(eyeAxialElongationCm, EYE_GLASSES_TO_H_CM, EYE_F_MAX_CM),
+    [eyeAxialElongationCm],
   );
 
-  const exactGlassesFocalCm = useMemo(
-    () =>
-      solveExactGlassesFocalCm({
-        objectDistCm: eyeObjectAtInfinity ? Number.POSITIVE_INFINITY : eyeObjectDistCm,
-        eyeFocalLengthCm,
+  // Clinical prescription for "精准配镜":
+  // - Presbyopia: no glasses needed when viewing within accommodation range (e.g. far ∞);
+  //   when viewing near beyond f_min, prescribe the exact reading convex lens.
+  // - Axial myopia / hyperopia: prefer the relaxed-eye full distance Rx whenever it keeps
+  //   the current object distance within accommodation range (so one pair works for both far & 25 cm);
+  //   if an extreme near target (e.g. 10~18 cm for 40yo hyperopia) still exceeds f_min under distance Rx,
+  //   fall back to the exact near-vision Rx for the current object distance.
+  // - Emmetropia (ΔL = 0) viewing closer than near point: prescribe exact near aid.
+  const exactGlassesFocalCm = useMemo(() => {
+    const spec = SINGLE_EYE_PRESET_SPECS[eyePresetMode];
+    const objDist = eyeObjectAtInfinity ? Number.POSITIVE_INFINITY : eyeObjectDistCm;
+    const bareAccom = solveStandaloneEyeAccommodationCm({
+      objectDistCm: objDist,
+      axialElongationCm: eyeAxialElongationCm,
+      minFocalLengthCm: spec.minFocalLengthCm,
+      maxFocalLengthCm: spec.maxFocalLengthCm,
+    });
+    if (eyePresetMode === 'presbyopia') {
+      if (eyeObjectAtInfinity || bareAccom.isWithinAccommodationRange) return null;
+      return solveExactGlassesFocalCm({
+        objectDistCm: eyeObjectDistCm,
+        eyeFocalLengthCm: spec.minFocalLengthCm,
         axialElongationCm: eyeAxialElongationCm,
-      }),
-    [eyeObjectAtInfinity, eyeObjectDistCm, eyeFocalLengthCm, eyeAxialElongationCm],
-  );
+      });
+    }
+    if (eyeRefraction.correctionGlassesFocalCm !== null) {
+      const distRx = eyeRefraction.correctionGlassesFocalCm;
+      const underDistRx = solveStandaloneEyeAccommodationCm({
+        objectDistCm: objDist,
+        axialElongationCm: eyeAxialElongationCm,
+        glassesFocalLengthCm: distRx,
+        minFocalLengthCm: spec.minFocalLengthCm,
+        maxFocalLengthCm: spec.maxFocalLengthCm,
+      });
+      if (underDistRx.isWithinAccommodationRange) {
+        return distRx;
+      }
+      return (
+        solveExactGlassesFocalCm({
+          objectDistCm: objDist,
+          eyeFocalLengthCm: underDistRx.focalLengthCm,
+          axialElongationCm: eyeAxialElongationCm,
+        }) ?? distRx
+      );
+    }
+    if (!bareAccom.isWithinAccommodationRange) {
+      return solveExactGlassesFocalCm({
+        objectDistCm: objDist,
+        eyeFocalLengthCm: bareAccom.focalLengthCm,
+        axialElongationCm: eyeAxialElongationCm,
+      });
+    }
+    return null;
+  }, [eyePresetMode, eyeObjectAtInfinity, eyeObjectDistCm, eyeAxialElongationCm, eyeRefraction]);
 
   const eyeResult = useMemo(
     () =>
@@ -244,29 +283,28 @@ export function useModeCState(
         setEyeViewGlassesX(safeGlassesX);
       }
       if (recomputeMode) {
-        const recomputed = evaluateEyeViewingConvexLens({
-          lensFocalLengthCm: eyeViewLensF,
-          objectDistanceCm: eyeViewObjU,
-          eyeXCm: safeEyeX,
-          glassesFocalLengthCm: eyeViewGlassesFocalCm,
-          glassesXCm: safeGlassesX,
-          mainLensRadiusCm: EYE_VIEWING_MAIN_LENS_RADIUS_CM,
-        });
-        const fOpt = recomputed.exactCorrectionGlassesFocalCm;
         if (recomputeMode === 'convex') {
-          setEyeViewGlassesFocalCm(
-            fOpt !== null && fOpt > 0 ? Number(Math.max(2, Math.min(66.67, fOpt)).toFixed(2)) : 10.0,
-          );
+          // Start at a low initial power (+100°) so students clearly see defocus before tuning or clicking 精准配镜
+          setEyeViewGlassesFocalCm(100.0);
         } else if (recomputeMode === 'concave') {
-          setEyeViewGlassesFocalCm(
-            fOpt !== null && fOpt < 0 ? Number(Math.max(-66.67, Math.min(-2, fOpt)).toFixed(2)) : -16.67,
-          );
-        } else if (fOpt !== null) {
-          setEyeViewGlassesFocalCm(
-            fOpt < 0
-              ? Number(Math.max(-66.67, Math.min(-2, fOpt)).toFixed(2))
-              : Number(Math.max(2, Math.min(66.67, fOpt)).toFixed(2)),
-          );
+          setEyeViewGlassesFocalCm(-100.0);
+        } else {
+          const recomputed = evaluateEyeViewingConvexLens({
+            lensFocalLengthCm: eyeViewLensF,
+            objectDistanceCm: eyeViewObjU,
+            eyeXCm: safeEyeX,
+            glassesFocalLengthCm: eyeViewGlassesFocalCm,
+            glassesXCm: safeGlassesX,
+            mainLensRadiusCm: EYE_VIEWING_MAIN_LENS_RADIUS_CM,
+          });
+          const fOpt = recomputed.exactCorrectionGlassesFocalCm;
+          if (fOpt !== null) {
+            setEyeViewGlassesFocalCm(
+              fOpt < 0
+                ? Number(Math.max(-EYE_GLASSES_MAX_ABS_FOCAL_CM, Math.min(-EYE_GLASSES_MIN_ABS_FOCAL_CM, fOpt)).toFixed(2))
+                : Number(Math.max(EYE_GLASSES_MIN_ABS_FOCAL_CM, Math.min(EYE_GLASSES_MAX_ABS_FOCAL_CM, fOpt)).toFixed(2)),
+            );
+          }
         }
       }
     }
@@ -322,7 +360,7 @@ export function useModeCState(
     eyeObjectAtInfinity,
     eyeObjectDistCm,
     eyeShowLabels,
-    eyeAutoAccommodate,
+    eyeAccommodationLimitHit,
     eyeViewSourceKind,
     setEyeViewSourceKind,
     eyeViewLensF,

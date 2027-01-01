@@ -689,6 +689,23 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
             : p.sourceKind === 'point-bulb'
               ? ('point' as const)
               : undefined;
+        let blindZoneLeftCm = p.mirrorOpticalX ? p.lensXCm - BENCH_MAX_X_CM - 4 : BENCH_MIN_X_CM - p.lensXCm - 4;
+        if (!p.collimatedParallel && (p.sourceKind === 'f-led' || p.sourceKind === 'uniform-disk')) {
+          const occX = effectiveOpticalOccX;
+          const uObj = p.objectDistanceCm;
+          if (occX < -0.05 && uObj > Math.abs(occX)) {
+            const yCut = p.lensOffsetYCm + p.occluderOffsetYCm;
+            const yLensBot = p.lensOffsetYCm - DEFAULT_LENS_RADIUS_CM;
+            const yLensTop = p.lensOffsetYCm + DEFAULT_LENS_RADIUS_CM;
+            const yZoneBotAtObj = yLensBot + ((yCut - yLensBot) / occX) * -uObj;
+            const yZoneTopAtObj = yLensTop + ((yCut + occCardSize - yLensTop) / occX) * -uObj;
+            const srcCenterY = p.sourceKind === 'f-led' ? 1.75 + fLedOffsetY : p.sourceOffsetYCm;
+            const srcHalfH = p.sourceKind === 'f-led' ? 3.35 : p.sourceDiameterCm * 0.5;
+            if (Math.max(yZoneBotAtObj, yZoneTopAtObj) >= srcCenterY - srcHalfH && Math.min(yZoneBotAtObj, yZoneTopAtObj) <= srcCenterY + srcHalfH) {
+              blindZoneLeftCm = -uObj;
+            }
+          }
+        }
         raysApi.updateOcclusionBlindZone({
           occluderMode: p.occluderMode,
           occluderXCm: effectiveOpticalOccX,
@@ -696,7 +713,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
           occluderCardSizeCm: occCardSize,
           lensRadiusCm: DEFAULT_LENS_RADIUS_CM,
           lensOffsetYCm: p.lensOffsetYCm,
-          xLeftCm: p.collimatedParallel ? undefined : -p.objectDistanceCm,
+          xLeftCm: blindZoneLeftCm,
           visible: p.showBlindZone !== false && !p.collimatedParallel,
           showUmbra: p.showUmbraZone === true && umbraSourceKind !== undefined,
           umbraSourceKind,

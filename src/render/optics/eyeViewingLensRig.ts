@@ -838,44 +838,68 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
         addTube(pLens, pSegStart, UNENTERED_RAY_HEX, 0.044, 0.52);
       }
       const eyeballHit = findOuterEyeballHit(startX, startY, segSlope);
+      const missedGlasses = useGlasses && !hitsGlasses;
+      const tailRadius = missedGlasses ? 0.018 : 0.028;
+      const tailOpacity = missedGlasses ? 0.14 : 0.36;
       if (eyeballHit) {
-        addTube(pSegStart, eyeballHit, UNENTERED_RAY_HEX, 0.028, 0.34);
+        addTube(pSegStart, eyeballHit, UNENTERED_RAY_HEX, tailRadius, tailOpacity);
         continue;
       }
       const yEnd = startY + segSlope * (xRightEdge - startX);
       if (yEnd <= 14 && yEnd >= railClipY) {
-        addTube(pSegStart, new Vector3(xRightEdge, yEnd, 0), UNENTERED_RAY_HEX, 0.028, 0.34);
+        addTube(pSegStart, new Vector3(xRightEdge, yEnd, 0), UNENTERED_RAY_HEX, tailRadius, tailOpacity);
       } else if (Math.abs(segSlope) > 1e-6) {
         const yClip = yEnd > 14 ? 14 : railClipY;
         const xClip = startX + (yClip - startY) / segSlope;
         if (xClip > startX + 0.05) {
-          addTube(pSegStart, new Vector3(xClip, yClip, 0), UNENTERED_RAY_HEX, 0.028, 0.34);
+          addTube(pSegStart, new Vector3(xClip, yClip, 0), UNENTERED_RAY_HEX, tailRadius, tailOpacity);
         }
       }
     }
 
+    let bundleObjY = y0;
+    let bundleB1 = B1;
+    let bundleFocusY = focusVisY;
     const enteredRays: Array<{ yL: number; isCenter: boolean; colorHex: number; innerHex: number }> = [];
-    if (hasEnteredInterval) {
-      let yCenter = 0.5 * (safeLo + safeHi);
-      if (Math.abs(aEye) > 1e-9) {
-        const yZero = -bEye / aEye;
-        if (yZero >= safeLo && yZero <= safeHi) {
-          yCenter = yZero;
-        }
+    const populateEnteredRays = (lo: number, hi: number, aE: number, bE: number, evalY: (yL: number) => number) => {
+      let yCenter = 0.5 * (lo + hi);
+      if (Math.abs(aE) > 1e-9) {
+        const yZero = -bE / aE;
+        if (yZero >= lo && yZero <= hi) yCenter = yZero;
       }
-      if (safeHi - safeLo >= 0.06) {
-        // Order: lower-pupil-edge (magenta), center chief ray (cyan), upper-pupil-edge (yellow)
-        const yAtLo = evalYAtEye(safeLo);
-        const yAtHi = evalYAtEye(safeHi);
-        const yBot = yAtLo <= yAtHi ? safeLo : safeHi;
-        const yTop = yAtLo <= yAtHi ? safeHi : safeLo;
-        enteredRays.push({ yL: yBot, isCenter: false, colorHex: 0xff4d8d, innerHex: 0xff77aa });
-        enteredRays.push({ yL: yCenter, isCenter: true, colorHex: 0x00f0ff, innerHex: 0x4df4ff });
-        enteredRays.push({ yL: yTop, isCenter: false, colorHex: 0xffdf20, innerHex: 0xffe84d });
+      if (hi - lo >= 0.06) {
+        const [yBot, yTop] = evalY(lo) <= evalY(hi) ? [lo, hi] : [hi, lo];
+        enteredRays.push(
+          { yL: yBot, isCenter: false, colorHex: 0xff4d8d, innerHex: 0xff77aa },
+          { yL: yCenter, isCenter: true, colorHex: 0x00f0ff, innerHex: 0x4df4ff },
+          { yL: yTop, isCenter: false, colorHex: 0xffdf20, innerHex: 0xffe84d },
+        );
       } else {
         enteredRays.push({ yL: yCenter, isCenter: true, colorHex: 0x00f0ff, innerHex: 0x4df4ff });
       }
+    };
+    if (hasEnteredInterval) {
+      populateEnteredRays(safeLo, safeHi, aEye, bEye, evalYAtEye);
+    } else {
+      // Fallback when off-axis tip A(+0.9) is vignetted by glasses rim: trace on-axis center bundle (-u, 0)
+      let [axLo, axHi] = useGlasses
+        ? intersectLinearBound(-MAIN_APERTURE_R, MAIN_APERTURE_R, 1 + A1 * xG, 0, 1.72)
+        : [-MAIN_APERTURE_R, MAIN_APERTURE_R];
+      const evalAxAtEye = (yL: number): number => {
+        const m1 = A1 * yL;
+        if (!useGlasses) return yL + m1 * eyeX;
+        const yAtG = yL + m1 * xG;
+        return yAtG + dGH * (m1 - yAtG * P_g);
+      };
+      const aAxEye = evalAxAtEye(1);
+      [axLo, axHi] = intersectLinearBound(axLo, axHi, aAxEye, 0, EYE_PUPIL_VIS_R);
+      if (axHi >= axLo - 1e-4) {
+        const clampedLo = Math.max(-MAIN_APERTURE_R, Math.min(MAIN_APERTURE_R, axLo));
+        bundleObjY = 0; bundleB1 = 0; bundleFocusY = 0;
+        populateEnteredRays(clampedLo, Math.max(clampedLo, Math.min(MAIN_APERTURE_R, axHi)), aAxEye, 0, evalAxAtEye);
+      }
     }
+    const pBundleObj = new Vector3(-u, bundleObjY, 0);
 
     // Subtle translucent ribbon filling the continuous pupil-accepted beam envelope (splits cleanly at real focus crossings)
     const addBeamRibbonSegment = (
@@ -944,7 +968,7 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
     }> = [];
     for (const { yL, isCenter: isCenterRay, colorHex: rayHex, innerHex } of enteredRays) {
       const pLens = new Vector3(0, yL, 0);
-      const m1 = A1 * yL + B1;
+      const m1 = A1 * yL + bundleB1;
       const yAtG = yL + m1 * xG;
       const hitsGlasses = useGlasses;
       const mAfterG = hitsGlasses ? m1 - yAtG * P_g : m1;
@@ -957,7 +981,7 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
       const outerOp = isCenterRay ? 0.99 : 0.92;
       const innerR = isCenterRay ? 0.068 : 0.050;
       const innerOp = isCenterRay ? 0.99 : 0.94;
-      addTube(pObj, pLens, rayHex, outerR, outerOp);
+      addTube(pBundleObj, pLens, rayHex, outerR, outerOp);
 
       if (hitsGlasses) {
         addTube(pLens, pGlass, rayHex, outerR, outerOp);
@@ -974,16 +998,16 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
         enteredVirtualLensOrigins.push(pLens);
       }
 
-      // Inside eyeball: exact straight ray driven by the physical conjugate focus (focusVisX, focusVisY)
+      // Inside eyeball: exact straight ray driven by the physical conjugate focus (focusVisX, bundleFocusY)
       // from humanEyeEngine.ts so 3D convergence/divergence matches HUD diagnosis 100%!
       const isDegenerateFocus = vEyePhys !== null && Math.abs(vEyePhys) < 1e-2;
       let mInside: number;
       if (isBlindAtReal || isDegenerateFocus) {
         mInside = mAfterG / EYE_N_VITREOUS;
       } else if ((hasRealFocus || hasVirtualFocus) && Math.abs(focusVisX) >= 1e-2) {
-        mInside = (focusVisY - yAtEye) / focusVisX;
+        mInside = (bundleFocusY - yAtEye) / focusVisX;
       } else {
-        mInside = mChiefInside;
+        mInside = bundleObjY === 0 ? 0 : mChiefInside;
       }
       const pRetina = intersectRetinaWall(eyeX, yAtEye, mInside);
       let pInsideFocus: Vector3 | null = null;
@@ -1016,7 +1040,7 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
 
       arrowCandidates.push({
         isCenter: isCenterRay,
-        pObj,
+        pObj: pBundleObj,
         pLens,
         pMid: hitsGlasses ? pGlass : pEyeIn,
         pEyeIn,
@@ -1031,7 +1055,7 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
         (typeof outerPaths)[number],
         (typeof outerPaths)[number],
       ];
-      addBeamRibbonSegment(pObj, pObj, bBot.pLens, bTop.pLens, 0.10, 0x38bdf8);
+      addBeamRibbonSegment(pBundleObj, pBundleObj, bBot.pLens, bTop.pLens, 0.10, 0x38bdf8);
       if (useGlasses) {
         addBeamRibbonSegment(bBot.pLens, bTop.pLens, bBot.pGlass, bTop.pGlass, 0.11, 0x38bdf8);
         addBeamRibbonSegment(bBot.pGlass, bTop.pGlass, bBot.pEyeIn, bTop.pEyeIn, 0.12, 0x38bdf8);
@@ -1080,7 +1104,7 @@ export function createEyeViewingLens3DRig(onReady?: () => void): EyeViewingLens3
     //   1. Real primary image S' acting as virtual object behind eye (bare-eye) or behind glasses (glasses intercept before S')
     //   2. Virtual primary image S' (u < f) to the left of main convex lens
     if (res.primaryImageXCm !== null && res.primaryMagnification !== null && Math.abs(res.primaryImageXCm) <= 68) {
-      const targetS = new Vector3(res.primaryImageXCm, y0 * res.primaryMagnification, 0);
+      const targetS = new Vector3(res.primaryImageXCm, bundleObjY * res.primaryMagnification, 0);
       const interceptX = useGlasses ? xG : eyeX;
       if (res.primaryImageType === 'real' && enteredDashOrigins.length > 0 && interceptX < res.primaryImageXCm - 0.5) {
         addDashed(enteredDashOrigins[0]!, targetS, 0x22d3ee, 0.78);

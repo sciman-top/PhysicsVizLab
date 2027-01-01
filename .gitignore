@@ -83,6 +83,7 @@ references/legacy/
 deliverables/*.html
 deliverables/PhysicsVizLab合集/
 deliverables/教学插图/
+deliverables/教学视频/
 dist-offline/
 docs/*.docx
 assets/models/solenoid-ampere/_tex_*.png

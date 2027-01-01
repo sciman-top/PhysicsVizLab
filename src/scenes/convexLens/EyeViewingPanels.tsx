@@ -1,6 +1,9 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import {
   computeEyeViewingPerceptionMetrics,
+  EYE_GLASSES_MAX_DEG,
+  EYE_GLASSES_MIN_DEG,
+  EYE_GLASSES_STEP_DEG,
   EYE_GLASSES_TO_H_CM,
   EYE_VIEWING_LENS_PRESETS,
   EYE_VIEWING_MAIN_LENS_RADIUS_CM,
@@ -46,7 +49,6 @@ export function EyeViewingPerceptionCard({
   rightOffsetPx?: number;
 }) {
   const clipIdBase = useId();
-  const [collapsed, setCollapsed] = useState(false);
   const retinaClipId = `${clipIdBase}-retina-aperture-clip`;
   const brainClipId = `${clipIdBase}-brain-aperture-clip`;
   // Physically calibrated blur: proportional to retinal blur radius so Wang Yaoqiang Fig. 8
@@ -168,42 +170,6 @@ export function EyeViewingPerceptionCard({
       ? ` · 线度 ${Math.abs(result.primaryMagnification).toFixed(2)}×`
       : '';
 
-  if (collapsed) {
-    return (
-      <div
-        style={{
-          position: 'absolute',
-          top: 18,
-          right: rightOffsetPx,
-          zIndex: 11,
-          pointerEvents: 'auto',
-        }}
-      >
-        <button
-          type="button"
-          aria-expanded={false}
-          onClick={() => setCollapsed(false)}
-          style={{
-            minHeight: 40,
-            padding: '0 15px',
-            borderRadius: 10,
-            border: '1px solid rgba(56, 189, 248, 0.52)',
-            background: 'var(--pvl-pill-bg)',
-            color: 'var(--pvl-pill-text)',
-            fontSize: 16,
-            fontWeight: 700,
-            cursor: 'pointer',
-            backdropFilter: 'blur(8px)',
-            whiteSpace: 'nowrap',
-            touchAction: 'manipulation',
-          }}
-        >
-          视觉成像对比 ▾
-        </button>
-      </div>
-    );
-  }
-
   return (
     <div
       style={{
@@ -224,32 +190,6 @@ export function EyeViewingPerceptionCard({
         gap: 8,
       }}
     >
-      <button
-        type="button"
-        aria-label="收起视觉成像对比卡片"
-        aria-expanded={true}
-        onClick={() => setCollapsed(true)}
-        title="收起视觉对比卡片以便观察右侧光路与人眼"
-        style={{
-          position: 'absolute',
-          top: 8,
-          right: 10,
-          minHeight: 36,
-          height: 36,
-          padding: '0 12px',
-          borderRadius: 8,
-          border: '1px solid var(--pvl-control-border)',
-          background: 'var(--pvl-control-bg)',
-          color: 'var(--pvl-control-text)',
-          fontSize: 15,
-          fontWeight: 700,
-          cursor: 'pointer',
-          pointerEvents: 'auto',
-          touchAction: 'manipulation',
-        }}
-      >
-        收起
-      </button>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
         {/* Reference: Original object at 25 cm near-point (1.00x) */}
         <div style={{ width: 176, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
@@ -514,7 +454,7 @@ export function EyeViewingControlBarSlice(props: {
         }}
         title={eyeViewGlassesEnabled ? '眼镜片度数' : '戴上凸透镜或凹透镜后可调'}
       >
-        <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 74, display: 'inline-block' }}>
+        <span style={{ fontVariantNumeric: 'tabular-nums', width: 96, flexShrink: 0, display: 'inline-block' }}>
           {eyeViewGlassesEnabled
             ? `${eyeViewGlassesFocalCm > 0 ? '凸' : '凹'} ${Math.abs(eyeViewGlassesFocalCm) > 1e-3 ? Math.round(Math.abs(10000 / eyeViewGlassesFocalCm)) : 0} 度`
             : '未配镜'}
@@ -523,16 +463,16 @@ export function EyeViewingControlBarSlice(props: {
           type="range"
           aria-label="眼镜片度数"
           disabled={!eyeViewGlassesEnabled}
-          min={150}
-          max={5000}
-          step={1}
+          min={EYE_GLASSES_MIN_DEG}
+          max={EYE_GLASSES_MAX_DEG}
+          step={EYE_GLASSES_STEP_DEG}
           value={
             Math.abs(eyeViewGlassesFocalCm) > 1e-3
-              ? Math.max(150, Math.min(5000, Math.round(Math.abs(10000 / eyeViewGlassesFocalCm))))
-              : 150
+              ? Math.max(EYE_GLASSES_MIN_DEG, Math.min(EYE_GLASSES_MAX_DEG, Math.round(Math.abs(10000 / eyeViewGlassesFocalCm))))
+              : EYE_GLASSES_MIN_DEG
           }
           onChange={(e) => {
-            const deg = Math.max(150, Math.min(5000, Number(e.target.value)));
+            const deg = Math.max(EYE_GLASSES_MIN_DEG, Math.min(EYE_GLASSES_MAX_DEG, Number(e.target.value)));
             const sign = eyeViewGlassesFocalCm < 0 ? -1 : 1;
             onChangeGlassesFocalCm(Number((sign * (10000 / deg)).toFixed(2)));
           }}

@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://physicsvizlab.local/schemas/lesson-storyboard.schema.json",
+  "title": "PhysicsVizLab Interactive HTML Lesson Video Storyboard",
+  "type": "object",
+  "required": ["schemaVersion", "slug", "title", "lessonHtml", "tts", "shots"],
+  "properties": {
+    "schemaVersion": { "type": "string", "enum": ["1.0", "1.1"] },
+    "slug": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "subtitle": { "type": "string" },
+    "lessonHtml": { "type": "string", "minLength": 1 },
+    "sceneId": { "type": "string", "minLength": 1 },
+    "minimalHud": { "type": "boolean", "default": true },
+    "stageOnly": { "type": "boolean", "default": true },
+    "fps": { "type": "integer", "minimum": 15, "maximum": 60, "default": 30 },
+    "canvas": {
+      "type": "object",
+      "properties": {
+        "width": { "type": "integer", "minimum": 640, "default": 1920 },
+        "height": { "type": "integer", "minimum": 360, "default": 1080 }
+      }
+    },
+    "tts": {
+      "type": "object",
+      "properties": {
+        "backend": { "type": "string", "enum": ["edge", "gemini"], "default": "edge" },
+        "model": { "type": "string" },
+        "voice": { "type": "string" },
+        "rate": { "type": "string", "default": "+2%" },
+        "pitch": { "type": "string", "default": "+0Hz" },
+        "stylePrompt": { "type": "string" },
+        "padStartSec": { "type": "number", "minimum": 0, "default": 0.14 },
+        "padEndSec": { "type": "number", "minimum": 0, "default": 0.24 }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "chapter", "narration", "lessonState"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "kind": { "type": "string", "const": "lesson" },
+          "chapter": { "type": "string" },
+          "narration": { "type": "string" },
+          "spokenNarration": { "type": "string" },
+          "audioOverride": { "type": ["string", "null"] },
+          "stylePrompt": { "type": "string" },
+          "padStartSec": { "type": "number", "minimum": 0 },
+          "padEndSec": { "type": "number", "minimum": 0 },
+          "silentDurationSec": { "type": "number", "minimum": 0.2 },
+          "lessonState": {
+            "type": "object",
+            "properties": {
+              "urlQuery": { "type": "string" },
+              "forceReload": { "type": "boolean" },
+              "skipBaseAfterFrame0": { "type": "boolean" },
+              "autoTrackScreen": { "type": "boolean" },
+              "start": { "type": "object" },
+              "events": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/stateEvent" }
+              },
+              "onceEvents": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/stateEvent" }
+              },
+              "tracks": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/trackKeyframe" }
+                }
+              },
+              "cameraStart": { "$ref": "#/$defs/cameraPose" },
+              "cameraEnd": { "$ref": "#/$defs/cameraPose" },
+              "cameraTrack": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["pos", "target"],
+                  "properties": {
+                    "at": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "atCue": { "type": "string", "minLength": 1 },
+                    "cueEdge": { "type": "string", "enum": ["start", "end"], "default": "start" },
+                    "cueOffsetSec": { "type": "number", "default": 0 },
+                    "pos": { "$ref": "#/$defs/vec3" },
+                    "target": { "$ref": "#/$defs/vec3" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "cameraPose": {
+      "type": "object",
+      "required": ["pos", "target"],
+      "properties": {
+        "pos": { "$ref": "#/$defs/vec3" },
+        "target": { "$ref": "#/$defs/vec3" }
+      }
+    },
+    "stateEvent": {
+      "type": "object",
+      "required": ["patch"],
+      "properties": {
+        "atRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "atCue": { "type": "string", "minLength": 1 },
+        "cueEdge": { "type": "string", "enum": ["start", "end"], "default": "start" },
+        "cueOffsetSec": { "type": "number", "default": 0 },
+        "patch": { "type": "object" }
+      }
+    },
+    "trackKeyframe": {
+      "type": "object",
+      "required": ["value"],
+      "properties": {
+        "at": { "type": "number", "minimum": 0, "maximum": 1 },
+        "atCue": { "type": "string", "minLength": 1 },
+        "cueEdge": { "type": "string", "enum": ["start", "end"], "default": "start" },
+        "cueOffsetSec": { "type": "number", "default": 0 },
+        "value": {}
+      }
+    }
+  }
+}

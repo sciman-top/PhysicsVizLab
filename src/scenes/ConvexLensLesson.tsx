@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { EYE_F_MAX_CM, EYE_F_MIN_CM } from '../domain/optics/humanEyeEngine';
 import {
   BENCH_FOCAL_MAX_CM,
   BENCH_FOCAL_MIN_CM,
@@ -209,9 +208,7 @@ export function ConvexLensLesson() {
       ? modeC.eyeSubMode === 'view-lens'
         ? 'eye-view-lens'
         : 'eye-lab'
-      : labMode === 'mode-b' && modeB.modeBViewMode === '3d' && modeB.modeBRetinaEnabled
-        ? 'mode-b-eye'
-        : 'side-2d';
+      : 'side-2d';
 
   const issueCamera = (preset: LessonCameraPreset) => {
     camSeqRef.current += 1;
@@ -336,11 +333,31 @@ export function ConvexLensLesson() {
   useSceneDirector('convex-lens', {
     getState: () =>
       labMode === 'mode-b'
-        ? { labMode, focalLengthCm: modeB.focalLengthCm, objectDistanceCm: modeB.objectDistanceCm }
+        ? {
+            labMode,
+            modeBViewMode: modeB.modeBViewMode,
+            modeBObject: modeB.modeBObject,
+            modeBRetinaEnabled: modeB.modeBRetinaEnabled,
+            modeB2DPlaying: modeB.modeB2DPlaying,
+            modeB2DPointT: modeB.modeB2DPointT,
+            modeB2DShowFullLocus: modeB.modeB2DShowFullLocus,
+            focalLengthCm: modeB.focalLengthCm,
+            objectDistanceCm: modeB.objectDistanceCm,
+          }
         : labMode === 'mode-c'
           ? modeC.eyeSubMode === 'view-lens'
             ? { labMode, focalLengthCm: modeC.eyeViewLensF, objectDistanceCm: modeC.eyeViewObjU }
-            : { labMode, focalLengthCm: modeC.eyeFocalLengthCm, objectDistanceCm: modeC.eyeObjectDistCm, eyeObjectAtInfinity: modeC.eyeObjectAtInfinity }
+            : {
+                labMode,
+                eyePresetMode: modeC.eyePresetMode,
+                eyeAxialElongationCm: modeC.eyeAxialElongationCm,
+                focalLengthCm: modeC.eyeFocalLengthCm,
+                objectDistanceCm: modeC.eyeObjectDistCm,
+                eyeObjectAtInfinity: modeC.eyeObjectAtInfinity,
+                eyeGlassesEnabled: modeC.eyeGlassesEnabled,
+                eyeGlassesFocalCm: modeC.eyeGlassesFocalCm,
+                eyeAccommodationLimitHit: modeC.eyeAccommodationLimitHit,
+              }
           : {
               labMode,
               focalLengthCm: modeA.focalLengthCm,
@@ -359,28 +376,79 @@ export function ConvexLensLesson() {
     applyState: (patch) => {
       if (labMode === 'mode-b') {
         validatePreset(patch, {
-          focalLengthCm: presetNumber(modeB.modeBViewMode === '2d' ? 5 : MIN_FOCAL_LENGTH_CM, MAX_FOCAL_LENGTH_CM),
+          modeBViewMode: presetEnum(['2d', '3d'] as const),
+          modeBObject: presetEnum(['sphere', 'cube', 'cone'] as const),
+          modeBRetinaEnabled: presetBoolean,
+          modeB2DPlaying: presetBoolean,
+          modeB2DPointT: presetNumber(0, 1),
+          modeB2DShowFullLocus: presetBoolean,
+          focalLengthCm: presetNumber(MIN_FOCAL_LENGTH_CM, MAX_FOCAL_LENGTH_CM),
           objectDistanceCm: presetNumber(MIN_OBJECT_DISTANCE_CM, MAX_OBJECT_DISTANCE_CM),
         });
         updateUDraft(null);
-        const nextF = typeof patch.focalLengthCm === 'number' ? patch.focalLengthCm : modeB.focalLengthCm;
+        const nextView = patch.modeBViewMode === '2d' || patch.modeBViewMode === '3d' ? patch.modeBViewMode : modeB.modeBViewMode;
+        const nextObj = patch.modeBObject === 'sphere' || patch.modeBObject === 'cube' || patch.modeBObject === 'cone' ? patch.modeBObject : modeB.modeBObject;
+        const nextRetina = typeof patch.modeBRetinaEnabled === 'boolean' ? patch.modeBRetinaEnabled : modeB.modeBRetinaEnabled;
+        if (patch.modeBViewMode === '2d' || patch.modeBViewMode === '3d') modeB.setModeBViewMode(patch.modeBViewMode);
+        if (patch.modeBObject === 'sphere' || patch.modeBObject === 'cube' || patch.modeBObject === 'cone') modeB.changeObject(patch.modeBObject);
+        if (typeof patch.modeBRetinaEnabled === 'boolean') modeB.setModeBRetinaEnabled(patch.modeBRetinaEnabled);
+        if (typeof patch.modeB2DPlaying === 'boolean') modeB.setModeB2DPlaying(patch.modeB2DPlaying);
+        if (typeof patch.modeB2DPointT === 'number') modeB.setModeB2DPointT(patch.modeB2DPointT);
+        if (typeof patch.modeB2DShowFullLocus === 'boolean') modeB.setModeB2DShowFullLocus(patch.modeB2DShowFullLocus);
+        const nextF = typeof patch.focalLengthCm === 'number' ? patch.focalLengthCm : nextView === '3d' && nextRetina ? 1.7 : modeB.focalLengthCm;
         if (typeof patch.focalLengthCm === 'number') modeB.setFocalLengthCm(patch.focalLengthCm);
         if (typeof patch.objectDistanceCm === 'number') {
-          modeB.setObjectDistanceCm(Math.max(getModeBMinObjectDistanceCm(modeB.modeBObject, nextF), Math.min(MAX_OBJECT_DISTANCE_CM, patch.objectDistanceCm)));
+          modeB.setObjectDistanceCm(
+            Math.max(getModeBMinObjectDistanceCm(nextObj, nextF), Math.min(MAX_OBJECT_DISTANCE_CM, patch.objectDistanceCm)),
+          );
         }
         return;
       }
       if (labMode === 'mode-c') {
         if (modeC.eyeSubMode === 'view-lens') {
-          validatePreset(patch, { focalLengthCm: presetNumber(5, 18), objectDistanceCm: presetNumber(EYE_VIEW_MIN_U_CM, EYE_VIEW_MAX_U_CM) });
+          validatePreset(patch, {
+            focalLengthCm: presetNumber(5, 18),
+            objectDistanceCm: presetNumber(EYE_VIEW_MIN_U_CM, EYE_VIEW_MAX_U_CM),
+            eyeViewEyeX: presetNumber(3, 50),
+            eyeViewGlassesEnabled: presetBoolean,
+            eyeViewGlassesFocalCm: presetNumber(-400, 400),
+            eyeViewShowLabels: presetBoolean,
+            eyeViewSourceKind: presetEnum(['f-led', 'candle'] as const),
+          });
           updateUDraft(null);
           if (typeof patch.focalLengthCm === 'number') modeC.setEyeViewLensF(Math.max(5, Math.min(18, patch.focalLengthCm)));
           if (typeof patch.objectDistanceCm === 'number') modeC.setEyeViewObjU(Math.max(EYE_VIEW_MIN_U_CM, Math.min(EYE_VIEW_MAX_U_CM, patch.objectDistanceCm)));
+          if (typeof patch.eyeViewEyeX === 'number') modeC.updateEyeViewEyeX(patch.eyeViewEyeX);
+          if (typeof patch.eyeViewGlassesEnabled === 'boolean') modeC.setEyeViewGlassesEnabledSafe(patch.eyeViewGlassesEnabled);
+          if (typeof patch.eyeViewGlassesFocalCm === 'number') modeC.setEyeViewGlassesFocalCm(patch.eyeViewGlassesFocalCm);
+          if (typeof patch.eyeViewShowLabels === 'boolean') modeC.setEyeViewShowLabels(patch.eyeViewShowLabels);
+          if (patch.eyeViewSourceKind === 'f-led' || patch.eyeViewSourceKind === 'candle') {
+            modeC.setEyeViewSourceKind(patch.eyeViewSourceKind);
+          }
         } else {
-          validatePreset(patch, { focalLengthCm: presetNumber(EYE_F_MIN_CM, EYE_F_MAX_CM), objectDistanceCm: presetNumber(10, 104), eyeObjectAtInfinity: presetBoolean });
+          validatePreset(patch, {
+            eyePresetMode: presetEnum(['emmetropia', 'myopia', 'hyperopia', 'presbyopia'] as const),
+            eyeAxialElongationCm: presetNumber(-0.42, 0.42),
+            objectDistanceCm: presetNumber(10, 104),
+            eyeObjectAtInfinity: presetBoolean,
+            eyeGlassesEnabled: presetBoolean,
+            eyeGlassesFocalCm: presetNumber(-400, 400),
+            eyeShowLabels: presetBoolean,
+          });
           updateUDraft(null);
-          if (typeof patch.focalLengthCm === 'number') {
-            modeC.dispatchSingleEye({ type: 'SET_FOCAL_LENGTH', focalLengthCm: Math.max(EYE_F_MIN_CM, Math.min(EYE_F_MAX_CM, patch.focalLengthCm)) });
+          if (
+            patch.eyePresetMode === 'emmetropia' ||
+            patch.eyePresetMode === 'myopia' ||
+            patch.eyePresetMode === 'hyperopia' ||
+            patch.eyePresetMode === 'presbyopia'
+          ) {
+            modeC.dispatchSingleEye({ type: 'APPLY_PRESET', preset: patch.eyePresetMode });
+          }
+          if (typeof patch.eyeAxialElongationCm === 'number') {
+            modeC.dispatchSingleEye({
+              type: 'SET_AXIAL_ELONGATION',
+              axialElongationCm: patch.eyeAxialElongationCm,
+            });
           }
           if (typeof patch.eyeObjectAtInfinity === 'boolean' || typeof patch.objectDistanceCm === 'number') {
             modeC.dispatchSingleEye({
@@ -388,6 +456,16 @@ export function ConvexLensLesson() {
               objectAtInfinity: typeof patch.eyeObjectAtInfinity === 'boolean' ? patch.eyeObjectAtInfinity : false,
               objectDistCm: typeof patch.objectDistanceCm === 'number' ? Math.max(10, Math.min(104, patch.objectDistanceCm)) : modeC.eyeObjectDistCm,
             });
+          }
+          if (typeof patch.eyeGlassesEnabled === 'boolean' || typeof patch.eyeGlassesFocalCm === 'number') {
+            modeC.dispatchSingleEye({
+              type: 'SET_GLASSES',
+              enabled: typeof patch.eyeGlassesEnabled === 'boolean' ? patch.eyeGlassesEnabled : undefined,
+              focalCm: typeof patch.eyeGlassesFocalCm === 'number' ? patch.eyeGlassesFocalCm : undefined,
+            });
+          }
+          if (typeof patch.eyeShowLabels === 'boolean') {
+            modeC.dispatchSingleEye({ type: 'SET_SHOW_LABELS', showLabels: patch.eyeShowLabels });
           }
         }
         return;
@@ -400,7 +478,17 @@ export function ConvexLensLesson() {
         screenMaterial: presetEnum(SCREEN_MATERIALS),
         occluderMode: presetEnum([0, 1, 2]),
         occluderXCm: presetNumber(-50, 50),
+        occluderOffsetYCm: presetNumber(-18, 18),
+        occluderCardSizeCm: presetNumber(2, 20),
         rayDisplayLevel: presetEnum(RAY_LEVELS),
+        showLightCone: presetBoolean,
+        showSpatialImage: presetBoolean,
+        showSpatialSilhouette: presetBoolean,
+        showBlindZone: presetBoolean,
+        oneShapeRayTarget: presetEnum(['silhouette', 'source'] as const),
+        candleProbeEnabled: presetBoolean,
+        candleProbeFrac: presetNumber(0, 1),
+        playRayAnim: presetBoolean,
         collimatedParallel: presetBoolean,
       });
       updateUDraft(null);
@@ -415,7 +503,20 @@ export function ConvexLensLesson() {
           screenMaterial: typeof patch.screenMaterial === 'string' ? (patch.screenMaterial as ScreenMaterialKind) : undefined,
           occluderMode: typeof patch.occluderMode === 'number' ? (patch.occluderMode as GpuOccluderMode) : undefined,
           occluderXCm: typeof patch.occluderXCm === 'number' ? patch.occluderXCm : undefined,
+          occluderOffsetYCm: typeof patch.occluderOffsetYCm === 'number' ? patch.occluderOffsetYCm : undefined,
+          occluderCardSizeCm: typeof patch.occluderCardSizeCm === 'number' ? patch.occluderCardSizeCm : undefined,
           rayDisplayLevel: typeof patch.rayDisplayLevel === 'number' ? (patch.rayDisplayLevel as RayDisplayLevel) : undefined,
+          showLightCone: typeof patch.showLightCone === 'boolean' ? patch.showLightCone : undefined,
+          showSpatialImage: typeof patch.showSpatialImage === 'boolean' ? patch.showSpatialImage : undefined,
+          showSpatialSilhouette: typeof patch.showSpatialSilhouette === 'boolean' ? patch.showSpatialSilhouette : undefined,
+          showBlindZone: typeof patch.showBlindZone === 'boolean' ? patch.showBlindZone : undefined,
+          oneShapeRayTarget:
+            patch.oneShapeRayTarget === 'silhouette' || patch.oneShapeRayTarget === 'source'
+              ? patch.oneShapeRayTarget
+              : undefined,
+          candleProbeEnabled: typeof patch.candleProbeEnabled === 'boolean' ? patch.candleProbeEnabled : undefined,
+          candleProbeFrac: typeof patch.candleProbeFrac === 'number' ? patch.candleProbeFrac : undefined,
+          playRayAnim: typeof patch.playRayAnim === 'boolean' ? patch.playRayAnim : undefined,
           collimatedParallel: typeof patch.collimatedParallel === 'boolean' ? patch.collimatedParallel : undefined,
         },
       });
@@ -468,7 +569,6 @@ export function ConvexLensLesson() {
             ? { mode: 'eye-view', f: modeC.eyeViewLensF, u: modeC.eyeViewObjU }
             : {
                 mode: 'eye-single',
-                f: modeC.eyeFocalLengthCm,
                 u: modeC.eyeObjectDistCm,
                 inf: modeC.eyeObjectAtInfinity,
               },
@@ -513,11 +613,7 @@ export function ConvexLensLesson() {
     }
     if (next === 'mode-b') {
       setLabMode('mode-b');
-      if (modeB.modeBViewMode === '3d' && modeB.focalLengthCm <= 2.2) {
-        issueCamera('mode-b-eye');
-      } else {
-        setCameraCommand(null);
-      }
+      setCameraCommand(null);
     } else if (next === 'eye-view') {
       setLabMode('mode-c');
       modeC.setEyeSubMode('view-lens');
@@ -709,12 +805,6 @@ export function ConvexLensLesson() {
             !derivedA.contract.useOccluderEdgeMode
           }
           candleProbeEnabled={modeA.candleProbeEnabled}
-          showAutoAccommodateToggle={labMode === 'mode-c' && modeC.eyeSubMode === 'single-eye'}
-          autoAccommodateEnabled={modeC.eyeAutoAccommodate}
-          autoAccommodateDisabled={
-            modeC.eyePresetMode === 'myopia' || modeC.eyePresetMode === 'hyperopia'
-          }
-          onToggleAutoAccommodate={() => modeC.dispatchSingleEye({ type: 'TOGGLE_AUTO_ACCOMMODATE' })}
           showFrostedRearBtn={
             labMode === 'mode-a' &&
             !modeA.screenRemoved &&
@@ -786,6 +876,7 @@ export function ConvexLensLesson() {
               eyeObjectDistCm={modeC.eyeObjectDistCm}
               eyeAxialElongationCm={modeC.eyeAxialElongationCm}
               eyeFocalLengthCm={modeC.eyeFocalLengthCm}
+              eyeAccommodationLimitHit={modeC.eyeAccommodationLimitHit}
               eyeGlassesEnabled={modeC.eyeGlassesEnabled}
               eyeGlassesFocalCm={modeC.eyeGlassesFocalCm}
               exactGlassesFocalCm={modeC.exactGlassesFocalCm}
@@ -797,9 +888,6 @@ export function ConvexLensLesson() {
               }
               onChangeAxialElongationCm={(axialElongationCm) =>
                 modeC.dispatchSingleEye({ type: 'SET_AXIAL_ELONGATION', axialElongationCm })
-              }
-              onChangeFocalLengthCm={(focalLengthCm) =>
-                modeC.dispatchSingleEye({ type: 'SET_FOCAL_LENGTH', focalLengthCm })
               }
               onChangeGlasses={(enabled, focalCm) =>
                 modeC.dispatchSingleEye({ type: 'SET_GLASSES', enabled, focalCm })
@@ -836,7 +924,7 @@ export function ConvexLensLesson() {
               }}
               onToggleRetina={() => {
                 setBottomMenu(null);
-                modeB.toggleRetina(() => issueCamera('mode-b-eye'), () => issueCamera('side-2d'));
+                modeB.toggleRetina(undefined, () => issueCamera('side-2d'));
               }}
               onChange2DShape={(shape) => {
                 updateUDraft(null);

@@ -42,17 +42,21 @@ describe('ConvexLensNotesContent — per-tab principle notes & animation guides'
   it('CLN-02: mode-a covers imaging rules, reversibility, occlusion blind zone and 1-shaped shadow', () => {
     const text = toPlainText(renderToString(<ConvexLensNotesContent activeTab="mode-a" />));
     expect(text).toContain('一焦分虚实');
+    expect(text).toContain('成虚像时物近像近像变小');
     expect(text).toContain('光路可逆');
     expect(text).toContain('盲区');
     expect(text).toContain('1字屏');
+    expect(text).toContain('空中像');
+    expect(text).not.toContain('空中示意像');
     expect(text).not.toContain('匹兹伐曲面');
   });
 
-  it('CLN-03: eye-single covers accommodation, myopia/hyperopia correction and telescope extension', () => {
+  it('CLN-03: eye-single covers accommodation, myopia/hyperopia/presbyopia correction and telescope extension', () => {
     const text = toPlainText(renderToString(<ConvexLensNotesContent activeTab="eye-single" />));
     expect(text).toContain('睫状体');
     expect(text).toContain('近视眼');
     expect(text).toContain('远视眼');
+    expect(text).toContain('老花眼');
     expect(text).toContain('凹透镜');
     expect(text).toContain('凸透镜');
     expect(text).toContain('望远镜');
@@ -71,6 +75,7 @@ describe('ConvexLensNotesContent — per-tab principle notes & animation guides'
   it('CLN-05: mode-b covers projective deformation, m^2 axial magnification, conic sections and 7 sphere states', () => {
     const text = toPlainText(renderToString(<ConvexLensNotesContent activeTab="mode-b" />));
     expect(text).toContain('轴向（纵深）放大率');
+    expect(text).toContain('像的最高点并不是原圆最高点的像');
     expect(text).toContain('扁椭球');
     expect(text).toContain('双叶双曲面');
     expect(text).toContain('薄饼');

@@ -77,7 +77,7 @@ function renderObject3DIcon(kind: ModeBObjectKind) {
 
 /**
  * Mode B bottom-bar demonstration controls:
- *   2D/3D 切换 | 人眼视角 | 图形/物体 | 播放/完整轨迹/重绘 或 球面7态
+ *   2D/3D 切换 | 人眼 | 图形/物体 | 播放/完整轨迹/重绘 或 球面7态
  */
 export function ModeBControlBarGroups(props: ModeBControlBarProps) {
   const {
@@ -177,7 +177,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
           onClick={onToggleRetina}
           title={
             retinaDisabled
-              ? '切换至 3D 立体像后可开启人眼视角对比窗'
+              ? '切换至 3D 立体像后可开启人眼对比窗'
               : '切换为约化眼自动变焦（f ≈ 1.45~1.70 cm）并开启视网膜与大脑视觉对比窗'
           }
           style={{
@@ -191,7 +191,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
             touchAction: 'manipulation',
           }}
         >
-          人眼视角
+          人眼
         </button>
       </div>
 
@@ -337,7 +337,7 @@ export function ModeBControlBarGroups(props: ModeBControlBarProps) {
             aria-expanded={modeBObject === 'sphere' && !isEyeAutoFocusActive && openMenu === 'sphere'}
             title={
               isEyeAutoFocusActive
-                ? '人眼自动变焦开启时焦距随物距实时联动，请先关闭人眼视角以固定焦距切换球面 7 态'
+                ? '人眼自动变焦开启时焦距随物距实时联动，请先关闭人眼模式以固定焦距切换球面 7 态'
                 : undefined
             }
             onClick={() => {

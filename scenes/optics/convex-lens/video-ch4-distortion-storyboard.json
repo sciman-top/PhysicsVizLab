@@ -1,0 +1,224 @@
+{
+  "$schema": "../../../tools/video/lesson-storyboard.schema.json",
+  "schemaVersion": "1.1",
+  "slug": "convex-lens-ch4-distortion-v1",
+  "title": "体成像畸变：2D/3D与眼球薄饼（第4章）",
+  "subtitle": "初中物理 · 光学课堂精讲",
+  "lessonHtml": "../../../deliverables/PhysicsVizLab合集/光学/凸透镜成像（王耀强）.html",
+  "sceneId": "convex-lens",
+  "minimalHud": true,
+  "stageOnly": true,
+  "fps": 30,
+  "canvas": { "width": 1920, "height": 1080 },
+  "tts": {
+    "backend": "gemini",
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Leda",
+    "stylePrompt": "Speak in Mandarin Chinese warmly, vividly, and crisply like a charismatic, humorous middle-school physics teacher demonstrating an experiment live in class, with lively phrasing, clear emphasis on key physics rules, and natural rhythm. Strictly read ONLY the exact transcript word for word without adding any extra words, fillers, or trailing sentences",
+    "padStartSec": 0.14,
+    "padEndSec": 0.24
+  },
+  "shots": [
+    {
+      "id": "s01_2d_circle_far_to_perfect",
+      "kind": "lesson",
+      "chapter": "2D圆：2F附近成正圆与最高点真相",
+      "narration": "把一个圆放在凸透镜前，从远到近慢慢推，它的像会怎么变？离得远时，纵向缩得比横向狠，圆被直接拍扁成了竖椭圆。慢慢往里推，注意停在这里——就在二倍焦距附近，像才还原成一个标准正圆！敲黑板：是二倍焦距附近，不是圆心刚好踩在二倍焦距上，而且这个正圆像的位置也不在二倍焦距！再把发光点拖到圆的最高点暂停一下：很多人以为圆的最高点对应像的最低点，顺着光线一瞧——错啦！最高点成的像偏在左上方，真正的最低点被更靠透镜的那一侧抢走了！",
+      "lessonState": {
+        "urlQuery": "mode=mode-b&view=2d&obj=sphere&f=10&u=38",
+        "forceReload": true,
+        "skipBaseAfterFrame0": true,
+        "start": {
+          "modeBViewMode": "2d",
+          "modeBObject": "sphere",
+          "focalLengthCm": 10,
+          "objectDistanceCm": 38.0,
+          "modeB2DShowFullLocus": true,
+          "modeB2DPlaying": false,
+          "modeB2DPointT": 0.35
+        },
+        "tracks": {
+          "objectDistanceCm": [
+            { "at": 0.0, "value": 38.0 },
+            { "atCue": "慢慢往里推", "value": 38.0 },
+            { "atCue": "注意停在这里", "value": 20.44 },
+            { "at": 1.0, "value": 20.44 }
+          ],
+          "modeB2DPointT": [
+            { "at": 0.0, "value": 0.35 },
+            { "atCue": "再把发光点拖到圆的最高点", "value": 0.22 },
+            { "atCue": "暂停一下", "value": 0.0 },
+            { "at": 1.0, "value": 0.0 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "s02_2d_circle_parabola_to_virtual",
+      "kind": "lesson",
+      "chapter": "2D圆：横椭圆、抛物线与焦点内虚像",
+      "narration": "从正圆继续慢慢凑近，这回轮到纵向放大甩横向几条街，圆被扯成了大号横椭圆！再往前推一点，停住——当圆的右边缘刚好切在焦点上，右端无限远，整个像瞬间变成一条漂亮的抛物线！继续跨过焦点，前半截成虚像、后半截还是实像，圆当场一刀劈开，裂成双曲线；等整个圆彻底钻进焦距以内，才重新合体，变成正立放大的虚像！",
+      "lessonState": {
+        "urlQuery": "mode=mode-b&view=2d&obj=sphere&f=10&u=20.44",
+        "forceReload": true,
+        "skipBaseAfterFrame0": true,
+        "start": {
+          "modeBViewMode": "2d",
+          "modeBObject": "sphere",
+          "focalLengthCm": 10,
+          "objectDistanceCm": 20.44,
+          "modeB2DShowFullLocus": true,
+          "modeB2DPlaying": false,
+          "modeB2DPointT": 0.08
+        },
+        "tracks": {
+          "objectDistanceCm": [
+            { "at": 0.0, "value": 20.44 },
+            { "atCue": "大号横椭圆", "value": 15.8 },
+            { "atCue": "停住", "value": 13.0 },
+            { "atCue": "继续跨过焦点", "value": 13.0 },
+            { "atCue": "裂成双曲线", "value": 10.8 },
+            { "atCue": "彻底钻进焦距以内", "value": 6.2 },
+            { "at": 1.0, "value": 6.2 }
+          ],
+          "modeB2DPointT": [
+            { "at": 0.0, "value": 0.08 },
+            { "at": 1.0, "value": 0.92 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "s03_2d_square_and_triangle",
+      "kind": "lesson",
+      "chapter": "2D正方形与三角形的非等比变形",
+      "narration": "换成正方形慢慢推一遍：四条直边成像后依然是直线，但靠近透镜的边放大更猛、远边缩水更狠，规规矩矩的正方形硬生生歪成了梯形，一跨焦点照样分裂，钻进焦内再成放大虚像。再切到三角形：同样是近大远小，远处被拍扁、凑近被拉尖，跨过焦点分家，进了焦距内又合回正立放大的虚像。",
+      "lessonState": {
+        "urlQuery": "mode=mode-b&view=2d&obj=cube&f=10&u=36",
+        "forceReload": true,
+        "skipBaseAfterFrame0": true,
+        "start": {
+          "modeBViewMode": "2d",
+          "modeBObject": "cube",
+          "focalLengthCm": 10,
+          "objectDistanceCm": 36.0,
+          "modeB2DShowFullLocus": true,
+          "modeB2DPlaying": false,
+          "modeB2DPointT": 0.1
+        },
+        "events": [
+          { "atCue": "再切到三角形", "patch": { "modeBObject": "cone" } }
+        ],
+        "tracks": {
+          "objectDistanceCm": [
+            { "at": 0.0, "value": 36.0 },
+            { "atCue": "硬生生歪成了梯形", "value": 20.0 },
+            { "atCue": "一跨焦点照样分裂", "cueOffsetSec": -0.6, "value": 16.5 },
+            { "atCue": "一跨焦点照样分裂", "cueOffsetSec": 0.4, "value": 11.2 },
+            { "atCue": "钻进焦内再成放大虚像", "value": 6.4 },
+            { "atCue": "再切到三角形", "cueOffsetSec": -0.05, "value": 6.4 },
+            { "atCue": "再切到三角形", "cueOffsetSec": 0.05, "value": 36.0 },
+            { "atCue": "凑近被拉尖", "value": 18.5 },
+            { "atCue": "跨过焦点分家", "cueOffsetSec": 0.2, "value": 11.0 },
+            { "atCue": "进了焦距内", "value": 6.4 },
+            { "at": 1.0, "value": 6.4 }
+          ],
+          "modeB2DPointT": [
+            { "at": 0.0, "value": 0.1 },
+            { "atCue": "再切到三角形", "value": 0.65 },
+            { "at": 1.0, "value": 0.2 }
+          ]
+        }
+      }
+    },
+    {
+      "id": "s04_3d_cube_six_faces_flip",
+      "kind": "lesson",
+      "chapter": "3D正方体：由远到近与六面全颠倒",
+      "narration": "升维进入三维！先看正方体由远到近一路推过来：远处实像被压成一块扁砖，凑近二倍焦距内则越拉越长、变成楔形长条。盯紧它的六个面：不止上下颠倒、左右颠倒，连前后也彻底颠倒！原本最靠近透镜的近面，成像后反而被甩到了最远端——六个面全翻了个底朝天！",
+      "lessonState": {
+        "urlQuery": "mode=mode-b&view=3d&obj=cube&f=10&u=38",
+        "forceReload": true,
+        "skipBaseAfterFrame0": true,
+        "start": {
+          "modeBViewMode": "3d",
+          "modeBObject": "cube",
+          "modeBRetinaEnabled": false,
+          "focalLengthCm": 10,
+          "objectDistanceCm": 38.0
+        },
+        "tracks": {
+          "objectDistanceCm": [
+            { "at": 0.0, "value": 38.0 },
+            { "atCue": "变成楔形长条", "value": 15.8 },
+            { "atCue": "盯紧它的六个面", "value": 19.8 },
+            { "atCue": "六个面全翻了个底朝天", "value": 19.8 },
+            { "at": 1.0, "value": 17.5 }
+          ]
+        },
+        "cameraTrack": [
+          { "at": 0.0, "pos": [-6, 6.5, 86], "target": [0, -1.5, 0] },
+          { "atCue": "变成楔形长条", "pos": [4, 7.5, 88], "target": [6, -1.2, 0] },
+          { "atCue": "盯紧它的六个面", "pos": [0, 8.5, 76], "target": [2, -1.0, 0] },
+          { "atCue": "六个面全翻了个底朝天", "pos": [14, 9.5, 70], "target": [2, -1.0, 0] },
+          { "at": 1.0, "pos": [16, 8.5, 72], "target": [4, -1.0, 0] }
+        ]
+      }
+    },
+    {
+      "id": "s05_3d_soccer_near_to_far_pancake",
+      "kind": "lesson",
+      "chapter": "3D足球：由近到远压成薄饼",
+      "narration": "在近处直接切到足球，反过来由近到远一路拉走！实像越缩越小，但纵向缩得比横向狠得多——拉到远处，镜头推近特写一瞧：好端端一个圆滚滚的立体足球，硬生生被凸透镜拍成了一张超薄圆饼！",
+      "lessonState": {
+        "urlQuery": "mode=mode-b&view=3d&obj=sphere&f=10&u=15",
+        "forceReload": true,
+        "skipBaseAfterFrame0": true,
+        "start": {
+          "modeBViewMode": "3d",
+          "modeBObject": "sphere",
+          "modeBRetinaEnabled": false,
+          "focalLengthCm": 10,
+          "objectDistanceCm": 15.0
+        },
+        "tracks": {
+          "objectDistanceCm": [
+            { "at": 0.0, "value": 15.0 },
+            { "atCue": "拉到远处", "value": 42.0 },
+            { "at": 1.0, "value": 42.0 }
+          ]
+        },
+        "cameraTrack": [
+          { "at": 0.0, "pos": [0, -1.5, 92], "target": [0, -1.5, 0] },
+          { "atCue": "拉到远处", "pos": [0, -1.5, 96], "target": [-5, -1.5, 0] },
+          { "atCue": "镜头推近特写一瞧", "pos": [13.1, 0.3, 8.2], "target": [13.1, 0.0, 0] },
+          { "at": 1.0, "pos": [16.2, 0.5, 6.2], "target": [13.1, 0.0, 0] }
+        ]
+      }
+    },
+    {
+      "id": "s06_3d_eye_retina_pancake",
+      "kind": "lesson",
+      "chapter": "人眼特写：视网膜上的足球薄饼",
+      "narration": "那我们人眼看远处的足球呢？切到人眼模式，镜头直接钻进眼球里看个明白！正对着眼底瞧，红蓝黑白花纹全都在、上下左右已经倒立；再把视角顺着视网膜侧转过来——看清了吧，落进眼底的足球像，根本不是个小球，而是一张贴在视网膜上的极薄圆饼！",
+      "lessonState": {
+        "urlQuery": "mode=mode-b&view=3d&obj=sphere&f=1.7&u=40",
+        "forceReload": true,
+        "skipBaseAfterFrame0": true,
+        "start": {
+          "modeBViewMode": "3d",
+          "modeBObject": "sphere",
+          "modeBRetinaEnabled": true,
+          "objectDistanceCm": 40.0
+        },
+        "cameraTrack": [
+          { "at": 0.0, "pos": [1.85, 0.35, 5.4], "target": [1.96, 0.0, 0] },
+          { "atCue": "正对着眼底瞧", "pos": [0.95, 0.08, 1.45], "target": [2.27, 0.0, 0] },
+          { "atCue": "再把视角顺着视网膜侧转过来", "pos": [0.95, 0.08, 1.45], "target": [2.27, 0.0, 0] },
+          { "atCue": "看清了吧", "pos": [2.18, 0.05, 1.68], "target": [2.25, 0.0, 0] },
+          { "at": 1.0, "pos": [2.32, 0.05, 1.55], "target": [2.25, 0.0, 0] }
+        ]
+      }
+    }
+  ]
+}

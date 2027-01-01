@@ -572,9 +572,10 @@ test('standalone offline convex-lens runs from file:// with zero external reques
     await expect(page.getByTestId('convex-lens-3d-canvas')).toHaveCount(1);
     await page.getByRole('button', { name: '眼观实像' }).click();
     await page.getByRole('button', { name: '眼睛与眼镜' }).click();
-    // Regression guard: switching from emmetropia (autoAccommodate=true) to presbyopia preserves f=1.68 cm
+    // Regression guard: presbyopia auto-accommodates to its hardened limit f=1.69 cm at 25 cm
     await bar.getByRole('button', { name: '老花眼', exact: true }).click();
-    await expect(bar).toContainText('晶状体 f 1.68 cm');
+    await expect(bar).toContainText('晶状体 f');
+    await expect(bar).toContainText('1.69 cm');
     await page.getByRole('button', { name: '凸透镜成像' }).click();
 
     await expect(page.getByTestId('watermark')).toBeVisible();

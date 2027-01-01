@@ -107,7 +107,8 @@ describe('convexLens mode state initialization & invariants', () => {
     renderToStaticMarkup(<ProbeSingleUrl />);
     expect(capturedViewUrl!.eyeViewLensF).toBe(14);
     expect(capturedViewUrl!.eyeViewObjU).toBe(22);
-    expect(capturedSingleUrl!.eyeFocalLengthCm).toBe(1.55);
+    // Single-eye mode always auto-accommodates to objectDistanceCm = 32 cm -> 1 / (1/1.70 + 1/32) ≈ 1.614 cm
+    expect(capturedSingleUrl!.eyeFocalLengthCm).toBeCloseTo(1.614, 3);
     expect(capturedSingleUrl!.eyeObjectDistCm).toBe(32);
     expect(capturedSingleUrl!.eyeObjectAtInfinity).toBe(false);
   });

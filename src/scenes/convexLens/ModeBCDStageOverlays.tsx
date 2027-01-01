@@ -313,6 +313,9 @@ export interface SingleEyeStatusBadgeProps {
   eyeRefraction: { kind: string; correctionDiopters: number };
   eyeAxialElongationCm?: number;
   eyeFocalLengthCm: number;
+  eyeAccommodationLimitHit?: 'none' | 'min' | 'max';
+  eyeGlassesEnabled?: boolean;
+  eyeGlassesFocalCm?: number;
   eyeObjectAtInfinity: boolean;
   eyeObjectDistCm: number;
   retinalBlurRadiusCm: number;
@@ -324,31 +327,56 @@ export function SingleEyeStatusBadge({
   eyeRefraction,
   eyeAxialElongationCm = 0,
   eyeFocalLengthCm,
+  eyeAccommodationLimitHit = 'none',
+  eyeGlassesEnabled = false,
+  eyeGlassesFocalCm = -100,
   eyeObjectAtInfinity,
   eyeObjectDistCm,
   retinalBlurRadiusCm,
 }: SingleEyeStatusBadgeProps) {
   const sharpnessPct = computeSingleEyeSharpnessPct(retinalBlurRadiusCm);
+  const glassesDeg = Math.round(Math.abs(10000 / (Math.abs(eyeGlassesFocalCm) > 1e-3 ? eyeGlassesFocalCm : 100)));
+  const glassesKindLabel = eyeGlassesFocalCm > 0 ? `凸透镜 +${glassesDeg} 度` : `凹透镜 -${glassesDeg} 度`;
+  const lensAccomState =
+    eyeAccommodationLimitHit === 'min'
+      ? '晶状体已最厚（达调节极限）'
+      : eyeAccommodationLimitHit === 'max'
+        ? '晶状体已最薄（达放松极限）'
+        : Math.abs(eyeFocalLengthCm - EYE_F_MAX_CM) <= 0.01
+          ? '睫状体放松 · 晶状体最薄'
+          : eyeFocalLengthCm >= 1.64
+            ? '睫状体微调 · 晶状体较薄'
+            : '睫状体收缩 · 晶状体变厚';
   const eyeCauseLabel =
     eyePresetMode === 'presbyopia'
-      ? eyeObjectAtInfinity && Math.abs(eyeFocalLengthCm - EYE_F_MAX_CM) <= 0.01
-        ? '眼轴正常 · 看远清晰'
-        : '眼轴正常 · 晶状体硬化调节不足'
-      : eyePresetMode === 'myopia'
-        ? `眼轴偏长 ΔL +${Math.abs(eyeAxialElongationCm).toFixed(2)} cm`
-        : eyePresetMode === 'hyperopia'
-          ? `眼轴偏短 ΔL -${Math.abs(eyeAxialElongationCm).toFixed(2)} cm`
-          : eyeRefraction.kind !== 'emmetropia' && Math.abs(eyeAxialElongationCm) > 1e-3
-            ? eyeAxialElongationCm > 0
-              ? `眼轴偏长 ΔL +${eyeAxialElongationCm.toFixed(2)} cm`
-              : `眼轴偏短 ΔL -${Math.abs(eyeAxialElongationCm).toFixed(2)} cm`
-            : Math.abs(eyeFocalLengthCm - EYE_F_MAX_CM) <= 0.01
-              ? '睫状体放松 · 晶状体最薄'
-              : eyeFocalLengthCm >= 1.66
-                ? '睫状体放松 · 晶状体较薄'
-                : eyeFocalLengthCm >= 1.58
-                  ? '睫状体微调 · 晶状体适中'
-                  : '睫状体收缩 · 晶状体变厚';
+      ? eyeGlassesEnabled
+        ? eyeGlassesFocalCm < 0
+          ? eyeAccommodationLimitHit === 'none'
+            ? `已戴${glassesKindLabel}（晶状体勉强代偿）`
+            : `已戴${glassesKindLabel}（镜片类型不符 · 需凸透镜）`
+          : eyeAccommodationLimitHit === 'none'
+            ? `已戴${glassesKindLabel}矫正清晰`
+            : eyeAccommodationLimitHit === 'max'
+              ? `已戴${glassesKindLabel}（过矫 · 晶状体达放松极限）`
+              : `已戴${glassesKindLabel}（度数不足 · 晶状体达调节极限）`
+        : eyeAccommodationLimitHit === 'min'
+          ? '眼轴正常 · 晶状体硬化达调节极限'
+          : eyeObjectAtInfinity
+            ? '眼轴正常 · 看远放松清晰'
+            : '眼轴正常 · 晶状体自动调节'
+      : Math.abs(eyeAxialElongationCm) > 1e-3
+        ? `${eyeAxialElongationCm > 0 ? `眼轴偏长 ΔL +${eyeAxialElongationCm.toFixed(2)} cm` : `眼轴偏短 ΔL -${Math.abs(eyeAxialElongationCm).toFixed(2)} cm`} · ${
+            eyeGlassesEnabled
+              ? eyeAccommodationLimitHit === 'none'
+                ? `已戴${glassesKindLabel}矫正清晰`
+                : `已戴${glassesKindLabel} · ${lensAccomState}`
+              : eyeAccommodationLimitHit === 'none'
+                ? '晶状体自动代偿清晰'
+                : lensAccomState
+          }`
+        : eyeGlassesEnabled
+          ? `已戴${glassesKindLabel} · ${lensAccomState}`
+          : lensAccomState;
   return (
     <div
       style={{
@@ -369,14 +397,16 @@ export function SingleEyeStatusBadge({
       }}
     >
       {eyePresetMode === 'presbyopia'
-        ? exactGlassesFocalCm !== null && exactGlassesFocalCm > 0
-          ? `老花眼（当前物距约需 +${Math.round(10000 / exactGlassesFocalCm)} 度老花镜）`
-          : '老花眼（当前物距无需老花镜）'
+        ? eyeGlassesEnabled && eyeGlassesFocalCm > 0 && exactGlassesFocalCm !== null && eyeAccommodationLimitHit === 'none'
+          ? '老花眼（已配老花镜矫正）'
+          : exactGlassesFocalCm !== null && exactGlassesFocalCm > 0
+            ? `老花眼（当前物距约需 +${Math.round(10000 / exactGlassesFocalCm)} 度老花镜）`
+            : '老花眼（当前物距无需老花镜）'
         : eyeRefraction.kind === 'emmetropia'
           ? '正常眼'
           : eyeRefraction.correctionDiopters === 0
             ? `${eyeRefraction.kind === 'myopia' ? '高度近视' : '高度远视'}（超常规镜片矫正范围）`
-            : `${eyeRefraction.kind === 'myopia' ? '近视约 ' : '远视约 '}${Math.abs(eyeRefraction.correctionDiopters * 100).toFixed(0)} 度（看远）`}
+            : `${eyeRefraction.kind === 'myopia' ? '近视约 ' : '远视约 '}${Math.abs(eyeRefraction.correctionDiopters * 100).toFixed(0)} 度`}
       {' · '}
       {eyeCauseLabel}
       {' · '}物距 {eyeObjectAtInfinity ? '∞' : `${eyeObjectDistCm} cm`}

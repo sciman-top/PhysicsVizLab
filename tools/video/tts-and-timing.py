@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import difflib
 import hashlib
 import json
 import math
@@ -151,6 +152,153 @@ def synthesize_gemini_tts(
     return []
 
 
+def strip_punct(s: str) -> str:
+    return re.sub(r"[\s。！？；，、：“”\"'（）()《》【】\[\]\-—·…]", "", s)
+
+
+_WHISPER_MODELS: dict[str, Any] = {}
+
+
+def decode_audio_16k_mono(audio_path: pathlib.Path) -> Any:
+    """Decode any audio format to 16kHz mono float32 numpy array via ffmpeg (avoids PyAV API drift)."""
+    import numpy as np  # type: ignore
+
+    cmd = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-i",
+        str(audio_path),
+        "-f",
+        "f32le",
+        "-acodec",
+        "pcm_f32le",
+        "-ac",
+        "1",
+        "-ar",
+        "16000",
+        "pipe:1",
+    ]
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+    return np.frombuffer(proc.stdout, dtype=np.float32)
+
+
+def align_audio_with_faster_whisper(
+    audio_path: pathlib.Path,
+    reference_text: str,
+    audio_dur: float,
+    model_size: str = "base",
+) -> list[dict[str, Any]]:
+    """Optional lightweight CPU INT8 forced-alignment via faster-whisper + SequenceMatcher.
+
+    Returns standard boundaries ([{offsetSec, durationSec, text}]) aligned to reference_text,
+    or [] if faster-whisper is not installed or alignment fails (graceful fallback).
+    """
+    if not model_size or model_size == "none":
+        return []
+    ref_clean = strip_punct(reference_text)
+    if not ref_clean:
+        return []
+    try:
+        os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+        from faster_whisper import WhisperModel  # type: ignore
+    except ImportError:
+        return []
+
+    try:
+        model = _WHISPER_MODELS.get(model_size)
+        if model is None:
+            print(f"  [Align] Loading faster-whisper '{model_size}' (CPU int8)...", flush=True)
+            model = WhisperModel(model_size, device="cpu", compute_type="int8")
+            _WHISPER_MODELS[model_size] = model
+
+        audio_np = decode_audio_16k_mono(audio_path)
+        segments, _ = model.transcribe(
+            audio_np,
+            language="zh",
+            word_timestamps=True,
+            initial_prompt=reference_text[:200],
+            vad_filter=True,
+        )
+        asr_chars: list[tuple[str, float, float]] = []
+        for seg in segments:
+            words = getattr(seg, "words", None) or []
+            for w in words:
+                clean_w = strip_punct(w.word or "")
+                if not clean_w:
+                    continue
+                t0 = max(0.0, float(w.start))
+                t1 = max(t0 + 0.02, float(w.end))
+                step = (t1 - t0) / len(clean_w)
+                for i, ch in enumerate(clean_w):
+                    asr_chars.append((ch, t0 + i * step, t0 + (i + 1) * step))
+
+        if len(asr_chars) < max(3, int(len(ref_clean) * 0.45)):
+            return []
+
+        asr_str = "".join(c[0] for c in asr_chars)
+        matcher = difflib.SequenceMatcher(None, ref_clean, asr_str, autojunk=False)
+        n = len(ref_clean)
+        aligned_starts: list[float | None] = [None] * n
+        aligned_ends: list[float | None] = [None] * n
+        for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+            if tag == "equal":
+                for k in range(i2 - i1):
+                    aligned_starts[i1 + k] = asr_chars[j1 + k][1]
+                    aligned_ends[i1 + k] = asr_chars[j1 + k][2]
+            elif tag == "replace" and (j2 - j1) > 0:
+                span_t0 = asr_chars[j1][1]
+                span_t1 = asr_chars[j2 - 1][2]
+                step = max(0.02, span_t1 - span_t0) / max(1, i2 - i1)
+                for k in range(i2 - i1):
+                    aligned_starts[i1 + k] = span_t0 + k * step
+                    aligned_ends[i1 + k] = span_t0 + (k + 1) * step
+
+        i = 0
+        while i < n:
+            if aligned_starts[i] is not None:
+                i += 1
+                continue
+            gap_start = i
+            while i < n and aligned_starts[i] is None:
+                i += 1
+            gap_end = i
+            left_t = aligned_ends[gap_start - 1] if gap_start > 0 else 0.0
+            right_t = aligned_starts[gap_end] if gap_end < n else audio_dur
+            left_t = float(left_t if left_t is not None else 0.0)
+            right_t = max(left_t + 0.02 * (gap_end - gap_start), float(right_t if right_t is not None else audio_dur))
+            step = (right_t - left_t) / (gap_end - gap_start)
+            for k in range(gap_end - gap_start):
+                aligned_starts[gap_start + k] = left_t + k * step
+                aligned_ends[gap_start + k] = left_t + (k + 1) * step
+
+        return [
+            {
+                "offsetSec": round(float(aligned_starts[idx] or 0.0), 4),
+                "durationSec": round(max(0.02, float((aligned_ends[idx] or 0.0) - (aligned_starts[idx] or 0.0))), 4),
+                "text": ref_clean[idx],
+            }
+            for idx in range(n)
+        ]
+    except Exception as exc:
+        print(f"  [Align WARN] faster-whisper alignment skipped ({exc}); falling back to heuristic timing.", flush=True)
+        return []
+
+
+def clause_speech_weight(clause: str) -> float:
+    """Estimate relative Mandarin speaking weight including punctuation pauses."""
+    chars = max(len(strip_punct(clause)), 1)
+    pause = 0.0
+    for ch in clause:
+        if ch in "。！？":
+            pause += 2.2
+        elif ch in "；：":
+            pause += 1.5
+        elif ch in "，、—…":
+            pause += 1.0
+    return chars + pause
+
+
 def map_clauses_to_timings(
     clauses: list[str],
     boundaries: list[dict[str, Any]],
@@ -159,9 +307,6 @@ def map_clauses_to_timings(
 ) -> list[dict[str, Any]]:
     if not clauses:
         return []
-
-    def strip_punct(s: str) -> str:
-        return re.sub(r"[\s。！？；，、：“”\"'（）()《》【】\[\]\-—·]", "", s)
 
     char_times: list[tuple[float, float]] = []
     for b in boundaries:
@@ -176,6 +321,10 @@ def map_clauses_to_timings(
     total_clause_chars = sum(max(len(strip_punct(c)), 1) for c in clauses)
     use_boundaries = len(char_times) >= max(4, int(total_clause_chars * 0.55))
 
+    weights = [clause_speech_weight(c) for c in clauses]
+    total_weight = sum(weights) or 1.0
+    cum_weight = 0.0
+
     timed: list[dict[str, Any]] = []
     cursor = 0
     for idx, clause in enumerate(clauses):
@@ -187,9 +336,9 @@ def map_clauses_to_timings(
             end_t = char_times[end_idx][1]
             cursor = end_idx + 1
         else:
-            prev_chars = sum(max(len(strip_punct(x)), 1) for x in clauses[:idx])
-            start_t = (prev_chars / total_clause_chars) * audio_dur
-            end_t = ((prev_chars + n) / total_clause_chars) * audio_dur
+            start_t = (cum_weight / total_weight) * audio_dur
+            end_t = ((cum_weight + weights[idx]) / total_weight) * audio_dur
+        cum_weight += weights[idx]
 
         display_text = clause.rstrip("，、。")
         timed.append(
@@ -208,6 +357,109 @@ def map_clauses_to_timings(
     if timed:
         timed[-1]["endSec"] = round(max(timed[-1]["endSec"], pad_start + audio_dur), 3)
     return timed
+
+
+def resolve_cue_ratio(
+    sid: str,
+    cue_text: str,
+    cue_edge: str,
+    cue_offset_sec: float,
+    subtitles: list[dict[str, Any]],
+    actual_dur: float,
+) -> float:
+    """Resolve a semantic phrase cue (atCue) to a normalized [0, 1] shot ratio."""
+    needle = strip_punct(cue_text)
+    if not needle:
+        raise ValueError(f"Shot '{sid}': empty atCue value")
+
+    char_spans: list[tuple[str, float, float]] = []
+    for sub in subtitles:
+        clean = strip_punct(sub["text"])
+        if not clean:
+            continue
+        t0 = float(sub["startSec"])
+        t1 = max(t0 + 0.02, float(sub["endSec"]))
+        step = (t1 - t0) / len(clean)
+        for i, ch in enumerate(clean):
+            char_spans.append((ch, t0 + i * step, t0 + (i + 1) * step))
+
+    haystack = "".join(c[0] for c in char_spans)
+    pos = haystack.find(needle)
+    if pos == -1:
+        raise ValueError(f"Shot '{sid}': atCue {cue_text!r} not found in narration subtitles")
+
+    sec = char_spans[pos + len(needle) - 1][2] if cue_edge == "end" else char_spans[pos][1]
+    sec += float(cue_offset_sec or 0.0)
+    ratio = sec / max(actual_dur, 1e-6)
+    return round(max(0.0, min(1.0, ratio)), 4)
+
+
+def resolve_lesson_state_cues(
+    sid: str,
+    lesson_state: dict[str, Any] | None,
+    subtitles: list[dict[str, Any]],
+    actual_dur: float,
+) -> dict[str, Any] | None:
+    """Resolve optional atCue anchors in events, onceEvents, tracks, and cameraTrack."""
+    if not lesson_state or not isinstance(lesson_state, dict):
+        return lesson_state
+
+    resolved = json.loads(json.dumps(lesson_state, ensure_ascii=False))
+    resolved_count = 0
+
+    for list_key in ("events", "onceEvents"):
+        for ev in resolved.get(list_key) or []:
+            if "atCue" in ev and ev["atCue"]:
+                ev["atRatio"] = resolve_cue_ratio(
+                    sid,
+                    str(ev["atCue"]),
+                    str(ev.get("cueEdge", "start")),
+                    float(ev.get("cueOffsetSec", 0.0)),
+                    subtitles,
+                    actual_dur,
+                )
+                resolved_count += 1
+
+    if isinstance(resolved.get("tracks"), dict):
+        for track_name, kfs in resolved["tracks"].items():
+            if not isinstance(kfs, list):
+                continue
+            has_cue = False
+            for kf in kfs:
+                if "atCue" in kf and kf["atCue"]:
+                    kf["at"] = resolve_cue_ratio(
+                        sid,
+                        str(kf["atCue"]),
+                        str(kf.get("cueEdge", "start")),
+                        float(kf.get("cueOffsetSec", 0.0)),
+                        subtitles,
+                        actual_dur,
+                    )
+                    has_cue = True
+                    resolved_count += 1
+            if has_cue:
+                kfs.sort(key=lambda item: float(item.get("at", 0.0)))
+
+    if isinstance(resolved.get("cameraTrack"), list):
+        has_cam_cue = False
+        for kf in resolved["cameraTrack"]:
+            if "atCue" in kf and kf["atCue"]:
+                kf["at"] = resolve_cue_ratio(
+                    sid,
+                    str(kf["atCue"]),
+                    str(kf.get("cueEdge", "start")),
+                    float(kf.get("cueOffsetSec", 0.0)),
+                    subtitles,
+                    actual_dur,
+                )
+                has_cam_cue = True
+                resolved_count += 1
+        if has_cam_cue:
+            resolved["cameraTrack"].sort(key=lambda item: float(item.get("at", 0.0)))
+
+    if resolved_count > 0:
+        print(f"  [Cue] Resolved {resolved_count} atCue anchor(s) for {sid}", flush=True)
+    return resolved
 
 
 def resolve_camera_rect(
@@ -267,17 +519,30 @@ async def build_timeline(
     cache_dir: pathlib.Path,
     backend_override: str | None,
     force_tts: bool,
+    ignore_html_hash: bool = False,
+    align_model: str = "base",
 ) -> pathlib.Path:
     sb = json.loads(storyboard_path.read_text(encoding="utf-8"))
     sb_dir = storyboard_path.parent
 
-    diagram_path = (sb_dir / sb["diagramPath"]).resolve()
-    diagram = json.loads(diagram_path.read_text(encoding="utf-8"))
-    canvas_w = float(diagram["canvas"]["width"])
-    canvas_h = float(diagram["canvas"]["height"])
-    comp_map: dict[str, list[float]] = {
-        c["id"]: [float(v) for v in c["bbox"]] for c in diagram.get("components", [])
-    }
+    is_lesson = bool(sb.get("lessonHtml"))
+    lesson_html_abs: pathlib.Path | None = None
+    lesson_html_hash = ""
+    canvas_w = float(sb.get("canvas", {}).get("width", 1920))
+    canvas_h = float(sb.get("canvas", {}).get("height", 1080))
+    comp_map: dict[str, list[float]] = {}
+    if is_lesson:
+        lesson_html_abs = (sb_dir / sb["lessonHtml"]).resolve()
+        if not ignore_html_hash and lesson_html_abs.exists():
+            lesson_html_hash = hashlib.sha256(lesson_html_abs.read_bytes()).hexdigest()[:16]
+    else:
+        diagram_path = (sb_dir / sb["diagramPath"]).resolve()
+        diagram = json.loads(diagram_path.read_text(encoding="utf-8"))
+        canvas_w = float(diagram["canvas"]["width"])
+        canvas_h = float(diagram["canvas"]["height"])
+        comp_map = {
+            c["id"]: [float(v) for v in c["bbox"]] for c in diagram.get("components", [])
+        }
 
     pron_rules: list[dict[str, str]] = []
     if DEFAULT_PRONUNCIATION.exists():
@@ -356,6 +621,16 @@ async def build_timeline(
             audio_dur = ffprobe_duration(audio_out)
             total_dur = pad_start + audio_dur + pad_end
 
+        if audio_out and not boundaries and narration and align_model != "none":
+            align_cache = audio_dir / f"{sid}_{audio_key}.aligned.{align_model}.json"
+            if not force_tts and align_cache.exists():
+                boundaries = json.loads(align_cache.read_text(encoding="utf-8"))
+            else:
+                boundaries = align_audio_with_faster_whisper(audio_out, narration, audio_dur, align_model)
+                if boundaries:
+                    align_cache.write_text(json.dumps(boundaries, ensure_ascii=False), encoding="utf-8")
+                    print(f"  [Align OK] {sid}: {len(boundaries)} char anchors via faster-whisper ({align_model})", flush=True)
+
         dur_frames = max(1, int(math.ceil(total_dur * fps)))
         actual_dur = dur_frames / fps
 
@@ -396,9 +671,15 @@ async def build_timeline(
                     ev_copy["assetHash"] = hashlib.sha256(asset_abs.read_bytes()).hexdigest()[:12]
             resolved_events.append(ev_copy)
 
+        resolved_lesson_state = (
+            resolve_lesson_state_cues(sid, shot.get("lessonState"), subtitles, actual_dur)
+            if is_lesson
+            else shot.get("lessonState")
+        )
+
         shot_payload = {
             "id": sid,
-            "kind": shot.get("kind", "diagram"),
+            "kind": shot.get("kind", "lesson" if is_lesson else "diagram"),
             "chapter": shot["chapter"],
             "narration": narration,
             "audioFile": str(audio_out.resolve()) if audio_out else None,
@@ -421,16 +702,18 @@ async def build_timeline(
             "minimap": bool(shot.get("minimap", True)),
             "callout": shot.get("callout"),
             "cardData": shot.get("cardData"),
+            "lessonState": resolved_lesson_state,
             "subtitles": subtitles,
         }
         shot_payload["shotHash"] = sha256_str(
             json.dumps(
                 {
-                    "v": "4.0-bt709",
+                    "v": "4.2-lesson-bt709" if is_lesson else "4.0-bt709",
                     "id": sid,
                     "kind": shot_payload["kind"],
                     "chapter": shot["chapter"],
                     "audioKey": audio_key,
+                    "lessonHtmlHash": lesson_html_hash,
                     "durationFrames": dur_frames,
                     "cameraRect": cam_rect,
                     "zoomEndMultiplier": shot_payload["zoomEndMultiplier"],
@@ -445,6 +728,7 @@ async def build_timeline(
                     "minimap": shot_payload["minimap"],
                     "callout": shot_payload["callout"],
                     "cardData": shot_payload["cardData"],
+                    "lessonState": resolved_lesson_state,
                     "subtitles": subtitles,
                 },
                 sort_keys=True,
@@ -455,7 +739,6 @@ async def build_timeline(
         global_frame += dur_frames
         global_sec += actual_dur
 
-    image_abs = (sb_dir / sb["imagePath"]).resolve()
     timeline = {
         "schemaVersion": "2.0",
         "slug": sb["slug"],
@@ -463,12 +746,19 @@ async def build_timeline(
         "subtitle": sb.get("subtitle", ""),
         "fps": fps,
         "canvas": {"width": canvas_w, "height": canvas_h},
-        "imagePath": str(image_abs),
         "totalFrames": global_frame,
         "totalDurationSec": round(global_sec, 2),
         "chapters": list(dict.fromkeys(s["chapter"] for s in timeline_shots)),
         "shots": timeline_shots,
     }
+    if is_lesson:
+        timeline["lessonHtml"] = str(lesson_html_abs)
+        timeline["lessonHtmlHash"] = lesson_html_hash
+        timeline["sceneId"] = sb.get("sceneId", "convex-lens")
+        timeline["minimalHud"] = bool(sb.get("minimalHud", False))
+        timeline["stageOnly"] = bool(sb.get("stageOnly", sb.get("minimalHud", False)))
+    else:
+        timeline["imagePath"] = str((sb_dir / sb["imagePath"]).resolve())
 
     cache_dir.mkdir(parents=True, exist_ok=True)
     tl_path = cache_dir / "timeline.json"
@@ -491,6 +781,13 @@ def main() -> int:
     parser.add_argument("--cache-dir", help="Cache output directory (default: _external/video-cache/<slug>)")
     parser.add_argument("--backend", choices=["edge", "gemini"], help="Override TTS backend")
     parser.add_argument("--force-tts", action="store_true", help="Re-synthesize all TTS audio ignoring cache")
+    parser.add_argument("--ignore-html-hash", action="store_true", help="Do not include lessonHtml SHA-256 in shotHash")
+    parser.add_argument(
+        "--align-model",
+        default="base",
+        choices=["tiny", "base", "small", "none"],
+        help="Optional faster-whisper CPU model for Gemini/audioOverride forced alignment (default: base; 'none' disables)",
+    )
     args = parser.parse_args()
 
     sb_path = pathlib.Path(args.storyboard).resolve()
@@ -500,7 +797,9 @@ def main() -> int:
         if args.cache_dir
         else (REPO_ROOT / "_external" / "video-cache" / sb["slug"]).resolve()
     )
-    asyncio.run(build_timeline(sb_path, cache_dir, args.backend, args.force_tts))
+    asyncio.run(
+        build_timeline(sb_path, cache_dir, args.backend, args.force_tts, args.ignore_html_hash, args.align_model)
+    )
     return 0
 
 

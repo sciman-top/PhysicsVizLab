@@ -2004,3 +2004,30 @@ input[type="range"]::-moz-range-thumb {
   border-color: #cbd5e1;
   color: #1e293b;
 }
+
+/* Clean stage recording mode (?stageOnly=1) for programmatic lesson video capture */
+.stage-only-shell header,
+.stage-only-shell nav,
+.stage-only-shell [class*="topbar"],
+.stage-only-shell [class*="control-bar"],
+.stage-only-shell [class*="ControlBar"],
+.stage-only-shell [class*="quick-actions"],
+.stage-only-shell [class*="floating-toolbar"],
+.stage-only-shell [class*="dropup"],
+.stage-only-shell [class*="hint"] {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+.stage-only-shell .stage-frame {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+}

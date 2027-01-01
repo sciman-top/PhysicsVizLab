@@ -152,6 +152,30 @@ export function applyModeADirectorPatch(
   if (hasFiniteOccX) {
     nextState = { ...nextState, occluderXCm: patch.occluderXCm! };
   }
+  if (typeof patch.occluderOffsetYCm === 'number' && Number.isFinite(patch.occluderOffsetYCm)) {
+    nextState = { ...nextState, occluderOffsetYCm: Math.max(-18, Math.min(18, patch.occluderOffsetYCm)) };
+  }
+  if (typeof patch.occluderCardSizeCm === 'number' && Number.isFinite(patch.occluderCardSizeCm)) {
+    nextState = { ...nextState, occluderCardSizeCm: Math.max(2, Math.min(20, patch.occluderCardSizeCm)) };
+  }
+  if (typeof patch.showSpatialImage === 'boolean') {
+    nextState = { ...nextState, showSpatialImage: patch.showSpatialImage };
+  }
+  if (typeof patch.showSpatialSilhouette === 'boolean') {
+    nextState = { ...nextState, showSpatialSilhouette: patch.showSpatialSilhouette };
+  }
+  if (typeof patch.showBlindZone === 'boolean') {
+    nextState = { ...nextState, showBlindZone: patch.showBlindZone };
+  }
+  if (typeof patch.oneShapeRayTarget === 'string') {
+    nextState = { ...nextState, oneShapeRayTarget: patch.oneShapeRayTarget };
+  }
+  if (typeof patch.candleProbeEnabled === 'boolean') {
+    nextState = { ...nextState, candleProbeEnabled: patch.candleProbeEnabled, candleProbeAutoScan: false };
+  }
+  if (typeof patch.candleProbeFrac === 'number' && Number.isFinite(patch.candleProbeFrac)) {
+    nextState = { ...nextState, candleProbeFrac: Math.max(0, Math.min(1, patch.candleProbeFrac)), candleProbeAutoScan: false };
+  }
   if (typeof patch.rayDisplayLevel === 'number') {
     const lvl = patch.rayDisplayLevel;
     if (Number.isFinite(lvl) && Number.isInteger(lvl) && lvl >= 0 && lvl <= 5) {
@@ -163,6 +187,17 @@ export function applyModeADirectorPatch(
         nextState = { ...nextState, rayDisplayLevel: lvl as 0 | 1 | 2 | 5, rayAnimState: 'idle' };
       }
     }
+  }
+  if (typeof patch.showLightCone === 'boolean') {
+    nextState = { ...nextState, showLightCone: patch.showLightCone };
+  }
+  if (patch.playRayAnim === true) {
+    nextState = {
+      ...nextState,
+      rayDisplayLevel: nextState.rayDisplayLevel === 0 ? 1 : nextState.rayDisplayLevel,
+      rayAnimState: 'playing',
+      rayAnimNonce: nextState.rayAnimNonce + 1,
+    };
   }
   if (typeof patch.collimatedParallel === 'boolean') {
     if (patch.collimatedParallel) {

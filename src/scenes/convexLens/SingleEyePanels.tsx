@@ -1,9 +1,13 @@
 import {
-  EYE_F_MAX_CM,
-  EYE_F_MIN_CM,
+  EYE_GLASSES_MAX_ABS_FOCAL_CM,
+  EYE_GLASSES_MAX_DEG,
+  EYE_GLASSES_MIN_ABS_FOCAL_CM,
+  EYE_GLASSES_MIN_DEG,
+  EYE_GLASSES_STEP_DEG,
 } from '../../domain/optics/humanEyeEngine';
 import { Sym, Var } from '../../ui/PhysMath';
 import { BAR_DIVIDER_STYLE, ctrlButtonStyle } from './constants';
+import { SINGLE_EYE_PRESET_SPECS } from './eyeStateReducer';
 
 export type SingleEyePresetMode = 'emmetropia' | 'myopia' | 'hyperopia' | 'presbyopia';
 
@@ -13,6 +17,7 @@ export interface SingleEyeControlBarProps {
   eyeObjectDistCm: number;
   eyeAxialElongationCm: number;
   eyeFocalLengthCm: number;
+  eyeAccommodationLimitHit?: 'none' | 'min' | 'max';
   eyeGlassesEnabled: boolean;
   eyeGlassesFocalCm: number;
   exactGlassesFocalCm: number | null;
@@ -21,13 +26,12 @@ export interface SingleEyeControlBarProps {
   onApplyPreset: (mode: SingleEyePresetMode) => void;
   onChangeObjectTarget: (atInfinity: boolean, distCm?: number) => void;
   onChangeAxialElongationCm: (dl: number) => void;
-  onChangeFocalLengthCm: (f: number) => void;
   onChangeGlasses: (enabled?: boolean, focalCm?: number) => void;
 }
 
 /**
  * Bottom control bar for 眼睛与眼镜:
- *   正常眼 / 近视眼 / 远视眼 | 眼轴 ΔL / 晶状体 f / 物距 | 凹透镜 / 凸透镜 / 镜 f / 精准配镜
+ *   正常眼 / 近视眼 / 远视眼 / 老花眼 | 眼轴 ΔL / 晶状体 f（自动调节只读）/ 物距 | 凹透镜 / 凸透镜 / 镜度数 / 精准配镜
  */
 export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
   const {
@@ -36,6 +40,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
     eyeObjectDistCm,
     eyeAxialElongationCm,
     eyeFocalLengthCm,
+    eyeAccommodationLimitHit = 'none',
     eyeGlassesEnabled,
     eyeGlassesFocalCm,
     exactGlassesFocalCm,
@@ -44,16 +49,13 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
     onApplyPreset,
     onChangeObjectTarget,
     onChangeAxialElongationCm,
-    onChangeFocalLengthCm,
     onChangeGlasses,
   } = props;
 
   const axialLocked = eyePresetMode === 'presbyopia';
-  const crystalLocked = eyePresetMode === 'myopia' || eyePresetMode === 'hyperopia';
-  const axialMin = eyePresetMode === 'myopia' ? 0.1 : -0.36;
-  const axialMax = eyePresetMode === 'hyperopia' ? -0.1 : 0.42;
-  const crystalMin =
-    eyePresetMode === 'presbyopia' ? 1.64 : Number(EYE_F_MIN_CM.toFixed(2));
+  const axialMin = eyePresetMode === 'myopia' ? 0.05 : eyePresetMode === 'hyperopia' ? -0.32 : -0.42;
+  const axialMax = eyePresetMode === 'hyperopia' ? -0.05 : 0.42;
+  const presetSpec = SINGLE_EYE_PRESET_SPECS[eyePresetMode];
 
   return (
     <>
@@ -110,7 +112,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
         <button
           type="button"
           aria-pressed={eyePresetMode === 'presbyopia'}
-          title="晶状体硬化、调节力下降：眼轴正常（ΔL = 0），看 18 cm 近物时晶状体仅能变凸至 1.64~1.70 cm（默认 1.68 cm，像明显落在视网膜后，约需 +540 度老花镜；看远时无需佩戴老花镜）"
+          title="晶状体硬化、调节力退化：眼轴正常（ΔL = 0，总眼轴 24.0 mm），看近 25 cm 时晶状体自动变厚但仅能调至 1.69 cm（约 68 岁常见高龄老花，像明显落在视网膜后，约需 +393 度老花镜；看远时自动放松清晰）"
           onClick={() => onApplyPreset('presbyopia')}
           style={{
             ...ctrlButtonStyle({ active: eyePresetMode === 'presbyopia', minHeight: 40 }),
@@ -139,15 +141,15 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
         }}
         title={
           axialLocked
-            ? '老花眼眼轴正常（锁定 0.00 cm），成因主要是晶状体硬化'
+            ? '老花眼眼轴正常（锁定 0.00 cm，总眼轴约 24.0 mm），成因主要是晶状体硬化'
             : eyePresetMode === 'myopia'
-              ? '近视眼眼轴偏长（+0.10 ~ +0.42 cm）'
+              ? '近视眼眼轴偏长（+0.05 ~ +0.42 cm，对应总眼轴约 24.5 ~ 28.2 mm / -130 ~ -1080 度）'
               : eyePresetMode === 'hyperopia'
-                ? '远视眼眼轴偏短（-0.36 ~ -0.10 cm）'
-                : '可自由调节眼轴（-0.36 ~ +0.42 cm），演示正常眼如何演变为近视或远视'
+                ? '远视眼眼轴偏短（-0.32 ~ -0.05 cm，对应总眼轴约 20.8 ~ 23.5 mm / +130 ~ +840 度）'
+                : '可自由调节眼轴（-0.42 ~ +0.42 cm），演示晶状体自动代偿及超限后演变为近视或远视'
         }
       >
-        <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 116, display: 'inline-block' }}>
+        <span style={{ fontVariantNumeric: 'tabular-nums', width: 132, flexShrink: 0, display: 'inline-block' }}>
           眼轴 <Sym>Δ</Sym><Var>L</Var> {eyeAxialElongationCm > 0 ? '+' : ''}
           {eyeAxialElongationCm.toFixed(2)} cm
         </span>
@@ -162,41 +164,45 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
           style={{ width: 96, minHeight: 40, height: 40, touchAction: 'pan-x', cursor: axialLocked ? 'not-allowed' : 'pointer' }}
         />
       </label>
-      <label
+      <span
         style={{
-          display: 'flex',
+          display: 'inline-flex',
           alignItems: 'center',
-          gap: 5,
+          justifyContent: 'center',
+          width: 184,
+          flexShrink: 0,
+          boxSizing: 'border-box',
           fontSize: 15.5,
+          fontWeight: eyeAccommodationLimitHit !== 'none' ? 700 : 500,
           whiteSpace: 'nowrap',
-          color: crystalLocked ? 'var(--pvl-disabled-text)' : 'var(--pvl-control-text)',
-          cursor: crystalLocked ? 'not-allowed' : 'default',
+          color: eyeAccommodationLimitHit !== 'none' ? '#fde68a' : 'var(--pvl-control-text)',
+          fontVariantNumeric: 'tabular-nums',
+          padding: '0 8px',
+          minHeight: 36,
+          borderRadius: 8,
+          background:
+            eyeAccommodationLimitHit !== 'none'
+              ? 'rgba(245, 158, 11, 0.18)'
+              : 'rgba(148, 163, 184, 0.12)',
+          border:
+            eyeAccommodationLimitHit !== 'none'
+              ? '1px solid rgba(251, 191, 36, 0.65)'
+              : '1px solid rgba(148, 163, 184, 0.25)',
         }}
         title={
-          crystalLocked
-            ? '当前模式下晶状体锁定为 1.70 cm，以鲜明演示近视/远视主要由眼轴长短引起'
-            : eyePresetMode === 'presbyopia'
-              ? '老花眼晶状体硬化，最短焦距退化至 1.64 cm（无法像正常人那样变凸到 1.45 cm）'
-              : '晶状体焦距（主动调节看近时变小，范围 1.45 ~ 1.70 cm）'
+          eyeAccommodationLimitHit === 'min'
+            ? `晶状体已自动变厚至生理极限（${presetSpec.minFocalLengthCm.toFixed(2)} cm），无法继续增强折光`
+            : eyeAccommodationLimitHit === 'max'
+              ? `晶状体已自动放松至最薄极限（${presetSpec.maxFocalLengthCm.toFixed(2)} cm），无法继续变薄`
+              : `晶状体自动调节（不可手动拖动），当前眼型生理调节范围 ${presetSpec.minFocalLengthCm.toFixed(2)} ~ ${presetSpec.maxFocalLengthCm.toFixed(2)} cm`
         }
       >
-        <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 122, display: 'inline-block' }}>
-          晶状体 <Var>f</Var> {eyeFocalLengthCm.toFixed(2)} cm
-        </span>
-        <input
-          type="range"
-          disabled={crystalLocked}
-          min={crystalMin}
-          max={EYE_F_MAX_CM}
-          step={0.01}
-          value={Math.max(crystalMin, eyeFocalLengthCm)}
-          onChange={(e) => onChangeFocalLengthCm(Number(e.target.value))}
-          style={{ width: 96, minHeight: 40, height: 40, touchAction: 'pan-x', cursor: crystalLocked ? 'not-allowed' : 'pointer' }}
-        />
-      </label>
+        晶状体 <Var>f</Var>&nbsp;{eyeFocalLengthCm.toFixed(2)} cm
+        {eyeAccommodationLimitHit !== 'none' ? '（极限）' : ''}
+      </span>
       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 15.5, color: 'var(--pvl-control-text)', whiteSpace: 'nowrap' }}>
-          <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 82 }}>
+          <span style={{ fontVariantNumeric: 'tabular-nums', width: 96, flexShrink: 0, display: 'inline-block' }}>
             物距 {eyeObjectAtInfinity ? '∞' : `${eyeObjectDistCm} cm`}
           </span>
           <input
@@ -250,7 +256,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
             if (eyeGlassesEnabled && eyeGlassesFocalCm < 0) {
               onChangeGlasses(false);
             } else {
-              onChangeGlasses(true, -20.0);
+              onChangeGlasses(true, -100.0);
             }
           }}
           style={{
@@ -269,7 +275,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
             if (eyeGlassesEnabled && eyeGlassesFocalCm > 0) {
               onChangeGlasses(false);
             } else {
-              onChangeGlasses(true, 25.0);
+              onChangeGlasses(true, 100.0);
             }
           }}
           style={{
@@ -297,7 +303,7 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
               : '戴上凹透镜或凸透镜后可调'
           }
         >
-          <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 96, display: 'inline-block' }}>
+          <span style={{ fontVariantNumeric: 'tabular-nums', width: 108, flexShrink: 0, display: 'inline-block' }}>
             {eyeGlassesEnabled
               ? `${eyeGlassesFocalCm > 0 ? '凸' : '凹'} ${Math.round(Math.abs(10000 / eyeGlassesFocalCm))} 度`
               : '未佩戴镜片'}
@@ -306,16 +312,16 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
             type="range"
             aria-label="眼镜片度数"
             disabled={!eyeGlassesEnabled}
-            min={100}
-            max={1650}
-            step={25}
+            min={EYE_GLASSES_MIN_DEG}
+            max={EYE_GLASSES_MAX_DEG}
+            step={EYE_GLASSES_STEP_DEG}
             value={
               Math.abs(eyeGlassesFocalCm) > 1e-3
-                ? Math.max(100, Math.min(1650, Math.round(Math.abs(10000 / eyeGlassesFocalCm))))
-                : 100
+                ? Math.max(EYE_GLASSES_MIN_DEG, Math.min(EYE_GLASSES_MAX_DEG, Math.round(Math.abs(10000 / eyeGlassesFocalCm))))
+                : EYE_GLASSES_MIN_DEG
             }
             onChange={(e) => {
-              const deg = Math.max(100, Math.min(1650, Number(e.target.value)));
+              const deg = Math.max(EYE_GLASSES_MIN_DEG, Math.min(EYE_GLASSES_MAX_DEG, Number(e.target.value)));
               const sign = eyeGlassesFocalCm < 0 ? -1 : 1;
               onChangeGlasses(undefined, Number((sign * (10000 / deg)).toFixed(2)));
             }}
@@ -334,9 +340,9 @@ export function SingleEyeControlBarSlice(props: SingleEyeControlBarProps) {
             if (exactGlassesFocalCm !== null && Number.isFinite(exactGlassesFocalCm)) {
               const clamped =
                 exactGlassesFocalCm < 0
-                  ? Math.max(-100, Math.min(-6.06, exactGlassesFocalCm))
-                  : Math.max(6.06, Math.min(100, exactGlassesFocalCm));
-              onChangeGlasses(true, Number(clamped.toFixed(2)));
+                  ? Math.max(-EYE_GLASSES_MAX_ABS_FOCAL_CM, Math.min(-EYE_GLASSES_MIN_ABS_FOCAL_CM, exactGlassesFocalCm))
+                  : Math.max(EYE_GLASSES_MIN_ABS_FOCAL_CM, Math.min(EYE_GLASSES_MAX_ABS_FOCAL_CM, exactGlassesFocalCm));
+              onChangeGlasses(true, Number(clamped.toFixed(3)));
             }
           }}
           style={{

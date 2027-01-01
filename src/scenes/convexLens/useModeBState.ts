@@ -6,6 +6,9 @@ import {
   EYE_F_MAX_CM,
   EYE_F_MIN_CM,
   EYE_N_VITREOUS,
+  EYE_SHARPNESS_REF_BLUR_RADIUS_CM,
+  computeRetinalSharpnessPct,
+  solveStandaloneEyeAccommodationCm,
 } from '../../domain/optics/humanEyeEngine';
 import type { LocusShape2D } from '../../domain/optics/locus2d';
 import {
@@ -33,22 +36,6 @@ export interface ModeBInitialOptions {
   initialRetinaEnabled: boolean;
 }
 
-function computeAutoAccommodatedEyeFocalCm(objectDistCm: number): {
-  focalCm: number;
-  atNearLimit: boolean;
-  atFarLimit: boolean;
-} {
-  const safeU = Math.max(0.01, objectDistCm);
-  const fIdeal = 1 / (1 / safeU + EYE_N_VITREOUS / EYE_EMMETROPIA_RETINA_CM);
-  if (fIdeal <= EYE_F_MIN_CM) {
-    return { focalCm: EYE_F_MIN_CM, atNearLimit: true, atFarLimit: false };
-  }
-  if (fIdeal >= EYE_F_MAX_CM) {
-    return { focalCm: EYE_F_MAX_CM, atNearLimit: false, atFarLimit: true };
-  }
-  return { focalCm: fIdeal, atNearLimit: false, atFarLimit: false };
-}
-
 export function useModeBState(init: ModeBInitialOptions) {
   const [manualFocalLengthCm, setManualFocalLengthCm] = useState(init.initialFocalLengthCm);
   const [lensXCm, setLensXCm] = useState(0);
@@ -65,10 +52,19 @@ export function useModeBState(init: ModeBInitialOptions) {
   const [modeB2DShowFullLocus, setModeB2DShowFullLocus] = useState(true);
   const [modeB2DResetNonce, setModeB2DResetNonce] = useState(0);
 
-  const eyeAccommodation = useMemo(
-    () => computeAutoAccommodatedEyeFocalCm(objectDistanceCm),
-    [objectDistanceCm],
-  );
+  const eyeAccommodation = useMemo(() => {
+    const solved = solveStandaloneEyeAccommodationCm({
+      objectDistCm: Math.max(0.01, objectDistanceCm),
+      axialElongationCm: 0,
+      minFocalLengthCm: EYE_F_MIN_CM,
+      maxFocalLengthCm: EYE_F_MAX_CM,
+    });
+    return {
+      focalCm: solved.focalLengthCm,
+      atNearLimit: solved.limitHit === 'min',
+      atFarLimit: solved.limitHit === 'max',
+    };
+  }, [objectDistanceCm]);
   const isEyeAutoFocusActive = modeBViewMode === '3d' && modeBRetinaEnabled;
   const focalLengthCm = isEyeAutoFocusActive ? eyeAccommodation.focalCm : manualFocalLengthCm;
   const modeBRetinaDistCm = isEyeAutoFocusActive
@@ -121,9 +117,13 @@ export function useModeBState(init: ModeBInitialOptions) {
     const vTargetCm = paraxial.imageDistanceCm * nPrime;
     const pupilR = isEyeScale ? EYE_DEFAULT_PUPIL_RADIUS_CM : DEFAULT_LENS_RADIUS_CM * 0.35;
     const coc = analyticCoCDiameterCm(pupilR, modeBRetinaDistCm, vTargetCm);
-    const refBlur = isEyeScale ? 0.04 : 0.45;
-    const normDefocus = coc / refBlur;
-    const sharp = Math.round((1 / (1 + normDefocus ** 2)) * 100);
+    const blurRadiusCm = coc * 0.5;
+    const normDefocus = isEyeScale
+      ? blurRadiusCm / EYE_SHARPNESS_REF_BLUR_RADIUS_CM
+      : coc / 0.45;
+    const sharp = isEyeScale
+      ? computeRetinalSharpnessPct(blurRadiusCm)
+      : Math.round((1 / (1 + normDefocus ** 2)) * 100);
     // Bounded smooth defocus radius (in UV units) calibrated for cascaded separable Gaussian passes
     const blurFactor = Math.min(0.12, 0.12 * (1 - 1 / (1 + normDefocus * 0.42)));
     const imageHeightCm = modeBImaging.maxRealImageHeightCm;
@@ -203,7 +203,7 @@ export function useModeBState(init: ModeBInitialOptions) {
     setModeB2DPlaying(true);
   };
 
-  const toggleRetina = (onCameraEye: () => void, onCameraSide2D: () => void) => {
+  const toggleRetina = (onCameraEye: (() => void) | undefined, onCameraSide2D: () => void) => {
     if (modeBViewMode === '2d') return;
     const next = !modeBRetinaEnabled;
     setModeBRetinaEnabled(next);
@@ -212,7 +212,7 @@ export function useModeBState(init: ModeBInitialOptions) {
       const eyeMinU = getModeBMinObjectDistanceCm(modeBObject, fEyeMin);
       const uEye = Math.max(eyeMinU, objectDistanceCm);
       setObjectDistanceCm(uEye);
-      onCameraEye();
+      onCameraEye?.();
     } else {
       if (manualFocalLengthCm <= 2.2) {
         setManualFocalLengthCm(10);

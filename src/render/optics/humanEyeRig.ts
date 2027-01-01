@@ -558,11 +558,11 @@ export function createHumanEye3DRig(onReady?: () => void): HumanEye3DRig {
   // Distinct glowing focal-point convergence marker (shown when focus is clearly in front of or behind retina)
   const focusPointGroup = new Group();
   const focusPointCore = new Mesh(
-    new SphereGeometry(0.24, 16, 16),
+    new SphereGeometry(0.2, 16, 16),
     new MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false }),
   );
   const focusPointHalo = new Mesh(
-    new TorusGeometry(0.48, 0.06, 10, 28),
+    new TorusGeometry(0.36, 0.052, 10, 28),
     new MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.94, toneMapped: false }),
   );
   focusPointGroup.add(focusPointCore, focusPointHalo);
@@ -628,14 +628,7 @@ export function createHumanEye3DRig(onReady?: () => void): HumanEye3DRig {
   const rimCenter = new Mesh(new TorusGeometry(3.61, 0.09, 14, 64), rimMat);
   rimCenter.rotation.y = Math.PI / 2;
   rimCenter.visible = false;
-  // Subtle eyeglass frame top bridge lug & temple hinge cue so the lens reads immediately as glasses
-  const frameLugMat = new MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.22 });
-  const frameBridgeLug = new Mesh(new CylinderGeometry(0.11, 0.11, 0.72, 12), frameLugMat);
-  frameBridgeLug.position.set(0, 3.88, 0);
-  const frameTempleHint = new Mesh(new CylinderGeometry(0.08, 0.08, 1.45, 12), frameLugMat);
-  frameTempleHint.rotation.z = Math.PI / 2;
-  frameTempleHint.position.set(0.68, 3.68, -0.32);
-  glassesGroup.add(glassesMesh, rimFront, rimBack, rimCenter, frameBridgeLug, frameTempleHint);
+  glassesGroup.add(glassesMesh, rimFront, rimBack, rimCenter);
   group.add(glassesGroup);
   let lastGlassesSignature = '';
 
@@ -712,7 +705,7 @@ export function createHumanEye3DRig(onReady?: () => void): HumanEye3DRig {
     new Vector3(retinaInitialX - 1.2, 7.0, 0),
   );
   const concaveCallout = makeCallout('凹透镜（近视眼镜）', new Vector3(glassesX, 3.6, 0), new Vector3(glassesX, 6.8, 0));
-  const convexCallout = makeCallout('凸透镜（远视眼镜）', new Vector3(glassesX, 3.6, 0), new Vector3(glassesX, 6.8, 0));
+  const convexCallout = makeCallout('凸透镜（远视 / 老花镜）', new Vector3(glassesX, 3.6, 0), new Vector3(glassesX, 6.8, 0));
   labelsGroup.visible = false;
   group.add(labelsGroup);
 
@@ -816,7 +809,9 @@ export function createHumanEye3DRig(onReady?: () => void): HumanEye3DRig {
     glassesGroup.visible = glassesEnabled;
     if (glassesEnabled) {
       const isConvex = safeGlassesF > 0;
-      const powerStrength = Math.min(1.25, Math.max(0.35, 32 / Math.max(6, Math.abs(safeGlassesF))));
+      const glassesDeg = Math.abs(10000 / safeGlassesF);
+      // Smooth monotonic visual thickness across 25° ~ 1650° so low-diopter (100°) vs high-diopter (700°~1200°) reads clearly
+      const powerStrength = Math.min(1.45, Math.max(0.35, 0.35 + (Math.min(1400, glassesDeg) / 1400) * 1.1));
       const sig = `${isConvex ? 'cx' : 'cc'}_${powerStrength.toFixed(2)}`;
       if (lastGlassesSignature !== sig) {
         glassesMesh.geometry.dispose();
@@ -851,12 +846,14 @@ export function createHumanEye3DRig(onReady?: () => void): HumanEye3DRig {
     focusSpot.scale.set(1, blurVisR, blurVisR);
     const focusSpotMat = focusSpot.material as MeshBasicMaterial;
     // Domain `evalRes.isSharpFocus` uses strict 1e-4 analytic tolerance; for slider-driven visual cue
-    // (0.01 cm steps) treat |v - retina| <= 0.04 cm as visually focused on the retina (aligned with 0.28 vis marker gap).
+    // (0.01 cm steps) treat |v - retina| <= 0.04 cm (0.208 vis units) as visually focused on the retina,
+    // aligned identically with the focal-point marker threshold below so there is zero dead zone.
+    const VISUAL_FOCUS_TOL_CM = 0.04;
     const isVisuallyOnRetina =
       evalRes.isSharpFocus ||
       (evalRes.vitreousImageDistCm !== null &&
         Number.isFinite(evalRes.vitreousImageDistCm) &&
-        Math.abs(evalRes.vitreousImageDistCm - evalRes.retinaDistCm) <= 0.04);
+        Math.abs(evalRes.vitreousImageDistCm - evalRes.retinaDistCm) <= VISUAL_FOCUS_TOL_CM);
     // CVD-safe pair: crisp sky-blue when sharply focused vs amber when defocused (paired with spot size & opacity)
     focusSpotMat.color.setHex(isVisuallyOnRetina ? 0x38bdf8 : 0xfbbf24);
     focusSpotMat.opacity = isVisuallyOnRetina ? 0.96 : Math.max(0.42, 0.76 - blurVisR * 0.12);
@@ -934,7 +931,7 @@ export function createHumanEye3DRig(onReady?: () => void): HumanEye3DRig {
       !isDegenerateFocus &&
       !isVirtualInside &&
       trueFocusVisX <= retinaVisX + 7.5 &&
-      Math.abs(trueFocusVisX - retinaVisX) > 0.28
+      Math.abs(trueFocusVisX - retinaVisX) > VISUAL_FOCUS_TOL_CM * VIS_SCALE
     ) {
       const isInFront = trueFocusVisX < retinaVisX;
       const fpHex = isInFront ? 0x38bdf8 : 0xe879f9;
@@ -958,7 +955,8 @@ export function createHumanEye3DRig(onReady?: () => void): HumanEye3DRig {
 
     // Forward ray tracing with FIXED incident rays at the glasses plane (yAtGlasses = y0):
     // putting on or removing glasses NEVER shifts the incoming rays on the left!
-    const IRIS_X = 0.25;
+    // Check pupil aperture at principal plane H (x = 0, matching evaluateHumanEyeABCD) so rays never
+    // bend before an iris check or cross x = 0 unrefracted.
     const PUPIL_INNER_R_VIS = 1.18;
     for (const yAtGlasses of rayYs) {
       const mIn = (yAtGlasses * invD1) / VIS_SCALE;
@@ -966,7 +964,6 @@ export function createHumanEye3DRig(onReady?: () => void): HumanEye3DRig {
 
       const mAfterG = glassesEnabled ? mIn - (yAtGlasses * P_g) / VIS_SCALE : mIn;
       const yH = yAtGlasses + mAfterG * (0 - glassesX);
-      const yAtIris = yAtGlasses + mAfterG * (IRIS_X - glassesX);
 
       const pStart = new Vector3(xStart, yStart, 0);
       const pGlass = new Vector3(glassesX, yAtGlasses, 0);
@@ -976,8 +973,10 @@ export function createHumanEye3DRig(onReady?: () => void): HumanEye3DRig {
         addDashedSeg(new Vector3(xObjVis, 0, 0), pStart, rayHex);
       }
 
-      if (Math.abs(yAtIris) > PUPIL_INNER_R_VIS) {
-        // Ray hits opaque iris outside the pupil aperture: stop cleanly at the anterior iris surface
+      if (Math.abs(yH) > PUPIL_INNER_R_VIS) {
+        // Ray hits opaque iris outside the pupil aperture: terminate flush on the anterior iris plane (x = 0.25)
+        const IRIS_X = 0.25;
+        const yAtIris = yAtGlasses + mAfterG * (IRIS_X - glassesX);
         const pIris = new Vector3(IRIS_X, yAtIris, 0);
         if (glassesEnabled) {
           addSeg(pStart, pGlass, rayHex, 0.082);

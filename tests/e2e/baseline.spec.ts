@@ -205,7 +205,7 @@ test('convex-lens Mode B keeps top-bar & bottom-bar anchor controls stationary a
         const rect = btn.getBoundingClientRect();
         if (rect.width === 0) continue;
         if (text.includes('光路图') || text.includes('立体像')) out.viewToggle = rect.x;
-        else if (text.startsWith('人眼视角')) out.eyeToggle = rect.x;
+        else if (text === '人眼') out.eyeToggle = rect.x;
         else if (text === '足球') out.sphere = rect.x;
         else if (text === '正方体') out.cube = rect.x;
         else if (text === '圆锥') out.cone = rect.x;
@@ -233,9 +233,9 @@ test('convex-lens Mode B keeps top-bar & bottom-bar anchor controls stationary a
     samples.push(await measureAnchors());
   }
 
-  await bar.getByRole('button', { name: /人眼视角/ }).click();
+  await bar.getByRole('button', { name: '人眼', exact: true }).click();
   samples.push(await measureAnchors());
-  await bar.getByRole('button', { name: /人眼视角/ }).click();
+  await bar.getByRole('button', { name: '人眼', exact: true }).click();
   samples.push(await measureAnchors());
 
   for (const key of ['viewToggle', 'eyeToggle', 'sphere', 'cube', 'cone'] as const) {

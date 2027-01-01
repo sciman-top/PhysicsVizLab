@@ -123,6 +123,10 @@ export function App() {
   const isStandalone = typeof __PVL_ONLY_SCENE__ !== 'undefined' && __PVL_ONLY_SCENE__ !== null;
   const standaloneTitle = registered.catalog.label ?? registered.label;
   const isEmbedded = isStandalone && readHashParams().get('embed') === '1';
+  const isStageOnly =
+    typeof window !== 'undefined' &&
+    (new URLSearchParams(window.location.search).get('stageOnly') === '1' ||
+      readHashParams().get('stageOnly') === '1');
 
   useEffect(() => {
     document.title = isStandalone ? standaloneTitle : `${SCENE_LABELS[sceneId]} — PhysicsVizLab`;
@@ -352,6 +356,7 @@ export function App() {
         ? 'immersive-shell'
         : 'standalone-shell web-collection-shell',
     isEmbedded ? 'embedded-shell' : '',
+    isStageOnly ? 'stage-only-shell' : '',
   ].filter(Boolean).join(' ');
 
   const viewportStyle = {
@@ -415,8 +420,8 @@ export function App() {
         data-stage-scale={stageScale.toFixed(4)}
         style={viewportStyle}
       >
-        <main className={shellClasses} data-shell-mode={isStandalone ? 'standalone' : 'collection'} data-build-variant="full">
-          {!isEmbedded && !(isStandalone && hideOuterTopbar) && (
+        <main className={shellClasses} data-shell-mode={isStandalone ? 'standalone' : 'collection'} data-build-variant="full" data-stage-only={isStageOnly ? '1' : undefined}>
+          {!isStageOnly && !isEmbedded && !(isStandalone && hideOuterTopbar) && (
             <header className="topbar">
               {isStandalone ? (
                 <h1 className="standalone-title">{standaloneTitle}</h1>

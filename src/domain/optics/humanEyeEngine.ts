@@ -25,6 +25,22 @@ export const EYE_VERTEX_DIST_CM = 1.5; // glasses to cornea
 export const EYE_CORNEA_TO_H_CM = 0.13;
 export const EYE_GLASSES_TO_H_CM = EYE_VERTEX_DIST_CM + EYE_CORNEA_TO_H_CM; // 1.630 cm
 export const EYE_DEFAULT_PUPIL_RADIUS_CM = 0.25;
+/** Shared realistic spectacle power bounds across single-eye and eye-viewing modes (25° ~ 1650°, step 25°). */
+export const EYE_GLASSES_MIN_DEG = 25;
+export const EYE_GLASSES_MAX_DEG = 1650;
+export const EYE_GLASSES_STEP_DEG = 25;
+export const EYE_GLASSES_MIN_ABS_FOCAL_CM = 6.06; // 10000 / 1650 ≈ 6.06 cm
+export const EYE_GLASSES_MAX_ABS_FOCAL_CM = 400; // 10000 / 25 = 400 cm
+/** Canonical retinal blur-circle radius (cm) at 50% perceived sharpness across all eye modes. */
+export const EYE_SHARPNESS_REF_BLUR_RADIUS_CM = 0.032;
+
+/**
+ * Single source of truth for retinal perceived sharpness percentage (0..100)
+ * derived monotonically from retinal blur-circle radius (cm).
+ */
+export function computeRetinalSharpnessPct(retinalBlurRadiusCm: number): number {
+  return Math.round((1 / (1 + (retinalBlurRadiusCm / EYE_SHARPNESS_REF_BLUR_RADIUS_CM) ** 2)) * 100);
+}
 
 export type Matrix2x2 = readonly [readonly [number, number], readonly [number, number]];
 
@@ -229,29 +245,68 @@ export function solveExactGlassesFocalCm(params: {
 
 /**
  * Computes the accommodated crystalline lens focal length f_eye required to focus
- * an object at distance objectDistCm (or +Infinity) onto the retina without glasses,
+ * an object at distance objectDistCm (or +Infinity) onto the retina (with optional corrective glasses),
  * clamped to the physiological accommodation range [minFocalLengthCm, maxFocalLengthCm].
  */
 export function solveStandaloneEyeAccommodationCm(params: {
   readonly objectDistCm: number;
   readonly axialElongationCm: number;
+  readonly glassesFocalLengthCm?: number | null;
+  readonly glassesToHCm?: number;
   readonly minFocalLengthCm?: number;
   readonly maxFocalLengthCm?: number;
-}): { readonly focalLengthCm: number; readonly isWithinAccommodationRange: boolean } {
+}): {
+  readonly focalLengthCm: number;
+  readonly idealFocalLengthCm: number;
+  readonly isWithinAccommodationRange: boolean;
+  readonly limitHit: 'none' | 'min' | 'max';
+} {
   const fMin = params.minFocalLengthCm ?? EYE_F_MIN_CM;
   const fMax = params.maxFocalLengthCm ?? EYE_F_MAX_CM;
   const safeElong = Number.isFinite(params.axialElongationCm) ? params.axialElongationCm : 0;
   const retinaDistCm = Math.max(1.5, EYE_EMMETROPIA_RETINA_CM + safeElong);
+  const dGH =
+    params.glassesToHCm !== undefined && Number.isFinite(params.glassesToHCm)
+      ? Math.max(0, params.glassesToHCm)
+      : EYE_GLASSES_TO_H_CM;
+  const rawFG = params.glassesFocalLengthCm ?? null;
+  const P_g =
+    rawFG !== null && Number.isFinite(rawFG) && Math.abs(rawFG) > 1e-6 ? 1 / rawFG : 0;
   const isPosInf = params.objectDistCm === Number.POSITIVE_INFINITY;
   if (!isPosInf && (!Number.isFinite(params.objectDistCm) || params.objectDistCm <= 0)) {
-    return { focalLengthCm: fMin, isWithinAccommodationRange: false };
+    return {
+      focalLengthCm: fMin,
+      idealFocalLengthCm: fMin,
+      isWithinAccommodationRange: false,
+      limitHit: 'min',
+    };
   }
-  const invU = isPosInf ? 0 : 1 / params.objectDistCm;
-  const invF = invU + EYE_N_VITREOUS / retinaDistCm;
-  const idealF = invF > 1e-6 ? 1 / invF : fMax;
-  const focalLengthCm = Math.max(fMin, Math.min(fMax, idealF));
-  const isWithinAccommodationRange = idealF >= fMin - 1e-4 && idealF <= fMax + 1e-4;
-  return { focalLengthCm, isWithinAccommodationRange };
+
+  let L2: number;
+  if (isPosInf) {
+    const denom = 1 - dGH * P_g;
+    L2 = Math.abs(denom) > 1e-9 ? P_g / denom : 0;
+  } else if (P_g === 0) {
+    L2 = -1 / params.objectDistCm;
+  } else {
+    const d1 = Math.max(0.5, params.objectDistCm - dGH);
+    const L1Prime = -1 / d1 + P_g;
+    const denom = 1 - dGH * L1Prime;
+    L2 = Math.abs(denom) > 1e-9 ? L1Prime / denom : 0;
+  }
+
+  const reqPe = EYE_N_VITREOUS / retinaDistCm - L2;
+  const idealFocalLengthCm = reqPe > 1e-6 ? 1 / reqPe : fMax + 1;
+  const focalLengthCm = Math.max(fMin, Math.min(fMax, idealFocalLengthCm));
+  const hitMin = idealFocalLengthCm < fMin - 1e-3;
+  const hitMax = idealFocalLengthCm > fMax + 1e-3;
+  const limitHit: 'none' | 'min' | 'max' = hitMin ? 'min' : hitMax ? 'max' : 'none';
+  return {
+    focalLengthCm,
+    idealFocalLengthCm,
+    isWithinAccommodationRange: !hitMin && !hitMax,
+    limitHit,
+  };
 }
 
 export interface HumanEyeInput {
@@ -758,7 +813,7 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
 
   // 4. Sharpness & unresolvability derived monotonically from retinal blur circle radius
   const blurR = eyeResult.retinalBlurRadiusCm;
-  const perceivedSharpnessPct = Math.round((1 / (1 + (blurR / 0.032) ** 2)) * 100);
+  const perceivedSharpnessPct = computeRetinalSharpnessPct(blurR);
   const noVitreousRealFocus =
     eyeResult.vitreousImageDistCm === null || eyeResult.vitreousImageDistCm <= 0;
 
@@ -995,12 +1050,14 @@ export function evaluateEyeViewingConvexLens(input: EyeViewingLensInput): EyeVie
       retinaOrientation = yFocusSign < 0 ? 'inverted' : 'upright';
       perceivedOrientation = retinaOrientation === 'inverted' ? 'upright' : 'inverted';
       isImageUnresolvable = blurR > 0.16;
-      // When the eye sits left of the real image S' (uEyeCm < 0) and diverging glasses push the
-      // converging beam cleanly to infinity / beyond the near point (Fig. 9), the image stays upright
-      // and continuous across the collimation pole (L2 = 0), so classify under the upright virtual-object regime.
+      // When diverging glasses intercept the converging primary beam before S' and produce an upright
+      // perception (either eye left of S', or glasses left of S' collimating/diverging for an eye to the right),
+      // classify under the upright regime rather than beyond-near-point-inverted.
       const isConcaveCorrectedLeftOfReal =
         uEyeCm < 0 && glassesF !== null && glassesF < 0 && perceivedOrientation === 'upright';
-      zone = isConcaveCorrectedLeftOfReal
+      const isConcaveUprightThroughGlasses =
+        glassesF !== null && glassesF < 0 && perceivedOrientation === 'upright';
+      zone = isConcaveUprightThroughGlasses
         ? 'virtual-object-in-front-of-retina'
         : 'beyond-near-point-inverted';
       const eyeSideDesc =
@@ -1152,98 +1209,4 @@ export interface EyeViewingLensPreset {
   readonly description: string;
 }
 
-/**
- * Curated presets directly reproducing the verified experiments in
- * 王耀强《眼睛直接观察凸透镜成像时的各种问题》（第二节、图 7–9 & 第六节）,
- * ordered monotonically from far behind S' toward the main lens, then critical & focal-interior cases.
- */
-export const EYE_VIEWING_LENS_PRESETS: readonly EyeViewingLensPreset[] = [
-  {
-    id: 'far-real-inverted',
-    label: '眼在实像后方（清晰倒立）',
-    shortLabel: '像后看实像（清晰倒立）',
-    lensFocalLengthCm: 10,
-    objectDistanceCm: 20,
-    eyeXCm: 36,
-    glassesEnabled: false,
-    glassesFocalCm: -16.7,
-    description: 'f=10, u=20 → 实像在 20 cm；眼在 36 cm（像后 16 cm ≥ 近点），视网膜成正立像，视觉清晰倒立',
-  },
-  {
-    id: 'inside-near-point-blur',
-    label: '眼在实像后方近点内（模糊倒立）',
-    shortLabel: '像后近点内（模糊倒立）',
-    lensFocalLengthCm: 10,
-    objectDistanceCm: 20,
-    eyeXCm: 25,
-    glassesEnabled: false,
-    glassesFocalCm: 4.0,
-    description: 'f=10, u=20 → 实像在 20 cm；眼在 25 cm（像后 5 cm < 10 cm 近点），晶状体调节达极限，像落视网膜后，视觉模糊倒立（可戴凸透镜看清）',
-  },
-  {
-    id: 'at-real-blind',
-    label: '眼在实像处（看不见像）',
-    shortLabel: '眼在实像处（看不见）',
-    lensFocalLengthCm: 10,
-    objectDistanceCm: 20,
-    eyeXCm: 20,
-    glassesEnabled: false,
-    glassesFocalCm: -16.7,
-    description: 'f=10, u=20 → 实像在 20 cm；眼睛移到实像处（u_眼=0），光线在晶状体处交汇后直接发散铺满视网膜，看不见像',
-  },
-  {
-    id: 'fig8-blurry-upright',
-    label: '眼在实像前方（模糊正立）',
-    shortLabel: '像前看实像（模糊正立）',
-    lensFocalLengthCm: 10,
-    objectDistanceCm: 20,
-    eyeXCm: 10,
-    glassesEnabled: false,
-    glassesFocalCm: -11.6,
-    description: '图 8：f=10, u=20，眼在透镜后 10 cm（实像前方）：穿过瞳孔中心的主光线向下偏折射向视网膜下半部，经大脑反译后仍感“正立”，但会聚光在视网膜前成像而模糊（可戴近视凹透镜变清晰）',
-  },
-  {
-    id: 'fig9-concave-clear-upright',
-    label: '眼在实像前方戴近视镜（清晰正立）',
-    shortLabel: '像前戴凹镜（清晰正立）',
-    lensFocalLengthCm: 10,
-    objectDistanceCm: 20,
-    eyeXCm: 10,
-    glassesEnabled: true,
-    glassesFocalCm: -11.6,
-    description: '图 9：与图 8 相同物距与眼位（f=10, u=20, 眼位 10 cm），戴上适当近视凹透镜将像推回视网膜，看到清晰的“正立”像',
-  },
-  {
-    id: 'fig7-near-f-clear',
-    label: '贴镜看远实像（较清正立）',
-    shortLabel: '贴镜看远实像（较清正立）',
-    lensFocalLengthCm: 10,
-    objectDistanceCm: 12,
-    eyeXCm: 6,
-    glassesEnabled: false,
-    glassesFocalCm: -16.7,
-    description: '图 7：u=12 cm 稍大于 f，实像远在 60 cm 处；眼贴近透镜，入射光近似平行使像逼近视网膜，较清晰正立',
-  },
-  {
-    id: 'u-eq-f-parallel',
-    label: '物在焦点处（平行光清晰正立）',
-    shortLabel: '物在焦点（平行光正立）',
-    lensFocalLengthCm: 10,
-    objectDistanceCm: 10,
-    eyeXCm: 20,
-    glassesEnabled: false,
-    glassesFocalCm: -16.7,
-    description: '物在焦点 u=f 处出射平行光入眼：在视网膜上成清晰倒立像 → 视觉为清晰正立放大像',
-  },
-  {
-    id: 'eye-within-f-real',
-    label: '眼在焦内看实像（恒正立 · 如老花镜）',
-    shortLabel: '眼在焦内看实像（恒正立）',
-    lensFocalLengthCm: 10,
-    objectDistanceCm: 30,
-    eyeXCm: 6,
-    glassesEnabled: false,
-    glassesFocalCm: -16.7,
-    description: '第六节.2（老花镜例证）：f=10, u=30 成缩小实像（v=15 cm）；眼睛在透镜后一倍焦距内（6 cm < f），无论物距多少，看到的所有像都是正立的',
-  },
-];
+export { EYE_VIEWING_LENS_PRESETS } from './eyeViewingPresets';

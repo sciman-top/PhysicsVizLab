@@ -1,0 +1,205 @@
+{
+  "$schema": "../../../tools/video/lesson-storyboard.schema.json",
+  "schemaVersion": "1.1",
+  "slug": "convex-lens-ch2-eye-v1",
+  "title": "眼睛与眼镜：调焦、眼轴与精准配镜（第2章）",
+  "subtitle": "初中物理 · 光学课堂精讲",
+  "lessonHtml": "../../../deliverables/PhysicsVizLab合集/光学/凸透镜成像（王耀强）.html",
+  "sceneId": "convex-lens",
+  "minimalHud": true,
+  "stageOnly": true,
+  "fps": 30,
+  "canvas": { "width": 1920, "height": 1080 },
+  "tts": {
+    "backend": "gemini",
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Leda",
+    "stylePrompt": "Speak in Mandarin Chinese warmly, vividly, and crisply like a charismatic, humorous middle-school physics teacher demonstrating an experiment live in class, with lively phrasing, clear emphasis on key physics rules, and natural rhythm. Strictly read ONLY the exact transcript word for word without adding any extra words, fillers, or trailing sentences",
+    "padStartSec": 0.14,
+    "padEndSec": 0.24
+  },
+  "shots": [
+    {
+      "id": "s01_normal_eye_accommodation",
+      "kind": "lesson",
+      "chapter": "正常眼：晶状体变焦与视网膜",
+      "narration": "眼睛活脱脱是一台自动对焦照相机：晶状体是焦距可变的凸透镜，视网膜就是光屏。看远时晶状体变薄，平行光正好会聚在视网膜上；看近时晶状体自动变厚、折光变强，像依然稳稳钉在视网膜上。",
+      "lessonState": {
+        "urlQuery": "mode=eye-single",
+        "forceReload": true,
+        "skipBaseAfterFrame0": true,
+        "start": {
+          "eyePresetMode": "emmetropia",
+          "eyeShowLabels": true,
+          "eyeObjectAtInfinity": true,
+          "eyeAxialElongationCm": 0,
+          "eyeGlassesEnabled": false
+        },
+        "events": [
+          { "atCue": "看近时", "patch": { "eyeObjectAtInfinity": false } }
+        ],
+        "tracks": {
+          "objectDistanceCm": [
+            { "at": 0.0, "value": 80.0 },
+            { "atCue": "看近时", "value": 80.0 },
+            { "atCue": "折光变强", "value": 12.0 },
+            { "at": 1.0, "value": 12.0 }
+          ]
+        },
+        "cameraTrack": [
+          { "at": 0.0, "pos": [-1.5, 0, 118], "target": [-1.5, 0, 0] },
+          { "at": 1.0, "pos": [-1.5, 0, 112], "target": [-1.5, 0, 0] }
+        ]
+      }
+    },
+    {
+      "id": "s02_axial_drag_myopia_hyperopia",
+      "kind": "lesson",
+      "chapter": "拖动眼轴：一眼看穿近视与远视",
+      "narration": "接下来盯紧眼球前后径，咱们直接拉动眼轴：眼轴拉长，视网膜往后一退，焦点就落在了视网膜前方——这就是近视眼；反过来，眼轴压短，视网膜往前一凑，焦点就跑到了视网膜后方——这就是远视眼。不管落前还是落后，打在视网膜上的都不是一个点，而是一团模糊光斑。",
+      "lessonState": {
+        "urlQuery": "mode=eye-single",
+        "forceReload": true,
+        "skipBaseAfterFrame0": true,
+        "start": {
+          "eyePresetMode": "emmetropia",
+          "eyeShowLabels": true,
+          "eyeObjectAtInfinity": true,
+          "eyeAxialElongationCm": 0,
+          "eyeGlassesEnabled": false
+        },
+        "tracks": {
+          "eyeAxialElongationCm": [
+            { "at": 0.0, "value": 0.0 },
+            { "atCue": "眼轴拉长", "value": 0.0 },
+            { "atCue": "视网膜前方", "value": 0.34 },
+            { "atCue": "反过来", "value": 0.34 },
+            { "atCue": "视网膜后方", "value": -0.42 },
+            { "at": 1.0, "value": -0.42 }
+          ]
+        },
+        "cameraTrack": [
+          { "at": 0.0, "pos": [-1.5, 0, 115], "target": [-1.5, 0, 0] },
+          { "at": 1.0, "pos": [0.5, 0, 108], "target": [0.5, 0, 0] }
+        ]
+      }
+    },
+    {
+      "id": "s03_myopia_glasses_tuning",
+      "kind": "lesson",
+      "chapter": "近视眼：凹透镜精准配镜",
+      "narration": "切到近视眼，怎么把焦点往后推？在眼前架一副凹透镜，先把光线微微发散。但可不是随便拿副眼镜戴上就能看清！瞧，度数不够，焦点还停在视网膜前，光斑照样糊；度数太深又会推过头。拖动焦距精准配镜——咔嚓，焦点严丝合缝落回视网膜，世界瞬间高清！",
+      "lessonState": {
+        "urlQuery": "mode=eye-single",
+        "forceReload": true,
+        "skipBaseAfterFrame0": true,
+        "start": {
+          "eyePresetMode": "myopia",
+          "eyeShowLabels": false,
+          "eyeObjectAtInfinity": true,
+          "eyeAxialElongationCm": 0.28,
+          "eyeGlassesEnabled": false
+        },
+        "events": [
+          { "atCue": "在眼前架一副凹透镜", "patch": { "eyeGlassesEnabled": true } }
+        ],
+        "tracks": {
+          "eyeGlassesFocalCm": [
+            { "at": 0.0, "value": -36.0 },
+            { "atCue": "度数不够", "value": -36.0 },
+            { "atCue": "度数太深", "value": -36.0 },
+            { "atCue": "推过头", "value": -3.4 },
+            { "atCue": "拖动焦距精准配镜", "value": -3.4 },
+            { "atCue": "咔嚓", "value": -13.86 },
+            { "at": 1.0, "value": -13.86 }
+          ]
+        },
+        "cameraTrack": [
+          { "at": 0.0, "pos": [-3.0, 0, 112], "target": [-3.0, 0, 0] },
+          { "atCue": "度数不够", "pos": [-3.0, 0, 104], "target": [-3.0, 0, 0] },
+          { "atCue": "光斑照样糊", "pos": [2.8, 0, 74], "target": [2.8, 0, 0] },
+          { "atCue": "严丝合缝", "pos": [2.8, 0, 74], "target": [2.8, 0, 0] },
+          { "at": 1.0, "pos": [-2.5, 0, 104], "target": [-2.5, 0, 0] }
+        ]
+      }
+    },
+    {
+      "id": "s04_hyperopia_glasses_tuning",
+      "kind": "lesson",
+      "chapter": "远视眼：凸透镜精准配镜",
+      "narration": "远视眼用同样套路：焦点落在视网膜后，请出凸透镜先把光线提前会聚。同样把焦距调准、精准配镜，就能把跑出视网膜外的焦点，稳稳拉回视网膜上！",
+      "lessonState": {
+        "urlQuery": "mode=eye-single",
+        "forceReload": true,
+        "skipBaseAfterFrame0": true,
+        "start": {
+          "eyePresetMode": "hyperopia",
+          "eyeShowLabels": false,
+          "eyeObjectAtInfinity": true,
+          "eyeAxialElongationCm": -0.26,
+          "eyeGlassesEnabled": false
+        },
+        "events": [
+          { "atCue": "请出凸透镜", "patch": { "eyeGlassesEnabled": true } }
+        ],
+        "tracks": {
+          "eyeGlassesFocalCm": [
+            { "at": 0.0, "value": 90.0 },
+            { "atCue": "同样把焦距调准", "value": 90.0 },
+            { "atCue": "稳稳拉回", "value": 14.78 },
+            { "at": 1.0, "value": 14.78 }
+          ]
+        },
+        "cameraTrack": [
+          { "at": 0.0, "pos": [-3.0, 0, 112], "target": [-3.0, 0, 0] },
+          { "atCue": "请出凸透镜", "pos": [-3.0, 0, 104], "target": [-3.0, 0, 0] },
+          { "atCue": "稳稳拉回", "pos": [2.5, 0, 76], "target": [2.5, 0, 0] },
+          { "at": 1.0, "pos": [2.5, 0, 76], "target": [2.5, 0, 0] }
+        ]
+      }
+    },
+    {
+      "id": "s05_presbyopia_lens_and_glasses",
+      "kind": "lesson",
+      "chapter": "老花眼：晶状体硬化与老花镜配镜",
+      "narration": "最后分清老花眼：它眼轴完全正常，看远清清楚楚；可把物体拉近，晶状体硬化变厚到极限还是鼓不起来，焦点卡在视网膜后，怎么看都发糊！这时戴上老花镜，也就是凸透镜，把焦距精准调到位，看近立刻清清楚楚！",
+      "padEndSec": 1.0,
+      "lessonState": {
+        "urlQuery": "mode=eye-single",
+        "forceReload": true,
+        "skipBaseAfterFrame0": true,
+        "start": {
+          "eyePresetMode": "presbyopia",
+          "eyeShowLabels": false,
+          "eyeObjectAtInfinity": true,
+          "eyeAxialElongationCm": 0,
+          "eyeGlassesEnabled": false
+        },
+        "events": [
+          { "atCue": "把物体拉近", "patch": { "eyeObjectAtInfinity": false } },
+          { "atCue": "这时戴上老花镜", "patch": { "eyeGlassesEnabled": true } }
+        ],
+        "tracks": {
+          "objectDistanceCm": [
+            { "at": 0.0, "value": 80.0 },
+            { "atCue": "把物体拉近", "value": 80.0 },
+            { "atCue": "焦点卡在视网膜后", "value": 18.0 },
+            { "at": 1.0, "value": 18.0 }
+          ],
+          "eyeGlassesFocalCm": [
+            { "at": 0.0, "value": 60.0 },
+            { "atCue": "把焦距精准调到位", "value": 60.0 },
+            { "atCue": "立刻清清楚楚", "value": 17.36 },
+            { "at": 1.0, "value": 17.36 }
+          ]
+        },
+        "cameraTrack": [
+          { "at": 0.0, "pos": [-2.5, 0, 112], "target": [-2.5, 0, 0] },
+          { "atCue": "这时戴上老花镜", "pos": [-3.0, 0, 106], "target": [-3.0, 0, 0] },
+          { "atCue": "立刻清清楚楚", "pos": [2.5, 0, 76], "target": [2.5, 0, 0] },
+          { "at": 1.0, "pos": [2.5, 0, 76], "target": [2.5, 0, 0] }
+        ]
+      }
+    }
+  ]
+}

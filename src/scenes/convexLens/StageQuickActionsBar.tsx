@@ -8,12 +8,8 @@ export interface StageQuickActionsBarProps {
   readonly eyeViewGlassesEnabled: boolean;
   readonly showCandleProbeToggle: boolean;
   readonly candleProbeEnabled: boolean;
-  readonly showAutoAccommodateToggle?: boolean;
-  readonly autoAccommodateEnabled?: boolean;
-  readonly autoAccommodateDisabled?: boolean;
   readonly showFrostedRearBtn: boolean;
   readonly onToggleCandleProbe: () => void;
-  readonly onToggleAutoAccommodate?: () => void;
   readonly onFocusModeBEye: () => void;
   readonly onFocusStudioView?: () => void;
   readonly onResetView: () => void;
@@ -44,12 +40,8 @@ export function StageQuickActionsBar({
   eyeViewGlassesEnabled,
   showCandleProbeToggle,
   candleProbeEnabled,
-  showAutoAccommodateToggle = false,
-  autoAccommodateEnabled = false,
-  autoAccommodateDisabled = false,
   showFrostedRearBtn,
   onToggleCandleProbe,
-  onToggleAutoAccommodate,
   onFocusModeBEye,
   onFocusStudioView,
   onResetView,
@@ -88,28 +80,6 @@ export function StageQuickActionsBar({
           style={stageCtaPillStyle({ active: candleProbeEnabled })}
         >
           {candleProbeEnabled ? '移动火焰的发光点：开' : '移动火焰的发光点：关'}
-        </button>
-      )}
-      {showAutoAccommodateToggle && (
-        <button
-          type="button"
-          disabled={autoAccommodateDisabled}
-          aria-pressed={!autoAccommodateDisabled && autoAccommodateEnabled}
-          onClick={() => {
-            if (autoAccommodateDisabled) return;
-            onToggleAutoAccommodate?.();
-          }}
-          title={
-            autoAccommodateDisabled
-              ? '近视/远视模式下晶状体锁定为 1.70 cm；切换至「正常眼」或「老花眼」可演示看近看远自动调节'
-              : '开启后，改变物距（看远/看近）时睫状体与晶状体自动变焦，演示人眼如何保证看清不同距离物体'
-          }
-          style={stageCtaPillStyle({
-            active: !autoAccommodateDisabled && autoAccommodateEnabled,
-            disabled: autoAccommodateDisabled,
-          })}
-        >
-          {!autoAccommodateDisabled && autoAccommodateEnabled ? '自动调节：开' : '自动调节：关'}
         </button>
       )}
       {labMode === 'mode-b' && modeBViewMode === '3d' && modeBFocalLengthCm <= 2.2 && (

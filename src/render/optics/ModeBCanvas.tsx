@@ -114,8 +114,7 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
     if (!container) return;
 
     const p0 = propsRef.current;
-    const initPreset: ModeBCameraPreset = p0.focalLengthCm <= 2.2 ? 'mode-b-eye' : 'side-2d';
-    const initCam = MODE_B_CAMERAS[initPreset];
+    const initCam = MODE_B_CAMERAS['side-2d'];
 
     const imageScene = new Scene();
     const imgAmbient = new AmbientLight(0xdce6f5, 0.32);

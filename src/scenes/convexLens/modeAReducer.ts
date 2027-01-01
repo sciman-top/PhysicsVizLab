@@ -280,7 +280,17 @@ export type ModeAAction =
         screenMaterial?: ScreenMaterialKind;
         occluderMode?: GpuOccluderMode;
         occluderXCm?: number;
+        occluderOffsetYCm?: number;
+        occluderCardSizeCm?: number;
         rayDisplayLevel?: RayDisplayLevel;
+        showLightCone?: boolean;
+        showSpatialImage?: boolean;
+        showSpatialSilhouette?: boolean;
+        showBlindZone?: boolean;
+        oneShapeRayTarget?: 'silhouette' | 'source';
+        candleProbeEnabled?: boolean;
+        candleProbeFrac?: number;
+        playRayAnim?: boolean;
         collimatedParallel?: boolean;
       };
     }
@@ -551,42 +561,49 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
         const upperScreenAbsX = curUpperLensX - curUpperV;
 
         if (action.fromSplitUpper) {
-          // Moving upper lens: lower pane stays completely still; upper object & screen stay fixed.
-          const minUpperLensX = Math.max(
+          // Moving upper lens: all objects & screens stay fixed; lower lens moves to the same world X.
+          const minLinkedLensX = Math.max(
+            BENCH_SAFE_MIN_X_CM + MIN_OBJECT_DISTANCE_CM,
+            sourceAbsX + MIN_OBJECT_DISTANCE_CM,
             BENCH_SAFE_MIN_X_CM + MIN_SCREEN_DISTANCE_CM,
             upperScreenAbsX + MIN_SCREEN_DISTANCE_CM,
           );
-          const maxUpperLensX = Math.min(
+          const maxLinkedLensX = Math.min(
+            BENCH_SAFE_MAX_X_CM - MIN_SCREEN_DISTANCE_CM,
+            screenAbsX - MIN_SCREEN_DISTANCE_CM,
             BENCH_SAFE_MAX_X_CM - MIN_OBJECT_DISTANCE_CM,
             upperSourceAbsX - MIN_OBJECT_DISTANCE_CM,
           );
-          const clampedUpperX = Number(
-            (minUpperLensX > maxUpperLensX
+          const clampedLensX = Number(
+            (minLinkedLensX > maxLinkedLensX
               ? curUpperLensX
-              : Math.max(minUpperLensX, Math.min(maxUpperLensX, nextLensX))
+              : Math.max(minLinkedLensX, Math.min(maxLinkedLensX, nextLensX))
             ).toFixed(1),
           );
+          const nextU = Number(Math.max(MIN_OBJECT_DISTANCE_CM, clampedLensX - sourceAbsX).toFixed(1));
+          const nextV = Number(Math.max(MIN_SCREEN_DISTANCE_CM, screenAbsX - clampedLensX).toFixed(1));
           return {
             ...state,
-            splitUpperLensXCm: clampedUpperX,
-            splitUpperObjectDistanceCm: Number(Math.max(MIN_OBJECT_DISTANCE_CM, upperSourceAbsX - clampedUpperX).toFixed(1)),
-            splitUpperScreenDistanceCm: Number(Math.max(MIN_SCREEN_DISTANCE_CM, clampedUpperX - upperScreenAbsX).toFixed(1)),
+            lensXCm: clampedLensX,
+            objectDistanceCm: nextU,
+            screenDistanceCm: nextV,
+            reversibilityGhostXCm: nextV,
+            splitUpperLensXCm: clampedLensX,
+            splitUpperObjectDistanceCm: Number(Math.max(MIN_OBJECT_DISTANCE_CM, upperSourceAbsX - clampedLensX).toFixed(1)),
+            splitUpperScreenDistanceCm: Number(Math.max(MIN_SCREEN_DISTANCE_CM, clampedLensX - upperScreenAbsX).toFixed(1)),
+            lensOffsetYCm: nextLensY,
             rayAnimState: hideRayAnimOnMove(state),
           };
         }
 
-        // Moving lower lens: all objects & screens stay fixed; upper lens moves to the same world X.
+        // Moving lower lens: upper pane stays completely still; lower object & screen stay fixed.
         const minLowerLensX = Math.max(
           BENCH_SAFE_MIN_X_CM + MIN_OBJECT_DISTANCE_CM,
           sourceAbsX + MIN_OBJECT_DISTANCE_CM,
-          BENCH_SAFE_MIN_X_CM + MIN_SCREEN_DISTANCE_CM,
-          upperScreenAbsX + MIN_SCREEN_DISTANCE_CM,
         );
         const maxLowerLensX = Math.min(
           BENCH_SAFE_MAX_X_CM - MIN_SCREEN_DISTANCE_CM,
           screenAbsX - MIN_SCREEN_DISTANCE_CM,
-          BENCH_SAFE_MAX_X_CM - MIN_OBJECT_DISTANCE_CM,
-          upperSourceAbsX - MIN_OBJECT_DISTANCE_CM,
         );
         const clampedLensX = Number(
           (minLowerLensX > maxLowerLensX
@@ -602,10 +619,9 @@ function modeAReducerCore(state: ModeAState, action: ModeAAction): ModeAState {
           objectDistanceCm: nextU,
           screenDistanceCm: nextV,
           reversibilityGhostXCm: nextV,
-          splitUpperLensXCm: clampedLensX,
-          splitUpperObjectDistanceCm: Number(Math.max(MIN_OBJECT_DISTANCE_CM, upperSourceAbsX - clampedLensX).toFixed(1)),
-          splitUpperScreenDistanceCm: Number(Math.max(MIN_SCREEN_DISTANCE_CM, clampedLensX - upperScreenAbsX).toFixed(1)),
-          lensOffsetYCm: nextLensY,
+          splitUpperLensXCm: curUpperLensX,
+          splitUpperObjectDistanceCm: curUpperU,
+          splitUpperScreenDistanceCm: curUpperV,
           rayAnimState: hideRayAnimOnMove(state),
         };
       }

@@ -13,6 +13,9 @@ export function SingleEyeStageView({ modeC }: SingleEyeStageViewProps) {
       eyeRefraction={modeC.eyeRefraction}
       eyeAxialElongationCm={modeC.eyeAxialElongationCm}
       eyeFocalLengthCm={modeC.eyeFocalLengthCm}
+      eyeAccommodationLimitHit={modeC.eyeAccommodationLimitHit}
+      eyeGlassesEnabled={modeC.eyeGlassesEnabled}
+      eyeGlassesFocalCm={modeC.eyeGlassesFocalCm}
       eyeObjectAtInfinity={modeC.eyeObjectAtInfinity}
       eyeObjectDistCm={modeC.eyeObjectDistCm}
       retinalBlurRadiusCm={modeC.eyeResult.retinalBlurRadiusCm}

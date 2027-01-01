@@ -1146,16 +1146,27 @@ describe('modeAReducer — pure optical bench state machine invariants', () => {
     expect(afterNaN).toBe(sSplit);
     expect(afterInf).toBe(sSplit);
 
-    // 2. Dragging upper lens keeps lower lensOffsetYCm untouched and preserves splitUpper* across exit/re-enter
+    // 2. Dragging lower lens keeps upper pane completely still (including Y isolation) and preserves splitUpper* across exit/re-enter;
+    //    dragging upper lens links both lenses to the same X and updates lensOffsetYCm.
     sSplit = { ...sSplit, lensOffsetYCm: 0.4 };
-    const draggedUpper = modeAReducer(sSplit, {
+    const initialUpperX = sSplit.splitUpperLensXCm ?? sSplit.lensXCm;
+    const draggedLower = modeAReducer(sSplit, {
       type: 'DRAG_LENS_POSITION',
       nextLensX: 4,
       nextLensY: 2.2,
+    });
+    expect(draggedLower.lensOffsetYCm).toBeCloseTo(0.4, 6);
+    expect(draggedLower.lensXCm).toBeCloseTo(4, 1);
+    expect(draggedLower.splitUpperLensXCm).toBeCloseTo(initialUpperX, 1);
+    const draggedUpper = modeAReducer(draggedLower, {
+      type: 'DRAG_LENS_POSITION',
+      nextLensX: 2,
+      nextLensY: 1.5,
       fromSplitUpper: true,
     });
-    expect(draggedUpper.lensOffsetYCm).toBeCloseTo(0.4, 6);
-    expect(draggedUpper.splitUpperLensXCm).toBeCloseTo(4, 1);
+    expect(draggedUpper.lensOffsetYCm).toBeCloseTo(1.5, 6);
+    expect(draggedUpper.lensXCm).toBeCloseTo(2, 1);
+    expect(draggedUpper.splitUpperLensXCm).toBeCloseTo(2, 1);
     const exited = modeAReducer(draggedUpper, { type: 'EXIT_REVERSIBILITY_SPLIT' });
     const reentered = modeAReducer(exited, { type: 'ENTER_REVERSIBILITY_SPLIT' });
     expect(reentered.splitUpperLensXCm).toBeCloseTo(draggedUpper.splitUpperLensXCm!, 1);
