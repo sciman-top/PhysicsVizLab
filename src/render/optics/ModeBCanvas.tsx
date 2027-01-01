@@ -44,10 +44,9 @@ import { buildOpticalBenchRig, type BenchRulerMode } from './opticalBenchBuilder
 import type { Vec3Tuple } from './opticsMotionController';
 import { createOpticsSceneHost, type OpticsSceneHost } from './opticsSceneHost';
 
-export type ModeBCameraPreset = 'studio' | 'side-2d' | 'mode-b-eye';
+export type ModeBCameraPreset = 'side-2d' | 'mode-b-eye';
 
 const MODE_B_CAMERAS: Record<ModeBCameraPreset, { pos: Vec3Tuple; target: Vec3Tuple }> = {
-  studio: { pos: [-11.5, 7.6, 86], target: [-1.0, -1.8, 0] },
   'side-2d': { pos: [0, -3.2, 102], target: [0, -3.2, 0] },
   // Side-oblique retina close-up framed comfortably so eyeball, retina, and large real image stay visible
   'mode-b-eye': { pos: [1.85, 0.35, 5.4], target: [1.96, 0, 0] },

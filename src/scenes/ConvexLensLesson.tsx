@@ -218,9 +218,7 @@ export function ConvexLensLesson() {
   const modeACameraCommand = useMemo(
     () =>
       cameraCommand &&
-      (cameraCommand.preset === 'studio' ||
-        cameraCommand.preset === 'side-2d' ||
-        cameraCommand.preset === 'screen-rear')
+      (cameraCommand.preset === 'side-2d' || cameraCommand.preset === 'screen-rear')
         ? { id: cameraCommand.id, preset: cameraCommand.preset as ConvexLensCameraPreset }
         : null,
     [cameraCommand],
@@ -228,9 +226,7 @@ export function ConvexLensLesson() {
   const modeBCameraCommand = useMemo(
     () =>
       cameraCommand &&
-      (cameraCommand.preset === 'studio' ||
-        cameraCommand.preset === 'side-2d' ||
-        cameraCommand.preset === 'mode-b-eye')
+      (cameraCommand.preset === 'side-2d' || cameraCommand.preset === 'mode-b-eye')
         ? { id: cameraCommand.id, preset: cameraCommand.preset as ModeBCameraPreset }
         : null,
     [cameraCommand],
@@ -815,11 +811,6 @@ export function ConvexLensLesson() {
             dispatchModeA({ type: 'SET_CANDLE_PROBE_ENABLED', enabled: !modeA.candleProbeEnabled })
           }
           onFocusModeBEye={() => issueCamera('mode-b-eye')}
-          onFocusStudioView={
-            labMode === 'mode-a' && !modeA.reversibilitySplitView
-              ? () => issueCamera('studio')
-              : undefined
-          }
           onResetView={() => {
             if (labMode === 'mode-b' && modeB.modeBViewMode === '2d') {
               modeB.setModeB2DResetNonce((n) => n + 1);

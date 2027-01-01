@@ -11,7 +11,6 @@ export interface StageQuickActionsBarProps {
   readonly showFrostedRearBtn: boolean;
   readonly onToggleCandleProbe: () => void;
   readonly onFocusModeBEye: () => void;
-  readonly onFocusStudioView?: () => void;
   readonly onResetView: () => void;
   readonly onResetAll: () => void;
   readonly onFocusFrostedRear: () => void;
@@ -43,7 +42,6 @@ export function StageQuickActionsBar({
   showFrostedRearBtn,
   onToggleCandleProbe,
   onFocusModeBEye,
-  onFocusStudioView,
   onResetView,
   onResetAll,
   onFocusFrostedRear,
@@ -105,16 +103,6 @@ export function StageQuickActionsBar({
         >
           重置视角
         </button>
-        {labMode === 'mode-a' && onFocusStudioView && (
-          <button
-            type="button"
-            title="平滑切换至 3/4 棚拍立体视角，清晰观察透镜曲率、烛焰与金属质感"
-            onClick={onFocusStudioView}
-            style={PILL_BTN_STYLE}
-          >
-            立体视角
-          </button>
-        )}
         <button
           type="button"
           onClick={onResetAll}

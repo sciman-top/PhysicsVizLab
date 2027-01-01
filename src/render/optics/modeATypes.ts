@@ -7,7 +7,7 @@ import type { QualityMode, QualityTier } from '../qualityGovernor';
 import type { BenchRulerMode } from './opticalBenchBuilder';
 import type { GpuOccluderMode } from './screenApertureShader';
 
-export type ConvexLensCameraPreset = 'studio' | 'side-2d' | 'screen-rear';
+export type ConvexLensCameraPreset = 'side-2d' | 'screen-rear';
 
 export type FLedAlignmentMode = 'above-axis' | 'center-axis';
 

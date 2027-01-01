@@ -54,7 +54,6 @@ const CAMERA_PRESETS: Record<
   ConvexLensCameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  studio: { pos: [-13.5, 12.2, 106], target: [0, -2.5, 0] },
   'side-2d': { pos: [0, -3.2, 102], target: [0, -3.2, 0] },
   'screen-rear': { pos: [52, 6, 18], target: [20, 0, 0] },
 };
