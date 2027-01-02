@@ -25,7 +25,7 @@ import {
   evaluateCandleBurnDown,
   solveThinLensParaxial,
 } from '../../domain/optics/thinLens3d';
-import type { QualityTier } from '../qualityGovernor';
+import { isVideoRenderMode, type QualityTier } from '../qualityGovernor';
 import type { BenchRaysController } from './benchRaysBuilder';
 import { TIER_SAMPLE_COUNT, type ModeAAperturePass } from './modeAAperturePass';
 import type { ConvexLensCanvasProps } from './modeATypes';
@@ -947,7 +947,7 @@ export function createModeASceneSync(ctx: ModeASceneSyncContext) {
         lastParamUpdateMs = nowMs;
       }
       const baseSamples = TIER_SAMPLE_COUNT[ctx.getTier()];
-      const useInteractiveDownsample = ctx.isDragging() || isRapidParamBurst;
+      const useInteractiveDownsample = !isVideoRenderMode() && (ctx.isDragging() || isRapidParamBurst);
       // Gentler interactive downsample (64 taps vs 48) eliminates the abrupt blurry->sharp two-step pop
       const sampleCount = useInteractiveDownsample ? Math.min(baseSamples, 64) : baseSamples;
       if (isRapidParamBurst && sampleCount < baseSamples) {

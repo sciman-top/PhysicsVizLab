@@ -29,9 +29,12 @@ description: >-
 
 ## Step 1｜口播语言与信息密度铁律
 
-1. **风格标准**：语言精炼、简明扼要、重点突出、深入浅出；**专业术语科学严谨**（遵循 `docs/03_物理教学科学性规范.md` 与 GB/T 3100–3102），**平常用语幽默风趣**。
+1. **风格标准**：语言精炼、简明扼要、重点突出、深入浅出、抑扬顿挫；**专业术语科学严谨**（遵循 `docs/03_物理教学科学性规范.md` 与 GB/T 3100–3102），**平常用语幽默风趣**，不靠冗长铺垫拉长时长。
 2. **主次零妥协**：全部时长留给核心物理规律与关键演示，**其他次要方面只字不提**——不念界面按钮名、不介绍无关控件、不写套话开场白与空洞总结。
-3. **听觉与字幕分离**：多音字、英文符号或物理量读法统一写入 `tools/video/pronunciation.json`（只作用于 TTS 输入，不篡改屏幕字幕的科学写法）。
+3. **去“AI 味”与听觉/字幕分离**：
+   - **精简 `stylePrompt`**：Gemini TTS 使用简短精准的表演质感短语（避免长段落式导演笔记导致 over-prompting 音色飘移与播音腔）。
+   - **短句口语化**：每口气控制在 8～16 字，少用“因此/然而/随之”等僵硬书面连接词；核心反直觉结论后在 `padEndSec` 留 `0.6～0.9s` 消化停顿（普通衔接 `0.25～0.35s`）。
+   - **双轨分离与字幕重点标黄**：多音字、英文符号或物理量读法统一写入 `tools/video/pronunciation.json`（或 `spokenNarration`），保持屏幕字幕科学严谨；**每个镜头的核心物理结论/关键词必须用 `==高亮词==` 标黄**，单句字幕严控 18～22 字以内。
 
 ---
 
@@ -39,18 +42,27 @@ description: >-
 
 分镜文件位于 `scenes/<topic>/<slug>/video-<chapter>-storyboard.json`，遵循 `tools/video/lesson-storyboard.schema.json`：
 
-1. **优先使用 `atCue` 语义锚点 + 分段缓动替代盲猜 `atRatio`**：
-   - 在 `events`、`onceEvents`、`tracks` 或 `cameraTrack` 关键帧中，直接写 `"atCue": "压到正中间"`（可附加 `"cueOffsetSec": -0.08` 给予 50～100 ms 视觉提前量；若同一短语在口播中出现多次，用 `"cueOccurrence": 2` 消歧），由 `tts-and-timing.py` 自动匹配台词时间戳反算精确 `at` / `atRatio`。
-   - 轨道关键帧支持可选 `"easing": "easeInOut" | "linear" | "easeOut" | "easeIn" | "hold"`：2D 匀速扫描用 `"linear"`，瞬时复位/切换参数用 `"hold"`（无需 `±0.05s` 硬跳技巧）。
-   - 改台词、换语速或换教师真人录音时，画面动作自动跟着声音走，不漂移；旧分镜的纯数值 `at` / `atRatio` 保持 100% 向后兼容。
+1. **优先使用 `atCue` 语义锚点 + 分段缓动/平滑运镜替代盲猜 `atRatio`**：
+   - 在 `events`、`onceEvents`、`tracks`、`cameraTrack` 或 `spotlights`/`annotations` 中，直接写 `"atCue": "压到正中间"`（覆层用 `startCue`/`endCue`，可附加 `"cueOffsetSec": -0.10` 给予视觉提前量；重复短语用 `"cueOccurrence": 2` 消歧），由 `tts-and-timing.py` 优先按 `faster-whisper` 逐字声波时间戳（±40ms 精度，含长句截断无 prompt 自动重试）反算精确 `at` / `atRatio`。
+   - 轨道关键帧支持 `"easing": "easeInOut" | "linear" | "easeOut" | "easeIn" | "hold" | "smooth"`，循环周期参数（如 `modeB2DPointT`）可配置 `"wrapTracks": ["modeB2DPointT"]` 实现确定性匀速循环与定点暂停；`cameraInterpolation` 支持 `"orbit"`（绕物最短弧球面旋转）、`"spline"`（Catmull-Rom 连续运镜防中途刹停）与 `"linear"`。
+   - 改台词、换语速或换教师真人录音时，画面动作与高亮覆层自动跟着声音走，不漂移；旧分镜的纯数值 `at` / `atRatio` 保持 100% 向后兼容。
 2. **跨场景洁净舞台契约（`data-video-chrome` + `minimalHud` / `stageOnly`）**：
    - 全仓统一以 `data-video-chrome="hide"` 标记外框控制栏与弹窗、`data-video-pip="keep"` 标记教学画中画，不再依赖单课中文文本猜测。
    - 纯舞台演示默认 `"minimalHud": true, "stageOnly": true`（自动注入 `?stageOnly=1`）；若必须展示舞台内嵌**画中画对比小窗**（如“视网膜像 vs 大脑视觉像”），设 `"minimalHud": false, "stageOnly": true`。
    - 字幕模式支持 `"subtitleMode": "dom" | "ass" | "none"`（也可由 `--subtitle-mode` 覆盖）：默认 `dom`；设为 `ass` 时 3D 渲染层输出无字幕洁净缓存（`cleanShotHash`），终混由 FFmpeg `libass` 烧录样式字幕——**改字幕错别字或高亮词无需重渲 3D，3 秒重混出片**。
-3. **节奏分层与关键停顿**：
-   - **2D / 抽象几何演变**速度宁慢勿快，并在**反直觉临界点/特解点**（如 $2F$ 附近正圆、抛物线、单点探针暂停）显式停顿，让观众看清因果；
-   - **3D 宏观移动**可适当提速但须走完完整过程；演示空间翻转/对照（如六面全颠倒）时，先给**物与像同框对比视角**，再推局部特写。
-4. **源码改动与并发会话防漂移**：
+3. **节奏分层、三景别把控与重点高亮克制纪律**：
+   - **三景别决策矩阵**：
+     - **全景（Establishing）**：建立“物—镜—像”空间因果与连续演变，有效主体水平跨度占画面宽度 **65%～82%**（避免拉太远浪费像素与清晰度）；
+     - **中景斜视（3/4 Relation）**：需同时看清 3D 体积、遮挡层次与正面成像时，取 25°～55° 侧角 + 15°～35° 俯角，优先用浏览器 `Ctrl+Shift+K` 实采锚定；
+     - **特写（Close-up Proof）**：证明反直觉细节或微观结构时，**先全景交代位置，再平滑推进特写**（关键局部占画面 35%～60%）。
+   - **单变量运动与节奏分层**：同一拍内尽量只变动一个主变量（要么调物理参数、要么转视角）；**2D / 抽象几何演变**速度宁慢勿快，在**反直觉临界点/特解点**显式停顿；**3D 宏观移动**避免无意义折返与中途刹停。
+   - **保持画面纯粹 + 重点区域克制高亮**：不堆砌遮挡舞台的多余文字卡片；讲解反直觉局部（缺口、错位、光斑、小窗对照等）时，用半透明聚光灯（`dimOpacity` 控在 `0.35～0.42`，保留空间参照系）与极简指向标注（**每镜 ≤1～2 处、标注文字 ≤10 字、讲完即淡出**，配色避开原有红/蓝光路，优先亮琥珀黄 `#fde047` / 亮青 `#38bdf8`）。
+4. **源码改动、并发会话防漂移与离线录制 4 大隐形陷阱自检**：
+   - **离线录制 4 大源码级陷阱（必检）**：
+     1. **`QualityGovernor` 自动降级**：逐帧截图帧间隔 > 24ms 易触发 `auto` 降级至 `safe`（`810p` + 关阴影），且 `balanced` 的 `maxPixelHeight: 1080` 会掐死超采样；录制前须确认场景未降级且超采样生效。
+     2. **快速推参交互降采样**：高频推参（帧间隔 < 110ms）可能触发着色器降采样（如光屏 64 taps 模糊再突清的 two-step pop）。
+     3. **导轨/平滑阻尼器二次滤波**：参数经内部弹簧阻尼（如 `railMotion`）会造成动作滞后旁白 0.15～0.35s 与终点溜车，录制态应直达目标坐标。
+     4. **墙钟动画与整句估算漂移**：避免依赖 `performance.now()` 推进核心动画；Gemini TTS / 真人录音须启用 `faster-whisper` 声波强制对齐并核查逐字级 `atCue` 精度，不可静默退回字符估算。
    - 凡修改了 `src/`（含其他并发会话升级了物理模型、锁定参数或重命名 setter），先核对 `SceneDirector` 接口并**必须先重编离线 HTML**：
      ```powershell
      node tools/media/build-offline-html.mjs --scene <slug>
@@ -76,23 +88,23 @@ uv run --project tools/video python tools/video/tts-and-timing.py `
 - 仅修改画面参数或重编 HTML、未改台词时，所有镜头自动命中 TTS 缓存（零 API 消耗）；同步产出 `<slug>.srt` 与带 `==高亮==` 样式的 `<slug>.ass`。
 - 若已安装可选轻量组 `uv sync --project tools/video --extra align`（零 PyTorch `faster-whisper` CPU INT8），对 `gemini` TTS 与真人录音（`audioOverride`）会自动做中文声波强制对齐并缓存 `.aligned.<model>.json`（可用 `--align-model tiny|base|small|none` 切换或关闭），未安装时自动静默回退到字符权重估算。
 
-### 3. 稳态关键帧预演与自动审片总览图（先目检再出片，杜绝盲渲）
+### 3. 稳态关键帧预演与带网格审片总览图（先目检再出片，杜绝盲渲与盲猜坐标）
 ```powershell
 node tools/video/render-lesson-video.mjs `
   --timeline _external/video-cache/<slug>/timeline.json `
   --out deliverables/教学视频/<专题>/<成片名>_1080p.mp4 `
-  --only-shots <shot_id> --snapshots-only
+  --only-shots <shot_id> --snapshots-only --grid
 ```
-- `--snapshots-only` 会自动推进足够帧数使物理阻尼/相机插值收敛到稳态后截图，并自动调用 `make-contact-sheet.py` 生成带 `shotId / 时间 / atCue / 台词` 压印的 `contact_sheet.png`；用 `read_file` 一眼目检总览图（必要时看单张原图）确认挡板/光屏/光路/视角精准无穿模。
+- `--snapshots-only` 自动推进帧数收敛至稳态并同步采样每个 `spotlight`/`annotation` 中点，搭配 `--grid` 在审片图上叠加 0.1 步长归一化坐标网格（成片不带网格），用 `read_file` 一眼即可精准读出高亮坐标并核对无穿模、无残留 UI。
 
-### 4. 增量渲染与终混（默认静帧复用 + sRGB 色彩锁 + 并行 + 自动音画质检）
+### 4. 增量渲染与终混（1.5x 超采样 + 暗场高清编码 + `?videoRender=1` + 自动音画质检）
 ```powershell
 node tools/video/render-lesson-video.mjs `
   --timeline _external/video-cache/<slug>/timeline.json `
   --out deliverables/教学视频/<专题>/<成片名>_1080p.mp4 `
-  --concurrency 2
+  --concurrency 3
 ```
-- 未改动镜头自动 `[CACHE HIT]`；内置静帧 Buffer 复用提速（讲解停顿帧跳过重复截图，可用 `--no-static-reuse` 关闭）、`--force-color-profile=srgb`、可选 `--encoder auto`（自动探测 NVENC/QSV 并回退 `libx264`）与 `--subtitle-mode dom|ass|none`；单镜头与终混均带 Windows 文件锁重试；拼接完成后自动调用 `tools/video/check-audio.py` 校验：
+- 未改动镜头自动 `[CACHE HIT]`；自动注入 `?videoRender=1`（锁 `high` 档、放行超采样、禁用快速推参降采样与导轨阻尼、固定 `dtSec=1/60`）；默认采用经实测验证的 **`1.5x` 超采样 JPEG 98 + Lanczos 下采样 + `libx264 -preset slow -crf 18 -x264-params aq-mode=3:deblock=-1,-1:psy-rd=1.0,0.0`**（画质/速度/体积黄金平衡，可用 `--supersample` / `--frame-format` 覆写），并内置静帧复用（活跃高亮覆层自动跳过防卡死）、`--force-color-profile=srgb`、Windows 文件锁重试与 `check-audio.py` 自动质检：
   - 综合响度 `I ∈ [-20, -13]` LUFS（目标 `-16 LUFS`）、真峰值 `≤ -1.0 dBTP`；
   - 色彩空间 `bt709 / tv / yuv420p`；
   - 音画时长差 `≤ 0.25s`、中段无异常静音。

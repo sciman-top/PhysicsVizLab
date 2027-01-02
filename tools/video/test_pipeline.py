@@ -87,6 +87,28 @@ class VideoTimelineUnitTests(unittest.TestCase):
             content = ass_path.read_text(encoding="utf-8-sig")
             self.assertIn("Dialogue: 0,0:00:01.25,0:00:03.50,Default,,0,0,0,,重点是{\\c&H0047E0FD&\\b1}正立放大虚像{\\r}！", content)
 
+    def test_resolve_cue_ratio_prefers_acoustic_boundaries_and_resolves_overlays(self) -> None:
+        subtitles = [{"text": "先慢慢推，然后暂停一下看结果。", "startSec": 0.0, "endSec": 10.0}]
+        # Non-uniform speech: "先慢慢推" takes 0..1s, long pause, "然后暂停一下" starts at 6.0s
+        boundaries = [
+            {"offsetSec": 0.0, "durationSec": 1.0, "text": "先慢慢推"},
+            {"offsetSec": 5.5, "durationSec": 0.5, "text": "然后"},
+            {"offsetSec": 6.0, "durationSec": 1.0, "text": "暂停一下"},
+            {"offsetSec": 7.0, "durationSec": 1.0, "text": "看结果"},
+        ]
+        r_boundary = MOD.resolve_cue_ratio(
+            "s1", "暂停一下", "start", 0.0, subtitles, 10.0, boundaries=boundaries, pad_start=0.2
+        )
+        # 0.2 + 6.0 = 6.2s / 10.0s = 0.62 (instead of uniform ~0.46)
+        self.assertAlmostEqual(r_boundary, 0.62, places=3)
+
+        overlays = [
+            {"shape": "circle", "center": [0.5, 0.5], "startCue": "暂停一下", "endCue": "看结果"}
+        ]
+        resolved = MOD.resolve_director_overlays_cues("s1", overlays, subtitles, 10.0, boundaries, 0.2)
+        self.assertAlmostEqual(resolved[0]["startRatio"], 0.612, places=3)
+        self.assertAlmostEqual(resolved[0]["endRatio"], 0.832, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()

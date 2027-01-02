@@ -16,6 +16,7 @@ import {
   bindPageVisibilityPause,
   computeCappedPixelRatio,
   createQualityGovernor,
+  isVideoRenderMode,
   type QualityMode,
   type QualityTier,
 } from '../qualityGovernor';
@@ -256,8 +257,13 @@ export function createOpticsSceneHost(options: OpticsSceneHostOptions): OpticsSc
       return false;
     }
     const prevTs = lastFrameTs;
-    const dtSec = prevTs > 0 ? Math.min(0.05, Math.max(1 / 240, (nowMs - prevTs) / 1000)) : 1 / 60;
-    if (prevTs > 0) {
+    const videoRender = isVideoRenderMode();
+    const dtSec = videoRender
+      ? 1 / 60
+      : prevTs > 0
+        ? Math.min(0.05, Math.max(1 / 240, (nowMs - prevTs) / 1000))
+        : 1 / 60;
+    if (prevTs > 0 && !videoRender) {
       governor.recordFrameDuration(nowMs - prevTs);
     }
     lastFrameTs = nowMs;

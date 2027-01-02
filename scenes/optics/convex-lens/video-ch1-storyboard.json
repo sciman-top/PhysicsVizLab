@@ -1,27 +1,30 @@
 {
-  "schemaVersion": "1.0",
-  "slug": "convex-lens-ch1-v3",
+  "$schema": "../../../tools/video/lesson-storyboard.schema.json",
+  "schemaVersion": "1.3",
+  "slug": "convex-lens-ch1-v4",
   "title": "凸透镜成像光路、规律与遮挡成像（第1章）",
   "subtitle": "初中物理 · 光学课堂精讲",
   "lessonHtml": "../../../deliverables/PhysicsVizLab合集/光学/凸透镜成像（王耀强）.html",
   "sceneId": "convex-lens",
   "minimalHud": true,
+  "stageOnly": true,
   "fps": 30,
   "canvas": { "width": 1920, "height": 1080 },
   "tts": {
     "backend": "gemini",
     "model": "gemini-3.8-flash-tts",
     "voice": "Leda",
-    "stylePrompt": "Speak in Mandarin Chinese warmly, vividly, and crisply like a charismatic, humorous middle-school physics teacher demonstrating an experiment live in class, with lively phrasing, clear emphasis on key physics rules, and natural rhythm. Strictly read ONLY the exact transcript word for word without adding any extra words, fillers, or trailing sentences",
+    "stylePrompt": "Warm, lively, conversational Mandarin middle-school physics teacher tone, crisp emphasis on key physics laws, natural cadence. Read ONLY the exact transcript.",
     "padStartSec": 0.14,
-    "padEndSec": 0.24
+    "padEndSec": 0.30
   },
   "shots": [
     {
       "id": "s01_ray_anim_and_probe",
       "kind": "lesson",
       "chapter": "光线传播与烛焰发光点",
-      "narration": "看这两条特殊光线：从烛尖出发，经凸透镜折射后精准碰头，汇出对应的像点。现在让发光点沿着烛焰上下溜达一圈——瞧，右侧的像点始终排在同一条竖直线上！无数个像点齐刷刷站好队，就拼出了完整的倒立实像。",
+      "narration": "看这两条特殊光线：从烛尖出发，经凸透镜折射后精准碰头，汇出对应的==像点==。让发光点沿着烛焰上下溜达一圈——瞧，右侧的像点始终排在同一条竖直线上！无数个像点齐刷刷站好队，就拼出了完整的==倒立实像==。",
+      "padEndSec": 0.55,
       "lessonState": {
         "urlQuery": "mode=mode-a&f=10&u=18&screen=none&rayLevel=1",
         "forceReload": true,
@@ -41,18 +44,18 @@
         },
         "onceEvents": [
           { "atRatio": 0.02, "patch": { "playRayAnim": true } },
-          { "atRatio": 0.36, "patch": { "candleProbeEnabled": true, "candleProbeFrac": 1.0 } }
+          { "atCue": "让发光点沿着烛焰", "cueOffsetSec": -0.10, "patch": { "candleProbeEnabled": true, "candleProbeFrac": 1.0 } }
         ],
         "tracks": {
           "candleProbeFrac": [
-            { "at": 0.38, "value": 1.0 },
-            { "at": 0.68, "value": 0.04 },
-            { "at": 0.92, "value": 0.72 }
+            { "atCue": "让发光点沿着烛焰", "cueOffsetSec": -0.05, "value": 1.0, "easing": "linear" },
+            { "atCue": "始终排在同一条竖直线上", "value": 0.04, "easing": "linear" },
+            { "atCue": "完整的倒立实像", "value": 0.72, "easing": "easeOut" }
           ]
         },
         "cameraTrack": [
-          { "at": 0.0, "pos": [2, -1.6, 62], "target": [2, -1.6, 0] },
-          { "at": 1.0, "pos": [2, -1.6, 62], "target": [2, -1.6, 0] }
+          { "at": 0.0, "pos": [2, -1.6, 56], "target": [2, -1.6, 0] },
+          { "at": 1.0, "pos": [2, -1.6, 56], "target": [2, -1.6, 0] }
         ]
       }
     },
@@ -60,10 +63,12 @@
       "id": "s02_candle_real_laws",
       "kind": "lesson",
       "chapter": "蜡烛实像与虚像规律",
-      "narration": "关掉发光点，让蜡烛往凸透镜慢慢靠近。在二倍焦距外，像倒立、缩小，乖乖待在一倍和二倍焦距之间；走到二倍焦距，像距也恰好二倍焦距，倒立、等大；跨进一倍和二倍焦距之间，像立刻撒腿往远跑、越长越大——记住实像口诀：物近、像远、像变大。踩到焦点上，折射光线彻底平行，不成像了。再往前一步进入一倍焦距内，光线发散，反向延长线在同侧拉出正立、放大的虚像；这时规矩反过来了，蜡烛越靠近透镜，虚像反而越近、越小，也就是物近、像近、像变小。",
+      "narration": "关掉发光点，让蜡烛慢慢靠近凸透镜。二倍焦距外，成==倒立、缩小的实像==；走到二倍焦距，像距刚好也是二倍焦距，==倒立、等大==；跨进一倍和二倍焦距之间，像撒腿往远跑、越长越大——记住实像口诀：==物近、像远、像变大==！踩到焦点上，折射光线彻底平行，==不成像==。再迈进一倍焦距内，反向延长线在同侧拉出==正立、放大的虚像==；这时规矩反过来，==物近、像近、像变小==。",
+      "padEndSec": 0.70,
       "lessonState": {
         "urlQuery": "mode=mode-a&f=10&u=28&screen=none&rayLevel=1",
         "forceReload": true,
+        "cameraInterpolation": "spline",
         "start": {
           "focalLengthCm": 10,
           "sourceKind": "candle",
@@ -77,27 +82,27 @@
         },
         "tracks": {
           "objectDistanceCm": [
-            { "at": 0.00, "value": 28.0 },
-            { "at": 0.10, "value": 28.0 },
-            { "at": 0.22, "value": 20.0 },
-            { "at": 0.34, "value": 20.0 },
-            { "at": 0.45, "value": 14.5 },
-            { "at": 0.54, "value": 14.5 },
-            { "at": 0.60, "value": 10.0 },
-            { "at": 0.66, "value": 10.0 },
-            { "at": 0.74, "value": 7.0 },
-            { "at": 0.82, "value": 7.0 },
-            { "at": 0.95, "value": 4.2 },
-            { "at": 1.00, "value": 4.2 }
+            { "at": 0.0, "value": 28.0, "easing": "hold" },
+            { "atCue": "二倍焦距外", "cueOffsetSec": -0.10, "value": 28.0, "easing": "easeInOut" },
+            { "atCue": "走到二倍焦距", "cueOffsetSec": 0.05, "value": 20.0, "easing": "hold" },
+            { "atCue": "跨进一倍和二倍焦距之间", "cueOffsetSec": -0.15, "value": 20.0, "easing": "easeInOut" },
+            { "atCue": "越长越大", "value": 14.5, "easing": "hold" },
+            { "atCue": "踩到焦点上", "cueOffsetSec": -0.35, "value": 14.5, "easing": "easeInOut" },
+            { "atCue": "踩到焦点上", "cueOffsetSec": 0.15, "value": 10.0, "easing": "hold" },
+            { "atCue": "再迈进一倍焦距内", "cueOffsetSec": -0.15, "value": 10.0, "easing": "easeInOut" },
+            { "atCue": "正立放大的虚像", "value": 7.0, "easing": "hold" },
+            { "atCue": "这时规矩反过来", "cueOffsetSec": -0.10, "value": 7.0, "easing": "easeInOut" },
+            { "atCue": "像变小", "cueEdge": "end", "value": 4.2, "easing": "hold" },
+            { "at": 1.0, "value": 4.2 }
           ]
         },
         "cameraTrack": [
-          { "at": 0.00, "pos": [0, -1.6, 72], "target": [0, -1.6, 0] },
-          { "at": 0.34, "pos": [2, -1.6, 72], "target": [2, -1.6, 0] },
-          { "at": 0.50, "pos": [6, -1.6, 82], "target": [6, -1.6, 0] },
-          { "at": 0.66, "pos": [-10, -1.6, 82], "target": [-10, -1.6, 0] },
-          { "at": 0.78, "pos": [-12, -1.6, 82], "target": [-12, -1.6, 0] },
-          { "at": 1.00, "pos": [-6, -1.6, 66], "target": [-6, -1.6, 0] }
+          { "at": 0.0, "pos": [0, -1.6, 66], "target": [0, -1.6, 0] },
+          { "atCue": "走到二倍焦距", "pos": [2, -1.6, 66], "target": [2, -1.6, 0] },
+          { "atCue": "越长越大", "pos": [6, -1.6, 78], "target": [6, -1.6, 0] },
+          { "atCue": "踩到焦点上", "pos": [-6, -1.6, 76], "target": [-6, -1.6, 0] },
+          { "atCue": "正立放大的虚像", "pos": [-11, -1.6, 76], "target": [-11, -1.6, 0] },
+          { "at": 1.0, "pos": [-6, -1.6, 62], "target": [-6, -1.6, 0] }
         ]
       }
     },
@@ -105,10 +110,34 @@
       "id": "s03_half_occlude_rays",
       "kind": "lesson",
       "chapter": "贴镜上半遮挡",
-      "narration": "拿块大挡板紧贴镜面，把凸透镜上半截捂得严严实实，光屏上的像会变成半拉子吗？看五条光线就露馅了：上半截光线确实吃了闭门羹，但下半截光线照样穿过透镜、乖乖会聚到老地方！所以像依然完整，只是光线变少、亮度变暗。",
+      "narration": "大挡板紧贴镜面，把凸透镜上半截捂得严严实实，像会缺一半吗？看这五条光线：上半截确实吃了闭门羹，但下半截光线照样穿过透镜、会聚到老地方！所以像==依然完整==，只是光线变少、==亮度变暗==。",
+      "padEndSec": 0.65,
+      "spotlights": [
+        {
+          "shape": "rect",
+          "rect": [0.68, 0.24, 0.85, 0.62],
+          "style": "brackets",
+          "color": "#fde047",
+          "dimOpacity": 0.36,
+          "label": "像完整仅变暗",
+          "startCue": "所以像依然完整",
+          "endCue": "亮度变暗"
+        }
+      ],
+      "annotations": [
+        {
+          "anchor": [0.76, 0.42],
+          "labelPos": [0.76, 0.17],
+          "text": "像完整，仅变暗",
+          "color": "#fde047",
+          "startCue": "所以像依然完整",
+          "endCue": "亮度变暗"
+        }
+      ],
       "lessonState": {
         "urlQuery": "mode=mode-a&f=10&u=18&v=22.5&source=f-led&screen=black-matte&rayLevel=5",
         "forceReload": true,
+        "cameraInterpolation": "orbit",
         "start": {
           "focalLengthCm": 10,
           "objectDistanceCm": 18,
@@ -127,8 +156,8 @@
           "collimatedParallel": false
         },
         "cameraTrack": [
-          { "at": 0.0, "pos": [-22, 6.5, 66], "target": [2, -1.5, 0] },
-          { "at": 1.0, "pos": [-28, 7.0, 64], "target": [3, -1.5, 0] }
+          { "at": 0.0, "pos": [-20, 5.5, 58], "target": [2, -1.8, 0] },
+          { "at": 1.0, "pos": [-26, 6.0, 56], "target": [3, -1.8, 0] }
         ]
       }
     },
@@ -136,14 +165,38 @@
       "id": "s04_blindzone_partial_to_full",
       "kind": "lesson",
       "chapter": "成像盲区：部分与全部遮挡",
-      "narration": "那是不是怎么挡，像都一定完整呢？把挡板调到合适大小、抬高并移近F灯，打开紫色成像盲区。保持挡板大小不变，由上往下慢慢压：盲区擦过光源上部，倒立像的底部先缺一角；压到正中间，光屏上F像中间硬生生缺了一块，上下两头却依然清晰！最后把同一块挡板直接推近F灯，盲区一口吞下整个光源，光屏上的像瞬间消失。",
+      "narration": "那怎么挡，像都一定完整吗？把挡板调小、抬高并移近F灯，打开紫色==成像盲区==。保持大小不变，由上往下慢慢压：盲区擦过光源上部，倒立像的底部先缺一角；压到正中间——看光屏，F像==中间缺了一块，上下两头依然清晰==！最后把挡板直接推近F灯，盲区一口吞下整个光源，光屏上的像==瞬间消失==。",
+      "padEndSec": 0.75,
+      "spotlights": [
+        {
+          "shape": "rect",
+          "rect": [0.70, 0.22, 0.89, 0.66],
+          "style": "outline",
+          "color": "#fde047",
+          "dimOpacity": 0.38,
+          "label": "F像中间缺块",
+          "startCue": "看光屏",
+          "endCue": "上下两头依然清晰"
+        }
+      ],
+      "annotations": [
+        {
+          "anchor": [0.80, 0.44],
+          "labelPos": [0.58, 0.24],
+          "text": "中间缺块，上下仍清晰",
+          "color": "#fde047",
+          "startCue": "看光屏",
+          "endCue": "上下两头依然清晰"
+        }
+      ],
       "lessonState": {
-        "urlQuery": "mode=mode-a&f=10&u=18&v=22.5&source=f-led&screen=black-matte&rayLevel=0",
+        "urlQuery": "mode=mode-a&f=10&u=17.8&v=22.8&source=f-led&screen=black-matte&rayLevel=0",
         "forceReload": true,
+        "cameraInterpolation": "orbit",
         "start": {
           "focalLengthCm": 10,
-          "objectDistanceCm": 18,
-          "screenDistanceCm": 22.5,
+          "objectDistanceCm": 17.8,
+          "screenDistanceCm": 22.82,
           "sourceKind": "f-led",
           "screenMaterial": "black-matte",
           "occluderMode": 1,
@@ -155,38 +208,37 @@
           "collimatedParallel": false
         },
         "events": [
-          { "atRatio": 0.22, "patch": { "showBlindZone": true } }
+          { "atCue": "打开紫色成像盲区", "cueOffsetSec": -0.10, "patch": { "showBlindZone": true } }
         ],
         "tracks": {
           "occluderCardSizeCm": [
-            { "at": 0.00, "value": 12.0 },
-            { "at": 0.10, "value": 12.0 },
-            { "at": 0.22, "value": 4.2 },
-            { "at": 1.00, "value": 4.2 }
+            { "at": 0.0, "value": 12.0, "easing": "hold" },
+            { "atCue": "把挡板调小", "cueOffsetSec": -0.10, "value": 12.0, "easing": "easeInOut" },
+            { "atCue": "打开紫色成像盲区", "value": 4.2, "easing": "hold" },
+            { "at": 1.0, "value": 4.2 }
           ],
           "occluderOffsetYCm": [
-            { "at": 0.00, "value": 0.0 },
-            { "at": 0.10, "value": 0.0 },
-            { "at": 0.22, "value": 0.5 },
-            { "at": 0.30, "value": 0.5 },
-            { "at": 0.42, "value": -0.95 },
-            { "at": 0.51, "value": -0.95 },
-            { "at": 0.58, "value": -2.1 },
-            { "at": 0.75, "value": -2.1 },
-            { "at": 1.00, "value": -2.1 }
+            { "at": 0.0, "value": 0.0, "easing": "hold" },
+            { "atCue": "把挡板调小", "cueOffsetSec": -0.10, "value": 0.0, "easing": "easeInOut" },
+            { "atCue": "打开紫色成像盲区", "value": 0.6, "easing": "hold" },
+            { "atCue": "由上往下慢慢压", "cueOffsetSec": -0.10, "value": 0.6, "easing": "easeInOut" },
+            { "atCue": "底部先缺一角", "value": -0.9, "easing": "hold" },
+            { "atCue": "压到正中间", "cueOffsetSec": -0.25, "value": -0.9, "easing": "easeInOut" },
+            { "atCue": "看光屏", "cueOffsetSec": -0.10, "value": -2.1, "easing": "hold" },
+            { "at": 1.0, "value": -2.1 }
           ],
           "occluderXCm": [
-            { "at": 0.00, "value": -2.0 },
-            { "at": 0.10, "value": -2.0 },
-            { "at": 0.22, "value": -12.4 },
-            { "at": 0.75, "value": -12.4 },
-            { "at": 0.86, "value": -16.5 },
-            { "at": 1.00, "value": -16.5 }
+            { "at": 0.0, "value": -2.0, "easing": "hold" },
+            { "atCue": "把挡板调小", "cueOffsetSec": -0.10, "value": -2.0, "easing": "easeInOut" },
+            { "atCue": "打开紫色成像盲区", "value": -10.1, "easing": "hold" },
+            { "atCue": "最后把挡板直接推近", "cueOffsetSec": -0.10, "value": -10.1, "easing": "easeInOut" },
+            { "atCue": "瞬间消失", "cueOffsetSec": -0.10, "value": -16.2, "easing": "hold" },
+            { "at": 1.0, "value": -16.2 }
           ]
         },
         "cameraTrack": [
-          { "at": 0.0, "pos": [-24, 7.0, 64], "target": [2, -1.5, 0] },
-          { "at": 1.0, "pos": [-26, 7.2, 64], "target": [2, -1.5, 0] }
+          { "at": 0.0, "pos": [-18.242, -3.588, 48.131], "target": [0, -3.2, 0] },
+          { "at": 1.0, "pos": [-18.242, -3.588, 48.131], "target": [0, -3.2, 0] }
         ]
       }
     },
@@ -194,28 +246,74 @@
       "id": "s05_silhouette_principle",
       "kind": "lesson",
       "chapter": "剪影成像光路与原理",
-      "narration": "更有意思的来了：换成宽面背光，把一字挡板放在18厘米处。擦着挡板边缘溜过去的光线，看起来就像是从边缘点自己发出来的一样，这就是等效发光点。它们经凸透镜折射后在共轭像距处精准会聚，竟把一块不发光的挡板，在光屏上拍出了锐利的倒立剪影实像！",
+      "narration": "更有意思的来了：把一字挡板放在蜡烛前面。擦着挡板边缘溜过去的光线，看起来就像是从边缘点自己发出来的——这就是==等效发光点==！它们经凸透镜折射后在共轭像距处精准会聚，竟把一块不发光的挡板，在光屏上拍出了锐利的==倒立剪影实像==！",
+      "padEndSec": 0.70,
+      "spotlights": [
+        {
+          "shape": "circle",
+          "center": [0.24, 0.43],
+          "radius": 0.11,
+          "style": "outline",
+          "color": "#38bdf8",
+          "dimOpacity": 0.36,
+          "label": "等效发光点",
+          "startCue": "这就是等效发光点",
+          "endCue": "这就是等效发光点",
+          "endOffsetSec": 1.2
+        },
+        {
+          "shape": "rect",
+          "rect": [0.68, 0.20, 0.86, 0.66],
+          "style": "brackets",
+          "color": "#fde047",
+          "dimOpacity": 0.36,
+          "label": "倒立剪影实像",
+          "startCue": "在光屏上拍出了锐利的",
+          "endCue": "倒立剪影实像",
+          "endOffsetSec": 0.5
+        }
+      ],
+      "annotations": [
+        {
+          "anchor": [0.24, 0.43],
+          "labelPos": [0.35, 0.22],
+          "text": "挡板边缘等效发光点",
+          "color": "#38bdf8",
+          "startCue": "这就是等效发光点",
+          "endCue": "这就是等效发光点",
+          "endOffsetSec": 1.2
+        },
+        {
+          "anchor": [0.77, 0.44],
+          "labelPos": [0.57, 0.22],
+          "text": "倒立剪影实像",
+          "color": "#fde047",
+          "startCue": "在光屏上拍出了锐利的",
+          "endCue": "倒立剪影实像",
+          "endOffsetSec": 0.5
+        }
+      ],
       "lessonState": {
-        "urlQuery": "mode=mode-a&f=10&u=32&v=22.5&source=uniform-disk&screen=black-matte&rayLevel=1",
+        "urlQuery": "mode=mode-a&f=10&u=21.9&v=23.2&source=candle&screen=black-matte&rayLevel=1",
         "forceReload": true,
         "start": {
           "focalLengthCm": 10,
-          "objectDistanceCm": 32,
-          "screenDistanceCm": 22.5,
-          "sourceKind": "uniform-disk",
+          "objectDistanceCm": 21.9,
+          "screenDistanceCm": 23.16,
+          "sourceKind": "candle",
           "screenMaterial": "black-matte",
           "occluderMode": 2,
-          "occluderXCm": -18.0,
+          "occluderXCm": -17.6,
           "oneShapeRayTarget": "silhouette",
           "rayDisplayLevel": 1,
-          "showLightCone": true,
+          "showLightCone": false,
           "showSpatialImage": false,
           "showSpatialSilhouette": false,
           "collimatedParallel": false
         },
         "cameraTrack": [
-          { "at": 0.0, "pos": [-20, 6.0, 68], "target": [-2, -1.5, 0] },
-          { "at": 1.0, "pos": [-32, 7.0, 66], "target": [-1, -1.5, 0] }
+          { "at": 0.0, "pos": [-33.602, -1.909, 46.066], "target": [0, -3.2, 0] },
+          { "at": 1.0, "pos": [-33.602, -1.909, 46.066], "target": [0, -3.2, 0] }
         ]
       }
     },
@@ -223,18 +321,18 @@
       "id": "s06_candle_and_silhouette_dual",
       "kind": "lesson",
       "chapter": "光屏先后成剪影像与烛焰像",
-      "narration": "把宽背光换回蜡烛：光屏停在20厘米，照样是一字剪影实像；把光屏往前推到15.6厘米，立刻切回清晰的倒立烛焰像！同一套装置，挪一挪光屏，剪影像和烛焰像轮流登场。",
-      "padEndSec": 1.0,
+      "narration": "同一套装置不动：光屏停在23.2厘米，呈现清晰的一字==剪影实像==；把光屏往前推到18.4厘米，立刻切回锐利的==倒立烛焰像==！挪一挪光屏，剪影像和烛焰像轮流登场。",
+      "padEndSec": 0.85,
       "lessonState": {
-        "urlQuery": "mode=mode-a&f=10&u=28&v=20.0&source=candle&screen=black-matte&rayLevel=1",
+        "urlQuery": "mode=mode-a&f=10&u=21.9&v=23.2&source=candle&screen=black-matte&rayLevel=1",
         "forceReload": true,
         "start": {
           "focalLengthCm": 10,
-          "objectDistanceCm": 28,
+          "objectDistanceCm": 21.9,
           "sourceKind": "candle",
           "screenMaterial": "black-matte",
           "occluderMode": 2,
-          "occluderXCm": -20.0,
+          "occluderXCm": -17.6,
           "rayDisplayLevel": 1,
           "showLightCone": false,
           "showSpatialImage": false,
@@ -243,19 +341,19 @@
         },
         "tracks": {
           "screenDistanceCm": [
-            { "at": 0.00, "value": 20.0 },
-            { "at": 0.40, "value": 20.0 },
-            { "at": 0.56, "value": 15.56 },
-            { "at": 1.00, "value": 15.56 }
+            { "at": 0.0, "value": 23.16, "easing": "hold" },
+            { "atCue": "把光屏往前推到", "cueOffsetSec": -0.10, "value": 23.16, "easing": "easeInOut" },
+            { "atCue": "立刻切回", "cueOffsetSec": 0.05, "value": 18.40, "easing": "hold" },
+            { "at": 1.0, "value": 18.40 }
           ]
         },
         "events": [
-          { "atRatio": 0.00, "patch": { "oneShapeRayTarget": "silhouette" } },
-          { "atRatio": 0.50, "patch": { "oneShapeRayTarget": "source" } }
+          { "atRatio": 0.0, "patch": { "oneShapeRayTarget": "silhouette" } },
+          { "atCue": "把光屏往前推到", "cueOffsetSec": 0.25, "patch": { "oneShapeRayTarget": "source" } }
         ],
         "cameraTrack": [
-          { "at": 0.0, "pos": [-28, 8.0, 66], "target": [-2, -1.5, 0] },
-          { "at": 1.0, "pos": [-30, 8.0, 66], "target": [-1, -1.5, 0] }
+          { "at": 0.0, "pos": [-33.602, -1.909, 46.066], "target": [0, -3.2, 0] },
+          { "at": 1.0, "pos": [-33.602, -1.909, 46.066], "target": [0, -3.2, 0] }
         ]
       }
     }

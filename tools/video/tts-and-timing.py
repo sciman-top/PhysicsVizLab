@@ -248,27 +248,38 @@ def align_audio_with_faster_whisper(
             _WHISPER_MODELS[model_size] = model
 
         audio_np = decode_audio_16k_mono(audio_path)
-        segments, _ = model.transcribe(
-            audio_np,
-            language="zh",
-            word_timestamps=True,
-            initial_prompt=reference_text[:200],
-            vad_filter=True,
-        )
-        asr_chars: list[tuple[str, float, float]] = []
-        for seg in segments:
-            words = getattr(seg, "words", None) or []
-            for w in words:
-                clean_w = strip_punct(w.word or "")
-                if not clean_w:
-                    continue
-                t0 = max(0.0, float(w.start))
-                t1 = max(t0 + 0.02, float(w.end))
-                step = (t1 - t0) / len(clean_w)
-                for i, ch in enumerate(clean_w):
-                    asr_chars.append((ch, t0 + i * step, t0 + (i + 1) * step))
 
-        if len(asr_chars) < max(3, int(len(ref_clean) * 0.45)):
+        def _extract_asr_chars(prompt: str | None) -> list[tuple[str, float, float]]:
+            segs, _ = model.transcribe(
+                audio_np,
+                language="zh",
+                word_timestamps=True,
+                initial_prompt=prompt,
+                vad_filter=True,
+            )
+            chars: list[tuple[str, float, float]] = []
+            for seg in segs:
+                words = getattr(seg, "words", None) or []
+                for w in words:
+                    clean_w = strip_punct(w.word or "")
+                    if not clean_w:
+                        continue
+                    t0 = max(0.0, float(w.start))
+                    t1 = max(t0 + 0.02, float(w.end))
+                    step = (t1 - t0) / len(clean_w)
+                    for i, ch in enumerate(clean_w):
+                        chars.append((ch, t0 + i * step, t0 + (i + 1) * step))
+            return chars
+
+        min_chars = max(3, int(len(ref_clean) * 0.45))
+        asr_chars = _extract_asr_chars(reference_text[:200])
+        if len(asr_chars) < min_chars:
+            # Whisper base occasionally truncates long Chinese segments when over-prompted; retry without prompt.
+            retry_chars = _extract_asr_chars(None)
+            if len(retry_chars) > len(asr_chars):
+                asr_chars = retry_chars
+
+        if len(asr_chars) < min_chars:
             return []
 
         asr_str = "".join(c[0] for c in asr_chars)
@@ -394,7 +405,7 @@ def map_clauses_to_timings(
     return timed
 
 
-VALID_EASINGS = {"easeInOut", "linear", "easeOut", "easeIn", "hold"}
+VALID_EASINGS = {"easeInOut", "linear", "easeOut", "easeIn", "hold", "smooth"}
 VALID_SUBTITLE_MODES = {"dom", "ass", "none"}
 KNOWN_SHOT_TYPOS = {
     "lessonStates": "lessonState",
@@ -521,6 +532,35 @@ def validate_storyboard(
             warnings.append(
                 f"Shot '{sid}' (~{est_sec:.1f}s, {len(clean_nar)} chars) exceeds 36s; consider splitting into 15-25s beats for steadier TTS & finer cache"
             )
+        if is_lesson and narration and "==" not in narration:
+            warnings.append(
+                f"Shot '{sid}': narration has no ==highlight== keywords; add ==...== around 1-2 core physics terms"
+            )
+
+        for overlay_key in ("spotlights", "annotations"):
+            for idx, ov in enumerate(shot.get(overlay_key) or []):
+                if not isinstance(ov, dict):
+                    continue
+                for cue_k, occ_k in (("startCue", "startOccurrence"), ("endCue", "endOccurrence")):
+                    if ov.get(cue_k):
+                        total_cues += 1
+                        needle = strip_punct(str(ov[cue_k]))
+                        if not needle:
+                            errors.append(f"Shot '{sid}' ({overlay_key}[{idx}].{cue_k}): empty cue")
+                            continue
+                        matches = find_all_occurrences(clean_nar, needle)
+                        if not matches:
+                            errors.append(f"Shot '{sid}' ({overlay_key}[{idx}].{cue_k}): {ov[cue_k]!r} not found in narration")
+                        else:
+                            occ = ov.get(occ_k)
+                            if occ is not None and isinstance(occ, int) and occ > len(matches):
+                                errors.append(
+                                    f"Shot '{sid}' ({overlay_key}[{idx}].{cue_k}): {occ_k}={occ} exceeds match count ({len(matches)})"
+                                )
+                            elif occ is None and len(matches) > 1:
+                                warnings.append(
+                                    f"Shot '{sid}' ({overlay_key}[{idx}].{cue_k}): {ov[cue_k]!r} matches {len(matches)} places; set '{occ_k}' or use a longer phrase"
+                                )
 
         ls = shot.get("lessonState")
         shot_cues_before = total_cues
@@ -559,25 +599,47 @@ def resolve_cue_ratio(
     subtitles: list[dict[str, Any]],
     actual_dur: float,
     cue_occurrence: int | None = None,
+    boundaries: list[dict[str, Any]] | None = None,
+    pad_start: float = 0.0,
 ) -> float:
-    """Resolve a semantic phrase cue (atCue) to a normalized [0, 1] shot ratio."""
+    """Resolve a semantic phrase cue (atCue) to a normalized [0, 1] shot ratio.
+
+    Prefers character-level acoustic boundaries (e.g. faster-whisper / Edge WordBoundary)
+    for ±40ms precision, falling back to subtitle-clause interpolation when unavailable.
+    """
     needle = strip_punct(cue_text)
     if not needle:
         raise ValueError(f"Shot '{sid}': empty atCue value")
 
     char_spans: list[tuple[str, float, float]] = []
-    for sub in subtitles:
-        clean = strip_punct(sub["text"])
-        if not clean:
-            continue
-        t0 = float(sub["startSec"])
-        t1 = max(t0 + 0.02, float(sub["endSec"]))
-        step = (t1 - t0) / len(clean)
-        for i, ch in enumerate(clean):
-            char_spans.append((ch, t0 + i * step, t0 + (i + 1) * step))
+    if boundaries:
+        for b in boundaries:
+            clean_b = strip_punct(str(b.get("text", "")))
+            if not clean_b:
+                continue
+            t0 = pad_start + float(b.get("offsetSec", 0.0))
+            t1 = max(t0 + 0.02, t0 + float(b.get("durationSec", 0.02)))
+            step = (t1 - t0) / len(clean_b)
+            for i, ch in enumerate(clean_b):
+                char_spans.append((ch, t0 + i * step, t0 + (i + 1) * step))
 
     haystack = "".join(c[0] for c in char_spans)
-    matches = find_all_occurrences(haystack, needle)
+    matches = find_all_occurrences(haystack, needle) if haystack else []
+
+    if not matches:
+        char_spans = []
+        for sub in subtitles:
+            clean = strip_punct(sub["text"])
+            if not clean:
+                continue
+            t0 = float(sub["startSec"])
+            t1 = max(t0 + 0.02, float(sub["endSec"]))
+            step = (t1 - t0) / len(clean)
+            for i, ch in enumerate(clean):
+                char_spans.append((ch, t0 + i * step, t0 + (i + 1) * step))
+        haystack = "".join(c[0] for c in char_spans)
+        matches = find_all_occurrences(haystack, needle)
+
     if not matches:
         raise ValueError(f"Shot '{sid}': atCue {cue_text!r} not found in narration subtitles")
     occ_idx = (cue_occurrence or 1) - 1
@@ -598,6 +660,8 @@ def resolve_lesson_state_cues(
     lesson_state: dict[str, Any] | None,
     subtitles: list[dict[str, Any]],
     actual_dur: float,
+    boundaries: list[dict[str, Any]] | None = None,
+    pad_start: float = 0.0,
 ) -> dict[str, Any] | None:
     """Resolve optional atCue anchors in events, onceEvents, tracks, and cameraTrack."""
     if not lesson_state or not isinstance(lesson_state, dict):
@@ -617,6 +681,8 @@ def resolve_lesson_state_cues(
                     subtitles,
                     actual_dur,
                     ev.get("cueOccurrence"),
+                    boundaries,
+                    pad_start,
                 )
                 resolved_count += 1
 
@@ -635,6 +701,8 @@ def resolve_lesson_state_cues(
                         subtitles,
                         actual_dur,
                         kf.get("cueOccurrence"),
+                        boundaries,
+                        pad_start,
                     )
                     has_cue = True
                     resolved_count += 1
@@ -653,6 +721,8 @@ def resolve_lesson_state_cues(
                     subtitles,
                     actual_dur,
                     kf.get("cueOccurrence"),
+                    boundaries,
+                    pad_start,
                 )
                 has_cam_cue = True
                 resolved_count += 1
@@ -661,6 +731,48 @@ def resolve_lesson_state_cues(
 
     if resolved_count > 0:
         print(f"  [Cue] Resolved {resolved_count} atCue anchor(s) for {sid}", flush=True)
+    return resolved
+
+
+def resolve_director_overlays_cues(
+    sid: str,
+    items: list[dict[str, Any]] | None,
+    subtitles: list[dict[str, Any]],
+    actual_dur: float,
+    boundaries: list[dict[str, Any]] | None = None,
+    pad_start: float = 0.0,
+) -> list[dict[str, Any]]:
+    """Resolve optional startCue/endCue anchors on spotlights & annotations."""
+    if not items or not isinstance(items, list):
+        return []
+    resolved = json.loads(json.dumps(items, ensure_ascii=False))
+    for item in resolved:
+        if not isinstance(item, dict):
+            continue
+        if item.get("startCue"):
+            item["startRatio"] = resolve_cue_ratio(
+                sid,
+                str(item["startCue"]),
+                str(item.get("startEdge", "start")),
+                float(item.get("startOffsetSec", -0.08)),
+                subtitles,
+                actual_dur,
+                item.get("startOccurrence"),
+                boundaries,
+                pad_start,
+            )
+        if item.get("endCue"):
+            item["endRatio"] = resolve_cue_ratio(
+                sid,
+                str(item["endCue"]),
+                str(item.get("endEdge", "end")),
+                float(item.get("endOffsetSec", 0.12)),
+                subtitles,
+                actual_dur,
+                item.get("endOccurrence"),
+                boundaries,
+                pad_start,
+            )
     return resolved
 
 
@@ -878,15 +990,21 @@ async def build_timeline(
             audio_dur = ffprobe_duration(audio_out)
             total_dur = pad_start + audio_dur + pad_end
 
+        alignment_source = "edge-boundary" if boundaries else "heuristic"
         if audio_out and not boundaries and plain_narration and align_model != "none":
             align_cache = audio_dir / f"{sid}_{audio_key}.aligned.{align_model}.json"
             if not force_tts and align_cache.exists():
                 boundaries = json.loads(align_cache.read_text(encoding="utf-8"))
+                if boundaries:
+                    alignment_source = f"faster-whisper:{align_model}"
             else:
                 boundaries = align_audio_with_faster_whisper(audio_out, plain_narration, audio_dur, align_model)
                 if boundaries:
                     align_cache.write_text(json.dumps(boundaries, ensure_ascii=False), encoding="utf-8")
+                    alignment_source = f"faster-whisper:{align_model}"
                     print(f"  [Align OK] {sid}: {len(boundaries)} char anchors via faster-whisper ({align_model})", flush=True)
+        if audio_out and plain_narration and alignment_source == "heuristic" and align_model != "none":
+            print(f"  [Align WARN] {sid}: acoustic alignment unavailable; using heuristic timing (may drift 0.3-1.0s).", flush=True)
 
         dur_frames = max(1, int(math.ceil(total_dur * fps)))
         actual_dur = dur_frames / fps
@@ -930,9 +1048,19 @@ async def build_timeline(
             resolved_events.append(ev_copy)
 
         resolved_lesson_state = (
-            resolve_lesson_state_cues(sid, shot.get("lessonState"), subtitles, actual_dur)
+            resolve_lesson_state_cues(sid, shot.get("lessonState"), subtitles, actual_dur, boundaries, pad_start)
             if is_lesson
             else shot.get("lessonState")
+        )
+        resolved_spotlights = (
+            resolve_director_overlays_cues(sid, shot.get("spotlights"), subtitles, actual_dur, boundaries, pad_start)
+            if is_lesson
+            else []
+        )
+        resolved_annotations = (
+            resolve_director_overlays_cues(sid, shot.get("annotations"), subtitles, actual_dur, boundaries, pad_start)
+            if is_lesson
+            else shot.get("annotations", [])
         )
 
         shot_payload = {
@@ -942,6 +1070,7 @@ async def build_timeline(
             "narration": narration,
             "audioFile": str(audio_out.resolve()) if audio_out else None,
             "audioDurationSec": round(audio_dur, 3),
+            "alignmentSource": alignment_source,
             "padStartSec": pad_start,
             "padEndSec": pad_end,
             "durationSec": round(actual_dur, 3),
@@ -951,8 +1080,9 @@ async def build_timeline(
             "zoomEndMultiplier": float(shot.get("camera", {}).get("zoomEndMultiplier", 1.0)),
             "highlightStyle": shot.get("highlightStyle", "spotlight"),
             "highlightRects": hl_rects,
+            "spotlights": resolved_spotlights,
             "wirePaths": shot.get("wirePaths", []),
-            "annotations": shot.get("annotations", []),
+            "annotations": resolved_annotations,
             "lampGlows": shot.get("lampGlows", []),
             "stateEvents": resolved_events,
             "principleOverlay": shot.get("principleOverlay"),
@@ -964,7 +1094,7 @@ async def build_timeline(
             "subtitles": subtitles,
         }
         base_hash_payload = {
-            "v": "4.2-lesson-bt709" if is_lesson else "4.0-bt709",
+            "v": "4.3-lesson-bt709" if is_lesson else "4.0-bt709",
             "id": sid,
             "kind": shot_payload["kind"],
             "chapter": shot["chapter"],
@@ -975,8 +1105,9 @@ async def build_timeline(
             "zoomEndMultiplier": shot_payload["zoomEndMultiplier"],
             "highlightStyle": shot_payload["highlightStyle"],
             "highlightRects": hl_rects,
+            "spotlights": resolved_spotlights,
             "wirePaths": shot_payload["wirePaths"],
-            "annotations": shot_payload["annotations"],
+            "annotations": resolved_annotations,
             "lampGlows": shot_payload["lampGlows"],
             "stateEvents": resolved_events,
             "principleOverlay": shot_payload["principleOverlay"],

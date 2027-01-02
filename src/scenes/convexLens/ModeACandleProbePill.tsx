@@ -39,6 +39,7 @@ export function ModeACandleProbePill(props: {
   return (
     <div
       data-testid="mode-a-candle-probe-pill"
+      data-video-chrome="hide"
       style={{
         display: 'flex',
         flexDirection: 'column',

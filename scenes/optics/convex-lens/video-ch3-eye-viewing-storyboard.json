@@ -1,7 +1,7 @@
 {
   "$schema": "../../../tools/video/lesson-storyboard.schema.json",
-  "schemaVersion": "1.1",
-  "slug": "convex-lens-ch3-eye-viewing-v1",
+  "schemaVersion": "1.3",
+  "slug": "convex-lens-ch3-eye-viewing-v2",
   "title": "人眼看凸透镜：二次成像与视觉翻转（第3章）",
   "subtitle": "初中物理 · 光学课堂精讲",
   "lessonHtml": "../../../deliverables/PhysicsVizLab合集/光学/凸透镜成像（王耀强）.html",
@@ -14,20 +14,56 @@
     "backend": "gemini",
     "model": "gemini-3.8-flash-tts",
     "voice": "Leda",
-    "stylePrompt": "Speak in Mandarin Chinese warmly, vividly, and crisply like a charismatic, humorous middle-school physics teacher demonstrating an experiment live in class, with lively phrasing, clear emphasis on key physics rules, and natural rhythm. Strictly read ONLY the exact transcript word for word without adding any extra words, fillers, or trailing sentences",
+    "stylePrompt": "Warm, lively, conversational Mandarin middle-school physics teacher tone, crisp emphasis on key physics laws, natural cadence. Read ONLY the exact transcript.",
     "padStartSec": 0.14,
-    "padEndSec": 0.24
+    "padEndSec": 0.30
   },
   "shots": [
     {
       "id": "s01_eye_far_to_sprime",
       "kind": "lesson",
       "chapter": "人眼从远到近：二次成像与大脑视觉",
-      "narration": "不用光屏，直接拿眼睛对着凸透镜看，会看到什么？先把物体放在二倍焦距处，主凸透镜在右侧成倒立实像。眼睛在实像右侧较远处时，这个倒立实像充当人眼的物，经晶状体二次成像，落在视网膜上反而是清晰的正立实像！看右上角对比窗：大脑天生会把视网膜画面翻个个儿，所以大脑视觉看到的是清晰、倒立的像。接着把眼睛慢慢往实像靠近：一跨进近点内，晶状体调到极限，像开始发糊；等眼睛正好压到实像位置，光斑直接铺满视网膜，彻底糊成一片红！",
+      "narration": "撤掉光屏，直接拿眼睛对着凸透镜看，会看到什么？物体在二倍焦距处，主透镜右侧成倒立实像。眼睛在实像右侧较远处时，这个实像充当人眼的物，经晶状体==二次成像==，落在视网膜上反而是清晰的==正立实像==！看右上角对比窗：大脑天生会把画面翻个个儿，所以视觉上看到==清晰、倒立==的像。接着眼睛慢慢靠近实像：一跨进近点，像开始发糊；等眼睛正好压到实像位置，光斑铺满视网膜，彻底==糊成一片红==！",
+      "padEndSec": 0.70,
+      "spotlights": [
+        {
+          "shape": "rect",
+          "rect": [0.64, 0.01, 0.99, 0.24],
+          "style": "brackets",
+          "color": "#38bdf8",
+          "dimOpacity": 0.36,
+          "label": "右上角对比窗",
+          "startCue": "看右上角对比窗",
+          "endCue": "清晰倒立的像"
+        },
+        {
+          "shape": "rect",
+          "rect": [0.64, 0.01, 0.99, 0.24],
+          "style": "outline",
+          "color": "#fde047",
+          "dimOpacity": 0.36,
+          "label": "糊成一片红",
+          "startCue": "光斑铺满视网膜",
+          "endCue": "糊成一片红",
+          "endOffsetSec": 0.5
+        }
+      ],
+      "annotations": [
+        {
+          "anchor": [0.82, 0.14],
+          "labelPos": [0.53, 0.18],
+          "text": "视网膜铺满红光斑",
+          "color": "#fde047",
+          "startCue": "光斑铺满视网膜",
+          "endCue": "糊成一片红",
+          "endOffsetSec": 0.5
+        }
+      ],
       "lessonState": {
         "urlQuery": "mode=eye-view&f=10&u=20",
         "forceReload": true,
         "skipBaseAfterFrame0": true,
+        "cameraInterpolation": "spline",
         "start": {
           "focalLengthCm": 10,
           "objectDistanceCm": 20,
@@ -38,18 +74,18 @@
         },
         "tracks": {
           "eyeViewEyeX": [
-            { "at": 0.0, "value": 42.0 },
-            { "atCue": "接着把眼睛慢慢往实像靠近", "value": 42.0 },
-            { "atCue": "像开始发糊", "value": 25.5 },
-            { "atCue": "等眼睛正好压到实像位置", "value": 25.5 },
-            { "atCue": "彻底糊成一片红", "value": 20.0 },
+            { "at": 0.0, "value": 42.0, "easing": "hold" },
+            { "atCue": "接着眼睛慢慢靠近实像", "cueOffsetSec": -0.10, "value": 42.0, "easing": "easeInOut" },
+            { "atCue": "像开始发糊", "value": 25.5, "easing": "hold" },
+            { "atCue": "等眼睛正好压到实像位置", "cueOffsetSec": -0.15, "value": 25.5, "easing": "easeInOut" },
+            { "atCue": "彻底糊成一片红", "value": 20.0, "easing": "hold" },
             { "at": 1.0, "value": 20.0 }
           ]
         },
         "cameraTrack": [
-          { "at": 0.0, "pos": [10.5, -0.5, 86], "target": [10.5, -0.5, 0] },
-          { "atCue": "接着把眼睛慢慢往实像靠近", "pos": [10.5, -0.5, 84], "target": [10.5, -0.5, 0] },
-          { "at": 1.0, "pos": [6.0, -0.5, 76], "target": [6.0, -0.5, 0] }
+          { "at": 0.0, "pos": [10.5, -0.5, 84], "target": [10.5, -0.5, 0] },
+          { "atCue": "接着眼睛慢慢靠近实像", "pos": [10.5, -0.5, 82], "target": [10.5, -0.5, 0] },
+          { "at": 1.0, "pos": [6.0, -0.5, 74], "target": [6.0, -0.5, 0] }
         ]
       }
     },
@@ -57,11 +93,13 @@
       "id": "s02_eye_inside_sprime_concave_fix",
       "kind": "lesson",
       "chapter": "越过实像贴近主镜：戴凹透镜精准调焦",
-      "narration": "继续往前越过实像、贴近主凸透镜：这回还没会聚完的光束直接扎进眼睛，提前在视网膜前碰了头，照样一片模糊。但有意思的来了——给眼睛戴上一副凹透镜，先把会聚光束掰平！瞧，度数不够还差一口气；慢慢拖动度数滑条精准调准——咔嚓，焦点稳稳落回视网膜！看小窗，视网膜成清晰倒立实像，经大脑一翻，眼前竟出现清晰、正立的像！",
+      "narration": "继续越过实像、贴近主透镜：还没会聚完的光束直接扎进眼睛，提前在视网膜前碰头，照样一片模糊。有意思的来了——给眼睛戴一副==凹透镜==，先把会聚光束掰平！度数不够还差一口气；精准调好度数——咔嚓，焦点稳稳落回视网膜！看小窗，视网膜成倒立实像，经大脑一翻，眼前竟出现==清晰、正立==的像！",
+      "padEndSec": 0.70,
       "lessonState": {
         "urlQuery": "mode=eye-view&f=10&u=20",
         "forceReload": true,
         "skipBaseAfterFrame0": true,
+        "cameraInterpolation": "spline",
         "start": {
           "focalLengthCm": 10,
           "objectDistanceCm": 20,
@@ -71,20 +109,20 @@
           "eyeViewEyeX": 8.0
         },
         "events": [
-          { "atCue": "给眼睛戴上一副凹透镜", "patch": { "eyeViewGlassesEnabled": true } }
+          { "atCue": "给眼睛戴一副凹透镜", "cueOffsetSec": -0.10, "patch": { "eyeViewGlassesEnabled": true } }
         ],
         "tracks": {
           "eyeViewGlassesFocalCm": [
-            { "at": 0.0, "value": -40.0 },
-            { "atCue": "慢慢拖动度数滑条", "value": -40.0 },
-            { "atCue": "咔嚓", "value": -13.63 },
+            { "at": 0.0, "value": -40.0, "easing": "hold" },
+            { "atCue": "精准调好度数", "cueOffsetSec": -0.15, "value": -40.0, "easing": "easeInOut" },
+            { "atCue": "咔嚓", "cueOffsetSec": -0.05, "value": -13.63, "easing": "hold" },
             { "at": 1.0, "value": -13.63 }
           ]
         },
         "cameraTrack": [
-          { "at": 0.0, "pos": [4.0, -0.5, 72], "target": [4.0, -0.5, 0] },
-          { "atCue": "给眼睛戴上一副凹透镜", "pos": [5.5, -0.5, 62], "target": [5.5, -0.5, 0] },
-          { "at": 1.0, "pos": [5.5, -0.5, 62], "target": [5.5, -0.5, 0] }
+          { "at": 0.0, "pos": [4.0, -0.5, 70], "target": [4.0, -0.5, 0] },
+          { "atCue": "给眼睛戴一副凹透镜", "pos": [5.5, -0.5, 60], "target": [5.5, -0.5, 0] },
+          { "at": 1.0, "pos": [5.5, -0.5, 60], "target": [5.5, -0.5, 0] }
         ]
       }
     },
@@ -92,12 +130,37 @@
       "id": "s03_shrink_u_to_focal_upright",
       "kind": "lesson",
       "chapter": "缩小物距至焦点：一次不成像，二次清晰正立放大",
-      "narration": "摘掉凹透镜，眼睛贴紧主凸透镜不动，咱们慢慢缩小物距：一次实像撒腿往远处跑，入眼光束会聚越来越缓，视网膜上的像也逐渐变清。重点来了——把物体正好推到焦点上！此时主凸透镜出射平行光，第一次根本不成像；但这束平行光射进人眼，第二次恰恰在视网膜上精准形成倒立实像！看对比窗：经大脑翻转，大脑视觉上妥妥呈现出清晰、正立、放大的像！",
-      "padEndSec": 1.2,
+      "narration": "摘掉凹透镜，眼睛贴紧主透镜不动，慢慢缩小物距：一次实像撒腿往远处跑，入眼光束越来越缓，视网膜上的像逐渐变清。重点来了——把物体正好推到==焦点==上！主透镜出射平行光，==第一次不成像==；但这束平行光射进人眼，第二次恰恰在视网膜上成倒立实像！看对比窗：经大脑翻转，眼前妥妥呈现出==清晰、正立、放大的像==！",
+      "padEndSec": 0.85,
+      "spotlights": [
+        {
+          "shape": "rect",
+          "rect": [0.64, 0.01, 0.99, 0.24],
+          "style": "brackets",
+          "color": "#fde047",
+          "dimOpacity": 0.36,
+          "label": "正立放大像",
+          "startCue": "看对比窗",
+          "endCue": "清晰正立放大的像",
+          "endOffsetSec": 0.5
+        }
+      ],
+      "annotations": [
+        {
+          "anchor": [0.90, 0.14],
+          "labelPos": [0.53, 0.18],
+          "text": "大脑视觉：正立放大",
+          "color": "#fde047",
+          "startCue": "看对比窗",
+          "endCue": "清晰正立放大的像",
+          "endOffsetSec": 0.5
+        }
+      ],
       "lessonState": {
         "urlQuery": "mode=eye-view&f=10&u=20",
         "forceReload": true,
         "skipBaseAfterFrame0": true,
+        "cameraInterpolation": "spline",
         "start": {
           "focalLengthCm": 10,
           "objectDistanceCm": 20,
@@ -108,19 +171,19 @@
         },
         "tracks": {
           "objectDistanceCm": [
-            { "at": 0.0, "value": 20.0 },
-            { "atCue": "咱们慢慢缩小物距", "value": 20.0 },
-            { "atCue": "视网膜上的像也逐渐变清", "value": 13.0 },
-            { "atCue": "把物体正好推到焦点上", "value": 13.0 },
-            { "atCue": "此时主凸透镜出射平行光", "value": 10.0 },
+            { "at": 0.0, "value": 20.0, "easing": "hold" },
+            { "atCue": "慢慢缩小物距", "cueOffsetSec": -0.10, "value": 20.0, "easing": "easeInOut" },
+            { "atCue": "逐渐变清", "value": 13.0, "easing": "hold" },
+            { "atCue": "把物体正好推到焦点上", "cueOffsetSec": -0.15, "value": 13.0, "easing": "easeInOut" },
+            { "atCue": "主透镜出射平行光", "cueOffsetSec": -0.05, "value": 10.0, "easing": "hold" },
             { "at": 1.0, "value": 10.0 }
           ]
         },
         "cameraTrack": [
-          { "at": 0.0, "pos": [4.0, -0.5, 76], "target": [4.0, -0.5, 0] },
-          { "atCue": "一次实像撒腿往远处跑", "pos": [8.0, -0.5, 86], "target": [8.0, -0.5, 0] },
-          { "atCue": "把物体正好推到焦点上", "pos": [4.0, -0.5, 68], "target": [4.0, -0.5, 0] },
-          { "at": 1.0, "pos": [4.0, -0.5, 66], "target": [4.0, -0.5, 0] }
+          { "at": 0.0, "pos": [4.0, -0.5, 74], "target": [4.0, -0.5, 0] },
+          { "atCue": "一次实像撒腿往远处跑", "pos": [8.0, -0.5, 84], "target": [8.0, -0.5, 0] },
+          { "atCue": "把物体正好推到焦点上", "pos": [4.0, -0.5, 66], "target": [4.0, -0.5, 0] },
+          { "at": 1.0, "pos": [4.0, -0.5, 64], "target": [4.0, -0.5, 0] }
         ]
       }
     }

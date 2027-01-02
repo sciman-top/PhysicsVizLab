@@ -42,9 +42,9 @@ function renameWithRetry(src, dst, maxAttempts = 8) {
 }
 
 function appendStageOnlyQuery(urlQuery, enableStageOnly) {
-  if (!enableStageOnly) return urlQuery || "";
   const params = new URLSearchParams(urlQuery || "");
-  if (!params.has("stageOnly")) params.set("stageOnly", "1");
+  if (enableStageOnly && !params.has("stageOnly")) params.set("stageOnly", "1");
+  if (!params.has("videoRender")) params.set("videoRender", "1");
   return params.toString();
 }
 
@@ -153,14 +153,16 @@ function parseArgs(argv) {
     height: 1080,
     onlyShots: null,
     force: false,
-    crf: 19,
-    preset: "medium",
+    crf: 18,
+    preset: "slow",
     encoder: "libx264",
     frameFormat: "jpeg",
-    jpegQuality: 95,
+    jpegQuality: 98,
+    supersample: 1.5,
     loudnorm: true,
     softwareGl: false,
     snapshotsOnly: false,
+    grid: false,
     concurrency: 1,
     settleFrames: 36,
     runQa: true,
@@ -186,12 +188,14 @@ function parseArgs(argv) {
     else if (k === "--preset") args.preset = requireValue(k, ++i);
     else if (k === "--encoder") args.encoder = requireValue(k, ++i);
     else if (k === "--frame-format") args.frameFormat = requireValue(k, ++i);
+    else if (k === "--supersample") args.supersample = Math.max(1, Math.min(2, Number(requireValue(k, ++i)) || 1.5));
     else if (k === "--subtitle-mode") args.subtitleMode = requireValue(k, ++i);
     else if (k === "--no-static-reuse") args.staticReuse = false;
     else if (k === "--no-loudnorm") args.loudnorm = false;
     else if (k === "--no-qa") args.runQa = false;
     else if (k === "--software-gl") args.softwareGl = true;
     else if (k === "--snapshots-only") args.snapshotsOnly = true;
+    else if (k === "--grid") args.grid = true;
     else if (k === "--concurrency") args.concurrency = Math.max(1, Math.min(8, Number(requireValue(k, ++i)) || 1));
     else if (k === "--settle-frames") args.settleFrames = Math.max(3, Math.min(120, Number(requireValue(k, ++i)) || 36));
     else if (k === "--force") args.force = true;
@@ -235,16 +239,110 @@ function lerpVec3(a, b, t) {
   return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 }
 
+function catmullRom1D(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return 0.5 * (
+    (2 * p1)
+    + (-p0 + p2) * t
+    + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+    + (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+  );
+}
+
+function catmullRomVec3(p0, p1, p2, p3, t) {
+  return [
+    catmullRom1D(p0[0], p1[0], p2[0], p3[0], t),
+    catmullRom1D(p0[1], p1[1], p2[1], p3[1], t),
+    catmullRom1D(p0[2], p1[2], p2[2], p3[2], t),
+  ];
+}
+
+function shortestAngleDelta(fromRad, toRad) {
+  const twoPi = Math.PI * 2;
+  return (((toRad - fromRad + Math.PI) % twoPi) + twoPi) % twoPi - Math.PI;
+}
+
+function vecToSpherical(pos, target) {
+  const dx = pos[0] - target[0];
+  const dy = pos[1] - target[1];
+  const dz = pos[2] - target[2];
+  const r = Math.max(1e-4, Math.hypot(dx, dy, dz));
+  const theta = Math.atan2(dx, dz);
+  const phi = Math.acos(Math.max(-1, Math.min(1, dy / r)));
+  return { r, theta, phi };
+}
+
+function sphericalToVec(target, r, theta, phi) {
+  const sinPhi = Math.sin(phi);
+  return [
+    Number((target[0] + r * sinPhi * Math.sin(theta)).toFixed(4)),
+    Number((target[1] + r * Math.cos(phi)).toFixed(4)),
+    Number((target[2] + r * sinPhi * Math.cos(theta)).toFixed(4)),
+  ];
+}
+
+export function evalCameraTrack(cameraTrack, ratio, interpolation = "linear") {
+  if (!Array.isArray(cameraTrack) || cameraTrack.length === 0) return null;
+  if (ratio <= cameraTrack[0].at) {
+    return { pos: [...cameraTrack[0].pos], target: [...cameraTrack[0].target] };
+  }
+  const last = cameraTrack[cameraTrack.length - 1];
+  if (ratio >= last.at) {
+    return { pos: [...last.pos], target: [...last.target] };
+  }
+
+  let segStart = 0;
+  for (let i = 0; i < cameraTrack.length; i++) {
+    if (cameraTrack[i].at <= ratio) segStart = i;
+    else break;
+  }
+  const k0 = cameraTrack[segStart];
+  const k1 = cameraTrack[segStart + 1];
+  if (!k1 || ratio <= k0.at || k0.easing === "hold") {
+    return { pos: [...k0.pos], target: [...k0.target] };
+  }
+  const span = Math.max(1e-6, k1.at - k0.at);
+  const rawT = Math.max(0, Math.min(1, (ratio - k0.at) / span));
+  const segEasing = k0.easing || (interpolation === "spline" ? "smooth" : "easeInOut");
+  const localT = segEasing === "smooth" ? rawT : applyEasing(rawT, segEasing);
+
+  if (interpolation === "orbit") {
+    const tgt = lerpVec3(k0.target, k1.target, localT);
+    const s0 = vecToSpherical(k0.pos, k0.target);
+    const s1 = vecToSpherical(k1.pos, k1.target);
+    const r = lerp(s0.r, s1.r, localT);
+    const theta = s0.theta + shortestAngleDelta(s0.theta, s1.theta) * localT;
+    const phi = lerp(s0.phi, s1.phi, localT);
+    return { pos: sphericalToVec(tgt, r, theta, phi), target: tgt };
+  }
+
+  if (interpolation === "spline" || segEasing === "smooth") {
+    const km1 = cameraTrack[Math.max(0, segStart - 1)];
+    const kp2 = cameraTrack[Math.min(cameraTrack.length - 1, segStart + 2)];
+    return {
+      pos: catmullRomVec3(km1.pos, k0.pos, k1.pos, kp2.pos, rawT),
+      target: catmullRomVec3(km1.target, k0.target, k1.target, kp2.target, rawT),
+    };
+  }
+
+  return {
+    pos: lerpVec3(k0.pos, k1.pos, localT),
+    target: lerpVec3(k0.target, k1.target, localT),
+  };
+}
+
 /**
  * Evaluate a piecewise keyframe track with optional per-segment easing:
  * keyframes: [{ at: 0.0, value: 30, easing: "linear" }, { at: 0.3, value: 20, easing: "hold" }, ...]
  * For duplicate timestamps (k0.at === k1.at), the later-declared keyframe takes precedence.
  */
-export function evalTrack(keyframes, ratio) {
+export function evalTrack(keyframes, ratio, opts = {}) {
   if (!Array.isArray(keyframes) || keyframes.length === 0) return undefined;
-  if (ratio < keyframes[0].at) return keyframes[0].value;
+  const wrapVal = (v) => (opts.wrap && typeof v === "number" ? Number(((((v % 1) + 1) % 1)).toFixed(4)) : v);
+  if (ratio < keyframes[0].at) return wrapVal(keyframes[0].value);
   const last = keyframes[keyframes.length - 1];
-  if (ratio >= last.at) return last.value;
+  if (ratio >= last.at) return wrapVal(last.value);
 
   // Pick the last keyframe whose timestamp is <= ratio (handles zero-width jumps deterministically)
   let segStart = 0;
@@ -254,17 +352,37 @@ export function evalTrack(keyframes, ratio) {
   }
   const k0 = keyframes[segStart];
   const k1 = keyframes[segStart + 1];
-  if (!k1 || ratio <= k0.at) return k0.value;
-  if (k0.easing === "hold") return k0.value;
+  if (!k1 || ratio <= k0.at) return wrapVal(k0.value);
+  if (k0.easing === "hold") return wrapVal(k0.value);
   const span = Math.max(1e-6, k1.at - k0.at);
-  const localT = applyEasing((ratio - k0.at) / span, k0.easing || "easeInOut");
+  const rawT = Math.max(0, Math.min(1, (ratio - k0.at) / span));
+  if (k0.easing === "smooth" && typeof k0.value === "number" && typeof k1.value === "number") {
+    const km1 = keyframes[Math.max(0, segStart - 1)];
+    const kp2 = keyframes[Math.min(keyframes.length - 1, segStart + 2)];
+    const v = catmullRom1D(
+      typeof km1.value === "number" ? km1.value : k0.value,
+      k0.value,
+      k1.value,
+      typeof kp2.value === "number" ? kp2.value : k1.value,
+      rawT
+    );
+    return wrapVal(Number(v.toFixed(4)));
+  }
+  const localT = applyEasing(rawT, k0.easing || "easeInOut");
   if (typeof k0.value === "number" && typeof k1.value === "number") {
-    return Number(lerp(k0.value, k1.value, localT).toFixed(3));
+    return wrapVal(Number(lerp(k0.value, k1.value, localT).toFixed(4)));
   }
   if (Array.isArray(k0.value) && Array.isArray(k1.value)) {
     return lerpVec3(k0.value, k1.value, localT);
   }
   return localT >= 0.5 ? k1.value : k0.value;
+}
+
+function evalOverlayAlpha(ratio, startRatio = 0, endRatio = 1, fadeSpan = 0.025) {
+  if (ratio < startRatio || ratio > endRatio) return 0;
+  const fin = startRatio <= 0.001 ? 1 : Math.min(1, (ratio - startRatio) / Math.max(0.005, fadeSpan));
+  const fout = endRatio >= 0.999 ? 1 : Math.min(1, (endRatio - ratio) / Math.max(0.005, fadeSpan));
+  return Number(Math.max(0, Math.min(fin, fout)).toFixed(3));
 }
 
 function computeShotFrameState(shot, frameIdx, fps, firedOnceSet, forceApplyBase = false) {
@@ -282,9 +400,10 @@ function computeShotFrameState(shot, frameIdx, fps, firedOnceSet, forceApplyBase
   }
 
   // Piecewise tracks for numeric / boolean / string params
+  const wrapSet = new Set(Array.isArray(ls.wrapTracks) ? ls.wrapTracks : []);
   if (ls.tracks) {
     for (const [key, kfs] of Object.entries(ls.tracks)) {
-      const val = evalTrack(kfs, ratio);
+      const val = evalTrack(kfs, ratio, { wrap: wrapSet.has(key) });
       if (val !== undefined) {
         patch[key] = val;
       }
@@ -319,12 +438,7 @@ function computeShotFrameState(shot, frameIdx, fps, firedOnceSet, forceApplyBase
 
   let camera = null;
   if (ls.cameraTrack && Array.isArray(ls.cameraTrack) && ls.cameraTrack.length > 0) {
-    const posKfs = ls.cameraTrack.map((c) => ({ at: c.at, value: c.pos, easing: c.easing }));
-    const tgtKfs = ls.cameraTrack.map((c) => ({ at: c.at, value: c.target, easing: c.easing }));
-    camera = {
-      pos: evalTrack(posKfs, ratio),
-      target: evalTrack(tgtKfs, ratio),
-    };
+    camera = evalCameraTrack(ls.cameraTrack, ratio, ls.cameraInterpolation || "linear");
   } else if (ls.cameraStart) {
     const camEnd = ls.cameraEnd || ls.cameraStart;
     const cT = easeInOutCubic(ratio);
@@ -333,6 +447,24 @@ function computeShotFrameState(shot, frameIdx, fps, firedOnceSet, forceApplyBase
       target: lerpVec3(ls.cameraStart.target, camEnd.target, cT),
     };
   }
+
+  // Active director overlays (spotlights & semantic annotations, deterministic per-frame)
+  const pulse = Number((0.5 + 0.5 * Math.sin(sec * Math.PI * 1.6)).toFixed(3));
+  const activeSpotlights = [];
+  for (const sp of shot.spotlights || []) {
+    const alpha = evalOverlayAlpha(ratio, sp.startRatio ?? 0, sp.endRatio ?? 1);
+    if (alpha > 0.01) {
+      activeSpotlights.push({ ...sp, alpha, pulse });
+    }
+  }
+  const activeAnnotations = [];
+  for (const ann of shot.annotations || []) {
+    const alpha = evalOverlayAlpha(ratio, ann.startRatio ?? 0, ann.endRatio ?? 1);
+    if (alpha > 0.01) {
+      activeAnnotations.push({ ...ann, alpha });
+    }
+  }
+  const overlays = { spotlights: activeSpotlights, annotations: activeAnnotations };
 
   // Active subtitle clause
   let activeSub = "";
@@ -343,7 +475,7 @@ function computeShotFrameState(shot, frameIdx, fps, firedOnceSet, forceApplyBase
     }
   }
 
-  return { ratio, sec, patch, camera, activeSub };
+  return { ratio, sec, patch, camera, overlays, activeSub };
 }
 
 const HUD_INIT_SCRIPT = ({ minimalHud, legacyConvexLensChrome }) => {
@@ -359,6 +491,10 @@ const HUD_INIT_SCRIPT = ({ minimalHud, legacyConvexLensChrome }) => {
       height: 100vh !important;
       overflow: hidden !important;
       background: #0b1120 !important;
+    }
+    *, *::before, *::after {
+      transition: none !important;
+      animation: none !important;
     }
     /* Unified cross-scene clean stage chrome contract (never touch #pvl-video-hud or [data-video-pip="keep"]) */
     [data-video-chrome="hide"]:not(#pvl-video-hud):not(#pvl-video-hud *),
@@ -466,6 +602,58 @@ const HUD_INIT_SCRIPT = ({ minimalHud, legacyConvexLensChrome }) => {
   hud.id = "pvl-video-hud";
   document.body.appendChild(hud);
 
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const directorSvg = document.createElementNS(SVG_NS, "svg");
+  directorSvg.id = "pvl-director-svg";
+  directorSvg.setAttribute("viewBox", "0 0 1920 1080");
+  directorSvg.setAttribute("preserveAspectRatio", "none");
+  directorSvg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;";
+  directorSvg.innerHTML = `
+    <defs>
+      <filter id="pvl-soft-glow" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="4" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+      <mask id="pvl-spotlight-mask">
+        <rect x="0" y="0" width="1920" height="1080" fill="white"/>
+        <g id="pvl-mask-cutouts"></g>
+      </mask>
+    </defs>
+    <rect id="pvl-dim-layer" x="0" y="0" width="1920" height="1080" fill="#020617" opacity="0" mask="url(#pvl-spotlight-mask)"/>
+    <g id="pvl-hl-layer"></g>
+    <g id="pvl-ann-layer"></g>
+  `;
+  hud.appendChild(directorSvg);
+
+  const subHost = document.createElement("div");
+  subHost.id = "pvl-sub-host";
+  hud.appendChild(subHost);
+
+  const maskCutouts = directorSvg.querySelector("#pvl-mask-cutouts");
+  const dimLayer = directorSvg.querySelector("#pvl-dim-layer");
+  const hlLayer = directorSvg.querySelector("#pvl-hl-layer");
+  const annLayer = directorSvg.querySelector("#pvl-ann-layer");
+
+  const drawBrackets = (x1, y1, x2, y2, color, sw, op) => {
+    const len = Math.min(34, Math.max(16, Math.min(x2 - x1, y2 - y1) * 0.24));
+    const d = [
+      `M ${x1} ${y1 + len} L ${x1} ${y1} L ${x1 + len} ${y1}`,
+      `M ${x2 - len} ${y1} L ${x2} ${y1} L ${x2} ${y1 + len}`,
+      `M ${x1} ${y2 - len} L ${x1} ${y2} L ${x1 + len} ${y2}`,
+      `M ${x2 - len} ${y2} L ${x2} ${y2} L ${x2} ${y2 - len}`,
+    ].join(" ");
+    const p = document.createElementNS(SVG_NS, "path");
+    p.setAttribute("d", d);
+    p.setAttribute("fill", "none");
+    p.setAttribute("stroke", color);
+    p.setAttribute("stroke-width", sw);
+    p.setAttribute("stroke-linecap", "round");
+    p.setAttribute("stroke-linejoin", "round");
+    p.setAttribute("opacity", op);
+    p.setAttribute("filter", "url(#pvl-soft-glow)");
+    return p;
+  };
+
   const escHtml = (txt) =>
     String(txt || "")
       .replace(/&/g, "&amp;")
@@ -475,13 +663,146 @@ const HUD_INIT_SCRIPT = ({ minimalHud, legacyConvexLensChrome }) => {
   const formatSubtitleHtml = (txt) =>
     escHtml(txt).replace(/==([^=]+)==/g, '<span class="hl">$1</span>');
 
-  window.__pvlUpdateVideoHud = ({ subtitle }) => {
+  window.__pvlUpdateVideoHud = ({ subtitle, overlays }) => {
     if (window.__pvlSweepChrome) window.__pvlSweepChrome();
+    maskCutouts.innerHTML = "";
+    hlLayer.innerHTML = "";
+    annLayer.innerHTML = "";
+
+    const spots = overlays?.spotlights || [];
+    const anns = overlays?.annotations || [];
+    let maxDim = 0;
+
+    for (const sp of spots) {
+      const a = Number(sp.alpha ?? 1);
+      if (a <= 0.01) continue;
+      const dim = Number(sp.dimOpacity ?? 0.38) * a;
+      if (dim > maxDim) maxDim = dim;
+      const col = sp.color || "#fde047";
+      const styleMode = sp.style || "outline";
+      const pulse = Number(sp.pulse ?? 0.5);
+      const strokeOp = (a * (0.78 + pulse * 0.22)).toFixed(3);
+      const sw = (3.2 + pulse * 1.3).toFixed(2);
+
+      if (sp.shape === "circle" && Array.isArray(sp.center)) {
+        const cx = sp.center[0] * 1920;
+        const cy = sp.center[1] * 1080;
+        const r = Number(sp.radius ?? 0.08) * 1080;
+        const cut = document.createElementNS(SVG_NS, "circle");
+        cut.setAttribute("cx", cx.toFixed(1));
+        cut.setAttribute("cy", cy.toFixed(1));
+        cut.setAttribute("r", r.toFixed(1));
+        cut.setAttribute("fill", "black");
+        maskCutouts.appendChild(cut);
+        if (styleMode !== "spotlight") {
+          const ring = document.createElementNS(SVG_NS, "circle");
+          ring.setAttribute("cx", cx.toFixed(1));
+          ring.setAttribute("cy", cy.toFixed(1));
+          ring.setAttribute("r", r.toFixed(1));
+          ring.setAttribute("fill", "none");
+          ring.setAttribute("stroke", col);
+          ring.setAttribute("stroke-width", sw);
+          ring.setAttribute("opacity", strokeOp);
+          ring.setAttribute("filter", "url(#pvl-soft-glow)");
+          hlLayer.appendChild(ring);
+        }
+      } else if (Array.isArray(sp.rect) && sp.rect.length === 4) {
+        const x1 = sp.rect[0] * 1920;
+        const y1 = sp.rect[1] * 1080;
+        const x2 = sp.rect[2] * 1920;
+        const y2 = sp.rect[3] * 1080;
+        const cut = document.createElementNS(SVG_NS, "rect");
+        cut.setAttribute("x", x1.toFixed(1));
+        cut.setAttribute("y", y1.toFixed(1));
+        cut.setAttribute("width", Math.max(4, x2 - x1).toFixed(1));
+        cut.setAttribute("height", Math.max(4, y2 - y1).toFixed(1));
+        cut.setAttribute("rx", "14");
+        cut.setAttribute("fill", "black");
+        maskCutouts.appendChild(cut);
+        if (styleMode === "brackets") {
+          hlLayer.appendChild(drawBrackets(x1, y1, x2, y2, col, sw, strokeOp));
+        } else if (styleMode === "outline") {
+          const box = document.createElementNS(SVG_NS, "rect");
+          box.setAttribute("x", x1.toFixed(1));
+          box.setAttribute("y", y1.toFixed(1));
+          box.setAttribute("width", Math.max(4, x2 - x1).toFixed(1));
+          box.setAttribute("height", Math.max(4, y2 - y1).toFixed(1));
+          box.setAttribute("rx", "14");
+          box.setAttribute("fill", "none");
+          box.setAttribute("stroke", col);
+          box.setAttribute("stroke-width", sw);
+          box.setAttribute("opacity", strokeOp);
+          box.setAttribute("filter", "url(#pvl-soft-glow)");
+          hlLayer.appendChild(box);
+        }
+      }
+    }
+    dimLayer.setAttribute("opacity", maxDim.toFixed(3));
+
+    for (const ann of anns) {
+      const a = Number(ann.alpha ?? 1);
+      if (a <= 0.01 || !Array.isArray(ann.anchor) || !Array.isArray(ann.labelPos)) continue;
+      const ax = ann.anchor[0] * 1920;
+      const ay = ann.anchor[1] * 1080;
+      const lx = ann.labelPos[0] * 1920;
+      const ly = ann.labelPos[1] * 1080;
+      const col = ann.color || "#fde047";
+      const txt = String(ann.text || "");
+      const g = document.createElementNS(SVG_NS, "g");
+      g.setAttribute("opacity", a.toFixed(3));
+
+      const line = document.createElementNS(SVG_NS, "line");
+      line.setAttribute("x1", ax.toFixed(1));
+      line.setAttribute("y1", ay.toFixed(1));
+      line.setAttribute("x2", lx.toFixed(1));
+      line.setAttribute("y2", ly.toFixed(1));
+      line.setAttribute("stroke", col);
+      line.setAttribute("stroke-width", "3");
+      line.setAttribute("stroke-linecap", "round");
+      g.appendChild(line);
+
+      const dot = document.createElementNS(SVG_NS, "circle");
+      dot.setAttribute("cx", ax.toFixed(1));
+      dot.setAttribute("cy", ay.toFixed(1));
+      dot.setAttribute("r", "6");
+      dot.setAttribute("fill", col);
+      dot.setAttribute("filter", "url(#pvl-soft-glow)");
+      g.appendChild(dot);
+
+      const estW = Math.max(110, txt.length * 24 + 34);
+      const pillH = 44;
+      const px = Math.max(24, Math.min(1920 - estW - 24, lx - estW / 2));
+      const py = Math.max(24, Math.min(1080 - pillH - 110, ly - pillH / 2));
+
+      const pill = document.createElementNS(SVG_NS, "rect");
+      pill.setAttribute("x", px.toFixed(1));
+      pill.setAttribute("y", py.toFixed(1));
+      pill.setAttribute("width", estW.toFixed(1));
+      pill.setAttribute("height", String(pillH));
+      pill.setAttribute("rx", "10");
+      pill.setAttribute("fill", "rgba(9, 13, 24, 0.88)");
+      pill.setAttribute("stroke", col);
+      pill.setAttribute("stroke-width", "2.2");
+      g.appendChild(pill);
+
+      const labelEl = document.createElementNS(SVG_NS, "text");
+      labelEl.setAttribute("x", (px + estW / 2).toFixed(1));
+      labelEl.setAttribute("y", (py + 29).toFixed(1));
+      labelEl.setAttribute("text-anchor", "middle");
+      labelEl.setAttribute("fill", "#f8fafc");
+      labelEl.setAttribute("font-size", "22");
+      labelEl.setAttribute("font-weight", "700");
+      labelEl.textContent = txt;
+      g.appendChild(labelEl);
+
+      annLayer.appendChild(g);
+    }
+
     if (!subtitle) {
-      hud.innerHTML = "";
+      subHost.innerHTML = "";
       return;
     }
-    hud.innerHTML = `
+    subHost.innerHTML = `
       <div class="pvl-hud-sub-wrap">
         <div class="pvl-hud-sub">${formatSubtitleHtml(subtitle)}</div>
       </div>
@@ -524,9 +845,12 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
       );
     }
 
+    const scalePrefix = opts.supersample > 1.01
+      ? `scale=${opts.width}:${opts.height}:flags=lanczos:`
+      : "scale=";
     const vfColor = isJpeg
-      ? "scale=in_color_matrix=bt601:in_range=full:out_color_matrix=bt709:out_range=tv,format=yuv420p"
-      : "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p";
+      ? `${scalePrefix}in_color_matrix=bt601:in_range=full:out_color_matrix=bt709:out_range=tv,format=yuv420p`
+      : `${scalePrefix}out_color_matrix=bt709:out_range=tv,format=yuv420p`;
 
     ffArgs.push("-vf", vfColor);
 
@@ -535,7 +859,14 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
     } else if (opts.encoder === "h264_qsv") {
       ffArgs.push("-c:v", "h264_qsv", "-profile:v", "high", "-global_quality", String(opts.crf));
     } else {
-      ffArgs.push("-c:v", "libx264", "-profile:v", "high", "-level", "4.1", "-preset", opts.preset, "-crf", String(opts.crf));
+      ffArgs.push(
+        "-c:v", "libx264",
+        "-profile:v", "high",
+        "-level", "4.1",
+        "-preset", opts.preset,
+        "-crf", String(opts.crf),
+        "-x264-params", "aq-mode=3:deblock=-1,-1:psy-rd=1.0,0.0"
+      );
     }
 
     ffArgs.push(
@@ -558,7 +889,7 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
     let ffClosed = false;
     ff.stderr.on("data", (d) => { stderrBuf += d.toString(); });
     ff.stdin.on("error", (err) => {
-      if (err && (err.code === "EPIPE" || err.code === "ERR_STREAM_DESTROYED")) return;
+      if (err && (err.code === "EPIPE" || err.code === "EOF" || err.code === "ERR_STREAM_DESTROYED")) return;
       reject(err);
     });
     ff.on("error", (err) => {
@@ -636,7 +967,8 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
           const prevFiredSize = firedOnce.size;
           const st = computeShotFrameState(shot, f, fps, firedOnce);
           const hudSubtitle = renderDomSub ? st.activeSub : "";
-          const frameSig = allowStaticReuse
+          const hasActiveOverlays = (st.overlays?.spotlights?.length || 0) > 0 || (st.overlays?.annotations?.length || 0) > 0;
+          const frameSig = allowStaticReuse && !hasActiveOverlays
             ? JSON.stringify([st.patch, st.camera, hudSubtitle, firedOnce.size])
             : null;
           const kfSlot = kfPoints.indexOf(f);
@@ -644,9 +976,11 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
           let buf;
           if (
             allowStaticReuse
+            && !hasActiveOverlays
             && !lastFrameHadLiveMotion
             && kfSlot === -1
             && firedOnce.size === prevFiredSize
+            && frameSig !== null
             && frameSig === prevSig
             && unchangedStreak >= staticSettleFrames
             && lastFrameBuf
@@ -655,7 +989,7 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
             reusedCount += 1;
           } else {
             const evalRes = await page.evaluate(
-              async ({ sid, patch, camera, subtitle, stepDt }) => {
+              async ({ sid, patch, camera, subtitle, overlays, stepDt }) => {
                 const dir = window.__physicsvizlab_director;
                 let hasLiveMotion = false;
                 if (dir && dir.has(sid)) {
@@ -682,7 +1016,7 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
                   }
                 }
                 if (window.__pvlUpdateVideoHud) {
-                  window.__pvlUpdateVideoHud({ subtitle });
+                  window.__pvlUpdateVideoHud({ subtitle, overlays });
                 }
                 await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
                 return { hasLiveMotion };
@@ -692,6 +1026,7 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
                 patch: st.patch,
                 camera: st.camera,
                 subtitle: hudSubtitle,
+                overlays: st.overlays,
                 stepDt: shot.lessonState?.deterministicClock ? 1 / fps : 0,
               }
             );
@@ -765,6 +1100,16 @@ function collectSnapshotPoints(shot) {
         pushPt(kf.at, `cam:${kf.atCue}`);
       }
     }
+  }
+  for (const sp of shot.spotlights || []) {
+    const s0 = typeof sp.startRatio === "number" ? sp.startRatio : 0;
+    const s1 = typeof sp.endRatio === "number" ? sp.endRatio : 1;
+    pushPt((s0 + s1) * 0.5, `hl:${sp.label || sp.startCue || "spot"}`);
+  }
+  for (const ann of shot.annotations || []) {
+    const s0 = typeof ann.startRatio === "number" ? ann.startRatio : 0;
+    const s1 = typeof ann.endRatio === "number" ? ann.endRatio : 1;
+    pushPt((s0 + s1) * 0.5, `ann:${ann.text || "note"}`);
   }
   raw.sort((a, b) => a.ratio - b.ratio);
   const deduped = [];
@@ -843,7 +1188,8 @@ async function main() {
 
   const cacheDir = path.dirname(tlPath);
   const subCacheTag = effectiveSubtitleMode === "dom" ? "" : "_clean";
-  const shotsCacheDir = path.join(cacheDir, `shots_${args.width}x${args.height}_${args.encoder}_crf${args.crf}${subCacheTag}`);
+  const ssTag = args.supersample > 1.01 ? `_ss${args.supersample}` : "";
+  const shotsCacheDir = path.join(cacheDir, `shots_${args.width}x${args.height}${ssTag}_${args.frameFormat}_${args.encoder}_crf${args.crf}${subCacheTag}`);
   const keyframesDir = path.join(cacheDir, `keyframes_${args.width}x${args.height}`);
   fs.mkdirSync(shotsCacheDir, { recursive: true });
   fs.mkdirSync(keyframesDir, { recursive: true });
@@ -889,7 +1235,7 @@ async function main() {
       const runWorker = async (workerId) => {
         const page = await browser.newPage({
           viewport: { width: args.width, height: args.height },
-          deviceScaleFactor: 1,
+          deviceScaleFactor: args.snapshotsOnly ? 1 : args.supersample,
         });
         try {
           let loadedQuery = null;
@@ -915,13 +1261,13 @@ async function main() {
                 const fIdx = Math.min(item.s.durationFrames - 1, Math.max(0, Math.floor(item.s.durationFrames * snapPts[ri].ratio)));
                 const st = computeShotFrameState(item.s, fIdx, fps, firedOnce, ri === 0);
                 await page.evaluate(
-                  async ({ sid, patch, camera, subtitle, settleFrames, stepDt }) => {
+                  async ({ sid, patch, camera, subtitle, overlays, settleFrames, stepDt }) => {
                     const dir = window.__physicsvizlab_director;
                     if (dir && dir.has(sid)) {
                       if (patch && Object.keys(patch).length > 0) dir.applyState(sid, patch);
                       if (camera) dir.setCameraPose(sid, camera.pos, camera.target, false);
                     }
-                    if (window.__pvlUpdateVideoHud) window.__pvlUpdateVideoHud({ subtitle });
+                    if (window.__pvlUpdateVideoHud) window.__pvlUpdateVideoHud({ subtitle, overlays });
                     for (let k = 0; k < settleFrames; k++) {
                       if (dir && dir.has(sid) && typeof dir.stepClock === "function") {
                         dir.stepClock(sid, stepDt);
@@ -934,6 +1280,7 @@ async function main() {
                     patch: st.patch,
                     camera: st.camera,
                     subtitle: effectiveSubtitleMode === "none" ? "" : st.activeSub,
+                    overlays: st.overlays,
                     settleFrames: args.settleFrames,
                     stepDt: 1 / fps,
                   }
@@ -978,7 +1325,9 @@ async function main() {
     const contactOut = path.join(keyframesDir, "contact_sheet.png");
     if (fs.existsSync(contactScript) && snapManifest.length > 0) {
       try {
-        execFileSync(resolvePythonBin(), [contactScript, "--manifest", manifestPath, "--out", contactOut], { stdio: "inherit" });
+        const contactArgs = [contactScript, "--manifest", manifestPath, "--out", contactOut];
+        if (args.grid) contactArgs.push("--grid");
+        execFileSync(resolvePythonBin(), contactArgs, { stdio: "inherit" });
       } catch (err) {
         console.warn(`[WARN] Contact sheet generation skipped: ${err?.message || err}`);
       }

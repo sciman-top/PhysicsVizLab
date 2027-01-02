@@ -5,7 +5,7 @@
   "type": "object",
   "required": ["schemaVersion", "slug", "title", "lessonHtml", "tts", "shots"],
   "properties": {
-    "schemaVersion": { "type": "string", "enum": ["1.0", "1.1", "1.2"] },
+    "schemaVersion": { "type": "string", "enum": ["1.0", "1.1", "1.2", "1.3"] },
     "slug": { "type": "string", "minLength": 1 },
     "title": { "type": "string", "minLength": 1 },
     "subtitle": { "type": "string" },
@@ -52,6 +52,14 @@
           "padStartSec": { "type": "number", "minimum": 0 },
           "padEndSec": { "type": "number", "minimum": 0 },
           "silentDurationSec": { "type": "number", "minimum": 0.2 },
+          "spotlights": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/directorSpotlight" }
+          },
+          "annotations": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/directorAnnotation" }
+          },
           "lessonState": {
             "type": "object",
             "properties": {
@@ -61,6 +69,11 @@
               "deterministicClock": { "type": "boolean" },
               "disableStaticReuse": { "type": "boolean" },
               "autoTrackScreen": { "type": "boolean" },
+              "cameraInterpolation": { "type": "string", "enum": ["linear", "orbit", "spline"], "default": "linear" },
+              "wrapTracks": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
               "start": { "type": "object" },
               "events": {
                 "type": "array",
@@ -105,8 +118,51 @@
   "$defs": {
     "easingMode": {
       "type": "string",
-      "enum": ["easeInOut", "linear", "easeOut", "easeIn", "hold"],
+      "enum": ["easeInOut", "linear", "easeOut", "easeIn", "hold", "smooth"],
       "default": "easeInOut"
+    },
+    "directorSpotlight": {
+      "type": "object",
+      "properties": {
+        "shape": { "type": "string", "enum": ["rect", "circle"], "default": "rect" },
+        "rect": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+        "center": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "radius": { "type": "number", "minimum": 0.01, "maximum": 0.5 },
+        "style": { "type": "string", "enum": ["spotlight", "brackets", "outline"], "default": "outline" },
+        "color": { "type": "string", "default": "#fde047" },
+        "dimOpacity": { "type": "number", "minimum": 0, "maximum": 0.65, "default": 0.38 },
+        "label": { "type": "string" },
+        "startRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "endRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "startCue": { "type": "string", "minLength": 1 },
+        "endCue": { "type": "string", "minLength": 1 },
+        "startEdge": { "type": "string", "enum": ["start", "end"], "default": "start" },
+        "endEdge": { "type": "string", "enum": ["start", "end"], "default": "end" },
+        "startOffsetSec": { "type": "number", "default": 0 },
+        "endOffsetSec": { "type": "number", "default": 0 },
+        "startOccurrence": { "type": "integer", "minimum": 1 },
+        "endOccurrence": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "directorAnnotation": {
+      "type": "object",
+      "required": ["anchor", "labelPos", "text"],
+      "properties": {
+        "anchor": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "labelPos": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "text": { "type": "string", "minLength": 1 },
+        "color": { "type": "string", "default": "#fde047" },
+        "startRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "endRatio": { "type": "number", "minimum": 0, "maximum": 1 },
+        "startCue": { "type": "string", "minLength": 1 },
+        "endCue": { "type": "string", "minLength": 1 },
+        "startEdge": { "type": "string", "enum": ["start", "end"], "default": "start" },
+        "endEdge": { "type": "string", "enum": ["start", "end"], "default": "end" },
+        "startOffsetSec": { "type": "number", "default": 0 },
+        "endOffsetSec": { "type": "number", "default": 0 },
+        "startOccurrence": { "type": "integer", "minimum": 1 },
+        "endOccurrence": { "type": "integer", "minimum": 1 }
+      }
     },
     "vec3": {
       "type": "array",

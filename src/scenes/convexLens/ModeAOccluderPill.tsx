@@ -29,6 +29,7 @@ export function ModeAOccluderPill(props: {
     return (
       <button
         type="button"
+        data-video-chrome="hide"
         onClick={onToggleCollapsed}
         title="展开挡板显示面板（成像盲区 / 本影区域）"
         style={{
@@ -53,6 +54,7 @@ export function ModeAOccluderPill(props: {
 
   return (
     <div
+      data-video-chrome="hide"
       style={{
         display: 'flex',
         flexDirection: 'column',

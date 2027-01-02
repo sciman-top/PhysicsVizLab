@@ -63,6 +63,25 @@ export const QUALITY_PROFILES: Record<QualityTier, QualityProfile> = {
 const TIER_ORDER: readonly QualityTier[] = ['high', 'balanced', 'safe'];
 
 /**
+ * True when launched by the deterministic offline video renderer (`?videoRender=1`).
+ * Never affects interactive classroom/browser sessions.
+ */
+export function isVideoRenderMode(search?: string): boolean {
+  const qs =
+    search !== undefined
+      ? search
+      : typeof window !== 'undefined' && window.location
+        ? window.location.search
+        : '';
+  if (!qs) return false;
+  try {
+    return new URLSearchParams(qs).get('videoRender') === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Compute a safe device pixel ratio that never exceeds either the tier's DPR
  * limit or its vertical pixel budget (crucial on 4K classroom touchscreens
  * powered by Intel UHD/Iris integrated graphics).
@@ -71,12 +90,15 @@ export function computeCappedPixelRatio(
   cssHeight: number,
   rawDpr: number,
   tier: QualityTier,
+  videoRender: boolean = isVideoRenderMode(),
 ): number {
   const profile = QUALITY_PROFILES[tier];
   const safeHeight = Math.max(1, Number.isFinite(cssHeight) ? cssHeight : 720);
   const safeDpr = Math.max(0.5, Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1);
-  const heightCapDpr = profile.maxPixelHeight / safeHeight;
-  const bounded = Math.min(safeDpr, profile.maxDpr, heightCapDpr);
+  const maxPixelHeight = videoRender ? 2160 : profile.maxPixelHeight;
+  const maxDpr = videoRender ? 2 : profile.maxDpr;
+  const heightCapDpr = maxPixelHeight / safeHeight;
+  const bounded = Math.min(safeDpr, maxDpr, heightCapDpr);
   // Honor the tier's vertical pixel budget strictly (no arbitrary 0.75 DPR floor
   // that would double backing height on 2160px CSS viewports); only guard against <= 0.
   return Math.max(1 / safeHeight, bounded);
@@ -112,7 +134,8 @@ export type QualityGovernor = {
 };
 
 export function createQualityGovernor(options: QualityGovernorOptions = {}): QualityGovernor {
-  const autoStartTier: QualityTier = options.autoStartTier ?? 'balanced';
+  const videoRenderLock = isVideoRenderMode();
+  const autoStartTier: QualityTier = videoRenderLock ? 'high' : (options.autoStartTier ?? 'balanced');
   const minTierIdx = TIER_ORDER.indexOf(autoStartTier);
   const slowFrameMs = options.slowFrameMs ?? 24;
   const fastFrameMs = options.fastFrameMs ?? 18;
@@ -121,7 +144,7 @@ export function createQualityGovernor(options: QualityGovernorOptions = {}): Qua
   const upgradeWindows = Math.max(1, options.upgradeWindows ?? 2);
   const onTierChange = options.onTierChange;
 
-  let mode: QualityMode = options.initialMode ?? 'auto';
+  let mode: QualityMode = videoRenderLock ? 'high' : (options.initialMode ?? 'auto');
   let currentTier: QualityTier = mode === 'auto' ? autoStartTier : mode;
   let sampleCount = 0;
   let slowCount = 0;
@@ -136,6 +159,11 @@ export function createQualityGovernor(options: QualityGovernorOptions = {}): Qua
   };
 
   const setMode = (nextMode: QualityMode): QualityTier => {
+    if (videoRenderLock) {
+      mode = 'high';
+      currentTier = 'high';
+      return currentTier;
+    }
     mode = nextMode;
     resetSamples();
     const nextTier: QualityTier = nextMode === 'auto' ? autoStartTier : nextMode;
@@ -147,7 +175,7 @@ export function createQualityGovernor(options: QualityGovernorOptions = {}): Qua
   };
 
   const recordFrameDuration = (frameMs: number): QualityTier => {
-    if (mode !== 'auto') return currentTier;
+    if (videoRenderLock || mode !== 'auto') return currentTier;
     // Ignore invalid spikes (tab switch / alert / idle gap > 250ms or <= 0)
     if (!Number.isFinite(frameMs) || frameMs <= 0 || frameMs > 250) {
       return currentTier;

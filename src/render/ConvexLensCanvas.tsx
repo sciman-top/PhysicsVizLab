@@ -18,7 +18,7 @@ import {
 import { isPlanarBoxOverlappingLensAperture } from '../domain/optics/pupilRayTrace';
 import { solveThinLensParaxial } from '../domain/optics/thinLens3d';
 import { prefersReducedMotion } from '../runtime/reducedMotion';
-import type { QualityMode } from './qualityGovernor';
+import { isVideoRenderMode, type QualityMode } from './qualityGovernor';
 import { createStudioBackdropTexture } from './studioLookDev';
 import {
   createAnalyticLensAperturePass,
@@ -838,7 +838,8 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
         sourcePresetChanged ||
         (dragCtrl?.isDragging() ?? false) ||
         Boolean(p.isSplitPane) ||
-        prefersReducedMotion();
+        prefersReducedMotion() ||
+        isVideoRenderMode();
       railMotion.setTargets(readRailTargets(p), immediate);
       const effectiveProbeFrac = probeScanState.active ? probeScanState.frac : p.candleProbeFrac;
       if (probeOnly) {

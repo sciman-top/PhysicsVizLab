@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   computeCappedPixelRatio,
   createQualityGovernor,
+  isVideoRenderMode,
   QUALITY_PROFILES,
 } from './qualityGovernor';
 
@@ -85,6 +86,17 @@ describe('qualityGovernor (ADR-050 classroom iGPU protection)', () => {
       ['balanced', 'auto-downgrade'],
       ['safe', 'auto-downgrade'],
     ]);
+  });
+
+  it('detects ?videoRender=1 and unlocks supersampling pixel budget without affecting classroom defaults', () => {
+    expect(isVideoRenderMode('')).toBe(false);
+    expect(isVideoRenderMode('?stageOnly=1')).toBe(false);
+    expect(isVideoRenderMode('?stageOnly=1&videoRender=1')).toBe(true);
+    // In videoRender mode, 1080px CSS height at 1.5x / 2x DPR is preserved instead of clamped to 1.0
+    expect(computeCappedPixelRatio(1080, 1.5, 'balanced', true)).toBeCloseTo(1.5, 5);
+    expect(computeCappedPixelRatio(1080, 2.0, 'high', true)).toBeCloseTo(2.0, 5);
+    // Interactive mode remains strictly protected
+    expect(computeCappedPixelRatio(1080, 1.5, 'balanced', false)).toBeCloseTo(1.0, 5);
   });
 
   it('honors manual quality lock without auto-downgrading', () => {

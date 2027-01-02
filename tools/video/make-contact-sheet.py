@@ -44,6 +44,7 @@ def main() -> int:
     parser.add_argument("--cols", type=int, default=3)
     parser.add_argument("--tile-w", type=int, default=640)
     parser.add_argument("--tile-h", type=int, default=360)
+    parser.add_argument("--grid", action="store_true", help="Overlay 0.1-step normalized coordinate grid on each tile for spotlight/annotation anchoring")
     args = parser.parse_args()
 
     items: list[dict[str, object]] = []
@@ -86,6 +87,7 @@ def main() -> int:
     draw = ImageDraw.Draw(grid)
     font_meta = load_cjk_font(15)
     font_sub = load_cjk_font(16)
+    font_grid = load_cjk_font(11)
 
     for i, item in enumerate(items):
         col = i % cols
@@ -94,6 +96,19 @@ def main() -> int:
         y0 = row * cell_h + pad
 
         im = Image.open(item["path"]).convert("RGB").resize((args.tile_w, args.tile_h), Image.Resampling.LANCZOS)
+        if args.grid:
+            overlay = Image.new("RGBA", (args.tile_w, args.tile_h), (0, 0, 0, 0))
+            gdraw = ImageDraw.Draw(overlay)
+            for step in range(1, 10):
+                frac = step / 10.0
+                gx = int(round(args.tile_w * frac))
+                gy = int(round(args.tile_h * frac))
+                line_col = (56, 189, 248, 125) if step == 5 else (148, 163, 184, 78)
+                gdraw.line([(gx, 0), (gx, args.tile_h)], fill=line_col, width=1)
+                gdraw.line([(0, gy), (args.tile_w, gy)], fill=line_col, width=1)
+                gdraw.text((gx + 2, 3), f".{step}", fill=(253, 224, 71, 215), font=font_grid)
+                gdraw.text((3, gy + 1), f".{step}", fill=(253, 224, 71, 215), font=font_grid)
+            im = Image.alpha_composite(im.convert("RGBA"), overlay).convert("RGB")
         grid.paste(im, (x0, y0))
 
         bar_y0 = y0 + args.tile_h
