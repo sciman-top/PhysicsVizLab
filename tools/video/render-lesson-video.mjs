@@ -669,6 +669,12 @@ const HUD_INIT_SCRIPT = ({ minimalHud, legacyConvexLensChrome }) => {
     hlLayer.innerHTML = "";
     annLayer.innerHTML = "";
 
+    const dir = window.__physicsvizlab_director;
+    const resolveTarget = (targetId) => {
+      if (!targetId || !dir || typeof dir.getAnchor !== "function") return null;
+      return dir.getAnchor("", targetId);
+    };
+
     const spots = overlays?.spotlights || [];
     const anns = overlays?.annotations || [];
     let maxDim = 0;
@@ -676,6 +682,25 @@ const HUD_INIT_SCRIPT = ({ minimalHud, legacyConvexLensChrome }) => {
     for (const sp of spots) {
       const a = Number(sp.alpha ?? 1);
       if (a <= 0.01) continue;
+      let resolvedCenter = sp.center;
+      let resolvedRect = sp.rect;
+      if (sp.target) {
+        const anc = resolveTarget(sp.target);
+        if (!anc) continue;
+        if (sp.shape === "circle") {
+          resolvedCenter = anc.point;
+        } else if (Array.isArray(anc.rect) && anc.rect.length === 4) {
+          const pad = Number(sp.padding ?? 0.008);
+          resolvedRect = [
+            Math.max(0, anc.rect[0] - pad),
+            Math.max(0, anc.rect[1] - pad),
+            Math.min(1, anc.rect[2] + pad),
+            Math.min(1, anc.rect[3] + pad),
+          ];
+        } else if (Array.isArray(anc.point)) {
+          resolvedCenter = anc.point;
+        }
+      }
       const dim = Number(sp.dimOpacity ?? 0.38) * a;
       if (dim > maxDim) maxDim = dim;
       const col = sp.color || "#fde047";
@@ -684,9 +709,9 @@ const HUD_INIT_SCRIPT = ({ minimalHud, legacyConvexLensChrome }) => {
       const strokeOp = (a * (0.78 + pulse * 0.22)).toFixed(3);
       const sw = (3.2 + pulse * 1.3).toFixed(2);
 
-      if (sp.shape === "circle" && Array.isArray(sp.center)) {
-        const cx = sp.center[0] * 1920;
-        const cy = sp.center[1] * 1080;
+      if ((sp.shape === "circle" || (!resolvedRect && resolvedCenter)) && Array.isArray(resolvedCenter)) {
+        const cx = resolvedCenter[0] * 1920;
+        const cy = resolvedCenter[1] * 1080;
         const r = Number(sp.radius ?? 0.08) * 1080;
         const cut = document.createElementNS(SVG_NS, "circle");
         cut.setAttribute("cx", cx.toFixed(1));
@@ -706,11 +731,11 @@ const HUD_INIT_SCRIPT = ({ minimalHud, legacyConvexLensChrome }) => {
           ring.setAttribute("filter", "url(#pvl-soft-glow)");
           hlLayer.appendChild(ring);
         }
-      } else if (Array.isArray(sp.rect) && sp.rect.length === 4) {
-        const x1 = sp.rect[0] * 1920;
-        const y1 = sp.rect[1] * 1080;
-        const x2 = sp.rect[2] * 1920;
-        const y2 = sp.rect[3] * 1080;
+      } else if (Array.isArray(resolvedRect) && resolvedRect.length === 4) {
+        const x1 = resolvedRect[0] * 1920;
+        const y1 = resolvedRect[1] * 1080;
+        const x2 = resolvedRect[2] * 1920;
+        const y2 = resolvedRect[3] * 1080;
         const cut = document.createElementNS(SVG_NS, "rect");
         cut.setAttribute("x", x1.toFixed(1));
         cut.setAttribute("y", y1.toFixed(1));
@@ -741,11 +766,27 @@ const HUD_INIT_SCRIPT = ({ minimalHud, legacyConvexLensChrome }) => {
 
     for (const ann of anns) {
       const a = Number(ann.alpha ?? 1);
-      if (a <= 0.01 || !Array.isArray(ann.anchor) || !Array.isArray(ann.labelPos)) continue;
-      const ax = ann.anchor[0] * 1920;
-      const ay = ann.anchor[1] * 1080;
-      const lx = ann.labelPos[0] * 1920;
-      const ly = ann.labelPos[1] * 1080;
+      if (a <= 0.01) continue;
+      let resolvedAnchor = ann.anchor;
+      let resolvedLabelPos = ann.labelPos;
+      if (ann.target) {
+        const anc = resolveTarget(ann.target);
+        if (!anc || !Array.isArray(anc.point)) continue;
+        const aOff = Array.isArray(ann.anchorOffset) ? ann.anchorOffset : [0, 0];
+        resolvedAnchor = [anc.point[0] + aOff[0], anc.point[1] + aOff[1]];
+        if (!Array.isArray(resolvedLabelPos)) {
+          const lOff = Array.isArray(ann.labelOffset) ? ann.labelOffset : [0, -0.18];
+          resolvedLabelPos = [
+            Math.max(0.08, Math.min(0.92, resolvedAnchor[0] + lOff[0])),
+            Math.max(0.07, Math.min(0.78, resolvedAnchor[1] + lOff[1])),
+          ];
+        }
+      }
+      if (!Array.isArray(resolvedAnchor) || !Array.isArray(resolvedLabelPos)) continue;
+      const ax = resolvedAnchor[0] * 1920;
+      const ay = resolvedAnchor[1] * 1080;
+      const lx = resolvedLabelPos[0] * 1920;
+      const ly = resolvedLabelPos[1] * 1080;
       const col = ann.color || "#fde047";
       const txt = String(ann.text || "");
       const g = document.createElementNS(SVG_NS, "g");
@@ -1015,10 +1056,11 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
                     );
                   }
                 }
+                await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
                 if (window.__pvlUpdateVideoHud) {
                   window.__pvlUpdateVideoHud({ subtitle, overlays });
+                  await new Promise((r) => requestAnimationFrame(r));
                 }
-                await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
                 return { hasLiveMotion };
               },
               {
@@ -1267,11 +1309,14 @@ async function main() {
                       if (patch && Object.keys(patch).length > 0) dir.applyState(sid, patch);
                       if (camera) dir.setCameraPose(sid, camera.pos, camera.target, false);
                     }
-                    if (window.__pvlUpdateVideoHud) window.__pvlUpdateVideoHud({ subtitle, overlays });
                     for (let k = 0; k < settleFrames; k++) {
                       if (dir && dir.has(sid) && typeof dir.stepClock === "function") {
                         dir.stepClock(sid, stepDt);
                       }
+                      await new Promise((r) => requestAnimationFrame(r));
+                    }
+                    if (window.__pvlUpdateVideoHud) {
+                      window.__pvlUpdateVideoHud({ subtitle, overlays });
                       await new Promise((r) => requestAnimationFrame(r));
                     }
                   },

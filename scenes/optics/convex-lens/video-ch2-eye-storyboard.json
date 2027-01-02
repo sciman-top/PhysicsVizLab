@@ -14,7 +14,7 @@
     "backend": "gemini",
     "model": "gemini-3.8-flash-tts",
     "voice": "Leda",
-    "stylePrompt": "Warm, lively, conversational Mandarin middle-school physics teacher tone, crisp emphasis on key physics laws, natural cadence. Read ONLY the exact transcript.",
+    "stylePrompt": "Warm, lively, conversational Mandarin middle-school physics teacher tone, crisp emphasis on key physics laws, natural cadence.",
     "padStartSec": 0.14,
     "padEndSec": 0.30
   },
@@ -62,9 +62,9 @@
       "padEndSec": 0.65,
       "spotlights": [
         {
+          "target": "eye-retina",
           "shape": "circle",
-          "center": [0.74, 0.50],
-          "radius": 0.11,
+          "radius": 0.10,
           "style": "outline",
           "color": "#fde047",
           "dimOpacity": 0.36,
@@ -76,8 +76,8 @@
       ],
       "annotations": [
         {
-          "anchor": [0.74, 0.50],
-          "labelPos": [0.82, 0.27],
+          "target": "eye-retina",
+          "labelOffset": [0.06, -0.24],
           "text": "视网膜上成模糊光斑",
           "color": "#fde047",
           "startCue": "而是一团模糊光斑",
@@ -121,8 +121,8 @@
       "padEndSec": 0.70,
       "spotlights": [
         {
+          "target": "eye-retina",
           "shape": "circle",
-          "center": [0.82, 0.50],
           "radius": 0.10,
           "style": "outline",
           "color": "#38bdf8",
@@ -135,8 +135,8 @@
       ],
       "annotations": [
         {
-          "anchor": [0.82, 0.50],
-          "labelPos": [0.76, 0.24],
+          "target": "eye-retina",
+          "labelOffset": [-0.05, -0.25],
           "text": "焦点精准落回视网膜",
           "color": "#38bdf8",
           "startCue": "咔嚓",

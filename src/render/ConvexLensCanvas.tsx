@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Group, Mesh, Scene, Vector2, type MeshBasicMaterial, type Texture } from 'three';
+import { Box3, Group, Mesh, Scene, Vector2, Vector3, type MeshBasicMaterial, type Texture } from 'three';
 import {
   BENCH_SAFE_MAX_X_CM,
   BENCH_SAFE_MIN_X_CM,
@@ -18,7 +18,9 @@ import {
 import { isPlanarBoxOverlappingLensAperture } from '../domain/optics/pupilRayTrace';
 import { solveThinLensParaxial } from '../domain/optics/thinLens3d';
 import { prefersReducedMotion } from '../runtime/reducedMotion';
+import { getSceneDirector } from '../runtime/sceneDirector';
 import { isVideoRenderMode, type QualityMode } from './qualityGovernor';
+import { projectObjectBounds, projectWorldPoint } from './threeAnchorProjection';
 import { createStudioBackdropTexture } from './studioLookDev';
 import {
   createAnalyticLensAperturePass,
@@ -903,6 +905,30 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
       pos: [host.camera.position.x, host.camera.position.y, host.camera.position.z],
       target: [host.controls.target.x, host.controls.target.y, host.controls.target.z],
     }));
+    const unregisterAnchors = getSceneDirector().registerAnchorProvider((targetId) => {
+      if (!rig) return null;
+      if (targetId === 'screen' || targetId === 'screen-image') {
+        return projectObjectBounds(rig.screenAssembly.frontFace, host.camera, host.canvas, 0.008);
+      }
+      if (targetId === 'occluder') {
+        return projectObjectBounds(rig.occluderAssembly.group, host.camera, host.canvas, 0.008);
+      }
+      if (targetId === 'occluder-top-edge') {
+        const occTarget =
+          rig.occluderAssembly.oneShapeGroup.visible && rig.occluderAssembly.oneShapeGroup.children[1]
+            ? rig.occluderAssembly.oneShapeGroup.children[1]
+            : rig.occluderAssembly.group;
+        occTarget.updateWorldMatrix(true, true);
+        const b = new Box3().setFromObject(occTarget);
+        if (b.isEmpty()) return null;
+        const c = b.getCenter(new Vector3());
+        return projectWorldPoint(new Vector3(c.x, b.max.y, c.z), host.camera, host.canvas);
+      }
+      if (targetId === 'source') {
+        return projectObjectBounds(rig.sourceAssembly.group, host.camera, host.canvas, 0.008);
+      }
+      return null;
+    });
 
     if (p0.isSplitPane) {
       host.flyTo([0, 3.0, 88], [0, -5.5, 0], 34, true);
@@ -912,6 +938,7 @@ export function ConvexLensCanvas(props: ConvexLensCanvasProps) {
 
     return () => {
       isDisposed = true;
+      unregisterAnchors();
       if (refineScreenTimer !== null) {
         clearTimeout(refineScreenTimer);
         refineScreenTimer = null;

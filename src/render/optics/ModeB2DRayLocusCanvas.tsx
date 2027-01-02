@@ -13,6 +13,7 @@ import { MAX_OBJECT_DISTANCE_CM } from '../../domain/optics/presets';
 import { createStickySnapper } from '../../domain/optics/stickySnap';
 import { getSphereSnapTargets } from '../../domain/optics/thinLens3d';
 import { prefersReducedMotion } from '../../runtime/reducedMotion';
+import { getSceneDirector } from '../../runtime/sceneDirector';
 import { clientToLogicalPoint, getEffectiveCanvasScale } from '../../runtime/viewportScale';
 import { createSafeFrameLoop } from '../frameScheduler';
 import { drawArrowHeadOnSegment, drawCornerAttributionImprint } from '../primitives2d';
@@ -148,6 +149,10 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
   } = props;
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const anchorCoordsRef = useRef<{ p: [number, number] | null; pPrime: [number, number] | null }>({
+    p: null,
+    pPrime: null,
+  });
   const stateRef = useRef({
     shape,
     focalLengthCm,
@@ -502,15 +507,6 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
         }
 
         if (s.shape === 'square') {
-          const centerPx = toPx(vt, { x: -s.objectDistanceCm, y: 0 });
-          ctx.fillStyle = EDGE_COLORS[0];
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.arc(centerPx.x, centerPx.y, 4.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-
           const a = LOCUS_SHAPE_DIMENSIONS_CM.squareHalfSide;
           const topMid = toPx(vt, { x: -s.objectDistanceCm, y: a });
           const botMid = toPx(vt, { x: -s.objectDistanceCm, y: -a });
@@ -596,31 +592,6 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
         }
       }
 
-      if ((s.shape === 'circle' || s.shape === 'square') && (s.showFullLocus || s.pointProgress > 0.002)) {
-        const centerImg = computeLocus2DRays(
-          { x: -s.objectDistanceCm, y: 0 },
-          s.focalLengthCm,
-          vt.xMinCm,
-          vt.xMaxCm,
-        );
-        if (centerImg.imagePoint) {
-          const imgCenterPx = toPx(vt, centerImg.imagePoint);
-          if (imgCenterPx.x >= -20 && imgCenterPx.x <= w + 20) {
-            ctx.save();
-            ctx.fillStyle = EDGE_COLORS[0];
-            ctx.beginPath();
-            ctx.arc(imgCenterPx.x, imgCenterPx.y, s.shape === 'square' ? 4.5 : 4, 0, Math.PI * 2);
-            ctx.fill();
-            if (s.shape === 'square') {
-              ctx.strokeStyle = '#ffffff';
-              ctx.lineWidth = 1.6;
-              ctx.stroke();
-            }
-            ctx.restore();
-          }
-        }
-      }
-
       // 9. Moving luminous point P and two principal rays
       const pObj = sampleShape2DPoint(s.shape, s.objectDistanceCm, s.pointProgress);
       const rays = computeLocus2DRays(pObj, s.focalLengthCm, vt.xMinCm, vt.xMaxCm);
@@ -699,10 +670,25 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       drawPointTag('P', pObjPx.x, pObjPx.y, pFlipRight, pFlipBelow);
       ctx.restore();
 
+      const cRect = canvas.getBoundingClientRect();
+      const vw = Math.max(1, window.innerWidth);
+      const vh = Math.max(1, window.innerHeight);
+      const scaleX = cRect.width / Math.max(1, w);
+      const scaleY = cRect.height / Math.max(1, h);
+      anchorCoordsRef.current.p = [
+        Number(((cRect.left + pObjPx.x * scaleX) / vw).toFixed(5)),
+        Number(((cRect.top + pObjPx.y * scaleY) / vh).toFixed(5)),
+      ];
+      anchorCoordsRef.current.pPrime = null;
+
       // Image point P'
       if (rays.imagePoint) {
         const pImgPx = toPx(vt, rays.imagePoint);
         if (pImgPx.x >= -40 && pImgPx.x <= w + 40 && pImgPx.y >= -40 && pImgPx.y <= h + 40) {
+          anchorCoordsRef.current.pPrime = [
+            Number(((cRect.left + pImgPx.x * scaleX) / vw).toFixed(5)),
+            Number(((cRect.top + pImgPx.y * scaleY) / vh).toFixed(5)),
+          ];
           ctx.save();
           ctx.fillStyle = '#e879f9';
           ctx.strokeStyle = '#ffffff';
@@ -860,7 +846,19 @@ export function ModeB2DRayLocusCanvas(props: ModeB2DRayLocusCanvasProps) {
       }
     };
     window.addEventListener('blur', clearStuckDrag);
-    return () => window.removeEventListener('blur', clearStuckDrag);
+    const unregisterAnchors = getSceneDirector().registerAnchorProvider((targetId) => {
+      if (targetId === 'modeb-2d-p' && anchorCoordsRef.current.p) {
+        return { point: anchorCoordsRef.current.p, visible: true };
+      }
+      if (targetId === 'modeb-2d-p-prime' && anchorCoordsRef.current.pPrime) {
+        return { point: anchorCoordsRef.current.pPrime, visible: true };
+      }
+      return null;
+    });
+    return () => {
+      window.removeEventListener('blur', clearStuckDrag);
+      unregisterAnchors();
+    };
   }, []);
 
   // Pointer interaction: drag P along perimeter, drag shape for u, or pan empty canvas

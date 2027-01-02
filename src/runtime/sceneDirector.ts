@@ -33,6 +33,14 @@ export type SceneCameraRig = {
   ) => void;
 };
 
+export type SceneAnchorResult = {
+  point: [number, number];
+  rect?: [number, number, number, number];
+  visible?: boolean;
+};
+
+export type SceneAnchorProvider = (targetId: string) => SceneAnchorResult | null;
+
 export type SceneReadyStatus = {
   ready: boolean;
   error?: string | null;
@@ -92,6 +100,8 @@ export type SceneDirectorHost = {
     smooth?: boolean,
   ) => boolean;
   registerCameraRig: (rig: SceneCameraRig) => () => void;
+  registerAnchorProvider: (provider: SceneAnchorProvider) => () => void;
+  getAnchor: (sceneId: string, targetId: string) => SceneAnchorResult | null;
   exportSnapshot: (sceneId: string) => string;
   exportVideoSnapshot: (sceneId: string) => string;
   importSnapshot: (sceneId: string, rawJson: string) => SceneDirectorState;
@@ -106,6 +116,7 @@ declare global {
 export function createSceneDirectorHost(): SceneDirectorHost {
   const controllers = new Map<string, SceneDirectorController>();
   const cameraRigs: SceneCameraRig[] = [];
+  const anchorProviders: SceneAnchorProvider[] = [];
 
   const getActiveCameraRig = (): SceneCameraRig | null =>
     cameraRigs.length > 0 ? cameraRigs[cameraRigs.length - 1] ?? null : null;
@@ -201,6 +212,45 @@ export function createSceneDirectorHost(): SceneDirectorHost {
         const idx = cameraRigs.lastIndexOf(rig);
         if (idx !== -1) cameraRigs.splice(idx, 1);
       };
+    },
+    registerAnchorProvider(provider) {
+      anchorProviders.push(provider);
+      return () => {
+        const idx = anchorProviders.lastIndexOf(provider);
+        if (idx !== -1) anchorProviders.splice(idx, 1);
+      };
+    },
+    getAnchor(_sceneId, targetId) {
+      if (!targetId) return null;
+      for (let i = anchorProviders.length - 1; i >= 0; i -= 1) {
+        try {
+          const hit = anchorProviders[i]?.(targetId);
+          if (hit) return hit;
+        } catch {
+          // Ignore inactive provider errors and fall through
+        }
+      }
+      if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+        const vw = Math.max(1, window.innerWidth);
+        const vh = Math.max(1, window.innerHeight);
+        const safeId = targetId.replace(/"/g, '\\"');
+        const el = document.querySelector(`[data-video-anchor="${safeId}"]`) as HTMLElement | null;
+        if (el) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 1 && r.height > 1) {
+            const x1 = r.left / vw;
+            const y1 = r.top / vh;
+            const x2 = r.right / vw;
+            const y2 = r.bottom / vh;
+            return {
+              point: [(x1 + x2) * 0.5, (y1 + y2) * 0.5],
+              rect: [x1, y1, x2, y2],
+              visible: true,
+            };
+          }
+        }
+      }
+      return null;
     },
     exportSnapshot(sceneId) {
       const snapshot: SceneSnapshot = {

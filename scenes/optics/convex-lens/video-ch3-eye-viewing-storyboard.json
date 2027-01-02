@@ -14,7 +14,7 @@
     "backend": "gemini",
     "model": "gemini-3.8-flash-tts",
     "voice": "Leda",
-    "stylePrompt": "Warm, lively, conversational Mandarin middle-school physics teacher tone, crisp emphasis on key physics laws, natural cadence. Read ONLY the exact transcript.",
+    "stylePrompt": "Warm, lively, conversational Mandarin middle-school physics teacher tone, crisp emphasis on key physics laws, natural cadence.",
     "padStartSec": 0.14,
     "padEndSec": 0.30
   },
@@ -27,8 +27,8 @@
       "padEndSec": 0.70,
       "spotlights": [
         {
-          "shape": "rect",
-          "rect": [0.64, 0.01, 0.99, 0.24],
+          "target": "eye-compare-pip",
+          "padding": 0.008,
           "style": "brackets",
           "color": "#38bdf8",
           "dimOpacity": 0.36,
@@ -37,8 +37,8 @@
           "endCue": "清晰倒立的像"
         },
         {
-          "shape": "rect",
-          "rect": [0.64, 0.01, 0.99, 0.24],
+          "target": "eye-compare-pip",
+          "padding": 0.008,
           "style": "outline",
           "color": "#fde047",
           "dimOpacity": 0.36,
@@ -50,8 +50,8 @@
       ],
       "annotations": [
         {
-          "anchor": [0.82, 0.14],
-          "labelPos": [0.53, 0.18],
+          "target": "eye-compare-pip",
+          "labelOffset": [-0.26, 0.04],
           "text": "视网膜铺满红光斑",
           "color": "#fde047",
           "startCue": "光斑铺满视网膜",
@@ -134,8 +134,8 @@
       "padEndSec": 0.85,
       "spotlights": [
         {
-          "shape": "rect",
-          "rect": [0.64, 0.01, 0.99, 0.24],
+          "target": "eye-compare-pip",
+          "padding": 0.008,
           "style": "brackets",
           "color": "#fde047",
           "dimOpacity": 0.36,
@@ -147,8 +147,9 @@
       ],
       "annotations": [
         {
-          "anchor": [0.90, 0.14],
-          "labelPos": [0.53, 0.18],
+          "target": "eye-compare-pip",
+          "anchorOffset": [0.11, -0.03],
+          "labelOffset": [-0.36, 0.04],
           "text": "大脑视觉：正立放大",
           "color": "#fde047",
           "startCue": "看对比窗",

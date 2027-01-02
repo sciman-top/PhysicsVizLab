@@ -172,6 +172,7 @@ export function EyeViewingPerceptionCard({
 
   return (
     <div
+      data-video-anchor="eye-compare-pip"
       style={{
         position: 'absolute',
         top: 18,

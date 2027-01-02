@@ -14,7 +14,7 @@
     "backend": "gemini",
     "model": "gemini-3.8-flash-tts",
     "voice": "Leda",
-    "stylePrompt": "Warm, lively, conversational Mandarin middle-school physics teacher tone, crisp emphasis on key physics laws, natural cadence. Read ONLY the exact transcript.",
+    "stylePrompt": "Warm, lively, conversational Mandarin middle-school physics teacher tone, crisp emphasis on key physics laws, natural cadence.",
     "padStartSec": 0.14,
     "padEndSec": 0.30
   },
@@ -114,8 +114,8 @@
       "padEndSec": 0.65,
       "spotlights": [
         {
-          "shape": "rect",
-          "rect": [0.68, 0.24, 0.85, 0.62],
+          "target": "screen",
+          "padding": 0.015,
           "style": "brackets",
           "color": "#fde047",
           "dimOpacity": 0.36,
@@ -126,8 +126,8 @@
       ],
       "annotations": [
         {
-          "anchor": [0.76, 0.42],
-          "labelPos": [0.76, 0.17],
+          "target": "screen-image",
+          "labelOffset": [0.0, -0.26],
           "text": "像完整，仅变暗",
           "color": "#fde047",
           "startCue": "所以像依然完整",
@@ -169,8 +169,8 @@
       "padEndSec": 0.75,
       "spotlights": [
         {
-          "shape": "rect",
-          "rect": [0.70, 0.22, 0.89, 0.66],
+          "target": "screen",
+          "padding": 0.015,
           "style": "outline",
           "color": "#fde047",
           "dimOpacity": 0.38,
@@ -181,8 +181,8 @@
       ],
       "annotations": [
         {
-          "anchor": [0.80, 0.44],
-          "labelPos": [0.58, 0.24],
+          "target": "screen-image",
+          "labelOffset": [-0.22, -0.22],
           "text": "中间缺块，上下仍清晰",
           "color": "#fde047",
           "startCue": "看光屏",
@@ -230,10 +230,10 @@
           "occluderXCm": [
             { "at": 0.0, "value": -2.0, "easing": "hold" },
             { "atCue": "把挡板调小", "cueOffsetSec": -0.10, "value": -2.0, "easing": "easeInOut" },
-            { "atCue": "打开紫色成像盲区", "value": -10.1, "easing": "hold" },
-            { "atCue": "最后把挡板直接推近", "cueOffsetSec": -0.10, "value": -10.1, "easing": "easeInOut" },
-            { "atCue": "瞬间消失", "cueOffsetSec": -0.10, "value": -16.2, "easing": "hold" },
-            { "at": 1.0, "value": -16.2 }
+            { "atCue": "打开紫色成像盲区", "value": -13.2, "easing": "hold" },
+            { "atCue": "最后把挡板直接推近", "cueOffsetSec": -0.10, "value": -13.2, "easing": "easeInOut" },
+            { "atCue": "瞬间消失", "cueOffsetSec": -0.10, "value": -16.4, "easing": "hold" },
+            { "at": 1.0, "value": -16.4 }
           ]
         },
         "cameraTrack": [
@@ -250,9 +250,9 @@
       "padEndSec": 0.70,
       "spotlights": [
         {
+          "target": "occluder-top-edge",
           "shape": "circle",
-          "center": [0.24, 0.43],
-          "radius": 0.11,
+          "radius": 0.065,
           "style": "outline",
           "color": "#38bdf8",
           "dimOpacity": 0.36,
@@ -262,8 +262,8 @@
           "endOffsetSec": 1.2
         },
         {
-          "shape": "rect",
-          "rect": [0.68, 0.20, 0.86, 0.66],
+          "target": "screen",
+          "padding": 0.015,
           "style": "brackets",
           "color": "#fde047",
           "dimOpacity": 0.36,
@@ -275,17 +275,8 @@
       ],
       "annotations": [
         {
-          "anchor": [0.24, 0.43],
-          "labelPos": [0.35, 0.22],
-          "text": "挡板边缘等效发光点",
-          "color": "#38bdf8",
-          "startCue": "这就是等效发光点",
-          "endCue": "这就是等效发光点",
-          "endOffsetSec": 1.2
-        },
-        {
-          "anchor": [0.77, 0.44],
-          "labelPos": [0.57, 0.22],
+          "target": "screen-image",
+          "labelOffset": [-0.20, -0.22],
           "text": "倒立剪影实像",
           "color": "#fde047",
           "startCue": "在光屏上拍出了锐利的",

@@ -10,10 +10,15 @@ import {
   computeEyeViewingMinEyeXCm,
   computeEyeViewingMinGlassesGapCm,
 } from '../../domain/optics/presets';
-import { EYE_VIEWING_MAIN_LENS_RADIUS_CM } from '../../domain/optics/humanEyeEngine';
+import {
+  EYE_EMMETROPIA_RETINA_CM,
+  EYE_VIEWING_MAIN_LENS_RADIUS_CM,
+} from '../../domain/optics/humanEyeEngine';
 import { solveThinLensParaxial } from '../../domain/optics/thinLens3d';
 import { prefersReducedMotion } from '../../runtime/reducedMotion';
+import { getSceneDirector } from '../../runtime/sceneDirector';
 import type { QualityMode, QualityTier } from '../qualityGovernor';
+import { projectObjectBounds, projectWorldPoint } from '../threeAnchorProjection';
 import { computeAdaptiveDragPlane } from '../ThreeSceneHost';
 import { createThreePointerDragController } from '../threePointerDrag';
 import {
@@ -509,9 +514,23 @@ export function ModeCCanvas(props: ModeCCanvasProps) {
       pos: [host.camera.position.x, host.camera.position.y, host.camera.position.z],
       target: [host.controls.target.x, host.controls.target.y, host.controls.target.z],
     }));
+    const unregisterAnchors = getSceneDirector().registerAnchorProvider((targetId) => {
+      const pCur = propsRef.current;
+      if (pCur.eyeSubMode === 'single-eye') {
+        if (targetId === 'eye-retina') {
+          const retinaX = (EYE_EMMETROPIA_RETINA_CM + pCur.eyeAxialElongationCm) * 5.2;
+          return projectWorldPoint([retinaX, 0, 0], host.camera, host.canvas);
+        }
+        if (targetId === 'eye-eyeball' && eyeRig) {
+          return projectObjectBounds(eyeRig.group, host.camera, host.canvas, 0.01);
+        }
+      }
+      return null;
+    });
 
     return () => {
       disposed = true;
+      unregisterAnchors();
       propsRef.current.onRegisterPoseApplier?.(null);
       propsRef.current.onRegisterPoseGetter?.(null);
       syncRef.current = null;

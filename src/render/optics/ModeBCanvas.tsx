@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   AmbientLight,
+  Box3,
   DataTexture,
   DirectionalLight,
   Mesh,
@@ -28,7 +29,9 @@ import {
   solveThinLensParaxial,
 } from '../../domain/optics/thinLens3d';
 import { prefersReducedMotion } from '../../runtime/reducedMotion';
+import { getSceneDirector } from '../../runtime/sceneDirector';
 import type { QualityMode, QualityTier } from '../qualityGovernor';
+import { projectObjectBounds, projectWorldPoint } from '../threeAnchorProjection';
 import { computeAdaptiveDragPlane } from '../ThreeSceneHost';
 import { createThreePointerDragController } from '../threePointerDrag';
 import { createModeB3DRig, type ModeBObjectKind } from './modeB3dImage';
@@ -530,8 +533,38 @@ export function ModeBCanvas(props: ModeBCanvasProps) {
       pos: [host.camera.position.x, host.camera.position.y, host.camera.position.z],
       target: [host.controls.target.x, host.controls.target.y, host.controls.target.z],
     }));
+    const unregisterAnchors = getSceneDirector().registerAnchorProvider((targetId) => {
+      if (!modeBRig) return null;
+      if (targetId === 'modeb-3d-object') {
+        return projectObjectBounds(modeBRig.objectGroup, host.camera, host.canvas, 0.01);
+      }
+      if (targetId === 'modeb-3d-object-near-face') {
+        modeBRig.objectGroup.updateWorldMatrix(true, true);
+        const b = new Box3().setFromObject(modeBRig.objectGroup);
+        if (b.isEmpty()) return null;
+        const c = b.getCenter(new Vector3());
+        return projectWorldPoint(new Vector3(b.max.x, c.y, c.z), host.camera, host.canvas);
+      }
+      if (targetId === 'modeb-3d-image') {
+        return projectObjectBounds(modeBRig.imageGroup, host.camera, host.canvas, 0.01);
+      }
+      if (targetId === 'modeb-3d-image-far-face') {
+        modeBRig.imageGroup.updateWorldMatrix(true, true);
+        const b = new Box3().setFromObject(modeBRig.imageGroup);
+        if (b.isEmpty()) return null;
+        const c = b.getCenter(new Vector3());
+        return projectWorldPoint(new Vector3(b.max.x, c.y, c.z), host.camera, host.canvas);
+      }
+      if (targetId === 'modeb-3d-image-center') {
+        const center = new Vector3();
+        if (!modeBRig.getRealImageWorldCenter(center)) return null;
+        return projectWorldPoint(center, host.camera, host.canvas);
+      }
+      return null;
+    });
 
     return () => {
+      unregisterAnchors();
       propsRef.current.onRegisterPoseApplier?.(null);
       propsRef.current.onRegisterPoseGetter?.(null);
       syncRef.current = null;
