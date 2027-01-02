@@ -32,8 +32,8 @@ description: >-
 1. **风格标准**：语言精炼、简明扼要、重点突出、深入浅出、抑扬顿挫；**专业术语科学严谨**（遵循 `docs/03_物理教学科学性规范.md` 与 GB/T 3100–3102），**平常用语幽默风趣**，不靠冗长铺垫拉长时长。
 2. **主次零妥协**：全部时长留给核心物理规律与关键演示，**其他次要方面只字不提**——不念界面按钮名、不介绍无关控件、不写套话开场白与空洞总结。
 3. **去“AI 味”与听觉/字幕分离**：
-   - **精简 `stylePrompt`**：Gemini TTS 使用简短精准的表演质感短语（避免长段落式导演笔记导致 over-prompting 音色飘移与播音腔）。
-   - **短句口语化**：每口气控制在 8～16 字，少用“因此/然而/随之”等僵硬书面连接词；核心反直觉结论后在 `padEndSec` 留 `0.6～0.9s` 消化停顿（普通衔接 `0.25～0.35s`）。
+   - **精简 `stylePrompt` 与内联停顿标签**：Gemini TTS 支持分镜级短语 `stylePrompt`（建议 ≤160 字符，勿写 `Read ONLY the exact transcript.`）与尖括号标签 `<short pause>`/`<long pause>`/`<laugh>`（勿连续堆叠；`tts-and-timing.py` 自动从字幕与 `atCue` 中剥离，并在 `--backend edge` 免费调试时自动转为标点及回退 Edge 音色）。
+   - **短句口语化**：每口气控制在 8～16 字，少用“因此/然而/随之”等僵硬书面连接词与“敲黑板/吃了闭门羹”等网感套话；核心反直觉结论后在 `padEndSec` 留 `0.6～0.9s` 消化停顿（普通衔接 `0.25～0.35s`）。`--dry-run` 会自动报告 Anti-Slop 与节奏软告警。
    - **双轨分离与字幕重点标黄**：多音字、英文符号或物理量读法统一写入 `tools/video/pronunciation.json`（或 `spokenNarration`），保持屏幕字幕科学严谨；**每个镜头的核心物理结论/关键词必须用 `==高亮词==` 标黄**，单句字幕严控 18～22 字以内。
 
 ---
@@ -56,7 +56,8 @@ description: >-
      - **中景斜视（3/4 Relation）**：需同时看清 3D 体积、遮挡层次与正面成像时，取 25°～55° 侧角 + 15°～35° 俯角，优先用浏览器 `Ctrl+Shift+K` 实采锚定；
      - **特写（Close-up Proof）**：证明反直觉细节或微观结构时，**先全景交代位置，再平滑推进特写**（关键局部占画面 35%～60%）。
    - **单变量运动与节奏分层**：同一拍内尽量只变动一个主变量（要么调物理参数、要么转视角）；**2D / 抽象几何演变**速度宁慢勿快，在**反直觉临界点/特解点**显式停顿；**3D 宏观移动**避免无意义折返与中途刹停。
-   - **保持画面纯粹 + 重点区域克制高亮**：不堆砌遮挡舞台的多余文字卡片；讲解反直觉局部（缺口、错位、光斑、小窗对照等）时，用半透明聚光灯（`dimOpacity` 控在 `0.35～0.42`，保留空间参照系）与极简指向标注（**每镜 ≤1～2 处、标注文字 ≤10 字、讲完即淡出**，配色避开原有红/蓝光路，优先亮琥珀黄 `#fde047` / 亮青 `#38bdf8`）。
+   - **保持画面纯粹 + 语义锚点 0 像素误差高亮**：不堆砌遮挡舞台的多余文字卡片；讲解反直觉局部（缺口、错位、光斑、小窗对照等）时，用半透明聚光灯（`dimOpacity` 控在 `0.35～0.42`，保留空间参照系）与极简指向标注（**每镜 ≤1～2 处、标注文字 ≤10 字、讲完即淡出**，配色避开原有红/蓝光路，优先亮琥珀黄 `#fde047` / 亮青 `#38bdf8`）。
+   - **严禁在 3D/动态课件里手猜屏幕 `[x, y]` / `rect` 坐标**（相机旋转、缩放、物距变化必致错位）：必须优先在 `spotlights`/`annotations` 中声明语义 `"target"`（如 `"screen"`、`"screen-image"`、`"occluder-top-edge"`、`"modeb-2d-p"`、`"eye-compare-pip"`），由课件通过 `sceneDirector.registerAnchorProvider`（3D 复用 `src/render/threeAnchorProjection.ts` 的 `projectObjectBounds`/`projectWorldPoint`，2D 用画布内部映射，DOM 标 `data-video-anchor="..."`）在每帧 `rAF` 渲染完成后实时投影，保证 **0 帧延迟、0 像素误差**；场景本身已有标牌时不叠放重复文字标签。
 4. **源码改动、并发会话防漂移与离线录制 4 大隐形陷阱自检**：
    - **离线录制 4 大源码级陷阱（必检）**：
      1. **`QualityGovernor` 自动降级**：逐帧截图帧间隔 > 24ms 易触发 `auto` 降级至 `safe`（`810p` + 关阴影），且 `balanced` 的 `maxPixelHeight: 1080` 会掐死超采样；录制前须确认场景未降级且超采样生效。
@@ -85,8 +86,9 @@ uv run --project tools/video python tools/video/tts-and-timing.py `
 uv run --project tools/video python tools/video/tts-and-timing.py `
   --storyboard scenes/<topic>/<slug>/video-ch1-storyboard.json
 ```
-- 仅修改画面参数或重编 HTML、未改台词时，所有镜头自动命中 TTS 缓存（零 API 消耗）；同步产出 `<slug>.srt` 与带 `==高亮==` 样式的 `<slug>.ass`。
-- 若已安装可选轻量组 `uv sync --project tools/video --extra align`（零 PyTorch `faster-whisper` CPU INT8），对 `gemini` TTS 与真人录音（`audioOverride`）会自动做中文声波强制对齐并缓存 `.aligned.<model>.json`（可用 `--align-model tiny|base|small|none` 切换或关闭），未安装时自动静默回退到字符权重估算。
+- 仅修改画面参数或重编 HTML、未改台词时，所有镜头自动命中 TTS 缓存（零 API 消耗）；同步产出 `<slug>.srt` 与带 `==高亮==` 样式的 `<slug>.ass`（`split_display_clauses` 自动保护 `==...==` 高亮词不被劈断，并将 `——` 纳入自然断句点）。
+- **Gemini TTS 协议与防泄漏门禁**：`gemini-3.8-flash-tts` 将 `Part.text` 严格视为逐字念稿，`tts_providers.py` 必须通过原生 `Part(text=..., speech_metadata=SpeechMetadata(style=...))` 传递风格指令（绝不可拼在 `text` 正文前，否则会被直接念出英文）。
+- **中文拼音模糊对齐与 fail-closed 音质门禁**：`uv sync --project tools/video --extra align` 启用 `faster-whisper`（CPU INT8）+ `pypinyin` 简繁/平翘舌/前后鼻音模糊拼音对齐（缓存 `.aligned.<model>.v2.json`），强制字符与字幕时间严格单调递增（严禁负时长与 `<0.45s` 闪现），并自动拦截英文指令泄漏、开头偏移（`>1.8s`）、尾部幻觉（`tail_gap > 2.5s`）与异常慢语速（`<2.8 字/秒`，自动重试 1 次，仍失败则阻断）。
 
 ### 3. 稳态关键帧预演与带网格审片总览图（先目检再出片，杜绝盲渲与盲猜坐标）
 ```powershell
