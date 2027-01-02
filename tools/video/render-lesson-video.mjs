@@ -71,7 +71,15 @@ function probeWorkingEncoder(requested) {
     try {
       execFileSync(
         "ffmpeg",
-        ["-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=0.1", "-frames:v", "1", "-c:v", candidate, "-f", "null", "-"],
+        [
+          "-v", "error",
+          "-f", "lavfi",
+          "-i", "color=c=black:s=256x256:d=0.1",
+          "-frames:v", "1",
+          "-vf", "format=yuv420p",
+          "-c:v", candidate,
+          "-f", "null", "-",
+        ],
         { stdio: "ignore", timeout: 4000 }
       );
       console.log(`[ENCODER] Auto-selected hardware encoder: ${candidate}`);
@@ -615,7 +623,7 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
         || (ls.onceEvents || []).some((e) => e.patch?.playing || e.patch?.playingFlow || e.patch?.modeB2DPlaying || e.patch?.playRayAnim || e.patch?.assemblyPlaying || e.patch?.pathPlaying)
       );
       const allowStaticReuse = opts.staticReuse && !hasContinuousAnim;
-      const STATIC_SETTLE_FRAMES = 10;
+      const staticSettleFrames = Math.max(24, opts.settleFrames || 36);
       let prevSig = null;
       let unchangedStreak = 0;
       let lastFrameBuf = null;
@@ -640,7 +648,7 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
             && kfSlot === -1
             && firedOnce.size === prevFiredSize
             && frameSig === prevSig
-            && unchangedStreak >= STATIC_SETTLE_FRAMES
+            && unchangedStreak >= staticSettleFrames
             && lastFrameBuf
           ) {
             buf = lastFrameBuf;

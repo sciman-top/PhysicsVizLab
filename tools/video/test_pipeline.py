@@ -65,6 +65,15 @@ class VideoTimelineUnitTests(unittest.TestCase):
             self.assertIn("cueOccurrence=3 exceeds match count (2)", joined_err)
             self.assertIn("matches 2 places", joined_warn)
 
+    def test_split_display_clauses_balances_highlight_across_punctuation(self) -> None:
+        narration = "记住最核心的实像口诀：==物近、像远、像变大，物远、像近、像变小==，千万别记反！"
+        clauses = MOD.split_display_clauses(narration)
+        self.assertGreaterEqual(len(clauses), 2)
+        for clause in clauses:
+            self.assertEqual(clause.count("==") % 2, 0, f"Unbalanced highlight in clause: {clause!r}")
+            ass_line = MOD.format_ass_text(clause)
+            self.assertNotIn("==", ass_line)
+
     def test_write_ass_subtitles_converts_highlight_markup(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             ass_path = pathlib.Path(td) / "demo.ass"

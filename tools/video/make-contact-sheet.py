@@ -7,6 +7,7 @@ import argparse
 import json
 import math
 import pathlib
+import re
 import sys
 from PIL import Image, ImageDraw, ImageFont
 
@@ -100,7 +101,8 @@ def main() -> int:
         draw.rectangle([x0, y0, x0 + args.tile_w, bar_y0 + caption_h], outline=(51, 65, 85), width=1)
 
         meta_txt = truncate_text(str(item["meta"]), 64)
-        sub_txt = truncate_text(str(item["subtitle"]) or "(无字幕 / 静默停顿)", 38)
+        plain_sub = re.sub(r"==([^=]+)==", r"\1", str(item["subtitle"] or ""))
+        sub_txt = truncate_text(plain_sub or "(无字幕 / 静默停顿)", 38)
         draw.text((x0 + 10, bar_y0 + 7), meta_txt, fill=(56, 189, 248), font=font_meta)
         draw.text((x0 + 10, bar_y0 + 32), sub_txt, fill=(248, 250, 252), font=font_sub)
 

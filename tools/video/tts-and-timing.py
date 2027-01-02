@@ -60,9 +60,30 @@ def apply_pronunciation(text: str, rules: list[dict[str, str]]) -> str:
     return spoken
 
 
+def _balance_clause_highlights(clauses: list[str]) -> list[str]:
+    """Ensure every subtitle clause has balanced ==highlight== delimiters even when split mid-highlight."""
+    balanced: list[str] = []
+    in_hl = False
+    for clause in clauses:
+        text = clause
+        if in_hl:
+            text = "==" + text
+        marker_count = text.count("==")
+        if marker_count % 2 == 1:
+            text = text + "=="
+            in_hl = True
+        else:
+            in_hl = False
+        text = text.replace("====", "")
+        if text:
+            balanced.append(text)
+    return balanced
+
+
 def split_display_clauses(text: str, max_chars: int = 23) -> list[str]:
-    """Split Chinese narration into clean, readable subtitle clauses (<= max_chars)."""
+    """Split Chinese narration into clean, readable subtitle clauses (<= max_chars visible chars)."""
     raw_parts = re.split(r"([。！？；，、：])", text.strip())
+    vis_len = lambda s: len(s.replace("==", ""))
     clauses: list[str] = []
     buf = ""
     for part in raw_parts:
@@ -70,11 +91,11 @@ def split_display_clauses(text: str, max_chars: int = 23) -> list[str]:
             continue
         if re.fullmatch(r"[。！？；，、：]", part):
             buf += part
-            if part in "。！？；" or len(buf) >= 13:
+            if part in "。！？；" or vis_len(buf) >= 13:
                 clauses.append(buf.strip())
                 buf = ""
         else:
-            if buf and len(buf) + len(part) > max_chars:
+            if buf and vis_len(buf) + vis_len(part) > max_chars:
                 clauses.append(buf.strip())
                 buf = part
             else:
@@ -87,11 +108,20 @@ def split_display_clauses(text: str, max_chars: int = 23) -> list[str]:
         clean = c.strip()
         if not clean:
             continue
-        while len(clean) > max_chars + 4:
-            final.append(clean[:max_chars])
-            clean = clean[max_chars:]
+        while vis_len(clean) > max_chars + 4:
+            # Cut at max_chars visible characters without slicing inside a '==' token
+            cut = 0
+            seen_vis = 0
+            while cut < len(clean) and seen_vis < max_chars:
+                if clean[cut : cut + 2] == "==":
+                    cut += 2
+                else:
+                    cut += 1
+                    seen_vis += 1
+            final.append(clean[:cut])
+            clean = clean[cut:]
         final.append(clean)
-    return final
+    return _balance_clause_highlights(final)
 
 
 async def synthesize_edge_tts(
