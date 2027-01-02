@@ -12,7 +12,7 @@
 
 ## A. 仓库事实与模块边界
 - domain_invariants：下列条目即本仓核心不变量；单场景物理与视觉细节见 `docs/02_工程架构.md` 与 `docs/03_物理教学科学性规范.md`。
-- 仓内技能是现行做法的入口：改动 `scenes/`、`assets/models/`、`tools/blender/`、`assets/diagrams/`、`tools/video/`（含 `video-*.json` 教学视频制作）或对应渲染器前，先加载（不加载技能的宿主直接读取）`.agents/skills/` 下对应技能的 `SKILL.md` 及其按场景指定的参考文件；其中标明"必须复用"的条目指向已验证的共享实现，不另起一套。
+- 仓内技能是现行做法的入口：改动 `scenes/`、`assets/models/`、`tools/blender/`、`assets/diagrams/`、`tools/video/` 或对应渲染器前，以及**规划/制作/重拍任何 HTML 动画教学讲解视频前**，先加载（不支持自动加载技能的宿主直接读取）`.agents/skills/` 下对应技能的 `SKILL.md` 及其按场景指定的参考文件（教学视频必须先读 `.agents/skills/lesson-video-production/SKILL.md` 并执行 Step 0 教学思路访谈，严禁按常规教材套路自行脑补）；其中标明"必须复用"的条目指向已验证的共享实现，不另起一套。
 - 单轨所见即所得：`pnpm dev`、`dist/` 与 `deliverables/PhysicsVizLab合集/` 共享同一套 3D/2D 渲染器与物理真源，不再维护媒体/课堂双套实现。所有独立离线单课必须满足 `file://` 零外网请求（禁 CDN）与 16:9 极简舞台契约。
 - 依赖方向由 `eslint.config.js` 的 `no-restricted-imports` 强制：`ui/scenes → render/runtime → design/domain`；`render/` 与 `runtime/` 禁止 import `ui/` 或 `scenes/`，`design/` 为叶子层，`domain/` 为纯函数核心且禁止向上导入。
 - `references/` 只读，完整性以 `CONTENTS_AND_SHA256.json` 为准；视觉概念图不作接线、尺寸或拓扑依据。
