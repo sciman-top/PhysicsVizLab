@@ -218,11 +218,53 @@ def decode_audio_16k_mono(audio_path: pathlib.Path) -> Any:
     return np.frombuffer(proc.stdout, dtype=np.float32)
 
 
+def detect_tts_audio_anomalies(
+    raw_asr_text: str,
+    ref_clean: str,
+    first_aligned_offset: float,
+    leading_extra_chars: int,
+    audio_dur: float,
+    style_prompt: str = "",
+) -> list[str]:
+    """Fail-closed guard against TTS prompt leakage, unexpected English, or leading hallucinations."""
+    issues: list[str] = []
+    asr_lower = (raw_asr_text or "").lower()
+    ref_lower = (ref_clean or "").lower()
+
+    if style_prompt:
+        ref_words = set(re.findall(r"[a-z]{3,}", ref_lower))
+        style_words = {
+            w for w in re.findall(r"[a-z]{4,}", style_prompt.lower())
+            if w not in ref_words
+        }
+        leaked = sorted(w for w in style_words if re.search(rf"\b{re.escape(w)}\b", asr_lower))
+        if len(leaked) >= 2:
+            issues.append(f"prompt_leak({','.join(leaked[:5])})")
+
+    ref_latin = set(re.findall(r"[a-z]{3,}", ref_lower))
+    asr_latin = [w for w in re.findall(r"[a-z]{3,}", asr_lower) if w not in ref_latin]
+    if len(asr_latin) >= 3:
+        issues.append(f"unexpected_english({','.join(asr_latin[:5])})")
+
+    if first_aligned_offset > 1.8:
+        issues.append(f"leading_offset({first_aligned_offset:.2f}s>1.8s)")
+    elif leading_extra_chars >= 5 and first_aligned_offset > 1.1:
+        issues.append(f"leading_hallucination({leading_extra_chars}ch,{first_aligned_offset:.2f}s)")
+
+    if len(ref_clean) >= 20 and audio_dur > 0.1:
+        cps = len(ref_clean) / audio_dur
+        if cps < 2.8:
+            issues.append(f"abnormal_slow_rate({cps:.2f}ch/s<2.8)")
+
+    return issues
+
+
 def align_audio_with_faster_whisper(
     audio_path: pathlib.Path,
     reference_text: str,
     audio_dur: float,
     model_size: str = "base",
+    out_meta: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Optional lightweight CPU INT8 forced-alignment via faster-whisper + SequenceMatcher.
 
@@ -249,7 +291,7 @@ def align_audio_with_faster_whisper(
 
         audio_np = decode_audio_16k_mono(audio_path)
 
-        def _extract_asr_chars(prompt: str | None) -> list[tuple[str, float, float]]:
+        def _extract_asr_chars(prompt: str | None) -> tuple[list[tuple[str, float, float]], str]:
             segs, _ = model.transcribe(
                 audio_np,
                 language="zh",
@@ -258,7 +300,10 @@ def align_audio_with_faster_whisper(
                 vad_filter=True,
             )
             chars: list[tuple[str, float, float]] = []
+            raw_parts: list[str] = []
             for seg in segs:
+                if seg.text:
+                    raw_parts.append(seg.text)
                 words = getattr(seg, "words", None) or []
                 for w in words:
                     clean_w = strip_punct(w.word or "")
@@ -269,15 +314,15 @@ def align_audio_with_faster_whisper(
                     step = (t1 - t0) / len(clean_w)
                     for i, ch in enumerate(clean_w):
                         chars.append((ch, t0 + i * step, t0 + (i + 1) * step))
-            return chars
+            return chars, " ".join(raw_parts).strip()
 
         min_chars = max(3, int(len(ref_clean) * 0.45))
-        asr_chars = _extract_asr_chars(reference_text[:200])
+        asr_chars, raw_asr_text = _extract_asr_chars(reference_text[:200])
         if len(asr_chars) < min_chars:
             # Whisper base occasionally truncates long Chinese segments when over-prompted; retry without prompt.
-            retry_chars = _extract_asr_chars(None)
+            retry_chars, retry_raw = _extract_asr_chars(None)
             if len(retry_chars) > len(asr_chars):
-                asr_chars = retry_chars
+                asr_chars, raw_asr_text = retry_chars, retry_raw
 
         if len(asr_chars) < min_chars:
             return []
@@ -287,8 +332,13 @@ def align_audio_with_faster_whisper(
         n = len(ref_clean)
         aligned_starts: list[float | None] = [None] * n
         aligned_ends: list[float | None] = [None] * n
+        first_equal_offset: float | None = None
+        first_equal_j: int = 0
         for tag, i1, i2, j1, j2 in matcher.get_opcodes():
             if tag == "equal":
+                if first_equal_offset is None and (i2 - i1) >= 2 and i1 <= 8:
+                    first_equal_offset = asr_chars[j1][1]
+                    first_equal_j = j1
                 for k in range(i2 - i1):
                     aligned_starts[i1 + k] = asr_chars[j1 + k][1]
                     aligned_ends[i1 + k] = asr_chars[j1 + k][2]
@@ -299,6 +349,15 @@ def align_audio_with_faster_whisper(
                 for k in range(i2 - i1):
                     aligned_starts[i1 + k] = span_t0 + k * step
                     aligned_ends[i1 + k] = span_t0 + (k + 1) * step
+
+        if out_meta is not None:
+            out_meta["rawAsrText"] = raw_asr_text
+            out_meta["firstAlignedOffsetSec"] = (
+                round(float(first_equal_offset), 3)
+                if first_equal_offset is not None
+                else round(float(asr_chars[0][1]), 3)
+            )
+            out_meta["leadingExtraChars"] = first_equal_j
 
         i = 0
         while i < n:
@@ -967,7 +1026,7 @@ async def build_timeline(
         elif backend == "gemini":
             g_model = tts_cfg.get("model", os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts"))
             shot_style = shot.get("stylePrompt", style_prompt)
-            audio_key = sha256_str(f"gemini|{g_model}|{voice}|{shot_style}|{spoken_text}")
+            audio_key = sha256_str(f"gemini_sm_v2|{g_model}|{voice}|{shot_style}|{spoken_text}")
             audio_out = audio_dir / f"{sid}_{audio_key}.wav"
             if force_tts or not audio_out.exists():
                 print(f"[Gemini TTS] Synthesizing {sid} ({len(spoken_text)} chars, {g_model}/{voice})...", flush=True)
@@ -998,7 +1057,42 @@ async def build_timeline(
                 if boundaries:
                     alignment_source = f"faster-whisper:{align_model}"
             else:
-                boundaries = align_audio_with_faster_whisper(audio_out, plain_narration, audio_dur, align_model)
+                max_attempts = 2 if backend == "gemini" else 1
+                shot_style_for_guard = shot.get("stylePrompt", style_prompt) if backend == "gemini" else ""
+                for attempt in range(1, max_attempts + 1):
+                    align_meta: dict[str, Any] = {}
+                    boundaries = align_audio_with_faster_whisper(
+                        audio_out, plain_narration, audio_dur, align_model, out_meta=align_meta
+                    )
+                    anomalies = (
+                        detect_tts_audio_anomalies(
+                            align_meta.get("rawAsrText", ""),
+                            strip_punct(plain_narration),
+                            float(align_meta.get("firstAlignedOffsetSec", 0.0)),
+                            int(align_meta.get("leadingExtraChars", 0)),
+                            audio_dur,
+                            shot_style_for_guard,
+                        )
+                        if align_meta
+                        else []
+                    )
+                    if not anomalies:
+                        break
+                    if attempt < max_attempts and backend == "gemini":
+                        print(
+                            f"  [TTS GUARD WARN] {sid} attempt {attempt} failed integrity check "
+                            f"({'; '.join(anomalies)}); re-synthesizing once...",
+                            flush=True,
+                        )
+                        g_model = tts_cfg.get("model", os.environ.get("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts"))
+                        synthesize_gemini_tts(spoken_text, g_model, voice, shot_style_for_guard, audio_out)
+                        audio_dur = ffprobe_duration(audio_out)
+                        total_dur = pad_start + audio_dur + pad_end
+                    else:
+                        raise RuntimeError(
+                            f"[TTS GUARD FAIL] {sid} failed audio integrity check: {'; '.join(anomalies)} "
+                            f"(ASR: {align_meta.get('rawAsrText', '')[:100]!r})"
+                        )
                 if boundaries:
                     align_cache.write_text(json.dumps(boundaries, ensure_ascii=False), encoding="utf-8")
                     alignment_source = f"faster-whisper:{align_model}"

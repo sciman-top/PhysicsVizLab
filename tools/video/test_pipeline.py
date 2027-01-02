@@ -109,6 +109,36 @@ class VideoTimelineUnitTests(unittest.TestCase):
         self.assertAlmostEqual(resolved[0]["startRatio"], 0.612, places=3)
         self.assertAlmostEqual(resolved[0]["endRatio"], 0.832, places=3)
 
+    def test_detect_tts_audio_anomalies_catches_prompt_leak_and_leading_hallucination(self) -> None:
+        style = "Warm, lively, conversational Mandarin middle-school physics teacher tone."
+        ref = "看这两条特殊光线从烛尖出发经凸透镜折射后精准碰头汇出对应的像点"
+        # Clean audio passes
+        self.assertEqual(
+            MOD.detect_tts_audio_anomalies(ref, ref, 0.12, 0, 7.2, style),
+            [],
+        )
+        # English prompt leak caught
+        leak_issues = MOD.detect_tts_audio_anomalies(
+            "Warm lively conversational Mandarin middle school physics teacher tone " + ref,
+            ref,
+            8.4,
+            20,
+            16.0,
+            style,
+        )
+        self.assertTrue(any("prompt_leak" in s for s in leak_issues))
+        self.assertTrue(any("leading_offset" in s for s in leak_issues))
+        # Chinese leading hallucination caught
+        hall_issues = MOD.detect_tts_audio_anomalies(
+            "我们来看最基本的眼底参数" + ref,
+            ref,
+            2.1,
+            11,
+            10.0,
+            style,
+        )
+        self.assertTrue(any("leading_offset" in s for s in hall_issues))
+
 
 if __name__ == "__main__":
     unittest.main()

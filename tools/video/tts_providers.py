@@ -155,10 +155,20 @@ class GeminiTTSProvider:
         voice: str = "Aoede",
         style_prompt: str = "",
     ) -> SynthesisResult:
+        import re
         from google.genai import types
 
-        # Strict delimiter prevents Gemini TTS from accidentally reading instructions aloud
-        contents = f"{style_prompt.rstrip('：:')}: {text}" if style_prompt else text
+        # Use official SpeechMetadata.style instead of prepending style_prompt to text,
+        # because Gemini TTS treats Part.text strictly as a verbatim transcript.
+        clean_style = re.sub(
+            r"\s*Read ONLY the exact transcript\.?", "", style_prompt or "", flags=re.IGNORECASE
+        ).strip()
+        part = (
+            types.Part(text=text, speech_metadata=types.SpeechMetadata(style=clean_style))
+            if clean_style
+            else types.Part(text=text)
+        )
+        contents = [types.Content(role="user", parts=[part])]
         config = types.GenerateContentConfig(
             response_modalities=["AUDIO"],
             speech_config=types.SpeechConfig(
