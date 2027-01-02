@@ -1,6 +1,7 @@
 import { gzipSync } from 'node:zlib';
 import { BoxGeometry, DataTexture, Group, InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera, Plane, Scene, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { getSceneDirector } from '../runtime/sceneDirector';
 import {
   bindWebGLContextRecovery,
   computeAdaptiveDragPlane,
@@ -76,7 +77,28 @@ describe('ThreeSceneHost helpers', () => {
     expect(controls.rotateSpeed).toBeCloseTo(0.8, 5);
     expect(controls.minPolarAngle).toBeCloseTo(0.04, 5);
     expect(controls.maxPolarAngle).toBeCloseTo(Math.PI - 0.04, 5);
+
+    const director = getSceneDirector();
+    const dummyController = {
+      getState: () => ({}),
+      applyState: () => {},
+      reset: () => {},
+      setNormalizedProgress: () => {},
+      getReadyStatus: () => ({ ready: true }),
+    };
+    director.register('orbit-bridge-test', dummyController);
+    const firedEvents: string[] = [];
+    controls.addEventListener('start', () => firedEvents.push('start'));
+    controls.addEventListener('change', () => firedEvents.push('change'));
+    controls.addEventListener('end', () => firedEvents.push('end'));
+    expect(director.setCameraPose('orbit-bridge-test', [4, 3, 5], [1, 0, -1], false)).toBe(true);
+    expect(firedEvents[0]).toBe('start');
+    expect(firedEvents).toContain('change');
+    expect(firedEvents[firedEvents.length - 1]).toBe('end');
+    expect(director.getCameraPose('orbit-bridge-test')).toEqual({ pos: [4, 3, 5], target: [1, 0, -1] });
     controls.dispose();
+    expect(director.getCameraPose('orbit-bridge-test')).toBeNull();
+    director.unregister('orbit-bridge-test', dummyController);
   });
 
   it('computes non-degenerate adaptive drag planes for front, side, and top-down views', () => {

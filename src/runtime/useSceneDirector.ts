@@ -7,6 +7,7 @@ export function buildSceneDirectorProxy(
     readonly hasGetUrlQuery?: boolean;
     readonly hasTogglePlay: boolean;
     readonly hasStepClock: boolean;
+    readonly hasGetCameraPose?: boolean;
     readonly hasSetCameraPose: boolean;
   },
 ): SceneDirectorController {
@@ -22,6 +23,9 @@ export function buildSceneDirectorProxy(
     ...(capabilities.hasTogglePlay ? { togglePlay: () => latestRef.current.togglePlay?.() } : {}),
     ...(capabilities.hasStepClock
       ? { stepClock: (deltaSeconds) => latestRef.current.stepClock?.(deltaSeconds) }
+      : {}),
+    ...(capabilities.hasGetCameraPose
+      ? { getCameraPose: () => latestRef.current.getCameraPose?.() ?? null }
       : {}),
     ...(capabilities.hasSetCameraPose
       ? {
@@ -47,6 +51,7 @@ export function useSceneDirector(sceneId: string, controller: SceneDirectorContr
   const hasGetUrlQuery = typeof controller.getUrlQuery === 'function';
   const hasTogglePlay = typeof controller.togglePlay === 'function';
   const hasStepClock = typeof controller.stepClock === 'function';
+  const hasGetCameraPose = typeof controller.getCameraPose === 'function';
   const hasSetCameraPose = typeof controller.setCameraPose === 'function';
 
   useEffect(() => {
@@ -55,11 +60,12 @@ export function useSceneDirector(sceneId: string, controller: SceneDirectorContr
       hasGetUrlQuery,
       hasTogglePlay,
       hasStepClock,
+      hasGetCameraPose,
       hasSetCameraPose,
     });
     director.register(sceneId, proxy);
     return () => {
       director.unregister(sceneId, proxy);
     };
-  }, [sceneId, hasGetUrlQuery, hasTogglePlay, hasStepClock, hasSetCameraPose]);
+  }, [sceneId, hasGetUrlQuery, hasTogglePlay, hasStepClock, hasGetCameraPose, hasSetCameraPose]);
 }

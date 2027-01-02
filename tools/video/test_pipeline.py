@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Lightweight unit tests for tools/video/tts-and-timing.py core validation, cues, and ASS output."""
+
+from __future__ import annotations
+
+import importlib.util
+import pathlib
+import tempfile
+import unittest
+
+SCRIPT_PATH = pathlib.Path(__file__).resolve().parent / "tts-and-timing.py"
+SPEC = importlib.util.spec_from_file_location("tts_and_timing", SCRIPT_PATH)
+assert SPEC is not None and SPEC.loader is not None
+MOD = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MOD)
+
+
+class VideoTimelineUnitTests(unittest.TestCase):
+    def test_highlight_markup_stripped_from_tts_and_cue_matching(self) -> None:
+        raw = "就在==二倍焦距附近==成像，敲黑板：不是==二倍焦距==！"
+        self.assertEqual(MOD.strip_highlight_markup(raw), "就在二倍焦距附近成像，敲黑板：不是二倍焦距！")
+        self.assertEqual(MOD.strip_punct(raw), "就在二倍焦距附近成像敲黑板不是二倍焦距")
+
+        subtitles = [{"text": raw, "startSec": 0.0, "endSec": 10.0}]
+        r1 = MOD.resolve_cue_ratio("s1", "二倍焦距", "start", 0.0, subtitles, 10.0, cue_occurrence=1)
+        r2 = MOD.resolve_cue_ratio("s1", "二倍焦距", "start", 0.0, subtitles, 10.0, cue_occurrence=2)
+        self.assertGreater(r2, r1)
+        # Crossing == boundary still matches
+        r_cross = MOD.resolve_cue_ratio("s1", "就在二倍焦距附近", "start", 0.0, subtitles, 10.0)
+        self.assertAlmostEqual(r_cross, 0.0, places=3)
+
+    def test_validate_storyboard_catches_typos_invalid_easing_and_ambiguous_cues(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            dummy_html = root / "demo.html"
+            dummy_html.write_text("<html></html>", encoding="utf-8")
+
+            bad_sb = {
+                "slug": "demo",
+                "title": "Demo",
+                "lessonHtml": "demo.html",
+                "sceneId": "rheostat",
+                "shots": [
+                    {
+                        "id": "s1",
+                        "chapter": "c1",
+                        "narration": "先看二倍焦距，再看二倍焦距。",
+                        "lessonState": {
+                            "onceEvent": [],
+                            "tracks": {
+                                "u": [
+                                    {"atCue": "二倍焦距", "value": 20, "easing": "bogus"},
+                                    {"atCue": "二倍焦距", "cueOccurrence": 3, "value": 10},
+                                ]
+                            },
+                        },
+                    }
+                ],
+            }
+            errors, warnings, _ = MOD.validate_storyboard(bad_sb, root)
+            joined_err = "\n".join(errors)
+            joined_warn = "\n".join(warnings)
+            self.assertIn("typo key 'onceEvent'", joined_err)
+            self.assertIn("invalid easing 'bogus'", joined_err)
+            self.assertIn("cueOccurrence=3 exceeds match count (2)", joined_err)
+            self.assertIn("matches 2 places", joined_warn)
+
+    def test_write_ass_subtitles_converts_highlight_markup(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ass_path = pathlib.Path(td) / "demo.ass"
+            MOD.write_ass_subtitles(
+                ass_path,
+                "Demo",
+                1920,
+                1080,
+                [(1.25, 3.5, "重点是==正立放大虚像==！")],
+            )
+            content = ass_path.read_text(encoding="utf-8-sig")
+            self.assertIn("Dialogue: 0,0:00:01.25,0:00:03.50,Default,,0,0,0,,重点是{\\c&H0047E0FD&\\b1}正立放大虚像{\\r}！", content)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -5,7 +5,7 @@
   "type": "object",
   "required": ["schemaVersion", "slug", "title", "lessonHtml", "tts", "shots"],
   "properties": {
-    "schemaVersion": { "type": "string", "enum": ["1.0", "1.1"] },
+    "schemaVersion": { "type": "string", "enum": ["1.0", "1.1", "1.2"] },
     "slug": { "type": "string", "minLength": 1 },
     "title": { "type": "string", "minLength": 1 },
     "subtitle": { "type": "string" },
@@ -13,6 +13,7 @@
     "sceneId": { "type": "string", "minLength": 1 },
     "minimalHud": { "type": "boolean", "default": true },
     "stageOnly": { "type": "boolean", "default": true },
+    "subtitleMode": { "type": "string", "enum": ["dom", "ass", "none"], "default": "dom" },
     "fps": { "type": "integer", "minimum": 15, "maximum": 60, "default": 30 },
     "canvas": {
       "type": "object",
@@ -57,6 +58,8 @@
               "urlQuery": { "type": "string" },
               "forceReload": { "type": "boolean" },
               "skipBaseAfterFrame0": { "type": "boolean" },
+              "deterministicClock": { "type": "boolean" },
+              "disableStaticReuse": { "type": "boolean" },
               "autoTrackScreen": { "type": "boolean" },
               "start": { "type": "object" },
               "events": {
@@ -86,6 +89,8 @@
                     "atCue": { "type": "string", "minLength": 1 },
                     "cueEdge": { "type": "string", "enum": ["start", "end"], "default": "start" },
                     "cueOffsetSec": { "type": "number", "default": 0 },
+                    "cueOccurrence": { "type": "integer", "minimum": 1 },
+                    "easing": { "$ref": "#/$defs/easingMode" },
                     "pos": { "$ref": "#/$defs/vec3" },
                     "target": { "$ref": "#/$defs/vec3" }
                   }
@@ -98,6 +103,11 @@
     }
   },
   "$defs": {
+    "easingMode": {
+      "type": "string",
+      "enum": ["easeInOut", "linear", "easeOut", "easeIn", "hold"],
+      "default": "easeInOut"
+    },
     "vec3": {
       "type": "array",
       "items": { "type": "number" },
@@ -120,6 +130,7 @@
         "atCue": { "type": "string", "minLength": 1 },
         "cueEdge": { "type": "string", "enum": ["start", "end"], "default": "start" },
         "cueOffsetSec": { "type": "number", "default": 0 },
+        "cueOccurrence": { "type": "integer", "minimum": 1 },
         "patch": { "type": "object" }
       }
     },
@@ -131,6 +142,8 @@
         "atCue": { "type": "string", "minLength": 1 },
         "cueEdge": { "type": "string", "enum": ["start", "end"], "default": "start" },
         "cueOffsetSec": { "type": "number", "default": 0 },
+        "cueOccurrence": { "type": "integer", "minimum": 1 },
+        "easing": { "$ref": "#/$defs/easingMode" },
         "value": {}
       }
     }

@@ -1,7 +1,6 @@
 import {
   EYE_F_MAX_CM,
   EYE_F_MIN_CM,
-  EYE_SHARPNESS_REF_BLUR_RADIUS_CM,
   computeRetinalSharpnessPct,
   solveStandaloneEyeAccommodationCm,
 } from '../../domain/optics/humanEyeEngine';
@@ -64,8 +63,6 @@ export interface SingleEyeState {
   readonly showLabels: boolean;
   readonly accommodationLimitHit: 'none' | 'min' | 'max';
 }
-
-export const SINGLE_EYE_SHARPNESS_REF_BLUR_CM = EYE_SHARPNESS_REF_BLUR_RADIUS_CM;
 
 /**
  * Re-exported canonical retinal sharpness percentage shared across single-eye, eye-viewing, and Mode B eye views.

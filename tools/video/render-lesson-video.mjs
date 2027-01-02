@@ -51,14 +51,90 @@ function appendStageOnlyQuery(urlQuery, enableStageOnly) {
 function runAudioVideoQa(outMp4) {
   const checkScript = path.join(SCRIPT_DIR, "check-audio.py");
   if (!fs.existsSync(checkScript)) return;
-  const venvPyWin = path.join(SCRIPT_DIR, ".venv", "Scripts", "python.exe");
-  const venvPyPosix = path.join(SCRIPT_DIR, ".venv", "bin", "python");
-  const pyBin = fs.existsSync(venvPyWin) ? venvPyWin : (fs.existsSync(venvPyPosix) ? venvPyPosix : "python");
+  const pyBin = resolvePythonBin();
   try {
     execFileSync(pyBin, [checkScript, outMp4], { stdio: "inherit" });
   } catch (err) {
     console.warn(`[WARN] check-audio.py reported issues or could not run: ${err?.message || err}`);
   }
+}
+
+function resolvePythonBin() {
+  const venvPyWin = path.join(SCRIPT_DIR, ".venv", "Scripts", "python.exe");
+  const venvPyPosix = path.join(SCRIPT_DIR, ".venv", "bin", "python");
+  return fs.existsSync(venvPyWin) ? venvPyWin : (fs.existsSync(venvPyPosix) ? venvPyPosix : "python");
+}
+
+function probeWorkingEncoder(requested) {
+  if (requested !== "auto") return requested;
+  for (const candidate of ["h264_nvenc", "h264_qsv"]) {
+    try {
+      execFileSync(
+        "ffmpeg",
+        ["-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x64:d=0.1", "-frames:v", "1", "-c:v", candidate, "-f", "null", "-"],
+        { stdio: "ignore", timeout: 4000 }
+      );
+      console.log(`[ENCODER] Auto-selected hardware encoder: ${candidate}`);
+      return candidate;
+    } catch {
+      // Candidate unavailable on current hardware/driver
+    }
+  }
+  console.log("[ENCODER] Auto-selected software encoder: libx264");
+  return "libx264";
+}
+
+function escapeFfmpegFilterPath(filePath) {
+  return filePath
+    .replace(/\\/g, "/")
+    .replace(/:/g, "\\:")
+    .replace(/'/g, "\\'");
+}
+
+function fmtAssTime(sec) {
+  const cs = Math.round(Math.max(0, sec) * 100);
+  const h = Math.floor(cs / 360000);
+  const m = Math.floor((cs % 360000) / 6000);
+  const s = Math.floor((cs % 6000) / 100);
+  const remCs = cs % 100;
+  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(remCs).padStart(2, "0")}`;
+}
+
+function writeSubsetAssFile(outAssPath, timeline, selectedIndices, fps) {
+  const w = Math.round(timeline.canvas?.width || 1920);
+  const h = Math.round(timeline.canvas?.height || 1080);
+  const lines = [
+    "[Script Info]",
+    `Title: ${timeline.title || timeline.slug || "PhysicsVizLab"}`,
+    "ScriptType: v4.00+",
+    `PlayResX: ${w}`,
+    `PlayResY: ${h}`,
+    "ScaledBorderAndShadow: yes",
+    "WrapStyle: 2",
+    "",
+    "[V4+ Styles]",
+    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+    "Style: Default,Microsoft YaHei,42,&H00FFFFFF,&H0047E0FD,&H38180D09,&H38180D09,1,0,0,0,100,100,1,0,3,14,0,2,110,110,32,1",
+    "",
+    "[Events]",
+    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+  ];
+  let cursorSec = 0;
+  for (const { s } of selectedIndices) {
+    for (const sub of s.subtitles || []) {
+      const escaped = String(sub.text || "")
+        .replace(/\\/g, "\\\\")
+        .replace(/\{/g, "\\{")
+        .replace(/\}/g, "\\}")
+        .replace(/==([^=]+)==/g, "{\\c&H0047E0FD&\\b1}$1{\\r}");
+      lines.push(
+        `Dialogue: 0,${fmtAssTime(cursorSec + sub.startSec)},${fmtAssTime(cursorSec + sub.endSec)},Default,,0,0,0,,${escaped}`
+      );
+    }
+    cursorSec += (s.durationFrames || 0) / fps;
+  }
+  fs.writeFileSync(outAssPath, `\uFEFF${lines.join("\n")}\n`, "utf-8");
+  return outAssPath;
 }
 
 function parseArgs(argv) {
@@ -80,6 +156,8 @@ function parseArgs(argv) {
     concurrency: 1,
     settleFrames: 36,
     runQa: true,
+    subtitleMode: "",
+    staticReuse: true,
   };
   const requireValue = (flag, idx) => {
     const val = argv[idx];
@@ -100,6 +178,8 @@ function parseArgs(argv) {
     else if (k === "--preset") args.preset = requireValue(k, ++i);
     else if (k === "--encoder") args.encoder = requireValue(k, ++i);
     else if (k === "--frame-format") args.frameFormat = requireValue(k, ++i);
+    else if (k === "--subtitle-mode") args.subtitleMode = requireValue(k, ++i);
+    else if (k === "--no-static-reuse") args.staticReuse = false;
     else if (k === "--no-loudnorm") args.loudnorm = false;
     else if (k === "--no-qa") args.runQa = false;
     else if (k === "--software-gl") args.softwareGl = true;
@@ -112,12 +192,31 @@ function parseArgs(argv) {
     console.error("Usage: node tools/video/render-lesson-video.mjs --timeline <timeline.json> --out <out.mp4>");
     process.exit(2);
   }
+  const VALID_SUB_MODES = new Set(["", "dom", "ass", "none"]);
+  if (!VALID_SUB_MODES.has(args.subtitleMode)) {
+    console.error(`Invalid --subtitle-mode "${args.subtitleMode}". Expected one of: dom, ass, none`);
+    process.exit(2);
+  }
+  const VALID_ENCODERS = new Set(["auto", "libx264", "h264_nvenc", "h264_qsv"]);
+  if (!VALID_ENCODERS.has(args.encoder)) {
+    console.error(`Invalid --encoder "${args.encoder}". Expected one of: auto, libx264, h264_nvenc, h264_qsv`);
+    process.exit(2);
+  }
   return args;
 }
 
 function easeInOutCubic(t) {
   const x = Math.max(0, Math.min(1, t));
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+export function applyEasing(t, mode = "easeInOut") {
+  const x = Math.max(0, Math.min(1, t));
+  if (mode === "linear") return x;
+  if (mode === "hold") return 0;
+  if (mode === "easeIn") return x * x * x;
+  if (mode === "easeOut") return 1 - Math.pow(1 - x, 3);
+  return easeInOutCubic(x);
 }
 
 function lerp(a, b, t) {
@@ -129,30 +228,35 @@ function lerpVec3(a, b, t) {
 }
 
 /**
- * Evaluate a piecewise keyframe track:
- * keyframes: [{ at: 0.0, value: 30 }, { at: 0.3, value: 20 }, { at: 0.5, value: 20 }, { at: 0.8, value: 14 }]
+ * Evaluate a piecewise keyframe track with optional per-segment easing:
+ * keyframes: [{ at: 0.0, value: 30, easing: "linear" }, { at: 0.3, value: 20, easing: "hold" }, ...]
+ * For duplicate timestamps (k0.at === k1.at), the later-declared keyframe takes precedence.
  */
-function evalTrack(keyframes, ratio) {
+export function evalTrack(keyframes, ratio) {
   if (!Array.isArray(keyframes) || keyframes.length === 0) return undefined;
-  if (ratio <= keyframes[0].at) return keyframes[0].value;
+  if (ratio < keyframes[0].at) return keyframes[0].value;
   const last = keyframes[keyframes.length - 1];
   if (ratio >= last.at) return last.value;
-  for (let i = 0; i < keyframes.length - 1; i++) {
-    const k0 = keyframes[i];
-    const k1 = keyframes[i + 1];
-    if (ratio >= k0.at && ratio <= k1.at) {
-      const span = Math.max(1e-6, k1.at - k0.at);
-      const localT = easeInOutCubic((ratio - k0.at) / span);
-      if (typeof k0.value === "number" && typeof k1.value === "number") {
-        return Number(lerp(k0.value, k1.value, localT).toFixed(3));
-      }
-      if (Array.isArray(k0.value) && Array.isArray(k1.value)) {
-        return lerpVec3(k0.value, k1.value, localT);
-      }
-      return localT >= 0.5 ? k1.value : k0.value;
-    }
+
+  // Pick the last keyframe whose timestamp is <= ratio (handles zero-width jumps deterministically)
+  let segStart = 0;
+  for (let i = 0; i < keyframes.length; i++) {
+    if (keyframes[i].at <= ratio) segStart = i;
+    else break;
   }
-  return last.value;
+  const k0 = keyframes[segStart];
+  const k1 = keyframes[segStart + 1];
+  if (!k1 || ratio <= k0.at) return k0.value;
+  if (k0.easing === "hold") return k0.value;
+  const span = Math.max(1e-6, k1.at - k0.at);
+  const localT = applyEasing((ratio - k0.at) / span, k0.easing || "easeInOut");
+  if (typeof k0.value === "number" && typeof k1.value === "number") {
+    return Number(lerp(k0.value, k1.value, localT).toFixed(3));
+  }
+  if (Array.isArray(k0.value) && Array.isArray(k1.value)) {
+    return lerpVec3(k0.value, k1.value, localT);
+  }
+  return localT >= 0.5 ? k1.value : k0.value;
 }
 
 function computeShotFrameState(shot, frameIdx, fps, firedOnceSet, forceApplyBase = false) {
@@ -207,8 +311,8 @@ function computeShotFrameState(shot, frameIdx, fps, firedOnceSet, forceApplyBase
 
   let camera = null;
   if (ls.cameraTrack && Array.isArray(ls.cameraTrack) && ls.cameraTrack.length > 0) {
-    const posKfs = ls.cameraTrack.map((c) => ({ at: c.at, value: c.pos }));
-    const tgtKfs = ls.cameraTrack.map((c) => ({ at: c.at, value: c.target }));
+    const posKfs = ls.cameraTrack.map((c) => ({ at: c.at, value: c.pos, easing: c.easing }));
+    const tgtKfs = ls.cameraTrack.map((c) => ({ at: c.at, value: c.target, easing: c.easing }));
     camera = {
       pos: evalTrack(posKfs, ratio),
       target: evalTrack(tgtKfs, ratio),
@@ -234,7 +338,7 @@ function computeShotFrameState(shot, frameIdx, fps, firedOnceSet, forceApplyBase
   return { ratio, sec, patch, camera, activeSub };
 }
 
-const HUD_INIT_SCRIPT = (minimalHud) => {
+const HUD_INIT_SCRIPT = ({ minimalHud, legacyConvexLensChrome }) => {
   if (document.getElementById("pvl-video-hud")) return;
 
   const style = document.createElement("style");
@@ -248,9 +352,12 @@ const HUD_INIT_SCRIPT = (minimalHud) => {
       overflow: hidden !important;
       background: #0b1120 !important;
     }
-    /* Hide all interactive UI chrome around the 3D stage (never touch #pvl-video-hud) */
+    /* Unified cross-scene clean stage chrome contract (never touch #pvl-video-hud or [data-video-pip="keep"]) */
+    [data-video-chrome="hide"]:not(#pvl-video-hud):not(#pvl-video-hud *),
+    .standalone-bar:not(#pvl-video-hud):not(#pvl-video-hud *),
     header:not(#pvl-video-hud *),
     nav:not(#pvl-video-hud *),
+    footer:not(#pvl-video-hud *),
     [class*="topbar"]:not(#pvl-video-hud):not(#pvl-video-hud *),
     [class*="control-bar"]:not(#pvl-video-hud):not(#pvl-video-hud *),
     [class*="ControlBar"]:not(#pvl-video-hud):not(#pvl-video-hud *),
@@ -263,7 +370,7 @@ const HUD_INIT_SCRIPT = (minimalHud) => {
     [class*="floating-toolbar"]:not(#pvl-video-hud):not(#pvl-video-hud *),
     [class*="hint"]:not(#pvl-video-hud):not(#pvl-video-hud *),
     [class*="Hint"]:not(#pvl-video-hud):not(#pvl-video-hud *),
-    ${minimalHud ? '[class*="regime-badge"]:not(#pvl-video-hud):not(#pvl-video-hud *), [class*="RegimeStatus"]:not(#pvl-video-hud):not(#pvl-video-hud *),' : ""}
+    ${minimalHud ? '[data-video-pip="keep"]:not(#pvl-video-hud):not(#pvl-video-hud *), [class*="regime-badge"]:not(#pvl-video-hud):not(#pvl-video-hud *), [class*="RegimeStatus"]:not(#pvl-video-hud):not(#pvl-video-hud *),' : ""}
     button:not(#pvl-video-hud button) {
       display: none !important;
       opacity: 0 !important;
@@ -324,21 +431,22 @@ const HUD_INIT_SCRIPT = (minimalHud) => {
   `;
   document.head.appendChild(style);
 
-  // Cleanly hide dynamic floating UI panels (like "挡板显示", "左键拖元件", and regime card in minimal mode)
+  // Cleanly hide dynamic floating UI panels (legacy convex-lens text filter scoped strictly to convex-lens)
   const sweepChrome = () => {
     for (const el of document.querySelectorAll("div, span, p, section, aside")) {
       if (el.closest("#pvl-video-hud")) continue;
+      if (!minimalHud && el.closest('[data-video-pip="keep"]')) continue;
       if (el.querySelector("canvas")) continue;
       const t = (el.textContent || "").trim();
       if (!t || t.length > 80) continue;
       if (t.includes("左键拖元件") || t.includes("滚轮缩放")) {
         el.style.setProperty("display", "none", "important");
-      } else if (t === "挡板显示" || t.startsWith("挡板显示")) {
+      } else if (legacyConvexLensChrome && (t === "挡板显示" || t.startsWith("挡板显示"))) {
         const box = el.parentElement && !el.parentElement.querySelector("canvas") && (el.parentElement.textContent || "").trim().length <= 80
           ? el.parentElement
           : el;
         box.style.setProperty("display", "none", "important");
-      } else if (minimalHud && (t.includes("放大率") || t.includes("照相机") || t.includes("投影仪") || t.includes("1字屏剪影") || t.includes("移动火焰") || t.includes("发光点 y"))) {
+      } else if (legacyConvexLensChrome && minimalHud && (t.includes("放大率") || t.includes("照相机") || t.includes("投影仪") || t.includes("1字屏剪影") || t.includes("移动火焰") || t.includes("发光点 y"))) {
         el.style.setProperty("display", "none", "important");
       }
     }
@@ -416,6 +524,8 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
 
     if (opts.encoder === "h264_nvenc") {
       ffArgs.push("-c:v", "h264_nvenc", "-profile:v", "high", "-preset", "p4", "-rc", "vbr", "-cq", String(opts.crf), "-b:v", "0");
+    } else if (opts.encoder === "h264_qsv") {
+      ffArgs.push("-c:v", "h264_qsv", "-profile:v", "high", "-global_quality", String(opts.crf));
     } else {
       ffArgs.push("-c:v", "libx264", "-profile:v", "high", "-level", "4.1", "-preset", opts.preset, "-crf", String(opts.crf));
     }
@@ -490,53 +600,120 @@ function renderShotViaPipe(page, sceneId, timeline, shot, fps, outMp4, keyframes
     (async () => {
       const kfPoints = [0.22, 0.55, 0.85].map((r) => Math.min(shot.durationFrames - 1, Math.max(0, Math.floor(shot.durationFrames * r))));
       const firedOnce = new Set();
+      const renderDomSub = opts.effectiveSubtitleMode === "dom";
+      const ls = shot.lessonState || {};
+      const hasContinuousAnim = Boolean(
+        ls.deterministicClock
+        || ls.disableStaticReuse
+        || ls.start?.playing
+        || ls.start?.playingFlow
+        || ls.start?.modeB2DPlaying
+        || ls.start?.playRayAnim
+        || ls.start?.assemblyPlaying
+        || ls.start?.pathPlaying
+        || (ls.events || []).some((e) => e.patch?.playing || e.patch?.playingFlow || e.patch?.modeB2DPlaying || e.patch?.playRayAnim || e.patch?.assemblyPlaying || e.patch?.pathPlaying)
+        || (ls.onceEvents || []).some((e) => e.patch?.playing || e.patch?.playingFlow || e.patch?.modeB2DPlaying || e.patch?.playRayAnim || e.patch?.assemblyPlaying || e.patch?.pathPlaying)
+      );
+      const allowStaticReuse = opts.staticReuse && !hasContinuousAnim;
+      const STATIC_SETTLE_FRAMES = 10;
+      let prevSig = null;
+      let unchangedStreak = 0;
+      let lastFrameBuf = null;
+      let lastFrameHadLiveMotion = true;
+      let reusedCount = 0;
+
       try {
         for (let f = 0; f < shot.durationFrames; f++) {
           if (ffClosed || ff.stdin.destroyed) break;
+          const prevFiredSize = firedOnce.size;
           const st = computeShotFrameState(shot, f, fps, firedOnce);
-
-          await page.evaluate(
-            async ({ sid, patch, camera, subtitle, stepDt }) => {
-              const dir = window.__physicsvizlab_director;
-              if (dir && dir.has(sid)) {
-                if (patch && Object.keys(patch).length > 0) {
-                  dir.applyState(sid, patch);
-                }
-                if (camera) {
-                  dir.setCameraPose(sid, camera.pos, camera.target, false);
-                }
-                if (stepDt > 0 && typeof dir.stepClock === "function") {
-                  dir.stepClock(sid, stepDt);
-                }
-              }
-              if (window.__pvlUpdateVideoHud) {
-                window.__pvlUpdateVideoHud({ subtitle });
-              }
-              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-            },
-            {
-              sid: sceneId,
-              patch: st.patch,
-              camera: st.camera,
-              subtitle: st.activeSub,
-              stepDt: shot.lessonState?.deterministicClock ? 1 / fps : 0,
-            }
-          );
-
-          if (ffClosed || ff.stdin.destroyed) break;
+          const hudSubtitle = renderDomSub ? st.activeSub : "";
+          const frameSig = allowStaticReuse
+            ? JSON.stringify([st.patch, st.camera, hudSubtitle, firedOnce.size])
+            : null;
           const kfSlot = kfPoints.indexOf(f);
-          if (kfSlot !== -1) {
-            const kfBuf = await page.screenshot({ type: "png" });
-            const suffix = kfSlot === 1 ? "" : `_p${kfSlot + 1}`;
-            fs.writeFileSync(path.join(keyframesDir, `${shot.id}${suffix}.png`), kfBuf);
+
+          let buf;
+          if (
+            allowStaticReuse
+            && !lastFrameHadLiveMotion
+            && kfSlot === -1
+            && firedOnce.size === prevFiredSize
+            && frameSig === prevSig
+            && unchangedStreak >= STATIC_SETTLE_FRAMES
+            && lastFrameBuf
+          ) {
+            buf = lastFrameBuf;
+            reusedCount += 1;
+          } else {
+            const evalRes = await page.evaluate(
+              async ({ sid, patch, camera, subtitle, stepDt }) => {
+                const dir = window.__physicsvizlab_director;
+                let hasLiveMotion = false;
+                if (dir && dir.has(sid)) {
+                  if (patch && Object.keys(patch).length > 0) {
+                    dir.applyState(sid, patch);
+                  }
+                  if (camera) {
+                    dir.setCameraPose(sid, camera.pos, camera.target, false);
+                  }
+                  if (stepDt > 0 && typeof dir.stepClock === "function") {
+                    dir.stepClock(sid, stepDt);
+                  }
+                  const live = typeof dir.getState === "function" ? dir.getState(sid) : null;
+                  if (live && typeof live === "object") {
+                    hasLiveMotion = Boolean(
+                      live.playing === true
+                      || live.playingFlow === true
+                      || live.modeB2DPlaying === true
+                      || live.assemblyPlaying === true
+                      || live.pathPlaying === true
+                      || (typeof live.windingPlaying === "string" && live.windingPlaying !== "none")
+                      || live.sourceKind === "candle"
+                    );
+                  }
+                }
+                if (window.__pvlUpdateVideoHud) {
+                  window.__pvlUpdateVideoHud({ subtitle });
+                }
+                await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                return { hasLiveMotion };
+              },
+              {
+                sid: sceneId,
+                patch: st.patch,
+                camera: st.camera,
+                subtitle: hudSubtitle,
+                stepDt: shot.lessonState?.deterministicClock ? 1 / fps : 0,
+              }
+            );
+            lastFrameHadLiveMotion = Boolean(evalRes?.hasLiveMotion);
+
+            if (ffClosed || ff.stdin.destroyed) break;
+            if (kfSlot !== -1) {
+              const kfBuf = await page.screenshot({ type: "png" });
+              const suffix = kfSlot === 1 ? "" : `_p${kfSlot + 1}`;
+              fs.writeFileSync(path.join(keyframesDir, `${shot.id}${suffix}.png`), kfBuf);
+            }
+            buf = isJpeg
+              ? await page.screenshot({ type: "jpeg", quality: opts.jpegQuality })
+              : await page.screenshot({ type: "png" });
+            lastFrameBuf = buf;
+            if (frameSig === prevSig && firedOnce.size === prevFiredSize) {
+              unchangedStreak += 1;
+            } else {
+              prevSig = frameSig;
+              unchangedStreak = 0;
+            }
           }
-          const buf = isJpeg
-            ? await page.screenshot({ type: "jpeg", quality: opts.jpegQuality })
-            : await page.screenshot({ type: "png" });
+
           if (ffClosed || ff.stdin.destroyed) break;
           if (!ff.stdin.write(buf)) {
             await waitForDrainOrExit();
           }
+        }
+        if (reusedCount > 0) {
+          console.log(`  [STATIC REUSE] ${shot.id}: reused ${reusedCount}/${shot.durationFrames} static frame(s)`);
         }
         if (!ffClosed && !ff.stdin.destroyed) {
           ff.stdin.end();
@@ -619,7 +796,10 @@ async function loadLessonPage(page, lessonFileUrl, sceneId, urlQuery, minimalHud
     sceneId,
     { timeout: 30000 }
   );
-  await page.evaluate(HUD_INIT_SCRIPT, minimalHud);
+  await page.evaluate(HUD_INIT_SCRIPT, {
+    minimalHud,
+    legacyConvexLensChrome: sceneId === "convex-lens",
+  });
   const canvasRect = await page.evaluate(async () => {
     window.dispatchEvent(new Event("resize"));
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -649,9 +829,13 @@ async function main() {
   const sceneId = timeline.sceneId || "convex-lens";
   const minimalHud = Boolean(timeline.minimalHud);
   const stageOnly = Boolean(timeline.stageOnly ?? minimalHud);
+  const effectiveSubtitleMode = args.subtitleMode || timeline.subtitleMode || "dom";
+  args.effectiveSubtitleMode = effectiveSubtitleMode;
+  args.encoder = probeWorkingEncoder(args.encoder);
 
   const cacheDir = path.dirname(tlPath);
-  const shotsCacheDir = path.join(cacheDir, `shots_${args.width}x${args.height}_${args.encoder}_crf${args.crf}`);
+  const subCacheTag = effectiveSubtitleMode === "dom" ? "" : "_clean";
+  const shotsCacheDir = path.join(cacheDir, `shots_${args.width}x${args.height}_${args.encoder}_crf${args.crf}${subCacheTag}`);
   const keyframesDir = path.join(cacheDir, `keyframes_${args.width}x${args.height}`);
   fs.mkdirSync(shotsCacheDir, { recursive: true });
   fs.mkdirSync(keyframesDir, { recursive: true });
@@ -667,9 +851,11 @@ async function main() {
   const fps = timeline.fps || 30;
   const toRender = [];
   const concatList = [];
+  const snapManifest = [];
 
   for (const { s, idx } of selectedIndices) {
-    const segPath = path.join(shotsCacheDir, `${s.id}_${s.shotHash}.mp4`);
+    const hashKey = effectiveSubtitleMode === "dom" ? s.shotHash : (s.cleanShotHash || s.shotHash);
+    const segPath = path.join(shotsCacheDir, `${s.id}_${hashKey}.mp4`);
     concatList.push(segPath);
     if (!args.force && !args.snapshotsOnly && fs.existsSync(segPath) && fs.statSync(segPath).size > 1024) {
       console.log(`[CACHE HIT] ${s.id} (${s.durationFrames}f) -> ${path.basename(segPath)}`);
@@ -681,8 +867,8 @@ async function main() {
   const totalT0 = Date.now();
   if (toRender.length > 0) {
     const launchArgs = args.softwareGl
-      ? ["--disable-gpu-sandbox", "--enable-unsafe-swiftshader"]
-      : ["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-webgl"];
+      ? ["--force-color-profile=srgb", "--disable-gpu-sandbox", "--enable-unsafe-swiftshader"]
+      : ["--force-color-profile=srgb", "--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-webgl"];
 
     const browser = await chromium.launch({
       headless: true,
@@ -703,7 +889,8 @@ async function main() {
             const myIdx = nextIdx++;
             if (myIdx >= toRender.length) break;
             const item = toRender[myIdx];
-            const rawQuery = item.s.lessonState?.urlQuery ?? loadedQuery ?? "mode=mode-a";
+            const defaultQuery = sceneId === "convex-lens" ? "mode=mode-a" : "";
+            const rawQuery = item.s.lessonState?.urlQuery ?? loadedQuery ?? defaultQuery;
             const wantQuery = appendStageOnlyQuery(rawQuery, stageOnly);
             if (loadedQuery === null || item.s.lessonState?.forceReload || wantQuery !== loadedQuery) {
               console.log(`[W${workerId} LOAD] ${item.s.id} -> ?${wantQuery}`);
@@ -738,17 +925,27 @@ async function main() {
                     sid: sceneId,
                     patch: st.patch,
                     camera: st.camera,
-                    subtitle: st.activeSub,
+                    subtitle: effectiveSubtitleMode === "none" ? "" : st.activeSub,
                     settleFrames: args.settleFrames,
                     stepDt: 1 / fps,
                   }
                 );
+                const snapFile = `snap_${item.s.id}_${ri + 1}.png`;
                 const buf = await page.screenshot({ type: "png" });
-                fs.writeFileSync(path.join(keyframesDir, `snap_${item.s.id}_${ri + 1}.png`), buf);
+                fs.writeFileSync(path.join(keyframesDir, snapFile), buf);
+                snapManifest.push({
+                  order: item.idx * 100 + ri,
+                  file: snapFile,
+                  shotId: item.s.id,
+                  label: snapPts[ri].label,
+                  ratio: Number(snapPts[ri].ratio.toFixed(3)),
+                  sec: Number((fIdx / fps).toFixed(2)),
+                  subtitle: st.activeSub || "",
+                });
               }
               continue;
             }
-            console.log(`[W${workerId} RENDER] ${item.s.id} (${item.s.durationFrames}f, ${item.s.durationSec}s) @ ${args.width}x${args.height} [${args.encoder}]...`);
+            console.log(`[W${workerId} RENDER] ${item.s.id} (${item.s.durationFrames}f, ${item.s.durationSec}s) @ ${args.width}x${args.height} [${args.encoder}/${effectiveSubtitleMode}]...`);
             await renderShotViaPipe(page, sceneId, timeline, item.s, fps, item.segPath, keyframesDir, args);
             const dt = ((Date.now() - t0) / 1000).toFixed(1);
             const rfps = (item.s.durationFrames / Math.max(0.1, (Date.now() - t0) / 1000)).toFixed(1);
@@ -766,6 +963,18 @@ async function main() {
   }
 
   if (args.snapshotsOnly) {
+    snapManifest.sort((a, b) => a.order - b.order);
+    const manifestPath = path.join(keyframesDir, "snap_manifest.json");
+    fs.writeFileSync(manifestPath, JSON.stringify(snapManifest, null, 2), "utf-8");
+    const contactScript = path.join(SCRIPT_DIR, "make-contact-sheet.py");
+    const contactOut = path.join(keyframesDir, "contact_sheet.png");
+    if (fs.existsSync(contactScript) && snapManifest.length > 0) {
+      try {
+        execFileSync(resolvePythonBin(), [contactScript, "--manifest", manifestPath, "--out", contactOut], { stdio: "inherit" });
+      } catch (err) {
+        console.warn(`[WARN] Contact sheet generation skipped: ${err?.message || err}`);
+      }
+    }
     console.log(`[OK] Snapshots saved to ${keyframesDir}`);
     return;
   }
@@ -773,37 +982,46 @@ async function main() {
   const outMp4 = path.resolve(args.out);
   const tmpOutMp4 = `${outMp4}.tmp.mp4`;
   fs.mkdirSync(path.dirname(outMp4), { recursive: true });
-  const listFile = path.join(cacheDir, `concat_${args.width}x${args.height}_${args.encoder}_crf${args.crf}.txt`);
+  const listFile = path.join(cacheDir, `concat_${args.width}x${args.height}_${args.encoder}_crf${args.crf}${subCacheTag}.txt`);
   const escapeConcatPath = (p) => p.replace(/\\/g, "/").replace(/'/g, "'\\''");
   fs.writeFileSync(listFile, concatList.map((p) => `file '${escapeConcatPath(p)}'`).join("\n") + "\n", "utf-8");
 
+  let assTarget = null;
+  if (effectiveSubtitleMode === "ass") {
+    if (args.onlyShots) {
+      assTarget = writeSubsetAssFile(path.join(cacheDir, "subset_mux.ass"), timeline, selectedIndices, fps);
+    } else if (timeline.assFile && fs.existsSync(timeline.assFile)) {
+      assTarget = path.resolve(timeline.assFile);
+    } else {
+      assTarget = writeSubsetAssFile(path.join(cacheDir, "full_mux.ass"), timeline, selectedIndices, fps);
+    }
+  }
+  const burnAss = Boolean(assTarget);
+  const muxArgs = ["-y", "-f", "concat", "-safe", "0", "-i", listFile];
+  if (burnAss) {
+    const assEscaped = escapeFfmpegFilterPath(assTarget);
+    console.log(`[MUX+ASS] Burning decoupled ASS subtitles from ${path.basename(assTarget)}...`);
+    muxArgs.push("-vf", `ass='${assEscaped}',format=yuv420p`);
+    if (args.encoder === "h264_nvenc") {
+      muxArgs.push("-c:v", "h264_nvenc", "-profile:v", "high", "-preset", "p4", "-rc", "vbr", "-cq", String(args.crf), "-b:v", "0");
+    } else if (args.encoder === "h264_qsv") {
+      muxArgs.push("-c:v", "h264_qsv", "-profile:v", "high", "-global_quality", String(args.crf));
+    } else {
+      muxArgs.push("-c:v", "libx264", "-profile:v", "high", "-level", "4.1", "-preset", "fast", "-crf", String(args.crf));
+    }
+    muxArgs.push("-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv");
+  } else {
+    muxArgs.push("-c:v", "copy");
+  }
+
   if (args.loudnorm) {
     console.log(`[MUX+LOUDNORM] Concatenating ${concatList.length} shots with EBU R128 (-16 LUFS)...`);
-    execFileSync(
-      "ffmpeg",
-      [
-        "-y",
-        "-f", "concat",
-        "-safe", "0",
-        "-i", listFile,
-        "-c:v", "copy",
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-        "-c:a", "aac",
-        "-b:a", "192k",
-        "-ar", "48000",
-        "-ac", "2",
-        "-movflags", "+faststart",
-        tmpOutMp4,
-      ],
-      { stdio: "inherit" }
-    );
+    muxArgs.push("-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2");
   } else {
-    execFileSync(
-      "ffmpeg",
-      ["-y", "-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy", "-movflags", "+faststart", tmpOutMp4],
-      { stdio: "inherit" }
-    );
+    muxArgs.push("-c:a", "copy");
   }
+  muxArgs.push("-movflags", "+faststart", tmpOutMp4);
+  execFileSync("ffmpeg", muxArgs, { stdio: "inherit" });
 
   renameWithRetry(tmpOutMp4, outMp4);
   const sizeMb = (fs.statSync(outMp4).size / (1024 * 1024)).toFixed(2);
@@ -814,7 +1032,12 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+export { escapeFfmpegFilterPath, fmtAssTime, parseArgs };
+
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

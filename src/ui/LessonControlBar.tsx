@@ -49,7 +49,7 @@ export function LessonControlBar({
   children,
 }: LessonControlBarProps) {
   return (
-    <section className={className} aria-label={ariaLabel}>
+    <section className={className} aria-label={ariaLabel} data-video-chrome="hide">
       {children}
     </section>
   );

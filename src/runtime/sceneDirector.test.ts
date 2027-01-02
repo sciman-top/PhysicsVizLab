@@ -110,4 +110,45 @@ describe('SceneDirectorHost', () => {
     expect(host.stepClock('stepper', 0.25)).toBe(true);
     expect(stepped).toBeCloseTo(0.25, 9);
   });
+
+  it('bridges fallback camera rigs and exports storyboard video snapshots cleanly', () => {
+    const host = createSceneDirectorHost();
+    let pose = { pos: [1, 2, 3] as [number, number, number], target: [0, 0, 0] as [number, number, number] };
+    const baseController: SceneDirectorController = {
+      getState: () => ({ mode: 'path', p: 0.5 }),
+      applyState: () => {},
+      reset: () => {},
+      setNormalizedProgress: () => {},
+      getReadyStatus: () => ({ ready: true }),
+      getUrlQuery: () => 'mode=path&p=0.5',
+    };
+    host.register('demo', baseController);
+
+    expect(host.getCameraPose('demo')).toBeNull();
+    expect(host.setCameraPose('demo', [4, 5, 6], [0, 1, 0])).toBe(false);
+
+    const unregister = host.registerCameraRig({
+      getPose: () => pose,
+      setPose: (pos, target) => {
+        pose = { pos, target };
+      },
+    });
+    expect(host.getCameraPose('demo')).toEqual({ pos: [1, 2, 3], target: [0, 0, 0] });
+    expect(host.setCameraPose('demo', [10, 2, 8], [0, 1, 0])).toBe(true);
+    expect(host.getCameraPose('demo')).toEqual({ pos: [10, 2, 8], target: [0, 1, 0] });
+
+    const snap = JSON.parse(host.exportVideoSnapshot('demo')) as {
+      schemaVersion: string;
+      sceneId: string;
+      urlQuery: string;
+      camera: { pos: number[]; target: number[] };
+    };
+    expect(snap.schemaVersion).toBe('1.1');
+    expect(snap.sceneId).toBe('demo');
+    expect(snap.urlQuery).toBe('mode=path&p=0.5');
+    expect(snap.camera).toEqual({ pos: [10, 2, 8], target: [0, 1, 0] });
+
+    unregister();
+    expect(host.getCameraPose('demo')).toBeNull();
+  });
 });

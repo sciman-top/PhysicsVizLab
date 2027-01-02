@@ -152,8 +152,13 @@ def synthesize_gemini_tts(
     return []
 
 
+def strip_highlight_markup(s: str) -> str:
+    """Remove ==highlight== display markers while keeping the underlying text intact."""
+    return re.sub(r"==([^=]+)==", r"\1", s)
+
+
 def strip_punct(s: str) -> str:
-    return re.sub(r"[\s。！？；，、：“”\"'（）()《》【】\[\]\-—·…]", "", s)
+    return re.sub(r"[\s。！？；，、：“”\"'（）()《》【】\[\]\-—·…=]", "", strip_highlight_markup(s))
 
 
 _WHISPER_MODELS: dict[str, Any] = {}
@@ -359,6 +364,163 @@ def map_clauses_to_timings(
     return timed
 
 
+VALID_EASINGS = {"easeInOut", "linear", "easeOut", "easeIn", "hold"}
+VALID_SUBTITLE_MODES = {"dom", "ass", "none"}
+KNOWN_SHOT_TYPOS = {
+    "lessonStates": "lessonState",
+    "audio_override": "audioOverride",
+    "spoken_narration": "spokenNarration",
+    "silentDuration": "silentDurationSec",
+}
+KNOWN_LS_TYPOS = {
+    "onceEvent": "onceEvents",
+    "event": "events",
+    "track": "tracks",
+    "cameraTracks": "cameraTrack",
+    "url_query": "urlQuery",
+}
+KNOWN_CUE_TYPOS = {
+    "at_cue": "atCue",
+    "offsetSec": "cueOffsetSec",
+    "cueOffset": "cueOffsetSec",
+    "occurrence": "cueOccurrence",
+}
+
+
+def find_all_occurrences(haystack: str, needle: str) -> list[int]:
+    positions: list[int] = []
+    start = 0
+    while True:
+        idx = haystack.find(needle, start)
+        if idx == -1:
+            break
+        positions.append(idx)
+        start = idx + 1
+    return positions
+
+
+def validate_storyboard(
+    sb: dict[str, Any],
+    sb_dir: pathlib.Path,
+) -> tuple[list[str], list[str], list[str]]:
+    """Static pre-flight validator run before any TTS synthesis (or via --dry-run)."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    summary: list[str] = []
+
+    for req in ("slug", "title", "shots"):
+        if not sb.get(req):
+            errors.append(f"Missing required top-level field '{req}'")
+    shots = sb.get("shots")
+    if not isinstance(shots, list) or len(shots) == 0:
+        errors.append("'shots' must be a non-empty array")
+        return errors, warnings, summary
+
+    sub_mode = sb.get("subtitleMode", "dom")
+    if sub_mode not in VALID_SUBTITLE_MODES:
+        errors.append(f"Invalid subtitleMode {sub_mode!r}; expected one of {sorted(VALID_SUBTITLE_MODES)}")
+
+    is_lesson = bool(sb.get("lessonHtml"))
+    if is_lesson:
+        lesson_path = (sb_dir / sb["lessonHtml"]).resolve()
+        if not lesson_path.exists():
+            errors.append(f"lessonHtml not found: {lesson_path}")
+        if not sb.get("sceneId"):
+            warnings.append("Missing top-level 'sceneId'; strongly recommended for cross-scene storyboards")
+    else:
+        for req_path_key in ("diagramPath", "imagePath"):
+            if sb.get(req_path_key):
+                resolved_p = (sb_dir / sb[req_path_key]).resolve()
+                if not resolved_p.exists():
+                    errors.append(f"{req_path_key} not found: {resolved_p}")
+
+    seen_ids: set[str] = set()
+    est_total_sec = 0.0
+    total_cues = 0
+
+    def check_cue_item(sid: str, label: str, item: dict[str, Any], narration_clean: str, allow_easing: bool) -> None:
+        nonlocal total_cues
+        for bad, good in KNOWN_CUE_TYPOS.items():
+            if bad in item:
+                errors.append(f"Shot '{sid}' ({label}): typo key '{bad}', did you mean '{good}'?")
+        if allow_easing and "easing" in item and item["easing"] not in VALID_EASINGS:
+            errors.append(f"Shot '{sid}' ({label}): invalid easing {item['easing']!r}; valid={sorted(VALID_EASINGS)}")
+        if "cueOccurrence" in item:
+            occ = item["cueOccurrence"]
+            if not isinstance(occ, int) or isinstance(occ, bool) or occ < 1:
+                errors.append(f"Shot '{sid}' ({label}): cueOccurrence must be an integer >= 1")
+        if item.get("atCue"):
+            total_cues += 1
+            needle = strip_punct(str(item["atCue"]))
+            if not needle:
+                errors.append(f"Shot '{sid}' ({label}): empty atCue")
+                return
+            matches = find_all_occurrences(narration_clean, needle)
+            if not matches:
+                errors.append(f"Shot '{sid}' ({label}): atCue {item['atCue']!r} not found in narration")
+            else:
+                occ = item.get("cueOccurrence")
+                if occ is not None and isinstance(occ, int) and occ > len(matches):
+                    errors.append(
+                        f"Shot '{sid}' ({label}): cueOccurrence={occ} exceeds match count ({len(matches)}) for {item['atCue']!r}"
+                    )
+                elif occ is None and len(matches) > 1:
+                    warnings.append(
+                        f"Shot '{sid}' ({label}): atCue {item['atCue']!r} matches {len(matches)} places in narration; "
+                        "set 'cueOccurrence' or use a longer phrase to disambiguate"
+                    )
+
+    for shot in shots:
+        sid = str(shot.get("id", "")).strip()
+        if not sid:
+            errors.append("Encountered shot with empty 'id'")
+            continue
+        if sid in seen_ids:
+            errors.append(f"Duplicate shot id: '{sid}'")
+        seen_ids.add(sid)
+
+        for bad, good in KNOWN_SHOT_TYPOS.items():
+            if bad in shot:
+                errors.append(f"Shot '{sid}': typo key '{bad}', did you mean '{good}'?")
+
+        narration = str(shot.get("narration", "")).strip()
+        clean_nar = strip_punct(narration)
+        est_sec = round(len(clean_nar) / 4.5 + float(shot.get("padStartSec", 0.14)) + float(shot.get("padEndSec", 0.24)), 1) if clean_nar else float(shot.get("silentDurationSec", 2.8))
+        est_total_sec += est_sec
+        if est_sec > 36.0:
+            warnings.append(
+                f"Shot '{sid}' (~{est_sec:.1f}s, {len(clean_nar)} chars) exceeds 36s; consider splitting into 15-25s beats for steadier TTS & finer cache"
+            )
+
+        ls = shot.get("lessonState")
+        shot_cues_before = total_cues
+        if isinstance(ls, dict):
+            for bad, good in KNOWN_LS_TYPOS.items():
+                if bad in ls:
+                    errors.append(f"Shot '{sid}' (lessonState): typo key '{bad}', did you mean '{good}'?")
+            for list_key in ("events", "onceEvents"):
+                for idx, ev in enumerate(ls.get(list_key) or []):
+                    if isinstance(ev, dict):
+                        check_cue_item(sid, f"{list_key}[{idx}]", ev, clean_nar, allow_easing=False)
+            if isinstance(ls.get("tracks"), dict):
+                for tname, kfs in ls["tracks"].items():
+                    if isinstance(kfs, list):
+                        for idx, kf in enumerate(kfs):
+                            if isinstance(kf, dict):
+                                check_cue_item(sid, f"tracks.{tname}[{idx}]", kf, clean_nar, allow_easing=True)
+            if isinstance(ls.get("cameraTrack"), list):
+                for idx, kf in enumerate(ls["cameraTrack"]):
+                    if isinstance(kf, dict):
+                        check_cue_item(sid, f"cameraTrack[{idx}]", kf, clean_nar, allow_easing=True)
+
+        summary.append(
+            f"  - {sid:32s} | {len(clean_nar):3d} chars | ~{est_sec:4.1f}s | cues={total_cues - shot_cues_before}"
+        )
+
+    summary.insert(0, f"[PREFLIGHT] {sb.get('slug', '?')} ({len(shots)} shots, ~{est_total_sec:.1f}s est, {total_cues} atCue anchors)")
+    return errors, warnings, summary
+
+
 def resolve_cue_ratio(
     sid: str,
     cue_text: str,
@@ -366,6 +528,7 @@ def resolve_cue_ratio(
     cue_offset_sec: float,
     subtitles: list[dict[str, Any]],
     actual_dur: float,
+    cue_occurrence: int | None = None,
 ) -> float:
     """Resolve a semantic phrase cue (atCue) to a normalized [0, 1] shot ratio."""
     needle = strip_punct(cue_text)
@@ -384,9 +547,15 @@ def resolve_cue_ratio(
             char_spans.append((ch, t0 + i * step, t0 + (i + 1) * step))
 
     haystack = "".join(c[0] for c in char_spans)
-    pos = haystack.find(needle)
-    if pos == -1:
+    matches = find_all_occurrences(haystack, needle)
+    if not matches:
         raise ValueError(f"Shot '{sid}': atCue {cue_text!r} not found in narration subtitles")
+    occ_idx = (cue_occurrence or 1) - 1
+    if occ_idx < 0 or occ_idx >= len(matches):
+        raise ValueError(
+            f"Shot '{sid}': cueOccurrence={cue_occurrence} out of range (found {len(matches)} match(es) for {cue_text!r})"
+        )
+    pos = matches[occ_idx]
 
     sec = char_spans[pos + len(needle) - 1][2] if cue_edge == "end" else char_spans[pos][1]
     sec += float(cue_offset_sec or 0.0)
@@ -417,6 +586,7 @@ def resolve_lesson_state_cues(
                     float(ev.get("cueOffsetSec", 0.0)),
                     subtitles,
                     actual_dur,
+                    ev.get("cueOccurrence"),
                 )
                 resolved_count += 1
 
@@ -434,6 +604,7 @@ def resolve_lesson_state_cues(
                         float(kf.get("cueOffsetSec", 0.0)),
                         subtitles,
                         actual_dur,
+                        kf.get("cueOccurrence"),
                     )
                     has_cue = True
                     resolved_count += 1
@@ -451,6 +622,7 @@ def resolve_lesson_state_cues(
                     float(kf.get("cueOffsetSec", 0.0)),
                     subtitles,
                     actual_dur,
+                    kf.get("cueOccurrence"),
                 )
                 has_cam_cue = True
                 resolved_count += 1
@@ -514,6 +686,50 @@ def fmt_srt_time(sec: float) -> str:
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
 
+def fmt_ass_time(sec: float) -> str:
+    cs = int(round(max(0.0, sec) * 100))
+    h, rem = divmod(cs, 360_000)
+    m, rem = divmod(rem, 6_000)
+    s, cs = divmod(rem, 100)
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
+
+
+def format_ass_text(text: str) -> str:
+    escaped = text.replace("\\", r"\\").replace("{", r"\{").replace("}", r"\}")
+    return re.sub(r"==([^=]+)==", r"{\\c&H0047E0FD&\\b1}\1{\\r}", escaped)
+
+
+def write_ass_subtitles(
+    ass_path: pathlib.Path,
+    title: str,
+    canvas_w: float,
+    canvas_h: float,
+    dialogues: list[tuple[float, float, str]],
+) -> None:
+    """Write PhysicsVizLab styled ASS subtitle file (for decoupled 3-second FFmpeg burn-in or soft subs)."""
+    header = [
+        "[Script Info]",
+        f"Title: {title}",
+        "ScriptType: v4.00+",
+        f"PlayResX: {int(round(canvas_w))}",
+        f"PlayResY: {int(round(canvas_h))}",
+        "ScaledBorderAndShadow: yes",
+        "WrapStyle: 2",
+        "",
+        "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+        "Style: Default,Microsoft YaHei,42,&H00FFFFFF,&H0047E0FD,&H38180D09,&H38180D09,1,0,0,0,100,100,1,0,3,14,0,2,110,110,32,1",
+        "",
+        "[Events]",
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ]
+    for start_s, end_s, txt in dialogues:
+        header.append(
+            f"Dialogue: 0,{fmt_ass_time(start_s)},{fmt_ass_time(end_s)},Default,,0,0,0,,{format_ass_text(txt)}"
+        )
+    ass_path.write_text("\n".join(header) + "\n", encoding="utf-8-sig")
+
+
 async def build_timeline(
     storyboard_path: pathlib.Path,
     cache_dir: pathlib.Path,
@@ -524,6 +740,14 @@ async def build_timeline(
 ) -> pathlib.Path:
     sb = json.loads(storyboard_path.read_text(encoding="utf-8"))
     sb_dir = storyboard_path.parent
+
+    errors, warnings, _ = validate_storyboard(sb, sb_dir)
+    for w in warnings:
+        print(f"[WARN] {w}", flush=True)
+    if errors:
+        for e in errors:
+            print(f"[ERR]  {e}", file=sys.stderr, flush=True)
+        raise SystemExit(1)
 
     is_lesson = bool(sb.get("lessonHtml"))
     lesson_html_abs: pathlib.Path | None = None
@@ -563,6 +787,7 @@ async def build_timeline(
 
     timeline_shots: list[dict[str, Any]] = []
     srt_lines: list[str] = []
+    ass_dialogues: list[tuple[float, float, str]] = []
     srt_index = 1
     global_frame = 0
     global_sec = 0.0
@@ -570,7 +795,9 @@ async def build_timeline(
     for shot in sb["shots"]:
         sid = shot["id"]
         narration = shot.get("narration", "").strip()
-        spoken_text = apply_pronunciation(shot.get("spokenNarration", narration).strip(), pron_rules)
+        plain_narration = strip_highlight_markup(narration)
+        spoken_source = strip_highlight_markup(shot.get("spokenNarration", narration).strip())
+        spoken_text = apply_pronunciation(spoken_source, pron_rules)
         audio_override = shot.get("audioOverride")
         pad_start = float(shot.get("padStartSec", default_pad_start))
         pad_end = float(shot.get("padEndSec", default_pad_end))
@@ -621,12 +848,12 @@ async def build_timeline(
             audio_dur = ffprobe_duration(audio_out)
             total_dur = pad_start + audio_dur + pad_end
 
-        if audio_out and not boundaries and narration and align_model != "none":
+        if audio_out and not boundaries and plain_narration and align_model != "none":
             align_cache = audio_dir / f"{sid}_{audio_key}.aligned.{align_model}.json"
             if not force_tts and align_cache.exists():
                 boundaries = json.loads(align_cache.read_text(encoding="utf-8"))
             else:
-                boundaries = align_audio_with_faster_whisper(audio_out, narration, audio_dur, align_model)
+                boundaries = align_audio_with_faster_whisper(audio_out, plain_narration, audio_dur, align_model)
                 if boundaries:
                     align_cache.write_text(json.dumps(boundaries, ensure_ascii=False), encoding="utf-8")
                     print(f"  [Align OK] {sid}: {len(boundaries)} char anchors via faster-whisper ({align_model})", flush=True)
@@ -642,8 +869,9 @@ async def build_timeline(
             srt_lines.append(
                 f"{fmt_srt_time(global_sec + sub['startSec'])} --> {fmt_srt_time(global_sec + sub['endSec'])}"
             )
-            srt_lines.append(sub["text"])
+            srt_lines.append(strip_highlight_markup(sub["text"]))
             srt_lines.append("")
+            ass_dialogues.append((global_sec + sub["startSec"], global_sec + sub["endSec"], sub["text"]))
             srt_index += 1
 
         cam_rect = resolve_camera_rect(shot.get("camera", {"mode": "full"}), comp_map, canvas_w, canvas_h)
@@ -705,35 +933,34 @@ async def build_timeline(
             "lessonState": resolved_lesson_state,
             "subtitles": subtitles,
         }
+        base_hash_payload = {
+            "v": "4.2-lesson-bt709" if is_lesson else "4.0-bt709",
+            "id": sid,
+            "kind": shot_payload["kind"],
+            "chapter": shot["chapter"],
+            "audioKey": audio_key,
+            "lessonHtmlHash": lesson_html_hash,
+            "durationFrames": dur_frames,
+            "cameraRect": cam_rect,
+            "zoomEndMultiplier": shot_payload["zoomEndMultiplier"],
+            "highlightStyle": shot_payload["highlightStyle"],
+            "highlightRects": hl_rects,
+            "wirePaths": shot_payload["wirePaths"],
+            "annotations": shot_payload["annotations"],
+            "lampGlows": shot_payload["lampGlows"],
+            "stateEvents": resolved_events,
+            "principleOverlay": shot_payload["principleOverlay"],
+            "dimOpacity": shot_payload["dimOpacity"],
+            "minimap": shot_payload["minimap"],
+            "callout": shot_payload["callout"],
+            "cardData": shot_payload["cardData"],
+            "lessonState": resolved_lesson_state,
+        }
+        shot_payload["cleanShotHash"] = sha256_str(
+            json.dumps(base_hash_payload, sort_keys=True, ensure_ascii=False)
+        )
         shot_payload["shotHash"] = sha256_str(
-            json.dumps(
-                {
-                    "v": "4.2-lesson-bt709" if is_lesson else "4.0-bt709",
-                    "id": sid,
-                    "kind": shot_payload["kind"],
-                    "chapter": shot["chapter"],
-                    "audioKey": audio_key,
-                    "lessonHtmlHash": lesson_html_hash,
-                    "durationFrames": dur_frames,
-                    "cameraRect": cam_rect,
-                    "zoomEndMultiplier": shot_payload["zoomEndMultiplier"],
-                    "highlightStyle": shot_payload["highlightStyle"],
-                    "highlightRects": hl_rects,
-                    "wirePaths": shot_payload["wirePaths"],
-                    "annotations": shot_payload["annotations"],
-                    "lampGlows": shot_payload["lampGlows"],
-                    "stateEvents": resolved_events,
-                    "principleOverlay": shot_payload["principleOverlay"],
-                    "dimOpacity": shot_payload["dimOpacity"],
-                    "minimap": shot_payload["minimap"],
-                    "callout": shot_payload["callout"],
-                    "cardData": shot_payload["cardData"],
-                    "lessonState": resolved_lesson_state,
-                    "subtitles": subtitles,
-                },
-                sort_keys=True,
-                ensure_ascii=False,
-            )
+            json.dumps({**base_hash_payload, "subtitles": subtitles}, sort_keys=True, ensure_ascii=False)
         )
         timeline_shots.append(shot_payload)
         global_frame += dur_frames
@@ -751,20 +978,26 @@ async def build_timeline(
         "chapters": list(dict.fromkeys(s["chapter"] for s in timeline_shots)),
         "shots": timeline_shots,
     }
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    srt_path = cache_dir / f"{sb['slug']}.srt"
+    srt_path.write_text("\n".join(srt_lines), encoding="utf-8")
+    ass_path = cache_dir / f"{sb['slug']}.ass"
+    write_ass_subtitles(ass_path, sb["title"], canvas_w, canvas_h, ass_dialogues)
+
     if is_lesson:
         timeline["lessonHtml"] = str(lesson_html_abs)
         timeline["lessonHtmlHash"] = lesson_html_hash
         timeline["sceneId"] = sb.get("sceneId", "convex-lens")
         timeline["minimalHud"] = bool(sb.get("minimalHud", False))
         timeline["stageOnly"] = bool(sb.get("stageOnly", sb.get("minimalHud", False)))
+        timeline["subtitleMode"] = sb.get("subtitleMode", "dom")
     else:
         timeline["imagePath"] = str((sb_dir / sb["imagePath"]).resolve())
+    timeline["srtFile"] = str(srt_path.resolve())
+    timeline["assFile"] = str(ass_path.resolve())
 
-    cache_dir.mkdir(parents=True, exist_ok=True)
     tl_path = cache_dir / "timeline.json"
     tl_path.write_text(json.dumps(timeline, ensure_ascii=False, indent=2), encoding="utf-8")
-    srt_path = cache_dir / f"{sb['slug']}.srt"
-    srt_path.write_text("\n".join(srt_lines), encoding="utf-8")
 
     print(
         f"[OK] Timeline V2 built: {len(timeline_shots)} shots, "
@@ -772,6 +1005,7 @@ async def build_timeline(
     )
     print(f"     timeline -> {tl_path}")
     print(f"     srt      -> {srt_path}")
+    print(f"     ass      -> {ass_path}")
     return tl_path
 
 
@@ -783,6 +1017,11 @@ def main() -> int:
     parser.add_argument("--force-tts", action="store_true", help="Re-synthesize all TTS audio ignoring cache")
     parser.add_argument("--ignore-html-hash", action="store_true", help="Do not include lessonHtml SHA-256 in shotHash")
     parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Run static schema/atCue/pacing preflight validation without calling TTS or writing files",
+    )
+    parser.add_argument(
         "--align-model",
         default="base",
         choices=["tiny", "base", "small", "none"],
@@ -792,6 +1031,20 @@ def main() -> int:
 
     sb_path = pathlib.Path(args.storyboard).resolve()
     sb = json.loads(sb_path.read_text(encoding="utf-8"))
+    if args.dry_run:
+        errors, warnings, summary = validate_storyboard(sb, sb_path.parent)
+        for line in summary:
+            print(line)
+        for w in warnings:
+            print(f"[WARN] {w}")
+        for e in errors:
+            print(f"[ERR]  {e}", file=sys.stderr)
+        if errors:
+            print(f"[DRY-RUN FAIL] {len(errors)} error(s), {len(warnings)} warning(s)", file=sys.stderr)
+            return 1
+        print(f"[DRY-RUN PASS] 0 errors, {len(warnings)} warning(s)")
+        return 0
+
     cache_dir = (
         pathlib.Path(args.cache_dir).resolve()
         if args.cache_dir

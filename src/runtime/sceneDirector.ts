@@ -19,6 +19,20 @@
 
 export type SceneDirectorState = Record<string, unknown>;
 
+export type SceneCameraPose = {
+  pos: [number, number, number];
+  target: [number, number, number];
+};
+
+export type SceneCameraRig = {
+  getPose: () => SceneCameraPose | null;
+  setPose: (
+    pos: [number, number, number],
+    target: [number, number, number],
+    smooth?: boolean,
+  ) => void;
+};
+
 export type SceneReadyStatus = {
   ready: boolean;
   error?: string | null;
@@ -34,6 +48,7 @@ export type SceneDirectorController = {
   getUrlQuery?: () => string;
   togglePlay?: () => void;
   stepClock?: (deltaSeconds: number) => void;
+  getCameraPose?: () => SceneCameraPose | null;
   setCameraPose?: (
     pos: [number, number, number],
     target: [number, number, number],
@@ -45,6 +60,14 @@ export type SceneSnapshot = {
   schemaVersion: '1.0';
   sceneId: string;
   state: SceneDirectorState;
+};
+
+export type SceneVideoSnapshot = {
+  schemaVersion: '1.1';
+  sceneId: string;
+  urlQuery: string | null;
+  state: SceneDirectorState;
+  camera: SceneCameraPose | null;
 };
 
 export type SceneDirectorHost = {
@@ -61,13 +84,16 @@ export type SceneDirectorHost = {
   getUrlQuery: (sceneId: string) => string | null;
   togglePlay: (sceneId: string) => boolean;
   stepClock: (sceneId: string, deltaSeconds: number) => boolean;
+  getCameraPose: (sceneId: string) => SceneCameraPose | null;
   setCameraPose: (
     sceneId: string,
     pos: [number, number, number],
     target: [number, number, number],
     smooth?: boolean,
   ) => boolean;
+  registerCameraRig: (rig: SceneCameraRig) => () => void;
   exportSnapshot: (sceneId: string) => string;
+  exportVideoSnapshot: (sceneId: string) => string;
   importSnapshot: (sceneId: string, rawJson: string) => SceneDirectorState;
 };
 
@@ -79,6 +105,10 @@ declare global {
 
 export function createSceneDirectorHost(): SceneDirectorHost {
   const controllers = new Map<string, SceneDirectorController>();
+  const cameraRigs: SceneCameraRig[] = [];
+
+  const getActiveCameraRig = (): SceneCameraRig | null =>
+    cameraRigs.length > 0 ? cameraRigs[cameraRigs.length - 1] ?? null : null;
 
   const requireController = (sceneId: string): SceneDirectorController => {
     const controller = controllers.get(sceneId);
@@ -145,17 +175,52 @@ export function createSceneDirectorHost(): SceneDirectorHost {
       controller.stepClock(deltaSeconds);
       return true;
     },
+    getCameraPose(sceneId) {
+      const controller = controllers.get(sceneId);
+      if (controller?.getCameraPose) {
+        return controller.getCameraPose();
+      }
+      if (!controller) return null;
+      return getActiveCameraRig()?.getPose() ?? null;
+    },
     setCameraPose(sceneId, pos, target, smooth = false) {
       const controller = controllers.get(sceneId);
-      if (!controller?.setCameraPose) return false;
-      controller.setCameraPose(pos, target, smooth);
+      if (controller?.setCameraPose) {
+        controller.setCameraPose(pos, target, smooth);
+        return true;
+      }
+      if (!controller) return false;
+      const fallbackRig = getActiveCameraRig();
+      if (!fallbackRig) return false;
+      fallbackRig.setPose(pos, target, smooth);
       return true;
+    },
+    registerCameraRig(rig) {
+      cameraRigs.push(rig);
+      return () => {
+        const idx = cameraRigs.lastIndexOf(rig);
+        if (idx !== -1) cameraRigs.splice(idx, 1);
+      };
     },
     exportSnapshot(sceneId) {
       const snapshot: SceneSnapshot = {
         schemaVersion: '1.0',
         sceneId,
         state: requireController(sceneId).getState(),
+      };
+      return JSON.stringify(snapshot, null, 2);
+    },
+    exportVideoSnapshot(sceneId) {
+      const controller = requireController(sceneId);
+      const camera = controller.getCameraPose
+        ? controller.getCameraPose()
+        : (getActiveCameraRig()?.getPose() ?? null);
+      const snapshot: SceneVideoSnapshot = {
+        schemaVersion: '1.1',
+        sceneId,
+        urlQuery: controller.getUrlQuery ? controller.getUrlQuery() : null,
+        state: controller.getState(),
+        camera,
       };
       return JSON.stringify(snapshot, null, 2);
     },

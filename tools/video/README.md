@@ -81,26 +81,28 @@ uv run --project tools/video python tools/video/make-contact-sheet.py `
 
 面向 `deliverables/PhysicsVizLab合集/<专题>/<中文名>.html` 离线单课的程序化讲解视频流水线（专属技能规范见 `.agents/skills/lesson-video-production/SKILL.md`，分镜 Schema 见 `tools/video/lesson-storyboard.schema.json`）：
 
-- **HTML 哈希自动联动**：`tts-and-timing.py` 自动计算 `lessonHtml` 的 SHA-256 并写入每个镜头的 `shotHash`（可用 `--ignore-html-hash` 覆盖）；修改 `src/` 并重编离线 HTML 后无需手改 `timeline.json`，自动触发增量重渲。
-- **语义 Cue 锚点（`atCue`）**：`events`、`onceEvents`、`tracks` 与 `cameraTrack` 关键帧支持直接写 `"atCue": "台词关键词"`（可选 `"cueEdge": "start"|"end"` 与 `"cueOffsetSec"`），由 `tts-and-timing.py` 自动反算精确帧位，改台词或换语速时动作不漂移。
-- **洁净舞台（`?stageOnly=1`）与稳态预演**：`minimalHud`/`stageOnly` 默认注入 `?stageOnly=1`；`--snapshots-only` 自动推进 `--settle-frames`（默认 36 帧）并调用 `SceneDirector.stepClock`，确保阻尼/插值收敛后再截图预演。
-- **并行渲染、Windows 锁重试与自动质检**：支持 `--concurrency <N>` 多镜头并行渲染、原子重命名防 `EPERM` 重试，以及拼接完成后自动运行 `check-audio.py`（可用 `--no-qa` 跳过）。
+- **HTML 哈希自动联动与静态预检**：`tts-and-timing.py` 支持 `--dry-run` 零成本预检（拦截拼写错键、非法 `easing`、缺失/重名 `atCue` 与超长镜头）；正式运行自动计算 `lessonHtml` SHA-256 纳入 `shotHash`/`cleanShotHash`（可用 `--ignore-html-hash` 覆盖），并同步输出 `.srt` 与带 `==高亮==` 样式的 `.ass` 字幕。
+- **语义 Cue 锚点（`atCue`）与分段缓动**：`events`、`onceEvents`、`tracks` 与 `cameraTrack` 关键帧支持 `"atCue"`、`"cueEdge"`、`"cueOffsetSec"`、`"cueOccurrence"`（重复短语消歧）及 `"easing": "easeInOut"|"linear"|"easeOut"|"easeIn"|"hold"`。
+- **跨场景洁净舞台、自动相机桥接与快捷快照**：全仓 3D 场景经 `ThreeSceneHost.createStudioOrbitControls` 自动向 `SceneDirector` 注册 `setCameraPose`/`getCameraPose`；前端以 `data-video-chrome="hide"` 统一声明隐藏控件，并在浏览器中支持 **`Ctrl+Shift+K`** 一键复制含 `urlQuery + state + camera` 的分镜快照 JSON。
+- **图文审片总览、静帧复用、ASS 解耦字幕与自动质检**：`--snapshots-only` 自动推进 `--settle-frames` 并生成带台词压印的 `contact_sheet.png`；渲染默认开启静帧 Buffer 复用与 `--force-color-profile=srgb`，支持 `--concurrency <N>`、`--encoder auto|libx264|h264_nvenc|h264_qsv`、`--subtitle-mode dom|ass|none`、Windows 锁重试与 `check-audio.py` 自动验收（可用 `--no-qa` 跳过）。
 
 ```powershell
 # 1. 若改动了课件源码，先重编单课离线 HTML
 node tools/media/build-offline-html.mjs --scene convex-lens
 
-# 2. 生成/增量更新配音、字幕与时间轴（含 lessonHtmlHash 与 atCue 解析）
+# 2. 零成本静态预检，通过后生成/增量更新配音、.srt/.ass 与时间轴
+uv run --project tools/video python tools/video/tts-and-timing.py `
+  --storyboard scenes/optics/convex-lens/video-ch1-storyboard.json --dry-run
 uv run --project tools/video python tools/video/tts-and-timing.py `
   --storyboard scenes/optics/convex-lens/video-ch1-storyboard.json
 
-# 3. 稳态关键帧预演（先目检位置再出片）
+# 3. 稳态关键帧预演（自动输出带台词标签的 contact_sheet.png 供目检）
 node tools/video/render-lesson-video.mjs `
   --timeline _external/video-cache/convex-lens-ch1-v3/timeline.json `
   --out deliverables/教学视频/凸透镜成像/凸透镜成像_第1章_光具座规律与遮挡真相_1080p.mp4 `
   --only-shots s04_blindzone_partial_to_full --snapshots-only
 
-# 4. 增量渲染、EBU R128 终混并自动运行 check-audio.py
+# 4. 增量渲染、EBU R128 终混并自动运行 check-audio.py（可选 --subtitle-mode ass --encoder auto）
 node tools/video/render-lesson-video.mjs `
   --timeline _external/video-cache/convex-lens-ch1-v3/timeline.json `
   --out deliverables/教学视频/凸透镜成像/凸透镜成像_第1章_光具座规律与遮挡真相_1080p.mp4 `

@@ -1,41 +1,113 @@
 #!/usr/bin/env python3
-"""Combine per-shot keyframes into a 3-column visual QA contact sheet."""
+"""Combine per-shot keyframes or snapshot manifests into an annotated visual QA contact sheet."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import pathlib
 import sys
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
+
+
+def load_cjk_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    candidates = [
+        pathlib.Path("C:/Windows/Fonts/msyhbd.ttc"),
+        pathlib.Path("C:/Windows/Fonts/msyh.ttc"),
+        pathlib.Path("C:/Windows/Fonts/simhei.ttf"),
+        pathlib.Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+        pathlib.Path("/System/Library/Fonts/PingFang.ttc"),
+    ]
+    for path in candidates:
+        if path.exists():
+            try:
+                return ImageFont.truetype(str(path), size=size)
+            except OSError:
+                continue
+    return ImageFont.load_default()
+
+
+def truncate_text(text: str, max_chars: int) -> str:
+    clean = " ".join(str(text or "").split())
+    if len(clean) <= max_chars:
+        return clean
+    return clean[: max_chars - 1] + "…"
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate keyframe QA contact sheet.")
-    parser.add_argument("--keyframes-dir", required=True)
+    parser = argparse.ArgumentParser(description="Generate annotated keyframe QA contact sheet.")
+    parser.add_argument("--keyframes-dir", help="Directory containing PNG keyframes (legacy mode)")
+    parser.add_argument("--manifest", help="Path to snap_manifest.json written by render-lesson-video.mjs")
     parser.add_argument("--out", required=True)
     parser.add_argument("--cols", type=int, default=3)
     parser.add_argument("--tile-w", type=int, default=640)
     parser.add_argument("--tile-h", type=int, default=360)
     args = parser.parse_args()
 
-    kf_dir = pathlib.Path(args.keyframes_dir).resolve()
-    imgs = sorted(kf_dir.glob("*.png"))
-    if not imgs:
-        print(f"[ERR] No PNG keyframes found in {kf_dir}", file=sys.stderr)
+    items: list[dict[str, object]] = []
+    if args.manifest:
+        manifest_path = pathlib.Path(args.manifest).resolve()
+        base_dir = manifest_path.parent
+        raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for entry in raw:
+            img_path = base_dir / str(entry["file"])
+            if img_path.exists():
+                items.append(
+                    {
+                        "path": img_path,
+                        "meta": f"{entry.get('shotId', '')}  |  {entry.get('sec', 0)}s ({int(round(float(entry.get('ratio', 0)) * 100))}%)  |  {entry.get('label', '')}",
+                        "subtitle": str(entry.get("subtitle", "")),
+                    }
+                )
+    elif args.keyframes_dir:
+        kf_dir = pathlib.Path(args.keyframes_dir).resolve()
+        for p in sorted(kf_dir.glob("*.png")):
+            if p.name == "contact_sheet.png":
+                continue
+            items.append({"path": p, "meta": p.stem, "subtitle": ""})
+    else:
+        print("[ERR] Provide either --manifest or --keyframes-dir", file=sys.stderr)
+        return 2
+
+    if not items:
+        print("[ERR] No PNG keyframes found to compose", file=sys.stderr)
         return 1
 
     cols = max(1, args.cols)
-    rows = math.ceil(len(imgs) / cols)
-    grid = Image.new("RGB", (cols * args.tile_w, rows * args.tile_h), (11, 17, 32))
-    for i, p in enumerate(imgs):
-        im = Image.open(p).convert("RGB").resize((args.tile_w, args.tile_h), Image.Resampling.LANCZOS)
-        grid.paste(im, ((i % cols) * args.tile_w, (i // cols) * args.tile_h))
+    rows = math.ceil(len(items) / cols)
+    caption_h = 62
+    pad = 8
+    cell_w = args.tile_w + pad * 2
+    cell_h = args.tile_h + caption_h + pad * 2
+
+    grid = Image.new("RGB", (cols * cell_w, rows * cell_h), (9, 13, 24))
+    draw = ImageDraw.Draw(grid)
+    font_meta = load_cjk_font(15)
+    font_sub = load_cjk_font(16)
+
+    for i, item in enumerate(items):
+        col = i % cols
+        row = i // cols
+        x0 = col * cell_w + pad
+        y0 = row * cell_h + pad
+
+        im = Image.open(item["path"]).convert("RGB").resize((args.tile_w, args.tile_h), Image.Resampling.LANCZOS)
+        grid.paste(im, (x0, y0))
+
+        bar_y0 = y0 + args.tile_h
+        draw.rectangle([x0, bar_y0, x0 + args.tile_w, bar_y0 + caption_h], fill=(15, 23, 42))
+        draw.rectangle([x0, y0, x0 + args.tile_w, bar_y0 + caption_h], outline=(51, 65, 85), width=1)
+
+        meta_txt = truncate_text(str(item["meta"]), 64)
+        sub_txt = truncate_text(str(item["subtitle"]) or "(无字幕 / 静默停顿)", 38)
+        draw.text((x0 + 10, bar_y0 + 7), meta_txt, fill=(56, 189, 248), font=font_meta)
+        draw.text((x0 + 10, bar_y0 + 32), sub_txt, fill=(248, 250, 252), font=font_sub)
 
     out_path = pathlib.Path(args.out).resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     grid.save(out_path)
-    print(f"[OK] Contact sheet ({len(imgs)} shots, {cols}x{rows}) -> {out_path}")
+    print(f"[OK] Annotated contact sheet ({len(items)} frames, {cols}x{rows}) -> {out_path}")
     return 0
 
 

@@ -331,8 +331,7 @@ export function RheostatLesson() {
       }}
     >
       {/* Top 6-mode Navigation Bar: left mode tabs & rightmost notes button stay fixed across all modes */}
-      <nav
-        aria-label="滑动变阻器教学模式"
+      <nav aria-label="滑动变阻器教学模式" data-video-chrome="hide"
         style={{
           display: 'flex',
           flexWrap: 'nowrap',
@@ -492,8 +491,7 @@ export function RheostatLesson() {
       </div>
 
       {/* Bottom Mode-Specific Control Bar */}
-      <footer
-        aria-label="滑动变阻器控制栏"
+      <footer aria-label="滑动变阻器控制栏" data-video-chrome="hide"
         style={{
           display: 'flex',
           flexWrap: 'nowrap',

@@ -2006,8 +2006,11 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* Clean stage recording mode (?stageOnly=1) for programmatic lesson video capture */
+.stage-only-shell [data-video-chrome="hide"],
+.stage-only-shell .standalone-bar,
 .stage-only-shell header,
 .stage-only-shell nav,
+.stage-only-shell footer,
 .stage-only-shell [class*="topbar"],
 .stage-only-shell [class*="control-bar"],
 .stage-only-shell [class*="ControlBar"],
@@ -2017,6 +2020,22 @@ input[type="range"]::-moz-range-thumb {
 .stage-only-shell [class*="hint"] {
   display: none !important;
   pointer-events: none !important;
+}
+
+.pvl-video-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 9999;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 
 .stage-only-shell .stage-frame {

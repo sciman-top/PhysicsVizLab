@@ -17,6 +17,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { getSceneDirector } from '../runtime/sceneDirector';
 
 export const PVL_GZIP_ASSET_PREFIX = 'pvl-gz-asset:';
 export const PVL_BASE64_ASSET_PREFIX = 'pvl-b64-asset:';
@@ -216,6 +217,31 @@ export function createStudioOrbitControls(
     }
   }
   controls.update();
+
+  const round3 = (n: number) => Number(n.toFixed(3));
+  const unregisterRig = getSceneDirector().registerCameraRig({
+    getPose: () => ({
+      pos: [round3(camera.position.x), round3(camera.position.y), round3(camera.position.z)],
+      target: [round3(controls.target.x), round3(controls.target.y), round3(controls.target.z)],
+    }),
+    setPose: (pos, target, smooth = false) => {
+      controls.dispatchEvent({ type: 'start' });
+      const prevDamping = controls.enableDamping;
+      if (!smooth) controls.enableDamping = false;
+      camera.position.set(pos[0], pos[1], pos[2]);
+      controls.target.set(target[0], target[1], target[2]);
+      controls.update();
+      controls.enableDamping = prevDamping;
+      controls.dispatchEvent({ type: 'change' });
+      controls.dispatchEvent({ type: 'end' });
+    },
+  });
+  const originalDispose = controls.dispose.bind(controls);
+  controls.dispose = () => {
+    unregisterRig();
+    originalDispose();
+  };
+
   return controls;
 }
 

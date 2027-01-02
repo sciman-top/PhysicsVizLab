@@ -72,6 +72,8 @@ export function App() {
   const [snapshotOpen, setSnapshotOpen] = useState(false);
   const [snapshotText, setSnapshotText] = useState('');
   const [snapshotStatus, setSnapshotStatus] = useState<string | null>(null);
+  const [videoToast, setVideoToast] = useState<string | null>(null);
+  const videoToastTimerRef = useRef<number | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const catalogTriggerRef = useRef<HTMLButtonElement | null>(null);
   const shouldRestoreCatalogFocusRef = useRef(false);
@@ -235,6 +237,60 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        const showToast = (msg: string) => {
+          setVideoToast(msg);
+          if (videoToastTimerRef.current !== null) window.clearTimeout(videoToastTimerRef.current);
+          videoToastTimerRef.current = window.setTimeout(() => setVideoToast(null), 2600);
+        };
+        let payload = '';
+        try {
+          payload = getSceneDirector().exportVideoSnapshot(sceneId);
+        } catch {
+          showToast('视频快照导出失败：场景尚未就绪');
+          return;
+        }
+        const copyFallback = (text: string): boolean => {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            return ok;
+          } catch {
+            return false;
+          }
+        };
+        const writeClip = async () => {
+          let copied: boolean;
+          if (navigator.clipboard?.writeText) {
+            try {
+              await navigator.clipboard.writeText(payload);
+              copied = true;
+            } catch {
+              copied = copyFallback(payload);
+            }
+          } else {
+            copied = copyFallback(payload);
+          }
+          if (copied) {
+            showToast('已复制视频分镜快照（含相机位姿）');
+          } else {
+            setSnapshotText(payload);
+            setSnapshotStatus('当前离线环境受浏览器剪贴板限制，请按 Ctrl+C 复制下方视频分镜快照');
+            setSnapshotOpen(true);
+            showToast('已打开快照面板（请按 Ctrl+C 复制）');
+          }
+        };
+        void writeClip();
+        return;
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && AVAILABLE_SCENE_IDS.length > 1) {
         event.preventDefault();
         if (catalogOpen) {
@@ -274,8 +330,11 @@ export function App() {
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [catalogOpen, snapshotOpen, closeCatalog]);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      if (videoToastTimerRef.current !== null) window.clearTimeout(videoToastTimerRef.current);
+    };
+  }, [catalogOpen, snapshotOpen, closeCatalog, sceneId]);
 
   const topics = useMemo(() => {
     const map = new Map<string, string>();
@@ -422,7 +481,7 @@ export function App() {
       >
         <main className={shellClasses} data-shell-mode={isStandalone ? 'standalone' : 'collection'} data-build-variant="full" data-stage-only={isStageOnly ? '1' : undefined}>
           {!isStageOnly && !isEmbedded && !(isStandalone && hideOuterTopbar) && (
-            <header className="topbar">
+            <header className="topbar" data-video-chrome="hide">
               {isStandalone ? (
                 <h1 className="standalone-title">{standaloneTitle}</h1>
               ) : (
@@ -600,6 +659,12 @@ export function App() {
               )}
             </div>
           </section>
+        </div>
+      )}
+
+      {videoToast && (
+        <div className="pvl-video-toast" role="status" aria-live="polite" data-video-chrome="hide">
+          {videoToast}
         </div>
       )}
     </>

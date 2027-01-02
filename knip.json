@@ -12,8 +12,9 @@
     "tools/models/validate-lab-library.mjs",
     "tools/models/validate-models.mjs",
     "tools/rebuild-integrity-manifest.mjs",
-    "tools/scaffold-scene.mjs",
     "tools/vite/scenes-virtual-plugin.mjs",
+    "tools/video/merge-chapters.mjs",
+    "tools/video/render-lesson-video.mjs",
     "tools/video/render-video.mjs"
   ],
   "project": [
