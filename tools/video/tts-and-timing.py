@@ -81,21 +81,38 @@ def _balance_clause_highlights(clauses: list[str]) -> list[str]:
 
 
 def split_display_clauses(text: str, max_chars: int = 23) -> list[str]:
-    """Split Chinese narration into clean, readable subtitle clauses (<= max_chars visible chars)."""
-    raw_parts = re.split(r"([。！？；，、：])", text.strip())
+    """Split Chinese narration into clean, readable subtitle clauses (<= max_chars visible chars).
+
+    Keeps ==highlight== phrases intact when possible and treats '——' as a natural break.
+    """
+    raw_parts = re.split(r"(——|[。！？；，、：])", text.strip())
     vis_len = lambda s: len(s.replace("==", ""))
     clauses: list[str] = []
     buf = ""
     for part in raw_parts:
         if not part:
             continue
-        if re.fullmatch(r"[。！？；，、：]", part):
+        in_hl = (buf.count("==") % 2) == 1
+        if part == "——":
+            if buf.strip() and not in_hl:
+                clauses.append(buf.strip())
+                buf = ""
+            else:
+                buf += part
+        elif re.fullmatch(r"[。！？；，、：]", part):
             buf += part
-            if part in "。！？；" or vis_len(buf) >= 13:
+            if part in "。！？；":
+                clauses.append(buf.strip())
+                buf = ""
+            elif not in_hl and vis_len(buf) >= 13:
                 clauses.append(buf.strip())
                 buf = ""
         else:
-            if buf and vis_len(buf) + vis_len(part) > max_chars:
+            limit = max_chars + 4 if in_hl else max_chars
+            if buf and not in_hl and vis_len(buf) + vis_len(part) > limit:
+                clauses.append(buf.strip())
+                buf = part
+            elif buf and in_hl and vis_len(buf) + vis_len(part) > max_chars + 6:
                 clauses.append(buf.strip())
                 buf = part
             else:
@@ -109,7 +126,26 @@ def split_display_clauses(text: str, max_chars: int = 23) -> list[str]:
         if not clean:
             continue
         while vis_len(clean) > max_chars + 4:
-            # Cut at max_chars visible characters without slicing inside a '==' token
+            # Prefer cutting at the last punctuation outside ==...==, or just before an ==highlight== block
+            best_cut = -1
+            in_hl_scan = False
+            seen_vis = 0
+            for idx_c in range(len(clean)):
+                if clean[idx_c : idx_c + 2] == "==":
+                    if not in_hl_scan and 8 <= seen_vis <= max_chars + 2:
+                        best_cut = idx_c
+                    in_hl_scan = not in_hl_scan
+                    continue
+                if idx_c > 0 and clean[idx_c - 1 : idx_c + 1] == "==":
+                    continue
+                seen_vis += 1
+                if not in_hl_scan and clean[idx_c] in "，、：；" and 8 <= seen_vis <= max_chars + 2:
+                    best_cut = idx_c + 1
+            if best_cut > 0:
+                final.append(clean[:best_cut].strip())
+                clean = clean[best_cut:].strip()
+                continue
+            # Fallback: cut at max_chars visible characters without slicing inside a '==' token
             cut = 0
             seen_vis = 0
             while cut < len(clean) and seen_vis < max_chars:
@@ -218,6 +254,28 @@ def decode_audio_16k_mono(audio_path: pathlib.Path) -> Any:
     return np.frombuffer(proc.stdout, dtype=np.float32)
 
 
+def _to_fuzzy_pinyin_keys(text: str) -> list[str]:
+    """Map each character to a normalized fuzzy pinyin key so Simplified/Traditional/homophones align cleanly."""
+    try:
+        from pypinyin import Style, lazy_pinyin  # type: ignore
+    except ImportError:
+        return list(text.lower())
+
+    keys: list[str] = []
+    for ch in text:
+        py_list = lazy_pinyin(ch, style=Style.NORMAL, errors="default")
+        py = (py_list[0] if py_list else ch).lower()
+        # Normalize common Mandarin Whisper confusions (zh/z, ch/c, sh/s, l/n, ing/in, eng/en, ang/an)
+        if py.startswith(("zh", "ch", "sh")):
+            py = py[0] + py[2:]
+        if py.startswith("l") and len(py) > 1:
+            py = "n" + py[1:]
+        if py.endswith(("ing", "eng", "ang")):
+            py = py[:-1]
+        keys.append(py)
+    return keys
+
+
 def detect_tts_audio_anomalies(
     raw_asr_text: str,
     ref_clean: str,
@@ -225,8 +283,9 @@ def detect_tts_audio_anomalies(
     leading_extra_chars: int,
     audio_dur: float,
     style_prompt: str = "",
+    tail_gap_sec: float = 0.0,
 ) -> list[str]:
-    """Fail-closed guard against TTS prompt leakage, unexpected English, or leading hallucinations."""
+    """Fail-closed guard against TTS prompt leakage, unexpected English, or leading/trailing hallucinations."""
     issues: list[str] = []
     asr_lower = (raw_asr_text or "").lower()
     ref_lower = (ref_clean or "").lower()
@@ -250,6 +309,9 @@ def detect_tts_audio_anomalies(
         issues.append(f"leading_offset({first_aligned_offset:.2f}s>1.8s)")
     elif leading_extra_chars >= 5 and first_aligned_offset > 1.1:
         issues.append(f"leading_hallucination({leading_extra_chars}ch,{first_aligned_offset:.2f}s)")
+
+    if tail_gap_sec > 2.5:
+        issues.append(f"trailing_hallucination(tail_gap={tail_gap_sec:.2f}s>2.5s)")
 
     if len(ref_clean) >= 20 and audio_dur > 0.1:
         cps = len(ref_clean) / audio_dur
@@ -328,17 +390,21 @@ def align_audio_with_faster_whisper(
             return []
 
         asr_str = "".join(c[0] for c in asr_chars)
-        matcher = difflib.SequenceMatcher(None, ref_clean, asr_str, autojunk=False)
+        ref_keys = _to_fuzzy_pinyin_keys(ref_clean)
+        asr_keys = _to_fuzzy_pinyin_keys(asr_str)
+        matcher = difflib.SequenceMatcher(None, ref_keys, asr_keys, autojunk=False)
         n = len(ref_clean)
         aligned_starts: list[float | None] = [None] * n
         aligned_ends: list[float | None] = [None] * n
         first_equal_offset: float | None = None
         first_equal_j: int = 0
+        last_equal_end: float | None = None
         for tag, i1, i2, j1, j2 in matcher.get_opcodes():
             if tag == "equal":
                 if first_equal_offset is None and (i2 - i1) >= 2 and i1 <= 8:
                     first_equal_offset = asr_chars[j1][1]
                     first_equal_j = j1
+                last_equal_end = asr_chars[j2 - 1][2]
                 for k in range(i2 - i1):
                     aligned_starts[i1 + k] = asr_chars[j1 + k][1]
                     aligned_ends[i1 + k] = asr_chars[j1 + k][2]
@@ -358,6 +424,10 @@ def align_audio_with_faster_whisper(
                 else round(float(asr_chars[0][1]), 3)
             )
             out_meta["leadingExtraChars"] = first_equal_j
+            out_meta["tailGapSec"] = round(
+                max(0.0, audio_dur - float(last_equal_end if last_equal_end is not None else audio_dur)),
+                3,
+            )
 
         i = 0
         while i < n:
@@ -377,14 +447,21 @@ def align_audio_with_faster_whisper(
                 aligned_starts[gap_start + k] = left_t + k * step
                 aligned_ends[gap_start + k] = left_t + (k + 1) * step
 
-        return [
-            {
-                "offsetSec": round(float(aligned_starts[idx] or 0.0), 4),
-                "durationSec": round(max(0.02, float((aligned_ends[idx] or 0.0) - (aligned_starts[idx] or 0.0))), 4),
-                "text": ref_clean[idx],
-            }
-            for idx in range(n)
-        ]
+        # Enforce strict monotonicity across all character timestamps to prevent Whisper jitter inversions
+        prev_start = 0.0
+        result_boundaries: list[dict[str, Any]] = []
+        for idx in range(n):
+            s_t = max(prev_start, min(audio_dur, float(aligned_starts[idx] or 0.0)))
+            e_t = max(s_t + 0.015, min(audio_dur, float(aligned_ends[idx] or s_t + 0.02)))
+            prev_start = s_t
+            result_boundaries.append(
+                {
+                    "offsetSec": round(s_t, 4),
+                    "durationSec": round(max(0.015, e_t - s_t), 4),
+                    "text": ref_clean[idx],
+                }
+            )
+        return result_boundaries
     except Exception as exc:
         print(f"  [Align WARN] faster-whisper alignment skipped ({exc}); falling back to heuristic timing.", flush=True)
         return []
@@ -454,13 +531,33 @@ def map_clauses_to_timings(
             }
         )
 
+    # Enforce monotonic, non-overlapping subtitle intervals with readable minimum duration (>= 0.45s)
+    min_sub_dur = 0.45
+    max_end = round(pad_start + audio_dur, 3)
+    for i in range(len(timed)):
+        if i > 0 and timed[i]["startSec"] < timed[i - 1]["startSec"] + 0.15:
+            timed[i]["startSec"] = round(min(max_end - 0.15, timed[i - 1]["startSec"] + min_sub_dur), 3)
+        if timed[i]["endSec"] < timed[i]["startSec"] + min_sub_dur:
+            timed[i]["endSec"] = round(min(max_end, timed[i]["startSec"] + min_sub_dur), 3)
+
     for i in range(len(timed) - 1):
         if timed[i]["endSec"] < timed[i + 1]["startSec"] - 0.05:
             timed[i]["endSec"] = round(timed[i + 1]["startSec"] - 0.02, 3)
         elif timed[i]["endSec"] > timed[i + 1]["startSec"]:
-            timed[i]["endSec"] = timed[i + 1]["startSec"]
+            if timed[i + 1]["startSec"] >= timed[i]["startSec"] + 0.25:
+                timed[i]["endSec"] = timed[i + 1]["startSec"]
+            else:
+                mid = round((timed[i]["startSec"] + timed[i + 1]["endSec"]) * 0.5, 3)
+                timed[i]["endSec"] = max(round(timed[i]["startSec"] + 0.20, 3), mid)
+                timed[i + 1]["startSec"] = timed[i]["endSec"]
     if timed:
         timed[-1]["endSec"] = round(max(timed[-1]["endSec"], pad_start + audio_dur), 3)
+        for idx_s, sub in enumerate(timed):
+            if sub["endSec"] <= sub["startSec"]:
+                raise RuntimeError(
+                    f"Subtitle timing invariant violated at clause[{idx_s}]: "
+                    f"{sub['startSec']}..{sub['endSec']} ({sub['text']!r})"
+                )
     return timed
 
 
@@ -1051,7 +1148,7 @@ async def build_timeline(
 
         alignment_source = "edge-boundary" if boundaries else "heuristic"
         if audio_out and not boundaries and plain_narration and align_model != "none":
-            align_cache = audio_dir / f"{sid}_{audio_key}.aligned.{align_model}.json"
+            align_cache = audio_dir / f"{sid}_{audio_key}.aligned.{align_model}.v2.json"
             if not force_tts and align_cache.exists():
                 boundaries = json.loads(align_cache.read_text(encoding="utf-8"))
                 if boundaries:
@@ -1072,6 +1169,7 @@ async def build_timeline(
                             int(align_meta.get("leadingExtraChars", 0)),
                             audio_dur,
                             shot_style_for_guard,
+                            float(align_meta.get("tailGapSec", 0.0)),
                         )
                         if align_meta
                         else []

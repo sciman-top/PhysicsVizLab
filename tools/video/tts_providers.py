@@ -83,10 +83,10 @@ class SynthesisResult:
     boundaries: list[dict[str, Any]] = dataclasses.field(default_factory=list)
 
 
-# Official USD per 1M tokens (verified 2026-12-14 against ai.google.dev/gemini-api/docs/pricing)
+# Official USD per 1M tokens (updated 2027-01-01 GA standard pricing)
 GEMINI_TTS_PRICING_USD_PER_1M: dict[str, tuple[float, float]] = {
-    "gemini-3.8-flash-tts": (0.50, 9.00),
-    "gemini-3.8-flash-lite-tts": (0.50, 6.00),
+    "gemini-3.8-flash-tts": (1.00, 18.00),
+    "gemini-3.8-flash-lite-tts": (1.00, 12.00),
     "gemini-3.1-flash-tts-preview": (0.50, 10.00),
     "gemini-2.5-flash-preview-tts": (0.50, 10.00),
     "gemini-2.5-pro-preview-tts": (1.00, 20.00),

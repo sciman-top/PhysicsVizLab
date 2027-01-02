@@ -138,6 +138,29 @@ class VideoTimelineUnitTests(unittest.TestCase):
             style,
         )
         self.assertTrue(any("leading_offset" in s for s in hall_issues))
+        # Trailing hallucination caught
+        tail_issues = MOD.detect_tts_audio_anomalies(ref, ref, 0.1, 0, 10.0, style, tail_gap_sec=3.1)
+        self.assertTrue(any("trailing_hallucination" in s for s in tail_issues))
+
+    def test_split_clauses_preserves_highlights_and_splits_em_dash(self) -> None:
+        nar = "看起来就像是从边缘点自己发出来的——这就是==等效发光点==！拉出==正立、放大的虚像==；"
+        clauses = MOD.split_display_clauses(nar)
+        self.assertTrue(any("等效发光点" in c and "看起来" not in c for c in clauses))
+        self.assertTrue(any("==正立、放大的虚像==" in c for c in clauses))
+
+    def test_map_clauses_never_produces_negative_duration(self) -> None:
+        clauses = ["第一句字幕", "第二句核心结论", "第三句收尾"]
+        # Deliberately inverted boundary timestamps
+        boundaries = [
+            {"offsetSec": 0.0, "durationSec": 2.0, "text": "第一句字幕"},
+            {"offsetSec": 2.1, "durationSec": 0.1, "text": "第二句核心结论"},
+            {"offsetSec": 1.9, "durationSec": 2.0, "text": "第三句收尾"},
+        ]
+        timed = MOD.map_clauses_to_timings(clauses, boundaries, 4.5, 0.14)
+        for i, sub in enumerate(timed):
+            self.assertGreater(sub["endSec"], sub["startSec"])
+            if i > 0:
+                self.assertGreaterEqual(sub["startSec"], timed[i - 1]["endSec"])
 
 
 if __name__ == "__main__":
